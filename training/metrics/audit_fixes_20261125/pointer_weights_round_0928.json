@@ -1,0 +1,74 @@
+{
+ "lr": 1e-05,
+ "switch_checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0608\\pi.pt",
+ "rounds": [
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0608\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.0,
+   "keys_rms_in_learning_rates": 0.0,
+   "keys_share_nonzero": 0.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.02952936986512819,
+    "moved_rms": 0.0,
+    "moved_rms_in_learning_rates": 0.0
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.029094222591222373,
+    "moved_rms": 0.0,
+    "moved_rms_in_learning_rates": 0.0
+   }
+  },
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0768\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.0001502580217757636,
+   "keys_rms_in_learning_rates": 15.02580217757636,
+   "keys_share_nonzero": 1.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.02952979262583197,
+    "moved_rms": 0.0001853984099895743,
+    "moved_rms_in_learning_rates": 18.53984099895743
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.029095135603548334,
+    "moved_rms": 0.00021005751763456486,
+    "moved_rms_in_learning_rates": 21.005751763456484
+   }
+  },
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0848\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.0001577584141002072,
+   "keys_rms_in_learning_rates": 15.77584141002072,
+   "keys_share_nonzero": 1.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.02952956550716191,
+    "moved_rms": 0.0002282002471858516,
+    "moved_rms_in_learning_rates": 22.82002471858516
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.029101861175218846,
+    "moved_rms": 0.0002726978075329595,
+    "moved_rms_in_learning_rates": 27.26978075329595
+   }
+  },
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0928\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.00018229447138169784,
+   "keys_rms_in_learning_rates": 18.229447138169782,
+   "keys_share_nonzero": 1.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.029529791819068053,
+    "moved_rms": 0.0002526118984418967,
+    "moved_rms_in_learning_rates": 25.26118984418967
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.029104558897472932,
+    "moved_rms": 0.00029381627738809494,
+    "moved_rms_in_learning_rates": 29.38162773880949
+   }
+  }
+ ]
+}

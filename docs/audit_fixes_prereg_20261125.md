@@ -13,7 +13,12 @@ reads +220.8 ± 14.8 (round 688), +218.3 ± 14.8 (round 704), +209.6 ±
 verdict: the second half less the first is +9.8 ± 10.2, so "the loop
 loses strength under the new rules" is not met, and no change is read
 between the halves. Rounds 609 to 736 check out.** The run goes on on
-the user's word of 2026-11-27 ("After the verdict").
+the user's word of 2026-11-27 ("After the verdict"). **At round 928
+(2026-11-30) the twenty matches from the switch average +195.6 ± 3.2
+and a line through them is flat: no change in strength in 300 rounds on
+the new rules** ("The user's return"). Open for the user: the merge of
+`fix/inprocess-advance-mask`, and what to do about a loop that no
+longer gains.
 Both branches are in `main` since 2026-11-26, merged on the user's word
 ("Commit, merge and push."): `feature/audit-fixes` at 0.37.0 and
 `feature/advancement-choice` at 0.38.0. The user answered the question of
@@ -369,6 +374,19 @@ against each other, never against the matches before round 609.
 | 8 | 736 | +171.4 ± 13.8 | 583 | 2026-11-27 18:54 |
 | 9, after the verdict | 752 | +183.7 ± 14.0 | 594 | 2026-11-28 00:26 |
 | 10 | 768 | +195.2 ± 14.3 | 604 | 2026-11-28 06:02 |
+| 11 | 784 | +205.9 ± 14.5 | 613 | 2026-11-28 11:37 |
+| 12 | 800 | +178.1 ± 13.9 | 589 | 2026-11-28 17:04 |
+| 13 | 816 | +191.7 ± 14.2 | 601 | 2026-11-28 22:37 |
+| 14 | 832 | +183.7 ± 14.0 | 594 | 2026-11-29 04:06 |
+| 15 | 848 | +192.9 ± 14.2 | 602 | 2026-11-29 09:23 |
+| 16 | 864 | +190.6 ± 14.2 | 600 | 2026-11-29 14:40 |
+| 17 | 880 | +199.9 ± 14.4 | 608 | 2026-11-29 20:03 |
+| 18 | 896 | +195.2 ± 14.3 | 604 | 2026-11-30 01:31 |
+| 19 | 912 | +186.0 ± 14.1 | 596 | 2026-11-30 06:27 |
+| 20 | 928 | +208.4 ± 14.6 | 615 | 2026-11-30 11:57 |
+
+Matches 11 to 20 were entered on 2026-11-30, not as they landed ("The
+user's return", at the end).
 
 **Match 2 (round 640) is the highest of the run's 42 matches, and it is
 one match.** Nothing decides before round 736.
@@ -1314,3 +1332,96 @@ a round; `round_checks_737_to_768.json`).
   54% another type than the first; 573 in the match's 800 games (0.72 a
   game), 60% another type than the first
   (`advance_choices_round_0768.json`, `advance_choices_match_0768.json`).
+
+### The user's return (2026-11-30 11:56): the two numbers, and 160 rounds read at once
+
+**The run went on untouched.** From round 769 to round 928 it did not
+stop, warn or refuse, and every round has its 230 game-sides.
+
+**The watching failed.** The session that records the matches was not
+woken between 2026-11-28 06:05 and the user's return: the notice of the
+match at round 784 reached it two days late. So the ten matches of
+rounds 784 to 928 are entered here together, against the rule that
+results are written as the run goes. Nothing was lost (the run keeps its
+own log), and nothing had to be relaunched; had the run died in that
+time, nobody would have restarted it.
+
+**Number 1: the matches from round 752 on are 14 Elo under those of
+rounds 640 to 736, at the edge of 2 standard errors**
+(`match_line_0752_on.json`).
+
+| | Matches | Mean |
+|---|---|---|
+| Rounds 640 to 736 | 7 | +205.6 ± 5.5 |
+| Rounds 752 to 912, landed at the user's return | 11 | +191.2 ± 4.3 |
+| **Difference** | | **−14.4 ± 7.0** |
+
+- It is 2.1 standard errors, over the 2 that was to be said so: the
+  level since round 752 is lower than that of rounds 640 to 736.
+- The match at round 928 landed two minutes after the return (+208.4 ±
+  14.6). With it the difference is −13.0 ± 6.9, 1.9 standard errors. One
+  match moves the reading across the line, so it is not a firm one.
+- **What the whole series says is plainer: no change in 300 rounds**
+  (`match_line_0624_to_0928.json`). The twenty matches from the switch
+  average +195.6 ± 3.2, and a line through them is flat: −0.01 ± 0.03
+  Elo a round. The twelve from round 752 are flat too (+0.05 ± 0.08).
+  The twenty scatter by 15.4 Elo around their mean, where a match's own
+  standard error is 14.3 (chi-square 22.5 on 19): the scatter of one
+  constant level. The high stretch of rounds 640 to 720 and the low
+  matches 1 and 8 are what twenty draws from one level look like.
+- Against the switch match's reading of round 608's network (+183.7 ±
+  14.0) the twenty read +11.9 ± 14.4: a gain from the four fixes is not
+  established, and neither is a loss.
+
+**Number 2: the current network does not lose to its recent selves; it
+does not beat them either** (`past_self_753_to_928.json`).
+
+- Over rounds 753 to 928, 56 rounds drew a past self from round 624 on:
+  the current network won 740 of 1,456 games, 50.8% ± 1.3 (standard
+  error over rounds). "The current network loses to its recent selves"
+  is not confirmed. The 42.9% of rounds 609 to 752 was chance, and no
+  defect in how such a game is played is suspected any more.
+- One half is itself a reading. Before the switch the same games read
+  52 to 53%, as a loop that gains slowly would. Since round 753 the
+  network is no better than its own selves of 1 to 300 rounds before on
+  the new rules, which agrees with the flat matches.
+
+**Rounds 769 to 928 check out** (`round_checks_769_to_928.json`).
+
+| Rounds | Exact check (limit 1e-4) | Gradient's norm | of which the value head | Update's norm | of which the value head | Value head's cross-entropy |
+|---|---|---|---|---|---|---|
+| 593 to 608, before the switch | 7.4e-6 | 50.0 | 35.2 | 0.0068 | 0.0032 | 0.398 ± 0.008 |
+| 737 to 752 | 9.2e-6 | 60.7 | 44.6 | 0.0094 | 0.0047 | 0.395 ± 0.008 |
+| 769 to 784 | 8.9e-6 | 55.5 | 37.5 | 0.0083 | 0.0034 | 0.399 ± 0.006 |
+| 785 to 800 | 8.9e-6 | 65.2 | 50.2 | 0.0081 | 0.0031 | 0.414 ± 0.008 |
+| 801 to 816 | 8.8e-6 | 57.9 | 41.4 | 0.0079 | 0.0030 | 0.398 ± 0.007 |
+| 817 to 832 | 8.7e-6 | 58.0 | 41.3 | 0.0078 | 0.0027 | 0.404 ± 0.007 |
+| 833 to 848 | 8.4e-6 | 58.1 | 42.5 | 0.0076 | 0.0026 | 0.407 ± 0.007 |
+| 849 to 864 | 8.2e-6 | 60.4 | 44.6 | 0.0077 | 0.0028 | 0.412 ± 0.008 |
+| 865 to 880 | 8.2e-6 | 55.8 | 40.0 | 0.0074 | 0.0023 | 0.406 ± 0.008 |
+| 881 to 896 | 7.9e-6 | 53.7 | 37.1 | 0.0071 | 0.0021 | 0.397 ± 0.009 |
+| 897 to 912 | 7.7e-6 | 50.9 | 34.3 | 0.0072 | 0.0020 | 0.398 ± 0.007 |
+| 913 to 928 | 7.9e-6 | 46.9 | 27.6 | 0.0072 | 0.0020 | 0.404 ± 0.006 |
+
+- **The exact check holds in every round** (7.3e-6 to 9.5e-6), every
+  gradient is finite, and the console holds no warning since the
+  relaunch of 2026-11-25.
+- **The update's growth has undone itself.** Its norm rose from 0.0068
+  before the switch to 0.0094 at round 752, and has come back to 0.0072.
+  The value head's step, which made most of the rise, is now at 0.0020,
+  under its level before the switch (0.0032). Neither the rise nor the
+  fall is explained, and neither showed in the matches.
+- **The value head reads its games as it did before the switch** (0.397
+  to 0.414 by span, against 0.398). Its early-turn pessimism was not
+  read again.
+- **One pass ran long:** round 920's took 2,168 s, 1.5 times over the
+  usual, with one group at 6.3 decisions a second for 21 minutes (08:32
+  to 08:53 on 2026-11-30). The rounds before and after are ordinary;
+  something else had the machine or the card.
+- **The pointer's weights at round 928**
+  (`pointer_weights_round_0928.json`): keys 1.82e-4 (1.50e-4 at round
+  768); the queries have moved 2.53e-4 (weights) and 2.94e-4 (bias).
+- **The match at round 928's games are ordinary:** 800 decided by a
+  leader's death, no turn ended for a side or left unplayed; 527
+  advancements chosen (0.66 a game), 58% another type than the first
+  (`advance_choices_match_0928.json`).

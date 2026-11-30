@@ -80,6 +80,11 @@ the four changes at round 609; the switch's own files are in
 | `round_checks_737_to_768.json`, `pointer_weights_round_0768.json`, `advance_choices_round_0768.json`, `advance_choices_match_0768.json`, `match_pairs_0752_0768.json` | The match after round 768 and its rounds, as for the matches before. |
 | `match_line_0752_on.json` | The matches from round 752 on (the first number fixed in "After the verdict"); rewritten at each match. |
 | `past_self_753_to_768.json` | The current network against its past selves over rounds 753 to 768, split at round 624 (the second number fixed there). |
+| `past_self_753_to_928.json` | The same over rounds 753 to 928: the second number as read at the user's return (740 of 1,456). |
+| `match_line_0624_to_0928.json` | The twenty matches of rounds 624 to 928: their mean and the line through them. |
+| `round_checks_769_to_928.json` | Rounds 769 to 928 in ten spans of sixteen. |
+| `pointer_weights_round_0928.json` | The pointer at rounds 768, 848 and 928. |
+| `advance_choices_match_0928.json` | The 800 games of the match after round 928. |
 
 The value estimate's reading on rounds 609 to 704 (`where_609_640.json`,
 `where_641_672.json`, `where_673_704.json`) is with the earlier windows,

@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-11-28.
+Last updated 2026-11-30.
 
 ## In one paragraph
 
@@ -304,6 +304,33 @@ night's training is clearly flawed or stalled."
     read 52 of 104, one half exactly. Rounds 753 to 768 check out (exact
     check 8.4e-6 to 9.7e-6; value head's cross-entropy 0.390 ± 0.006),
     and the update's norm has come back down to 0.0083.
+  - **Where the run stands on 2026-11-30 (round 928): no change in
+    strength in 300 rounds on the new rules.** This bullet supersedes
+    the match-by-match readings above it.
+    - The twenty matches of rounds 624 to 928 average +195.6 ± 3.2
+      against the reference, and a line through them is flat (−0.01 ±
+      0.03 Elo a round). They scatter by 15.4 Elo where a match's own
+      standard error is 14.3: one constant level. The rise read at
+      match 5 and the level of +211 read at match 7 were that scatter.
+    - Against the switch match (+183.7 ± 14.0) the twenty read +11.9 ±
+      14.4: neither a gain nor a loss from the four fixes is
+      established.
+    - The number fixed on 2026-11-27: the eleven matches of rounds 752
+      to 912 average +191.2 ± 4.3, 14.4 ± 7.0 under the seven of rounds
+      640 to 736 (2.1 standard errors; 1.9 with the match at round 928,
+      which landed two minutes after the user's return).
+    - The number fixed on 2026-11-28: against its selves from round 624
+      on, the current network won 740 of 1,456 games over rounds 753 to
+      928, 50.8% ± 1.3. It does not lose to them (the 42.9% was chance)
+      and it does not beat them, where the same games read 52 to 53%
+      before the switch.
+    - Rounds 769 to 928 check out: exact check 7.3e-6 to 9.5e-6, no
+      warning, no stop. The update's norm rose to 0.0094 at round 752
+      and has come back to 0.0072; the value head's cross-entropy stays
+      at 0.40.
+    - The matches of rounds 784 to 928 were entered on 2026-11-30: the
+      session that watches was not woken for two days. The run itself
+      needed nothing.
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in
