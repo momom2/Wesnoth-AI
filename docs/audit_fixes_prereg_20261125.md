@@ -16,9 +16,9 @@ between the halves. Rounds 609 to 736 check out.** The run goes on on
 the user's word of 2026-11-27 ("After the verdict"). **At round 928
 (2026-11-30) the twenty matches from the switch average +195.6 ± 3.2
 and a line through them is flat: no change in strength in 300 rounds on
-the new rules** ("The user's return"). The match at round 944 agrees
-(+204.7 ± 14.5; twenty-one matches at +196.0 ± 3.1, "Match 21"). Open
-for the user: the merge of
+the new rules** ("The user's return"). The matches at rounds 944 and
+960 agree (+204.7 ± 14.5 and +181.4 ± 14.0; twenty-two matches at +195.4
+± 3.0, "Match 22"). Open for the user: the merge of
 `fix/inprocess-advance-mask`, and what to do about a loop that no
 longer gains.
 Both branches are in `main` since 2026-11-26, merged on the user's word
@@ -387,6 +387,7 @@ against each other, never against the matches before round 609.
 | 19 | 912 | +186.0 ± 14.1 | 596 | 2026-11-30 06:27 |
 | 20 | 928 | +208.4 ± 14.6 | 615 | 2026-11-30 11:57 |
 | 21 | 944 | +204.7 ± 14.5 | 612 | 2026-11-30 17:13 |
+| 22 | 960 | +181.4 ± 14.0 | 592 | 2026-11-30 22:45 |
 
 Matches 11 to 20 were entered on 2026-11-30, not as they landed ("The
 user's return", at the end).
@@ -1469,3 +1470,68 @@ landed.
   (`advance_choices_match_0944.json`). Round 944's own 128 games hold 86
   choices, 47% another type than the first
   (`advance_choices_round_0944.json`).
+
+#### Match 22 (round 960, 2026-11-30 22:45): +181.4 ± 14.0
+
+**592 of 800: inside the scatter of one level.** It is one standard
+error under the mean of the series.
+
+- **The twenty-two matches of rounds 624 to 960** average +195.4 ± 3.0,
+  and the line through them is flat (−0.014 ± 0.030 Elo a round;
+  `match_line_0624_to_0960.json`). They scatter by 15.1 Elo around their
+  mean, where a match's own standard error is 14.3 (chi-square 23.9 on
+  21). Against the switch match they read +11.7 ± 14.3.
+- **Number 1, with this match:** the fourteen matches from round 752
+  average +192.7 ± 3.8, 12.9 ± 6.7 under the seven of rounds 640 to 736
+  (1.9 standard errors; `match_line_0752_on.json`).
+- **Number 2, with these rounds:** over rounds 753 to 960 the current
+  network won 845 of 1,664 games against its selves from round 624 on,
+  50.8% ± 1.2 over 64 rounds (`past_self_753_to_960.json`).
+- **Seed by seed against the match at round 944**
+  (`match_pairs_0944_0960.json`): the same map, sides and factions on
+  all 800 seeds, another checkpoint, the same outcome on 598 (502 if the
+  two were independent; correlation 0.32).
+- **Rounds 945 to 960 check out** (`round_checks_929_to_960.json`): the
+  exact check reads 7.9e-6 to 8.7e-6, every gradient is finite, and the
+  console holds no warning. The value head's cross-entropy is 0.404 ±
+  0.007.
+- **The update's norm went on rising, and the value head's step makes
+  most of it:**
+
+  | Rounds | Update's norm | Trunk's step | Value head's step | Value head's gradient |
+  |---|---|---|---|---|
+  | 913 to 928 | 0.0072 | 0.0066 | 0.0020 | 27.6 |
+  | 929 to 944 | 0.0076 | 0.0069 | 0.0025 | 29.1 |
+  | 945 to 960 | 0.0085 | 0.0071 | 0.0041 | 34.2 |
+
+  The value head's step doubled while its gradient grew by a quarter.
+  Rounds 849 to 864 had a larger gradient (44.6) and a smaller step
+  (0.0028), so the gradient's size does not account for it.
+- **One reading of why, not yet a comparison**
+  (`adam_agreement.py`, `adam_agreement_round_0960.json`). Under Adam a
+  step grows when the gradients of successive rounds point the same way.
+  That is read from Adam's saved average of the last rounds' gradients
+  against those rounds' own gradient norms: 0 for unrelated rounds, 1
+  for rounds that all push one way.
+
+  | Group, at round 960 | Agreement between rounds | Adam's average, against what unrelated rounds would give |
+  |---|---|---|
+  | Value head | +0.055 | 11.2 against 8.2 |
+  | Encoder | +0.052 | 1.32 against 0.94 |
+  | Trunk | +0.001 | 8.91 against 8.87 |
+
+  The value head's rounds agree a little, the trunk's not at all. The
+  run keeps Adam's state for its latest round only, so no reading
+  exists from the low stretch around round 912 to set this one
+  against. It is read again at each match from here; until the step
+  falls back and a second reading stands beside this one, the rise
+  stays unexplained.
+- **The pointer's weights** (`pointer_weights_round_0960.json`): keys
+  1.76e-4 (1.80e-4 at round 944); the queries have moved 2.52e-4
+  (weights) and 2.92e-4 (bias) from the switch.
+- **The games are ordinary:** 800 decided by a leader's death, no turn
+  ended for a side or left unplayed; 576 advancements chosen (0.72 a
+  game), 57% another type than the first
+  (`advance_choices_match_0960.json`). Round 960's own 128 games hold
+  100 choices, 59% another type than the first
+  (`advance_choices_round_0960.json`).

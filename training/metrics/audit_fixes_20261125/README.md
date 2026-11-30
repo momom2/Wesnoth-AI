@@ -14,6 +14,7 @@ the four changes at round 609; the switch's own files are in
 | `match_pairs.py` | Two matches set seed by seed: the same setup, the same player, the same outcome, and the correlation of the two outcomes on a seed. |
 | `match_line.py` | The matches from the switch as a mean and as a line through the rounds, each against the switch match, with standard errors (matches taken as independent). |
 | `past_self.py` | The current network's wins against the past self each round draws (26 games a round), by where the self comes from and by its age. |
+| `adam_agreement.py` | Whether successive rounds' gradients point the same way, per parameter group, from Adam's saved first moment and the rounds' gradient norms. The run keeps `adam.pt` for its latest round only, so it reads that round. |
 
 | Output | Of |
 |---|---|
@@ -88,6 +89,10 @@ the four changes at round 609; the switch's own files are in
 | `round_checks_913_to_944.json`, `pointer_weights_round_0944.json`, `advance_choices_round_0944.json`, `advance_choices_match_0944.json`, `match_pairs_0928_0944.json` | The match after round 944 and its rounds, as for the matches before. |
 | `match_line_0624_to_0944.json` | The twenty-one matches of rounds 624 to 944: their mean and the line through them. |
 | `past_self_753_to_944.json` | The second number over rounds 753 to 944 (822 of 1,612). |
+| `round_checks_929_to_960.json`, `pointer_weights_round_0960.json`, `advance_choices_round_0960.json`, `advance_choices_match_0960.json`, `match_pairs_0944_0960.json` | The match after round 960 and its rounds, as for the matches before. |
+| `match_line_0624_to_0960.json` | The twenty-two matches of rounds 624 to 960: their mean and the line through them. |
+| `past_self_753_to_960.json` | The second number over rounds 753 to 960 (845 of 1,664). |
+| `adam_agreement_round_0960.json` | The agreement between successive rounds' gradients at round 960, for the value head, the trunk and the encoder. |
 
 The value estimate's reading on rounds 609 to 704 (`where_609_640.json`,
 `where_641_672.json`, `where_673_704.json`) is with the earlier windows,

@@ -1,0 +1,31 @@
+[
+ {
+  "round": 960,
+  "groups": {
+   "value_head": {
+    "first_moment_norm": 11.211498269236737,
+    "if_unrelated": 8.229935721265601,
+    "if_aligned": 33.549441980072096,
+    "agreement": 0.054796777631984,
+    "gradient_norm_last_16": 34.20130823888084,
+    "update_norm": 0.004684744838505851
+   },
+   "trunk": {
+    "first_moment_norm": 8.911938049175241,
+    "if_unrelated": 8.867174960501844,
+    "if_aligned": 38.3306492040248,
+    "agreement": 0.0005723006005959324,
+    "gradient_norm_last_16": 38.31086691767541,
+    "update_norm": 0.00701905254497843
+   },
+   "encoder": {
+    "first_moment_norm": 1.3212198510462325,
+    "if_unrelated": 0.943727925680374,
+    "if_aligned": 4.146124329969194,
+    "agreement": 0.052454843261009174,
+    "gradient_norm_last_16": 4.122650481579567,
+    "update_norm": 0.001060066266125832
+   }
+  }
+ }
+]

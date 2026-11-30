@@ -338,6 +338,18 @@ night's training is clearly flawed or stalled."
       1.2. Rounds 929 to 944 check out (exact check 7.5e-6 to 8.8e-6,
       value head's cross-entropy 0.410 ± 0.007); the update's norm is
       rising again, from 0.0072 to 0.0080 over the span, unexplained.
+    - **Round 960: +181.4 ± 14.0** (592 of 800, 2026-11-30 22:45),
+      inside the scatter. The twenty-two matches average +195.4 ± 3.0,
+      flat (−0.014 ± 0.030 Elo a round). The first fixed number reads
+      −12.9 ± 6.7 (1.9 standard errors), the second 845 of 1,664, 50.8%
+      ± 1.2. Rounds 945 to 960 check out (exact check 7.9e-6 to 8.7e-6,
+      value head's cross-entropy 0.404 ± 0.007). The update's norm
+      reached 0.0087, and the value head's step makes most of the rise
+      (0.0020 at rounds 913 to 928, 0.0041 at 945 to 960) though its
+      gradient grew by a quarter only. One reading at round 960: the
+      value head's successive rounds agree a little in direction
+      (+0.055, the trunk's +0.001); no earlier reading exists to set it
+      against.
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in

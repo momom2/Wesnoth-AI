@@ -1,0 +1,1349 @@
+{
+ "rounds": [
+  753,
+  960
+ ],
+ "since": 624,
+ "table": [
+  {
+   "past_self": "all",
+   "age_in_rounds": "all ages",
+   "wins": 3145,
+   "decided": 5408,
+   "rounds": 208,
+   "share": 0.5815458579881657,
+   "standard_error": 0.0067080698696912345
+  },
+  {
+   "past_self": "before the switch",
+   "age_in_rounds": "all ages",
+   "wins": 2300,
+   "decided": 3744,
+   "rounds": 144,
+   "share": 0.6143162393162394,
+   "standard_error": 0.00795506540215155
+  },
+  {
+   "past_self": "before the switch",
+   "age_in_rounds": "161 to 320",
+   "wins": 193,
+   "decided": 338,
+   "rounds": 13,
+   "share": 0.5710059171597633,
+   "standard_error": 0.026920777908890837
+  },
+  {
+   "past_self": "before the switch",
+   "age_in_rounds": "321 or more",
+   "wins": 2107,
+   "decided": 3406,
+   "rounds": 131,
+   "share": 0.6186142102172637,
+   "standard_error": 0.008322808037392524
+  },
+  {
+   "past_self": "from the switch on",
+   "age_in_rounds": "all ages",
+   "wins": 845,
+   "decided": 1664,
+   "rounds": 64,
+   "share": 0.5078125,
+   "standard_error": 0.012255762107432747
+  },
+  {
+   "past_self": "from the switch on",
+   "age_in_rounds": "1 to 32",
+   "wins": 173,
+   "decided": 338,
+   "rounds": 13,
+   "share": 0.5118343195266272,
+   "standard_error": 0.027188795817250443
+  },
+  {
+   "past_self": "from the switch on",
+   "age_in_rounds": "33 to 64",
+   "wins": 132,
+   "decided": 234,
+   "rounds": 9,
+   "share": 0.5641025641025641,
+   "standard_error": 0.0324162867471954
+  },
+  {
+   "past_self": "from the switch on",
+   "age_in_rounds": "65 to 96",
+   "wins": 142,
+   "decided": 260,
+   "rounds": 10,
+   "share": 0.5461538461538461,
+   "standard_error": 0.030876293027126012
+  },
+  {
+   "past_self": "from the switch on",
+   "age_in_rounds": "97 to 160",
+   "wins": 221,
+   "decided": 468,
+   "rounds": 18,
+   "share": 0.4722222222222222,
+   "standard_error": 0.023076813161427942
+  },
+  {
+   "past_self": "from the switch on",
+   "age_in_rounds": "161 to 320",
+   "wins": 177,
+   "decided": 364,
+   "rounds": 14,
+   "share": 0.48626373626373626,
+   "standard_error": 0.026197229273140162
+  }
+ ],
+ "by_round": [
+  {
+   "round": 753,
+   "past": 544,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 754,
+   "past": 304,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 755,
+   "past": 432,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 756,
+   "past": 288,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 757,
+   "past": 192,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 758,
+   "past": 352,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 759,
+   "past": 288,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 760,
+   "past": 624,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 761,
+   "past": 656,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 762,
+   "past": 176,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 763,
+   "past": 128,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 764,
+   "past": 576,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 765,
+   "past": 496,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 766,
+   "past": 544,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 767,
+   "past": 656,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 768,
+   "past": 688,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 769,
+   "past": 640,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 770,
+   "past": 560,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 771,
+   "past": 448,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 772,
+   "past": 656,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 773,
+   "past": 208,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 774,
+   "past": 304,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 775,
+   "past": 128,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 776,
+   "past": 16,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 777,
+   "past": 656,
+   "wins": 5,
+   "decided": 26
+  },
+  {
+   "round": 778,
+   "past": 16,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 779,
+   "past": 672,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 780,
+   "past": 288,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 781,
+   "past": 752,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 782,
+   "past": 720,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 783,
+   "past": 672,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 784,
+   "past": 256,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 785,
+   "past": 336,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 786,
+   "past": 688,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 787,
+   "past": 704,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 788,
+   "past": 704,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 789,
+   "past": 720,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 790,
+   "past": 672,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 791,
+   "past": 608,
+   "wins": 6,
+   "decided": 26
+  },
+  {
+   "round": 792,
+   "past": 736,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 793,
+   "past": 32,
+   "wins": 20,
+   "decided": 26
+  },
+  {
+   "round": 794,
+   "past": 640,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 795,
+   "past": 400,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 796,
+   "past": 272,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 797,
+   "past": 288,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 798,
+   "past": 208,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 799,
+   "past": 192,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 800,
+   "past": 336,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 801,
+   "past": 0,
+   "wins": 24,
+   "decided": 26
+  },
+  {
+   "round": 802,
+   "past": 64,
+   "wins": 21,
+   "decided": 26
+  },
+  {
+   "round": 803,
+   "past": 304,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 804,
+   "past": 0,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 805,
+   "past": 336,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 806,
+   "past": 736,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 807,
+   "past": 6,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 808,
+   "past": 416,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 809,
+   "past": 80,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 810,
+   "past": 800,
+   "wins": 10,
+   "decided": 26
+  },
+  {
+   "round": 811,
+   "past": 480,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 812,
+   "past": 672,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 813,
+   "past": 800,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 814,
+   "past": 352,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 815,
+   "past": 416,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 816,
+   "past": 96,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 817,
+   "past": 96,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 818,
+   "past": 560,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 819,
+   "past": 208,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 820,
+   "past": 240,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 821,
+   "past": 368,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 822,
+   "past": 416,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 823,
+   "past": 336,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 824,
+   "past": 416,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 825,
+   "past": 6,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 826,
+   "past": 752,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 827,
+   "past": 64,
+   "wins": 20,
+   "decided": 26
+  },
+  {
+   "round": 828,
+   "past": 816,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 829,
+   "past": 96,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 830,
+   "past": 368,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 831,
+   "past": 800,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 832,
+   "past": 272,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 833,
+   "past": 800,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 834,
+   "past": 384,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 835,
+   "past": 176,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 836,
+   "past": 224,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 837,
+   "past": 832,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 838,
+   "past": 736,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 839,
+   "past": 608,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 840,
+   "past": 816,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 841,
+   "past": 688,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 842,
+   "past": 672,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 843,
+   "past": 352,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 844,
+   "past": 272,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 845,
+   "past": 656,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 846,
+   "past": 576,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 847,
+   "past": 160,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 848,
+   "past": 16,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 849,
+   "past": 224,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 850,
+   "past": 560,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 851,
+   "past": 336,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 852,
+   "past": 704,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 853,
+   "past": 64,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 854,
+   "past": 656,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 855,
+   "past": 384,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 856,
+   "past": 304,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 857,
+   "past": 448,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 858,
+   "past": 736,
+   "wins": 10,
+   "decided": 26
+  },
+  {
+   "round": 859,
+   "past": 816,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 860,
+   "past": 800,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 861,
+   "past": 288,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 862,
+   "past": 800,
+   "wins": 10,
+   "decided": 26
+  },
+  {
+   "round": 863,
+   "past": 496,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 864,
+   "past": 544,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 865,
+   "past": 496,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 866,
+   "past": 480,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 867,
+   "past": 256,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 868,
+   "past": 592,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 869,
+   "past": 112,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 870,
+   "past": 144,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 871,
+   "past": 816,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 872,
+   "past": 224,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 873,
+   "past": 48,
+   "wins": 22,
+   "decided": 26
+  },
+  {
+   "round": 874,
+   "past": 160,
+   "wins": 20,
+   "decided": 26
+  },
+  {
+   "round": 875,
+   "past": 544,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 876,
+   "past": 6,
+   "wins": 20,
+   "decided": 26
+  },
+  {
+   "round": 877,
+   "past": 352,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 878,
+   "past": 544,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 879,
+   "past": 800,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 880,
+   "past": 160,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 881,
+   "past": 320,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 882,
+   "past": 864,
+   "wins": 10,
+   "decided": 26
+  },
+  {
+   "round": 883,
+   "past": 304,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 884,
+   "past": 32,
+   "wins": 22,
+   "decided": 26
+  },
+  {
+   "round": 885,
+   "past": 560,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 886,
+   "past": 16,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 887,
+   "past": 656,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 888,
+   "past": 16,
+   "wins": 21,
+   "decided": 26
+  },
+  {
+   "round": 889,
+   "past": 336,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 890,
+   "past": 880,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 891,
+   "past": 544,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 892,
+   "past": 224,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 893,
+   "past": 16,
+   "wins": 22,
+   "decided": 26
+  },
+  {
+   "round": 894,
+   "past": 96,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 895,
+   "past": 208,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 896,
+   "past": 688,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 897,
+   "past": 208,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 898,
+   "past": 528,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 899,
+   "past": 144,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 900,
+   "past": 560,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 901,
+   "past": 192,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 902,
+   "past": 256,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 903,
+   "past": 592,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 904,
+   "past": 880,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 905,
+   "past": 880,
+   "wins": 10,
+   "decided": 26
+  },
+  {
+   "round": 906,
+   "past": 864,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 907,
+   "past": 880,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 908,
+   "past": 384,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 909,
+   "past": 224,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 910,
+   "past": 640,
+   "wins": 6,
+   "decided": 26
+  },
+  {
+   "round": 911,
+   "past": 480,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 912,
+   "past": 96,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 913,
+   "past": 176,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 914,
+   "past": 64,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 915,
+   "past": 288,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 916,
+   "past": 256,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 917,
+   "past": 336,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 918,
+   "past": 16,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 919,
+   "past": 832,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 920,
+   "past": 848,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 921,
+   "past": 0,
+   "wins": 19,
+   "decided": 26
+  },
+  {
+   "round": 922,
+   "past": 160,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 923,
+   "past": 720,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 924,
+   "past": 672,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 925,
+   "past": 880,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 926,
+   "past": 624,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 927,
+   "past": 464,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 928,
+   "past": 672,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 929,
+   "past": 688,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 930,
+   "past": 752,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 931,
+   "past": 32,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 932,
+   "past": 848,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 933,
+   "past": 224,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 934,
+   "past": 656,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 935,
+   "past": 320,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 936,
+   "past": 176,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 937,
+   "past": 912,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 938,
+   "past": 112,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 939,
+   "past": 736,
+   "wins": 9,
+   "decided": 26
+  },
+  {
+   "round": 940,
+   "past": 560,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 941,
+   "past": 368,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 942,
+   "past": 464,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 943,
+   "past": 544,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 944,
+   "past": 240,
+   "wins": 20,
+   "decided": 26
+  },
+  {
+   "round": 945,
+   "past": 592,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 946,
+   "past": 400,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 947,
+   "past": 0,
+   "wins": 21,
+   "decided": 26
+  },
+  {
+   "round": 948,
+   "past": 496,
+   "wins": 17,
+   "decided": 26
+  },
+  {
+   "round": 949,
+   "past": 480,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 950,
+   "past": 384,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 951,
+   "past": 64,
+   "wins": 18,
+   "decided": 26
+  },
+  {
+   "round": 952,
+   "past": 592,
+   "wins": 14,
+   "decided": 26
+  },
+  {
+   "round": 953,
+   "past": 288,
+   "wins": 20,
+   "decided": 26
+  },
+  {
+   "round": 954,
+   "past": 816,
+   "wins": 11,
+   "decided": 26
+  },
+  {
+   "round": 955,
+   "past": 832,
+   "wins": 12,
+   "decided": 26
+  },
+  {
+   "round": 956,
+   "past": 304,
+   "wins": 16,
+   "decided": 26
+  },
+  {
+   "round": 957,
+   "past": 368,
+   "wins": 13,
+   "decided": 26
+  },
+  {
+   "round": 958,
+   "past": 608,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 959,
+   "past": 480,
+   "wins": 15,
+   "decided": 26
+  },
+  {
+   "round": 960,
+   "past": 112,
+   "wins": 16,
+   "decided": 26
+  }
+ ]
+}
