@@ -85,6 +85,9 @@ the four changes at round 609; the switch's own files are in
 | `round_checks_769_to_928.json` | Rounds 769 to 928 in ten spans of sixteen. |
 | `pointer_weights_round_0928.json` | The pointer at rounds 768, 848 and 928. |
 | `advance_choices_match_0928.json` | The 800 games of the match after round 928. |
+| `round_checks_913_to_944.json`, `pointer_weights_round_0944.json`, `advance_choices_round_0944.json`, `advance_choices_match_0944.json`, `match_pairs_0928_0944.json` | The match after round 944 and its rounds, as for the matches before. |
+| `match_line_0624_to_0944.json` | The twenty-one matches of rounds 624 to 944: their mean and the line through them. |
+| `past_self_753_to_944.json` | The second number over rounds 753 to 944 (822 of 1,612). |
 
 The value estimate's reading on rounds 609 to 704 (`where_609_640.json`,
 `where_641_672.json`, `where_673_704.json`) is with the earlier windows,

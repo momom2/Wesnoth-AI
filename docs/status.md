@@ -331,6 +331,13 @@ night's training is clearly flawed or stalled."
     - The matches of rounds 784 to 928 were entered on 2026-11-30: the
       session that watches was not woken for two days. The run itself
       needed nothing.
+    - **Round 944: +204.7 ± 14.5** (612 of 800, 2026-11-30 17:13). With
+      it the twenty-one matches average +196.0 ± 3.1, still flat
+      (−0.003 ± 0.032 Elo a round). The first fixed number reads −12.1
+      ± 6.8 (1.8 standard errors), and the second 822 of 1,612, 51.0% ±
+      1.2. Rounds 929 to 944 check out (exact check 7.5e-6 to 8.8e-6,
+      value head's cross-entropy 0.410 ± 0.007); the update's norm is
+      rising again, from 0.0072 to 0.0080 over the span, unexplained.
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in

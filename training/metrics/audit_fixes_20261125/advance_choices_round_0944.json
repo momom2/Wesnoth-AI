@@ -1,0 +1,40 @@
+{
+ "sets": [
+  {
+   "directory": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0944\\games_self",
+   "games": 102,
+   "games_played_with_the_asking": 102,
+   "games_with_a_choice": 43,
+   "choices": 70,
+   "choices_per_game": 0.686,
+   "not_first": 35,
+   "share_not_first": 0.5,
+   "by_option_index": {
+    "0": 35,
+    "1": 29,
+    "2": 6
+   }
+  },
+  {
+   "directory": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0944\\games_past",
+   "games": 26,
+   "games_played_with_the_asking": 26,
+   "games_with_a_choice": 9,
+   "choices": 16,
+   "choices_per_game": 0.615,
+   "not_first": 5,
+   "share_not_first": 0.312,
+   "by_option_index": {
+    "0": 11,
+    "1": 5
+   }
+  }
+ ],
+ "total": {
+  "games": 128,
+  "choices": 86,
+  "not_first": 40,
+  "choices_per_game": 0.672,
+  "share_not_first": 0.465
+ }
+}
