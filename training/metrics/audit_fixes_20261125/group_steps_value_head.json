@@ -1,0 +1,274 @@
+[
+ {
+  "rounds": [
+   593,
+   608
+  ],
+  "group": "value_head",
+  "distance": 0.04975744524259695,
+  "sum_of_step_norms": 0.05064501800747337,
+  "if_unrelated": 0.012664249562837817,
+  "straightness": 0.9629389858969879,
+  "mean_step_norm": 0.0031653136254670856,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.04923302294421276,
+    "share_of_the_group_distance_squared": 0.9790319337372215
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.0019114556070522386,
+    "share_of_the_group_distance_squared": 0.0014757482767352472
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.006942362200315515,
+    "share_of_the_group_distance_squared": 0.019466971309630682
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 0.000250506260506003,
+    "share_of_the_group_distance_squared": 2.53466764125267e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   737,
+   752
+  ],
+  "group": "value_head",
+  "distance": 0.07344331338192638,
+  "sum_of_step_norms": 0.07448649337938967,
+  "if_unrelated": 0.018660511688955404,
+  "straightness": 0.9703237052109353,
+  "mean_step_norm": 0.004655405836211855,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.07211602372225369,
+    "share_of_the_group_distance_squared": 0.9641820062292964
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.003294492125650293,
+    "share_of_the_group_distance_squared": 0.0020122059284372294
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.01349838850820635,
+    "share_of_the_group_distance_squared": 0.033779975016807635
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 0.0003731384766277429,
+    "share_of_the_group_distance_squared": 2.5812825458880753e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   833,
+   848
+  ],
+  "group": "value_head",
+  "distance": 0.04141196678428729,
+  "sum_of_step_norms": 0.04233416825341306,
+  "if_unrelated": 0.010603314687616834,
+  "straightness": 0.9540224801847182,
+  "mean_step_norm": 0.0026458855158383162,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.0411707019357266,
+    "share_of_the_group_distance_squared": 0.9883820032499697
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.002139712214408726,
+    "share_of_the_group_distance_squared": 0.0026696788300832187
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.003913357974348237,
+    "share_of_the_group_distance_squared": 0.008929917355314601
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 0.00017764027298754846,
+    "share_of_the_group_distance_squared": 1.840056463242688e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   897,
+   912
+  ],
+  "group": "value_head",
+  "distance": 0.031517134780918166,
+  "sum_of_step_norms": 0.03276585591326703,
+  "if_unrelated": 0.0081960952047838,
+  "straightness": 0.9202409498553829,
+  "mean_step_norm": 0.0020478659945791892,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.03139413178795171,
+    "share_of_the_group_distance_squared": 0.9922097633658988
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.0015400124241726418,
+    "share_of_the_group_distance_squared": 0.0023875638311671526
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.0023130458164735846,
+    "share_of_the_group_distance_squared": 0.005386107444861245
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 0.00012827651215169917,
+    "share_of_the_group_distance_squared": 1.6565358073041095e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   913,
+   928
+  ],
+  "group": "value_head",
+  "distance": 0.031007455890098873,
+  "sum_of_step_norms": 0.03225225861406658,
+  "if_unrelated": 0.008071474740302323,
+  "straightness": 0.9192399372054205,
+  "mean_step_norm": 0.0020157661633791613,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.030905760225347755,
+    "share_of_the_group_distance_squared": 0.9934513235374057
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.001431265220690299,
+    "share_of_the_group_distance_squared": 0.002130629654112053
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.0020575175908014234,
+    "share_of_the_group_distance_squared": 0.004403062444546591
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 0.00012002875207599528,
+    "share_of_the_group_distance_squared": 1.4984363935641778e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   929,
+   944
+  ],
+  "group": "value_head",
+  "distance": 0.03755443190620059,
+  "sum_of_step_norms": 0.03965285159563098,
+  "if_unrelated": 0.01007982591924665,
+  "straightness": 0.889842765844125,
+  "mean_step_norm": 0.002478303224726936,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.03745367032894041,
+    "share_of_the_group_distance_squared": 0.9946410372132858
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.001890160882438575,
+    "share_of_the_group_distance_squared": 0.0025332330688688062
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.001995028120096462,
+    "share_of_the_group_distance_squared": 0.002822121124323018
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 7.133951940872275e-05,
+    "share_of_the_group_distance_squared": 3.608593522488721e-06
+   }
+  }
+ },
+ {
+  "rounds": [
+   945,
+   960
+  ],
+  "group": "value_head",
+  "distance": 0.06473865669271825,
+  "sum_of_step_norms": 0.06559550752539799,
+  "if_unrelated": 0.01646128470873267,
+  "straightness": 0.9723009504001461,
+  "mean_step_norm": 0.004099719220337374,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.06450950862922368,
+    "share_of_the_group_distance_squared": 0.9929333560347079
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.003986898857370344,
+    "share_of_the_group_distance_squared": 0.0037926526460738174
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.0037040490226710426,
+    "share_of_the_group_distance_squared": 0.00327360356064628
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 4.031293213570525e-05,
+    "share_of_the_group_distance_squared": 3.877585721512988e-07
+   }
+  }
+ },
+ {
+  "rounds": [
+   961,
+   976
+  ],
+  "group": "value_head",
+  "distance": 0.049960072841890406,
+  "sum_of_step_norms": 0.05147435160933467,
+  "if_unrelated": 0.013129214143363316,
+  "straightness": 0.9379953280767948,
+  "mean_step_norm": 0.0032171469755834167,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.049776671809570947,
+    "share_of_the_group_distance_squared": 0.9926715717689162
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.0029777739035193374,
+    "share_of_the_group_distance_squared": 0.0035525263941697527
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.0030694502409897902,
+    "share_of_the_group_distance_squared": 0.003774635925204032
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 5.621144783576497e-05,
+    "share_of_the_group_distance_squared": 1.2659117101619308e-06
+   }
+  }
+ }
+]

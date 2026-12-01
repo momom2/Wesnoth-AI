@@ -15,6 +15,8 @@ the four changes at round 609; the switch's own files are in
 | `match_line.py` | The matches from the switch as a mean and as a line through the rounds, each against the switch match, with standard errors (matches taken as independent). |
 | `past_self.py` | The current network's wins against the past self each round draws (26 games a round), by where the self comes from and by its age. |
 | `adam_agreement.py` | Whether successive rounds' gradients point the same way, per parameter group, from Adam's saved first moment and the rounds' gradient norms. The run keeps `adam.pt` for its latest round only, so it reads that round. |
+| `group_steps.py` | How far a parameter group moved between two kept checkpoints (one every 16 rounds) against the norms of the steps between: how straight its path was, and which tensors carry the move. |
+| `tensor_drift.py` | One tensor at a list of kept checkpoints: its norm, the move between neighbours, the cosine between every two moves and of each move with the tensor. |
 
 | Output | Of |
 |---|---|
@@ -93,6 +95,13 @@ the four changes at round 609; the switch's own files are in
 | `match_line_0624_to_0960.json` | The twenty-two matches of rounds 624 to 960: their mean and the line through them. |
 | `past_self_753_to_960.json` | The second number over rounds 753 to 960 (845 of 1,664). |
 | `adam_agreement_round_0960.json` | The agreement between successive rounds' gradients at round 960, for the value head, the trunk and the encoder. |
+| `round_checks_945_to_976.json`, `pointer_weights_round_0976.json`, `advance_choices_round_0976.json`, `advance_choices_match_0976.json`, `match_pairs_0960_0976.json` | The match after round 976 and its rounds, as for the matches before. |
+| `match_line_0624_to_0976.json` | The twenty-three matches of rounds 624 to 976: their mean and the line through them. |
+| `past_self_753_to_976.json` | The second number over rounds 753 to 976 (927 of 1,820). |
+| `adam_agreement_round_0976.json` | The same agreement at round 976. |
+| `group_steps_value_head.json` | The value head over eight spans of sixteen rounds, from rounds 593 to 608 to rounds 961 to 976. |
+| `group_steps_trunk.json` | The trunk over four of those spans. |
+| `tensor_drift_value_head_0_weight.json` | The value head's first layer at thirteen checkpoints from round 464 to round 976. |
 
 The value estimate's reading on rounds 609 to 704 (`where_609_640.json`,
 `where_641_672.json`, `where_673_704.json`) is with the earlier windows,

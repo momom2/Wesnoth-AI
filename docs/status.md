@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-11-30.
+Last updated 2026-12-01.
 
 ## In one paragraph
 
@@ -350,6 +350,31 @@ night's training is clearly flawed or stalled."
       value head's successive rounds agree a little in direction
       (+0.055, the trunk's +0.001); no earlier reading exists to set it
       against.
+    - **Round 976: +198.7 ± 14.3** (607 of 800, 2026-12-01 04:03). The
+      twenty-three matches average +195.5 ± 3.0, flat (−0.009 ± 0.028
+      Elo a round). The first fixed number reads −12.5 ± 6.6 (1.9
+      standard errors), the second 927 of 1,820, 50.9% ± 1.2. Rounds
+      961 to 976 check out (exact check 7.8e-6 to 8.8e-6, value head's
+      cross-entropy 0.407 ± 0.009), and the update's norm has turned
+      down to 0.0077.
+  - **The value head is still pushed one way, at the pace the learning
+    rate allows** (read 2026-12-01, not registered;
+    `docs/audit_fixes_prereg_20261125.md`, "The value head is still
+    pushed one way"). It repeats on rounds 464 to 976 what was read on
+    rounds 0 to 208.
+    - Over sixteen rounds the value head moves nearly in a straight
+      line (0.89 to 0.97, where 1 is straight), and the trunk as
+      unrelated rounds would (0.59). Its weights move half to one
+      learning rate a round; the trunk's 0.15 to 0.19.
+    - From round 464 to round 976 its first layer went 85% as far as a
+      straight line would have taken it, 6.5% of its norm.
+    - It does not say where the value head is sent (a fixed place far
+      off, or one that moves with the play), nor what the lag costs in
+      games. The cross-entropy does not show it.
+    - The update's latest rise (rounds 929 to 960) is this pace
+      doubling. My guess that the pace follows how much the rounds'
+      gradients agree is rejected: the agreement rose from round 960 to
+      976 while the step fell by nearly half.
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in
@@ -801,6 +826,12 @@ both sides, 3,200 decisive games on the same seeds:
   Cause not established, cost in play not measured. Where it
   sits (by faction, map and side at turns 2 to 5) can be read from the
   logs on disk.
+- **The value head has not arrived where its gradient sends it** (read
+  2026-12-01, above). It moves in a near-constant direction at half to
+  one learning rate a weight a round, nearly 800 rounds after the same
+  was first read. The rulings stand (one learning rate for the whole
+  network; no refit outside the loop); what, if anything, to do about
+  it within them is the user's.
 - **Move the run back to the main checkout, at a stop** (not the user's
   to decide; a chore, possible since the merge of 2026-11-26). It
   executes from the worktree of `feature/advancement-choice`, whose code

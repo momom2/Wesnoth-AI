@@ -1,0 +1,57 @@
+{
+ "lr": 1e-05,
+ "switch_checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0608\\pi.pt",
+ "rounds": [
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0608\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.0,
+   "keys_rms_in_learning_rates": 0.0,
+   "keys_share_nonzero": 0.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.02952936986512819,
+    "moved_rms": 0.0,
+    "moved_rms_in_learning_rates": 0.0
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.029094222591222373,
+    "moved_rms": 0.0,
+    "moved_rms_in_learning_rates": 0.0
+   }
+  },
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0960\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.0001760007399590499,
+   "keys_rms_in_learning_rates": 17.60007399590499,
+   "keys_share_nonzero": 1.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.02952927170020078,
+    "moved_rms": 0.00025244039087498753,
+    "moved_rms_in_learning_rates": 25.244039087498752
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.02910294056552403,
+    "moved_rms": 0.00029194384073563835,
+    "moved_rms_in_learning_rates": 29.194384073563832
+   }
+  },
+  {
+   "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\round_0976\\pi.pt",
+   "weapon_target": 64,
+   "keys_rms": 0.0001747990293695222,
+   "keys_rms_in_learning_rates": 17.479902936952218,
+   "keys_share_nonzero": 1.0,
+   "weapon_q_proj.weight": {
+    "rms": 0.029529170691109104,
+    "moved_rms": 0.0002536955775736155,
+    "moved_rms_in_learning_rates": 25.36955775736155
+   },
+   "weapon_q_proj.bias": {
+    "rms": 0.02910248409965492,
+    "moved_rms": 0.00029313649312615666,
+    "moved_rms_in_learning_rates": 29.313649312615663
+   }
+  }
+ ]
+}

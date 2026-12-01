@@ -1,0 +1,1998 @@
+[
+ {
+  "rounds": [
+   593,
+   608
+  ],
+  "group": "trunk",
+  "distance": 0.07134749689939886,
+  "sum_of_step_norms": 0.09132402238306314,
+  "if_unrelated": 0.022839901963156915,
+  "straightness": 0.5843644320925444,
+  "mean_step_norm": 0.005707751398941446,
+  "tensors": {
+   "model.token_kind_embed.weight": {
+    "elements": 2688,
+    "distance": 0.000899319331321591,
+    "share_of_the_group_distance_squared": 0.0001588804185532152
+   },
+   "model.encoder.layers.0.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.012328259413542179,
+    "share_of_the_group_distance_squared": 0.02985699161042791
+   },
+   "model.encoder.layers.0.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006447160118469993,
+    "share_of_the_group_distance_squared": 8.165436955326569e-05
+   },
+   "model.encoder.layers.0.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.007448268726443545,
+    "share_of_the_group_distance_squared": 0.010898160305859723
+   },
+   "model.encoder.layers.0.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00037043934853946034,
+    "share_of_the_group_distance_squared": 2.695732167628497e-05
+   },
+   "model.encoder.layers.0.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.015859908204011765,
+    "share_of_the_group_distance_squared": 0.04941329971491907
+   },
+   "model.encoder.layers.0.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008191571278715711,
+    "share_of_the_group_distance_squared": 0.0001318186764424897
+   },
+   "model.encoder.layers.0.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015575159168332344,
+    "share_of_the_group_distance_squared": 0.04765489364219532
+   },
+   "model.encoder.layers.0.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0003815150305196558,
+    "share_of_the_group_distance_squared": 2.859340149466234e-05
+   },
+   "model.encoder.layers.0.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0003985429395180103,
+    "share_of_the_group_distance_squared": 3.120274176287088e-05
+   },
+   "model.encoder.layers.0.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00039927871757369505,
+    "share_of_the_group_distance_squared": 3.13180592498687e-05
+   },
+   "model.encoder.layers.0.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0003833546393950118,
+    "share_of_the_group_distance_squared": 2.8869812578232336e-05
+   },
+   "model.encoder.layers.0.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00039179036198463556,
+    "share_of_the_group_distance_squared": 3.0154352948369637e-05
+   },
+   "model.encoder.layers.1.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.012971805738485146,
+    "share_of_the_group_distance_squared": 0.033055474056666104
+   },
+   "model.encoder.layers.1.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006460737592487517,
+    "share_of_the_group_distance_squared": 8.199865369034827e-05
+   },
+   "model.encoder.layers.1.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.007548143866234412,
+    "share_of_the_group_distance_squared": 0.011192390540567735
+   },
+   "model.encoder.layers.1.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00035658368647247587,
+    "share_of_the_group_distance_squared": 2.4978448456048874e-05
+   },
+   "model.encoder.layers.1.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01403823987275044,
+    "share_of_the_group_distance_squared": 0.03871398125241139
+   },
+   "model.encoder.layers.1.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007003157109465183,
+    "share_of_the_group_distance_squared": 9.634523855177359e-05
+   },
+   "model.encoder.layers.1.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.013697395625991106,
+    "share_of_the_group_distance_squared": 0.03685687562312561
+   },
+   "model.encoder.layers.1.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0003523044364063017,
+    "share_of_the_group_distance_squared": 2.438252856273193e-05
+   },
+   "model.encoder.layers.1.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004003124090075948,
+    "share_of_the_group_distance_squared": 3.148042760859753e-05
+   },
+   "model.encoder.layers.1.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0003564792613974859,
+    "share_of_the_group_distance_squared": 2.4963820785057408e-05
+   },
+   "model.encoder.layers.1.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00038604364883237664,
+    "share_of_the_group_distance_squared": 2.9276242861240672e-05
+   },
+   "model.encoder.layers.1.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0003563421950998336,
+    "share_of_the_group_distance_squared": 2.4944627294500825e-05
+   },
+   "model.encoder.layers.2.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.013164335469201307,
+    "share_of_the_group_distance_squared": 0.0340439856992117
+   },
+   "model.encoder.layers.2.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007075411058489527,
+    "share_of_the_group_distance_squared": 9.834354731931109e-05
+   },
+   "model.encoder.layers.2.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.007542357525673536,
+    "share_of_the_group_distance_squared": 0.011175237142026532
+   },
+   "model.encoder.layers.2.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004067297210916975,
+    "share_of_the_group_distance_squared": 3.2497827962906234e-05
+   },
+   "model.encoder.layers.2.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.013126865878683993,
+    "share_of_the_group_distance_squared": 0.033850463007672874
+   },
+   "model.encoder.layers.2.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.000673732272465211,
+    "share_of_the_group_distance_squared": 8.916968233330815e-05
+   },
+   "model.encoder.layers.2.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.012540006546681387,
+    "share_of_the_group_distance_squared": 0.030891432216267094
+   },
+   "model.encoder.layers.2.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0003969657364818435,
+    "share_of_the_group_distance_squared": 3.095626553295134e-05
+   },
+   "model.encoder.layers.2.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00035178252837136996,
+    "share_of_the_group_distance_squared": 2.4310340929273107e-05
+   },
+   "model.encoder.layers.2.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004042895153071239,
+    "share_of_the_group_distance_squared": 3.210905135604242e-05
+   },
+   "model.encoder.layers.2.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0003545903211648929,
+    "share_of_the_group_distance_squared": 2.4699961224118772e-05
+   },
+   "model.encoder.layers.2.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00038109022558721205,
+    "share_of_the_group_distance_squared": 2.852976124680074e-05
+   },
+   "model.encoder.layers.3.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.012444224391595059,
+    "share_of_the_group_distance_squared": 0.030421329124522094
+   },
+   "model.encoder.layers.3.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006098327588288583,
+    "share_of_the_group_distance_squared": 7.305736721786789e-05
+   },
+   "model.encoder.layers.3.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.007539485682803706,
+    "share_of_the_group_distance_squared": 0.011166728551708735
+   },
+   "model.encoder.layers.3.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0003750434984170527,
+    "share_of_the_group_distance_squared": 2.7631585136886623e-05
+   },
+   "model.encoder.layers.3.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.013676187576650553,
+    "share_of_the_group_distance_squared": 0.03674283097938461
+   },
+   "model.encoder.layers.3.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007280812738006404,
+    "share_of_the_group_distance_squared": 0.0001041363232200146
+   },
+   "model.encoder.layers.3.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.012971412915205269,
+    "share_of_the_group_distance_squared": 0.03305347205888911
+   },
+   "model.encoder.layers.3.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004124495577924616,
+    "share_of_the_group_distance_squared": 3.34182883560172e-05
+   },
+   "model.encoder.layers.3.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00037294913922285956,
+    "share_of_the_group_distance_squared": 2.7323840134955256e-05
+   },
+   "model.encoder.layers.3.norm1.bias": {
+    "elements": 384,
+    "distance": 0.000374699749658551,
+    "share_of_the_group_distance_squared": 2.7580956501814334e-05
+   },
+   "model.encoder.layers.3.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0003818509638770246,
+    "share_of_the_group_distance_squared": 2.8643778048786612e-05
+   },
+   "model.encoder.layers.3.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00041921074006022994,
+    "share_of_the_group_distance_squared": 3.4522903850281375e-05
+   },
+   "model.encoder.layers.4.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.012945427057233096,
+    "share_of_the_group_distance_squared": 0.032921171516385794
+   },
+   "model.encoder.layers.4.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006909270699883735,
+    "share_of_the_group_distance_squared": 9.377928865317131e-05
+   },
+   "model.encoder.layers.4.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.00746304374179244,
+    "share_of_the_group_distance_squared": 0.010941440213885552
+   },
+   "model.encoder.layers.4.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0003788480960178131,
+    "share_of_the_group_distance_squared": 2.8195041319102257e-05
+   },
+   "model.encoder.layers.4.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.013807197159626517,
+    "share_of_the_group_distance_squared": 0.0374501507529424
+   },
+   "model.encoder.layers.4.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007106999332345184,
+    "share_of_the_group_distance_squared": 9.92236198387007e-05
+   },
+   "model.encoder.layers.4.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.01336303461855997,
+    "share_of_the_group_distance_squared": 0.03507944425677444
+   },
+   "model.encoder.layers.4.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0003418454802708835,
+    "share_of_the_group_distance_squared": 2.295631640286606e-05
+   },
+   "model.encoder.layers.4.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0003648386576476652,
+    "share_of_the_group_distance_squared": 2.6148345565394324e-05
+   },
+   "model.encoder.layers.4.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00037980742134440134,
+    "share_of_the_group_distance_squared": 2.833801399588036e-05
+   },
+   "model.encoder.layers.4.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00037030379883562546,
+    "share_of_the_group_distance_squared": 2.693759705229588e-05
+   },
+   "model.encoder.layers.4.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0003506008837345723,
+    "share_of_the_group_distance_squared": 2.4147297368277013e-05
+   },
+   "model.encoder.layers.5.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.013079865516074873,
+    "share_of_the_group_distance_squared": 0.033608495760589975
+   },
+   "model.encoder.layers.5.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006601070116269765,
+    "share_of_the_group_distance_squared": 8.559949630085709e-05
+   },
+   "model.encoder.layers.5.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.007495146615868292,
+    "share_of_the_group_distance_squared": 0.01103577361404681
+   },
+   "model.encoder.layers.5.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00037152995860959383,
+    "share_of_the_group_distance_squared": 2.711628537571565e-05
+   },
+   "model.encoder.layers.5.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.014457519357323178,
+    "share_of_the_group_distance_squared": 0.04106105298475021
+   },
+   "model.encoder.layers.5.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007267368054914212,
+    "share_of_the_group_distance_squared": 0.00010375208392503682
+   },
+   "model.encoder.layers.5.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.014238367015359776,
+    "share_of_the_group_distance_squared": 0.03982565104885477
+   },
+   "model.encoder.layers.5.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00038171636548568847,
+    "share_of_the_group_distance_squared": 2.8623588355335555e-05
+   },
+   "model.encoder.layers.5.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0003626898163465629,
+    "share_of_the_group_distance_squared": 2.5841233516441632e-05
+   },
+   "model.encoder.layers.5.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0003704058786040986,
+    "share_of_the_group_distance_squared": 2.6952450600590124e-05
+   },
+   "model.encoder.layers.5.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0003529858976946949,
+    "share_of_the_group_distance_squared": 2.447694587630518e-05
+   },
+   "model.encoder.layers.5.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00039007379673625206,
+    "share_of_the_group_distance_squared": 2.989069908549469e-05
+   },
+   "model.encoder.layers.6.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.012918157004139471,
+    "share_of_the_group_distance_squared": 0.03278261810975877
+   },
+   "model.encoder.layers.6.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006541294847235713,
+    "share_of_the_group_distance_squared": 8.405624170032768e-05
+   },
+   "model.encoder.layers.6.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.00774166813866534,
+    "share_of_the_group_distance_squared": 0.011773663481535758
+   },
+   "model.encoder.layers.6.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0003865783056273183,
+    "share_of_the_group_distance_squared": 2.9357392137860307e-05
+   },
+   "model.encoder.layers.6.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01347013109695672,
+    "share_of_the_group_distance_squared": 0.03564397762950408
+   },
+   "model.encoder.layers.6.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0006770007712844345,
+    "share_of_the_group_distance_squared": 9.003696441587239e-05
+   },
+   "model.encoder.layers.6.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.013392911838299156,
+    "share_of_the_group_distance_squared": 0.03523648162808367
+   },
+   "model.encoder.layers.6.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00037239294412279306,
+    "share_of_the_group_distance_squared": 2.724240246883354e-05
+   },
+   "model.encoder.layers.6.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00037643381242273425,
+    "share_of_the_group_distance_squared": 2.7836829523363064e-05
+   },
+   "model.encoder.layers.6.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0003849435742874396,
+    "share_of_the_group_distance_squared": 2.9109628737316695e-05
+   },
+   "model.encoder.layers.6.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0003910008590356752,
+    "share_of_the_group_distance_squared": 3.003294636973345e-05
+   },
+   "model.encoder.layers.6.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0003706375081553203,
+    "share_of_the_group_distance_squared": 2.698617002239725e-05
+   },
+   "model.encoder.layers.7.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.01320939170912656,
+    "share_of_the_group_distance_squared": 0.03427742231182277
+   },
+   "model.encoder.layers.7.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0006659525141798802,
+    "share_of_the_group_distance_squared": 8.712224203539292e-05
+   },
+   "model.encoder.layers.7.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.007514116143902046,
+    "share_of_the_group_distance_squared": 0.011091705363530503
+   },
+   "model.encoder.layers.7.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0003571412227840626,
+    "share_of_the_group_distance_squared": 2.5056619611113013e-05
+   },
+   "model.encoder.layers.7.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.0175327778574542,
+    "share_of_the_group_distance_squared": 0.06038707278191391
+   },
+   "model.encoder.layers.7.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008786401958296608,
+    "share_of_the_group_distance_squared": 0.00015165776527997
+   },
+   "model.encoder.layers.7.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.01671287952052024,
+    "share_of_the_group_distance_squared": 0.05487127888086525
+   },
+   "model.encoder.layers.7.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00028780727855487004,
+    "share_of_the_group_distance_squared": 1.627219212445e-05
+   },
+   "model.encoder.layers.7.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0003767810536152712,
+    "share_of_the_group_distance_squared": 2.7888209350588295e-05
+   },
+   "model.encoder.layers.7.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00034587919859282166,
+    "share_of_the_group_distance_squared": 2.350127397875914e-05
+   },
+   "model.encoder.layers.7.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00035437020100844666,
+    "share_of_the_group_distance_squared": 2.4669304596200757e-05
+   },
+   "model.encoder.layers.7.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00029845972876529106,
+    "share_of_the_group_distance_squared": 1.7499030875034984e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   913,
+   928
+  ],
+  "group": "trunk",
+  "distance": 0.08318422208959153,
+  "sum_of_step_norms": 0.1062241756335453,
+  "if_unrelated": 0.02655853900874633,
+  "straightness": 0.5874579189302319,
+  "mean_step_norm": 0.0066390109770965815,
+  "tensors": {
+   "model.token_kind_embed.weight": {
+    "elements": 2688,
+    "distance": 0.0015698055812942916,
+    "share_of_the_group_distance_squared": 0.00035613103223701496
+   },
+   "model.encoder.layers.0.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.015603679305911002,
+    "share_of_the_group_distance_squared": 0.03518617939803273
+   },
+   "model.encoder.layers.0.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007737445174925891,
+    "share_of_the_group_distance_squared": 8.651935046261279e-05
+   },
+   "model.encoder.layers.0.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009647882207717149,
+    "share_of_the_group_distance_squared": 0.013451851544023442
+   },
+   "model.encoder.layers.0.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005507388174513936,
+    "share_of_the_group_distance_squared": 4.383383376252544e-05
+   },
+   "model.encoder.layers.0.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.018170579338612176,
+    "share_of_the_group_distance_squared": 0.04771507704141296
+   },
+   "model.encoder.layers.0.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.000956776803612147,
+    "share_of_the_group_distance_squared": 0.00013229375879637785
+   },
+   "model.encoder.layers.0.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.017541024313189067,
+    "share_of_the_group_distance_squared": 0.04446599162558896
+   },
+   "model.encoder.layers.0.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004280058968961991,
+    "share_of_the_group_distance_squared": 2.6473879392073005e-05
+   },
+   "model.encoder.layers.0.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004588507014938647,
+    "share_of_the_group_distance_squared": 3.0427122347895834e-05
+   },
+   "model.encoder.layers.0.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004451958809906523,
+    "share_of_the_group_distance_squared": 2.8643122203542102e-05
+   },
+   "model.encoder.layers.0.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00045320914814305597,
+    "share_of_the_group_distance_squared": 2.968352108595866e-05
+   },
+   "model.encoder.layers.0.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00043051252050426716,
+    "share_of_the_group_distance_squared": 2.678487683828503e-05
+   },
+   "model.encoder.layers.1.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.015522972474592358,
+    "share_of_the_group_distance_squared": 0.034823134126629046
+   },
+   "model.encoder.layers.1.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008027489638074184,
+    "share_of_the_group_distance_squared": 9.312742357577418e-05
+   },
+   "model.encoder.layers.1.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009268212834303093,
+    "share_of_the_group_distance_squared": 0.012413952447787938
+   },
+   "model.encoder.layers.1.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004622932260586551,
+    "share_of_the_group_distance_squared": 3.0885393608338814e-05
+   },
+   "model.encoder.layers.1.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.017229457899018877,
+    "share_of_the_group_distance_squared": 0.042900396607995606
+   },
+   "model.encoder.layers.1.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008936964589268652,
+    "share_of_the_group_distance_squared": 0.0001154245407073292
+   },
+   "model.encoder.layers.1.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.016640992180923627,
+    "share_of_the_group_distance_squared": 0.04001994743687885
+   },
+   "model.encoder.layers.1.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004426156619140803,
+    "share_of_the_group_distance_squared": 2.8312070787520495e-05
+   },
+   "model.encoder.layers.1.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004794633229816803,
+    "share_of_the_group_distance_squared": 3.3222236291265154e-05
+   },
+   "model.encoder.layers.1.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00046673285816995494,
+    "share_of_the_group_distance_squared": 3.148145771771734e-05
+   },
+   "model.encoder.layers.1.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00045495084866097757,
+    "share_of_the_group_distance_squared": 2.9912109350109748e-05
+   },
+   "model.encoder.layers.1.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00045294470794962947,
+    "share_of_the_group_distance_squared": 2.9648891484782264e-05
+   },
+   "model.encoder.layers.2.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.015483131526756573,
+    "share_of_the_group_distance_squared": 0.03464461081182279
+   },
+   "model.encoder.layers.2.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007895438723699729,
+    "share_of_the_group_distance_squared": 9.008876129607899e-05
+   },
+   "model.encoder.layers.2.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009125818289377082,
+    "share_of_the_group_distance_squared": 0.012035432867557688
+   },
+   "model.encoder.layers.2.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00044259676896379527,
+    "share_of_the_group_distance_squared": 2.8309653850318008e-05
+   },
+   "model.encoder.layers.2.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.014873726995668198,
+    "share_of_the_group_distance_squared": 0.0319711083618394
+   },
+   "model.encoder.layers.2.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007690904315809636,
+    "share_of_the_group_distance_squared": 8.54816501565754e-05
+   },
+   "model.encoder.layers.2.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.014376017727885926,
+    "share_of_the_group_distance_squared": 0.029867252953674987
+   },
+   "model.encoder.layers.2.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00043334399691219157,
+    "share_of_the_group_distance_squared": 2.713836318368862e-05
+   },
+   "model.encoder.layers.2.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004624427622907221,
+    "share_of_the_group_distance_squared": 3.090537760156075e-05
+   },
+   "model.encoder.layers.2.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00044511929264001715,
+    "share_of_the_group_distance_squared": 2.8633267930924502e-05
+   },
+   "model.encoder.layers.2.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004220696899322821,
+    "share_of_the_group_distance_squared": 2.5744615587533533e-05
+   },
+   "model.encoder.layers.2.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00041593779988864876,
+    "share_of_the_group_distance_squared": 2.500200636311982e-05
+   },
+   "model.encoder.layers.3.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.015443246372970836,
+    "share_of_the_group_distance_squared": 0.03446634896150455
+   },
+   "model.encoder.layers.3.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007456101316779313,
+    "share_of_the_group_distance_squared": 8.034182308633038e-05
+   },
+   "model.encoder.layers.3.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.00906020512418543,
+    "share_of_the_group_distance_squared": 0.011862989372926831
+   },
+   "model.encoder.layers.3.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004171083210182368,
+    "share_of_the_group_distance_squared": 2.5142924335286068e-05
+   },
+   "model.encoder.layers.3.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.015612871627556847,
+    "share_of_the_group_distance_squared": 0.035227648841774234
+   },
+   "model.encoder.layers.3.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007970238985614972,
+    "share_of_the_group_distance_squared": 9.180382330693253e-05
+   },
+   "model.encoder.layers.3.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.014341948466731293,
+    "share_of_the_group_distance_squared": 0.02972585781568886
+   },
+   "model.encoder.layers.3.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004159293386595855,
+    "share_of_the_group_distance_squared": 2.5000989165109795e-05
+   },
+   "model.encoder.layers.3.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00043592119282144217,
+    "share_of_the_group_distance_squared": 2.7462119166395897e-05
+   },
+   "model.encoder.layers.3.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004208640731276266,
+    "share_of_the_group_distance_squared": 2.5597749737533682e-05
+   },
+   "model.encoder.layers.3.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00044413482658216166,
+    "share_of_the_group_distance_squared": 2.8506752146173873e-05
+   },
+   "model.encoder.layers.3.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00042044670003405974,
+    "share_of_the_group_distance_squared": 2.5547004068886115e-05
+   },
+   "model.encoder.layers.4.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.0154363248946608,
+    "share_of_the_group_distance_squared": 0.034435461074131334
+   },
+   "model.encoder.layers.4.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007376617787695884,
+    "share_of_the_group_distance_squared": 7.86380333615981e-05
+   },
+   "model.encoder.layers.4.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009111174709982775,
+    "share_of_the_group_distance_squared": 0.011996838977227251
+   },
+   "model.encoder.layers.4.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004262987823578008,
+    "share_of_the_group_distance_squared": 2.6263116802051947e-05
+   },
+   "model.encoder.layers.4.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01676483473309503,
+    "share_of_the_group_distance_squared": 0.04061782217112675
+   },
+   "model.encoder.layers.4.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008694355167900938,
+    "share_of_the_group_distance_squared": 0.00010924280313233984
+   },
+   "model.encoder.layers.4.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.01578528877760148,
+    "share_of_the_group_distance_squared": 0.03601000183201053
+   },
+   "model.encoder.layers.4.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004688573781675196,
+    "share_of_the_group_distance_squared": 3.17687107256867e-05
+   },
+   "model.encoder.layers.4.norm1.weight": {
+    "elements": 384,
+    "distance": 0.000436570484416017,
+    "share_of_the_group_distance_squared": 2.7543988103953816e-05
+   },
+   "model.encoder.layers.4.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00042941551490304023,
+    "share_of_the_group_distance_squared": 2.664854759191428e-05
+   },
+   "model.encoder.layers.4.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004440404062433719,
+    "share_of_the_group_distance_squared": 2.849463271340838e-05
+   },
+   "model.encoder.layers.4.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00046791759466821434,
+    "share_of_the_group_distance_squared": 3.164148317229147e-05
+   },
+   "model.encoder.layers.5.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.015572453006126719,
+    "share_of_the_group_distance_squared": 0.03504549017165615
+   },
+   "model.encoder.layers.5.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008205332277880186,
+    "share_of_the_group_distance_squared": 9.729945913343825e-05
+   },
+   "model.encoder.layers.5.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009336512571491335,
+    "share_of_the_group_distance_squared": 0.01259758952753133
+   },
+   "model.encoder.layers.5.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00047616290551202026,
+    "share_of_the_group_distance_squared": 3.2766435558417103e-05
+   },
+   "model.encoder.layers.5.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.015939956591495122,
+    "share_of_the_group_distance_squared": 0.03671912719303204
+   },
+   "model.encoder.layers.5.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008185214614022238,
+    "share_of_the_group_distance_squared": 9.682293042175676e-05
+   },
+   "model.encoder.layers.5.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.01566835845581003,
+    "share_of_the_group_distance_squared": 0.03547848596062911
+   },
+   "model.encoder.layers.5.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00046675337292984557,
+    "share_of_the_group_distance_squared": 3.148422524834337e-05
+   },
+   "model.encoder.layers.5.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00047418886755104566,
+    "share_of_the_group_distance_squared": 3.249531779691321e-05
+   },
+   "model.encoder.layers.5.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00047950332879080604,
+    "share_of_the_group_distance_squared": 3.322778056474162e-05
+   },
+   "model.encoder.layers.5.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00047131865469577104,
+    "share_of_the_group_distance_squared": 3.210312720224488e-05
+   },
+   "model.encoder.layers.5.norm2.bias": {
+    "elements": 384,
+    "distance": 0.000471690142441341,
+    "share_of_the_group_distance_squared": 3.2153753750396905e-05
+   },
+   "model.encoder.layers.6.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.015708734373526358,
+    "share_of_the_group_distance_squared": 0.03566157114008208
+   },
+   "model.encoder.layers.6.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007783101903945628,
+    "share_of_the_group_distance_squared": 8.754342106801971e-05
+   },
+   "model.encoder.layers.6.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009131579967837047,
+    "share_of_the_group_distance_squared": 0.012050635051673905
+   },
+   "model.encoder.layers.6.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00046804533188728837,
+    "share_of_the_group_distance_squared": 3.165876120073234e-05
+   },
+   "model.encoder.layers.6.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01594796498665486,
+    "share_of_the_group_distance_squared": 0.03675603258213678
+   },
+   "model.encoder.layers.6.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008078848116957449,
+    "share_of_the_group_distance_squared": 9.432286151680322e-05
+   },
+   "model.encoder.layers.6.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015150730802449512,
+    "share_of_the_group_distance_squared": 0.03317303785378655
+   },
+   "model.encoder.layers.6.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00043421948429086984,
+    "share_of_the_group_distance_squared": 2.7248129536215204e-05
+   },
+   "model.encoder.layers.6.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00046829419710246815,
+    "share_of_the_group_distance_squared": 3.16924368235729e-05
+   },
+   "model.encoder.layers.6.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004732508437160472,
+    "share_of_the_group_distance_squared": 3.23668827529863e-05
+   },
+   "model.encoder.layers.6.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00046230491012193525,
+    "share_of_the_group_distance_squared": 3.088695483153357e-05
+   },
+   "model.encoder.layers.6.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00043154946824595393,
+    "share_of_the_group_distance_squared": 2.6914062242048802e-05
+   },
+   "model.encoder.layers.7.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.01510912339820683,
+    "share_of_the_group_distance_squared": 0.03299108639816432
+   },
+   "model.encoder.layers.7.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007848112982891479,
+    "share_of_the_group_distance_squared": 8.901200302484302e-05
+   },
+   "model.encoder.layers.7.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.008804988443385392,
+    "share_of_the_group_distance_squared": 0.01120406607547662
+   },
+   "model.encoder.layers.7.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00043344334759375146,
+    "share_of_the_group_distance_squared": 2.7150808372600906e-05
+   },
+   "model.encoder.layers.7.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.018777888287390375,
+    "share_of_the_group_distance_squared": 0.05095790712175676
+   },
+   "model.encoder.layers.7.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0009513628198742875,
+    "share_of_the_group_distance_squared": 0.00013080080908996094
+   },
+   "model.encoder.layers.7.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.018636670101884103,
+    "share_of_the_group_distance_squared": 0.050194336287770334
+   },
+   "model.encoder.layers.7.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00047958468494685707,
+    "share_of_the_group_distance_squared": 3.3239056873656946e-05
+   },
+   "model.encoder.layers.7.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004533886339030467,
+    "share_of_the_group_distance_squared": 2.9707037046963752e-05
+   },
+   "model.encoder.layers.7.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004376595789654976,
+    "share_of_the_group_distance_squared": 2.768158524250855e-05
+   },
+   "model.encoder.layers.7.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004719162546143369,
+    "share_of_the_group_distance_squared": 3.218458796572746e-05
+   },
+   "model.encoder.layers.7.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004418571908252893,
+    "share_of_the_group_distance_squared": 2.8215122170211275e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   945,
+   960
+  ],
+  "group": "trunk",
+  "distance": 0.0887467929781058,
+  "sum_of_step_norms": 0.11279240574158826,
+  "if_unrelated": 0.028199046047925103,
+  "straightness": 0.5936817584952753,
+  "mean_step_norm": 0.007049525358849266,
+  "tensors": {
+   "model.token_kind_embed.weight": {
+    "elements": 2688,
+    "distance": 0.0016187511730288346,
+    "share_of_the_group_distance_squared": 0.0003327015745675107
+   },
+   "model.encoder.layers.0.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016042701762090647,
+    "share_of_the_group_distance_squared": 0.032677564746923626
+   },
+   "model.encoder.layers.0.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008108424050872893,
+    "share_of_the_group_distance_squared": 8.347714172145974e-05
+   },
+   "model.encoder.layers.0.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.010550704712323654,
+    "share_of_the_group_distance_squared": 0.014133756365294847
+   },
+   "model.encoder.layers.0.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005571123104464041,
+    "share_of_the_group_distance_squared": 3.9407617052390585e-05
+   },
+   "model.encoder.layers.0.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.018831520532853058,
+    "share_of_the_group_distance_squared": 0.04502621494164655
+   },
+   "model.encoder.layers.0.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0009651089443316632,
+    "share_of_the_group_distance_squared": 0.0001182625788544541
+   },
+   "model.encoder.layers.0.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.01840781103141027,
+    "share_of_the_group_distance_squared": 0.04302282843756186
+   },
+   "model.encoder.layers.0.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0005298402565586691,
+    "share_of_the_group_distance_squared": 3.564384682208187e-05
+   },
+   "model.encoder.layers.0.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00047715878070867353,
+    "share_of_the_group_distance_squared": 2.8908163628200177e-05
+   },
+   "model.encoder.layers.0.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0005114876937254838,
+    "share_of_the_group_distance_squared": 3.3217354569334346e-05
+   },
+   "model.encoder.layers.0.norm2.weight": {
+    "elements": 384,
+    "distance": 0.00048043004603580885,
+    "share_of_the_group_distance_squared": 2.9305894685302526e-05
+   },
+   "model.encoder.layers.0.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0005317065635138914,
+    "share_of_the_group_distance_squared": 3.589539251888644e-05
+   },
+   "model.encoder.layers.1.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016251436481280336,
+    "share_of_the_group_distance_squared": 0.03353344509773618
+   },
+   "model.encoder.layers.1.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008192458051401119,
+    "share_of_the_group_distance_squared": 8.52163869052665e-05
+   },
+   "model.encoder.layers.1.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009957586578505661,
+    "share_of_the_group_distance_squared": 0.012589336626648302
+   },
+   "model.encoder.layers.1.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005358695833596483,
+    "share_of_the_group_distance_squared": 3.645968206782025e-05
+   },
+   "model.encoder.layers.1.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.018230343352720602,
+    "share_of_the_group_distance_squared": 0.04219727056921921
+   },
+   "model.encoder.layers.1.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.000951084158503867,
+    "share_of_the_group_distance_squared": 0.00011485041267153568
+   },
+   "model.encoder.layers.1.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.017578411788891076,
+    "share_of_the_group_distance_squared": 0.03923321804199506
+   },
+   "model.encoder.layers.1.linear2.bias": {
+    "elements": 384,
+    "distance": 0.000521242835876944,
+    "share_of_the_group_distance_squared": 3.4496486328702756e-05
+   },
+   "model.encoder.layers.1.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004931288767078215,
+    "share_of_the_group_distance_squared": 3.087560906860666e-05
+   },
+   "model.encoder.layers.1.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0005408816453748714,
+    "share_of_the_group_distance_squared": 3.7144896459523986e-05
+   },
+   "model.encoder.layers.1.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004936823312255018,
+    "share_of_the_group_distance_squared": 3.094495335355313e-05
+   },
+   "model.encoder.layers.1.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0005070669928906265,
+    "share_of_the_group_distance_squared": 3.264565200400703e-05
+   },
+   "model.encoder.layers.2.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016306547708592113,
+    "share_of_the_group_distance_squared": 0.033761265311311774
+   },
+   "model.encoder.layers.2.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008352559325117489,
+    "share_of_the_group_distance_squared": 8.857961775994713e-05
+   },
+   "model.encoder.layers.2.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009702746891855206,
+    "share_of_the_group_distance_squared": 0.011953196770613171
+   },
+   "model.encoder.layers.2.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004976578465712655,
+    "share_of_the_group_distance_squared": 3.1445345870109484e-05
+   },
+   "model.encoder.layers.2.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01586945779385446,
+    "share_of_the_group_distance_squared": 0.03197561021608373
+   },
+   "model.encoder.layers.2.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008140158656783673,
+    "share_of_the_group_distance_squared": 8.41318431052201e-05
+   },
+   "model.encoder.layers.2.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015465429839756841,
+    "share_of_the_group_distance_squared": 0.030368172256414912
+   },
+   "model.encoder.layers.2.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00047107762872509453,
+    "share_of_the_group_distance_squared": 2.8176018547710923e-05
+   },
+   "model.encoder.layers.2.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0005090814042344663,
+    "share_of_the_group_distance_squared": 3.290554822148807e-05
+   },
+   "model.encoder.layers.2.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004955939913877834,
+    "share_of_the_group_distance_squared": 3.118507038667666e-05
+   },
+   "model.encoder.layers.2.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0005012454117398175,
+    "share_of_the_group_distance_squared": 3.1900352675752164e-05
+   },
+   "model.encoder.layers.2.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00045782894957867445,
+    "share_of_the_group_distance_squared": 2.6613449256373887e-05
+   },
+   "model.encoder.layers.3.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016697905023611518,
+    "share_of_the_group_distance_squared": 0.0354012532559645
+   },
+   "model.encoder.layers.3.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008272360834816189,
+    "share_of_the_group_distance_squared": 8.688676016912393e-05
+   },
+   "model.encoder.layers.3.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.00986031792873534,
+    "share_of_the_group_distance_squared": 0.012344585171421403
+   },
+   "model.encoder.layers.3.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00048085472293586944,
+    "share_of_the_group_distance_squared": 2.9357727568100125e-05
+   },
+   "model.encoder.layers.3.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.016412558381472625,
+    "share_of_the_group_distance_squared": 0.03420166366316862
+   },
+   "model.encoder.layers.3.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008452897080162253,
+    "share_of_the_group_distance_squared": 9.072058171421759e-05
+   },
+   "model.encoder.layers.3.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015716509606819713,
+    "share_of_the_group_distance_squared": 0.03136222517526408
+   },
+   "model.encoder.layers.3.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004856847757999955,
+    "share_of_the_group_distance_squared": 2.9950470187060815e-05
+   },
+   "model.encoder.layers.3.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0005032187608064757,
+    "share_of_the_group_distance_squared": 3.2152023591530056e-05
+   },
+   "model.encoder.layers.3.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00048330725166246977,
+    "share_of_the_group_distance_squared": 2.9657960803524145e-05
+   },
+   "model.encoder.layers.3.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004950976499149652,
+    "share_of_the_group_distance_squared": 3.112263745512416e-05
+   },
+   "model.encoder.layers.3.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00047490906025825203,
+    "share_of_the_group_distance_squared": 2.863621234278838e-05
+   },
+   "model.encoder.layers.4.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.017064874337054472,
+    "share_of_the_group_distance_squared": 0.036974375977983726
+   },
+   "model.encoder.layers.4.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008388089027343557,
+    "share_of_the_group_distance_squared": 8.933481171594071e-05
+   },
+   "model.encoder.layers.4.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009876528695755657,
+    "share_of_the_group_distance_squared": 0.012385208545721619
+   },
+   "model.encoder.layers.4.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00048763775458790455,
+    "share_of_the_group_distance_squared": 3.0191821111566377e-05
+   },
+   "model.encoder.layers.4.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.017421626718421186,
+    "share_of_the_group_distance_squared": 0.038536482618290374
+   },
+   "model.encoder.layers.4.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008926326682568788,
+    "share_of_the_group_distance_squared": 0.00010116731359988075
+   },
+   "model.encoder.layers.4.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.017126043687306997,
+    "share_of_the_group_distance_squared": 0.037239921690125716
+   },
+   "model.encoder.layers.4.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0005070879923883694,
+    "share_of_the_group_distance_squared": 3.264835601156655e-05
+   },
+   "model.encoder.layers.4.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004988920126039525,
+    "share_of_the_group_distance_squared": 3.160150496584038e-05
+   },
+   "model.encoder.layers.4.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004965799468865088,
+    "share_of_the_group_distance_squared": 3.1309275590687886e-05
+   },
+   "model.encoder.layers.4.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004944733865350331,
+    "share_of_the_group_distance_squared": 3.104420252771903e-05
+   },
+   "model.encoder.layers.4.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004935660263983523,
+    "share_of_the_group_distance_squared": 3.0930374652716325e-05
+   },
+   "model.encoder.layers.5.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016905434149187746,
+    "share_of_the_group_distance_squared": 0.0362866871766533
+   },
+   "model.encoder.layers.5.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008846127035945797,
+    "share_of_the_group_distance_squared": 9.935758057943532e-05
+   },
+   "model.encoder.layers.5.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.010206459732529857,
+    "share_of_the_group_distance_squared": 0.013226499411730881
+   },
+   "model.encoder.layers.5.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005079273286910656,
+    "share_of_the_group_distance_squared": 3.275652512474746e-05
+   },
+   "model.encoder.layers.5.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01697932131890546,
+    "share_of_the_group_distance_squared": 0.036604570724064416
+   },
+   "model.encoder.layers.5.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008745326831581248,
+    "share_of_the_group_distance_squared": 9.710615388885625e-05
+   },
+   "model.encoder.layers.5.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.016196141594033053,
+    "share_of_the_group_distance_squared": 0.033305640792805416
+   },
+   "model.encoder.layers.5.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004940823273597329,
+    "share_of_the_group_distance_squared": 3.0995118714508334e-05
+   },
+   "model.encoder.layers.5.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0005167383075012345,
+    "share_of_the_group_distance_squared": 3.3902832251415755e-05
+   },
+   "model.encoder.layers.5.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0005163953176294203,
+    "share_of_the_group_distance_squared": 3.3857840545890206e-05
+   },
+   "model.encoder.layers.5.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004968157375430833,
+    "share_of_the_group_distance_squared": 3.1339015766031045e-05
+   },
+   "model.encoder.layers.5.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00050365783341972,
+    "share_of_the_group_distance_squared": 3.220815517044694e-05
+   },
+   "model.encoder.layers.6.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016632858278126786,
+    "share_of_the_group_distance_squared": 0.03512597906455073
+   },
+   "model.encoder.layers.6.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008266107702052588,
+    "share_of_the_group_distance_squared": 8.675545325201202e-05
+   },
+   "model.encoder.layers.6.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009873368749461013,
+    "share_of_the_group_distance_squared": 0.012377284641629715
+   },
+   "model.encoder.layers.6.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005093226034410235,
+    "share_of_the_group_distance_squared": 3.293673644503974e-05
+   },
+   "model.encoder.layers.6.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.016335261658788958,
+    "share_of_the_group_distance_squared": 0.03388026938573196
+   },
+   "model.encoder.layers.6.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0007960280075894856,
+    "share_of_the_group_distance_squared": 8.045468903222651e-05
+   },
+   "model.encoder.layers.6.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015921615213262876,
+    "share_of_the_group_distance_squared": 0.03218614116408189
+   },
+   "model.encoder.layers.6.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0005127055063335447,
+    "share_of_the_group_distance_squared": 3.3375718771833e-05
+   },
+   "model.encoder.layers.6.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004857177565557274,
+    "share_of_the_group_distance_squared": 2.9954537939351035e-05
+   },
+   "model.encoder.layers.6.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0005120065603468439,
+    "share_of_the_group_distance_squared": 3.328478187504653e-05
+   },
+   "model.encoder.layers.6.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004961688975127927,
+    "share_of_the_group_distance_squared": 3.1257463866493274e-05
+   },
+   "model.encoder.layers.6.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0005112318048284381,
+    "share_of_the_group_distance_squared": 3.3184126688646376e-05
+   },
+   "model.encoder.layers.7.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.01689708798056614,
+    "share_of_the_group_distance_squared": 0.03625086673597013
+   },
+   "model.encoder.layers.7.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008254300221832642,
+    "share_of_the_group_distance_squared": 8.6507783677838e-05
+   },
+   "model.encoder.layers.7.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.010011382052725455,
+    "share_of_the_group_distance_squared": 0.01272573086940639
+   },
+   "model.encoder.layers.7.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005080076304771901,
+    "share_of_the_group_distance_squared": 3.2766883360093025e-05
+   },
+   "model.encoder.layers.7.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.020277581701806546,
+    "share_of_the_group_distance_squared": 0.05220678914977861
+   },
+   "model.encoder.layers.7.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.001030464730589958,
+    "share_of_the_group_distance_squared": 0.00013482205042722378
+   },
+   "model.encoder.layers.7.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.020532088077531874,
+    "share_of_the_group_distance_squared": 0.0535255207436329
+   },
+   "model.encoder.layers.7.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00042704227290755277,
+    "share_of_the_group_distance_squared": 2.3154552922988986e-05
+   },
+   "model.encoder.layers.7.norm1.weight": {
+    "elements": 384,
+    "distance": 0.000489946387675382,
+    "share_of_the_group_distance_squared": 3.047837329882728e-05
+   },
+   "model.encoder.layers.7.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0005046698636380428,
+    "share_of_the_group_distance_squared": 3.2337720809370456e-05
+   },
+   "model.encoder.layers.7.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004736933485832474,
+    "share_of_the_group_distance_squared": 2.848978928416895e-05
+   },
+   "model.encoder.layers.7.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004699212140819793,
+    "share_of_the_group_distance_squared": 2.8037853772232446e-05
+   }
+  }
+ },
+ {
+  "rounds": [
+   961,
+   976
+  ],
+  "group": "trunk",
+  "distance": 0.08800422762366278,
+  "sum_of_step_norms": 0.11184819245651595,
+  "if_unrelated": 0.027962550825826715,
+  "straightness": 0.5936879438673944,
+  "mean_step_norm": 0.006990512028532247,
+  "tensors": {
+   "model.token_kind_embed.weight": {
+    "elements": 2688,
+    "distance": 0.001151081883307549,
+    "share_of_the_group_distance_squared": 0.00017108241259546948
+   },
+   "model.encoder.layers.0.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.01588935207125228,
+    "share_of_the_group_distance_squared": 0.032599077083516476
+   },
+   "model.encoder.layers.0.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008255157771475843,
+    "share_of_the_group_distance_squared": 8.799210036020732e-05
+   },
+   "model.encoder.layers.0.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.008681056543377252,
+    "share_of_the_group_distance_squared": 0.009730565908233447
+   },
+   "model.encoder.layers.0.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0003813741268677294,
+    "share_of_the_group_distance_squared": 1.8779991068592113e-05
+   },
+   "model.encoder.layers.0.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.018355199623568096,
+    "share_of_the_group_distance_squared": 0.043502193197945675
+   },
+   "model.encoder.layers.0.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0009208626419516554,
+    "share_of_the_group_distance_squared": 0.00010949206282641672
+   },
+   "model.encoder.layers.0.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.018183323110032238,
+    "share_of_the_group_distance_squared": 0.04269130599074749
+   },
+   "model.encoder.layers.0.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00039976053994030127,
+    "share_of_the_group_distance_squared": 2.0634444166274144e-05
+   },
+   "model.encoder.layers.0.norm1.weight": {
+    "elements": 384,
+    "distance": 0.000486757261616515,
+    "share_of_the_group_distance_squared": 3.0592699939479444e-05
+   },
+   "model.encoder.layers.0.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00040177409676252825,
+    "share_of_the_group_distance_squared": 2.084283524019324e-05
+   },
+   "model.encoder.layers.0.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004912664360091913,
+    "share_of_the_group_distance_squared": 3.1162128621359254e-05
+   },
+   "model.encoder.layers.0.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00039195996428033857,
+    "share_of_the_group_distance_squared": 1.9837016177536002e-05
+   },
+   "model.encoder.layers.1.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016445691146230564,
+    "share_of_the_group_distance_squared": 0.03492184564087846
+   },
+   "model.encoder.layers.1.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008045244532205798,
+    "share_of_the_group_distance_squared": 8.35740457236868e-05
+   },
+   "model.encoder.layers.1.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009612815191936835,
+    "share_of_the_group_distance_squared": 0.011931474424995765
+   },
+   "model.encoder.layers.1.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00044572793436742044,
+    "share_of_the_group_distance_squared": 2.5652673533500133e-05
+   },
+   "model.encoder.layers.1.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.017785794801721513,
+    "share_of_the_group_distance_squared": 0.04084505484960484
+   },
+   "model.encoder.layers.1.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0009088181877110461,
+    "share_of_the_group_distance_squared": 0.00010664658377621366
+   },
+   "model.encoder.layers.1.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.01745019516585392,
+    "share_of_the_group_distance_squared": 0.03931818898018981
+   },
+   "model.encoder.layers.1.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00041542133023181343,
+    "share_of_the_group_distance_squared": 2.2282838507899156e-05
+   },
+   "model.encoder.layers.1.norm1.weight": {
+    "elements": 384,
+    "distance": 0.000499332275724523,
+    "share_of_the_group_distance_squared": 3.219379736972573e-05
+   },
+   "model.encoder.layers.1.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004510649428562162,
+    "share_of_the_group_distance_squared": 2.6270665703314756e-05
+   },
+   "model.encoder.layers.1.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0005141891266560688,
+    "share_of_the_group_distance_squared": 3.413804965698848e-05
+   },
+   "model.encoder.layers.1.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004035056169369223,
+    "share_of_the_group_distance_squared": 2.1022874510175954e-05
+   },
+   "model.encoder.layers.2.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016396503445048654,
+    "share_of_the_group_distance_squared": 0.03471326133685203
+   },
+   "model.encoder.layers.2.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.000814593180856916,
+    "share_of_the_group_distance_squared": 8.567901579126823e-05
+   },
+   "model.encoder.layers.2.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009569968566204866,
+    "share_of_the_group_distance_squared": 0.01182534857400175
+   },
+   "model.encoder.layers.2.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004413019183342335,
+    "share_of_the_group_distance_squared": 2.514574802252098e-05
+   },
+   "model.encoder.layers.2.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01585757035558278,
+    "share_of_the_group_distance_squared": 0.03246879883912566
+   },
+   "model.encoder.layers.2.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008022217761237924,
+    "share_of_the_group_distance_squared": 8.309632590433364e-05
+   },
+   "model.encoder.layers.2.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015374316081252434,
+    "share_of_the_group_distance_squared": 0.03052000073026586
+   },
+   "model.encoder.layers.2.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00042627568918306993,
+    "share_of_the_group_distance_squared": 2.3462487762023964e-05
+   },
+   "model.encoder.layers.2.norm1.weight": {
+    "elements": 384,
+    "distance": 0.000496824382988751,
+    "share_of_the_group_distance_squared": 3.187122324430739e-05
+   },
+   "model.encoder.layers.2.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0004413416463353772,
+    "share_of_the_group_distance_squared": 2.51502756949897e-05
+   },
+   "model.encoder.layers.2.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004890969311405311,
+    "share_of_the_group_distance_squared": 3.0887503265606114e-05
+   },
+   "model.encoder.layers.2.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004147829675755488,
+    "share_of_the_group_distance_squared": 2.2214408690807583e-05
+   },
+   "model.encoder.layers.3.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016280329915994204,
+    "share_of_the_group_distance_squared": 0.034223098845898005
+   },
+   "model.encoder.layers.3.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007858119862695131,
+    "share_of_the_group_distance_squared": 7.973155360786873e-05
+   },
+   "model.encoder.layers.3.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009389251096382575,
+    "share_of_the_group_distance_squared": 0.011382950197503268
+   },
+   "model.encoder.layers.3.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004096667585080561,
+    "share_of_the_group_distance_squared": 2.1669773888042315e-05
+   },
+   "model.encoder.layers.3.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.016682913051156142,
+    "share_of_the_group_distance_squared": 0.03593657647180315
+   },
+   "model.encoder.layers.3.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008495674391746317,
+    "share_of_the_group_distance_squared": 9.319414899756495e-05
+   },
+   "model.encoder.layers.3.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.016339651889506625,
+    "share_of_the_group_distance_squared": 0.034472956255870955
+   },
+   "model.encoder.layers.3.linear2.bias": {
+    "elements": 384,
+    "distance": 0.000435469607106248,
+    "share_of_the_group_distance_squared": 2.4485480315851467e-05
+   },
+   "model.encoder.layers.3.norm1.weight": {
+    "elements": 384,
+    "distance": 0.00046570103761766436,
+    "share_of_the_group_distance_squared": 2.8003179215228733e-05
+   },
+   "model.encoder.layers.3.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00041267121545629845,
+    "share_of_the_group_distance_squared": 2.1988787533202866e-05
+   },
+   "model.encoder.layers.3.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004900060580345871,
+    "share_of_the_group_distance_squared": 3.100243654814673e-05
+   },
+   "model.encoder.layers.3.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004246662549207498,
+    "share_of_the_group_distance_squared": 2.3285653627028236e-05
+   },
+   "model.encoder.layers.4.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016553491362120542,
+    "share_of_the_group_distance_squared": 0.03538116604733914
+   },
+   "model.encoder.layers.4.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0007595349330106117,
+    "share_of_the_group_distance_squared": 7.448836378986457e-05
+   },
+   "model.encoder.layers.4.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.00976518697706968,
+    "share_of_the_group_distance_squared": 0.012312721468466556
+   },
+   "model.encoder.layers.4.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.00047341919375942874,
+    "share_of_the_group_distance_squared": 2.8939075418786385e-05
+   },
+   "model.encoder.layers.4.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.017392238442002134,
+    "share_of_the_group_distance_squared": 0.03905745043516235
+   },
+   "model.encoder.layers.4.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008876784930312161,
+    "share_of_the_group_distance_squared": 0.0001017429496556144
+   },
+   "model.encoder.layers.4.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.016497729343938398,
+    "share_of_the_group_distance_squared": 0.0351431978522636
+   },
+   "model.encoder.layers.4.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00044488230855493617,
+    "share_of_the_group_distance_squared": 2.5555430422232173e-05
+   },
+   "model.encoder.layers.4.norm1.weight": {
+    "elements": 384,
+    "distance": 0.000486331774544464,
+    "share_of_the_group_distance_squared": 3.053923957970724e-05
+   },
+   "model.encoder.layers.4.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00047704818942908943,
+    "share_of_the_group_distance_squared": 2.9384440944396666e-05
+   },
+   "model.encoder.layers.4.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004921008348799806,
+    "share_of_the_group_distance_squared": 3.1268074089920105e-05
+   },
+   "model.encoder.layers.4.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004356246635997263,
+    "share_of_the_group_distance_squared": 2.4502920378649647e-05
+   },
+   "model.encoder.layers.5.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016558556210556605,
+    "share_of_the_group_distance_squared": 0.03540282041069045
+   },
+   "model.encoder.layers.5.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008190491224650064,
+    "share_of_the_group_distance_squared": 8.661893254477955e-05
+   },
+   "model.encoder.layers.5.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009877227687017603,
+    "share_of_the_group_distance_squared": 0.01259688193412249
+   },
+   "model.encoder.layers.5.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004734799318648169,
+    "share_of_the_group_distance_squared": 2.8946501469059024e-05
+   },
+   "model.encoder.layers.5.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.017235845672126077,
+    "share_of_the_group_distance_squared": 0.03835819143648887
+   },
+   "model.encoder.layers.5.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008780677649810816,
+    "share_of_the_group_distance_squared": 9.955177239826423e-05
+   },
+   "model.encoder.layers.5.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.015649909937045146,
+    "share_of_the_group_distance_squared": 0.031623986347278976
+   },
+   "model.encoder.layers.5.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00046545770752671003,
+    "share_of_the_group_distance_squared": 2.7973923381876584e-05
+   },
+   "model.encoder.layers.5.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004891053643666643,
+    "share_of_the_group_distance_squared": 3.088856842684027e-05
+   },
+   "model.encoder.layers.5.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00047190084957251827,
+    "share_of_the_group_distance_squared": 2.875374699762696e-05
+   },
+   "model.encoder.layers.5.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004844377725453126,
+    "share_of_the_group_distance_squared": 3.030183477407428e-05
+   },
+   "model.encoder.layers.5.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00045855748200877356,
+    "share_of_the_group_distance_squared": 2.7150666586786704e-05
+   },
+   "model.encoder.layers.6.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.016506019250555823,
+    "share_of_the_group_distance_squared": 0.03517852477734466
+   },
+   "model.encoder.layers.6.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008242453891308242,
+    "share_of_the_group_distance_squared": 8.77214862773396e-05
+   },
+   "model.encoder.layers.6.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.009870977830495337,
+    "share_of_the_group_distance_squared": 0.01258094551972486
+   },
+   "model.encoder.layers.6.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0004709948212460832,
+    "share_of_the_group_distance_squared": 2.8643441198255132e-05
+   },
+   "model.encoder.layers.6.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.01725126036996599,
+    "share_of_the_group_distance_squared": 0.03842683260959227
+   },
+   "model.encoder.layers.6.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0008432576665664325,
+    "share_of_the_group_distance_squared": 9.181497605487722e-05
+   },
+   "model.encoder.layers.6.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.016486773752988147,
+    "share_of_the_group_distance_squared": 0.035096538502398536
+   },
+   "model.encoder.layers.6.linear2.bias": {
+    "elements": 384,
+    "distance": 0.0004424385681102816,
+    "share_of_the_group_distance_squared": 2.5275449329068068e-05
+   },
+   "model.encoder.layers.6.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0005237458542343511,
+    "share_of_the_group_distance_squared": 3.541882301171031e-05
+   },
+   "model.encoder.layers.6.norm1.bias": {
+    "elements": 384,
+    "distance": 0.00046823110956661793,
+    "share_of_the_group_distance_squared": 2.830827845459928e-05
+   },
+   "model.encoder.layers.6.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0005227061871711069,
+    "share_of_the_group_distance_squared": 3.5278345584757707e-05
+   },
+   "model.encoder.layers.6.norm2.bias": {
+    "elements": 384,
+    "distance": 0.0004315195797397027,
+    "share_of_the_group_distance_squared": 2.4043292558667284e-05
+   },
+   "model.encoder.layers.7.self_attn.in_proj_weight": {
+    "elements": 442368,
+    "distance": 0.0170287628044931,
+    "share_of_the_group_distance_squared": 0.03744200707859443
+   },
+   "model.encoder.layers.7.self_attn.in_proj_bias": {
+    "elements": 1152,
+    "distance": 0.0008769396141096516,
+    "share_of_the_group_distance_squared": 9.929612636480873e-05
+   },
+   "model.encoder.layers.7.self_attn.out_proj.weight": {
+    "elements": 147456,
+    "distance": 0.010426365249371823,
+    "share_of_the_group_distance_squared": 0.0140364989721387
+   },
+   "model.encoder.layers.7.self_attn.out_proj.bias": {
+    "elements": 384,
+    "distance": 0.0005294692089740006,
+    "share_of_the_group_distance_squared": 3.619714742913457e-05
+   },
+   "model.encoder.layers.7.linear1.weight": {
+    "elements": 589824,
+    "distance": 0.02080114618260354,
+    "share_of_the_group_distance_squared": 0.055868557832358605
+   },
+   "model.encoder.layers.7.linear1.bias": {
+    "elements": 1536,
+    "distance": 0.0010525931444164665,
+    "share_of_the_group_distance_squared": 0.0001430586106241499
+   },
+   "model.encoder.layers.7.linear2.weight": {
+    "elements": 589824,
+    "distance": 0.019165237133681064,
+    "share_of_the_group_distance_squared": 0.047426527024431
+   },
+   "model.encoder.layers.7.linear2.bias": {
+    "elements": 384,
+    "distance": 0.00037006441050482726,
+    "share_of_the_group_distance_squared": 1.7682658912171073e-05
+   },
+   "model.encoder.layers.7.norm1.weight": {
+    "elements": 384,
+    "distance": 0.0004989466328381913,
+    "share_of_the_group_distance_squared": 3.2144088928013054e-05
+   },
+   "model.encoder.layers.7.norm1.bias": {
+    "elements": 384,
+    "distance": 0.0005199416905089638,
+    "share_of_the_group_distance_squared": 3.490617104315916e-05
+   },
+   "model.encoder.layers.7.norm2.weight": {
+    "elements": 384,
+    "distance": 0.0004834925431956705,
+    "share_of_the_group_distance_squared": 3.018370096184771e-05
+   },
+   "model.encoder.layers.7.norm2.bias": {
+    "elements": 384,
+    "distance": 0.00033867526531744714,
+    "share_of_the_group_distance_squared": 1.4810164694714176e-05
+   }
+  }
+ }
+]

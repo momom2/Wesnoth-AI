@@ -16,9 +16,12 @@ between the halves. Rounds 609 to 736 check out.** The run goes on on
 the user's word of 2026-11-27 ("After the verdict"). **At round 928
 (2026-11-30) the twenty matches from the switch average +195.6 ± 3.2
 and a line through them is flat: no change in strength in 300 rounds on
-the new rules** ("The user's return"). The matches at rounds 944 and
-960 agree (+204.7 ± 14.5 and +181.4 ± 14.0; twenty-two matches at +195.4
-± 3.0, "Match 22"). Open for the user: the merge of
+the new rules** ("The user's return"). The matches at rounds 944, 960
+and 976 agree (+204.7 ± 14.5, +181.4 ± 14.0 and +198.7 ± 14.3;
+twenty-three matches at +195.5 ± 3.0, "Match 23"). The value head is
+still pushed one way at the pace the learning rate allows ("The value
+head is still pushed one way", at the end). Open for the user: the merge
+of
 `fix/inprocess-advance-mask`, and what to do about a loop that no
 longer gains.
 Both branches are in `main` since 2026-11-26, merged on the user's word
@@ -388,6 +391,7 @@ against each other, never against the matches before round 609.
 | 20 | 928 | +208.4 ± 14.6 | 615 | 2026-11-30 11:57 |
 | 21 | 944 | +204.7 ± 14.5 | 612 | 2026-11-30 17:13 |
 | 22 | 960 | +181.4 ± 14.0 | 592 | 2026-11-30 22:45 |
+| 23 | 976 | +198.7 ± 14.3 | 607 | 2026-12-01 04:03 |
 
 Matches 11 to 20 were entered on 2026-11-30, not as they landed ("The
 user's return", at the end).
@@ -1412,9 +1416,12 @@ does not beat them either** (`past_self_753_to_928.json`).
   relaunch of 2026-11-25.
 - **The update's growth has undone itself.** Its norm rose from 0.0068
   before the switch to 0.0094 at round 752, and has come back to 0.0072.
-  The value head's step, which made most of the rise, is now at 0.0020,
-  under its level before the switch (0.0032). Neither the rise nor the
-  fall is explained, and neither showed in the matches.
+  The value head's step is now at 0.0020, under its level before the
+  switch (0.0032). Neither the rise nor the fall is explained, and
+  neither showed in the matches. (Corrected 2026-12-01: this said the
+  value head's step "made most of the rise". The trunk's did, 0.0057 to
+  0.0076, three fifths of the squared rise against the value head's
+  quarter.)
 - **The value head reads its games as it did before the switch** (0.397
   to 0.414 by span, against 0.398). Its early-turn pessimism was not
   read again.
@@ -1535,3 +1542,141 @@ error under the mean of the series.
   (`advance_choices_match_0960.json`). Round 960's own 128 games hold
   100 choices, 59% another type than the first
   (`advance_choices_round_0960.json`).
+
+#### Match 23 (round 976, 2026-12-01 04:03): +198.7 ± 14.3
+
+**607 of 800: the level again.**
+
+- **The twenty-three matches of rounds 624 to 976** average +195.5 ±
+  3.0, and the line through them is flat (−0.009 ± 0.028 Elo a round;
+  `match_line_0624_to_0976.json`). They scatter by 14.8 Elo around their
+  mean, where a match's own standard error is 14.3 (chi-square 23.9 on
+  22). Against the switch match they read +11.8 ± 14.3.
+- **Number 1, with this match:** the fifteen matches from round 752
+  average +193.1 ± 3.7, 12.5 ± 6.6 under the seven of rounds 640 to 736
+  (1.9 standard errors; `match_line_0752_on.json`).
+- **Number 2, with these rounds:** over rounds 753 to 976 the current
+  network won 927 of 1,820 games against its selves from round 624 on,
+  50.9% ± 1.2 over 70 rounds (`past_self_753_to_976.json`).
+- **Seed by seed against the match at round 960**
+  (`match_pairs_0960_0976.json`): the same map, sides and factions on
+  all 800 seeds, another checkpoint, the same outcome on 613 (499 if the
+  two were independent; correlation 0.38).
+- **Rounds 961 to 976 check out** (`round_checks_945_to_976.json`): the
+  exact check reads 7.8e-6 to 8.8e-6, every gradient is finite, and the
+  console holds no warning. The value head's cross-entropy is 0.407 ±
+  0.009.
+- **The update's norm has turned down:** 0.0087 at round 960, 0.0077 at
+  round 976 (0.0080 over the span). The value head's step fell from
+  0.0047 to 0.0026 between those two rounds; the trunk's stayed at
+  0.0070.
+- **The pointer's weights** (`pointer_weights_round_0976.json`): keys
+  1.75e-4 (1.76e-4 at round 960); the queries have moved 2.54e-4
+  (weights) and 2.93e-4 (bias) from the switch.
+- **The games are ordinary:** 800 decided by a leader's death, no turn
+  ended for a side or left unplayed; 555 advancements chosen (0.69 a
+  game), 58% another type than the first
+  (`advance_choices_match_0976.json`). Round 976's own 128 games hold
+  101 choices, 50% another type than the first
+  (`advance_choices_round_0976.json`).
+
+### The value head is still pushed one way (read 2026-12-01, not registered)
+
+**The value head is not at rest: at round 976 its first layer is still
+moving in a nearly constant direction, at half to one learning rate a
+weight a round.** This repeats on rounds 464 to 976 what
+`docs/value_reliability_prereg_20261120.md` read on rounds 0 to 208
+("the value head is held by the learning rate"). It was read to explain
+the rises of the update's norm, flagged here since round 752. It is no
+reading of strength.
+
+**How straight a group moves over sixteen rounds** (`group_steps.py`;
+`group_steps_value_head.json`, `group_steps_trunk.json`). The run keeps
+a checkpoint every 16 rounds. The distance between two of them is set
+against the norms of the sixteen steps between: 0 if the steps were
+unrelated in direction, 1 for a straight line. Adam's averaging alone
+makes sixteen steps of unrelated gradients read 0.59.
+
+| Rounds | Value head: straightness | Value head: learning rates a weight a round | Trunk: straightness | Trunk: learning rates a weight a round |
+|---|---|---|---|---|
+| 593 to 608 | 0.96 | 0.77 | 0.58 | 0.15 |
+| 737 to 752 | 0.97 | 1.14 | | |
+| 833 to 848 | 0.95 | 0.65 | | |
+| 897 to 912 | 0.92 | 0.50 | | |
+| 913 to 928 | 0.92 | 0.49 | 0.59 | 0.18 |
+| 929 to 944 | 0.89 | 0.61 | | |
+| 945 to 960 | 0.97 | 1.00 | 0.59 | 0.19 |
+| 961 to 976 | 0.94 | 0.79 | 0.59 | 0.19 |
+
+- **The trunk moves as unrelated rounds would** (0.58 to 0.59 against
+  0.59), and so does the encoder (0.60 on the last two spans).
+- **The value head moves nearly straight** (0.89 to 0.97), before the
+  switch as after it. Of its squared move, 96 to 99% is in its first
+  layer (`value_head.0.weight`, 384 by 384).
+- **Its pace is half to one learning rate a weight a round** (root mean
+  square). A weight whose gradient keeps one sign and one size moves one
+  learning rate a round under Adam. The trunk's weights move 0.15 to
+  0.19.
+- **The update's latest rise is this pace changing.** From rounds 913
+  to 928 to rounds 945 to 960 the value head's step doubled (0.0020 to
+  0.0041) while the trunk's went from 0.0066 to 0.0071.
+- **The rise to round 752 was mostly the trunk's.** Its step went from
+  0.0057 before the switch to 0.0076 at rounds 737 to 752, and the value
+  head's from 0.0032 to 0.0047: three fifths and a quarter of the
+  update's squared rise (`round_checks_721_to_752.json`). The record of
+  round 928 gave it to the value head, wrongly, and is corrected there.
+- **Why either pace swings is not explained.**
+
+**The direction holds across the run** (`tensor_drift.py`,
+`tensor_drift_value_head_0_weight.json`), read on the first layer at
+thirteen checkpoints from round 464 to round 976.
+
+- From round 464 to round 976 the layer went 1.235, where the twelve
+  moves between the checkpoints add up to 1.454: 85% of a straight line
+  over 512 rounds. That is 63% of the farthest a weight goes at one
+  learning rate a round, and 6.5% of the layer's norm.
+- Two neighbouring spans' moves have a cosine of +0.73 to +0.96. Spans
+  about 300 rounds apart still read +0.6 to +0.8, and the first span
+  against the last two reads +0.31 and +0.41.
+- It is not one line all the way. The lowest pair is +0.04 (rounds 801
+  to 864 against 945 to 960, 100 rounds apart), so the direction swings
+  between spans around a part that all of them share.
+- It is not a rescaling. The layer's norm stays at 18.92 to 18.95, and a
+  move's cosine with the layer itself is −0.06 to +0.09.
+
+**A guess of mine, rejected** (`adam_agreement.py`,
+`adam_agreement_round_0960.json`, `adam_agreement_round_0976.json`):
+that the step's size follows how much the rounds' gradients agree. The
+agreement is the mean cosine between two different rounds' gradients,
+read from Adam's saved average and those rounds' gradient norms.
+
+| Round | Value head's step | Agreement: value head | Agreement: trunk | Agreement: encoder |
+|---|---|---|---|---|
+| 960 | 0.0047 | +0.055 | +0.001 | +0.052 |
+| 976 | 0.0026 | +0.091 | +0.000 | −0.001 |
+
+- The agreement rose while the step fell by nearly half, so it does not
+  set the step's size.
+- What the two readings do show fits the table above. A round's
+  gradient on the value head is mostly that round's own noise (a cosine
+  of 0.05 to 0.09 with another round's), with a small part that keeps
+  its direction, and Adam's step follows that part. The trunk's
+  gradient has no such part.
+- The reading promised "at each match" in match 22's record stops here:
+  its question is answered.
+
+**What this says, and what it does not.**
+- It says the value head has not arrived where its gradient sends it,
+  nearly 800 rounds after the first reading, and that the learning rate
+  still sets how fast it goes.
+- It does not say whether that place is fixed and far, or moves as the
+  trunk and the play change. Both read the same here.
+- It does not say what this costs. The policy's weight is the outcome
+  less this estimate, so an estimate that lags enters every step; no
+  match measures that.
+- The value head's cross-entropy does not show it (0.40 throughout). A
+  game's outcome is mostly not predictable from one position, so a
+  small gain in the estimate does not move that number.
+- The user's rulings stand and are not reopened here: one learning rate
+  for the whole network (2026-11-21), and no refit of the value head
+  outside the loop (2026-11-23).
