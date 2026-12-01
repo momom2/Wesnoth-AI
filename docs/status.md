@@ -357,6 +357,19 @@ night's training is clearly flawed or stalled."
       961 to 976 check out (exact check 7.8e-6 to 8.8e-6, value head's
       cross-entropy 0.407 ± 0.009), and the update's norm has turned
       down to 0.0077.
+    - **Round 992: +197.6 ± 14.3** (606 of 800, 2026-12-01 09:23). The
+      twenty-four matches average +195.6 ± 2.9, flat (−0.007 ± 0.026
+      Elo a round). The first fixed number reads −12.2 ± 6.5 (1.9
+      standard errors), the second 979 of 1,950, 50.2% ± 1.1. Rounds
+      977 to 992 check out (exact check 7.9e-6 to 9.0e-6, value head's
+      cross-entropy 0.404 ± 0.008); the update's norm is 0.0078.
+    - **No gain, and perhaps a small loss that these readings cannot
+      settle** (read at round 992, found by looking). Against its
+      selves of the new rules 97 or more rounds older the current
+      network won 511 of 1,066 games (47.9% ± 1.5), about 14 Elo under
+      even: the sign and the size of the first fixed number, on other
+      games. That number's standard error cannot fall under 5.5 Elo
+      (its seven early matches), so it cannot settle a gap of 12.
   - **The value head is still pushed one way, at the pace the learning
     rate allows** (read 2026-12-01, not registered;
     `docs/audit_fixes_prereg_20261125.md`, "The value head is still
@@ -375,6 +388,9 @@ night's training is clearly flawed or stalled."
       doubling. My guess that the pace follows how much the rounds'
       gradients agree is rejected: the agreement rose from round 960 to
       976 while the step fell by nearly half.
+    - Rounds 977 to 992 read less straight: 0.75, the lowest of nine
+      spans and still above the trunk's 0.59, at half a learning rate a
+      weight a round. One span; it is read again at the next matches.
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in

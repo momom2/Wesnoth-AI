@@ -99,9 +99,12 @@ the four changes at round 609; the switch's own files are in
 | `match_line_0624_to_0976.json` | The twenty-three matches of rounds 624 to 976: their mean and the line through them. |
 | `past_self_753_to_976.json` | The second number over rounds 753 to 976 (927 of 1,820). |
 | `adam_agreement_round_0976.json` | The same agreement at round 976. |
-| `group_steps_value_head.json` | The value head over eight spans of sixteen rounds, from rounds 593 to 608 to rounds 961 to 976. |
+| `group_steps_value_head.json` | The value head over nine spans of sixteen rounds, from rounds 593 to 608 to rounds 977 to 992; rewritten with a span more at each match from round 992. |
 | `group_steps_trunk.json` | The trunk over four of those spans. |
 | `tensor_drift_value_head_0_weight.json` | The value head's first layer at thirteen checkpoints from round 464 to round 976. |
+| `round_checks_961_to_992.json`, `pointer_weights_round_0992.json`, `advance_choices_round_0992.json`, `advance_choices_match_0992.json`, `match_pairs_0976_0992.json` | The match after round 992 and its rounds, as for the matches before. |
+| `match_line_0624_to_0992.json` | The twenty-four matches of rounds 624 to 992: their mean and the line through them. |
+| `past_self_753_to_992.json` | The second number over rounds 753 to 992 (979 of 1,950), with the bands by the self's age read at match 24. |
 
 The value estimate's reading on rounds 609 to 704 (`where_609_640.json`,
 `where_641_672.json`, `where_673_704.json`) is with the earlier windows,
