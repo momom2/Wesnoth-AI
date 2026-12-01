@@ -400,13 +400,14 @@ night's training is clearly flawed or stalled."
     in 99 attacks of 100 before the pointer and still is, and the case
     the pointer was built for (several enemies next to the unit, with
     different best weapons) is 68 attacks of the 2,654.
-  - **A defect in `main` since 0.38.0, found by that count: a game
-    played without the inference server stops when a unit waits for its
-    advancement.** The masks built in Python offered ordinary orders
-    and none of the options, and the simulator refuses those. The run
-    is not touched: its games are served the core's masks, and its logs
-    hold no refusal in 22,784 games. Fixed on
-    `fix/inprocess-advance-mask` (b3f9bb12, CI green), not merged.
+  - **A defect in `main` from 0.38.0 to 0.38.17, found by that count: a
+    game played without the inference server stopped when a unit waited
+    for its advancement.** The masks built in Python offered ordinary
+    orders and none of the options, and the simulator refuses those.
+    The run was not touched: its games are served the core's masks, and
+    its logs held no refusal in 22,784 games. Fixed by
+    `fix/inprocess-advance-mask` (b3f9bb12, CI green), merged at 0.38.18
+    on the user's word (2026-12-01).
   - **The update grew, and most of it is the value head** (rounds
     689 to 704). The update's norm went from 0.0076 at round 681 to
     0.0092 at round 704 on a gradient of the same norm; the value head's
@@ -832,10 +833,6 @@ both sides, 3,200 decisive games on the same seeds:
 
 ## Open (for the user unless noted)
 
-- **Merge `fix/inprocess-advance-mask` into `main`** (b3f9bb12, CI
-  green on both tiers; found and fixed 2026-11-27). Until then a game
-  played on `main` without `--shared-inference` stops at the first unit
-  that waits for its advancement. The run does not need it.
 - **The value estimate is too low over the opening** (up to 0.17 at a
   side's third turn, falling since about round 250;
   `docs/audit_fixes_prereg_20261125.md`, "Corrected the same day").

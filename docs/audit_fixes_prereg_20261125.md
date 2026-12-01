@@ -20,9 +20,10 @@ the new rules** ("The user's return"). The matches at rounds 944, 960,
 976 and 992 agree (+204.7 ± 14.5, +181.4 ± 14.0, +198.7 ± 14.3 and
 +197.6 ± 14.3; twenty-four matches at +195.6 ± 2.9, "Match 24"). The
 value head is still pushed one way at the pace the learning rate allows
-("The value head is still pushed one way", at the end). Open for the
-user: the merge of `fix/inprocess-advance-mask`, and what to do about a
-loop that no longer gains.
+("The value head is still pushed one way", at the end). The fix of the
+masks built in Python, `fix/inprocess-advance-mask`, is in `main` since
+0.38.18 (2026-12-01, on the user's word). Open for the user: what to do
+about a loop that no longer gains.
 Both branches are in `main` since 2026-11-26, merged on the user's word
 ("Commit, merge and push."): `feature/audit-fixes` at 0.37.0 and
 `feature/advancement-choice` at 0.38.0. The user answered the question of
@@ -997,8 +998,8 @@ by that fix alone.
 
 ### A defect found on the way: a game played without the inference server stops when a unit waits for its advancement
 
-**In `main` since 0.38.0; the run is not touched; fixed on a branch that
-is not merged.**
+**In `main` from 0.38.0 to 0.38.17; the run is not touched; fixed on a
+branch, merged at 0.38.18 on 2026-12-01.**
 
 - **What happened.** `measure_games.py` plays in process: its player
   builds the legality masks in Python
@@ -1027,7 +1028,11 @@ is not merged.**
   hold its options are the only legal actors, each on the unit's hex, as
   the core has it. Two tests on the waiting state: the masks and both
   enumerations, and the raw player deciding in process at six seeds.
-- **The merge is the user's to approve.**
+- **Merged into `main` at 0.38.18** (2026-12-01, on the user's word:
+  "Yes, merge"). `main` had changed only its records and its version
+  line since the branch was cut, so the merged code is the code CI
+  passed; ruff and `tests/test_advancement_choice.py` (13 tests) were
+  run again on the merged tree.
 
 ### The value estimate since the switch (read 2026-11-27, not registered)
 
