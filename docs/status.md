@@ -443,6 +443,15 @@ night's training is clearly flawed or stalled."
     silent death is relaunched from its markers; a stop by a kill
     criterion is left stopped; a restart of the machine waits for the
     user's sign-in.
+  - **The run is stopped since 2026-12-01 11:00:10, on the user's word**
+    ("Interrupt training."). A STOP file was written at 10:57:48, as
+    round 997's games against the current self began; the runner ended
+    when they were played, before the games against a past self. Round
+    996 is the last finished round, and the match after round 992 the
+    last match. No process of the run is left and the GPU is free. The
+    STOP file is still in the run's directory. A relaunch waits for the
+    user's word: with the file deleted, the launch's command takes up
+    round 997 from its markers.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no

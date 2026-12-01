@@ -357,6 +357,16 @@ These were settled while building, before the launch.
 
 Filled in as the run goes.
 
+**Stopped on the user's word** (2026-12-01, kill criterion 6; the user:
+"Interrupt training."). A STOP file was written at 10:57:48, three
+seconds after round 997's self games began. The runner logged "STOPPED:
+STOP found before round 997 games (past)" at 11:00:10 and ended, with no
+process left. Round 996 is the last finished round. Round 997 holds its
+102 self games and its drawn past self, with no marker. The matches from
+round 624 on are in `docs/audit_fixes_prereg_20261125.md`; the last,
+after round 992, reads +197.6 ± 14.3. The STOP file is left in place: a
+relaunch waits for the user's word.
+
 **Matches** (the sampling network against `own2` at its pinned decode,
 800 decisive games each, fp16 serving):
 
