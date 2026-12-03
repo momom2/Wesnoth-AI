@@ -462,8 +462,14 @@ night's training is clearly flawed or stalled."
       the fix of the masks built in Python alone. A change to `main`
       now reaches the run at its next tool: a merge that changes the
       loop's tools or the simulator is a numbered departure first.
-    - Owed: the passes of rounds 997 and 998 within the exact check's
-      1e-4. The runner stops by itself if one is not.
+    - **The departure's check passed** (2026-12-04 00:13): the passes
+      of rounds 997 and 998 replay their games within 8.0e-6 and
+      7.8e-6, against a limit of 1e-4. Round 997's self games were
+      played by the worktree's code and replayed by `main`'s.
+    - Both rounds' gradients are large by the value head's part (99.2
+      and 81.1, where a round read 42 to 85), on games the value head
+      read at 0.466 and 0.440 (a round reads 0.34 to 0.47). Two rounds,
+      with ordinary updates; read again at the next match.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no
@@ -869,8 +875,8 @@ both sides, 3,200 decisive games on the same seeds:
 - **Remove the worktrees** `input-facts`, `audit-fixes`, `advancement`
   and `inprocess-advance` (under `C:\Users\momom2\wesnoth_worktrees`)
   and their branches, all merged. The run plays from the main checkout
-  since 2026-12-03, so none is in use; `advancement` is the fallback
-  until rounds 997 and 998 have passed the exact check.
+  since 2026-12-03 and its check has passed, so none is in use. Asked
+  of the user on 2026-12-03, not answered.
 - **Zero or random for the pointer's new weights.** The user asked on
   2026-11-25 whether to randomise them. The answer recorded in
   `docs/audit_fixes_prereg_20261125.md` recommends zero (a weight's

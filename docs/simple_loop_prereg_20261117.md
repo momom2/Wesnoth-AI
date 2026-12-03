@@ -413,8 +413,23 @@ user: "Continue training."). The departure was committed at 23:38:00
 `...\projects\wesnoth_ai` at 23:38:39 (the launching `cmd.exe` is pid
 16656; code 46859341). Round 997 took up from its markers: the tool for
 its self games returned in 11 s with the 102 games of 2026-12-01 kept,
-and its games against a past self began at 23:38:50. The check of
-rounds 997 and 998 is entered here when they are done.
+and its games against a past self began at 23:38:50.
+
+- **The check passed.** Round 997's pass (2026-12-03 23:55:35) replays
+  its games within 8.0e-6 and round 998's (2026-12-04 00:13:30) within
+  7.8e-6, against the check's 1e-4 and round 996's 7.5e-6. Round 997's
+  self games were played by the worktree's code on 2026-12-01 and
+  replayed by `main`'s, so the two codes compute the same law. No
+  warning, no refusal, and every gradient is finite.
+- **Both rounds' gradients are large, by the value head's part:** 99.2
+  and 81.1 (the value head's 91.7 and 72.2), where the rounds of spans
+  961 to 992 read 42 to 85 (13 to 76). The value head's cross-entropy
+  on their games is 0.466 and 0.440, at the top of what a round reads
+  (0.34 to 0.47 over those spans). The updates' norms are ordinary
+  (0.0075). Two rounds; the rounds to the next match say whether it is
+  more than two hard rounds.
+- The worktree is no longer the fallback. Round 998's games carry
+  `code_version` 0.38.21.
 
 **Matches** (the sampling network against `own2` at its pinned decode,
 800 decisive games each, fp16 serving):
