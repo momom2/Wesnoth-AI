@@ -312,6 +312,41 @@ These were settled while building, before the launch.
       optimizer state given the pointer in place, the originals kept
       beside them as `pi.nopointer.pt` and `adam.nopointer.pt`; the
       launch's command from the worktree, with `--lam 0.99`.
+12. **From 2026-12-03 the run plays from the main checkout again**
+    (written 2026-12-03 23:45, before the relaunch that makes it). The
+    user stopped the run on 2026-12-01 ("Interrupt training.") and said
+    "Continue training." on 2026-12-03. The move back was owed since the
+    merges of 2026-11-26, at a stop.
+    - **What changes:** the code is `main` at 0.38.20 in place of the
+      worktree's bec71da6. Outside records, tests and the version line
+      the two differ by one fix: the masks built in Python know a unit
+      that waits for its advancement (`action_sampler._advance_wait`,
+      0.38.18). The run's games are served the core's masks, which
+      already had it. The records' `code_version` reads `main`'s from
+      here.
+    - **What does not:** the learning rate and the optimizer (whose
+      state carries over), λ = 0.99, the games, the pool, the matches,
+      `config.json`, the run's directory, the wheel in both venvs (phase
+      42; `tools/kernel_status.py` reads "current" on `main`), this
+      document's kill criteria.
+    - **Round 997 is played across the two:** its 102 self games were
+      played from the worktree on 2026-12-01; its games against a past
+      self, its pass and its step run from `main`.
+    - **The gate:** CI is green on `main` at 03a7862c, both tiers. The
+      commit that holds this departure adds records and the version line
+      to it.
+    - **How:** the STOP file is deleted; the launch's command, with
+      `--lam 0.99`, starts from `...\projects\wesnoth_ai`
+      (`wesnoth_runs\tools\relaunch_main.ps1`), hidden window as before.
+    - **The check:** the passes of round 997 and of round 998, the first
+      played whole from `main`, must replay their games within the exact
+      check's 1e-4. If one does not, the run stops by itself (kill
+      criterion 2) and starts again from the worktree, which is kept
+      with its branch until both have passed.
+    - **From here a change to `main` reaches the run at its next tool.**
+      Records and documents go there freely. A merge that changes the
+      loop's tools or the simulator is a change to this run, so a
+      numbered departure comes first.
 
 ## The launch
 
@@ -348,6 +383,11 @@ These were settled while building, before the launch.
 - **Since 2026-11-23 23:58:47 the command carries `--lam 0.99`**
   (departure 9), after `--lr 1e-5`. The runner's default is 1, so a
   restart without it would go back to λ = 1.
+- **From 2026-11-25 to 2026-12-01 the run started from a worktree**
+  (`wesnoth_worktrees\input-facts`, then `wesnoth_worktrees\advancement`;
+  departures 10 and 11). **Since 2026-12-03 it starts from the main
+  checkout again** (departure 12), with the same command:
+  `wesnoth_runs\tools\relaunch_main.ps1`.
 - **To stop it:** a file named STOP in `wesnoth_runs\simple_loop`.
 - **Started 2026-11-17 16:33:49** (the launching `cmd.exe` is pid
   27620). The match at step 0 was playing two minutes later, 43 games
