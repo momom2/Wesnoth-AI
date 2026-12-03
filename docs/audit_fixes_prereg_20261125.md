@@ -24,8 +24,10 @@ value head is still pushed one way at the pace the learning rate allows
 masks built in Python, `fix/inprocess-advance-mask`, is in `main` since
 0.38.18 (2026-12-01, on the user's word). **The run is stopped since
 2026-12-01 11:00, on the user's word ("Interrupt training."); round 996
-is its last finished round and match 24 its last match.** Open for the
-user: what to do about a loop that no longer gains.
+is its last finished round and match 24 its last match.** It goes on
+since 2026-12-03 23:38, on the user's word ("Continue training."), from
+the main checkout (departure 12 of the loop's registration). Open for
+the user: what to do about a loop that no longer gains.
 Both branches are in `main` since 2026-11-26, merged on the user's word
 ("Commit, merge and push."): `feature/audit-fixes` at 0.37.0 and
 `feature/advancement-choice` at 0.38.0. The user answered the question of

@@ -313,7 +313,7 @@ These were settled while building, before the launch.
       beside them as `pi.nopointer.pt` and `adam.nopointer.pt`; the
       launch's command from the worktree, with `--lam 0.99`.
 12. **From 2026-12-03 the run plays from the main checkout again**
-    (written 2026-12-03 23:45, before the relaunch that makes it). The
+    (written 2026-12-03 23:38, before the relaunch that makes it). The
     user stopped the run on 2026-12-01 ("Interrupt training.") and said
     "Continue training." on 2026-12-03. The move back was owed since the
     merges of 2026-11-26, at a stop.
@@ -406,6 +406,15 @@ process left. Round 996 is the last finished round. Round 997 holds its
 round 624 on are in `docs/audit_fixes_prereg_20261125.md`; the last,
 after round 992, reads +197.6 ± 14.3. The STOP file is left in place: a
 relaunch waits for the user's word.
+
+**Relaunched from the main checkout** (2026-12-03, departure 12; the
+user: "Continue training."). The departure was committed at 23:38:00
+(46859341), the STOP file deleted, and the launch's command started from
+`...\projects\wesnoth_ai` at 23:38:39 (the launching `cmd.exe` is pid
+16656; code 46859341). Round 997 took up from its markers: the tool for
+its self games returned in 11 s with the 102 games of 2026-12-01 kept,
+and its games against a past self began at 23:38:50. The check of
+rounds 997 and 998 is entered here when they are done.
 
 **Matches** (the sampling network against `own2` at its pinned decode,
 800 decisive games each, fp16 serving):

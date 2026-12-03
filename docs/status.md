@@ -180,9 +180,10 @@ night's training is clearly flawed or stalled."
   - a unit that levels up on its own side's turn with several types to
     become is the side's to choose, among rows built like a recruit's.
 
-  The run executes from the worktree of `feature/advancement-choice`
-  (`C:\Users\momom2\wesnoth_worktrees\advancement`, at bec71da6), whose
-  branch is not to be switched or deleted while the run lives. Both venvs
+  The run executed from the worktree of `feature/advancement-choice`
+  (`C:\Users\momom2\wesnoth_worktrees\advancement`, at bec71da6) until
+  its stop of 2026-12-01; since 2026-12-03 it plays from the main
+  checkout (departure 12 of the loop's registration). Both venvs
   hold the core of phase 42. **Both branches are in `main` since
   2026-11-26** (on the user's word, "Commit, merge and push."):
   `feature/audit-fixes` at 0.37.0 and `feature/advancement-choice` at
@@ -449,9 +450,20 @@ night's training is clearly flawed or stalled."
     when they were played, before the games against a past self. Round
     996 is the last finished round, and the match after round 992 the
     last match. No process of the run is left and the GPU is free. The
-    STOP file is still in the run's directory. A relaunch waits for the
-    user's word: with the file deleted, the launch's command takes up
-    round 997 from its markers.
+    STOP file was left in the run's directory.
+  - **The run is going again since 2026-12-03 23:38:39, on the user's
+    word** ("Continue training."), **and from the main checkout**
+    (departure 12 of `docs/simple_loop_prereg_20261117.md`, written
+    before the relaunch; `wesnoth_runs\tools\relaunch_main.ps1`).
+    - Round 997 took up from its markers: its 102 self games of
+      2026-12-01 were kept, and its games against a past self began at
+      23:38:50.
+    - The run's code is `main`'s, which differs from the worktree's by
+      the fix of the masks built in Python alone. A change to `main`
+      now reaches the run at its next tool: a merge that changes the
+      loop's tools or the simulator is a numbered departure first.
+    - Owed: the passes of rounds 997 and 998 within the exact check's
+      1e-4. The runner stops by itself if one is not.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no
@@ -854,12 +866,11 @@ both sides, 3,200 decisive games on the same seeds:
   was first read. The rulings stand (one learning rate for the whole
   network; no refit outside the loop); what, if anything, to do about
   it within them is the user's.
-- **Move the run back to the main checkout, at a stop** (not the user's
-  to decide; a chore, possible since the merge of 2026-11-26). It
-  executes from the worktree of `feature/advancement-choice`, whose code
-  is `main`'s. Once it runs from the main checkout, the worktrees
-  `input-facts`, `audit-fixes` and `advancement` and their branches can
-  go.
+- **Remove the worktrees** `input-facts`, `audit-fixes`, `advancement`
+  and `inprocess-advance` (under `C:\Users\momom2\wesnoth_worktrees`)
+  and their branches, all merged. The run plays from the main checkout
+  since 2026-12-03, so none is in use; `advancement` is the fallback
+  until rounds 997 and 998 have passed the exact check.
 - **Zero or random for the pointer's new weights.** The user asked on
   2026-11-25 whether to randomise them. The answer recorded in
   `docs/audit_fixes_prereg_20261125.md` recommends zero (a weight's
