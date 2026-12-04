@@ -445,7 +445,9 @@ and its games against a past self began at 23:38:50.
   (`scripts/local_machine.py`, `code_version`); no code differed. It
   will recur at each match while the run plays from the main checkout.
 - The worktree is no longer the fallback. Round 998's games carry
-  `code_version` 0.38.21.
+  `code_version` 0.38.21. It was removed on 2026-12-04 with the three
+  other worktrees, on the user's word ("Yes, remove them"); a relaunch
+  is `relaunch_main.ps1` alone.
 
 **Matches** (the sampling network against `own2` at its pinned decode,
 800 decisive games each, fp16 serving):

@@ -495,6 +495,14 @@ night's training is clearly flawed or stalled."
       with ordinary updates. They did not last: rounds 999 to 1008 read
       41.6 to 64.5, and round 997's value head gradient is the fourth
       largest of the 544 rounds that record it.
+    - **The four worktrees are removed** (2026-12-04 09:52, on the
+      user's word: "Yes, remove them"), and their local branches with
+      them, all merged into `main`. They held no change and no
+      untracked file. Their three copies of `own2.pt` match the pinned
+      hash, and 46 small by-products of their test runs (304 kB) are
+      kept in `wesnoth_runs\worktree_leftovers_20261204`. The run was
+      not touched. The old `relaunch.ps1 -Worktree ...` has nothing
+      left to launch from.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no
@@ -897,11 +905,11 @@ both sides, 3,200 decisive games on the same seeds:
   was first read. The rulings stand (one learning rate for the whole
   network; no refit outside the loop); what, if anything, to do about
   it within them is the user's.
-- **Remove the worktrees** `input-facts`, `audit-fixes`, `advancement`
-  and `inprocess-advance` (under `C:\Users\momom2\wesnoth_worktrees`)
-  and their branches, all merged. The run plays from the main checkout
-  since 2026-12-03 and its check has passed, so none is in use. Asked
-  of the user on 2026-12-03, not answered.
+- **Delete the four merged branches on GitHub** (`feature/input-facts`,
+  `feature/audit-fixes`, `feature/advancement-choice` and
+  `fix/inprocess-advance-mask`). Their worktrees and local branches
+  were removed on 2026-12-04 on the user's word ("Yes, remove them");
+  every tip is in `main`'s history. Asked of the user on 2026-12-04.
 - **Zero or random for the pointer's new weights.** The user asked on
   2026-11-25 whether to randomise them. The answer recorded in
   `docs/audit_fixes_prereg_20261125.md` recommends zero (a weight's
