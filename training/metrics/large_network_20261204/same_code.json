@@ -1,0 +1,47 @@
+{
+ "old_ref": "947e881d",
+ "arch": "gfx1032",
+ "kernels": {
+  "varlen_attn_fwd_f16_d32": {
+   "instructions": 2946,
+   "identical": true
+  },
+  "varlen_attn_fwd_f16_d64": {
+   "instructions": 2164,
+   "identical": true
+  },
+  "varlen_attn_fwd_lse_f16_d32": {
+   "instructions": 2979,
+   "identical": true
+  },
+  "varlen_attn_fwd_lse_f16_d64": {
+   "instructions": 2191,
+   "identical": true
+  },
+  "varlen_attn_fwd_bias_f16_d32": {
+   "instructions": 3043,
+   "identical": true
+  },
+  "varlen_attn_fwd_bias_f16_d64": {
+   "instructions": 2232,
+   "identical": true
+  },
+  "varlen_attn_bwd_dq_f16_d32": {
+   "instructions": 2734,
+   "identical": true
+  },
+  "varlen_attn_bwd_dq_f16_d64": {
+   "instructions": 3007,
+   "identical": true
+  },
+  "varlen_attn_bwd_dkdv_f16_d32": {
+   "instructions": 2186,
+   "identical": true
+  },
+  "varlen_attn_bwd_dkdv_f16_d64": {
+   "instructions": 2366,
+   "identical": true
+  }
+ },
+ "all_identical": true
+}

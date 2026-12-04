@@ -1058,14 +1058,29 @@ both sides, 3,200 decisive games on the same seeds:
     taught on the stored games of rounds 609 to 1027, trained on the
     desktop only.
 
-  `docs/large_network_prereg_20261204.md` holds the plan. Its first step,
-  what the desktop can do with a network of that size, is half read
-  (2026-12-04): at 768 wide and 12 layers (90M parameters) the gradient
-  pass ran 2.5 times slower than today's and held 2.1 GB, with no stall.
-  The run at the full shape (160M) is void: a game of the user's took the
-  card, and the run was stopped. It is taken again when the card is free;
-  the advancement rows are built meanwhile (the registration's departure
-  1). The run's relaunch still waits for the user's word.
+  `docs/large_network_prereg_20261204.md` holds the plan and each
+  step's result. On 2026-12-04:
+  - **Step 1, what the desktop can do, is read: the shape fits.** The
+    gradient pass of the 160M network holds 3.1 GB for one game-side
+    and runs at 8.5 decisions a second with 8 game-sides in a group
+    (today about 56); the play costs about 5 times today's a position.
+    A round would take about 2.3 hours against 22 minutes. No stall.
+    The pass groups 8 game-sides and the play caps a forward at 32
+    positions. The morning's first readings are replaced (they were
+    taken shortly before a game of the user's was found on the card).
+  - **The teaching can only take a sample of the stored games:** one
+    pass over all 26 million decisions would take about 35 days. Its
+    size is proposed to the user with step 4's small run.
+  - **Step 2, the advancement rows, is built on `feature/advance-rows`**
+    (CI green), and waits for the user's word to merge. On the way a
+    rule the simulator had wrong was fixed on the same branch: a unit
+    that advances gains its new type's must-have traits (a Dark
+    Sorcerer that becomes a Lich is undead). Two existing tests were
+    edited and wait for the user's confirmation; the observation epoch
+    becomes 15 at the merge.
+  - **Next: step 3,** the distance term in the attention.
+
+  The run's relaunch still waits for the user's word.
 - **`fix/live-recruit-from` waits for the user's word to merge** (the
   replay of a mirrored game, above). CI is green on it.
 - **The advancement choice is not being learned** (a uniform pick after

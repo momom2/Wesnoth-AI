@@ -1,0 +1,13 @@
+## stdout
+card memory before: 8035 MB free of 8176 MB
+RESULT {"game_sides": 2, "games": 1, "decisions": 662, "skipped_sides": 0, "seconds": 184.36452722549438, "rate": {"decisions_per_second": 3.6196930797396076, "seconds": 182.88843429996632}, "peak_memory_mb": 3119.45654296875, "groups": [{"game_sides": 1, "decisions": 331, "steps": 331, "seconds": 95.5528253999073, "scale": 1024.0, "finite": true, "norm_per_side": 5271.738894933078}, {"game_sides": 1, "decisions": 331, "steps": 331, "seconds": 87.33560890005901, "scale": 1024.0, "finite": true, "norm_per_side": 5179.470122807296}], "finite": true, "loss_scale": {"scale": 1024.0, "growth_interval": 200, "min_scale": 0.00390625, "finite_run": 2, "overflows": 0, "growths": 0, "smallest": 1024.0}}
+exit code 3 (3 = the replay check refused, expected with weights that did not play)
+forward steps timed: 662, mean 0.079 s; the first five [2.422, 0.085, 0.076, 0.074, 0.067]; the three longest after them [0.331, 0.29, 0.278]
+display-driver resets since the start: 0
+## stderr
+2026-12-04 11:56:37,619 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-04 11:56:46,034 wesnoth_ai.hip_kernels INFO hip kernels: built for gfx1032 on cuda:0
+2026-12-04 11:56:46,445 wesnoth_ai.hip_attention_grad INFO hip attention backward: built for gfx1032 on cuda:0
+2026-12-04 11:58:16,256 pg_game_pass INFO group 1 of 2: 1 game-sides, 331 decisions, 331 steps, 96 s (3.5 decisions/s)
+2026-12-04 11:59:43,692 pg_game_pass INFO group 2 of 2: 1 game-sides, 331 decisions, 331 steps, 87 s (3.8 decisions/s)
+2026-12-04 11:59:44,823 pg_game_pass ERROR PG_GAME_PASS_REFUSED the replay's second-order KL 11.8 nats per decision exceeds its limit 0.0001 ({"kl": 4.441404996404794, "half_mean_square": 11.767208250959175, "mean_abs": 4.490373674141652, "max_abs": 8.117526896340898, "limit": 0.0001}); the sums are in C:\Users\momom2\wesnoth_runs\large_network_timing\grad_pass_d1024_s1.refused.pt

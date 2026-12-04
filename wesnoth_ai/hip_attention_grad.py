@@ -44,6 +44,16 @@ come inside a checkpointed forward under the pass's fp16 autocast,
 and the callers keep the per-segment SDPA (`hip_varlen_backward_applies`
 is False). `reference_attention` (SDPA per segment in fp32) lives in
 wesnoth_ai/hip_kernels.py, which checks the forward against it.
+
+The templates also carry the attention's distance term (DIST;
+wesnoth_ai/attention_distance.py), a number T[e_ij] per head added to the
+score of the pair (i, j), e_ij the pair's table entry. P is then
+exp(s q_i.k_j + T[e_ij] - L_i) in both kernels, and the dq kernel also sums
+the table's gradient, dT[e] = sum of dS_ij over the pairs of entry e, from
+dS before its rounding. No kernel of this module has the term:
+wesnoth_ai/hip_distance.py instantiates the templates with it, and the
+kernels here compile to the instructions they had before it
+(training/metrics/large_network_20261204/same_code.py).
 """
 from __future__ import annotations
 
@@ -56,7 +66,7 @@ import torch
 from torch.autograd.function import once_differentiable
 
 from wesnoth_ai.hip_kernels import (
-    HEAD_DIMS, compile_source, device_arch, function_resources, hip_runtime, hip_varlen_applies,
+    HEAD_DIMS, compile_source, device_arch, distance_source, function_resources, hip_runtime, hip_varlen_applies,
     hip_varlen_attention_lse, launch, load_module, module_function, reference_attention,
 )
 from wesnoth_ai.hip_kernels import _kernel_view
@@ -83,10 +93,11 @@ _LOG2E = 1.4426950408889634
 # so a wrong index or a missed tile reads far above it.
 _SELF_TEST_REL = 1e-2
 
-_SOURCE = r'''
+_TEMPLATE = r'''
 typedef _Float16 h2 __attribute__((ext_vector_type(2)));
 typedef _Float16 h8 __attribute__((ext_vector_type(8)));
 #define LOG2E 1.4426950408889634f
+DISTANCE_SOURCE_HERE
 
 __device__ __forceinline__ h2 pair_of(h8 t, int e) { return h2{t[2 * e], t[2 * e + 1]}; }
 
@@ -123,28 +134,45 @@ __device__ __forceinline__ void store_row(_Float16* dst, const float* acc, float
 
 // dQ and D. Grid (query blocks, heads, segments); NT threads, QPT query
 // rows a thread (rows q0 + tid, q0 + tid + NT, ...); BK keys a tile.
-template <int NT, int QPT, int BK, int D>
+// DIST: the scores carry the distance term (pos and tab as the forward's),
+// and the table's gradient is summed: each thread bins its rows' dS by the
+// pair's entry in a row of shared memory of its own, and the block writes
+// the bins' sums over its threads to dtab [blocks, DIST_ENTRIES] (float32,
+// zero where a block has no row; the block of query block x of head h of
+// segment s is (s * heads + h) * query blocks + x). No atomics.
+template <int NT, int QPT, int BK, int D, bool DIST>
 __device__ __forceinline__ void attn_bwd_dq(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     const _Float16* __restrict__ o, const _Float16* __restrict__ g, const float* __restrict__ lse,
     float* __restrict__ delta, _Float16* __restrict__ dq, const int* __restrict__ cu,
-    int sq, int sk, int sv, int so, int sg, int sdq, int ls, float scale_log2, float scale)
+    int sq, int sk, int sv, int so, int sg, int sdq, int ls, float scale_log2, float scale,
+    const int* __restrict__ pos, const float* __restrict__ tab, float* __restrict__ dtab)
 {
     constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     __shared__ __attribute__((aligned(16))) h2 Ks[BK][C];
     __shared__ __attribute__((aligned(16))) h2 Vs[BK][C];
     __shared__ __attribute__((aligned(16))) h2 Kp[BK / 2][D];
+    __shared__ int Kn[DIST ? BK : 1];                                   // the tile's keys' places
+    __shared__ float Tb[DIST ? DIST_ENTRIES : 1];                       // the head's entries
+    __shared__ float Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES : 1];        // a thread's bins of dS
     const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
     const int start = cu[seg], n = cu[seg + 1] - start;
     const int q0 = blockIdx.x * BQ;
     if (q0 >= n) return;
+    if (DIST) {
+        // Read after the key loop's first __syncthreads().
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
+        for (int e = 0; e < DIST_ENTRIES; ++e) Bn[tid][e] = 0.f;
+    }
     h2 qr[QPT][C], gr[QPT][C];
     float lr[QPT], dl[QPT];
     bool active[QPT];
+    int qn[QPT];
     #pragma unroll
     for (int r = 0; r < QPT; ++r) {
         const int qi = q0 + r * NT + tid;
         active[r] = qi < n;
+        qn[r] = (DIST && active[r]) ? pos[start + qi] : DIST_NOWHERE;
         lr[r] = 0.f;
         dl[r] = 0.f;
         #pragma unroll
@@ -191,6 +219,9 @@ __device__ __forceinline__ void attn_bwd_dq(
             if (j0 + 1 < n) b = ((const h8*)(k + (long long)(start + j0 + 1) * sk + hd * D))[c];
             store_pairs(&Kp[jj][c * 8], a, b);
         }
+        if (DIST) {
+            for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;
+        }
         __syncthreads();
         h2 dsp[QPT][BK / 2];
         #pragma unroll
@@ -217,10 +248,16 @@ __device__ __forceinline__ void attn_bwd_dq(
                     }
                 }
                 const bool valid = kb + j < n;
+                const int kn = DIST ? Kn[j] : 0;
                 #pragma unroll
                 for (int r = 0; r < QPT; ++r) {
-                    const float p = valid ? __builtin_amdgcn_exp2f(sd[r] * scale_log2 - lr[r]) : 0.f;
+                    float x = sd[r] * scale_log2;
+                    int e = 0;
+                    if (DIST) { e = dist_entry(qn[r], kn); x += Tb[e]; }
+                    const float p = valid ? __builtin_amdgcn_exp2f(x - lr[r]) : 0.f;
                     ds[h][r] = p * (pd[r] - dl[r]);
+                    // A row or a key past the segment adds nothing (its p is not a probability).
+                    if (DIST) Bn[tid][e] += (valid && active[r]) ? ds[h][r] : 0.f;
                 }
             }
             #pragma unroll
@@ -245,16 +282,27 @@ __device__ __forceinline__ void attn_bwd_dq(
     #pragma unroll
     for (int r = 0; r < QPT; ++r)
         if (active[r]) store_row<D>(dq + (long long)(start + q0 + r * NT + tid) * sdq + hd * D, acc[r], scale);
+    if (DIST) {
+        // After the key loop's last __syncthreads(): every thread's bins are written.
+        const long long block = ((long long)seg * gridDim.y + hd) * gridDim.x + blockIdx.x;
+        for (int e = tid; e < DIST_ENTRIES; e += NT) {
+            float sum = 0.f;
+            for (int u = 0; u < NT; ++u) sum += Bn[u][e];
+            dtab[block * DIST_ENTRIES + e] = sum;
+        }
+    }
 }
 
 // dK and dV. Grid (key blocks, heads, segments); NT threads, KPT key rows
-// a thread; BQ queries a tile. Reads the D the dq kernel wrote.
-template <int NT, int KPT, int BQ, int D>
+// a thread; BQ queries a tile. Reads the D the dq kernel wrote. DIST: the
+// scores carry the distance term (pos and tab as the forward's).
+template <int NT, int KPT, int BQ, int D, bool DIST>
 __device__ __forceinline__ void attn_bwd_dkdv(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     const _Float16* __restrict__ g, const float* __restrict__ lse, const float* __restrict__ delta,
     _Float16* __restrict__ dk, _Float16* __restrict__ dv, const int* __restrict__ cu,
-    int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, float scale_log2, float scale)
+    int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, float scale_log2, float scale,
+    const int* __restrict__ pos, const float* __restrict__ tab)
 {
     constexpr int C = D / 2, CH = D / 8, BKV = NT * KPT;
     __shared__ __attribute__((aligned(16))) h2 Qs[BQ][C];
@@ -262,16 +310,24 @@ __device__ __forceinline__ void attn_bwd_dkdv(
     __shared__ __attribute__((aligned(16))) h2 Qp[BQ / 2][D];
     __shared__ __attribute__((aligned(16))) h2 Gp[BQ / 2][D];
     __shared__ float Ls[BQ], Dl[BQ];
+    __shared__ int Qn[DIST ? BQ : 1];                 // the tile's queries' places
+    __shared__ float Tb[DIST ? DIST_ENTRIES : 1];     // the head's entries
     const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
     const int start = cu[seg], n = cu[seg + 1] - start;
     const int k0 = blockIdx.x * BKV;
     if (k0 >= n) return;
+    if (DIST) {
+        // Read after the query loop's first __syncthreads().
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
+    }
     h2 kr[KPT][C], vr[KPT][C];
     bool active[KPT];
+    int kn[KPT];
     #pragma unroll
     for (int r = 0; r < KPT; ++r) {
         const int kj = k0 + r * NT + tid;
         active[r] = kj < n;
+        kn[r] = (DIST && active[r]) ? pos[start + kj] : DIST_NOWHERE;
         #pragma unroll
         for (int c = 0; c < C; ++c) { kr[r][c] = (h2)(0); vr[r][c] = (h2)(0); }
         if (active[r]) {
@@ -316,6 +372,7 @@ __device__ __forceinline__ void attn_bwd_dkdv(
             // A query past the segment: P = exp2(score - inf) = 0.
             Ls[i] = ok ? lse[(long long)hd * ls + start + qb + i] * LOG2E : __builtin_inff();
             Dl[i] = ok ? delta[(long long)hd * ls + start + qb + i] : 0.f;
+            if (DIST) Qn[i] = ok ? pos[start + qb + i] : DIST_NOWHERE;
         }
         __syncthreads();
         h2 pp[KPT][BQ / 2], dsp[KPT][BQ / 2];
@@ -343,9 +400,12 @@ __device__ __forceinline__ void attn_bwd_dkdv(
                     }
                 }
                 const float li = Ls[i], di = Dl[i];
+                const int qn = DIST ? Qn[i] : 0;
                 #pragma unroll
                 for (int r = 0; r < KPT; ++r) {
-                    const float p = __builtin_amdgcn_exp2f(sd[r] * scale_log2 - li);
+                    float x = sd[r] * scale_log2;
+                    if (DIST) x += Tb[dist_entry(qn, kn[r])];
+                    const float p = __builtin_amdgcn_exp2f(x - li);
                     pv[h][r] = p;
                     ds[h][r] = p * (pd[r] - di);
                 }
@@ -385,32 +445,40 @@ __device__ __forceinline__ void attn_bwd_dkdv(
     }
 }
 
+'''
+
+_INSTANCES = r'''
 #define BWD_INSTANCE(D, QPT, KPT, BQ) \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 varlen_attn_bwd_dq_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* o, \
                             const _Float16* g, const float* lse, float* delta, _Float16* dq, const int* cu, \
                             int sq, int sk, int sv, int so, int sg, int sdq, int ls, float scale_log2, \
                             float scale) \
-{ attn_bwd_dq<NT_VALUE, QPT, BK_VALUE, D>(q, k, v, o, g, lse, delta, dq, cu, sq, sk, sv, so, sg, sdq, ls, \
-                                          scale_log2, scale); } \
+{ attn_bwd_dq<NT_VALUE, QPT, BK_VALUE, D, false>(q, k, v, o, g, lse, delta, dq, cu, sq, sk, sv, so, sg, sdq, \
+                                                 ls, scale_log2, scale, nullptr, nullptr, nullptr); } \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 varlen_attn_bwd_dkdv_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* g, \
                               const float* lse, const float* delta, _Float16* dk, _Float16* dv, \
                               const int* cu, int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, \
                               float scale_log2, float scale) \
-{ attn_bwd_dkdv<NT_VALUE, KPT, BQ, D>(q, k, v, g, lse, delta, dk, dv, cu, sq, sk, sv, sg, sdk, sdv, ls, \
-                                      scale_log2, scale); }
+{ attn_bwd_dkdv<NT_VALUE, KPT, BQ, D, false>(q, k, v, g, lse, delta, dk, dv, cu, sq, sk, sv, sg, sdk, sdv, ls, \
+                                             scale_log2, scale, nullptr, nullptr); }
 BWD_INSTANCE(32, DQ_QPT32, KV_KPT32, KV_BQ32)
 BWD_INSTANCE(64, DQ_QPT64, KV_KPT64, KV_BQ64)
 '''
 
 
+def backward_template() -> str:
+    """The two kernels' templates, for a module that instantiates them."""
+    return _TEMPLATE.replace("DISTANCE_SOURCE_HERE", distance_source())
+
+
 def _source() -> str:
-    s = _SOURCE.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_DQ_BK))
+    s = _INSTANCES.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_DQ_BK))
     for d in HEAD_DIMS:
         s = (s.replace(f"DQ_QPT{d}", str(_DQ_QPT[d])).replace(f"KV_KPT{d}", str(_KV_KPT[d]))
              .replace(f"KV_BQ{d}", str(_KV_BQ[d])))
-    return s
+    return backward_template() + s
 
 
 class _BackwardKernels:

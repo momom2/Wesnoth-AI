@@ -11,17 +11,58 @@ produced them.
   on stored games with such a checkpoint, timing only. The gradient is
   not written, and the pass's replay check refuses at the end, as it
   must: the weights are not the ones that played.
-- `pass_d384_s4.txt`, `pass_d768_s4.txt`: the pass over 2 games of round
-  1027 (4 game-sides, 1,352 decisions, 415 steps) at today's shape and at
-  768 wide, 12 layers. The first log's last line counts the first step in
-  its "longest": the script separated the warm-up from the next run on.
-- `pass_d1024_s4.txt`: the same at the registered shape, stopped after 12
-  minutes without a result: a game of the user's had taken the card. Void.
+- `pass_guarded.ps1`, `play_guarded.ps1`: one run of the pass or of the
+  play under a guard. The run does not start when the card is in use,
+  and it is stopped when another program takes memory on the card, when
+  the run itself spills out of the card, or past its minutes.
+- `pass_d384_s4b.txt`, `pass_d384_s16.txt`, `pass_d768_s4b.txt`,
+  `pass_d1024_s1.txt`, `pass_d1024_s4b.txt`, `pass_d1024_s8.txt`: the
+  pass under the guard at each shape and group size (stdout, then
+  stderr). `pass_d1024_s16.txt` is the run that spilled out of the card
+  and was stopped.
+- `play_d384_j96.txt`, `play_d1024_j96_b16.txt`,
+  `play_d1024_j64_b32.txt`: the play's server counters every 30 s, and
+  its log. Each run was cut after a few minutes: random play does not
+  end its games.
+- `pass_d384_s4.txt`, `pass_d768_s4.txt`: the first readings, replaced
+  (taken shortly before a game of the user's was found on the card; the
+  re-takes are 1.7 and 2.2 times faster). `pass_d1024_s4.txt`: the run
+  that game interrupted. Void.
 
-The command of each run, from the repository's root, in the ROCm venv:
+The command of each pass, from the repository's root, in the ROCm venv
+(the guard scripts build it, and the play's):
 
     HIP_VISIBLE_DEVICES=1 AMD_SERIALIZE_KERNEL=3 python -u time_pass.py . \
         <sha256 of round_1026/pi.pt> --checkpoint random_<shape>.pt \
         --games <run>/round_1027/games_self --out grad.pt --device cuda \
         --fp16 --packed-trunk --workers 6 --streams 4 \
         --group-decisions 8192 --lam 0.99 --limit-games 2
+
+## The distance term (step 3, 2026-12-04)
+
+What produced step 3's readings (the registration's Results hold them).
+The code is `wesnoth_ai/attention_distance.py` and
+`wesnoth_ai/hip_distance.py`.
+
+- `same_code.py`, `same_code.json`: the attention kernels without the
+  term compile to the instructions they had before their templates
+  gained the term's flag. All ten are compared with 947e881d: the
+  forward, its log-sum-exp and bias variants and the backward's two, at
+  head sizes 32 and 64. No GPU is used.
+
+      python same_code.py --root <repo> --objdump <ROCm venv>/Lib/site-packages/_rocm_sdk_core/lib/llvm/bin/llvm-objdump.exe --out same_code.json
+
+- `make_random_ckpt.py` takes a last argument, `distance`: the network
+  then has the term, its table drawn at unit scale. The other weights
+  are those of the checkpoint made without it (the same seed).
+- `pass_guarded.ps1` and `play_guarded.ps1` take `-Repo`, the checkout
+  whose code runs (the main checkout when it is not given).
+- `pass_d1024_s8_dist.txt`: the pass at the registered shape with the
+  term, 8 game-sides in a group. `pass_d1024_s8_retake.txt`: the same
+  pass without the term, started five minutes after it ended.
+- `play_d1024_j64_b32_dist.txt` and `play_d1024_j64_b32_retake.txt`:
+  the play with the term and without it, one after the other.
+- `e2e_d1024_dist.txt`: the network with the term plays 8 games of 3
+  turns through the inference server, and the gradient pass runs on 4
+  of them with its replay check on. The pass reproduces the
+  probabilities the players logged.

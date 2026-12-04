@@ -32,6 +32,14 @@ fp16 add, correctly rounded as torch's is, of the bias [3, heads,
 head_dim]. The kernels without it compile to the instructions they had
 before it (that record's same_code.py).
 
+The template also carries the attention's distance term (DIST;
+wesnoth_ai/attention_distance.py): a number per head, looked up by the hex
+distance between the query's and the key's places, added to the pair's
+score. No kernel of this module has it: wesnoth_ai/hip_distance.py
+instantiates the template with it, in a module of its own, and the
+kernels here compile to the instructions they had before it
+(training/metrics/large_network_20261204/same_code.py).
+
 Build: hiprtc (shipped with the ROCm runtime) compiles the source for
 the device's architecture on first use, and the HIP module API loads
 it; both are reached through ctypes, so no host compiler is needed (the
@@ -58,6 +66,8 @@ from typing import Dict, Optional, Tuple
 import torch
 import torch.nn.functional as F
 
+from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, FAR, NO_PLACE, NO_PLACE_CODE
+
 log = logging.getLogger(__name__)
 
 HEAD_DIMS = (32, 64)        # the head sizes the source instantiates
@@ -72,31 +82,69 @@ _BK = 16
 _LOG2E = 1.4426950408889634
 _SELF_TEST_TOL = 2e-2       # fp16 inputs and output against an fp32 reference
 
-_SOURCE = r'''
+# The distance term's part of a kernel source (this module's template and
+# the backward's, wesnoth_ai/hip_attention_grad.py): the table entry of a
+# pair of tokens, as attention_distance.pair_entries computes it.
+DISTANCE_SOURCE = r'''
+// The distance term (wesnoth_ai/attention_distance.py). A token's place is
+// one int: the axial q in its low 16 bits and r in its high 16, both
+// signed; DIST_NOWHERE for a token that stands nowhere. The entry of a
+// pair: the hex distance max(|dq|, |dr|, |dq + dr|), FAR_VALUE for that or
+// more, and NONE_VALUE where either token stands nowhere.
+#define DIST_NOWHERE (NOWHERE_VALUE)
+#define DIST_ENTRIES ENTRIES_VALUE
+__device__ __forceinline__ int dist_entry(int a, int b)
+{
+    const int dq = (int)(short)a - (int)(short)b, dr = (a >> 16) - (b >> 16);
+    const int aq = __builtin_abs(dq), ar = __builtin_abs(dr), at = __builtin_abs(dq + dr);
+    int d = aq > ar ? aq : ar;
+    d = d > at ? d : at;
+    d = d < FAR_VALUE ? d : FAR_VALUE;
+    return (a == DIST_NOWHERE || b == DIST_NOWHERE) ? NONE_VALUE : d;
+}
+'''
+
+
+def distance_source() -> str:
+    return (DISTANCE_SOURCE.replace("NOWHERE_VALUE", f"{NO_PLACE_CODE + 1} - 1")
+            .replace("ENTRIES_VALUE", str(DISTANCE_ENTRIES)).replace("FAR_VALUE", str(FAR))
+            .replace("NONE_VALUE", str(NO_PLACE)))
+
+
+_TEMPLATE = r'''
 typedef _Float16 h2 __attribute__((ext_vector_type(2)));
 typedef _Float16 h8 __attribute__((ext_vector_type(8)));
-
+DISTANCE_SOURCE_HERE
 // LSE: also write each row's log-sum-exp of its scaled scores (natural
 // log, float32 [heads, ls]) for the backward (hip_attention_grad.py).
 // BIAS: add bias [3, heads, D] (q's, k's, v's; fp16) to each q, k and v
 // row as it is loaded, an fp16 add (correctly rounded). A thread loads
 // the same 8-wide chunk of every key and value row it loads (NT a
 // multiple of CH), so it holds that chunk of k's and v's bias.
-template <int NT, int QPT, int BK, int D, bool LSE, bool BIAS>
+// DIST: add the distance term to each score: pos holds every row's place
+// (int [rows]) and tab each head's entries (float32 [heads, DIST_ENTRIES],
+// times log2 e, as the scores are). The LSE is then of the scores with it.
+template <int NT, int QPT, int BK, int D, bool LSE, bool BIAS, bool DIST>
 __device__ __forceinline__ void attn_fwd(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     _Float16* __restrict__ o, const int* __restrict__ cu,
     int sq, int sk, int sv, int so, float scale_log2, float* __restrict__ lse, int ls,
-    const _Float16* __restrict__ bias)
+    const _Float16* __restrict__ bias, const int* __restrict__ pos, const float* __restrict__ tab)
 {
     constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     static_assert(NT % CH == 0, "a thread's key and value chunk must not vary over the loads");
     __shared__ __attribute__((aligned(16))) h2 Ks[BK][C];
     __shared__ __attribute__((aligned(16))) h2 Vp[BK / 2][D];
+    __shared__ int Kn[DIST ? BK : 1];                 // the tile's keys' places
+    __shared__ float Tb[DIST ? DIST_ENTRIES : 1];     // the head's entries
     const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
     const int start = cu[seg], n = cu[seg + 1] - start;
     const int q0 = blockIdx.x * BQ;
     if (q0 >= n) return;
+    if (DIST) {
+        // Read after the key loop's first __syncthreads().
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
+    }
     h8 kbias = (h8)(0), vbias = (h8)(0);
     if (BIAS) {
         kbias = ((const h8*)(bias + (gridDim.y + hd) * D))[tid % CH];
@@ -104,10 +152,12 @@ __device__ __forceinline__ void attn_fwd(
     }
     h2 qr[QPT][C];
     bool active[QPT];
+    int qn[QPT];
     #pragma unroll
     for (int r = 0; r < QPT; ++r) {
         const int qi = q0 + r * NT + tid;
         active[r] = qi < n;
+        qn[r] = (DIST && active[r]) ? pos[start + qi] : DIST_NOWHERE;
         if (active[r]) {
             const h8* src = (const h8*)(q + (long long)(start + qi) * sq + hd * D);
             #pragma unroll
@@ -156,6 +206,9 @@ __device__ __forceinline__ void attn_fwd(
             *(h8*)&Vp[jj][c * 8] = __builtin_shufflevector(a, b, 0, 8, 1, 9, 2, 10, 3, 11);
             *(h8*)&Vp[jj][c * 8 + 4] = __builtin_shufflevector(a, b, 4, 12, 5, 13, 6, 14, 7, 15);
         }
+        if (DIST) {
+            for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;
+        }
         __syncthreads();
         float s[QPT][BK];
         float mt[QPT];
@@ -180,9 +233,12 @@ __device__ __forceinline__ void attn_fwd(
                 }
             }
             const bool valid = kb + j < n;
+            const int kn = DIST ? Kn[j] : 0;
             #pragma unroll
             for (int r = 0; r < QPT; ++r) {
-                float x = valid ? dot[r] * scale_log2 : -__builtin_inff();
+                float x = dot[r] * scale_log2;
+                if (DIST) x += Tb[dist_entry(qn[r], kn)];
+                x = valid ? x : -__builtin_inff();
                 s[r][j] = x;
                 mt[r] = fmaxf(mt[r], x);
             }
@@ -240,32 +296,40 @@ __device__ __forceinline__ void attn_fwd(
     }
 }
 
+'''
+
+_INSTANCES = r'''
 #define ATTN_INSTANCE(D, QPT) \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 varlen_attn_fwd_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
                          const int* cu, int sq, int sk, int sv, int so, float scale_log2) \
-{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, false, false>(q, k, v, o, cu, sq, sk, sv, so, scale_log2, \
-                                                     nullptr, 0, nullptr); } \
+{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, false, false, false>(q, k, v, o, cu, sq, sk, sv, so, scale_log2, \
+                                                            nullptr, 0, nullptr, nullptr, nullptr); } \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 varlen_attn_fwd_lse_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
                              const int* cu, int sq, int sk, int sv, int so, float scale_log2, \
                              float* lse, int ls) \
-{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, true, false>(q, k, v, o, cu, sq, sk, sv, so, scale_log2, \
-                                                    lse, ls, nullptr); } \
+{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, true, false, false>(q, k, v, o, cu, sq, sk, sv, so, scale_log2, \
+                                                           lse, ls, nullptr, nullptr, nullptr); } \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 varlen_attn_fwd_bias_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
                               const int* cu, int sq, int sk, int sv, int so, float scale_log2, \
                               const _Float16* bias) \
-{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, false, true>(q, k, v, o, cu, sq, sk, sv, so, scale_log2, \
-                                                    nullptr, 0, bias); }
+{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, false, true, false>(q, k, v, o, cu, sq, sk, sv, so, scale_log2, \
+                                                           nullptr, 0, bias, nullptr, nullptr); }
 ATTN_INSTANCE(32, QPT32_VALUE)
 ATTN_INSTANCE(64, QPT64_VALUE)
 '''
 
 
+def forward_template() -> str:
+    """The attention's template, for a module that instantiates it."""
+    return _TEMPLATE.replace("DISTANCE_SOURCE_HERE", distance_source())
+
+
 def _source() -> str:
-    return (_SOURCE.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_BK))
-            .replace("QPT32_VALUE", str(_QPT[32])).replace("QPT64_VALUE", str(_QPT[64])))
+    return forward_template() + (_INSTANCES.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_BK))
+                                 .replace("QPT32_VALUE", str(_QPT[32])).replace("QPT64_VALUE", str(_QPT[64])))
 
 
 # ---------------------------------------------------------------------
@@ -468,17 +532,20 @@ def _bias_served(device: torch.device) -> bool:
         return _bias_checked[index]
 
 
-def reference_attention(q, k, v, cu_host):
+def reference_attention(q, k, v, cu_host, biases=None):
     """F.scaled_dot_product_attention per segment in float32, differentiable:
     the reference the kernels are checked against. Any autocast on the
     inputs' device is off here: under one, SDPA runs at its reduced
     precision, no_grad or not, and the kernels' first use can come inside
-    the gradient pass's fp16 autocast or the server's."""
+    the gradient pass's fp16 autocast or the server's. `biases`: per
+    segment, a float32 [heads, n, n] term added to the scores (the distance
+    term's, attention_distance.segment_bias)."""
     with torch.autocast(q.device.type, enabled=False):
         outs = []
-        for lo, hi in zip(cu_host[:-1], cu_host[1:]):
+        for i, (lo, hi) in enumerate(zip(cu_host[:-1], cu_host[1:])):
             seg = [t[lo:hi].float().transpose(0, 1).unsqueeze(0) for t in (q, k, v)]
-            outs.append(F.scaled_dot_product_attention(*seg)[0].transpose(0, 1))
+            bias = None if biases is None else biases[i]
+            outs.append(F.scaled_dot_product_attention(*seg, attn_mask=bias)[0].transpose(0, 1))
         return torch.cat(outs)
 
 

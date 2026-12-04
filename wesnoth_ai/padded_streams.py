@@ -8,6 +8,8 @@ module builds them and the padded trunk's index arrays:
   (forward_padded's input).
 - pad_sighting_streams: the parity observation's sighting stream of
   EncodedStates, padded, with its per-sample counts.
+- pad_encoded_places: where the EncodedStates' tokens stand on the board,
+  padded, for a network with the attention's distance term.
 - extra_streams (with check_sighting_stream and memory_batch): the
   parity-memory recipe's sighting and memory streams of one forward,
   checked against the model's flags.
@@ -32,6 +34,7 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 import torch
 
+from wesnoth_ai.attention_distance import NO_PLACE_CODE
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind
 from wesnoth_ai.packed_trunk import BatchCounts, FlatLayout, batch_counts, padded_gather_index
@@ -173,6 +176,30 @@ def pad_sighting_streams(encoded_list, d_model: int):
         return first.new_zeros(len(tokens), 0, d_model), counts
     return torch.nn.utils.rnn.pad_sequence([t.squeeze(0) for t in tokens],
                                            batch_first=True), counts
+
+
+def pad_encoded_places(encoded_list) -> torch.Tensor:
+    """The codes of the batch's hex, unit, recruit and sighting slots for a
+    network with the distance term (wesnoth_ai/attention_distance.py): int32
+    [B, H_max + U_max + R_max + S_max] on the tokens' device, from each
+    EncodedState's `places` (its tokens' codes in stream order). A pad slot
+    holds the code of no place; the packed trunk never reads one."""
+    if any(getattr(e, "places", None) is None for e in encoded_list):
+        raise ValueError("a network with the distance term needs EncodedState.places "
+                         "(GameStateEncoder.encode_from_raw sets it)")
+    counts = [(e.hex_tokens.size(1), e.unit_tokens.size(1), e.recruit_tokens.size(1),
+               e.sighting_tokens.size(1) if e.sighting_tokens is not None else 0) for e in encoded_list]
+    widths = [max(c[j] for c in counts) for j in range(4)]
+    starts = np.concatenate([[0], np.cumsum(widths)])
+    out = np.full((len(encoded_list), int(starts[-1])), NO_PLACE_CODE, dtype=np.int32)
+    for b, (e, row) in enumerate(zip(encoded_list, counts)):
+        if e.places.shape[0] != sum(row):
+            raise ValueError(f"EncodedState.places holds {e.places.shape[0]} codes for {sum(row)} tokens")
+        lo = 0
+        for j, n in enumerate(row):
+            out[b, starts[j]:starts[j] + n] = e.places[lo:lo + n]
+            lo += n
+    return torch.from_numpy(out).to(encoded_list[0].hex_tokens.device)
 
 
 def padded_trunk_index(sizes, H_max: int, U_max: int, R_max: int, *,
