@@ -436,6 +436,14 @@ and its games against a past self began at 23:38:50.
   That match, the first played from the main checkout, reads +188.3 ±
   14.1, inside the scatter of the twenty-four before it
   (`docs/audit_fixes_prereg_20261125.md`, "Match 25").
+- **The console marks a tool `+dirty` when it starts while a match's
+  records are being written.** Round 1009's games against a past self
+  and its pass (2026-12-04 03:43 and 03:44) read `a6a720f1+dirty`: the
+  readings of match 25 had rewritten two tracked outputs under
+  `training/metrics/`, committed at 03:45 with the records (bdcbf616).
+  The mark means that a tracked file differs from the commit
+  (`scripts/local_machine.py`, `code_version`); no code differed. It
+  will recur at each match while the run plays from the main checkout.
 - The worktree is no longer the fallback. Round 998's games carry
   `code_version` 0.38.21.
 
