@@ -428,6 +428,14 @@ and its games against a past self began at 23:38:50.
   (0.34 to 0.47 over those spans). The updates' norms are ordinary
   (0.0075). Two rounds; the rounds to the next match say whether it is
   more than two hard rounds.
+- **It was two hard rounds** (read with the match after round 1008,
+  2026-12-04). Rounds 999 to 1008 read 41.6 to 64.5 (the value head's
+  16.9 to 51.7), and the sixteen rounds 993 to 1008 average 40.7 for the
+  value head, where the sixteen before read 41.3. Round 997's 91.7 is
+  the fourth largest of the 544 rounds that record it (465 to 1008).
+  That match, the first played from the main checkout, reads +188.3 ±
+  14.1, inside the scatter of the twenty-four before it
+  (`docs/audit_fixes_prereg_20261125.md`, "Match 25").
 - The worktree is no longer the fallback. Round 998's games carry
   `code_version` 0.38.21.
 

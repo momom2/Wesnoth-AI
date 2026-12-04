@@ -364,13 +364,22 @@ night's training is clearly flawed or stalled."
       standard errors), the second 979 of 1,950, 50.2% ± 1.1. Rounds
       977 to 992 check out (exact check 7.9e-6 to 9.0e-6, value head's
       cross-entropy 0.404 ± 0.008); the update's norm is 0.0078.
+    - **Round 1008: +188.3 ± 14.1** (598 of 800, 2026-12-04 03:41), the
+      first match played from the main checkout. The twenty-five
+      matches average +195.3 ± 2.9, flat (−0.010 ± 0.025 Elo a round).
+      The first fixed number reads −12.5 ± 6.5 (1.9 standard errors),
+      the second 1,081 of 2,132, 50.7% ± 1.1. Rounds 993 to 1008 check
+      out (exact check 7.4e-6 to 8.4e-6, value head's cross-entropy
+      0.402 ± 0.009); the update's norm is 0.0074.
     - **No gain, and perhaps a small loss that these readings cannot
       settle** (read at round 992, found by looking). Against its
       selves of the new rules 97 or more rounds older the current
       network won 511 of 1,066 games (47.9% ± 1.5), about 14 Elo under
       even: the sign and the size of the first fixed number, on other
       games. That number's standard error cannot fall under 5.5 Elo
-      (its seven early matches), so it cannot settle a gap of 12.
+      (its seven early matches), so it cannot settle a gap of 12. At
+      round 1008 the same split reads 585 of 1,196 (48.9% ± 1.4), about
+      8 Elo under even.
   - **The value head is still pushed one way, at the pace the learning
     rate allows** (read 2026-12-01, not registered;
     `docs/audit_fixes_prereg_20261125.md`, "The value head is still
@@ -391,7 +400,8 @@ night's training is clearly flawed or stalled."
       976 while the step fell by nearly half.
     - Rounds 977 to 992 read less straight: 0.75, the lowest of nine
       spans and still above the trunk's 0.59, at half a learning rate a
-      weight a round. One span; it is read again at the next matches.
+      weight a round. Rounds 993 to 1008 read 0.92 again, at the same
+      pace: the 0.75 was a swing of one span, not the push weakening.
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in
@@ -469,7 +479,9 @@ night's training is clearly flawed or stalled."
     - Both rounds' gradients are large by the value head's part (99.2
       and 81.1, where a round read 42 to 85), on games the value head
       read at 0.466 and 0.440 (a round reads 0.34 to 0.47). Two rounds,
-      with ordinary updates; read again at the next match.
+      with ordinary updates. They did not last: rounds 999 to 1008 read
+      41.6 to 64.5, and round 997's value head gradient is the fourth
+      largest of the 544 rounds that record it.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no

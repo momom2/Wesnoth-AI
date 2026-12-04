@@ -17,8 +17,9 @@ the user's word of 2026-11-27 ("After the verdict"). **At round 928
 (2026-11-30) the twenty matches from the switch average +195.6 ± 3.2
 and a line through them is flat: no change in strength in 300 rounds on
 the new rules** ("The user's return"). The matches at rounds 944, 960,
-976 and 992 agree (+204.7 ± 14.5, +181.4 ± 14.0, +198.7 ± 14.3 and
-+197.6 ± 14.3; twenty-four matches at +195.6 ± 2.9, "Match 24"). The
+976, 992 and 1008 agree (+204.7 ± 14.5, +181.4 ± 14.0, +198.7 ± 14.3,
++197.6 ± 14.3 and +188.3 ± 14.1; twenty-five matches at +195.3 ± 2.9,
+"Match 25"). The
 value head is still pushed one way at the pace the learning rate allows
 ("The value head is still pushed one way", at the end). The fix of the
 masks built in Python, `fix/inprocess-advance-mask`, is in `main` since
@@ -26,8 +27,9 @@ masks built in Python, `fix/inprocess-advance-mask`, is in `main` since
 2026-12-01 11:00, on the user's word ("Interrupt training."); round 996
 is its last finished round and match 24 its last match.** It goes on
 since 2026-12-03 23:38, on the user's word ("Continue training."), from
-the main checkout (departure 12 of the loop's registration). Open for
-the user: what to do about a loop that no longer gains.
+the main checkout (departure 12 of the loop's registration); match 25,
+after round 1008, is the first played from there. Open for the user:
+what to do about a loop that no longer gains.
 Both branches are in `main` since 2026-11-26, merged on the user's word
 ("Commit, merge and push."): `feature/audit-fixes` at 0.37.0 and
 `feature/advancement-choice` at 0.38.0. The user answered the question of
@@ -397,6 +399,7 @@ against each other, never against the matches before round 609.
 | 22 | 960 | +181.4 ± 14.0 | 592 | 2026-11-30 22:45 |
 | 23 | 976 | +198.7 ± 14.3 | 607 | 2026-12-01 04:03 |
 | 24 | 992 | +197.6 ± 14.3 | 606 | 2026-12-01 09:23 |
+| 25 | 1008 | +188.3 ± 14.1 | 598 | 2026-12-04 03:41 |
 
 Matches 11 to 20 were entered on 2026-11-30, not as they landed ("The
 user's return", at the end).
@@ -1645,6 +1648,71 @@ error under the mean of the series.
   91 choices, 55% another type than the first
   (`advance_choices_round_0992.json`).
 
+#### Match 25 (round 1008, 2026-12-04 03:41): +188.3 ± 14.1
+
+**598 of 800: inside the scatter, and the first match played from the
+main checkout** (the run stopped after round 996 on 2026-12-01 and went
+on from round 997 on 2026-12-03; departure 12 of the loop's
+registration).
+
+- **The twenty-five matches of rounds 624 to 1008** average +195.3 ±
+  2.9, and the line through them is flat (−0.010 ± 0.025 Elo a round;
+  `match_line_0624_to_1008.json`). They scatter by 14.2 Elo around their
+  mean, where a match's own standard error is 14.3 (chi-square 24.2 on
+  24). Against the switch match they read +11.6 ± 14.3.
+- **Number 1, with this match:** the seventeen matches from round 752
+  average +193.1 ± 3.5, 12.5 ± 6.5 under the seven of rounds 640 to 736
+  (1.9 standard errors; `match_line_0752_on.json`).
+- **Number 2, with these rounds:** over rounds 753 to 1008 the current
+  network won 1,081 of 2,132 games against its selves from round 624 on,
+  50.7% ± 1.1 over 82 rounds (`past_self_753_to_1008.json`). The seven
+  such rounds since round 992 read 102 of 182 (14, 12, 16, 16, 14, 18
+  and 12 of 26): the low stretch of rounds 977 to 992 (52 of 130) has
+  gone as it came.
+- **By the self's age, the split of match 24:** against a self at most
+  96 rounds older, 496 of 936 (53.0% ± 1.6); against one 97 or more
+  rounds older, 585 of 1,196 (48.9% ± 1.4), about 8 Elo under even
+  where match 24 read 14. Still no loss read, and no gain.
+- **Seed by seed against the match at round 992**
+  (`match_pairs_0992_1008.json`): the same map, sides and factions on
+  all 800 seeds, another checkpoint, the same outcome on 592 (502 if the
+  two were independent; correlation 0.30). The games of round 992's
+  match carry the worktree's `code_version` (0.36.2) and these `main`'s
+  (0.38.22).
+- **Rounds 993 to 1008 check out** (`round_checks_977_to_1008.json`),
+  four of them before the stop and twelve after: the exact check reads
+  7.4e-6 to 8.4e-6, every gradient is finite, no round's record carries
+  a warning, and the console holds nothing but the stop and the
+  relaunch. The value head's cross-entropy is 0.402 ± 0.009.
+- **The large gradients of rounds 997 and 998 did not last.** The value
+  head's part read 91.7 and 72.2 there, then 51.7, 22.4, 35.4, 24.4,
+  24.6, 50.1, 28.1, 22.0, 16.9 and 39.3 over rounds 999 to 1008. The
+  span's mean is 40.7, where the span before read 41.3. Round 997's is
+  the fourth largest of the 544 rounds that record it (465 to 1008;
+  rounds 609, 567 and 791 read 103.9, 92.9 and 92.2). Two hard rounds,
+  not a change.
+- **The update's norm is 0.0074 over the span** (0.0073 to 0.0077). The
+  value head's step is 0.0022 (0.0021 over the span before), and the
+  trunk's fell from 0.0071 to 0.0068.
+- **The value head moves nearly straight again:** 0.92 over these
+  sixteen rounds, at 0.54 learning rates a weight a round
+  (`group_steps_value_head.json`, now ten spans). The 0.75 of rounds 977
+  to 992 was a swing of one span, not the push weakening.
+- **The pointer's weights** (`pointer_weights_round_1008.json`): keys
+  1.75e-4 (1.73e-4 at round 992); the queries have moved 2.59e-4
+  (weights) and 2.99e-4 (bias) from the switch.
+- **The games are ordinary:** 800 decided by a leader's death, no turn
+  ended for a side or left unplayed; 579 advancements chosen (0.72 a
+  game), 54% another type than the first
+  (`advance_choices_match_1008.json`). Round 1008's own 128 games hold
+  110 choices, 52% another type than the first
+  (`advance_choices_round_1008.json`).
+- **Three passes ran long:** 1,742 s at round 995, 1,294 s at round 996
+  and 1,248 s at round 999, where a pass takes about 900 s. The first
+  two fall in the hour before the merge of 2026-12-01 (11:00), which
+  was prepared beside the run (its tests and lint); what slowed round
+  999's is not known.
+
 ### The value head is still pushed one way (read 2026-12-01, not registered)
 
 **The value head is not at rest: at round 976 its first layer is still
@@ -1673,13 +1741,15 @@ makes sixteen steps of unrelated gradients read 0.59.
 | 945 to 960 | 0.97 | 1.00 | 0.59 | 0.19 |
 | 961 to 976 | 0.94 | 0.79 | 0.59 | 0.19 |
 | 977 to 992 (added with match 24) | 0.75 | 0.52 | | |
+| 993 to 1008 (added with match 25) | 0.92 | 0.54 | | |
 
 - **The trunk moves as unrelated rounds would** (0.58 to 0.59 against
   0.59), and so does the encoder (0.60 on the last two spans).
 - **The value head moves nearly straight** (0.89 to 0.97), before the
   switch as after it. Of its squared move, 96 to 99% is in its first
   layer (`value_head.0.weight`, 384 by 384). The ninth span, rounds 977
-  to 992, reads lower, 0.75 ("Match 24").
+  to 992, reads lower, 0.75 ("Match 24"); the tenth, rounds 993 to 1008,
+  reads 0.92 again ("Match 25").
 - **Its pace is half to one learning rate a weight a round** (root mean
   square). A weight whose gradient keeps one sign and one size moves one
   learning rate a round under Adam. The trunk's weights move 0.15 to

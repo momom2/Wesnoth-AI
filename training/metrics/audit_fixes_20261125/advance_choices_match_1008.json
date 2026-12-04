@@ -1,0 +1,26 @@
+{
+ "sets": [
+  {
+   "directory": "C:\\Users\\momom2\\wesnoth_runs\\simple_loop\\matches\\step_1008\\games",
+   "games": 800,
+   "games_played_with_the_asking": 800,
+   "games_with_a_choice": 305,
+   "choices": 579,
+   "choices_per_game": 0.724,
+   "not_first": 311,
+   "share_not_first": 0.537,
+   "by_option_index": {
+    "0": 268,
+    "1": 284,
+    "2": 27
+   }
+  }
+ ],
+ "total": {
+  "games": 800,
+  "choices": 579,
+  "not_first": 311,
+  "choices_per_game": 0.724,
+  "share_not_first": 0.537
+ }
+}

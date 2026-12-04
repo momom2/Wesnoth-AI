@@ -304,5 +304,39 @@
     "share_of_the_group_distance_squared": 1.34358550021997e-05
    }
   }
+ },
+ {
+  "rounds": [
+   993,
+   1008
+  ],
+  "group": "value_head",
+  "distance": 0.03402420830553863,
+  "sum_of_step_norms": 0.03533100237925179,
+  "if_unrelated": 0.008873359429999755,
+  "straightness": 0.9225056614974911,
+  "mean_step_norm": 0.002208187648703237,
+  "tensors": {
+   "model.value_head.0.weight": {
+    "elements": 147456,
+    "distance": 0.03382319478209811,
+    "share_of_the_group_distance_squared": 0.9882189920705172
+   },
+   "model.value_head.0.bias": {
+    "elements": 384,
+    "distance": 0.0016363215213028607,
+    "share_of_the_group_distance_squared": 0.0023129232809450343
+   },
+   "model.value_head.2.weight": {
+    "elements": 19584,
+    "distance": 0.0033074226241635958,
+    "share_of_the_group_distance_squared": 0.009449380311475113
+   },
+   "model.value_head.2.bias": {
+    "elements": 51,
+    "distance": 0.0001471496348171598,
+    "share_of_the_group_distance_squared": 1.870433706267525e-05
+   }
+  }
  }
 ]
