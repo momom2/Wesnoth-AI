@@ -192,6 +192,35 @@ def test_a_game_mirrored_from_its_engine_log_is_the_game(played_game):
     assert state_digest(sim.gs) == state_digest(played_game.gs)
 
 
+def _recruit_hexes(history) -> list:
+    """(the recruit's hex, its [from] hex) of each recruit in a history's
+    replay, as the export writes them."""
+    import re
+    from tools.sim_to_replay import _build_replay_wml
+    found = re.findall(r"\[recruit\]\s+type=[^\n]*\s+x=(\d+)\s+y=(\d+)\s+\[from\]\s+x=(\d+)\s+y=(\d+)",
+                       _build_replay_wml(history))
+    return [((int(x), int(y)), (int(fx), int(fy))) for x, y, fx, fy in found]
+
+
+def test_a_mirrored_games_replay_names_the_leaders_hex_at_each_recruit(played_game):
+    """A [recruit]'s [from] is the hex its leader stands on, or Wesnoth
+    reports "Recruiting leader not found" (docs/wesnoth_rules.md, "A
+    recruit's `[from]` names the leader's hex"). The replay of a game
+    mirrored from an engine's log names the ones the played game's does."""
+    text, frames = engine_log_of(played_game.command_history)
+    mirrored = _recruit_hexes(_mirror(text, frames).sim.command_history)
+    assert mirrored and mirrored == _recruit_hexes(played_game.command_history)
+    assert all(leader != recruit for recruit, leader in mirrored)
+
+
+def test_the_export_refuses_a_recruit_recorded_without_its_leaders_hex():
+    from tools.sim_to_replay import _build_replay_wml
+    from tools.wesnoth_sim import RecordedCommand
+    recruit = RecordedCommand(kind="recruit", side=1, cmd=["recruit", "Spearman", 3, 4, "ab"], extras={})
+    with pytest.raises(ValueError, match="leader"):
+        _build_replay_wml([recruit])
+
+
 def test_the_mirror_refuses_a_fight_short_of_a_draw(played_game):
     text, frames = engine_log_of(played_game.command_history)
     attack_at = text.index("[attack]")

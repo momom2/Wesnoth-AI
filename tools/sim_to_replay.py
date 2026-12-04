@@ -104,6 +104,19 @@ def _wml_quote(s: str) -> str:
 # WML command emission
 # ---------------------------------------------------------------------
 
+def _leader_hex(rc: RecordedCommand) -> Tuple[int, int]:
+    """The hex a recruit's or a recall's `[from]` names: the leader's,
+    as the simulator recorded it before the command (`leader_pos`).
+    It is never guessed: Wesnoth reports "Recruiting leader not found"
+    for a `[from]` no unit stands on (docs/wesnoth_rules.md, "A
+    recruit's [from] names the leader's hex")."""
+    pos = rc.extras.get("leader_pos")
+    if pos is None:
+        raise ValueError(f"side {rc.side}'s {rc.kind} of {rc.cmd[1]!r} is recorded "
+                         f"without its leader's hex (leader_pos)")
+    return int(pos[0]), int(pos[1])
+
+
 def _wml_for_command(rc: RecordedCommand,
                      next_side: Optional[int] = None) -> str:
     """Render one RecordedCommand as a `[command]...[/command]` WML
@@ -270,8 +283,7 @@ def _wml_for_command(rc: RecordedCommand,
         # didn't ALSO trigger synced state during prestart.
         unit_type = _wml_quote(str(rc.cmd[1]))
         tx, ty = rc.cmd[2], rc.cmd[3]
-        leader_pos = rc.extras.get("leader_pos", (tx, ty))
-        lx, ly = leader_pos
+        lx, ly = _leader_hex(rc)
         return (
             "\t[command]\n"
             f"\t\tfrom_side={rc.side}\n"
@@ -293,8 +305,7 @@ def _wml_for_command(rc: RecordedCommand,
         # cmd = ["recall", unit_id, tx, ty]
         unit_id = _wml_quote(str(rc.cmd[1]))
         tx, ty = rc.cmd[2], rc.cmd[3]
-        leader_pos = rc.extras.get("leader_pos", (tx, ty))
-        lx, ly = leader_pos
+        lx, ly = _leader_hex(rc)
         return (
             "\t[command]\n"
             f"\t\tfrom_side={rc.side}\n"
