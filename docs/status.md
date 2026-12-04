@@ -623,6 +623,27 @@ night's training is clearly flawed or stalled."
         the enemy and not... Not sure how to handle that."
       - "For the rest, I guess it's time to upscale the network. Let's
         try to 10x the number of parameters."
+    - **Three choices the user then made** (2026-12-04, each put to them
+      with the alternatives and their costs):
+      - *How the larger network starts:* "Taught on current games". A
+        fresh network learns from the stored games of rounds 609 to 1027
+        (the action played, the game's result), plays a match against
+        today's network, then the loop goes on. The alternatives were to
+        grow today's network into the larger shape, to start from random
+        weights by self-play alone, and to imitate the human games first.
+      - *Where it trains:* "Desktop only". Put to them with it: by
+        proportion to its size, and not measured, a round would take
+        about 3.5 hours on the desktop against 22 minutes today, and
+        whether a whole-game gradient pass of that size fits in the RX
+        6600's 8 GB and stays clear of the 2-second stall was not known.
+        The alternative was a rented 4090 at $10 to 14 a day.
+      - *The sixth weakness:* "Yes, add distance". The new network's
+        attention gets a learned term for the hex distance between two
+        tokens. No token per possible attack and no worked-out fight, as
+        ruled on 2026-11-24.
+
+      The plan and its first measurement are registered in
+      `docs/large_network_prereg_20261204.md`.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no
@@ -1030,13 +1051,16 @@ both sides, 3,200 decisive games on the same seeds:
   - an advancement option is to be shown as the unit it would become,
     with the advancing unit's traits and those the new type adds, and
     marked as not being a unit on the board;
-  - the gap between a unit that touches its enemy and one that does not
-    (the fight's numbers exist only for the first) has no answer yet:
-    the user is "not sure how to handle that";
-  - a network ten times the parameters is to be tried. How it starts and
-    where it trains are not decided.
+  - for the gap between a unit that touches its enemy and one that does
+    not (the fight's numbers exist only for the first), the attention
+    gets a learned term for the hex distance between two tokens;
+  - a network ten times the parameters is to be tried: a fresh one,
+    taught on the stored games of rounds 609 to 1027, trained on the
+    desktop only.
 
-  The run's relaunch still waits for the user's word.
+  `docs/large_network_prereg_20261204.md` holds the plan. Its first step
+  is to measure what the desktop can do with a network of that size. The
+  run's relaunch still waits for the user's word.
 - **`fix/live-recruit-from` waits for the user's word to merge** (the
   replay of a mirrored game, above).
 - **The advancement choice is not being learned** (a uniform pick after
