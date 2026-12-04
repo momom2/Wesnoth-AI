@@ -2054,6 +2054,63 @@ the advance.
 Ours: `tools/replay_dataset._advance_unit_once`. Test:
 `tests/test_sim_advance.py::test_a_quick_defender_keeps_its_extra_move_through_advancement`.
 
+### Advancement adds the new type's must-have traits
+
+**Rule (added 2026-12-04):** a unit that advances keeps its traits and
+gains each must-have trait of its new type that it lacks. In the pinned
+1.18.4 unit table one advancement does so: a Dark Sorcerer (human, no
+must-have trait) that becomes a Lich (undead) gains `undead`, and with it
+the trait's three statuses (unpoisonable, undrainable, unplagueable).
+Random and optional traits are not added, and none is removed.
+
+`unit::advance_to` (`src/units/unit.cpp:1008-1016`, 1.18.4):
+```cpp
+	if(random_traits_) {
+		generate_traits(!use_traits);
+	} else {
+		// This will add any "musthave" traits to the new unit that it doesn't already have.
+		// This covers the Dark Sorcerer advancing to Lich and gaining the "undead" trait,
+		// but random and/or optional traits are not added,
+		// and neither are inappropriate traits removed.
+		generate_traits(true);
+	}
+```
+An advancement calls `advance_to` with `use_traits` false
+(`get_advanced_unit`, `src/actions/advancement.cpp:319-322`), so both
+branches run `generate_traits(true)`, whose first loop
+(`src/units/unit.cpp:773-794`) is:
+```cpp
+	for(const config& t : u_type.possible_traits()) {
+		// Skip the trait if the unit already has it.
+		...
+		// Add the trait if it is mandatory.
+		const std::string& avl = t["availability"];
+		if(avl == "musthave") {
+			modifications_.add_child("trait", t);
+			current_traits = modifications_.child_range("trait");
+			continue;
+		}
+	}
+
+	if(must_have_only) {
+		return;
+	}
+```
+The trait is appended to the unit's modifications, so
+`apply_modifications()` (:1021) applies it after the unit's own traits.
+
+**Why non-obvious:** traits read as something rolled once at recruitment,
+and the advancement code elsewhere only re-applies what the unit has. The
+addition hides in a call that looks like a no-op for an advancing unit.
+Until 2026-12-04 the simulator re-applied the old traits alone, so a Lich
+made by advancement could be poisoned, drained and raised by plague.
+
+Ours: `GameCore::advance_to` (`rust/wesnoth_core/src/core_units.rs`). Game
+records of format 8 and earlier were played without the rule and rebuild
+under `advance_without_musthave` (`tools/game_record.py`, `OLD_RULES`).
+Tests: `tests/test_combat_rules.py::test_an_advancing_unit_gains_its_new_types_musthave_traits`
+and `::test_records_of_format_8_keep_the_advancement_without_musthave_traits`.
+
 ---
 
 ## Villages

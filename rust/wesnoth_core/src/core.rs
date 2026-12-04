@@ -142,6 +142,11 @@ pub struct GlobalRec {
     /// that left the board stays in it (`remove_unit`), so a later unit
     /// numbered alike reads as uncovered.
     pub keep_removed_uncovered: bool,
+    /// The advancement of game records of format 8 and earlier: the unit
+    /// keeps its own traits and gains none of its new type's must-have
+    /// ones (`advance_to`), so a Dark Sorcerer that became a Lich is not
+    /// undead.
+    pub advance_without_musthave: bool,
     /// A player's move under fog stops where it brings an enemy into view
     /// (`walk_move_path`). Off by default: a corpus replay's routes are
     /// already cut where the engine stopped the unit, and game records of
@@ -789,6 +794,7 @@ impl GameCore {
             advance_counter: get_or(g, "advance_counter", 0)?,
             skip_first_turn_resting: get_or(g, "skip_first_turn_resting", false)?,
             keep_removed_uncovered: get_or(g, "keep_removed_uncovered", false)?,
+            advance_without_musthave: get_or(g, "advance_without_musthave", false)?,
             sighting_stops: get_or(g, "sighting_stops", false)?,
             ask_advance: get_or(g, "ask_advance", false)?,
         };
@@ -810,6 +816,7 @@ impl GameCore {
             "current_side" => self.global.current_side = value,
             "skip_first_turn_resting" => self.global.skip_first_turn_resting = value != 0,
             "keep_removed_uncovered" => self.global.keep_removed_uncovered = value != 0,
+            "advance_without_musthave" => self.global.advance_without_musthave = value != 0,
             "sighting_stops" => self.global.sighting_stops = value != 0,
             "ask_advance" => self.global.ask_advance = value != 0,
             _ => return Err(pyo3::exceptions::PyKeyError::new_err(name.to_string())),
@@ -837,6 +844,7 @@ impl GameCore {
         d.set_item("advance_counter", g.advance_counter)?;
         d.set_item("skip_first_turn_resting", g.skip_first_turn_resting)?;
         d.set_item("keep_removed_uncovered", g.keep_removed_uncovered)?;
+        d.set_item("advance_without_musthave", g.advance_without_musthave)?;
         d.set_item("sighting_stops", g.sighting_stops)?;
         d.set_item("ask_advance", g.ask_advance)?;
         d.set_item("game_over", self.game_over)?;

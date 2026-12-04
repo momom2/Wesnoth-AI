@@ -143,6 +143,15 @@ fn fallback_musthave(unit_type: &str, race: &str) -> Vec<String> {
     must.iter().map(|s| s.to_string()).collect()
 }
 
+/// A type's must-have traits: its own trait rules', or for a type without
+/// rules its race's.
+pub(crate) fn musthave_traits(t: &UnitType) -> Vec<String> {
+    match &t.traits {
+        Some(info) => info.musthave.clone(),
+        None => fallback_musthave(&t.name, &t.race),
+    }
+}
+
 /// `traits.roll_traits`: the musthaves, then (not for a leader) as many
 /// draws from the pool as the type's trait count leaves, each over the
 /// pool's traits not yet taken (duplicates weight the draw). The draws

@@ -73,6 +73,10 @@ core_units.rs): the attack is followed by an `["advance", choice]` command,
 and the decision log holds the choice as a recruit-kind decision among the
 options. `ask_advance` is a field of the record, absent and off in formats
 7 and earlier, where such a unit took the first type listed.
+9 marks the game played with a unit that advances gaining the must-have
+traits of its new type that it lacks, as in the engine: a Dark Sorcerer
+that becomes a Lich gains undead. In records of format 8 and earlier it
+kept its own traits alone (`advance_without_musthave`).
 """
 from __future__ import annotations
 
@@ -95,10 +99,10 @@ from wesnoth_ai.paths import REPO_ROOT  # noqa: E402
 
 log = logging.getLogger("game_record")
 
-FORMAT = 8
+FORMAT = 9
 # The core's rules of earlier records: (the global that keeps the rule, the
 # last format played under it). See "Formats" above.
-OLD_RULES = (("skip_first_turn_resting", 3), ("keep_removed_uncovered", 4))
+OLD_RULES = (("skip_first_turn_resting", 3), ("keep_removed_uncovered", 4), ("advance_without_musthave", 8))
 
 
 class RecordMismatch(Exception):

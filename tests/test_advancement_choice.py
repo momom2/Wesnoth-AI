@@ -272,7 +272,7 @@ def test_the_record_rebuilds_and_the_replay_holds_the_choice():
     assert wml.index("[attack]") < wml.index("[random_seed]") < wml.index("[choose]")
     setup = ScenarioSetup("multiplayer_The_Freelands", "Undead", "Revenant", "Undead", "Revenant")
     rec = json.loads(json.dumps(game_record.game_record(sim, setup, game_label="g")))
-    assert rec["format"] == game_record.FORMAT == 8 and rec["ask_advance"] is True
+    assert rec["format"] == game_record.FORMAT >= 8 and rec["ask_advance"] is True
     assert ["advance", 1] in rec["commands"]
 
 
