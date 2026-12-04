@@ -1,0 +1,756 @@
+{
+ "games": 102,
+ "lambda": 0.99,
+ "by_kind_and_part": {
+  "advance | turns 4-8": {
+   "weight_lambda": {
+    "n": 2,
+    "games": 2,
+    "mean": -0.101,
+    "se": 0.2509
+   },
+   "z_minus_v": {
+    "n": 2,
+    "games": 2,
+    "mean": -0.2876,
+    "se": 0.524
+   },
+   "next_estimate_less_this": {
+    "n": 2,
+    "games": 2,
+    "mean": 0.118,
+    "se": 0.0277
+   }
+  },
+  "advance | turns 9 on": {
+   "weight_lambda": {
+    "n": 102,
+    "games": 51,
+    "mean": 0.0794,
+    "se": 0.0375
+   },
+   "z_minus_v": {
+    "n": 102,
+    "games": 51,
+    "mean": 0.1322,
+    "se": 0.0569
+   },
+   "next_estimate_less_this": {
+    "n": 102,
+    "games": 51,
+    "mean": 0.0648,
+    "se": 0.0142
+   }
+  },
+  "advance | whole game": {
+   "weight_lambda": {
+    "n": 104,
+    "games": 51,
+    "mean": 0.0759,
+    "se": 0.0354
+   },
+   "z_minus_v": {
+    "n": 104,
+    "games": 51,
+    "mean": 0.1242,
+    "se": 0.0541
+   },
+   "next_estimate_less_this": {
+    "n": 104,
+    "games": 51,
+    "mean": 0.0659,
+    "se": 0.0138
+   }
+  },
+  "all | turns 1-3": {
+   "weight_lambda": {
+    "n": 6089,
+    "games": 102,
+    "mean": -0.0181,
+    "se": 0.0072
+   },
+   "z_minus_v": {
+    "n": 6089,
+    "games": 102,
+    "mean": -0.0055,
+    "se": 0.01
+   },
+   "next_estimate_less_this": {
+    "n": 6089,
+    "games": 102,
+    "mean": -0.0022,
+    "se": 0.0004
+   }
+  },
+  "all | turns 4-8": {
+   "weight_lambda": {
+    "n": 15518,
+    "games": 102,
+    "mean": 0.014,
+    "se": 0.0061
+   },
+   "z_minus_v": {
+    "n": 15518,
+    "games": 102,
+    "mean": 0.0282,
+    "se": 0.0111
+   },
+   "next_estimate_less_this": {
+    "n": 15511,
+    "games": 102,
+    "mean": 0.0006,
+    "se": 0.0002
+   }
+  },
+  "all | turns 9 on": {
+   "weight_lambda": {
+    "n": 32561,
+    "games": 100,
+    "mean": 0.0007,
+    "se": 0.0026
+   },
+   "z_minus_v": {
+    "n": 32561,
+    "games": 100,
+    "mean": 0.0057,
+    "se": 0.0071
+   },
+   "next_estimate_less_this": {
+    "n": 32364,
+    "games": 100,
+    "mean": 0.0002,
+    "se": 0.0001
+   }
+  },
+  "all | whole game": {
+   "weight_lambda": {
+    "n": 54168,
+    "games": 102,
+    "mean": 0.0024,
+    "se": 0.002
+   },
+   "z_minus_v": {
+    "n": 54168,
+    "games": 102,
+    "mean": 0.0109,
+    "se": 0.0062
+   },
+   "next_estimate_less_this": {
+    "n": 53964,
+    "games": 102,
+    "mean": 0.0001,
+    "se": 0.0
+   }
+  },
+  "attack | turns 1-3": {
+   "weight_lambda": {
+    "n": 122,
+    "games": 40,
+    "mean": -0.0411,
+    "se": 0.0743
+   },
+   "z_minus_v": {
+    "n": 122,
+    "games": 40,
+    "mean": 0.0203,
+    "se": 0.1321
+   },
+   "next_estimate_less_this": {
+    "n": 122,
+    "games": 40,
+    "mean": -0.0503,
+    "se": 0.014
+   }
+  },
+  "attack | turns 4-8": {
+   "weight_lambda": {
+    "n": 3605,
+    "games": 102,
+    "mean": -0.0049,
+    "se": 0.0119
+   },
+   "z_minus_v": {
+    "n": 3605,
+    "games": 102,
+    "mean": 0.0049,
+    "se": 0.0216
+   },
+   "next_estimate_less_this": {
+    "n": 3603,
+    "games": 102,
+    "mean": -0.0214,
+    "se": 0.0022
+   }
+  },
+  "attack | turns 9 on": {
+   "weight_lambda": {
+    "n": 8267,
+    "games": 100,
+    "mean": -0.0039,
+    "se": 0.0045
+   },
+   "z_minus_v": {
+    "n": 8267,
+    "games": 100,
+    "mean": 0.0056,
+    "se": 0.0095
+   },
+   "next_estimate_less_this": {
+    "n": 8167,
+    "games": 98,
+    "mean": -0.0069,
+    "se": 0.0011
+   }
+  },
+  "attack | whole game": {
+   "weight_lambda": {
+    "n": 11994,
+    "games": 102,
+    "mean": -0.0046,
+    "se": 0.0048
+   },
+   "z_minus_v": {
+    "n": 11994,
+    "games": 102,
+    "mean": 0.0056,
+    "se": 0.0101
+   },
+   "next_estimate_less_this": {
+    "n": 11892,
+    "games": 102,
+    "mean": -0.0117,
+    "se": 0.0012
+   }
+  },
+  "end_turn | turns 1-3": {
+   "weight_lambda": {
+    "n": 612,
+    "games": 102,
+    "mean": -0.0585,
+    "se": 0.006
+   },
+   "z_minus_v": {
+    "n": 612,
+    "games": 102,
+    "mean": -0.0485,
+    "se": 0.0051
+   },
+   "next_estimate_less_this": {
+    "n": 612,
+    "games": 102,
+    "mean": -0.1315,
+    "se": 0.0055
+   }
+  },
+  "end_turn | turns 4-8": {
+   "weight_lambda": {
+    "n": 1014,
+    "games": 102,
+    "mean": -0.0177,
+    "se": 0.0082
+   },
+   "z_minus_v": {
+    "n": 1014,
+    "games": 102,
+    "mean": -0.0108,
+    "se": 0.0102
+   },
+   "next_estimate_less_this": {
+    "n": 1009,
+    "games": 102,
+    "mean": -0.0684,
+    "se": 0.0095
+   }
+  },
+  "end_turn | turns 9 on": {
+   "weight_lambda": {
+    "n": 2057,
+    "games": 97,
+    "mean": -0.0031,
+    "se": 0.0041
+   },
+   "z_minus_v": {
+    "n": 2057,
+    "games": 97,
+    "mean": -0.0021,
+    "se": 0.0064
+   },
+   "next_estimate_less_this": {
+    "n": 1960,
+    "games": 96,
+    "mean": -0.0107,
+    "se": 0.005
+   }
+  },
+  "end_turn | whole game": {
+   "weight_lambda": {
+    "n": 3683,
+    "games": 102,
+    "mean": -0.0163,
+    "se": 0.0034
+   },
+   "z_minus_v": {
+    "n": 3683,
+    "games": 102,
+    "mean": -0.0122,
+    "se": 0.0056
+   },
+   "next_estimate_less_this": {
+    "n": 3581,
+    "games": 102,
+    "mean": -0.0476,
+    "se": 0.0045
+   }
+  },
+  "move taking a village | turns 1-3": {
+   "weight_lambda": {
+    "n": 1488,
+    "games": 102,
+    "mean": 0.0109,
+    "se": 0.0077
+   },
+   "z_minus_v": {
+    "n": 1488,
+    "games": 102,
+    "mean": 0.028,
+    "se": 0.011
+   },
+   "next_estimate_less_this": {
+    "n": 1488,
+    "games": 102,
+    "mean": 0.0211,
+    "se": 0.0017
+   }
+  },
+  "move taking a village | turns 4-8": {
+   "weight_lambda": {
+    "n": 1021,
+    "games": 102,
+    "mean": 0.0708,
+    "se": 0.0122
+   },
+   "z_minus_v": {
+    "n": 1021,
+    "games": 102,
+    "mean": 0.0882,
+    "se": 0.0172
+   },
+   "next_estimate_less_this": {
+    "n": 1021,
+    "games": 102,
+    "mean": 0.045,
+    "se": 0.0039
+   }
+  },
+  "move taking a village | turns 9 on": {
+   "weight_lambda": {
+    "n": 2517,
+    "games": 99,
+    "mean": 0.0155,
+    "se": 0.0046
+   },
+   "z_minus_v": {
+    "n": 2517,
+    "games": 99,
+    "mean": 0.0198,
+    "se": 0.0077
+   },
+   "next_estimate_less_this": {
+    "n": 2517,
+    "games": 99,
+    "mean": 0.0236,
+    "se": 0.0025
+   }
+  },
+  "move taking a village | whole game": {
+   "weight_lambda": {
+    "n": 5026,
+    "games": 102,
+    "mean": 0.0254,
+    "se": 0.0035
+   },
+   "z_minus_v": {
+    "n": 5026,
+    "games": 102,
+    "mean": 0.0361,
+    "se": 0.0056
+   },
+   "next_estimate_less_this": {
+    "n": 5026,
+    "games": 102,
+    "mean": 0.0272,
+    "se": 0.0017
+   }
+  },
+  "other move | turns 1-3": {
+   "weight_lambda": {
+    "n": 2252,
+    "games": 102,
+    "mean": -0.0252,
+    "se": 0.0125
+   },
+   "z_minus_v": {
+    "n": 2252,
+    "games": 102,
+    "mean": -0.02,
+    "se": 0.0211
+   },
+   "next_estimate_less_this": {
+    "n": 2252,
+    "games": 102,
+    "mean": 0.0112,
+    "se": 0.0018
+   }
+  },
+  "other move | turns 4-8": {
+   "weight_lambda": {
+    "n": 8774,
+    "games": 102,
+    "mean": 0.0161,
+    "se": 0.0067
+   },
+   "z_minus_v": {
+    "n": 8774,
+    "games": 102,
+    "mean": 0.0332,
+    "se": 0.0125
+   },
+   "next_estimate_less_this": {
+    "n": 8774,
+    "games": 102,
+    "mean": 0.0103,
+    "se": 0.0012
+   }
+  },
+  "other move | turns 9 on": {
+   "weight_lambda": {
+    "n": 17589,
+    "games": 100,
+    "mean": 0.0008,
+    "se": 0.0032
+   },
+   "z_minus_v": {
+    "n": 17589,
+    "games": 100,
+    "mean": 0.0046,
+    "se": 0.0082
+   },
+   "next_estimate_less_this": {
+    "n": 17589,
+    "games": 100,
+    "mean": 0.0014,
+    "se": 0.0007
+   }
+  },
+  "other move | whole game": {
+   "weight_lambda": {
+    "n": 28615,
+    "games": 102,
+    "mean": 0.0035,
+    "se": 0.0027
+   },
+   "z_minus_v": {
+    "n": 28615,
+    "games": 102,
+    "mean": 0.0114,
+    "se": 0.0073
+   },
+   "next_estimate_less_this": {
+    "n": 28615,
+    "games": 102,
+    "mean": 0.0049,
+    "se": 0.0008
+   }
+  },
+  "recruit | turns 1-3": {
+   "weight_lambda": {
+    "n": 1615,
+    "games": 102,
+    "mean": -0.018,
+    "se": 0.0073
+   },
+   "z_minus_v": {
+    "n": 1615,
+    "games": 102,
+    "mean": -0.0017,
+    "se": 0.0093
+   },
+   "next_estimate_less_this": {
+    "n": 1615,
+    "games": 102,
+    "mean": 0.0101,
+    "se": 0.0012
+   }
+  },
+  "recruit | turns 4-8": {
+   "weight_lambda": {
+    "n": 1102,
+    "games": 102,
+    "mean": 0.0367,
+    "se": 0.0103
+   },
+   "z_minus_v": {
+    "n": 1102,
+    "games": 102,
+    "mean": 0.0457,
+    "se": 0.0172
+   },
+   "next_estimate_less_this": {
+    "n": 1102,
+    "games": 102,
+    "mean": 0.0181,
+    "se": 0.004
+   }
+  },
+  "recruit | turns 9 on": {
+   "weight_lambda": {
+    "n": 2029,
+    "games": 98,
+    "mean": -0.0002,
+    "se": 0.0068
+   },
+   "z_minus_v": {
+    "n": 2029,
+    "games": 98,
+    "mean": 0.0005,
+    "se": 0.0133
+   },
+   "next_estimate_less_this": {
+    "n": 2029,
+    "games": 98,
+    "mean": -0.003,
+    "se": 0.003
+   }
+  },
+  "recruit | whole game": {
+   "weight_lambda": {
+    "n": 4746,
+    "games": 102,
+    "mean": 0.0023,
+    "se": 0.0047
+   },
+   "z_minus_v": {
+    "n": 4746,
+    "games": 102,
+    "mean": 0.0103,
+    "se": 0.0096
+   },
+   "next_estimate_less_this": {
+    "n": 4746,
+    "games": 102,
+    "mean": 0.0064,
+    "se": 0.002
+   }
+  }
+ },
+ "estimate_bands": {
+  "ahead 0.2 to 0.6": {
+   "estimate": {
+    "n": 6794,
+    "games": 102,
+    "mean": 0.3886,
+    "se": 0.0031
+   },
+   "result": {
+    "n": 6794,
+    "games": 102,
+    "mean": 0.4395,
+    "se": 0.0587
+   }
+  },
+  "ahead 0.6 on": {
+   "estimate": {
+    "n": 17825,
+    "games": 102,
+    "mean": 0.9151,
+    "se": 0.0041
+   },
+   "result": {
+    "n": 17825,
+    "games": 102,
+    "mean": 0.9397,
+    "se": 0.0226
+   }
+  },
+  "ahead under 0.2": {
+   "estimate": {
+    "n": 5974,
+    "games": 102,
+    "mean": 0.0912,
+    "se": 0.0013
+   },
+   "result": {
+    "n": 5974,
+    "games": 102,
+    "mean": 0.07,
+    "se": 0.0381
+   }
+  },
+  "behind 0.2 to 0.6": {
+   "estimate": {
+    "n": 7021,
+    "games": 102,
+    "mean": -0.3873,
+    "se": 0.0036
+   },
+   "result": {
+    "n": 7021,
+    "games": 102,
+    "mean": -0.383,
+    "se": 0.0641
+   }
+  },
+  "behind 0.6 on": {
+   "estimate": {
+    "n": 10745,
+    "games": 102,
+    "mean": -0.8826,
+    "se": 0.0044
+   },
+   "result": {
+    "n": 10745,
+    "games": 102,
+    "mean": -0.9053,
+    "se": 0.0274
+   }
+  },
+  "behind under 0.2": {
+   "estimate": {
+    "n": 5809,
+    "games": 102,
+    "mean": -0.0932,
+    "se": 0.001
+   },
+   "result": {
+    "n": 5809,
+    "games": 102,
+    "mean": -0.068,
+    "se": 0.0336
+   }
+  }
+ },
+ "result_less_estimate_by_band_and_villages": {
+  "ahead 0.2 to 0.6 | fewer villages": {
+   "n": 983,
+   "games": 78,
+   "mean": -0.0448,
+   "se": 0.14
+  },
+  "ahead 0.2 to 0.6 | level": {
+   "n": 2442,
+   "games": 98,
+   "mean": 0.0737,
+   "se": 0.0667
+  },
+  "ahead 0.2 to 0.6 | more villages": {
+   "n": 3369,
+   "games": 100,
+   "mean": 0.0623,
+   "se": 0.0884
+  },
+  "ahead 0.6 on | fewer villages": {
+   "n": 437,
+   "games": 53,
+   "mean": -0.0426,
+   "se": 0.1355
+  },
+  "ahead 0.6 on | level": {
+   "n": 1224,
+   "games": 81,
+   "mean": 0.0307,
+   "se": 0.0813
+  },
+  "ahead 0.6 on | more villages": {
+   "n": 16164,
+   "games": 101,
+   "mean": 0.026,
+   "se": 0.0164
+  },
+  "ahead under 0.2 | fewer villages": {
+   "n": 946,
+   "games": 87,
+   "mean": -0.1609,
+   "se": 0.1137
+  },
+  "ahead under 0.2 | level": {
+   "n": 3062,
+   "games": 102,
+   "mean": 0.0052,
+   "se": 0.0455
+  },
+  "ahead under 0.2 | more villages": {
+   "n": 1966,
+   "games": 102,
+   "mean": 0.0047,
+   "se": 0.0826
+  },
+  "behind 0.2 to 0.6 | fewer villages": {
+   "n": 2928,
+   "games": 95,
+   "mean": -0.0482,
+   "se": 0.1043
+  },
+  "behind 0.2 to 0.6 | level": {
+   "n": 2633,
+   "games": 101,
+   "mean": -0.0345,
+   "se": 0.0747
+  },
+  "behind 0.2 to 0.6 | more villages": {
+   "n": 1460,
+   "games": 81,
+   "mean": 0.1799,
+   "se": 0.1113
+  },
+  "behind 0.6 on | fewer villages": {
+   "n": 8955,
+   "games": 100,
+   "mean": -0.0317,
+   "se": 0.0234
+  },
+  "behind 0.6 on | level": {
+   "n": 1200,
+   "games": 82,
+   "mean": 0.0165,
+   "se": 0.0714
+  },
+  "behind 0.6 on | more villages": {
+   "n": 590,
+   "games": 60,
+   "mean": 0.0347,
+   "se": 0.0917
+  },
+  "behind under 0.2 | fewer villages": {
+   "n": 1411,
+   "games": 102,
+   "mean": -0.0999,
+   "se": 0.0858
+  },
+  "behind under 0.2 | level": {
+   "n": 3084,
+   "games": 101,
+   "mean": 0.0395,
+   "se": 0.0421
+  },
+  "behind under 0.2 | more villages": {
+   "n": 1314,
+   "games": 87,
+   "mean": 0.1262,
+   "se": 0.0992
+  }
+ },
+ "toward_the_village_lead": {
+  "every position": {
+   "n": 40523,
+   "games": 102,
+   "mean": 0.0461,
+   "se": 0.0345
+  },
+  "estimate under 0.6 either way": {
+   "n": 14377,
+   "games": 102,
+   "mean": 0.0783,
+   "se": 0.0761
+  }
+ }
+}

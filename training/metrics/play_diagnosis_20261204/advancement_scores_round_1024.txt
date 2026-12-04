@@ -1,0 +1,37 @@
+vocabulary: 237 types; overflow row 199
+game_s1026_s1026b_s1_101027000 command 364: took option 1; 2 legal actions
+   Elvish Captain           type row  48  actor logit -10.3140  probability 0.4950
+   Elvish Hero              type row  53  actor logit -10.2939  probability 0.5050
+   the first two options' input tokens differ by 28.057 (norms 40.51, 41.65)
+game_s1026_s1026b_s1_101027002 command 551: took option 1; 2 legal actions
+   Revenant                 type row 148  actor logit -10.0418  probability 0.5096
+   Deathblade               type row  13  actor logit -10.0803  probability 0.4904
+   the first two options' input tokens differ by 27.498 (norms 41.65, 43.15)
+game_s1026_s1026b_s1_101027004 command 212: took option 0; 2 legal actions
+   Goblin Knight            type row  80  actor logit -11.0615  probability 0.5036
+   Goblin Pillager          type row  81  actor logit -11.0760  probability 0.4964
+   the first two options' input tokens differ by 31.163 (norms 40.28, 40.58)
+game_s1026_s1026b_s1_101027004 command 490: took option 1; 3 legal actions
+   Swordsman                type row 172  actor logit -10.4829  probability 0.3312
+   Pikeman                  type row 144  actor logit -10.4682  probability 0.3361
+   Javelineer               type row  97  actor logit -10.4780  probability 0.3328
+   the first two options' input tokens differ by 26.176 (norms 38.74, 36.39)
+game_s1026_s1026b_s1_101027004 command 654: took option 2; 3 legal actions
+   Swordsman                type row 172  actor logit -11.7457  probability 0.3207
+   Pikeman                  type row 144  actor logit -11.6347  probability 0.3584
+   Javelineer               type row  97  actor logit -11.7453  probability 0.3209
+   the first two options' input tokens differ by 26.176 (norms 40.03, 39.28)
+game_s1026_s1026b_s1_101027004 command 691: took option 2; 3 legal actions
+   Swordsman                type row 172  actor logit -10.6759  probability 0.3346
+   Pikeman                  type row 144  actor logit -10.6365  probability 0.3480
+   Javelineer               type row  97  actor logit -10.7283  probability 0.3175
+   the first two options' input tokens differ by 26.176 (norms 38.14, 38.00)
+game_s1026_s1026b_s1_101027006 command 478: took option 0; 3 legal actions
+   Swordsman                type row 172  actor logit -11.1382  probability 0.3292
+   Pikeman                  type row 144  actor logit -11.1118  probability 0.3380
+   Javelineer               type row  97  actor logit -11.1272  probability 0.3328
+   the first two options' input tokens differ by 26.176 (norms 38.31, 37.21)
+game_s1026_s1026b_s1_101027010 command 656: took option 1; 2 legal actions
+   Elvish Captain           type row  48  actor logit -11.0514  probability 0.4481
+   Elvish Hero              type row  53  actor logit -10.8431  probability 0.5519
+   the first two options' input tokens differ by 28.057 (norms 38.88, 39.68)

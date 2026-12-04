@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-01.
+Last updated 2026-12-04.
 
 ## In one paragraph
 
@@ -503,6 +503,80 @@ night's training is clearly flawed or stalled."
       kept in `wesnoth_runs\worktree_leftovers_20261204`. The run was
       not touched. The old `relaunch.ps1 -Worktree ...` has nothing
       left to launch from.
+  - **The run is stopped since 2026-12-04 10:24:50, on the user's word**
+    ("Interrupt training in the meantime."). A STOP file was written at
+    10:16:33; the runner ended before round 1028's games against a past
+    self. Round 1027 is the last finished round, and the match after
+    round 1024 the last match (+203.5 ± 14.4). No process of the run is
+    left and the GPU is free. The STOP file is left in the run's
+    directory: a relaunch (`wesnoth_runs\tools\relaunch_main.ps1`,
+    after deleting STOP) waits for the user's word.
+    - **The four merged branches are deleted on GitHub** (2026-12-04,
+      on the user's "Clean up anything you need to tidy up the
+      project."): `feature/input-facts`, `feature/audit-fixes`,
+      `feature/advancement-choice` and `fix/inprocess-advance-mask`,
+      each checked an ancestor of `origin/main` first. Only `main` is
+      left, here and there. Nothing under `wesnoth_runs` was deleted.
+    - **Two games of round 1024's network are in the user's saves
+      folder**, both sampled at temperature 1 with no end-of-turn offset
+      and all 64 memory slots, as the training games are played.
+      - `simple_loop_round1024_selfplay.bz2`: Swamp of Dread, Drakes
+        against Loyalists, side 2 won on turn 18 (`tools/sim_demo_game.py`,
+        seed 20261204).
+      - `simple_loop_round1024_vs_default_ai.bz2`: a live game on the
+        patched Wesnoth against the default AI. Aethermaw, the default
+        AI's Undead (side 1) against the network's Northerners (side 2);
+        the network won on turn 15, 384 commands. The mirrored game was
+        rebuilt from the engine's own seeds before it was exported
+        (`tools/game_record.rebuild`: 30 turn starts and the end agree).
+        The user's preferences file was the same before and after.
+        Whether the replay plays through in Wesnoth is the user's to
+        see: nothing here can watch it.
+    - **`tools/live_vs_rca.py` does not follow the rules of
+      2026-11-25.** It builds the mirror's simulator with a move
+      stopping on a sighting and the side choosing its advancement,
+      while the engine does neither for an AI-controlled side (it
+      records an AI's move with `skip_sighted="all"` and draws the
+      advancement). The game above was played by a driver outside the
+      repository that mirrors the engine's rules, stops the network's
+      own moves on a sighting by sending the engine the move up to the
+      stop (6 of its moves), and reads each command's seed from the
+      `random` log domain at debug level. The engine drew the
+      network's advancements. The tool itself is unchanged.
+    - **The user's six observations of the self-play game** (2026-12-04):
+      it overvalues villages, overextends, tries to hold skirmishers
+      with a zone of control, sends a unit next to a healer and then
+      moves the healer away, wastes chances to level a unit, and
+      concentrates its force poorly on the attack. The user: "For each,
+      check whether it may be due to a poorly thought-out training
+      incentive or missing information. Do not fix without my approval
+      on the diagnosis." The readings taken for it are in
+      `training/metrics/play_diagnosis_20261204/` (README). In short:
+      - the reward is the result alone, with no discount, no shaping and
+        no entropy term, and the value head reads no material score, so
+        no designed incentive pays for villages or for advancing;
+      - the estimate is right for its size and does not overrate a
+        village lead (+0.05 ± 0.03 the other way);
+      - the estimate rises as a side acts and falls back when the turn
+        passes (−0.13 ± 0.01 over the end of each of the first three
+        turns), and counts a level only once the unit has advanced
+        (+0.066 ± 0.014);
+      - the play watched is sampled: 8% of the actions played are ones
+        the network gave under 10%;
+      - the network is given no relation between places (which hexes
+        touch, how far), no mark of a zone of control, nothing that says
+        a unit will be healed, the fight's numbers only once a unit
+        touches its enemy, and no terrain for two thirds of the board,
+        from which the user's ruling expected the enemy's reach to be
+        worked out;
+      - **the advancement choice is a uniform pick**, 419 rounds after
+        the network was given it: entropy 0.68 against a uniform 0.69
+        over 128 choices of two, 1.10 against 1.10 over 55 of three. The
+        options share the board units' type rows and row projection, and
+        their tokens differ, but the recruit scorer gives every option
+        between −10.0 and −11.7 and tells them apart by 0.01 to 0.21.
+
+      The diagnosis was put to the user; nothing was changed.
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no
@@ -905,11 +979,21 @@ both sides, 3,200 decisive games on the same seeds:
   was first read. The rulings stand (one learning rate for the whole
   network; no refit outside the loop); what, if anything, to do about
   it within them is the user's.
-- **Delete the four merged branches on GitHub** (`feature/input-facts`,
-  `feature/audit-fixes`, `feature/advancement-choice` and
-  `fix/inprocess-advance-mask`). Their worktrees and local branches
-  were removed on 2026-12-04 on the user's word ("Yes, remove them");
-  every tip is in `main`'s history. Asked of the user on 2026-12-04.
+- **The diagnosis of the six weaknesses the user saw** (2026-12-04,
+  "The run is stopped since 2026-12-04", above) waits for the user's
+  word, and so does the run's relaunch. Nothing is fixed before they
+  approve the diagnosis.
+- **The advancement choice is not being learned** (a uniform pick after
+  419 rounds; `training/metrics/play_diagnosis_20261204/`). What to do
+  about it is the user's.
+- **`tools/live_vs_rca.py` predates the rules of 2026-11-25** (above): a
+  live series is not the network's play under its training rules until
+  the tool stops the network's moves on a sighting and gives it its
+  advancement choice.
+- **The old entries under `wesnoth_runs`** (logs, smoke and match
+  directories of 2026-10-28 to 2026-11-25, two files of about 1 GB, the
+  worktrees' leftovers): nothing was deleted on 2026-12-04; a list was
+  put to the user.
 - **Zero or random for the pointer's new weights.** The user asked on
   2026-11-25 whether to randomise them. The answer recorded in
   `docs/audit_fixes_prereg_20261125.md` recommends zero (a weight's

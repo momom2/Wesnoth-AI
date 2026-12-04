@@ -1,0 +1,58 @@
+102 games; errors clustered by game
+kind | part                                   n           w(0.99)             z - v        v next - v
+advance | turns 4-8                           2  -0.1010±0.2509  -0.2876±0.5240  +0.1180±0.0277
+advance | turns 9 on                        102  +0.0794±0.0375  +0.1322±0.0569  +0.0648±0.0142
+advance | whole game                        104  +0.0759±0.0354  +0.1242±0.0541  +0.0659±0.0138
+all | turns 1-3                            6089  -0.0181±0.0072  -0.0055±0.0100  -0.0022±0.0004
+all | turns 4-8                           15518  +0.0140±0.0061  +0.0282±0.0111  +0.0006±0.0002
+all | turns 9 on                          32561  +0.0007±0.0026  +0.0057±0.0071  +0.0002±0.0001
+all | whole game                          54168  +0.0024±0.0020  +0.0109±0.0062  +0.0001±0.0000
+attack | turns 1-3                          122  -0.0411±0.0743  +0.0203±0.1321  -0.0503±0.0140
+attack | turns 4-8                         3605  -0.0049±0.0119  +0.0049±0.0216  -0.0214±0.0022
+attack | turns 9 on                        8267  -0.0039±0.0045  +0.0056±0.0095  -0.0069±0.0011
+attack | whole game                       11994  -0.0046±0.0048  +0.0056±0.0101  -0.0117±0.0012
+end_turn | turns 1-3                        612  -0.0585±0.0060  -0.0485±0.0051  -0.1315±0.0055
+end_turn | turns 4-8                       1014  -0.0177±0.0082  -0.0108±0.0102  -0.0684±0.0095
+end_turn | turns 9 on                      2057  -0.0031±0.0041  -0.0021±0.0064  -0.0107±0.0050
+end_turn | whole game                      3683  -0.0163±0.0034  -0.0122±0.0056  -0.0476±0.0045
+move taking a village | turns 1-3          1488  +0.0109±0.0077  +0.0280±0.0110  +0.0211±0.0017
+move taking a village | turns 4-8          1021  +0.0708±0.0122  +0.0882±0.0172  +0.0450±0.0039
+move taking a village | turns 9 on         2517  +0.0155±0.0046  +0.0198±0.0077  +0.0236±0.0025
+move taking a village | whole game         5026  +0.0254±0.0035  +0.0361±0.0056  +0.0272±0.0017
+other move | turns 1-3                     2252  -0.0252±0.0125  -0.0200±0.0211  +0.0112±0.0018
+other move | turns 4-8                     8774  +0.0161±0.0067  +0.0332±0.0125  +0.0103±0.0012
+other move | turns 9 on                   17589  +0.0008±0.0032  +0.0046±0.0082  +0.0014±0.0007
+other move | whole game                   28615  +0.0035±0.0027  +0.0114±0.0073  +0.0049±0.0008
+recruit | turns 1-3                        1615  -0.0180±0.0073  -0.0017±0.0093  +0.0101±0.0012
+recruit | turns 4-8                        1102  +0.0367±0.0103  +0.0457±0.0172  +0.0181±0.0040
+recruit | turns 9 on                       2029  -0.0002±0.0068  +0.0005±0.0133  -0.0030±0.0030
+recruit | whole game                       4746  +0.0023±0.0047  +0.0103±0.0096  +0.0064±0.0020
+the estimate's bands: estimate, result
+  ahead 0.2 to 0.6     n=  6794  estimate +0.389  result +0.440±0.059
+  ahead 0.6 on         n= 17825  estimate +0.915  result +0.940±0.023
+  ahead under 0.2      n=  5974  estimate +0.091  result +0.070±0.038
+  behind 0.2 to 0.6    n=  7021  estimate -0.387  result -0.383±0.064
+  behind 0.6 on        n= 10745  estimate -0.883  result -0.905±0.027
+  behind under 0.2     n=  5809  estimate -0.093  result -0.068±0.034
+result less estimate, toward the side with 2 or more villages more:
+  every position                     n= 40523  +0.0461+-0.0345
+  estimate under 0.6 either way      n= 14377  +0.0783+-0.0761
+result less estimate, by band and villages
+  ahead 0.2 to 0.6 | fewer villages    n=   983  -0.045±0.140
+  ahead 0.2 to 0.6 | level             n=  2442  +0.074±0.067
+  ahead 0.2 to 0.6 | more villages     n=  3369  +0.062±0.088
+  ahead 0.6 on | fewer villages        n=   437  -0.043±0.136
+  ahead 0.6 on | level                 n=  1224  +0.031±0.081
+  ahead 0.6 on | more villages         n= 16164  +0.026±0.016
+  ahead under 0.2 | fewer villages     n=   946  -0.161±0.114
+  ahead under 0.2 | level              n=  3062  +0.005±0.045
+  ahead under 0.2 | more villages      n=  1966  +0.005±0.083
+  behind 0.2 to 0.6 | fewer villages   n=  2928  -0.048±0.104
+  behind 0.2 to 0.6 | level            n=  2633  -0.035±0.075
+  behind 0.2 to 0.6 | more villages    n=  1460  +0.180±0.111
+  behind 0.6 on | fewer villages       n=  8955  -0.032±0.023
+  behind 0.6 on | level                n=  1200  +0.017±0.071
+  behind 0.6 on | more villages        n=   590  +0.035±0.092
+  behind under 0.2 | fewer villages    n=  1411  -0.100±0.086
+  behind under 0.2 | level             n=  3084  +0.040±0.042
+  behind under 0.2 | more villages     n=  1314  +0.126±0.099

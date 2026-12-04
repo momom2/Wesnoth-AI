@@ -449,6 +449,20 @@ and its games against a past self began at 23:38:50.
   other worktrees, on the user's word ("Yes, remove them"); a relaunch
   is `relaunch_main.ps1` alone.
 
+**Stopped on the user's word** (2026-12-04, kill criterion 6; the user:
+"Interrupt training in the meantime.", while six weaknesses they saw in
+a self-play game are diagnosed). A STOP file was written at 10:16:33,
+100 seconds after round 1028's self games began. The runner logged
+"STOPPED: STOP found before round 1028 games (past)" at 10:24:50 and
+ended, with no process left. Round 1027 is the last finished round
+(10:14:53). Round 1028 holds its 102 self games, with no marker. Those
+games took ten minutes, where round 1027's whole play took 223 s.
+Beside them ran the user's own Wesnoth (open from 09:55), a one-minute
+CPU test and a live game against the default AI (10:19 to 10:22); which
+of them slowed the games was not separated. The last match, after
+round 1024, reads +203.5 ± 14.4. The STOP file is left in place: a
+relaunch waits for the user's word.
+
 **Matches** (the sampling network against `own2` at its pinned decode,
 800 decisive games each, fp16 serving):
 

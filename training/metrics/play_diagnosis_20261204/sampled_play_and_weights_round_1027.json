@@ -1,0 +1,388 @@
+{
+ "games": 102,
+ "game_sides": 204,
+ "lambda": 0.99,
+ "seconds": 27.8,
+ "by_kind": {
+  "advance": {
+   "entropy": {
+    "n": 104,
+    "mean": 0.8273,
+    "se": 0.0205
+   },
+   "probability_of_the_action_sampled": {
+    "n": 104,
+    "mean": 0.4451,
+    "se": 0.0105
+   },
+   "legal_actions": {
+    "n": 104,
+    "mean": 2.3558,
+    "se": 0.0469
+   },
+   "share_under_10pct": {
+    "n": 104,
+    "mean": 0.0096,
+    "se": 0.0096
+   },
+   "share_under_2pct": {
+    "n": 104,
+    "mean": 0.0,
+    "se": 0.0
+   },
+   "weight_lambda": {
+    "n": 104,
+    "mean": 0.0759,
+    "se": 0.0308
+   },
+   "z_minus_v": {
+    "n": 104,
+    "mean": 0.1242,
+    "se": 0.0466
+   },
+   "next_estimate_less_this": {
+    "n": 104,
+    "mean": 0.0659,
+    "se": 0.012
+   }
+  },
+  "all": {
+   "entropy": {
+    "n": 54168,
+    "mean": 0.7357,
+    "se": 0.0025
+   },
+   "probability_of_the_action_sampled": {
+    "n": 54168,
+    "mean": 0.6435,
+    "se": 0.0014
+   },
+   "legal_actions": {
+    "n": 54168,
+    "mean": 488.7991,
+    "se": 1.7727
+   },
+   "share_under_10pct": {
+    "n": 54168,
+    "mean": 0.0799,
+    "se": 0.0012
+   },
+   "share_under_2pct": {
+    "n": 54168,
+    "mean": 0.0215,
+    "se": 0.0006
+   },
+   "weight_lambda": {
+    "n": 54168,
+    "mean": 0.0024,
+    "se": 0.0017
+   },
+   "z_minus_v": {
+    "n": 54168,
+    "mean": 0.0109,
+    "se": 0.003
+   },
+   "next_estimate_less_this": {
+    "n": 53964,
+    "mean": 0.0001,
+    "se": 0.0004
+   }
+  },
+  "attack": {
+   "entropy": {
+    "n": 11994,
+    "mean": 0.3085,
+    "se": 0.0042
+   },
+   "probability_of_the_action_sampled": {
+    "n": 11994,
+    "mean": 0.853,
+    "se": 0.0024
+   },
+   "legal_actions": {
+    "n": 11994,
+    "mean": 538.244,
+    "se": 3.9315
+   },
+   "share_under_10pct": {
+    "n": 11994,
+    "mean": 0.0284,
+    "se": 0.0015
+   },
+   "share_under_2pct": {
+    "n": 11994,
+    "mean": 0.0074,
+    "se": 0.0008
+   },
+   "weight_lambda": {
+    "n": 11994,
+    "mean": -0.0046,
+    "se": 0.0034
+   },
+   "z_minus_v": {
+    "n": 11994,
+    "mean": 0.0056,
+    "se": 0.0059
+   },
+   "next_estimate_less_this": {
+    "n": 11892,
+    "mean": -0.0117,
+    "se": 0.0007
+   }
+  },
+  "end_turn": {
+   "entropy": {
+    "n": 3683,
+    "mean": 0.3186,
+    "se": 0.0069
+   },
+   "probability_of_the_action_sampled": {
+    "n": 3683,
+    "mean": 0.8598,
+    "se": 0.0038
+   },
+   "legal_actions": {
+    "n": 3683,
+    "mean": 84.845,
+    "se": 1.68
+   },
+   "share_under_10pct": {
+    "n": 3683,
+    "mean": 0.0144,
+    "se": 0.002
+   },
+   "share_under_2pct": {
+    "n": 3683,
+    "mean": 0.0016,
+    "se": 0.0007
+   },
+   "weight_lambda": {
+    "n": 3683,
+    "mean": -0.0163,
+    "se": 0.0068
+   },
+   "z_minus_v": {
+    "n": 3683,
+    "mean": -0.0122,
+    "se": 0.0119
+   },
+   "next_estimate_less_this": {
+    "n": 3581,
+    "mean": -0.0476,
+    "se": 0.0038
+   }
+  },
+  "move taking a village": {
+   "entropy": {
+    "n": 5026,
+    "mean": 0.7029,
+    "se": 0.0074
+   },
+   "probability_of_the_action_sampled": {
+    "n": 5026,
+    "mean": 0.6743,
+    "se": 0.0042
+   },
+   "legal_actions": {
+    "n": 5026,
+    "mean": 625.888,
+    "se": 5.6605
+   },
+   "share_under_10pct": {
+    "n": 5026,
+    "mean": 0.0483,
+    "se": 0.003
+   },
+   "share_under_2pct": {
+    "n": 5026,
+    "mean": 0.0086,
+    "se": 0.0013
+   },
+   "weight_lambda": {
+    "n": 5026,
+    "mean": 0.0254,
+    "se": 0.0057
+   },
+   "z_minus_v": {
+    "n": 5026,
+    "mean": 0.0361,
+    "se": 0.0109
+   },
+   "next_estimate_less_this": {
+    "n": 5026,
+    "mean": 0.0272,
+    "se": 0.0011
+   }
+  },
+  "other move": {
+   "entropy": {
+    "n": 28615,
+    "mean": 0.9408,
+    "se": 0.0031
+   },
+   "probability_of_the_action_sampled": {
+    "n": 28615,
+    "mean": 0.5352,
+    "se": 0.0019
+   },
+   "legal_actions": {
+    "n": 28615,
+    "mean": 522.843,
+    "se": 2.3873
+   },
+   "share_under_10pct": {
+    "n": 28615,
+    "mean": 0.1098,
+    "se": 0.0018
+   },
+   "share_under_2pct": {
+    "n": 28615,
+    "mean": 0.0295,
+    "se": 0.001
+   },
+   "weight_lambda": {
+    "n": 28615,
+    "mean": 0.0035,
+    "se": 0.0023
+   },
+   "z_minus_v": {
+    "n": 28615,
+    "mean": 0.0114,
+    "se": 0.0041
+   },
+   "next_estimate_less_this": {
+    "n": 28615,
+    "mean": 0.0049,
+    "se": 0.0005
+   }
+  },
+  "recruit": {
+   "entropy": {
+    "n": 4746,
+    "mean": 0.9349,
+    "se": 0.0098
+   },
+   "probability_of_the_action_sampled": {
+    "n": 4746,
+    "mean": 0.5706,
+    "se": 0.0047
+   },
+   "legal_actions": {
+    "n": 4746,
+    "mean": 337.5419,
+    "se": 5.1269
+   },
+   "share_under_10pct": {
+    "n": 4746,
+    "mean": 0.1148,
+    "se": 0.0046
+   },
+   "share_under_2pct": {
+    "n": 4746,
+    "mean": 0.0381,
+    "se": 0.0028
+   },
+   "weight_lambda": {
+    "n": 4746,
+    "mean": 0.0023,
+    "se": 0.0058
+   },
+   "z_minus_v": {
+    "n": 4746,
+    "mean": 0.0103,
+    "se": 0.0115
+   },
+   "next_estimate_less_this": {
+    "n": 4746,
+    "mean": 0.0064,
+    "se": 0.0011
+   }
+  }
+ },
+ "by_village_difference": {
+  "-6": {
+   "value": {
+    "n": 5882,
+    "mean": -0.8526,
+    "se": 0.0037
+   },
+   "result": {
+    "n": 5882,
+    "mean": -0.9201,
+    "se": 0.0051
+   }
+  },
+  "-4": {
+   "value": {
+    "n": 3804,
+    "mean": -0.4969,
+    "se": 0.0074
+   },
+   "result": {
+    "n": 3804,
+    "mean": -0.591,
+    "se": 0.0131
+   }
+  },
+  "-2": {
+   "value": {
+    "n": 5974,
+    "mean": -0.294,
+    "se": 0.0063
+   },
+   "result": {
+    "n": 5974,
+    "mean": -0.2983,
+    "se": 0.0123
+   }
+  },
+  "0": {
+   "value": {
+    "n": 13645,
+    "mean": -0.0033,
+    "se": 0.0035
+   },
+   "result": {
+    "n": 13645,
+    "mean": 0.0175,
+    "se": 0.0086
+   }
+  },
+  "2": {
+   "value": {
+    "n": 7115,
+    "mean": 0.223,
+    "se": 0.0059
+   },
+   "result": {
+    "n": 7115,
+    "mean": 0.2528,
+    "se": 0.0115
+   }
+  },
+  "4": {
+   "value": {
+    "n": 5330,
+    "mean": 0.5136,
+    "se": 0.0062
+   },
+   "result": {
+    "n": 5330,
+    "mean": 0.5782,
+    "se": 0.0112
+   }
+  },
+  "6": {
+   "value": {
+    "n": 12418,
+    "mean": 0.8967,
+    "se": 0.0022
+   },
+   "result": {
+    "n": 12418,
+    "mean": 0.9394,
+    "se": 0.0031
+   }
+  }
+ }
+}

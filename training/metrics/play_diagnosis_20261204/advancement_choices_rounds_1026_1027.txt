@@ -1,0 +1,3 @@
+204 games, 183 advancement choices (0.90 a game)
+  2 options: 128 choices, entropy 0.68 (a uniform pick: 0.69), probability of the type taken 0.51, 2 with entropy under 0.35, taken by index {0: 60, 1: 68}
+  3 options: 55 choices, entropy 1.10 (a uniform pick: 1.10), probability of the type taken 0.33, 0 with entropy under 0.35, taken by index {0: 16, 1: 19, 2: 20}
