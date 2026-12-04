@@ -371,6 +371,14 @@ night's training is clearly flawed or stalled."
       the second 1,081 of 2,132, 50.7% ± 1.1. Rounds 993 to 1008 check
       out (exact check 7.4e-6 to 8.4e-6, value head's cross-entropy
       0.402 ± 0.009); the update's norm is 0.0074.
+    - **Round 1024: +203.5 ± 14.4** (611 of 800, 2026-12-04 09:08). The
+      twenty-six matches average +195.6 ± 2.8, flat (−0.004 ± 0.023 Elo
+      a round). The first fixed number reads −12.0 ± 6.4 (1.9 standard
+      errors), the second 1,170 of 2,288, 51.1% ± 1.0. Rounds 1009 to
+      1024 check out (exact check 7.7e-6 to 8.7e-6); the value head's
+      cross-entropy is 0.384 ± 0.007, the lowest of the twenty-six
+      spans since the switch and not read as a change; the update's
+      norm is 0.0074.
     - **No gain, and perhaps a small loss that these readings cannot
       settle** (read at round 992, found by looking). Against its
       selves of the new rules 97 or more rounds older the current
@@ -379,7 +387,8 @@ night's training is clearly flawed or stalled."
       games. That number's standard error cannot fall under 5.5 Elo
       (its seven early matches), so it cannot settle a gap of 12. At
       round 1008 the same split reads 585 of 1,196 (48.9% ± 1.4), about
-      8 Elo under even.
+      8 Elo under even, and at round 1024, 629 of 1,274 (49.4% ± 1.4),
+      about 4 under.
   - **The value head is still pushed one way, at the pace the learning
     rate allows** (read 2026-12-01, not registered;
     `docs/audit_fixes_prereg_20261125.md`, "The value head is still
@@ -400,8 +409,12 @@ night's training is clearly flawed or stalled."
       976 while the step fell by nearly half.
     - Rounds 977 to 992 read less straight: 0.75, the lowest of nine
       spans and still above the trunk's 0.59, at half a learning rate a
-      weight a round. Rounds 993 to 1008 read 0.92 again, at the same
-      pace: the 0.75 was a swing of one span, not the push weakening.
+      weight a round. Rounds 993 to 1008 read 0.92 and rounds 1009 to
+      1024 read 0.84, at the same pace. Two of the last three spans are
+      under every one of the eight before (0.89 to 0.97): the push may
+      be weakening since round 976, and three spans do not settle it.
+      (At round 1008 I wrote "a swing of one span, not the push
+      weakening"; one span could not say that.)
   - **The attacks on round 736's network** (the registration's
     measurement 5; 24 games on the seeds of round 513's count, 2,654
     attacks). The policy's most likely weapon is beaten by another in

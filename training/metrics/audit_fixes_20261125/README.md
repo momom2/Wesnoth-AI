@@ -99,7 +99,7 @@ the four changes at round 609; the switch's own files are in
 | `match_line_0624_to_0976.json` | The twenty-three matches of rounds 624 to 976: their mean and the line through them. |
 | `past_self_753_to_976.json` | The second number over rounds 753 to 976 (927 of 1,820). |
 | `adam_agreement_round_0976.json` | The same agreement at round 976. |
-| `group_steps_value_head.json` | The value head over ten spans of sixteen rounds, from rounds 593 to 608 to rounds 993 to 1008; rewritten with a span more at each match from round 992. |
+| `group_steps_value_head.json` | The value head over eleven spans of sixteen rounds, from rounds 593 to 608 to rounds 1009 to 1024; rewritten with a span more at each match from round 992. |
 | `group_steps_trunk.json` | The trunk over four of those spans. |
 | `tensor_drift_value_head_0_weight.json` | The value head's first layer at thirteen checkpoints from round 464 to round 976. |
 | `round_checks_961_to_992.json`, `pointer_weights_round_0992.json`, `advance_choices_round_0992.json`, `advance_choices_match_0992.json`, `match_pairs_0976_0992.json` | The match after round 992 and its rounds, as for the matches before. |
@@ -108,6 +108,9 @@ the four changes at round 609; the switch's own files are in
 | `round_checks_977_to_1008.json`, `pointer_weights_round_1008.json`, `advance_choices_round_1008.json`, `advance_choices_match_1008.json`, `match_pairs_0992_1008.json` | The match after round 1008 and its rounds, as for the matches before; the first match played from the main checkout. |
 | `match_line_0624_to_1008.json` | The twenty-five matches of rounds 624 to 1008: their mean and the line through them. |
 | `past_self_753_to_1008.json` | The second number over rounds 753 to 1008 (1,081 of 2,132), with the bands by the self's age. |
+| `round_checks_993_to_1024.json`, `pointer_weights_round_1024.json`, `advance_choices_round_1024.json`, `advance_choices_match_1024.json`, `match_pairs_1008_1024.json` | The match after round 1024 and its rounds, as for the matches before. |
+| `match_line_0624_to_1024.json` | The twenty-six matches of rounds 624 to 1024: their mean and the line through them. |
+| `past_self_753_to_1024.json` | The second number over rounds 753 to 1024 (1,170 of 2,288), with the bands by the self's age. |
 
 The value estimate's reading on rounds 609 to 704 (`where_609_640.json`,
 `where_641_672.json`, `where_673_704.json`) is with the earlier windows,
