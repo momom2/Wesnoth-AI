@@ -1095,9 +1095,21 @@ both sides, 3,200 decisive games on the same seeds:
     loop's own pass with every decision counted for 1, one Adam step
     for each group of 4 game-sides, on the game-sides the rounds' own
     networks played (25.5 million decisions in rounds 609 to 1027).
-    **Its small run is registered** (120 minutes on the desktop; the
-    loss falls if the held-out cross-entropy ends at least 0.2 nats
-    below its start) and its result lands in the registration.
+    **Its small run passed its number** (120 minutes on the desktop,
+    48 steps, 53,500 decisions): on held-out games the policy's
+    cross-entropy fell from 5.14 to 4.44 nats, 0.70 against the 0.2
+    registered. The players' own is 0.74, so this is the start of the
+    curve and no more. No fault, no display reset.
+  - **What the teaching would cost:** a day teaches about 605,000
+    decisions in 542 steps, so all 25.5 million would take 42 days. A
+    group is capped at 2,600 decisions for the teaching: the largest
+    groups would otherwise pass the card's memory.
+  - **The teaching (step 5) waits for the user's word on its size.**
+    Proposed: legs of 2 days with a match after each, until a match
+    reads +167 or more, and at most 14 days (a third of the stored
+    games), then back to the user. I expect weeks rather than days,
+    with no measurement behind that. Before it launches, the teaching
+    has to wait for the card and resume by itself, which is not built.
 
   The run's relaunch still waits for the user's word.
 - **`fix/live-recruit-from` waits for the user's word to merge** (the

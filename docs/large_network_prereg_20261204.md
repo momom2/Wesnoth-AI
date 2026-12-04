@@ -1,11 +1,14 @@
 # A network ten times larger: pre-registration (2026-12-04)
 
-**Status: step 1 is read (the shape fits the desktop: about 2.3 hours a
-round against 22 minutes), and steps 2 and 3 are built, each on its
-branch, not merged. Step 4's tool is built on a third branch, and its
-small run is registered below ("Step 4: how the teaching works, and its
-small run").** Each step's result lands here whatever it says, and each
-later step's deciding number is written here before that step launches.
+**Status: steps 1 to 4 are done. The shape fits the desktop (about 2.5
+hours a round against 22 minutes), the advancement rows, the distance
+term and the teaching tool are built on three branches, not merged, and
+the small teaching run passed its number: the held-out cross-entropy
+fell 0.70 nats against the 0.2 registered. The teaching (step 5) waits
+for the user's word on its size, proposed under Results, step 4: legs
+of 2 days with a match after each, at most 14 days.** Each step's
+result lands here whatever it says, and each later step's deciding
+number is written here before that step launches.
 
 ## Why
 
@@ -193,7 +196,11 @@ tool is `tools/pg_teach.py`, on the branch `feature/teaching`
 **The small run.** The fresh network is taught for 120 minutes on the
 desktop: about 45 steps and 50,000 decisions, in fp16 with serialized
 kernels, under a guard
-(`training/metrics/large_network_20261204/teach_guarded.ps1`). A trial of three steps at this shape ran clean on the card beforehand, a restart from its saved state included (3.1 GB of the card at the peak): its held-out cross-entropy read 5.144 nats before the first step and 5.106 after three steps at learning rates of 1e-6 to 3e-6.
+(`training/metrics/large_network_20261204/teach_guarded.ps1`). A trial of
+three steps at this shape ran clean on the card beforehand, a restart
+from its saved state included (3.1 GB of the card at the peak): its
+held-out cross-entropy read 5.144 nats before the first step and 5.106
+after three steps at learning rates of 1e-6 to 3e-6.
 
 - **Measured:** the held-out readings before the first step, at step 25
   and after the last; each step's time; the card's memory; the loss
@@ -508,3 +515,127 @@ settings of step 1; the records are `pass_d1024_s8_dist.txt`,
 `wesnoth_ai/hip_attention_grad.py` are now 682 and 659 lines, past the
 600-line target. Moving the kernel loader out of the first is a
 follow-up.
+
+### Step 4: the teaching tool and its small run (2026-12-04, built, not merged)
+
+**The loss falls: on the held-out games the policy's cross-entropy ended
+0.70 nats below its start, against the 0.2 registered.** No kill
+criterion fired. So the run's settings are the ones proposed for the
+teaching, with one change the run showed is needed: a cap on a group's
+decisions (below). The run does not say how long the teaching takes;
+the proposal for its size is at the end of this section and is the
+user's to decide.
+
+**The tool** is on `feature/teaching` (c52c2ba8, and the run's logs in
+b5c007da; pushed), a branch that holds steps 2 and 3. CI is green on
+c52c2ba8 (run 47347050506). It merges into `main` on the user's word.
+What it does is written above ("Step 4: how the teaching works, and its
+small run"); its tests and its checks on the card are in the commit's
+message.
+
+**The small run:** 14:47 to 16:55, as registered. 48 steps taught 53,500
+decisions of 191 game-sides, in fp16 with serialized kernels, under the
+guard. Other programs held 1.7 to 2.1 GB of the card.
+
+| The held-out games (15 game-sides, 4,956 decisions, the same each time) | Before the first step | At step 25 | After step 48 | The players |
+|---|---|---|---|---|
+| The policy's cross-entropy on the action played, nats | 5.144 | 4.541 | 4.443 | 0.742 |
+| KL estimate from the players | 4.402 | 3.799 | 3.701 | 0 |
+| The value head's cross-entropy | 3.840 | 3.110 | 1.160 | not logged |
+| The value head's squared error | 1.009 | 0.995 | 0.957 | 0.432 |
+
+- **The number that decides:** 5.144 to 4.443, 0.70 nats lower. The
+  learning rate was still rising: it reached 4.8e-5 of its 1e-4.
+- **It is the start of the curve and no more.** 0.60 of the 0.70 nats
+  came in the first 25 steps and 0.10 in the next 23. The network still
+  stands 3.7 nats above its teachers. I did not look at what it learned
+  first.
+- **The value head has learned that games end won or lost, and not yet
+  which.** Its cross-entropy fell from 3.84, about that of an even
+  spread over its 51 bins, to 1.16. Its squared error is 0.957, where an
+  estimate of 0 everywhere would read about 1 and the players' own
+  estimates read 0.432.
+- **The steps' own games** (read before each step, different games each
+  time) agree: 4.90 nats over the first ten steps, 4.41 over the last
+  ten.
+
+**What a step costs.**
+
+- The passes ran at 7.63 decisions a second: 146 s a step on average,
+  from 37 s to 572 s with the group's decisions (262 to 2,504). Adam's
+  step takes 1.2 s. A reading of the held-out games takes 190 s.
+- **With the readings, a day teaches about 605,000 decisions in 542
+  steps.** All 25.5 million decisions would take 42 days (step 1's 35
+  were read without the distance term and with 8 game-sides in a group).
+- The loss scale stayed at 1024 and no gradient was refused. No
+  display reset and no fault.
+
+**The card's memory, and the cap.** A group's memory follows its
+decisions.
+
+- The process held 4,845 MB at its peak (Windows' counter, read by the
+  guard), in a run whose largest group had 2,504 decisions. The trial
+  before it, with groups of at most 714, peaked at 3,136 MB. That is
+  about 0.8 to 1.0 MB a decision (step 1's two readings give 0.8).
+- A game-side has 239 decisions at the median, 706 at the 99th
+  percentile and 1,549 at the longest. Dealt as the pass deals them
+  (`training/metrics/large_network_20261204/group_sizes.py` on the
+  branch, in a shuffled order of its own), about 1.7% of the teaching's
+  groups would hold more than 2,600 decisions, and the largest 4,662.
+  That group would take about 6.6 to 6.9 GB, which with the 2 GB other
+  programs hold is past the card's 8 GB.
+- **So the teaching caps a group at 2,600 decisions**
+  (`--group-decisions 2600`): about 24,500 groups against 24,400, and
+  none much larger than the largest that ran here (2,504). The longest
+  game-sides then go fewer than 4 to a group.
+- **The cap changes how a chunk's game-sides are dealt, so the teaching
+  does not go on from this run's state.** It starts again from the
+  fresh network with the same seed and the same order of games. The
+  registration's "it goes on from this run's state" held for unchanged
+  settings. What is taught again is 2 hours, 0.2% of the stored games.
+
+**What is proposed for the teaching (step 5).** Nothing launches before
+the user's word.
+
+- **The settings of the small run,** which passed its number: the group
+  of 4, the learning rate 1e-4 with its rise over 100 steps, 8 held-out
+  games, one step a group. Two changes: the cap of 2,600 decisions a
+  group, and the held-out games read every 100 steps where the small
+  run read them every 25 (1.3% of the time against 5%).
+- **The size: in legs of 2 days with a match after each, until a match
+  reads +167 or more, and at most 14 days.** At 14 days it goes back to
+  the user with the matches, whatever they read.
+  - 2 days teach about 1.2 million decisions in about 1,100 steps, 4.7%
+    of the stored games. 14 days teach about 8.5 million in about 7,600
+    steps, a third of them.
+  - The match is the verdict registered above (800 decisive games, the
+    network sampling at temperature 1 against the reference). Today's
+    takes 13 minutes. At this size a position costs about 5 times
+    today's, so about an hour is my estimate, to be measured at the
+    first one. The teaching stops while a match plays: one heavy job on
+    the card at a time.
+  - The first match will probably be lost outright. It is played
+    anyway: it proves the match's tools at this size while nothing
+    depends on them.
+- **I cannot tell from 48 steps how many days it takes.** I expect
+  weeks rather than days, with no measurement behind that: networks of
+  this size are usually trained for tens of thousands of steps, and the
+  desktop gives 542 a day. The stored games last about 42 days without
+  a game taught twice.
+- **+167 is still my proposal** and needs the user's confirmation, as
+  does whether the +195.6 series carries over the new observation epoch
+  (step 2).
+- **To build before it launches:** the teaching waiting for the card
+  and resuming by itself. Today the guard stops it when another program
+  takes the card, and nothing starts it again. Over two weeks on the
+  user's own machine that has to work unattended. The match's time
+  limit (53 minutes today) is raised for this size at the same time.
+- **What "desktop only" costs, now that it is measured:** two weeks for
+  a third of the stored games. By this project's earlier readings a
+  rented 4090 trains about ten times as fast. That would need the
+  distance term built for CUDA first (step 3 built it for the RX 6600
+  only) and its price put to the user. The choice stands unless they
+  change it.
+
+Logs and scripts: `training/metrics/large_network_20261204/teach_small/`
+on the branch.
