@@ -532,6 +532,36 @@ night's training is clearly flawed or stalled."
         The user's preferences file was the same before and after.
         Whether the replay plays through in Wesnoth is the user's to
         see: nothing here can watch it.
+      - **That file was faulty as first written, and is replaced.** The
+        user, on playing it back: "Aethermaw game vs AI: OOS errors from
+        turn 1, seems like the leaders are misplaced." Each of its 37
+        recruits named its own hex in `[from]`, where a replay names the
+        hex of the leader that recruits, and Wesnoth reports "Recruiting
+        leader not found" for a `[from]` no unit stands on, then recruits
+        anyway (`docs/wesnoth_rules.md`, "A recruit's `[from]` names the
+        leader's hex", on the branch below). The leaders themselves
+        stood where the engine had them: (29,18) and (21,24).
+        - The cause: `WesnothSim.apply_engine_command`, the path a
+          mirrored game takes, recorded a recruit without the leader's
+          hex, and the export wrote the recruit's own hex in its place
+          without a word. The check made before the export (the game
+          rebuilt from its seeds) compares the simulator with itself,
+          and so could not see a fault in what the export writes.
+        - The fix is on `fix/live-recruit-from` (c2bf3369, pushed, **not
+          merged**): the simulator records the leader's hex before every
+          recruit it applies, and the export refuses a recruit recorded
+          without it. 53 tests of the mirror and the export pass on the
+          desktop.
+        - The corrected file was exported from the game's record with
+          that code and put in the saves folder at 10:57 (the faulty one
+          is kept beside the record as `….faulty_from.bz2`). Of its 325
+          recruits, moves and attacks, every one matches the engine's
+          own log in kind, order, hexes, weapons and advancement choice,
+          and all 37 `[from]` hexes are the engine's. One difference is
+          left: after the last attack, which kills the leader, the file
+          writes an advancement choice for the attacker where the
+          engine's log holds none, the game being over. It was not
+          played back in Wesnoth here.
     - **`tools/live_vs_rca.py` does not follow the rules of
       2026-11-25.** It builds the mirror's simulator with a move
       stopping on a sighting and the side choosing its advancement,
@@ -577,6 +607,22 @@ night's training is clearly flawed or stalled."
         between −10.0 and −11.7 and tells them apart by 0.01 to 0.21.
 
       The diagnosis was put to the user; nothing was changed.
+    - **The user's rulings on the diagnosis** (2026-12-04), in their
+      words:
+      - "1, 2, 3, 4: Do nothing." (villages, overextension, the zone of
+        control against skirmishers, the healer.)
+      - "5: If the value estimate jumps up when the unit advances, then
+        the policy should attempt to advance, and price that in. The
+        fact that it doesn't shows that something is missing. Mark
+        advancements with a tag for not being real units (so the network
+        can learn to upvalue them from the incoming traits) - or even
+        better, show them with the appropriate traits depending on the
+        advancing unit; consider that traits can be added from levelup
+        (e.g. dark sorcerer -> lich gains undead)."
+      - "6: So there's a visibility gap between having units adjacent to
+        the enemy and not... Not sure how to handle that."
+      - "For the rest, I guess it's time to upscale the network. Let's
+        try to 10x the number of parameters."
   - **CI is green on `main` at 0.38.1** (14657e7e), the first commit of
     `main` that holds the run's code.
   - **Rounds 609 to 624 check out:** exact check 7.2e-6 to 8.0e-6, no
@@ -979,13 +1025,23 @@ both sides, 3,200 decisive games on the same seeds:
   was first read. The rulings stand (one learning rate for the whole
   network; no refit outside the loop); what, if anything, to do about
   it within them is the user's.
-- **The diagnosis of the six weaknesses the user saw** (2026-12-04,
-  "The run is stopped since 2026-12-04", above) waits for the user's
-  word, and so does the run's relaunch. Nothing is fixed before they
-  approve the diagnosis.
+- **What the user ruled on the six weaknesses** (2026-12-04, "The
+  user's rulings on the diagnosis", above) is not built yet:
+  - an advancement option is to be shown as the unit it would become,
+    with the advancing unit's traits and those the new type adds, and
+    marked as not being a unit on the board;
+  - the gap between a unit that touches its enemy and one that does not
+    (the fight's numbers exist only for the first) has no answer yet:
+    the user is "not sure how to handle that";
+  - a network ten times the parameters is to be tried. How it starts and
+    where it trains are not decided.
+
+  The run's relaunch still waits for the user's word.
+- **`fix/live-recruit-from` waits for the user's word to merge** (the
+  replay of a mirrored game, above).
 - **The advancement choice is not being learned** (a uniform pick after
-  419 rounds; `training/metrics/play_diagnosis_20261204/`). What to do
-  about it is the user's.
+  419 rounds; `training/metrics/play_diagnosis_20261204/`). The user's
+  ruling on the fifth weakness is the answer to try.
 - **`tools/live_vs_rca.py` predates the rules of 2026-11-25** (above): a
   live series is not the network's play under its training rules until
   the tool stops the network's moves on a sighting and gives it its
