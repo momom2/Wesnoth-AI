@@ -1078,7 +1078,19 @@ both sides, 3,200 decisive games on the same seeds:
     Sorcerer that becomes a Lich is undead). Two existing tests were
     edited and wait for the user's confirmation; the observation epoch
     becomes 15 at the merge.
-  - **Next: step 3,** the distance term in the attention.
+  - **Step 3, the distance term, is built on `feature/distance-term`**
+    (CI green), and waits for the user's word to merge. Each pair of
+    tokens gets a learned number per attention head, looked up by the
+    hex distance between them and added to the pair's attention score;
+    the table starts at zero. It runs in the RX 6600's own attention
+    kernels, for the play and for the gradient pass, and the kernels
+    the loop runs today compile to the same code as before. At the
+    registered shape the play and the pass reproduce each other with
+    it. It costs about 7% of the play's time and 6 to 13% of the
+    pass's: a round would take about 2.5 to 2.6 hours. A recruit option
+    and an advancement option have no place on the board in it, which
+    is my choice and the user's to overrule.
+  - **Next: step 4,** the teaching tool and a small teaching run.
 
   The run's relaunch still waits for the user's word.
 - **`fix/live-recruit-from` waits for the user's word to merge** (the

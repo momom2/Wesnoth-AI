@@ -1,10 +1,10 @@
 # A network ten times larger: pre-registration (2026-12-04)
 
 **Status: step 1 is read (the shape fits the desktop: about 2.3 hours a
-round against 22 minutes) and step 2 is built on a branch, not merged.
-Step 3 is next.** Each step's result lands here whatever
-it says, and each later step's deciding number is written here before
-that step launches.
+round against 22 minutes), and steps 2 and 3 are built, each on its
+branch, not merged. Step 4 is next.** Each step's result lands here
+whatever it says, and each later step's deciding number is written here
+before that step launches.
 
 ## Why
 
@@ -306,3 +306,112 @@ which a Dark Sorcerer becomes a Lich), but it is a change to the games
 both sides play. To compare the taught network with today's, either
 today's network gets one match at the new epoch, or the user rules that
 the series carries over. That is theirs to say before step 6.
+
+### Step 3: the distance term (2026-12-04, built, not merged)
+
+**Built on `feature/distance-term`** (60c4f463 and c8e68731, pushed).
+CI is green on it (run 47338074258). It merges into `main` on the user's word.
+At the registered shape it costs about 7% of the play's time and 6 to
+13% of the pass's, and nothing else: the same memory, no stall.
+
+- **What it is.** For each pair of tokens, a number per attention head
+  is added to the pair's attention score before the softmax. The number
+  is learned, and it is looked up by the distance in hexes between the
+  two tokens' places. This is the standard form (the spatial encoding
+  of Graphormer, Ying et al. 2021): one table of 16 heads by 64
+  entries, 1,024 numbers, shared by the 12 layers.
+- **It starts at zero,** so a network given the term begins as the same
+  network without it (checked: the same outputs, to rounding).
+- **The entries.** One for each distance from 0 to 61 hexes, one for
+  "62 hexes or more", and one for a pair in which a token has no place.
+  19 of the 21 Ladder maps are at most 51 hexes across. Aethermaw is 63
+  and Arcanclave Citadel 68, so on those two the farthest pairs share
+  the last distance entry.
+- **Which tokens have a place** (my choice, for the user to overrule):
+  a hex, a unit and a sighting stand on their hex. A recruit option, an
+  advancement option, the memory, the global token and the end-of-turn
+  token stand nowhere. An advancement option could instead stand on its
+  unit's hex. I left it without a place because it is a choice on
+  offer, not a second unit on that hex.
+- **The distance is Wesnoth's own** (`distance_between`,
+  `src/map/location.cpp:546-564` at 1.18.4). It is checked on every
+  pair of a board and entered in `docs/wesnoth_rules.md`.
+
+**Where it runs.** A network with the term runs one trunk, the packed
+one, by two routes:
+
+- **On the RX 6600,** the attention kernels with the term compiled in:
+  the play's fused fp16 loop, and the gradient pass's kernels with
+  their backward, which also gives the table's gradient.
+- **Everywhere else** (the CPU, fp32, a rented CUDA box), torch's
+  attention one game at a time, with the term as its additive mask.
+  That route is correct and slow: the kernel a CUDA box uses takes no
+  such term. The user chose the desktop only, so nothing was built for
+  a box.
+- **The trunks that have no such term refuse the network** instead of
+  running it without the term: the padded trunk, the fp8 and bf16
+  variants, the compiled loop, the imitation trainer's window-batched
+  trunk and the graphed serve. The loop uses none of them.
+- The older pass (`tools/pg_pass.py`) checks itself against the padded
+  trunk (`tools/pg_floor.py`), so it refuses such a network. The loop's
+  pass (`tools/pg_game_pass.py`) does not use that check.
+
+**Checked.**
+
+- **The kernels the loop runs today are unchanged.** The ten attention
+  kernels without the term compile to the same instructions as before
+  (`training/metrics/large_network_20261204/same_code.py`, on the
+  branch).
+- **On the RX 6600** (`tests/test_hip_distance.py`, 16 tests, with the
+  27 of `tests/test_hip_kernels.py`: 43 passed): the kernel against
+  torch's attention with the mask; the backward against torch's own
+  gradients, the table's included; a network's fp16 play route and its
+  fp16 gradients against fp32. No kernel spills registers.
+- **On the CPU** (`tests/test_attention_distance.py` and
+  `tests/test_distance_network.py`, 13 tests): each token's place, by
+  both routes that build it; a tiny network with the term plays through
+  the inference server, and the gradient pass reproduces every
+  probability the players logged and gives the table a gradient.
+- **At the registered shape on the card,** with a table of random
+  numbers: the network played 8 games of 3 turns through the server,
+  and the pass on 4 of them reproduced the players' probabilities (half
+  the mean squared difference 2.1e-8 against a limit of 1e-4, over 78
+  decisions). The play and the pass run two different kernels, so this
+  is the check that they agree.
+- **With step 2.** The two branches merge without a conflict. On that
+  trial merge (on no branch), each branch's own tests of the rows and
+  of the term pass (46), and a tiny network with both the new rows and
+  the term plays games with six advancement choices and passes the same
+  check.
+
+**What it costs at the registered shape** (random weights, the games and
+settings of step 1; the records are `pass_d1024_s8_dist.txt`,
+`pass_d1024_s8_retake.txt`, `play_d1024_j64_b32_dist.txt` and
+`play_d1024_j64_b32_retake.txt` in the branch's
+`training/metrics/large_network_20261204/`).
+
+| | Without the term | With the term |
+|---|---|---|
+| The pass, 8 game-sides (2,725 decisions) | 340 s, 8.0 decisions a second, started five minutes after the run with the term ended. In step 1, an hour earlier: 322 s, 8.5 a second | 362 s, 7.5 decisions a second |
+| A step of the pass | 0.608 s (0.576 s in step 1) | 0.648 s |
+| The pass's peak memory: torch's count, Windows' count | 4,238 MB, 5,204 MB | 4,238 MB, 5,204 MB |
+| The play: GPU time a position | 15.3 ms (15.2 ms in step 1) | 16.3 ms |
+| The play: GPU time a forward of 19 positions on average | 293 ms | 315 ms |
+
+- **The play costs 7% more.** Its reading without the term is steady
+  across its two readings, an hour apart.
+- **The pass costs 6.5% more against the reading taken minutes apart,
+  and 12.6% more against step 1's.** Without the term the pass itself
+  read 6% slower this time than in step 1. I have not found why: other
+  programs held the same 1.6 GB of the card both times.
+- **A round with the term would take about 2.5 to 2.6 hours** (the pass
+  2.15 to 2.3 hours, the play 18 minutes), against step 1's 2.3. A day
+  of teaching would cover about 650,000 to 690,000 decisions, against
+  730,000.
+- The longest forward step after the warm-up was 0.53 s (0.49 s in
+  step 1); a step is many GPU calls. No display reset.
+
+**Left undone, and listed.** `wesnoth_ai/hip_kernels.py` and
+`wesnoth_ai/hip_attention_grad.py` are now 682 and 659 lines, past the
+600-line target. Moving the kernel loader out of the first is a
+follow-up.
