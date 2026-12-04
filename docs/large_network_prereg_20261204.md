@@ -2,9 +2,10 @@
 
 **Status: step 1 is read (the shape fits the desktop: about 2.3 hours a
 round against 22 minutes), and steps 2 and 3 are built, each on its
-branch, not merged. Step 4 is next.** Each step's result lands here
-whatever it says, and each later step's deciding number is written here
-before that step launches.
+branch, not merged. Step 4's tool is built on a third branch, and its
+small run is registered below ("Step 4: how the teaching works, and its
+small run").** Each step's result lands here whatever it says, and each
+later step's deciding number is written here before that step launches.
 
 ## Why
 
@@ -132,6 +133,98 @@ Written before each step launches. Registered now:
 - **Whether the size helps is read from the loop's matches** against the
   flat +195.6 ± 2.8. The number of matches and the level that decide are
   written here before the loop launches, with the measured round time.
+
+## Step 4: how the teaching works, and its small run
+
+Written on 2026-12-04, before the small run launches.
+
+**The teaching is the loop's own pass with one change: every decision
+counts for 1.** The loop weighs a decision by the result less the value
+estimate. The teaching weighs it by 1, which pushes the network toward
+the action the player took. Everything else is the loop's: whole
+game-sides with the memory's gradient uncut, refused decisions included,
+the value head taught on the game's result from the trunk's detached
+global row, and Adam with one learning rate for every parameter. The
+tool is `tools/pg_teach.py`, on the branch `feature/teaching`
+(c52c2ba8), which holds steps 2 and 3.
+
+- **Whose play.** The game-sides each round's own network played, which
+  are those the round's own pass trained on. A past self's side is left
+  out. Rounds 609 to 1027 hold 53,632 games, 96,370 such game-sides and
+  25,503,807 decisions (counted from the rounds' own records).
+- **The sample.** The games are shuffled once (seed 20261204) and taken
+  in that order, never twice. The first 8 are held out and never
+  taught.
+- **A step.** One Adam step for each group of at most 4 game-sides of
+  near lengths, along the group's gradient divided by its decisions.
+  Step 1 read 7.3 decisions a second with 4 in a group and 8.5 with 8,
+  so 4 gives twice the steps for 14% fewer decisions a day.
+- **The learning rate.** 1e-4, reached by a linear rise over the first
+  100 steps, constant after. Both are usual values for a transformer of
+  this size taught from fresh weights with Adam, and the rise is the
+  standard remedy for Adam's first steps. Neither was tuned here. No
+  weight decay and no clipping, as in the loop.
+- **Read as it goes.** The 8 held-out games are read forward only
+  before the first step, every 25 steps and when the tool ends:
+  - the policy's cross-entropy on the action played;
+  - the KL estimate from the players: their logged log probability of
+    the action less the network's, 0 for a network that plays as its
+    teachers did;
+  - the value head's cross-entropy and squared error, beside the squared
+    error of the estimates the players logged.
+
+  Each step also logs the same readings on its own games before the
+  step. Those games were never taught either, but they differ from step
+  to step, and a fresh network's cross-entropy moves with a game's
+  length (4.3 to 5.5 nats over the first twelve steps of a tiny network
+  on the CPU, which had barely moved), so the curve is read from the
+  held-out games.
+- **The fresh network** (`tools/fresh_network.py`): the registered
+  shape with unit rows of version 3, the weapon pointer of today's
+  network and the distance term, initialised under seed 20261204:
+  159,959,355 parameters (the 159,957,307 registered, the distance
+  table's 1,024 and the new column's 1,024). It keeps today's
+  vocabularies of unit types and factions and nothing else of today's
+  network.
+- **My choices** inside "taught on current games", for the user to
+  overrule: the group of 4, the learning rate and its rise, the 8
+  held-out games, and one step a group (the loop steps once a round).
+
+**The small run.** The fresh network is taught for 120 minutes on the
+desktop: about 45 steps and 50,000 decisions, in fp16 with serialized
+kernels, under a guard
+(`training/metrics/large_network_20261204/teach_guarded.ps1`). A trial of three steps at this shape ran clean on the card beforehand, a restart from its saved state included (3.1 GB of the card at the peak): its held-out cross-entropy read 5.144 nats before the first step and 5.106 after three steps at learning rates of 1e-6 to 3e-6.
+
+- **Measured:** the held-out readings before the first step, at step 25
+  and after the last; each step's time; the card's memory; the loss
+  scale.
+- **The number that decides:** the policy's cross-entropy on the
+  held-out games after the last step against the reading before the
+  first. The games are the same both times, so the difference carries no
+  sampling noise.
+  - **At least 0.2 nats lower: the loss falls,** and these settings are
+    the ones proposed for the teaching. On the held-out games a fresh
+    network stands 4.4 nats above its teachers (5.14 against the
+    players' 0.74), and the rate is still rising during these 45 steps,
+    so 0.2 is about a twentieth of the way.
+  - **Less than 0.2 lower:** the settings are not proposed as they are.
+    The reading goes to the user with what would change (the rise or the
+    rate), and nothing is taught further meanwhile.
+- **Kill criteria:**
+  - a gradient that is not finite (the tool stops before the step);
+  - a display-driver reset (System event 4101) or a HIP fault;
+  - the held-out reading at step 25 above the one before the first step
+    (the tool's barrier);
+  - another program takes memory on the card (it is the user's when they
+    want it): the state is saved after the step in flight and the run
+    ends;
+  - the run spills out of the card, or passes 150 minutes.
+- **It does not decide the teaching's length.** 45 steps show a
+  direction and a rate per step. The teaching's size is proposed from
+  them and from the measured steps a day, and the taught network is
+  judged by its match, as registered above.
+- **If the teaching goes ahead with these settings, it goes on from
+  this run's state:** the same order of games, nothing taught twice.
 
 ## Departures
 

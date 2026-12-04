@@ -1090,7 +1090,14 @@ both sides, 3,200 decisive games on the same seeds:
     pass's: a round would take about 2.5 to 2.6 hours. A recruit option
     and an advancement option have no place on the board in it, which
     is my choice and the user's to overrule.
-  - **Next: step 4,** the teaching tool and a small teaching run.
+  - **Step 4, the teaching tool, is built on `feature/teaching`**
+    (c52c2ba8), a branch that holds steps 2 and 3. The teaching is the
+    loop's own pass with every decision counted for 1, one Adam step
+    for each group of 4 game-sides, on the game-sides the rounds' own
+    networks played (25.5 million decisions in rounds 609 to 1027).
+    **Its small run is registered** (120 minutes on the desktop; the
+    loss falls if the held-out cross-entropy ends at least 0.2 nats
+    below its start) and its result lands in the registration.
 
   The run's relaunch still waits for the user's word.
 - **`fix/live-recruit-from` waits for the user's word to merge** (the
