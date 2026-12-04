@@ -1,0 +1,4 @@
+card memory before: 8035 MB free of 8176 MB
+2026-12-04 11:18:41,860 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-04 11:18:50,664 wesnoth_ai.hip_kernels INFO hip kernels: built for gfx1032 on cuda:0
+2026-12-04 11:18:51,007 wesnoth_ai.hip_attention_grad INFO hip attention backward: built for gfx1032 on cuda:0

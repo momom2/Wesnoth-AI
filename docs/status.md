@@ -551,7 +551,7 @@ night's training is clearly flawed or stalled."
           merged**): the simulator records the leader's hex before every
           recruit it applies, and the export refuses a recruit recorded
           without it. 53 tests of the mirror and the export pass on the
-          desktop.
+          desktop, and CI is green on the branch (run 47311378746).
         - The corrected file was exported from the game's record with
           that code and put in the saves folder at 10:57 (the faulty one
           is kept beside the record as `….faulty_from.bz2`). Of its 325
@@ -1058,11 +1058,16 @@ both sides, 3,200 decisive games on the same seeds:
     taught on the stored games of rounds 609 to 1027, trained on the
     desktop only.
 
-  `docs/large_network_prereg_20261204.md` holds the plan. Its first step
-  is to measure what the desktop can do with a network of that size. The
-  run's relaunch still waits for the user's word.
+  `docs/large_network_prereg_20261204.md` holds the plan. Its first step,
+  what the desktop can do with a network of that size, is half read
+  (2026-12-04): at 768 wide and 12 layers (90M parameters) the gradient
+  pass ran 2.5 times slower than today's and held 2.1 GB, with no stall.
+  The run at the full shape (160M) is void: a game of the user's took the
+  card, and the run was stopped. It is taken again when the card is free;
+  the advancement rows are built meanwhile (the registration's departure
+  1). The run's relaunch still waits for the user's word.
 - **`fix/live-recruit-from` waits for the user's word to merge** (the
-  replay of a mirrored game, above).
+  replay of a mirrored game, above). CI is green on it.
 - **The advancement choice is not being learned** (a uniform pick after
   419 rounds; `training/metrics/play_diagnosis_20261204/`). The user's
   ruling on the fifth weakness is the answer to try.
