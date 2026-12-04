@@ -66,3 +66,24 @@ The code is `wesnoth_ai/attention_distance.py` and
   turns through the inference server, and the gradient pass runs on 4
   of them with its replay check on. The pass reproduces the
   probabilities the players logged.
+
+## The teaching (step 4, 2026-12-04)
+
+The tool is `tools/pg_teach.py`, its desktop runner
+`scripts/teach_local.py`, and the fresh network's maker
+`tools/fresh_network.py`. The registration holds what the teaching is and
+what its small run decides.
+
+- `teach_guarded.ps1`: the teaching on the RX 6600 under a guard. It does
+  not start when the card is in use. When another program takes memory
+  on the card it writes a STOP file, so the tool saves its state after
+  the step in flight and ends; the run is killed only when it has not
+  ended ten minutes later, when it spills out of the card, or past its
+  minutes. `-Overlay` names a folder whose Rust wheel is read ahead of
+  the venv's, for a branch whose core is newer than the installed one.
+
+      teach_guarded.ps1 -Repo <checkout> -Out <teaching dir> -Start <fresh.pt> -Minutes 120
+
+- The fresh network of the registered shape:
+
+      python tools/fresh_network.py --vocabulary <run>/round_1027/pi.pt --out fresh_d1024_l12_seed20261204.pt --seed 20261204 --d-model 1024 --layers 12 --heads 16 --d-ff 4096 --unit-row-version 3 --attention-distance
