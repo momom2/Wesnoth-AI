@@ -73,7 +73,10 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from wesnoth_ai.attention_distance import DistanceTerm
 from wesnoth_ai.hip_attention_grad import hip_varlen_attention_trainable, hip_varlen_backward_applies
+from wesnoth_ai.hip_distance import (hip_distance_applies, hip_distance_attention,
+                                     hip_distance_attention_trainable, hip_distance_backward_applies)
 from wesnoth_ai.hip_kernels import hip_varlen_applies, hip_varlen_attention
 
 log = logging.getLogger(__name__)
@@ -386,10 +389,14 @@ class EmbeddedStreams:
     GameStateEncoder.encode_from_raw_embedded from one pinned host
     buffer; WesnothModel.forward_embedded orders the rows into the
     packed layout (build_packed_layout(source="streams")) or, for the
-    padded trunk, into the padded streams (padded_gather_index)."""
+    padded trunk, into the padded streams (padded_gather_index).
+    `positions`: the staged batch's fields, of which a network with the
+    attention's distance term reads each stream's xs and ys
+    (attention_distance.stream_places)."""
     tokens: torch.Tensor
     sizes: List[Tuple[int, int, int]]   # (U_b, R_b, H_b)
     sighting_counts: Optional[List[int]] = None   # S_b; None without the parity observation
+    positions: Optional[Dict[str, torch.Tensor]] = None
 
 
 # ---------------------------------------------------------------------
@@ -487,9 +494,12 @@ def _hip_trains(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> bool:
 
 
 def packed_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
-                     index: PackedIndex) -> torch.Tensor:
+                     index: PackedIndex, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
     """Self-attention within each segment. q, k, v are
-    [total, heads, head_dim]; the result has the same shape."""
+    [total, heads, head_dim]; the result has the same shape. `distance`:
+    the distance term of a network that has one."""
+    if distance is not None:
+        return _distance_attention(q, k, v, index, distance)
     if flash_varlen_applies(q.device, q.dtype):
         return _flash_varlen(q, k, v, index.cu_seqlens, index.max_len)
     if _hip_serves(q, k, v):
@@ -500,6 +510,21 @@ def packed_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
     return _segment_sdpa(q, k, v, index.cu_host)
 
 
+def _distance_attention(q, k, v, index: PackedIndex, distance: DistanceTerm) -> torch.Tensor:
+    """`packed_attention` with the distance term added to every pair's
+    score (wesnoth_ai/attention_distance.py): the RX 6600's kernels where
+    they apply (wesnoth_ai/hip_distance.py), the per-segment reference
+    everywhere else. The flash kernel takes no such term, so a CUDA build
+    runs the reference."""
+    if _wants_grad(q, k, v) or (torch.is_grad_enabled() and distance.table.requires_grad):
+        if hip_distance_backward_applies(q.device, q.dtype, q.shape[-1]):
+            return hip_distance_attention_trainable(q, k, v, index.cu_seqlens, index.max_len, distance,
+                                                    rows=int(index.cu_host[-1]))
+    elif hip_distance_applies(q.device, q.dtype, q.shape[-1]):
+        return hip_distance_attention(q, k, v, index.cu_seqlens, index.max_len, distance)
+    return _segment_sdpa(q, k, v, index.cu_host, distance.segment_biases(index.cu_host, q.dtype))
+
+
 def _flash_varlen(q, k, v, cu_seqlens: torch.Tensor, max_len: int) -> torch.Tensor:
     """Positional arguments in the order of the 2.5.1 schema quoted in
     the module docstring: dropout 0, not causal, no debug mask, default
@@ -508,18 +533,22 @@ def _flash_varlen(q, k, v, cu_seqlens: torch.Tensor, max_len: int) -> torch.Tens
         q, k, v, cu_seqlens, cu_seqlens, max_len, max_len, 0.0, False, False)[0]
 
 
-def _segment_sdpa(q, k, v, cu_host: List[int]) -> torch.Tensor:
+def _segment_sdpa(q, k, v, cu_host: List[int],
+                  biases: Optional[List[torch.Tensor]] = None) -> torch.Tensor:
     """Reference attention for the packed layout off the flash kernel's
     domain: one F.scaled_dot_product_attention call per segment. Rows
     past the last offset (the static-shape path's spare rows, which the
     flash kernel leaves untouched) come back as zeros, so the output has
-    q's rows either way."""
+    q's rows either way. `biases`: per non-empty segment, in order, a
+    [heads, n, n] term added to the scores before the softmax (the
+    distance term, DistanceTerm.segment_biases)."""
     outs = []
     for lo, hi in zip(cu_host[:-1], cu_host[1:]):
         if hi <= lo:
             continue
         seg = [t[lo:hi].transpose(0, 1).unsqueeze(0) for t in (q, k, v)]   # [1, heads, n, hd]
-        outs.append(F.scaled_dot_product_attention(*seg)[0].transpose(0, 1))
+        bias = None if biases is None else biases[len(outs)]
+        outs.append(F.scaled_dot_product_attention(*seg, attn_mask=bias)[0].transpose(0, 1))
     spare = q.shape[0] - int(cu_host[-1])
     if spare > 0:
         outs.append(q.new_zeros((spare,) + tuple(q.shape[1:])))
@@ -559,7 +588,7 @@ def _same_activation(a, b) -> bool:
 
 
 def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
-                 index: PackedIndex) -> torch.Tensor:
+                 index: PackedIndex, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
     """The encoder stack on the packed [total, d] tensor. The layers'
     dropouts are omitted: identities in eval mode, and a network trained
     on this path (tools/sequence_train.py --packed-trunk) trains without
@@ -567,15 +596,17 @@ def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
     defined for its query, key and value (torch 2.5.1
     tools/autograd/derivatives.yaml:2862-2864,
     `_flash_attention_backward_symint` with the cumulative lengths), and
-    so is the HIP kernel's on ROCm (wesnoth_ai/hip_attention_grad.py)."""
+    so is the HIP kernel's on ROCm (wesnoth_ai/hip_attention_grad.py).
+    `distance`: the distance term every layer's attention adds, for a
+    network that has one."""
     for layer in encoder.layers:
-        x = layer.norm1(x + _self_attention(layer.self_attn, x, index))
+        x = layer.norm1(x + _self_attention(layer.self_attn, x, index, distance))
         x = layer.norm2(x + layer.linear2(layer.activation(layer.linear1(x))))
     return x if encoder.norm is None else encoder.norm(x)
 
 
 def _self_attention(mha: nn.MultiheadAttention, x: torch.Tensor,
-                    index: PackedIndex) -> torch.Tensor:
+                    index: PackedIndex, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
     """F.multi_head_attention_forward's self-attention path on packed
     tokens (torch 2.5.1 torch/nn/functional.py: _in_projection_packed
     5501-5510, head split 6274-6276, scaled_dot_product_attention 6278,
@@ -586,7 +617,7 @@ def _self_attention(mha: nn.MultiheadAttention, x: torch.Tensor,
     heads = mha.num_heads
     qkv = F.linear(x, mha.in_proj_weight, mha.in_proj_bias).view(total, 3, heads, E // heads)
     q, k, v = qkv.unbind(1)                    # [total, heads, head_dim], unit-stride last dim
-    ctx = packed_attention(q, k, v, index)
+    ctx = packed_attention(q, k, v, index, distance)
     return F.linear(ctx.reshape(total, E), mha.out_proj.weight, mha.out_proj.bias)
 
 

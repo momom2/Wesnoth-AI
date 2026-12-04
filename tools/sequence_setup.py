@@ -184,10 +184,13 @@ def game_facts(dataset: Path, games: Dict[str, Dict[str, int]]) -> Tuple[Dict[st
 
 def build_modules(unit_type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
                   device: torch.device, arch: Dict[str, int],
-                  unit_row_version: int = 1, weapon_target: int = 0) -> Tuple[GameStateEncoder, WesnothModel]:
+                  unit_row_version: int = 1, weapon_target: int = 0,
+                  attention_distance: bool = False) -> Tuple[GameStateEncoder, WesnothModel]:
     """The parity-memory recipe's encoder and network; `unit_row_version`
-    (encoder.py, "The unit row, version 2") and `weapon_target` (model.py,
-    the weapon pointer's width) are the checkpoint's own."""
+    (encoder.py, "The unit row, version 2"), `weapon_target` (model.py,
+    the weapon pointer's width) and `attention_distance` (the attention's
+    distance term, wesnoth_ai/attention_distance.py) are the checkpoint's
+    own."""
     encoder = GameStateEncoder(d_model=arch["d_model"], relevant_set_hexes=True,
                                fog_hides_enemy_villages=True, terrain_multi_hot=True,
                                observation_parity=True, relevant_set_version=2,
@@ -195,7 +198,7 @@ def build_modules(unit_type_to_id: Dict[str, int], faction_to_id: Dict[str, int]
                                unit_type_to_id=unit_type_to_id, faction_to_id=faction_to_id).to(device)
     encoder.freeze_vocab()
     model = WesnothModel(observation_parity=True, memory_slots=MEMORY_SLOTS, weapon_target=weapon_target,
-                         **arch).to(device)
+                         attention_distance=attention_distance, **arch).to(device)
     return encoder, model
 
 

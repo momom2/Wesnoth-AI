@@ -37,3 +37,32 @@ The command of each pass, from the repository's root, in the ROCm venv
         --games <run>/round_1027/games_self --out grad.pt --device cuda \
         --fp16 --packed-trunk --workers 6 --streams 4 \
         --group-decisions 8192 --lam 0.99 --limit-games 2
+
+## The distance term (step 3, 2026-12-04)
+
+What produced step 3's readings (the registration's Results hold them).
+The code is `wesnoth_ai/attention_distance.py` and
+`wesnoth_ai/hip_distance.py`.
+
+- `same_code.py`, `same_code.json`: the attention kernels without the
+  term compile to the instructions they had before their templates
+  gained the term's flag. All ten are compared with 947e881d: the
+  forward, its log-sum-exp and bias variants and the backward's two, at
+  head sizes 32 and 64. No GPU is used.
+
+      python same_code.py --root <repo> --objdump <ROCm venv>/Lib/site-packages/_rocm_sdk_core/lib/llvm/bin/llvm-objdump.exe --out same_code.json
+
+- `make_random_ckpt.py` takes a last argument, `distance`: the network
+  then has the term, its table drawn at unit scale. The other weights
+  are those of the checkpoint made without it (the same seed).
+- `pass_guarded.ps1` and `play_guarded.ps1` take `-Repo`, the checkout
+  whose code runs (the main checkout when it is not given).
+- `pass_d1024_s8_dist.txt`: the pass at the registered shape with the
+  term, 8 game-sides in a group. `pass_d1024_s8_retake.txt`: the same
+  pass without the term, started five minutes after it ended.
+- `play_d1024_j64_b32_dist.txt` and `play_d1024_j64_b32_retake.txt`:
+  the play with the term and without it, one after the other.
+- `e2e_d1024_dist.txt`: the network with the term plays 8 games of 3
+  turns through the inference server, and the gradient pass runs on 4
+  of them with its replay check on. The pass reproduces the
+  probabilities the players logged.

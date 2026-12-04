@@ -97,6 +97,7 @@ class TransformerPolicy:
         relevant_set_version: int = 1,
         unit_row_version: int = 1,
         weapon_target: int = 0,
+        attention_distance: bool = False,
     ):
         # Default device is CPU. DML runs work for rollout (single-sample
         # forwards are competitive with CPU once the MHA/TransformerEncoder
@@ -162,6 +163,9 @@ class TransformerPolicy:
         # The width of the pointer by which a weapon's score reads its
         # target (model.py), 0 for none: a parameter, like the row version.
         self._weapon_target = int(weapon_target)
+        # The attention's distance term (wesnoth_ai/attention_distance.py): a
+        # parameter of the network, like the pointer.
+        self._attention_distance = bool(attention_distance)
         self._encoder = GameStateEncoder(
             d_model=d_model,
             relevant_set_hexes=self._relevant_set_hexes,
@@ -181,6 +185,7 @@ class TransformerPolicy:
             observation_parity=self._observation_parity,
             memory_slots=self._memory_slots,
             weapon_target=self._weapon_target,
+            attention_distance=self._attention_distance,
         ).to(self._device)
         self._trainer = Trainer(
             self._model,
@@ -233,6 +238,7 @@ class TransformerPolicy:
             observation_parity=self._observation_parity,
             memory_slots=self._memory_slots,
             weapon_target=self._weapon_target,
+            attention_distance=self._attention_distance,
         ).to(self._device)
         self._inference_encoder.load_state_dict(self._encoder.state_dict())
         self._inference_model.load_state_dict(self._model.state_dict())

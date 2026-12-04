@@ -4061,3 +4061,31 @@ message sets the flag as it starts, in an unwatched game.
 its end leaves the user's own Wesnoth silent from then on.
 `WesnothGame` (`wesnoth_ai/wesnoth_interface.py`) keeps the preferences
 file's bytes at the launch and puts them back when the game has ended.
+
+## The distance between two hexes (added 2026-12-04)
+
+- `distance_between` (`src/map/location.cpp:546-564`), on the engine's
+  internal locations, which count from 0 (WML's and Lua's count from 1):
+  ```cpp
+  std::size_t distance_between(const map_location& a, const map_location& b)
+  {
+  	const std::size_t hdistance = std::abs(a.x - b.x);
+
+  	const std::size_t vpenalty = ( (((a.x & 1)==0) && ((b.x & 1)==1) && (a.y < b.y))
+  		|| (((b.x & 1)==0) && ((a.x & 1)==1) && (b.y < a.y)) ) ? 1 : 0;
+  	...
+  	return std::max<int>(hdistance, std::abs(a.y - b.y) + vpenalty + hdistance/2);
+  }
+  ```
+- It equals the cube distance `max(|dq|, |dr|, |dq + dr|)` of the axial
+  coordinates `q = x`, `r = y - floor(x / 2)` on those 0-indexed
+  locations. `tests/test_attention_distance.py` checks the two against
+  each other on every pair of a 13 by 11 board.
+
+**Why non-obvious**: the parity that decides the penalty is the internal
+column's. On the internal count an even column's hexes sit half a hex
+higher than an odd column's, so the six hexes around (4, 4) are (4, 3),
+(4, 5), (3, 3), (3, 4), (5, 3) and (5, 4). With WML's 1-indexed columns
+the parities swap, and the same formula applied to them gives wrong
+neighbours. `wesnoth_ai/attention_distance.py` (the attention's distance
+term) takes Python's 0-indexed positions, which are the engine's.

@@ -30,6 +30,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+from wesnoth_ai.attention_distance import state_places
 from wesnoth_ai.packed_trunk import EmbeddedStreams, FlatLayout
 
 from wesnoth_ai.classes import (
@@ -502,6 +503,12 @@ class EncodedState:
     # from an encoder without `observation_parity`. Never an actor or a
     # target: the model reads these tokens and points at nothing in them.
     sighting_tokens: Optional[torch.Tensor] = None
+
+    # Where each token stands on the board, for a network with the
+    # attention's distance term (wesnoth_ai/attention_distance.py): the
+    # codes of the hex, unit, recruit and sighting tokens in that order,
+    # int32 on the host. None on states built by hand.
+    places: Optional[np.ndarray] = None
 
 
 # ---------------------------------------------------------------------
@@ -1151,6 +1158,7 @@ class GameStateEncoder(nn.Module):
                                   device=global_token.device),
             observation=getattr(raw, "observation", None),
             sighting_tokens=sighting_tokens,
+            places=state_places(raw),
         )
 
     def _check_raw(self, raw: RawEncoded) -> None:
@@ -1370,7 +1378,7 @@ class GameStateEncoder(nn.Module):
         embeddings of a staged batch, in stream order."""
         parts = list(self.embed_streams(staged).values())
         return EmbeddedStreams(tokens=torch.cat(parts, dim=0), sizes=list(staged.sizes),
-                               sighting_counts=staged.sighting_counts)
+                               sighting_counts=staged.sighting_counts, positions=staged.views)
 
     def embed_streams(self, staged: "StagedBatch") -> Dict[str, torch.Tensor]:
         """The learned embeddings of a staged batch by stream, in stream
@@ -1586,6 +1594,7 @@ class GameStateEncoder(nn.Module):
                                       device=global_emb.device),
                 observation=getattr(raw, "observation", None),
                 sighting_tokens=sighting_per[b],
+                places=state_places(raw),
             ))
         return results
 

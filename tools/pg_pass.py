@@ -164,7 +164,8 @@ def load_network(path: Path, device: torch.device):
     structure = saved_structure(ck)
     encoder, model = build_modules(ck["unit_type_to_id"], ck["faction_to_id"], device, arch,
                                    unit_row_version=structure["unit_row_version"],
-                                   weapon_target=structure["weapon_target"])
+                                   weapon_target=structure["weapon_target"],
+                                   attention_distance=structure["attention_distance"])
     model.load_state_dict(ck["model_state"])
     encoder.load_state_dict(ck["encoder_state"])
     model.fold_biases = False
