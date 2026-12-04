@@ -1,0 +1,20 @@
+## the server's counters, every 30 s (.inference_server_0.timeline.jsonl)
+{"wall_s": 30.002, "requests": 1928, "batches": 157, "leaves": 1928, "gpu_ms": 27073.3, "idle_s": 2.237, "busy_wait_s": 0.063, "infer_s": 27.199}
+{"wall_s": 60.002, "requests": 3960, "batches": 284, "leaves": 3960, "gpu_ms": 56900.1, "idle_s": 2.237, "busy_wait_s": 0.134, "infer_s": 57.135}
+{"wall_s": 90.003, "requests": 5832, "batches": 401, "leaves": 5832, "gpu_ms": 86689.4, "idle_s": 2.237, "busy_wait_s": 0.197, "infer_s": 87.026}
+{"wall_s": 120.003, "requests": 7608, "batches": 512, "leaves": 7608, "gpu_ms": 116431.7, "idle_s": 2.237, "busy_wait_s": 0.258, "infer_s": 116.865}
+{"wall_s": 150.004, "requests": 9336, "batches": 620, "leaves": 9336, "gpu_ms": 146227.9, "idle_s": 2.237, "busy_wait_s": 0.316, "infer_s": 146.756}
+
+## the server's log
+12:34:41 INFO TransformerPolicy device: cuda
+12:34:43 INFO inference bf16 autocast ON
+12:34:43 WARNING Couldn't restore optimizer state: loaded state dict contains a parameter group that doesn't match the size of optimizer's group. Training will re-accumulate momentum from scratch.
+12:34:43 INFO Loaded checkpoint from C:\Users\momom2\wesnoth_runs\large_network_timing\random_d1024_l12.pt (decision_step=0)
+12:34:43 INFO [0] loaded random_d1024_l12.pt
+12:34:44 INFO hip kernels: built for gfx1032 on cuda:0
+12:34:44 INFO serving random_d1024_l12.pt on \\.\pipe\pyc-31692-0-b235501b105539a1 (device=cuda bf16=False fp16=True packed=True packed_embed=True compiled=False pipelined=True window=1.5ms max_batch=16)
+## the tool's log (head)
+12:34:36 INFO explicit --jobs 96 (auto would pick: cpu 12.0->15, ram 30475MB->14, pids unlimited (skipped) => jobs 14)
+12:34:38 INFO 0 results done, 0 no-result (replacements used 0/0), 102 pending, 96 concurrent, device=cuda
+12:34:38 INFO persistent workers: up to 12 elo_eval_game --worker processes of 8 game(s) each, policies cached across games
+12:34:44 INFO inference server 0/0 for C:\Users\momom2\wesnoth_runs\large_network_timing\random_d1024_l12.pt at \\.\pipe\pyc-31692-0-b235501b105539a1: {'spec': 'C:\\Users\\momom2\\wesnoth_runs\\large_network_timing\\random_d1024_l12.pt', 'checkpoint_sha256': '4025000575299956bd42179e22ddc1cbea03d94abd616ac2894f7a5441c764dd', 'device': 'cuda', 'infer_bf16': False, 'infer_fp16': True, 'packed_trunk': True, 'packed_embed': True, 'compile_packed': False, 'bf16_residual': False, 'fused_relu': False, 'fp8': False, 'graphed': False, 'rust_stage': True, 'server_memory': True, 'pipelined': True, 'priors_only': False, 'relevant_set': True, 'fog_hides_enemy_villages': True, 'terrain_multi_hot': True, 'observation_parity': True, 'relevant_set_version': 2, 'unit_row_version': 2, 'memory_slots': 64, 'window_ms': 1.5, 'max_batch': 16}

@@ -1,0 +1,37 @@
+## the server's counters, every 30 s (.inference_server_0.timeline.jsonl)
+{"wall_s": 30.002, "requests": 8687, "batches": 471, "leaves": 8687, "gpu_ms": 26356.9, "idle_s": 2.344, "busy_wait_s": 0.319, "infer_s": 26.848}
+{"wall_s": 60.003, "requests": 19921, "batches": 822, "leaves": 19921, "gpu_ms": 54928.1, "idle_s": 2.344, "busy_wait_s": 0.769, "infer_s": 55.901}
+{"wall_s": 90.003, "requests": 30543, "batches": 1154, "leaves": 30543, "gpu_ms": 83591.1, "idle_s": 2.344, "busy_wait_s": 1.194, "infer_s": 85.017}
+{"wall_s": 120.004, "requests": 40529, "batches": 1464, "leaves": 40529, "gpu_ms": 112248.5, "idle_s": 2.344, "busy_wait_s": 1.648, "infer_s": 114.137}
+{"wall_s": 150.005, "requests": 50386, "batches": 1772, "leaves": 50386, "gpu_ms": 140911.3, "idle_s": 2.344, "busy_wait_s": 2.037, "infer_s": 143.241}
+{"wall_s": 180.006, "requests": 60090, "batches": 2048, "leaves": 60090, "gpu_ms": 169310.1, "idle_s": 2.345, "busy_wait_s": 2.531, "infer_s": 172.073}
+{"wall_s": 210.006, "requests": 69500, "batches": 2330, "leaves": 69500, "gpu_ms": 197736.8, "idle_s": 2.345, "busy_wait_s": 3.002, "infer_s": 200.944}
+{"wall_s": 240.007, "requests": 79161, "batches": 2568, "leaves": 79161, "gpu_ms": 225651.0, "idle_s": 2.345, "busy_wait_s": 3.674, "infer_s": 229.209}
+{"wall_s": 270.008, "requests": 88602, "batches": 2823, "leaves": 88602, "gpu_ms": 253693.6, "idle_s": 2.345, "busy_wait_s": 4.316, "infer_s": 257.611}
+{"wall_s": 300.008, "requests": 97529, "batches": 3102, "leaves": 97529, "gpu_ms": 282058.6, "idle_s": 2.345, "busy_wait_s": 4.896, "infer_s": 286.367}
+{"wall_s": 330.009, "requests": 106291, "batches": 3420, "leaves": 106291, "gpu_ms": 310813.4, "idle_s": 2.345, "busy_wait_s": 5.332, "infer_s": 315.532}
+{"wall_s": 360.01, "requests": 114872, "batches": 3738, "leaves": 114872, "gpu_ms": 339534.0, "idle_s": 2.345, "busy_wait_s": 5.802, "infer_s": 344.649}
+{"wall_s": 390.01, "requests": 123152, "batches": 4060, "leaves": 123152, "gpu_ms": 368262.6, "idle_s": 2.345, "busy_wait_s": 6.234, "infer_s": 373.787}
+
+## the server's log
+12:27:11 INFO TransformerPolicy device: cuda
+12:27:12 INFO inference bf16 autocast ON
+12:27:13 WARNING Couldn't restore optimizer state: loaded state dict contains a parameter group that doesn't match the size of optimizer's group. Training will re-accumulate momentum from scratch.
+12:27:13 INFO Loaded checkpoint from C:\Users\momom2\wesnoth_runs\large_network_timing\random_d384_l8.pt (decision_step=0)
+12:27:13 INFO [0] loaded random_d384_l8.pt
+12:27:13 INFO hip kernels: built for gfx1032 on cuda:0
+12:27:13 INFO serving random_d384_l8.pt on \\.\pipe\pyc-14012-0-5eea7fb1eec0803f (device=cuda bf16=False fp16=True packed=True packed_embed=True compiled=False pipelined=True window=1.5ms max_batch=96)
+12:27:16 INFO hip elementwise kernels: built for gfx1032 on cuda:0
+## the tool's log (head)
+12:27:06 INFO explicit --jobs 96 (auto would pick: cpu 12.0->15, ram 30569MB->14, pids unlimited (skipped) => jobs 14)
+12:27:09 INFO 0 results done, 0 no-result (replacements used 0/0), 102 pending, 96 concurrent, device=cuda
+12:27:09 INFO persistent workers: up to 12 elo_eval_game --worker processes of 8 game(s) each, policies cached across games
+12:27:13 INFO inference server 0/0 for C:\Users\momom2\wesnoth_runs\large_network_timing\random_d384_l8.pt at \\.\pipe\pyc-14012-0-5eea7fb1eec0803f: {'spec': 'C:\\Users\\momom2\\wesnoth_runs\\large_network_timing\\random_d384_l8.pt', 'checkpoint_sha256': 'bc86f3a35ed94376b708036dca5e0c9c2bf0ea136a6346c68ddce218a8d18911', 'device': 'cuda', 'infer_bf16': False, 'infer_fp16': True, 'packed_trunk': True, 'packed_embed': True, 'compile_packed': False, 'bf16_residual': False, 'fused_relu': False, 'fp8': False, 'graphed': False, 'rust_stage': True, 'server_memory': True, 'pipelined': True, 'priors_only': False, 'relevant_set': True, 'fog_hides_enemy_villages': True, 'terrain_multi_hot': True, 'observation_parity': True, 'relevant_set_version': 2, 'unit_row_version': 2, 'memory_slots': 64, 'window_ms': 1.5, 'max_batch': 96}
+12:28:07 INFO game 18 done in 0.8 min, peak_rss 3MB (results=1/102 no_result=0 failed=0 timed_out=0, 6 pending, 95 in flight)
+12:28:49 INFO game 15 done in 1.5 min, peak_rss 3MB (results=2/102 no_result=0 failed=0 timed_out=0, 5 pending, 95 in flight)
+12:30:13 INFO game 22 done in 2.9 min, peak_rss 3MB (results=3/102 no_result=0 failed=0 timed_out=0, 4 pending, 95 in flight)
+12:30:13 INFO time budget reached — no new games; draining 95 in flight
+12:30:53 WARNING game 48 was no-result; guard exhausted (0/0) -- absence recorded, CI will widen
+12:30:53 INFO game 48 done in 3.5 min, peak_rss 3MB (results=3/102 no_result=1 failed=0 timed_out=0, 4 pending, 94 in flight)
+12:30:53 INFO game 84 done in 3.3 min, peak_rss 3MB (results=4/102 no_result=1 failed=0 timed_out=0, 4 pending, 93 in flight)
+12:30:55 INFO game 10 done in 3.7 min, peak_rss 3MB (results=5/102 no_result=1 failed=0 timed_out=0, 4 pending, 92 in flight)

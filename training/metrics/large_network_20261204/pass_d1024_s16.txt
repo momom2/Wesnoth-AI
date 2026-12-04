@@ -1,0 +1,6 @@
+## stdout
+card memory before: 8035 MB free of 8176 MB
+## stderr
+2026-12-04 12:08:06,659 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-04 12:08:15,829 wesnoth_ai.hip_kernels INFO hip kernels: built for gfx1032 on cuda:0
+2026-12-04 12:08:16,123 wesnoth_ai.hip_attention_grad INFO hip attention backward: built for gfx1032 on cuda:0

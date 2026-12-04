@@ -1,7 +1,8 @@
 # A network ten times larger: pre-registration (2026-12-04)
 
-**Status: step 1 is half read and paused (the card is in the user's use;
-departure 1). Nothing is built.** Each step's result lands here whatever
+**Status: step 1 is read (the shape fits the desktop: about 2.3 hours a
+round against 22 minutes) and step 2 is built on a branch, not merged.
+Step 3 is next.** Each step's result lands here whatever
 it says, and each later step's deciding number is written here before
 that step launches.
 
@@ -148,44 +149,160 @@ Written before each step launches. Registered now:
      the shape turns out to be. Its builds and tests run at Idle
      priority while the user plays.
    - Steps 4 and later still wait for step 1's reading of the 8 GB.
+   - **Ended at 11:55:** the game had left the card (1.6 GB held on it,
+     by other programs), and step 1's remaining readings were taken
+     under a guard (Results, step 1). Step 2 was built by then.
 
 ## Results
 
-### Step 1: what the desktop can do (2026-12-04, half read)
+### Step 1: what the desktop can do (2026-12-04)
+
+**The shape fits the desktop, and a round would take about 2.3 hours**
+(today 22 minutes; the estimate given to the user was 3.5 hours). No
+GPU call came near 1.0 s, the pass of one game-side holds 3.1 GB, and
+nothing reset the display. Two settings change for the shape: the pass
+groups 8 game-sides (today up to 32), and the play caps a forward at 32
+positions (today the games in flight, 96).
 
 **The gradient pass** (`tools/pg_game_pass.py`, the loop's arguments but
-4 game-sides in a group): 2 games of round 1027, which are 4 game-sides,
-1,352 decisions and 415 steps; fp16, serialized kernels, random weights.
-The card was free at each start (8,035 MB of 8,176 MB).
+for the group's size) on games of round 1027, fp16, serialized kernels,
+random weights. Other programs held 1.62 to 1.67 GB of the card
+throughout (Windows' count).
 
-| Shape (width, layers, heads, feed-forward) | Parameters | Whole pass | A step | Decisions a second | Peak memory (torch's count) | Display resets |
-|---|---|---|---|---|---|---|
-| 384, 8, 12, 1536 (today's) | 15.8M | 123 s | 0.296 s | 11.0 | 668 MB | 0 |
-| 768, 12, 12, 3072 | 90.3M | 304 s | 0.733 s | 4.4 | 2,125 MB | 0 |
-| 1024, 12, 16, 4096 (registered) | 160.0M | void | | | | 0 |
+| Shape (width, layers, heads, feed-forward) | Parameters | Game-sides in a group | Decisions | Steps | Whole pass | A step | Decisions a second | Peak memory: torch's count, Windows' count |
+|---|---|---|---|---|---|---|---|---|
+| 384, 8, 12, 1536 (today's) | 15.8M | 4 | 1,352 | 415 | 71 s | 0.171 s | 18.9 | 668 MB, 1,186 MB |
+| the same | | 16 | 5,340 | 559 | 127 s | 0.227 s | 42.2 | 1,437 MB, 2,301 MB |
+| 768, 12, 12, 3072 | 90.3M | 4 | 1,352 | 415 | 137 s | 0.330 s | 9.9 | 2,125 MB, 2,989 MB |
+| 1024, 12, 16, 4096 (registered) | 160.0M | 1 (two, one after the other) | 662 | 331 each | 183 s | 0.276 s | 3.6 | 3,119 MB, 3,644 MB |
+| the same | | 4 | 1,352 | 415 | 186 s | 0.448 s | 7.3 | 3,304 MB, 4,126 MB |
+| the same | | 8 | 2,725 | 559 | 322 s | 0.576 s | 8.5 | 4,238 MB, 5,204 MB |
+| the same | | 16 | 5,340 | | stopped | | | 5,663 MB on the card and 1,441 MB off it |
 
-- **The longest forward step** after the warm-up was 0.59 s at 768 wide
-  (mean 0.162 s; at today's shape the mean is 0.077 s). A step is many
-  GPU calls, so no single call came near the 1.0 s that decides. The
-  first step of a run takes 2.3 to 2.9 s, a warm-up (every later step
-  is several times shorter), and it reset nothing.
-- **5.7 times the parameters cost 2.5 times the time** at this group
-  size, and 3.2 times the memory.
-- **Today's pass is bound by its steps, not by its group's size.** At 4
-  game-sides a step takes 0.296 s; in the loop, with 12 to 32 game-sides
-  in a group, it takes 0.28 to 0.41 s (round 1027's log). So these
-  readings do not scale to a round's time: that needs the step's time at
-  the loop's group sizes, which is the reading still to take.
-- **The run at the registered shape is void.** It started at 11:18:39 on
-  a free card. A game of the user's then started on the same card; read
-  at 11:30, the game held 5.6 GB of the card's own memory and the run
-  had been pushed into shared memory (0.9 GB on the card, 3.3 GB off
-  it), with no result after 12 minutes. It was stopped at 11:30:40. No
-  display reset. Its 4.2 GB is the process's whole holding at that
-  moment by Windows' count, not a peak, and it is no reading of the fit.
+- **One game-side fits** (3.1 GB), so the whole-game gradient runs on
+  the desktop at this shape. **8 game-sides in a group fit on these
+  games; 16 do not:**
+  that run filled what the other programs left of the card and spilled
+  1.4 GB into the machine's memory, which is slow and a stall risk. I
+  stopped it after 10 minutes with no result. No display reset.
+- **At this shape the pass is bound by the card, not by its steps:**
+  doubling the group from 4 to 8 raised the rate from 7.3 to 8.5
+  decisions a second. Today's shape still gains from larger groups
+  (18.9 at 4, 42.2 at 16, about 56 in the loop).
+- **The longest forward step** after the warm-up was 0.49 s (the full
+  shape, 8 game-sides). A step is many GPU calls. The first step of each
+  run took 1.8 to 2.4 s, a warm-up, and reset nothing.
 
-**Not read yet:** the pass at the registered shape (one game-side, then
-4, then more), the play at that shape, and so the round's time and the
-fit in 8 GB.
+**The play** (`tools/run_elo_batch.py`, the loop's flags), with random
+weights. Random play does not end its games, so each run was cut after a
+few minutes and read from the server's own counters.
+
+| Shape | Games in flight, positions a forward at most | Positions served | Forwards (mean size) | GPU time a position | GPU time a forward |
+|---|---|---|---|---|---|
+| today's | 96, 96 | 123,152 in 390 s | 4,060 (30.3) | 3.0 ms | 92 ms |
+| registered | 96, 16 | 9,336 in 150 s | 620 (15.1) | 15.7 ms | 237 ms |
+| registered | 64, 32 | 9,588 in 150 s | 497 (19.3) | 15.3 ms | 295 ms |
+
+- **A position costs about 5 times today's** in play (5.0 to 5.5 by
+  the stretch compared), the same at both caps: the card is busy the
+  whole time, so capping the forward loses nothing.
+- **The forward must be capped.** By proportion, 32 positions take about
+  0.5 s (the last half minute of the third run: 0.36 s for 21) and 96
+  would take about 1.5 s, past the 1.0 s that decides. So the play runs
+  with `--inference-max-batch 32`. No display reset in any run.
+- The loop's own play today, with its trained network, costs 2.15 ms a
+  position (round 1027: 54,168 positions, 116 s of GPU time); the random
+  network's games cost more a position at either shape.
+
+**What a round would take at the registered shape:**
+
+| Part | Today (round 1027) | At the registered shape |
+|---|---|---|
+| The play: about 69,000 positions | 3.4 minutes | about 17 minutes (5 times today's) |
+| The pass: about 61,500 decisions | 18 minutes, at about 56 a second | about 2.0 hours, at 8.5 a second |
+| A round | 22 minutes, 65 a day | about 2.3 hours, 10 a day |
+
+**What it means for the teaching** (step 5), which also needs the pass
+through whole games, since the memory is taught through the game: at
+8.5 decisions a second, one day teaches about 730,000 decisions. The
+stored games of rounds 609 to 1027 hold about 26 million, so one pass
+over all of them would take about 35 days. The teaching therefore takes
+a sample of those games. Its size, in days of the desktop, is proposed
+with step 4's small run, which shows how fast the loss falls, and is
+written here for the user before the teaching launches.
+
+**The first readings of this step are replaced.** Recorded at 0.38.30:
+123 s at today's shape and 304 s at 768 wide, for the pass on 4
+game-sides. Taken again on the same games, the two runs took 71 s and
+137 s. The first were taken between 11:10 and 11:18, shortly before a
+game of the user's was found holding the card; my check of the card
+then was torch's own count of free memory, which does not see what
+other programs hold, so it proved nothing. Since then each run reads
+Windows' counters first and is stopped if another program takes the
+card or if the run itself spills out of it
+(`training/metrics/large_network_20261204/pass_guarded.ps1`).
 
 Scripts and logs: `training/metrics/large_network_20261204/`.
+
+### Step 2: the advancement rows (2026-12-04, built, not merged)
+
+**Built on `feature/advance-rows`** (17e225e0 and c31d1b80, pushed).
+CI is green on it (run 47320364960). It merges into `main` on the user's word.
+
+- **What the network is shown.** Under the unit row of version 3, while
+  a unit waits for its side's choice, each option is the whole row of
+  that unit after the core's own advancement to the option: its traits
+  and those the new type adds, its new weapons, full health, the
+  experience past the cap, the moves it has left, and its fights' lines
+  against the enemies beside it. One new column (the row is 342 wide)
+  marks it as an option and not a unit on the board. Under version 2
+  the same rows were fresh units of the option's type, with no trait.
+- **Checked against the game itself.** For a Skeleton (Revenant,
+  Deathblade) and a Dark Sorcerer (Lich, Necromancer), each option's row
+  equals, column for column, the unit's own row once that option is
+  really chosen. The Lich option shows "undead" and the Necromancer
+  option does not. A tiny network of version 3 plays games with
+  advancement choices through the inference server, and the gradient
+  pass reproduces every probability the players logged
+  (`tests/test_unit_rows3.py`).
+- **A network of version 1 or 2 reads its rows unchanged:** the version
+  rides the checkpoint, as version 2 does.
+
+**A rule the simulator had wrong, found on the way and fixed on the same
+branch** (Principle 4). The user's own example was the case.
+
+- Wesnoth gives an advancing unit the must-have traits of its new type:
+  `unit::advance_to` ends its trait step with `generate_traits(true)`
+  (`src/units/unit.cpp:1008-1016` at 1.18.4), whose first loop
+  (`:773-794`) appends each must-have trait the unit lacks. The
+  simulator kept the unit's traits and added none.
+- In the pinned unit data one advancement adds such a trait: a Dark
+  Sorcerer that becomes a Lich gains "undead". So in every game the
+  simulator has played, a Lich made by advancement could be poisoned,
+  drained and raised by plague, and was not in Wesnoth. How many stored
+  games hold such a Lich is not counted.
+- Fixed in the core (phase 43), with the rule and its quotes in
+  `docs/wesnoth_rules.md` ("Advancement adds the new type's must-have
+  traits"). Game records of format 8 and earlier are rebuilt under the
+  earlier rule (`advance_without_musthave`), so the games of rounds 609
+  to 1027 are read as they were played. New records are format 9.
+
+**Two existing tests were edited, for the user's confirmation.** Both
+followed a number that this work moves; neither check is loosened in
+what it tests.
+
+- `tests/test_advancement_choice.py`: `rec["format"] ==
+  game_record.FORMAT == 8` became `rec["format"] == game_record.FORMAT
+  >= 8` (the record format is 9 now; `tests/test_sighting_stop.py` has
+  the same form).
+- `tests/test_unit_rows2.py`: the version it expects to be refused as
+  unknown was 3 and is 4.
+
+**The observation epoch becomes 15 when the branch merges** (for the
+rule and the new row together). By the standing rule, a match played
+after the merge does not chain with the +195.6 series, which is epoch
+14's. What changed for a network of version 2 is small (only games in
+which a Dark Sorcerer becomes a Lich), but it is a change to the games
+both sides play. To compare the taught network with today's, either
+today's network gets one match at the new epoch, or the user rules that
+the series carries over. That is theirs to say before step 6.
