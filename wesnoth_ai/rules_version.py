@@ -84,6 +84,18 @@ RULES_VERSION_OF_PHASE: Dict[int, int] = {
     # rows and the masks of a position hold its options, so the positions of
     # a game the simulator plays change; no corpus position does.
     42: 42,
+    # A unit that advances gains the must-have traits of its new type, as in
+    # the engine: a Dark Sorcerer that becomes a Lich is undead
+    # (feature/advance-rows; docs/wesnoth_rules.md, "Advancement adds the new
+    # type's must-have traits"). A rule the core applies changed: the
+    # positions after such an advancement change, in a corpus game as in a
+    # game the simulator plays. Game records of format 8 and earlier rebuild
+    # under the earlier rule (`advance_without_musthave`).
+    43: 43,
+    # The unit row of version 3 (feature/advance-rows; the user's ruling of
+    # 2026-12-04): asked for by the encoding's own switch, it changes no
+    # position of version 1 or 2.
+    44: 43,
 }
 
 

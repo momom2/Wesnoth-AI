@@ -98,8 +98,9 @@ _RECORD_SIDES = (1, 2)
 # types to become wait for the side's choice, under `ask_advance`
 # (`advance_options`, `apply_advance`), 43 gives a unit that advances the
 # must-have traits of its new type (`advance_without_musthave` keeps the
-# earlier rule for records of format 8 and earlier).
-_CORE_PHASE = 43
+# earlier rule for records of format 8 and earlier), 44 builds the unit row
+# of version 3, where an advancement option is the unit as it would become.
+_CORE_PHASE = 44
 # The arrays `encode_raw(masks=True)` takes from the core into
 # `RawEncoded.core_masks`.
 CORE_MASK_KEYS = ("mask_actor", "mask_type_valid", "mask_attack_bits", "mask_move_bits",
@@ -1212,6 +1213,7 @@ def _check_parity_layout() -> None:
         # The unit row of version 2: its widths, the level's divisor, and its
         # per-class columns in the hex tokens' class order.
         "unit_extra_v2": enc.UNIT_EXTRA_ROWS2, "facts_cols": enc.UNIT_FACTS_COLS,
+        "unit_extra_v3": enc.UNIT_FEAT_DIM_ROWS3 - enc.UNIT_FEAT_DIM,
         "fight_directions": enc.FIGHT_DIRECTIONS, "fight_cols": enc.FIGHT_COLS,
         "level_norm": enc.LEVEL_NORM, "archetype_classes": list(range(enc.NUM_TERRAINS_PARITY)),
     }

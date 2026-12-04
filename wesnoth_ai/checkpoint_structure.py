@@ -10,8 +10,10 @@ Four top-level keys, beside `relevant_set_hexes` and the other flags:
 - `relevant_set_version` (int): which relevant set the hex stream holds.
   Data flow, like the fog gate.
 - `unit_row_version` (int): which unit and recruit rows the encoder reads
-  (encoder.py, "The unit row, version 2"; docs/input_facts_design_20261124.md).
-  Version 2 adds a parameter (`unit_feat_proj2`).
+  (encoder.py, "The unit row, version 2"; docs/input_facts_design_20261124.md;
+  "The unit row, version 3", docs/large_network_prereg_20261204.md). A
+  version past 1 adds a parameter (`unit_feat_proj2`), as wide as the
+  version's added columns.
 - `weapon_target` (int): the width of the pointer by which a weapon's score
   reads its target (model.py `weapon_q_proj`, `weapon_k_proj`), 0 for a
   network that scores a weapon from the attacker's token alone. Sizes
