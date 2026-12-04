@@ -1,0 +1,18 @@
+files that are not a game summary: 8799 ['.inference_server_0.json', '.inference_server_1.json', '.worker_stages.json', '.worker_stages_10008.json', '.worker_stages_10016.json']
+53632 games, 96370 taught game-sides, 25503807 forwards
+a game-side's decisions: median 239, 90% 429, 99% 706, 99.9% 998, longest 1549
+game-sides over 1500: 1, over 2000: 0, over 2600: 0
+cap 8192: 24406 groups, 1045 decisions a group; largest 4662
+  groups over 2600 decisions: 408 (1.67%), holding 4.7% of the decisions
+  groups over 3000 decisions: 148 (0.61%), holding 1.9% of the decisions
+  groups over 3500 decisions: 26 (0.11%), holding 0.4% of the decisions
+  groups over 4000 decisions: 4 (0.02%), holding 0.1% of the decisions
+  groups over 5000 decisions: 0 (0.00%), holding 0.0% of the decisions
+  groups by game-sides held: {1: 214, 2: 195, 3: 222, 4: 23775}
+cap 2600: 24535 groups, 1039 decisions a group; largest 2600
+  groups over 2600 decisions: 0 (0.00%), holding 0.0% of the decisions
+  groups over 3000 decisions: 0 (0.00%), holding 0.0% of the decisions
+  groups over 3500 decisions: 0 (0.00%), holding 0.0% of the decisions
+  groups over 4000 decisions: 0 (0.00%), holding 0.0% of the decisions
+  groups over 5000 decisions: 0 (0.00%), holding 0.0% of the decisions
+  groups by game-sides held: {1: 220, 2: 257, 3: 596, 4: 23462}

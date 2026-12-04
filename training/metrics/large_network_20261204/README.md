@@ -87,3 +87,19 @@ what its small run decides.
 - The fresh network of the registered shape:
 
       python tools/fresh_network.py --vocabulary <run>/round_1027/pi.pt --out fresh_d1024_l12_seed20261204.pt --seed 20261204 --d-model 1024 --layers 12 --heads 16 --d-ff 4096 --unit-row-version 3 --attention-distance
+
+**The small run** (2026-12-04, 14:47 to 16:55; the registration's step 4):
+`teach_small/` holds its `config.json`, `log.jsonl` (a line a step),
+`probe.jsonl` (the held-out readings), `console_err.txt` (the tool's own
+lines), `guard.txt` (the guard's verdict and the card's memory) and
+`summary.txt`.
+
+- `teach_summary.py <teaching dir>` prints `summary.txt`: the held-out
+  readings, what the steps cost, and every step's line.
+- `group_sizes.py <run dir> <checkout>` (`teach_small/group_sizes.txt`)
+  reads how long the stored game-sides are from the games' summaries
+  and deals them as the pass does, in a shuffled order of its own: how
+  many decisions a group holds, with and without a cap. A group's
+  decisions are what the card's memory follows, so the guard takes
+  `-GroupDecisions` (the tool's `--group-decisions`; the small run ran
+  with the tool's default, 8192).

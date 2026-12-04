@@ -1,0 +1,16 @@
+{
+ "start_sha256": "a97b4e6484ece9c6a04964f6a596976286e57f91358a5891b0de9aa79db47010",
+ "games": 53632,
+ "games_digest": "a4a0c10876267f74c4baf73655b999e037d115e069ec0b99d93d8095f7397fe6",
+ "seed": 20261204,
+ "lr": 0.0001,
+ "warmup": 100,
+ "chunk_games": 64,
+ "streams": 4,
+ "group_decisions": 8192,
+ "slots": 64,
+ "fp16": true,
+ "packed": true,
+ "probe_games": 8,
+ "probe_every": 25
+}

@@ -1,0 +1,18 @@
+card in use before the run: 1,729 MB
+command: C:\Users\momom2\venvs\wesnoth_rocm\Scripts\python.exe -u C:\Users\momom2\wesnoth_runs\worktrees\feature-teaching\scripts\teach_local.py --keep-awake -- --start C:\Users\momom2\wesnoth_runs\large_network\fresh_d1024_l12_seed20261204.pt --run C:\Users\momom2\wesnoth_runs\simple_loop --rounds 609 1027 --out C:\Users\momom2\wesnoth_runs\large_network\teach --lr 1e-4 --warmup 100 --seed 20261204 --streams 4 --chunk-games 64 --device cuda --fp16 --packed-trunk --workers 3 --minutes 120 --steps 0 --save-minutes 30
+verdict: finished after 7,681 s, exit 0; my process's dedicated memory peaked at 4,845 MB (the counter's reading)
+card in use after the run: 2,111 MB
+--- stdout (tail)
+--- stderr (tail)
+2026-12-04 16:26:14,408 pg_teach INFO step 40: 4 game-sides, 1441 decisions in 172 s; policy CE 4.2900, KL from the players 3.5401, value CE 1.9619 (squared error 1.061, the players' 0.762); lr 4e-05, update 0.106
+2026-12-04 16:28:18,620 pg_teach INFO step 41: 4 game-sides, 1059 decisions in 123 s; policy CE 4.3065, KL from the players 3.5662, value CE 1.7109 (squared error 0.979, the players' 0.573); lr 4.1e-05, update 0.108
+2026-12-04 16:31:08,069 pg_teach INFO step 42: 4 game-sides, 1404 decisions in 168 s; policy CE 4.3115, KL from the players 3.6082, value CE 1.6190 (squared error 0.991, the players' 0.641); lr 4.2e-05, update 0.11
+2026-12-04 16:32:47,254 pg_teach INFO step 43: 4 game-sides, 859 decisions in 98 s; policy CE 4.1058, KL from the players 3.3789, value CE 1.5343 (squared error 0.973, the players' 0.676); lr 4.3e-05, update 0.111
+2026-12-04 16:35:31,166 pg_teach INFO step 44: 4 game-sides, 1218 decisions in 163 s; policy CE 4.5019, KL from the players 3.8297, value CE 1.4978 (squared error 1.004, the players' 0.262); lr 4.4e-05, update 0.115
+2026-12-04 16:37:57,635 pg_teach INFO step 45: 4 game-sides, 1174 decisions in 145 s; policy CE 4.3858, KL from the players 3.6890, value CE 1.4513 (squared error 1.004, the players' 0.560); lr 4.5e-05, update 0.123
+2026-12-04 16:41:17,374 pg_teach INFO step 46: 4 game-sides, 1561 decisions in 198 s; policy CE 4.5362, KL from the players 3.7419, value CE 1.3669 (squared error 0.980, the players' 0.336); lr 4.6e-05, update 0.125
+2026-12-04 16:42:50,998 pg_teach INFO step 47: 4 game-sides, 687 decisions in 92 s; policy CE 4.1521, KL from the players 3.4465, value CE 1.3091 (squared error 0.998, the players' 0.456); lr 4.7e-05, update 0.126
+2026-12-04 16:52:24,505 pg_teach INFO step 48: 4 game-sides, 2504 decisions in 572 s; policy CE 5.3587, KL from the players 4.3815, value CE 1.1897 (squared error 0.909, the players' 0.299); lr 4.8e-05, update 0.142
+2026-12-04 16:55:31,202 pg_teach INFO probe at step 48: 15 game-sides, 4956 decisions in 187 s; policy CE 4.4428, KL from the players 3.7008, value CE 1.1599 (squared error 0.957, the players' 0.432)
+2026-12-04 16:55:32,227 pg_teach INFO saved at step 48 (chunk 1, group 20)
+2026-12-04 16:55:32,525 pg_teach INFO PG_TEACH_LIMIT at step 48, 53500 decisions taught

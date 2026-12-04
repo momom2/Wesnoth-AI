@@ -16,6 +16,7 @@ param(
     [int]$Seed = 20261204,
     [int]$Streams = 4,
     [int]$ChunkGames = 64,
+    [int]$GroupDecisions = 8192,  # decisions a group holds at most: what bounds the card's memory
     [int]$FirstRound = 609,
     [int]$LastRound = 1027,
     [string]$Run = 'C:\Users\momom2\wesnoth_runs\simple_loop',
@@ -65,7 +66,7 @@ $env:HIP_VISIBLE_DEVICES = '1'
 if ($Overlay) { $env:PYTHONPATH = $Overlay }
 $pyArgs = @('-u', (Join-Path $Repo 'scripts\teach_local.py'), '--keep-awake', '--',
     '--start', $Start, '--run', $Run, '--rounds', "$FirstRound", "$LastRound", '--out', $Out,
-    '--lr', $Lr, '--warmup', "$Warmup", '--seed', "$Seed", '--streams', "$Streams", '--chunk-games', "$ChunkGames",
+    '--lr', $Lr, '--warmup', "$Warmup", '--seed', "$Seed", '--streams', "$Streams", '--chunk-games', "$ChunkGames", '--group-decisions', "$GroupDecisions",
     '--device', 'cuda', '--fp16', '--packed-trunk', '--workers', '3', '--minutes', "$Minutes", '--steps', "$Steps",
     '--save-minutes', "$SaveMinutes")
 "command: $python $($pyArgs -join ' ')"
