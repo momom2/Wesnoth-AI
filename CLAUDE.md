@@ -372,8 +372,9 @@ The user's, with dates. Ask before acting against one.
 - **Merges into `main`:**
   - Always `git merge --no-ff`, never squash: the commit messages are the
     lab notebook.
-  - **Ask the user before merging into `main`,** and before pushing `main`
-    for anything beyond a trivial fix.
+  - **A branch that is ready is merged, and `main` pushed, without
+    asking** (user ruling 2026-12-07: "Always merge. Stop waiting for
+    me."). The merge commit names the branch's green CI run.
   - Trivial fixes (records, docs, typos, small mechanical fixes that change
     no behaviour) go straight to `main`, with their version bump.
 - **`exp/` branches:** the code merges only if it wins. Its
@@ -446,9 +447,12 @@ The user's, with dates. Ask before acting against one.
 ## Working style
 
 - **High autonomy on reversible local work:** edits, tests, reads, and
-  topic branches (create, commit, push).
+  topic branches (create, commit, push). Merging a ready branch into
+  `main` needs no question either (2026-12-07).
+- **Do not park work behind the user's answer** (2026-12-07). When
+  something is theirs to decide, say it in plain terms with the default
+  taken, and go on.
 - **Ask first before:**
-  - merging into `main`, or pushing `main` beyond a trivial fix;
   - force-pushing;
   - deleting a branch whose work is unmerged, or deleting tracked files;
   - architectural changes (new IPC, replacing the model);
