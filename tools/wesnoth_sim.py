@@ -817,14 +817,31 @@ class WesnothSim:
                           extras: Optional[dict] = None) -> None:
         """Apply one command and append it to `command_history`. Every
         command the simulator plays goes through here, so the stream a
-        replay export or a rebuild walks is the stream that was played.
+        replay export or a rebuild walks is the stream that was played
+        (an engine's attack or recruit is applied with its draws, and
+        recorded the same way, in `apply_engine_command`).
         `extras` carries what the caller knew before applying; the
-        core's side channels add the rest."""
+        recruiting leader's hex is read before, and the core's side
+        channels add the rest."""
+        recorded = self._recruiter_extras(cmd, side)
         self._apply_with_stats(cmd)
-        recorded = dict(extras or {})
+        recorded.update(extras or {})
         recorded.update(self._side_channel_extras(cmd))
         self.command_history.append(RecordedCommand(
             kind=cmd[0], side=side, cmd=list(cmd), extras=recorded))
+
+    def _recruiter_extras(self, cmd: list, side: int) -> dict:
+        """A recruit's or a recall's `leader_pos`: the hex of the side's
+        leader, read before the command is applied. A replay names it in
+        the command's `[from]`, and Wesnoth reports "Recruiting leader
+        not found" for a `[from]` no unit stands on
+        (src/synced_commands.cpp:84-88 at 1.18.4)."""
+        if cmd[0] not in ("recruit", "recall"):
+            return {}
+        for u in self.gs.map.units:
+            if u.side == side and u.is_leader:
+                return {"leader_pos": (u.position.x, u.position.y)}
+        return {}
 
     def _side_channel_extras(self, cmd: list) -> dict:
         """What a replay export needs from the command just applied,
@@ -881,6 +898,7 @@ class WesnothSim:
         if cmd[0] in ("attack", "recruit"):
             from tools.engagement_stats import clear_event_sink, set_event_sink
             es = getattr(self, "_engagement", None)
+            recorded = self._recruiter_extras(cmd, side)
             if es is not None:
                 set_event_sink(es.on_event)
             try:
@@ -889,7 +907,7 @@ class WesnothSim:
                 if es is not None:
                     clear_event_sink()
             self._refresh_view()
-            recorded = self._side_channel_extras(cmd)
+            recorded.update(self._side_channel_extras(cmd))
             recorded["engine_draws"] = len(draws)
             self.command_history.append(RecordedCommand(kind=cmd[0], side=side, cmd=list(cmd),
                                                         extras=recorded))
@@ -1073,17 +1091,6 @@ class WesnothSim:
 
         side_now = self.gs.global_info.current_side
 
-        # Capture leader position BEFORE applying the action -- recruit
-        # exports need it for the WML [from] block, and even though
-        # the recruit command doesn't move the leader, taking the
-        # snapshot here keeps `_action_to_command` pure.
-        leader_pos: Optional[Tuple[int, int]] = None
-        if action.get("type") == "recruit":
-            for u in self.gs.map.units:
-                if u.side == side_now and u.is_leader:
-                    leader_pos = (u.position.x, u.position.y)
-                    break
-
         # Reset the per-step rejection signal. The harness consults
         # this AFTER step() to decide whether to re-decide rather than
         # advance.
@@ -1144,10 +1151,7 @@ class WesnothSim:
             # ZoC / village-capture MP zeroing are all resolved
             # inside the core's move command -- one truncation
             # semantics shared with replay reconstruction.
-            extras: dict = {}
-            if cmd[0] == "recruit" and leader_pos is not None:
-                extras["leader_pos"] = leader_pos
-            self._apply_and_record(cmd, side_now, extras)
+            self._apply_and_record(cmd, side_now)
 
         self._actions_by_side[side_now] = self._actions_by_side.get(side_now, 0) + 1
         # Post-step invariants. Run only under __debug__ so production

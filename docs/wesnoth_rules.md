@@ -4061,3 +4061,51 @@ message sets the flag as it starts, in an unwatched game.
 its end leaves the user's own Wesnoth silent from then on.
 `WesnothGame` (`wesnoth_ai/wesnoth_interface.py`) keeps the preferences
 file's bytes at the launch and puts them back when the game has ended.
+
+## A recruit's `[from]` names the leader's hex (added 2026-12-04)
+
+**Rule.** A replay's `[recruit]` carries a `[from]` child: the hex of the
+leader that recruits. When no unit stands on that hex, the playback
+reports an error and then recruits anyway, from whichever unit of the
+side can.
+
+**Source (1.18.4).**
+- `src/synced_commands.cpp:84-89`, the replay's handler:
+  ```cpp
+  else if ( resources::gameboard->units().find(from) == resources::gameboard->units().end() ) {
+      // Sync problem?
+      std::stringstream errbuf;
+      errbuf << "Recruiting leader not found at " << from << ".\n";
+      error_handler(errbuf.str());
+  }
+  ```
+  The handler does not return there. It goes on to
+  `actions::find_recruit_location(current_team_num, loc, from, type_id)`
+  (line 106).
+- `src/actions/create.cpp:433-456`, `check_recruit_location`: the named
+  recruiter is tried first, then every unit of the side, and the one
+  found replaces `recruited_from`:
+  ```cpp
+  // Test the specified recruiter (if there is one).
+  unit_map::const_iterator u = units.find(recruited_from);
+  if ( u != u_end  &&  u->side() == side ) {
+      best_result =
+          check_unit_recruit_location(*u, check_type, check_location, alternative);
+  }
+
+  // Loop through all units on the specified side.
+  for ( u = units.begin(); best_result < goal_result  &&  u != u_end; ++u ) {
+  ```
+
+**Why non-obvious**: the recruit still happens, so the game plays on in
+step with the simulator while the viewer shows one error per recruit,
+from the first turn. It reads as a game out of sync, and it is a wrong
+`[from]` alone.
+
+**Consequence.** The simulator records the leader's hex before every
+recruit it applies, whatever applies it (`WesnothSim._recruiter_extras`),
+and the export refuses a recruit recorded without it
+(`sim_to_replay._leader_hex`). Seen on 2026-12-04: a game mirrored from a
+live engine (`WesnothSim.apply_engine_command`) recorded no leader's hex,
+the export wrote the recruit's own hex in its place, and all 37 recruits
+of the replay raised the error.
