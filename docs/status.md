@@ -1144,7 +1144,10 @@ both sides, 3,200 decisive games on the same seeds:
     Its log is `wesnoth_runs\chain_20261207\runner.log`, and a STOP
     file in that folder ends it before the next part. A restart of the
     machine ends it; the same command starts it again where it stopped
-    (`wesnoth_runs\tools\launch_chain_20261207.ps1`).
+    (`wesnoth_runs\tools\launch_chain_20261207.ps1`). It was started on
+    2026-12-07 at 12:37 and waits before its first part: the user's
+    programs hold 4.9 GB of the card. Nothing records its results
+    unattended: each is written here when a session next reads its log.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word, and so does the loop with the larger network (step 7).

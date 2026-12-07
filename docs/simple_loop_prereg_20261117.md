@@ -436,6 +436,11 @@ These were settled while building, before the launch.
       writes a STOP file again when round 1040's match is done. The
       teaching of the larger network follows in the same chain
       (`docs/large_network_prereg_20261204.md`, step 5).
+    - **Launched on 2026-12-07 at 12:37:02** from the worktree at
+      45107f58 (`main` at 0.44.1, CI run 47809128673 green). The chain's
+      first line: "1_kernel_tests: not started, the GPU is the user's
+      (other programs hold 4,859 MB of the card's memory): waiting". No
+      file of the run is changed until the card is free.
 
 ## The launch
 

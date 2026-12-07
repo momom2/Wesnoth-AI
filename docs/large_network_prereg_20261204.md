@@ -8,7 +8,9 @@ teaching, recruit and advancement options placed in the distance term
 first (the simple loop's departure 13). One chain runs both when the
 card is free of the user's own programs: 13 rounds of the loop, then
 the teaching in legs of 1,000 steps with a match after each, until a
-match reads +167 or the stored games are used up (about 42 days).**
+match reads +167 or the stored games are used up (about 42 days). The
+chain was started on 2026-12-07 at 12:37 and waits: the user's programs
+hold 4.9 GB of the card.**
 Each step's result lands here whatever it says, and each later step's
 deciding number is written here before that step launches.
 
