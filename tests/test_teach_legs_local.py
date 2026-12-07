@@ -1,0 +1,240 @@
+"""scripts/teach_legs_local.py: the teaching in legs with a match after
+each, on stand-ins for the tool and the match (no GPU, no network)."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from scripts import teach_legs_local as tl  # noqa: E402
+from scripts.gpu_yield import GpuYield  # noqa: E402
+
+TOOL_ARGS = ["--start", "fresh.pt", "--run", "loop", "--rounds", "609", "1027", "--lr", "1e-4", "--warmup", "100",
+             "--seed", "20261204", "--group-decisions", "2600", "--probe-every", "100", "--device", "cuda",
+             "--fp16", "--packed-trunk"]
+STEP_DECISIONS = 100
+
+
+class FakeTools:
+    """run_tool's stand-in. The teaching tool takes steps until
+    --until-step or until its games end (`games_end` steps), writing its
+    log and its network; a match reads `elo(step)`, with all its games
+    unless `short` names its step; `fail` maps a part's name to the exit
+    status it ends with instead."""
+
+    def __init__(self, elo, games_end=10 ** 9, short=(), fail=None):
+        self.calls = []
+        self.elo, self.games_end, self.short, self.fail = elo, games_end, set(short), dict(fail or {})
+
+    def names(self):
+        return [name for name, _, _ in self.calls]
+
+    def __call__(self, out, name, cmd, log_name, timeout_min, python, **kw):
+        self.calls.append((name, list(cmd), timeout_min))
+        if name in self.fail:
+            return self.fail.pop(name)
+
+        def arg(flag):
+            return cmd[cmd.index(flag) + 1]
+        if cmd[0] == "scripts/teach_local.py":
+            assert cmd[1] == "--" and python == "gpu-python"
+            d, target = Path(arg("--out")), int(arg("--until-step"))
+            step, _ = tl.taught(d)
+            with open(d / "log.jsonl", "a", encoding="utf-8") as f:
+                while step < min(target, self.games_end):
+                    step += 1
+                    f.write(json.dumps({"step": step, "decisions": STEP_DECISIONS}) + "\n")
+            (d / "pi.pt").write_text(f"the network after {step} steps", encoding="utf-8")
+            return 0
+        if cmd[0] == "scripts/match_local.py":
+            d = Path(arg("--out"))
+            d.mkdir(parents=True, exist_ok=True)
+            step = int(d.name.split("_")[1])
+            assert Path(arg("--checkpoint")).read_text(encoding="utf-8") == f"the network after {step} steps"
+            whole = step not in self.short
+            (d / "result.json").write_text(json.dumps({
+                "elo": self.elo(step), "se": 14.5, "complete": whole, "decisive": 800 if whole else 500,
+                "wins": 300}), encoding="utf-8")
+            return 0 if whole else 3
+        raise AssertionError(f"an unexpected tool: {cmd[:2]}")
+
+
+def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None):
+    args = tl.parse_args(["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--threshold", "167",
+                          "--python", "gpu-python", "--tools-python", "cpu-python", *extra])
+    args.out.mkdir(parents=True, exist_ok=True)
+    legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=resets or (lambda t0: 0), gpu_yield=gpu_yield)
+    legs.poll_s = 0.01
+    return legs
+
+
+def _records(out: Path):
+    return json.loads((out / "legs.json").read_text(encoding="utf-8"))
+
+
+def test_legs_and_matches_until_a_match_reads_the_threshold(tmp_path):
+    """Each leg runs the tool to the next ten steps, its network is kept
+    and matched, and the run ends at the first match at or above the
+    threshold. A later start runs nothing."""
+    fake = FakeTools(elo={10: -400.0, 20: 20.0, 30: 170.5}.get)
+    legs = _legs(tmp_path, fake)
+    out = legs.out
+    assert legs.run() == 0
+    assert fake.names() == ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20",
+                            "leg to step 30", "match at step 30"]
+    recs = _records(out)
+    assert [(r["step"], r["decisions"], r["elo"], r["complete"]) for r in recs] == [
+        (10, 1000, -400.0, True), (20, 2000, 20.0, True), (30, 3000, 170.5, True)]
+    assert "+170.5" in (out / "REACHED").read_text(encoding="utf-8") and not (out / "ENDED").exists()
+    assert (out / "legs" / "step_000020" / "pi.pt").read_text(encoding="utf-8") == "the network after 20 steps"
+    assert recs[1]["checkpoint"] == str(out / "legs" / "step_000020" / "pi.pt")
+    _, teach, cut = fake.calls[0]
+    assert teach == (["scripts/teach_local.py", "--"] + TOOL_ARGS
+                     + ["--out", str(out), "--until-step", "10", "--save-minutes", "30.0"])
+    assert cut == 60.0                                      # ten steps at 6 minutes each
+    match = " ".join(fake.calls[1][1])
+    for part in ("scripts/match_local.py --label t000010", f"--out {out / 'matches' / 'step_000010'}",
+                 "--games 800 --sampled-candidate --python gpu-python --tools-python cpu-python",
+                 "--jobs 64 --worker-games 8 --max-batch 32 --games-per-h 1150.0 --normal-priority"):
+        assert part in match, part
+    assert _legs(tmp_path, fake).run() == 0 and len(fake.calls) == 6
+
+
+@pytest.mark.parametrize("games_end, names, last", [
+    (25, ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20", "leg to step 30",
+          "match at step 25"], "its match is the last"),
+    (20, ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20", "leg to step 30"],
+     "which a match has read"),
+])
+def test_the_teaching_ends_when_the_stored_games_are_used_up(tmp_path, games_end, names, last):
+    """The tool ends short of a leg's steps when it has no game left: its
+    last network is matched once, and the run ends."""
+    fake = FakeTools(elo=lambda step: -100.0, games_end=games_end)
+    legs = _legs(tmp_path, fake)
+    assert legs.run() == 0
+    assert fake.names() == names
+    assert [r["step"] for r in _records(legs.out)] == sorted({10, 20, games_end})
+    assert last in (legs.out / "ENDED").read_text(encoding="utf-8") and not (legs.out / "REACHED").exists()
+    assert _legs(tmp_path, fake).run() == 0 and fake.names() == names
+
+
+def test_the_tools_stops_are_passed_on_and_any_other_end_writes_a_stop(tmp_path):
+    from tools.pg_teach import EXIT_BARRIER, EXIT_FAILED, EXIT_STOP
+    assert (tl.EXIT_STOP, tl.EXIT_FAILED, tl.EXIT_BARRIER) == (EXIT_STOP, EXIT_FAILED, EXIT_BARRIER)
+    for status in (EXIT_STOP, EXIT_FAILED, EXIT_BARRIER):          # the tool wrote its own STOP, or was asked
+        fake = FakeTools(elo=lambda step: 0.0, fail={"leg to step 10": status})
+        legs = _legs(tmp_path / str(status), fake)
+        assert legs.run() == status and fake.names() == ["leg to step 10"]
+        assert not (legs.out / "STOP").exists()
+    for status, word in ((1, "rc=1"), (124, "past its cut")):
+        fake = FakeTools(elo=lambda step: 0.0, fail={"leg to step 10": status})
+        legs = _legs(tmp_path / str(status), fake)
+        assert legs.run() == tl.EXIT_FAILED
+        assert word in (legs.out / "STOP").read_text(encoding="utf-8")
+        assert _legs(tmp_path / str(status), fake).run() == tl.EXIT_STOP and len(fake.calls) == 1
+
+
+def test_a_run_goes_on_where_it_stopped(tmp_path):
+    """A display reset during a match stops the run with a STOP file. The
+    next start asks the tool for the same leg, which has nothing left to
+    teach, plays that match, and goes on."""
+    fake = FakeTools(elo={10: 0.0, 20: 200.0}.get)
+    reset = _legs(tmp_path, fake, resets=lambda t0: 1)
+    assert reset.run() == tl.EXIT_FAILED
+    assert "display-driver reset" in (reset.out / "STOP").read_text(encoding="utf-8")
+    assert fake.names() == ["leg to step 10", "match at step 10"] and not (reset.out / "legs.json").exists()
+    (reset.out / "STOP").unlink()
+    again = _legs(tmp_path, fake)
+    assert again.run() == 0
+    assert fake.names()[2:] == ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20"]
+    assert [r["step"] for r in _records(again.out)] == [10, 20] and (again.out / "REACHED").exists()
+    assert tl.taught(again.out) == (20, 20 * STEP_DECISIONS)
+
+    stopped = FakeTools(elo=lambda step: 0.0, fail={"match at step 10": 5})
+    legs = _legs(tmp_path / "second", stopped)
+    assert legs.run() == tl.EXIT_FAILED
+    assert "stopped itself" in (legs.out / "STOP").read_text(encoding="utf-8")
+
+
+def test_a_match_without_all_its_games_is_recorded_and_decides_nothing(tmp_path):
+    fake = FakeTools(elo={10: 300.0, 20: 200.0}.get, short={10})
+    legs = _legs(tmp_path, fake)
+    assert legs.run() == 0
+    recs = _records(legs.out)
+    assert [(r["step"], r["elo"], r["complete"], r["decisive"]) for r in recs] == [
+        (10, 300.0, False, 500), (20, 200.0, True, 800)]
+    assert "step 20" in (legs.out / "REACHED").read_text(encoding="utf-8")
+    assert "the match at step 10 ended rc=3" in (legs.out / "warnings.log").read_text(encoding="utf-8")
+
+
+def test_no_part_starts_while_the_users_programs_hold_the_card(tmp_path):
+    """The leg waits until the others have left the card's memory, and a
+    STOP file written during a wait ends the run, nothing started."""
+    card = "0x00000000_0x0000cb34"
+    held = [4400.0, 4400.0]
+
+    def memory():
+        return ({card: held.pop(0) if held else 900.0}, {})
+    fake = FakeTools(elo=lambda step: 200.0)
+    y = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=0.001, memory_sample=memory)
+    legs = _legs(tmp_path, fake, "--yield-gpu-mb", "2600", gpu_yield=y)
+    assert legs.run() == 0 and not held and fake.names() == ["leg to step 10", "match at step 10"]
+    assert not any(tok.startswith("--yield") for _, cmd, _ in fake.calls for tok in cmd)
+    text = (legs.out / "runner.log").read_text(encoding="utf-8")
+    assert "leg to step 10: not started, the GPU is the user's (other programs hold 4,400 MB" in text
+
+    seen, idle = [], FakeTools(elo=lambda step: 0.0)
+
+    def stop_at_the_second_reading():
+        seen.append(1)
+        if len(seen) == 2:
+            (waiting.out / "STOP").write_text("asked\n", encoding="utf-8")
+        return ({card: 4400.0}, {})
+    y2 = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=60, memory_sample=stop_at_the_second_reading)
+    waiting = _legs(tmp_path / "second", idle, "--yield-gpu-mb", "2600", gpu_yield=y2)
+    assert waiting.run() == tl.EXIT_STOP and idle.calls == []
+
+
+def _declared(tool: str) -> set:
+    src = (ROOT / tool).read_text(encoding="utf-8")
+    return set(re.findall(r"add_argument\(\s*f?\"(--[a-z0-9-]+)\"", src))
+
+
+def test_every_flag_the_runner_passes_is_one_its_tool_declares(tmp_path):
+    fake = FakeTools(elo=lambda step: 200.0)
+    assert _legs(tmp_path, fake).run() == 0
+    (_, teach, _), (_, match, _) = fake.calls
+    for tok in teach[2:]:
+        if tok.startswith("--"):
+            assert tok in _declared("tools/pg_teach.py"), tok
+    for tok in match[1:]:
+        if tok.startswith("--"):
+            assert tok in _declared("scripts/match_local.py"), tok
+
+
+def test_the_runner_takes_the_tools_arguments_and_refuses_those_it_sets(tmp_path, monkeypatch):
+    base = ["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--threshold", "167"]
+    with pytest.raises(SystemExit, match="after `--`"):
+        tl.main(base)
+    for flag in tl.RESERVED:
+        with pytest.raises(SystemExit, match=f"{flag}: set by this runner"):
+            tl.main(base + ["--"] + TOOL_ARGS + [flag, "1"])
+    monkeypatch.delenv("HIP_VISIBLE_DEVICES", raising=False)
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    with pytest.raises(SystemExit, match="HIP_VISIBLE_DEVICES"):
+        tl.main(base + ["--"] + TOOL_ARGS)
+
+
+def test_the_runner_imports_no_torch():
+    code = (f"import sys; sys.path.insert(0, {str(ROOT)!r}); import scripts.teach_legs_local; "
+            f"print('torch' in sys.modules)")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120, cwd=ROOT)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert r.stdout.strip() == "False"

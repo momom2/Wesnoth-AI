@@ -332,3 +332,33 @@ def test_the_desktops_guard_names_a_display_reset_and_the_runner_needs_the_gpu_p
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     with pytest.raises(SystemExit, match="HIP_VISIBLE_DEVICES"):
         main(["--keep-awake", "--", "--start", "x"])
+
+
+@needs_core
+def test_a_teaching_ended_from_outside_goes_on_from_its_last_save(tmp_path):
+    """--until-step ends a start at a count of steps in all, and a start
+    already there teaches nothing. A teaching ended from outside after its
+    last save has a step in its log that no state holds, and a last line
+    cut short: the next start drops both, teaches the lost step again, and
+    leaves the network of a teaching never ended."""
+    games, run = _run_dir(tmp_path, 3)
+    start = _fresh(tmp_path, games)
+    whole = _teaching(tmp_path / "whole", start, run, 3, streams=2)
+    assert whole.run(until_step=3) == 0 and whole.step == 3
+    first = _teaching(tmp_path / "cut", start, run, 3, streams=2)
+    assert first.run(until_step=2) == 0 and first.step == 2
+    there = _teaching(tmp_path / "cut", start, run, 3, streams=2)
+    assert there.run(until_step=2) == 0 and there.step == 2 and len(_log(tmp_path / "cut")) == 2
+    with open(tmp_path / "cut" / "log.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"step": 3, "decisions": 1}) + "\n" + '{"step": 4, "deci')
+    again = _teaching(tmp_path / "cut", start, run, 3, streams=2)
+    assert again.step == 2 and [r["step"] for r in _log(tmp_path / "cut")] == [1, 2]
+    assert again.run(until_step=3) == 0 and again.step == 3
+    rows = _log(tmp_path / "cut")
+    assert [r["step"] for r in rows] == [1, 2, 3] and rows[-1]["decisions"] > 1
+    a = torch.load(tmp_path / "whole" / "pi.pt", map_location="cpu", weights_only=True)
+    b = torch.load(tmp_path / "cut" / "pi.pt", map_location="cpu", weights_only=True)
+    assert a["teaching"] == b["teaching"] and a["teaching"]["step"] == 3
+    for part in ("model_state", "encoder_state"):
+        for k in a[part]:
+            assert torch.allclose(a[part][k], b[part][k], rtol=0, atol=1e-7), k

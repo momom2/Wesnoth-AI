@@ -223,12 +223,15 @@ def memory_slots_of(spec: Path, python: str) -> int:
 
 
 def match_argv(cand: Candidate, ref: Reference, games_dir: Path, games: int, seed_base: int, max_extra: int,
-               jobs: int, worker_games: int, budget_min: int, decode: List[str] = DECODE) -> List[str]:
-    """run_elo_batch's command line for one attempt."""
+               jobs: int, worker_games: int, budget_min: int, decode: List[str] = DECODE,
+               max_batch: int = 0) -> List[str]:
+    """run_elo_batch's command line for one attempt. `max_batch` caps the
+    positions of a forward (0: the tool's own cap, the games in flight)."""
     return (["tools/run_elo_batch.py"] + cand.flags() + ref.flags
             + ["--outdir", str(games_dir), "--games", str(games), "--max-extra-games", str(max_extra),
                "--seed-base", str(seed_base)] + decode + POOL
-            + ["--jobs", str(jobs), "--worker-games", str(worker_games), "--time-budget-min", str(budget_min)])
+            + ["--jobs", str(jobs), "--worker-games", str(worker_games), "--time-budget-min", str(budget_min)]
+            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
 
 
 def fit_argv(games_dir: Path, ref_label: str, fit_json: Path) -> List[str]:
@@ -321,8 +324,7 @@ class Match:
         self.out: Path = args.out
         self.games_dir = self.out / "games"
         self.decode = decode_of(args)
-        self.gpu_yield = (GpuYield(threshold=args.yield_gpu, quiet_minutes=args.yield_quiet_min)
-                          if getattr(args, "yield_gpu", 0) > 0 else None)
+        self.gpu_yield = GpuYield.from_args(args)
 
     def note(self, line: str) -> None:
         with open(self.out / "matches.txt", "a", encoding="utf-8") as f:
@@ -334,7 +336,7 @@ class Match:
         est = estimate_min(self.a.games, self.a.games_per_h)
         argv = match_argv(self.cand, self.ref, self.games_dir, self.a.games, self.a.seed_base,
                           self.a.max_extra_games, self.a.jobs, self.a.worker_games, int(3 * est / 2 + 10),
-                          self.decode)
+                          self.decode, getattr(self.a, "max_batch", 0))
         t0 = time.time()
 
         def resets() -> Optional[str]:
@@ -442,13 +444,22 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                     help="step aside while another process uses at least PCT%% of a GPU engine (the "
                          "machine's user's programs; scripts/gpu_yield.py), and resume after "
                          "--yield-quiet-min quiet minutes; 0 (the default) never yields")
+    ap.add_argument("--yield-gpu-mb", type=float, default=0.0, metavar="MB",
+                    help="step aside, and do not start, while other programs hold at least MB of the "
+                         "card's memory (a game left open holds it without using the card's time); 0 "
+                         "(the default) does not read it")
     ap.add_argument("--yield-quiet-min", type=float, default=10.0)
+    ap.add_argument("--max-batch", type=int, default=0,
+                    help="positions a forward holds at most (0: the games in flight). A network of the "
+                         "larger shape is served 32 at most: 96 would take about 1.5 s a forward on the "
+                         "RX 6600 (docs/large_network_prereg_20261204.md, step 1)")
     ap.add_argument("--keep-awake", action="store_true",
                     help="ask Windows not to sleep while the match runs; the machine's user decides when a "
                          "run may hold the machine up")
     args = ap.parse_args(argv)
-    if args.games < 1 or args.max_extra_games < 0 or args.jobs < 1 or args.worker_games < 1:
-        ap.error("--games, --jobs and --worker-games must be positive, --max-extra-games not negative")
+    if args.games < 1 or args.max_extra_games < 0 or args.jobs < 1 or args.worker_games < 1 or args.max_batch < 0:
+        ap.error("--games, --jobs and --worker-games must be positive, --max-extra-games and --max-batch "
+                 "not negative")
     if args.sampled_candidate and (args.t1 or args.end_turn_offset is not None):
         ap.error("--sampled-candidate sets the candidate's decode: it goes with neither --t1 nor "
                  "--end-turn-offset")

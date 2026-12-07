@@ -13,8 +13,10 @@ scripts/match_local.py import it.
   when the poll names a reason; `kill_tree` ends it with every process it
   started. Its kernels run serialized except a match driver's (`tool_env`),
   and its log line names the commit it runs (`code_version`);
-- `run_match`: run_tool for a match, which may step aside while the user's
-  own programs use the GPU (scripts/gpu_yield.py) and resume after;
+- `run_match`: run_tool for a tool that resumes when run again (a match,
+  the teaching): it waits for the GPU while the user's own programs have
+  it (scripts/gpu_yield.py), steps aside when they take it, and resumes
+  after;
 - `Steps`: a resumable run's parts (scripts/stage_c_local.py,
   scripts/rounds_local.py): `<part>.done` / `<part>.failed` markers, a STOP
   file between steps, and a display reset during a GPU step writing STOP
@@ -261,43 +263,59 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
 
 def run_match(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str, *,
               poll: Optional[Callable[[], Optional[str]]] = None, gpu_yield=None,
-              poll_s: float = 60.0, cwd: Path = REPO, runner: Callable[..., int] = None) -> int:
-    """run_tool for a match, which resumes in its directory when run again.
-    With `gpu_yield` (gpu_yield.GpuYield), the GPU use of every process
-    outside this one's tree is sampled at each poll. When the user's
-    programs take the GPU, the match is stopped, the run waits until they
-    have been quiet for the policy's minutes, and the same command runs
-    again, losing only the games in flight. A stop for `poll`'s reason
-    raises ToolStopped as run_tool does. `runner` stands in for run_tool
-    (the scripts pass their own name for it, which their tests replace)."""
+              poll_s: float = 60.0, cwd: Path = REPO, runner: Callable[..., int] = None,
+              while_waiting: Optional[Callable[[], Optional[str]]] = None) -> int:
+    """run_tool for a tool that resumes in its directory when run again (a
+    match, the teaching). With `gpu_yield` (gpu_yield.GpuYield), the GPU
+    use of every process outside this one's tree is read before the tool
+    starts and at each poll. The tool does not start while the GPU is the
+    user's. When their programs take it, the tool is stopped, the run waits
+    until they have been quiet for the policy's minutes, and the same
+    command runs again, losing only what the tool had not saved (a match's
+    games in flight). A stop for `poll`'s reason raises ToolStopped as
+    run_tool does. `while_waiting` is asked at each sample of a wait
+    (`poll` when it is not given): a reason it returns ends the wait with
+    ToolStopped. `runner` stands in for run_tool (the scripts pass their
+    own name for it, which their tests replace)."""
     runner = runner or run_tool
     if gpu_yield is None:
         return runner(out, name, cmd, log_name, timeout_min, python, poll=poll, poll_s=poll_s, cwd=cwd)
     from scripts.gpu_yield import tree_pids
     yielded: List[str] = []
 
+    def own() -> set:
+        return tree_pids(os.getpid())
+
     def watch() -> Optional[str]:
         why = poll() if poll is not None else None
         if why:
             return why
-        busy = gpu_yield.step_aside(tree_pids(os.getpid()))
+        busy = gpu_yield.step_aside(own())
         if busy:
             yielded.append(busy)
             return f"the GPU yielded to the user ({busy})"
         return None
 
+    busy = gpu_yield.busy_now(own())
+    if busy:
+        log(out, f"{name}: not started, the GPU is the user's ({busy}): waiting")
     while True:
+        if busy:
+            t0 = time.monotonic()
+            why = gpu_yield.wait_until_quiet(own, every_s=poll_s, log=lambda m: log(out, f"{name}: {m}"),
+                                             stop=while_waiting if while_waiting is not None else poll)
+            if why:
+                log(out, f"{name}: {why}: stopped while waiting for the GPU")
+                raise ToolStopped(why)
+            log(out, f"{name}: the GPU has been quiet for {gpu_yield.quiet_s / 60:.0f} min after "
+                     f"{(time.monotonic() - t0) / 60:.0f} min of waiting: the tool runs")
         yielded.clear()
         try:
             return runner(out, name, cmd, log_name, timeout_min, python, poll=watch, poll_s=poll_s, cwd=cwd)
         except ToolStopped:
             if not yielded:
                 raise
-        t0 = time.monotonic()
-        gpu_yield.wait_until_quiet(lambda: tree_pids(os.getpid()), every_s=poll_s,
-                                   log=lambda m: log(out, f"{name}: {m}"))
-        log(out, f"{name}: the GPU has been quiet for {gpu_yield.quiet_s / 60:.0f} min after "
-                 f"{(time.monotonic() - t0) / 60:.0f} min of waiting: the match resumes")
+        busy = yielded[-1]
 
 
 class Stopped(Exception):
