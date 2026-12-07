@@ -526,9 +526,10 @@ def test_a_widened_checkpoint_computes_what_its_source_computed(tmp_path):
     """The widened network reads version 2's rows and gives the source's
     output on the same positions, to the last bit: the added columns go
     through a projection of their own, at zero, so each unit token gains a
-    sum of zeros. The widening names its source, refuses a checkpoint
-    already widened, and a policy of one version refuses a checkpoint of
-    the other."""
+    sum of zeros. The widening names its source, a checkpoint of version 2
+    widens once more (to version 3, tests/test_unit_rows3.py) and one of
+    the last version is refused, and a policy of one version refuses a
+    checkpoint of the other."""
     from helpers.pg_games import SLOTS, initial_forward
     from tools.eval_players import _load_policy, peek_checkpoint_arch
     from tools.eval_provenance import file_sha256
@@ -547,8 +548,9 @@ def test_a_widened_checkpoint_computes_what_its_source_computed(tmp_path):
     assert not added.any() and list(ck["encoder_state"])[-1] == "unit_feat_proj2.weight"
     for name, weight in source_state.items():
         assert torch.equal(ck["encoder_state"][name], weight), name
-    with pytest.raises(WidenRefused, match="version 2"):
-        widen(wide, tmp_path / "again.pt")
+    assert widen(wide, tmp_path / "again.pt")["to_version"] == 3
+    with pytest.raises(WidenRefused, match="version 3"):
+        widen(tmp_path / "again.pt", tmp_path / "thrice.pt")
     assert peek_checkpoint_arch(wide)["unit_row_version"] == 2
     assert "unit_row_version" not in peek_checkpoint_arch(source) or peek_checkpoint_arch(source)["unit_row_version"] == 1
 
