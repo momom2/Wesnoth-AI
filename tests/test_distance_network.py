@@ -106,8 +106,9 @@ def test_each_token_carries_the_place_of_its_own_hex(tmp_path, monkeypatch):
     """The codes that reach the trunk, token by token in the packed order,
     against the state's own positions, for the batched forward (stream rows)
     and the padded one (EncodedStates): a hex, a unit and a sighting on
-    their hex, every other token nowhere; and the entry of a pair of placed
-    tokens is the engine's distance between their hexes."""
+    their hex, a recruit option on its side's leader's hex, the memory, the
+    global token and the end-of-turn token nowhere; and the entry of a pair
+    of placed tokens is the engine's distance between their hexes."""
     from helpers.pg_games import SLOTS
     from wesnoth_ai.model_output import TokenKind
     encoder, model, raws = _positions(_loud_checkpoint(tmp_path), tmp_path / "games")
@@ -127,15 +128,20 @@ def test_each_token_carries_the_place_of_its_own_hex(tmp_path, monkeypatch):
     def code(x: int, y: int) -> int:                 # the definition, in Python's integers
         return ((y - x // 2) << 16) | (x & 0xFFFF)
 
-    placed_kinds = {int(TokenKind.HEX), int(TokenKind.UNIT), int(TokenKind.SIGHTING)}
+    placed_kinds = {int(TokenKind.HEX), int(TokenKind.UNIT), int(TokenKind.RECRUIT), int(TokenKind.SIGHTING)}
+    recruit_rows = 0
     for index, distance in seen:
         assert distance.table is model.distance_table
         assert distance.places.shape[0] == index.cu_host[-1] == index.kind.shape[0]
         for b, (raw, lo, hi) in enumerate(zip(raws, index.cu_host[:-1], index.cu_host[1:])):
             where = ([(p.x, p.y) for p in raw.hex_positions] + [(p.x, p.y) for p in raw.unit_positions]
-                     + [None] * len(raw.recruit_types)
+                     + list(zip(raw.recruit_xs.tolist(), raw.recruit_ys.tolist()))
                      + list(zip(raw.sight_xs.tolist(), raw.sight_ys.tolist())) + [None] * (SLOTS + 2))
             assert hi - lo == len(where), b
+            # The recruit rows of a state stand together, on a unit of the side to move: its leader.
+            spots = set(zip(raw.recruit_xs.tolist(), raw.recruit_ys.tolist()))
+            assert len(spots) <= 1 and spots <= {(p.x, p.y) for p in raw.unit_positions}, b
+            recruit_rows += len(raw.recruit_types)
             got = distance.places[lo:hi].tolist()
             assert got == [ad.NO_PLACE_CODE if p is None else code(*p) for p in where], b
             kinds = index.kind[lo:hi].tolist()
@@ -147,6 +153,7 @@ def test_each_token_carries_the_place_of_its_own_hex(tmp_path, monkeypatch):
                         else min(ad.hex_distance(*where[i], *where[j]), ad.FAR))
                 assert int(entries[i, j]) == want, (b, i, j)
     assert any(len(raw.unit_positions) >= 2 for raw in raws), "premise: states with units"
+    assert recruit_rows > 0, "premise: states with recruit options"
 
 
 def test_every_forward_gives_one_output_and_the_term_moves_it(tmp_path):
