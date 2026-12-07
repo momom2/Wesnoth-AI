@@ -1,14 +1,16 @@
 # A network ten times larger: pre-registration (2026-12-04)
 
-**Status: steps 1 to 4 are done. The shape fits the desktop (about 2.5
-hours a round against 22 minutes), the advancement rows, the distance
-term and the teaching tool are built on three branches, not merged, and
-the small teaching run passed its number: the held-out cross-entropy
-fell 0.70 nats against the 0.2 registered. The teaching (step 5) waits
-for the user's word on its size, proposed under Results, step 4: legs
-of 2 days with a match after each, at most 14 days.** Each step's
-result lands here whatever it says, and each later step's deciding
-number is written here before that step launches.
+**Status (2026-12-07): steps 1 to 4 are done and merged (0.39.0 to
+0.41.0), and step 5, the teaching, is registered. The user
+answered step 4's report on 2026-12-07 (departure 2): no cap on the
+teaching, recruit and advancement options placed in the distance term
+(0.43.0), and today's network trained a little under the new inputs
+first (the simple loop's departure 13). One chain runs both when the
+card is free of the user's own programs: 13 rounds of the loop, then
+the teaching in legs of 1,000 steps with a match after each, until a
+match reads +167 or the stored games are used up (about 42 days).**
+Each step's result lands here whatever it says, and each later step's
+deciding number is written here before that step launches.
 
 ## Why
 
@@ -132,7 +134,10 @@ Written before each step launches. Registered now:
   +195.6 series. Proposed, for the user to confirm before the teaching
   launches: at +167 or more (the series' mean less two standard errors of
   one match) it has reached its teacher and the loop may start from it;
-  below, it is taught further before any loop.
+  below, it is taught further before any loop. **Taken as the default
+  on 2026-12-07:** the user's answer of that day did not speak of +167
+  and said not to wait for them ("Stop waiting for me."). They are told
+  it is the number in force (step 5).
 - **Whether the size helps is read from the loop's matches** against the
   flat +195.6 ± 2.8. The number of matches and the level that decide are
   written here before the loop launches, with the measured round time.
@@ -233,6 +238,79 @@ after three steps at learning rates of 1e-6 to 3e-6.
 - **If the teaching goes ahead with these settings, it goes on from
   this run's state:** the same order of games, nothing taught twice.
 
+## Step 5: the teaching
+
+Written on 2026-12-07, before it launches.
+
+**The user's word** on the proposal under Results, step 4 (legs of 2
+days, at most 14 days, then back to them): "I don't see why we would
+limit ourselves on training so." So the teaching has no cap in days and
+does not come back to them at a date. It runs until a match reads the
+threshold or the stored games are used up. It stays on the desktop and
+spends no money ("Desktop only"). Reading "limit" as the 14-day cap, and
+not as the desktop, is mine, and the user is told it.
+
+**What runs** (`scripts/teach_legs_local.py`, 0.44.0):
+
+- **The small run's settings, from the fresh network again** (Results,
+  step 4): 4 game-sides a group, the learning rate 1e-4 after a rise
+  over 100 steps, seed 20261204, 8 held-out games, one Adam step a
+  group, fp16. Two changes, both given there: a group holds at most
+  2,600 decisions, and the held-out games are read every 100 steps.
+- **The games** are those of rounds 609 to 1027, read with the new
+  inputs, as in the small run. One thing differs from it: recruit and
+  advancement options have a place in the distance term (departure 2).
+- **Legs of 1,000 steps:** about 1.85 days at the small run's 542 steps
+  a day, about 1.1 million decisions, 4.4% of the stored games.
+- **After each leg, the loop's match** of the network it left, as
+  registered under "What decides": 800 decisive games, the network
+  sampling at temperature 1 against the reference at its pinned decode.
+  It plays 64 games at a time with a forward capped at 32 positions
+  (step 1). About an hour is my estimate, and the first match measures
+  it; its time limits are set for twice that. The teaching does not run
+  while a match plays.
+- **The card.** No part starts while the user's programs use 25% of a
+  GPU engine or hold 2,600 MB of the card's memory. A part in flight is
+  stopped then, and run again once they have been quiet for 10 minutes.
+  A leg goes on from the tool's state, saved every 30 minutes, so that
+  is the most it loses; a match loses its games in flight. 2,600 MB is
+  what leaves room for the pass's 5 GB on the card's 8. The 25% is my
+  choice (the simple loop's departure 13 says on what).
+- **Where:** from the worktree pinned for the simple loop's departure
+  13, after that departure's 13 rounds, in
+  `C:\Users\momom2\wesnoth_runs\large_network\teaching`
+  (`training/metrics/large_network_20261204/chain_20261207.py`).
+
+**Measured:** each step's readings and the held-out games' (step 4's
+list), and each leg's match.
+
+**The number that decides.** A match with all its 800 decisive games at
+the threshold or above ends the teaching: the network has reached its
+teacher, and that match is step 6. The threshold is +167, or what the
+simple loop's departure 13 restates it to if the level moved under the
+new inputs. If the stored games are used up first, after about 42 days
+of the card, the teaching ends there and is reported with its matches.
+Teaching the same games a second time would be a new registration.
+
+**What the matches cannot say along the way.**
+- The first will probably be lost outright. It is played anyway, and
+  proves the match's tools at this size.
+- A match is read after every leg, about 23 times in all, and one
+  match's standard error is about 14 Elo. So one reading at the
+  threshold can be chance. The loop's own matches (step 7) are what
+  confirm the level.
+
+**Kill criteria:**
+- the barrier: a reading of the held-out games above the first one's
+  (the tool stops itself);
+- a gradient that is not finite, a display-driver reset, or a tool that
+  ends on a fault: the run stops with a STOP file and is inspected;
+- the user's word, or a STOP file.
+
+A plateau of the matches is not a kill criterion: 48 steps do not tell
+me the curve's shape, and the user asked for no limit. Each match is
+recorded under Results as it comes.
+
 ## Departures
 
 1. **2026-12-04, 11:31. Step 1 pauses while the user uses the card, and
@@ -252,6 +330,41 @@ after three steps at learning rates of 1e-6 to 3e-6.
    - **Ended at 11:55:** the game had left the card (1.6 GB held on it,
      by other programs), and step 1's remaining readings were taken
      under a guard (Results, step 1). Step 2 was built by then.
+2. **2026-12-07. The user's answers to step 4's report, and what each
+   changes.**
+   - **"Always merge. Stop waiting for me."** The four branches were
+     merged that day: `fix/live-recruit-from` (0.38.36),
+     `feature/advance-rows` (0.39.0), `feature/distance-term` (0.40.0)
+     and `feature/teaching` (0.41.0). From then on a branch that is
+     ready merges without asking (`CLAUDE.md`).
+   - **"Approved. Recruit should always be located, and advancement
+     too."** Step 3 had left the rows of the recruit stream without a
+     place in the distance term (my choice, put to them). They now
+     stand where their position embedding already put them: a recruit
+     option on the hex of the side's leader, an advancement option on
+     the hex of the unit that waits for the choice (0.43.0). The
+     memory, the global token and the end-of-turn token still stand
+     nowhere. No trained network had the term, so nothing is converted.
+     The small run of step 4 was taught without these places; the
+     teaching starts again from the fresh network anyway.
+   - **"Train the network a little bit to learn the change."** This
+     answers step 2's open point (whether the +195.6 series carries
+     over the new inputs). Today's network is widened to the unit rows
+     of version 3 and plays 13 rounds of the loop with a match before
+     and after: the simple loop's departure 13, which also says how the
+     threshold is restated if the level moved.
+   - **"I don't see why we would limit ourselves on training so."**
+     Step 5 has no cap in days (above).
+   - **"Delete."** The two old trial folders under `wesnoth_runs`
+     (`audit_fixes_smoke`, `rows2_smoke`; 3.3 GB) are deleted.
+   - Their second answer was that they did not follow my item on two
+     test edits. In plain terms: step 2 changed two lines of tests, and
+     neither makes a test easier to pass. One used "version 3" as its
+     example of a version that does not exist, and version 3 now
+     exists, so the example became version 4. The other asked that a
+     record's format equal the code's constant and that both be 8; the
+     format is 9 now, so it asks that the record's format equal the
+     constant and that the constant be 8 or later.
 
 ## Results
 
@@ -432,7 +545,8 @@ At the registered shape it costs about 7% of the play's time and 6 to
   advancement option, the memory, the global token and the end-of-turn
   token stand nowhere. An advancement option could instead stand on its
   unit's hex. I left it without a place because it is a choice on
-  offer, not a second unit on that hex.
+  offer, not a second unit on that hex. **Overruled on 2026-12-07:**
+  recruit and advancement options have a place (departure 2).
 - **The distance is Wesnoth's own** (`distance_between`,
   `src/map/location.cpp:546-564` at 1.18.4). It is checked on every
   pair of a board and entered in `docs/wesnoth_rules.md`.

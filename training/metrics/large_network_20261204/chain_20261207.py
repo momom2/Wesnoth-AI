@@ -1,0 +1,282 @@
+"""The desktop's runs of 2026-12-07, one after the other, each when the card
+is free (docs/simple_loop_prereg_20261117.md, departure 13;
+docs/large_network_prereg_20261204.md, step 5):
+
+1. the RX 6600's kernel tests of the distance term, which the merge of
+   feature/option-places could not run (the card was in use);
+2. round 1027's network and optimizer state widened to unit rows 3, the
+   originals kept beside them as pi.rows2.pt and adam.rows2.pt, and the
+   games round 1028 had played before the stop set aside;
+3. the switch match of the widened network, and its gate;
+4. the simple loop's rounds 1028 to 1040, then a STOP file in its
+   directory again;
+5. the teaching's threshold, by departure 13's rule;
+6. the teaching in legs (scripts/teach_legs_local.py).
+
+    set HIP_VISIBLE_DEVICES=1
+    <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
+
+It runs from the checkout that holds it (a worktree pinned at the launch's
+commit), with the main checkout's .venv for the CPU tools and the ROCm
+venv for the GPU's. Each part leaves a marker in --out and a line in its
+runner.log, and the same command goes on after the last marker. A STOP
+file in --out ends it before the next part, and a part that fails writes
+one. No part starts while the machine's user's programs have the card
+(scripts/gpu_yield.py: 25% of an engine, or 2,600 MB of its memory).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import List, Optional
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO))
+
+from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
+from scripts.local_machine import (  # noqa: E402
+    SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu,
+)
+
+HOME = Path.home()
+RUNS = HOME / "wesnoth_runs"
+LOOP = RUNS / "simple_loop"
+TEACH = RUNS / "large_network" / "teaching"
+FRESH = RUNS / "large_network" / "fresh_d1024_l12_seed20261204.pt"
+LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
+ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
+TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
+PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
+
+LAST_ROUND, END_ROUND = 1027, 1040
+STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins
+YIELD = ["--yield-gpu", "25", "--yield-gpu-mb", "2600"]
+# Departure 13's numbers: the series of 26 matches, one match's standard error.
+SERIES, SERIES_SE, MATCH_SE = 195.6, 2.8, 14.4
+GATE = SERIES - 3 * MATCH_SE                                          # +152.4: the switch match's gate
+THRESHOLD = 167.0                                                     # the registered +167
+
+
+class Chain:
+    def __init__(self, out: Path):
+        self.out = out
+        self.gpu_yield = GpuYield(threshold=25.0, memory_mb=2600.0)
+
+    # ---- markers, stops ---------------------------------------------------
+    def done(self, part: str) -> bool:
+        return (self.out / f"{part}.done").exists()
+
+    def mark(self, part: str, note: str = "") -> None:
+        (self.out / f"{part}.done").write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {note}\n", encoding="utf-8")
+        log(self.out, f"{part}: done. {note}")
+
+    def stop_asked(self) -> Optional[str]:
+        return "a STOP file" if (self.out / "STOP").exists() else None
+
+    def fail(self, why: str) -> None:
+        log(self.out, f"STOPPED: {why}")
+        (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+        raise SystemExit(5)
+
+    def run(self, part: str, python: str, cmd: List[str], env: Optional[dict] = None) -> int:
+        """One command from the checkout, its output in <part>.log."""
+        log(self.out, f"{part}: {' '.join(cmd[:2])} ...")
+        with open(self.out / f"{part}.log", "a", encoding="utf-8") as f:
+            f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {python} {' '.join(cmd)}\n")
+            f.flush()
+            return subprocess.run([python, "-u"] + cmd, cwd=REPO, stdout=f, stderr=subprocess.STDOUT,
+                                  env={**os.environ, **(env or {})}).returncode
+
+    def wait_for_the_card(self, part: str) -> None:
+        def own():
+            return tree_pids(os.getpid())
+        busy = self.gpu_yield.busy_now(own())
+        if not busy:
+            return
+        log(self.out, f"{part}: not started, the GPU is the user's ({busy}): waiting")
+        why = self.gpu_yield.wait_until_quiet(own, every_s=60.0, log=lambda m: log(self.out, f"{part}: {m}"),
+                                              stop=self.stop_asked)
+        if why:
+            log(self.out, f"{part}: {why}: stopped while waiting for the GPU")
+            raise SystemExit(2)
+
+    # ---- the parts ----------------------------------------------------------
+    def kernel_tests(self) -> None:
+        part = "1_kernel_tests"
+        if self.done(part):
+            return
+        self.wait_for_the_card(part)
+        t0 = time.time()
+        rc = self.run(part, ROCM, [PYTEST_LOCKED, "tests/test_hip_distance.py", "tests/test_hip_kernels.py",
+                                   "-rfEs", "-q", "-p", "no:cacheprovider"], env=SERIALIZE_ENV)
+        if display_resets_since(t0):
+            self.fail("a display-driver reset during the kernel tests")
+        if rc != 0:
+            self.fail(f"the RX 6600's kernel tests ended rc={rc} ({self.out / (part + '.log')})")
+        self.mark(part)
+
+    def widen(self) -> None:
+        part = "2_widen"
+        if self.done(part):
+            return
+        d = LOOP / f"round_{LAST_ROUND:04d}"
+        pool = json.loads((LOOP / "pool.json").read_text(encoding="utf-8"))
+        if LAST_ROUND in [int(m["step"]) for m in pool]:
+            self.fail(f"round {LAST_ROUND} is a pool member: its hash in pool.json would change")
+        # The run was stopped inside round 1028: its games on disk were played by the network before the
+        # widening, on the old code. They are kept aside (under a name no round_* reader meets), and the
+        # round is played again from its seeds.
+        left = LOOP / f"round_{LAST_ROUND + 1:04d}"
+        aside = LOOP / "switch_rows3" / f"round_{LAST_ROUND + 1:04d}_played_on_rows2"
+        if left.exists():
+            if aside.exists() or (LOOP / f"r{LAST_ROUND + 1:04d}_play.done").exists():
+                self.fail(f"{left} holds a round that is not the one stopped on 2026-12-04: it is left alone")
+            aside.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(left, aside)
+            log(self.out, f"{part}: round {LAST_ROUND + 1}'s games of 2026-12-04 are kept in {aside}")
+        for name in ("pi", "adam"):                         # the originals, kept once
+            if not (d / f"{name}.rows2.pt").exists():
+                tmp = d / f"{name}.rows2.pt.tmp"
+                shutil.copyfile(d / f"{name}.pt", tmp)
+                os.replace(tmp, d / f"{name}.rows2.pt")
+        rc = self.run(part, TOOLS, ["tools/widen_unit_rows.py", "--checkpoint", str(d / "pi.rows2.pt"),
+                                    "--out", str(d / "pi.rows3.pt"), "--state", str(d / "adam.rows2.pt"),
+                                    "--state-out", str(d / "adam.rows3.pt")])
+        if rc != 0:
+            self.fail(f"the widening ended rc={rc} ({self.out / (part + '.log')})")
+        record = json.loads((d / "pi.rows3.widen.json").read_text(encoding="utf-8"))
+        if (record["from_version"], record["to_version"]) != (2, 3) or record["state"]["step"] != LAST_ROUND:
+            self.fail(f"the widening's record is not round {LAST_ROUND}'s from version 2 to 3: {record}")
+        os.replace(d / "pi.rows3.pt", d / "pi.pt")
+        os.replace(d / "adam.rows3.pt", d / "adam.pt")
+        self.mark(part, f"checkpoint {record['checkpoint_sha256'][:12]}, optimizer state at step {LAST_ROUND}")
+
+    def match_result(self, d: Path) -> Optional[dict]:
+        path = d / "result.json"
+        result = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        return result if result.get("elo") is not None and result.get("complete") else None
+
+    def switch_match(self) -> dict:
+        part = "3_switch_match"
+        d = LOOP / "switch_rows3" / "match"
+        if not self.done(part):
+            t0 = time.time()
+            rc = self.run(part, ROCM, [
+                "scripts/match_local.py", "--label", f"s{LAST_ROUND}r3",
+                "--checkpoint", str(LOOP / f"round_{LAST_ROUND:04d}" / "pi.pt"), "--out", str(d), "--games", "800",
+                "--sampled-candidate", "--python", ROCM, "--tools-python", TOOLS, "--jobs", "96",
+                "--worker-games", "8", "--keep-awake"] + YIELD)
+            if display_resets_since(t0):
+                self.fail("a display-driver reset during the switch match")
+            result = self.match_result(d)
+            if rc != 0 or result is None:
+                self.fail(f"the switch match ended rc={rc} without a complete fit ({d})")
+            self.mark(part, f"{result['elo']:+.1f} +- {result['se']:.1f} Elo ({result['wins']} of "
+                            f"{result['decisive']} decisive games)")
+        result = self.match_result(d)
+        if result["elo"] < GATE:
+            self.fail(f"the switch match reads {result['elo']:+.1f}, below the gate {GATE:+.1f}: no round starts")
+        return result
+
+    def rounds(self) -> None:
+        part = "4_rounds"
+        if self.done(part):
+            return
+        stop = LOOP / "STOP"
+        if stop.exists():
+            why = stop.read_text(encoding="utf-8").strip()
+            if not why.startswith(STOPPED_BY_THE_USER):
+                self.fail(f"the loop's STOP file is not the one of 2026-12-04 ({why}): it is left alone")
+            stop.unlink()
+            log(self.out, f"{part}: the loop's STOP file of 2026-12-04 is deleted for rounds "
+                          f"{LAST_ROUND + 1} to {END_ROUND}")
+        rc = self.run(part, TOOLS, [
+            "scripts/simple_loop_local.py", "--out", str(LOOP), "--start", str(LOOP_START), "--lr", "1e-5",
+            "--lam", "0.99", "--early-match", "6", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake",
+            "--max-rounds", str(END_ROUND)] + YIELD)
+        if rc != 0 or not (LOOP / f"m{END_ROUND:04d}_match.done").exists():
+            self.fail(f"the loop ended rc={rc} before round {END_ROUND}'s match (its runner.log says why)")
+        stop.write_text(f"Stopped after round {END_ROUND}: the rounds of departure 13 are played "
+                        f"({time.strftime('%Y-%m-%d')}). No relaunch without the user's word.\n", encoding="utf-8")
+        self.mark(part)
+        # Departure 13's fourth reading: the new column's weights beside the projection's other columns.
+        code = ("import sys, torch; w = torch.load(sys.argv[1], map_location='cpu', weights_only=True)"
+                "['encoder_state']['unit_feat_proj2.weight'].double(); new, old = w[:, -1], w[:, :-1]; "
+                "print('unit_feat_proj2', tuple(w.shape), 'new column: rms %.3e, largest %.3e; other columns: "
+                "rms %.3e, largest %.3e' % (new.pow(2).mean().sqrt(), new.abs().max(), old.pow(2).mean().sqrt(), "
+                "old.abs().max()))")
+        self.run("4_column", TOOLS, ["-c", code, str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt")])
+
+    def threshold(self, switch: dict) -> float:
+        """Departure 13's rule: the level under the new inputs is the mean
+        of the switch match and round 1040's. Within 2 standard errors of
+        the series it stands and the threshold stays +167; outside, the
+        threshold is that mean less two standard errors of one match."""
+        path = self.out / "threshold.json"
+        if path.is_file():
+            return float(json.loads(path.read_text(encoding="utf-8"))["threshold"])
+        matches = json.loads((LOOP / "matches.json").read_text(encoding="utf-8"))
+        last = [m for m in matches if int(m["step"]) == END_ROUND]
+        if not last:
+            self.fail(f"matches.json holds no match at round {END_ROUND}")
+        mean = (float(switch["elo"]) + float(last[-1]["elo"])) / 2.0
+        se = (MATCH_SE ** 2 / 2.0 + SERIES_SE ** 2) ** 0.5
+        stands = abs(mean - SERIES) <= 2.0 * se
+        value = THRESHOLD if stands else mean - 2.0 * MATCH_SE
+        path.write_text(json.dumps({"switch": switch["elo"], f"round_{END_ROUND}": last[-1]["elo"], "mean": mean,
+                                    "series": SERIES, "se_of_the_difference": se, "stands": stands,
+                                    "threshold": value}, indent=1) + "\n", encoding="utf-8")
+        log(self.out, f"5_threshold: the two matches' mean is {mean:+.1f} against the series' {SERIES:+.1f} "
+                      f"(+- {se:.1f}): the level {'stands' if stands else 'is restated'}, the threshold is "
+                      f"{value:+.1f}")
+        return value
+
+    def teaching(self, threshold: float) -> int:
+        part = "6_teaching"
+        rc = self.run(part, TOOLS, [
+            "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000",
+            "--threshold", f"{threshold:.1f}", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD + [
+            "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
+            "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
+            "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100", "--device", "cuda",
+            "--fp16", "--packed-trunk", "--workers", "3"])
+        log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
+        return rc
+
+    def go(self) -> int:
+        if self.stop_asked():
+            log(self.out, "STOP found: nothing is run; delete it to resume")
+            return 2
+        self.kernel_tests()
+        self.widen()
+        switch = self.switch_match()
+        if self.stop_asked():
+            return 2
+        self.rounds()
+        threshold = self.threshold(switch)
+        if self.stop_asked():
+            return 2
+        return self.teaching(threshold)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", type=Path, default=RUNS / "chain_20261207")
+    args = ap.parse_args(argv)
+    require_visible_gpu()
+    for path in (Path(ROCM), Path(TOOLS), FRESH, LOOP_START, REPO / "training" / "checkpoints" / "own2.pt"):
+        if not path.exists():
+            raise SystemExit(f"missing: {path}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    keep_awake()
+    return Chain(args.out).go()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

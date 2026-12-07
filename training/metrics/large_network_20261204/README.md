@@ -103,3 +103,16 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   decisions are what the card's memory follows, so the guard takes
   `-GroupDecisions` (the tool's `--group-decisions`; the small run ran
   with the tool's default, 8192).
+
+## The teaching itself (step 5, 2026-12-07)
+
+- `chain_20261207.py`: the runs registered on 2026-12-07, one after the
+  other, each when the card is free of the user's own programs. First
+  the RX 6600's kernel tests; then the simple loop's departure 13 (round
+  1027 widened to the unit rows of version 3, its match, rounds 1028 to
+  1040); then the teaching in legs, with a match after each
+  (`scripts/teach_legs_local.py`). Its docstring lists the parts; each
+  leaves a marker and a line in `wesnoth_runs/chain_20261207/`. It runs
+  from a worktree pinned at the launch's commit and is started by
+  `wesnoth_runs/tools/launch_chain_20261207.ps1`, which is outside the
+  repository like the simple loop's `relaunch_main.ps1`.

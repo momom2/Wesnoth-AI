@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-04.
+Last updated 2026-12-07.
 
 ## In one paragraph
 
@@ -511,6 +511,15 @@ night's training is clearly flawed or stalled."
     left and the GPU is free. The STOP file is left in the run's
     directory: a relaunch (`wesnoth_runs\tools\relaunch_main.ps1`,
     after deleting STOP) waits for the user's word.
+    - **Thirteen more rounds are registered on the user's word of
+      2026-12-07** ("Train the network a little bit to learn the
+      change.", on the new inputs of 0.39.0): departure 13 of
+      `docs/simple_loop_prereg_20261117.md`. Round 1027's network is
+      widened to the unit rows of version 3, a match reads it before
+      any round, rounds 1028 to 1040 are played with the loop's match
+      at 1040, and the run stops again. Reading "a little bit" as 13
+      rounds, about 5 hours of the card, is mine. They start when the
+      card is free of the user's own programs (the chain, under Open).
     - **The four merged branches are deleted on GitHub** (2026-12-04,
       on the user's "Clean up anything you need to tidy up the
       project."): `feature/input-facts`, `feature/audit-fixes`,
@@ -547,8 +556,9 @@ night's training is clearly flawed or stalled."
           without a word. The check made before the export (the game
           rebuilt from its seeds) compares the simulator with itself,
           and so could not see a fault in what the export writes.
-        - The fix is on `fix/live-recruit-from` (c2bf3369, pushed, **not
-          merged**): the simulator records the leader's hex before every
+        - The fix is `fix/live-recruit-from` (c2bf3369, merged at
+          0.38.36 on 2026-12-07): the simulator records the leader's hex
+          before every
           recruit it applies, and the export refuses a recruit recorded
           without it. 53 tests of the mirror and the export pass on the
           desktop, and CI is green on the branch (run 47311378746).
@@ -1047,7 +1057,9 @@ both sides, 3,200 decisive games on the same seeds:
   network; no refit outside the loop); what, if anything, to do about
   it within them is the user's.
 - **What the user ruled on the six weaknesses** (2026-12-04, "The
-  user's rulings on the diagnosis", above) is not built yet:
+  user's rulings on the diagnosis", above) is built and in `main`
+  (0.39.0 to 0.44.0, merged on 2026-12-07 on their "Always merge. Stop
+  waiting for me."); the larger network itself is still to be taught:
   - an advancement option is to be shown as the unit it would become,
     with the advancing unit's traits and those the new type adds, and
     marked as not being a unit on the board;
@@ -1071,15 +1083,16 @@ both sides, 3,200 decisive games on the same seeds:
   - **The teaching can only take a sample of the stored games:** one
     pass over all 26 million decisions would take about 35 days. Its
     size is proposed to the user with step 4's small run.
-  - **Step 2, the advancement rows, is built on `feature/advance-rows`**
-    (CI green), and waits for the user's word to merge. On the way a
+  - **Step 2, the advancement rows, is merged** (0.39.0, 2026-12-07).
+    On the way a
     rule the simulator had wrong was fixed on the same branch: a unit
     that advances gains its new type's must-have traits (a Dark
     Sorcerer that becomes a Lich is undead). Two existing tests were
-    edited and wait for the user's confirmation; the observation epoch
-    becomes 15 at the merge.
-  - **Step 3, the distance term, is built on `feature/distance-term`**
-    (CI green), and waits for the user's word to merge. Each pair of
+    edited, neither made easier to pass (the registration's departure 2
+    says how, in plain terms); the observation epoch is 15 since the
+    merge.
+  - **Step 3, the distance term, is merged** (0.40.0, 2026-12-07).
+    Each pair of
     tokens gets a learned number per attention head, looked up by the
     hex distance between them and added to the pair's attention score;
     the table starts at zero. It runs in the RX 6600's own attention
@@ -1087,11 +1100,14 @@ both sides, 3,200 decisive games on the same seeds:
     the loop runs today compile to the same code as before. At the
     registered shape the play and the pass reproduce each other with
     it. It costs about 7% of the play's time and 6 to 13% of the
-    pass's: a round would take about 2.5 to 2.6 hours. A recruit option
-    and an advancement option have no place on the board in it, which
-    is my choice and the user's to overrule.
-  - **Step 4, the teaching tool, is built on `feature/teaching`**
-    (c52c2ba8), a branch that holds steps 2 and 3. The teaching is the
+    pass's: a round would take about 2.5 to 2.6 hours. I had left
+    recruit and advancement options without a place in it, and the user
+    overruled that on 2026-12-07 ("Recruit should always be located, and
+    advancement too."): since 0.43.0 a recruit option stands on the hex
+    of its side's leader and an advancement option on its unit's, where
+    their position embedding already put them.
+  - **Step 4, the teaching tool, is merged** (0.41.0, 2026-12-07). The
+    teaching is the
     loop's own pass with every decision counted for 1, one Adam step
     for each group of 4 game-sides, on the game-sides the rounds' own
     networks played (25.5 million decisions in rounds 609 to 1027).
@@ -1104,16 +1120,34 @@ both sides, 3,200 decisive games on the same seeds:
     decisions in 542 steps, so all 25.5 million would take 42 days. A
     group is capped at 2,600 decisions for the teaching: the largest
     groups would otherwise pass the card's memory.
-  - **The teaching (step 5) waits for the user's word on its size.**
-    Proposed: legs of 2 days with a match after each, until a match
-    reads +167 or more, and at most 14 days (a third of the stored
-    games), then back to the user. I expect weeks rather than days,
-    with no measurement behind that. Before it launches, the teaching
-    has to wait for the card and resume by itself, which is not built.
+  - **The teaching (step 5) is registered without a cap** (the user,
+    2026-12-07: "I don't see why we would limit ourselves on training
+    so."). It runs in legs of 1,000 steps, about 1.85 days each, with
+    the loop's match after each, until a match reads +167 or more or
+    the stored games are used up (about 42 days of the card). It stays
+    on the desktop and spends no money; reading "limit" as the 14-day
+    cap and not as the desktop is mine. +167 is taken as the default:
+    their answer did not speak of it. I expect weeks rather than days,
+    with no measurement behind that.
+  - **The runs wait for the card and resume by themselves** (0.44.0).
+    A tool does not start, and one in flight is stopped and run again
+    later, while the user's programs use 25% of a GPU engine or hold
+    2,600 MB of the card's memory. Time alone did not say the card was
+    free: on 2026-12-07 two programs of the user's held 4.4 GB of it at
+    5% of an engine. `scripts/teach_legs_local.py` runs the teaching's
+    legs and matches; a leg ended this way loses at most 30 minutes.
+  - **One chain runs what is registered**
+    (`training/metrics/large_network_20261204/chain_20261207.py`, from
+    the worktree `wesnoth_runs\worktrees\run-20261207`, pinned at
+    0.44.1): the RX 6600's kernel tests, the simple loop's departure 13
+    (the widening, its match, rounds 1028 to 1040), then the teaching.
+    Its log is `wesnoth_runs\chain_20261207\runner.log`, and a STOP
+    file in that folder ends it before the next part. A restart of the
+    machine ends it; the same command starts it again where it stopped
+    (`wesnoth_runs\tools\launch_chain_20261207.ps1`).
 
-  The run's relaunch still waits for the user's word.
-- **`fix/live-recruit-from` waits for the user's word to merge** (the
-  replay of a mirrored game, above). CI is green on it.
+  Beyond round 1040 the simple loop's relaunch waits for the user's
+  word, and so does the loop with the larger network (step 7).
 - **The advancement choice is not being learned** (a uniform pick after
   419 rounds; `training/metrics/play_diagnosis_20261204/`). The user's
   ruling on the fifth weakness is the answer to try.
@@ -1124,7 +1158,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The old entries under `wesnoth_runs`** (logs, smoke and match
   directories of 2026-10-28 to 2026-11-25, two files of about 1 GB, the
   worktrees' leftovers): nothing was deleted on 2026-12-04; a list was
-  put to the user.
+  put to the user. On 2026-12-07 they said "Delete." of the two trial
+  folders `audit_fixes_smoke` and `rows2_smoke` (3.3 GB), which are
+  gone. The rest is as it was.
 - **Zero or random for the pointer's new weights.** The user asked on
   2026-11-25 whether to randomise them. The answer recorded in
   `docs/audit_fixes_prereg_20261125.md` recommends zero (a weight's

@@ -347,6 +347,95 @@ These were settled while building, before the launch.
       Records and documents go there freely. A merge that changes the
       loop's tools or the simulator is a change to this run, so a
       numbered departure comes first.
+13. **Rounds 1028 to 1040 are played with the unit rows of version 3,
+    from a worktree pinned at one commit, and the run stops again after
+    them** (written 2026-12-07, before the switch). The user stopped the
+    run after round 1027 ("Interrupt training in the meantime.",
+    2026-12-04). On 2026-12-07, asked whether the +195.6 series carries
+    over the inputs' change of 0.39.0 or today's network should be
+    matched under it, they answered: "Train the network a little bit to
+    learn the change."
+    - **"A little bit" is read as 13 rounds,** to the loop's next match
+      at round 1040: about 5 hours of the card. That reading is mine,
+      and the user is told it. Nothing is played after round 1040
+      without their word: the chain writes a STOP file again.
+    - **What changes:**
+      - The code is `main` at 0.44.1: core phase 44, observation epoch
+        15, records of format 9. An advancement option is shown as the
+        unit it would become and marked by one more column, and a unit
+        that advances gains its new type's must-have traits (0.39.0).
+      - Round 1027's network and optimizer state are widened
+        (`tools/widen_unit_rows.py`, 0.42.0): the added projection
+        gains one column of zeros, and so do its two moments in the
+        optimizer state. Where no unit waits for its side's choice the
+        network computes what it computed.
+      - Round 1028 is played again from its seeds. The stop of
+        2026-12-04 came inside it, after its 102 games against the
+        current self: they were played on the old code by the network
+        before the widening, and are kept in
+        `switch_rows3\round_1028_played_on_rows2`.
+      - The run plays from
+        `C:\Users\momom2\wesnoth_runs\worktrees\run-20261207`, a
+        worktree of `main` pinned at the commit that holds this
+        departure, so that a later merge into `main` does not reach it
+        (departure 12's last point). The wheel in both venvs is that
+        commit's (phase 44).
+      - A tool does not start, and one in flight is stopped and run
+        again later, while the user's programs use 25% of a GPU engine
+        or hold 2,600 MB of the card's memory (`--yield-gpu 25
+        --yield-gpu-mb 2600`, 0.44.0). The run had no such rule before:
+        the user said when they wanted the card. On 2026-12-07 two
+        programs of theirs held 4.4 GB of it at 5% of an engine. The
+        2,600 MB is what leaves the larger network's pass its 5 GB. The
+        25% is my choice, between browsing (single digits) and a game
+        (most of an engine), with no measurement of video playback
+        behind it: each stop is logged with the program's share, and
+        the number is revised from that log.
+    - **What does not:** the learning rate and the optimizer (its state
+      carries over, widened), λ = 0.99, the games, the pool (round 1027
+      is not a member), the matches' form, `config.json`, the run's
+      directory, this document's kill criteria.
+    - **Measured:**
+      1. The switch match: the widened network on the new code, before
+         any round, in the loop's form (800 decisive games), in
+         `switch_rows3\match`. No match was played at round 1027, so it
+         is read against the series: +195.6 ± 2.8 over the 26 matches
+         of rounds 624 to 1024, one match's standard error 14.4.
+      2. Every round, as before: the exact check, the norms, the value
+         head's cross-entropy.
+      3. The match at round 1040.
+      4. The new column's weights at round 1040 (root mean square and
+         largest size), beside the projection's other columns.
+    - **The numbers that decide:**
+      - **The gate.** The switch match below +152.4 (the series less 3
+        standard errors of one match): the widening or the new code
+        changed the player. No round starts and nothing is taught on
+        that code until it is explained. Round 1027's own files stay
+        beside the widened ones (`pi.rows2.pt`, `adam.rows2.pt`).
+      - **The level under the new inputs** is the mean of the switch
+        match and round 1040's, against the series, with the standard
+        error of the difference, 10.56. Within 2 of them (+174.5 to
+        +216.7) the series carries over: the level is +195.6 and the
+        larger network's threshold stays +167. Outside, the level is
+        that mean, and the threshold is it less two standard errors of
+        one match (28.8), the rule that gave +167.
+    - **What 13 rounds cannot show:** whether the network has learned
+      to use the new column or chooses its advancements better. At 1e-5
+      a step the column's weights move at most about 4e-4 in 13 steps,
+      and the column is read only on advancement options. The rounds
+      show that the loop runs under the new inputs, and they give the
+      level its reading at the new epoch.
+    - **Kill criteria:** the gate above, and the loop's own, unchanged.
+    - **How:** `training/metrics/large_network_20261204/chain_20261207.py`,
+      started detached from the worktree. It runs the RX 6600's kernel
+      tests, sets round 1028's old games aside, keeps round 1027's
+      files as `pi.rows2.pt` and `adam.rows2.pt` and widens them in
+      place, plays the switch match,
+      deletes the STOP file of 2026-12-04, runs the launch's command
+      with `--lam 0.99 --max-rounds 1040` and the two yield flags, and
+      writes a STOP file again when round 1040's match is done. The
+      teaching of the larger network follows in the same chain
+      (`docs/large_network_prereg_20261204.md`, step 5).
 
 ## The launch
 
