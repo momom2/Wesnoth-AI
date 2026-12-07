@@ -223,17 +223,20 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
 
 class GamePass:
     """The pass of the module docstring over `records` (game name -> record
-    path)."""
+    path). Given `network`, an (encoder, model) on `device`, the pass
+    differentiates it where it stands and reads no checkpoint
+    (tools/pg_teach.py, whose pass also picks its game-sides and its
+    weights: `_sides`, `_weights`)."""
 
-    def __init__(self, checkpoint_path: Path, records: Dict[str, Path], device: torch.device,
-                 config: GamePassConfig = GamePassConfig()):
+    def __init__(self, checkpoint_path: Optional[Path], records: Dict[str, Path], device: torch.device,
+                 config: GamePassConfig = GamePassConfig(), network=None):
         from tools.eval_provenance import file_sha256
         self.config, self.device = config, device
-        self.checkpoint_sha256 = file_sha256(checkpoint_path)
-        self.encoder, self.model = load_network(checkpoint_path, device)
+        self.checkpoint_sha256 = None if network is not None else file_sha256(checkpoint_path)
+        self.encoder, self.model = network if network is not None else load_network(checkpoint_path, device)
         self.named = named_model_parameters(self.model, self.encoder)
         facts = record_facts(dict(records), config.workers)
-        self.sides, self.skipped = own_sides(facts, self.checkpoint_sha256, config.slots, config.procedure)
+        self.sides, self.skipped = self._sides(facts)
         self.lengths = {g: int(f["decisions"]) for g, f in self.sides.items()}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
         self.groups = deal_groups(self.lengths, config.streams, config.group_decisions)
@@ -247,6 +250,16 @@ class GamePass:
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.loss_scale = LossScale() if config.fp16 else None
+
+    def _sides(self, facts: Dict[str, Dict[int, dict]]) -> Tuple[Dict[GameSide, dict], int]:
+        """(the facts of the game-sides the pass trains, the number left
+        out): the checkpoint's own (`own_sides`)."""
+        return own_sides(facts, self.checkpoint_sha256, self.config.slots, self.config.procedure)
+
+    def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
+        """The weight of each decision of one game-side, in play order
+        (`lambda_weights`)."""
+        return lambda_weights([p.v for p in rows], self.z[side], self.config.lam)
 
     # ---- one time step ----------------------------------------------------
     def _step(self, staged, mems, batch, w, z, logged):
@@ -283,7 +296,7 @@ class GamePass:
                                    f"logged decisions")
         # A refused decision is in its side's chain like any other: its
         # estimate was logged, and the side decided again at once.
-        weights = [lambda_weights([p.v for p in r], self.z[g], self.config.lam) for g, r in zip(group, rows)]
+        weights = [self._weights(g, r) for g, r in zip(group, rows)]
         squares = (sum(a * a for ws in weights for a in ws),
                    sum((self.z[g] - p.v) ** 2 for g, r in zip(group, rows) for p in r))
         total = torch.zeros((), device=self.device)
@@ -317,13 +330,15 @@ class GamePass:
 
     def _group_gradient(self, group: Sequence[GameSide]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """The group's ascent direction per parameter (summed over its
-        decisions) and its readings. Under fp16 the loss is multiplied by
+        decisions) and its readings, `loss` the group's summed loss among
+        them. Under fp16 the loss is multiplied by
         the loss scale before the backward and the gradients divided by it
         after (a power of two: exact); a group whose gradient is not finite
         is run again at half the scale."""
         while True:
             scale = None if self.loss_scale is None else self.loss_scale.scale
             loss, readings = self._forward_group(group)
+            readings["loss"] = float(loss.detach())
             (loss if scale is None else loss * scale).backward()
             grads = [(n, p) for n, p in self.named if p.grad is not None]
             finite = bool(torch.stack([torch.isfinite(p.grad).all() for _, p in grads]).all())
@@ -349,13 +364,28 @@ class GamePass:
             torch.cuda.synchronize(self.device)
         return time.perf_counter()
 
+    def group_gradients(self, start: int = 0):
+        """Each group from `start` on, in the groups' order: (its index, the
+        group, its ascent direction, its readings, its seconds). The games
+        of the group and of the next are replayed ahead, and the games no
+        later group needs dropped. The caller closes the loader."""
+        for _, p in self.named:
+            p.grad = None
+        for k in range(start, len(self.groups)):
+            group, following = self.groups[k], self.groups[min(k + 1, len(self.groups) - 1)]
+            self.loader.prefetch({g.file for g in group} | {g.file for g in following})
+            begun = self._clock()
+            grad, r = self._group_gradient(group)
+            seconds = self._clock() - begun
+            yield k, group, grad, r, seconds
+            del grad, r                                   # the caller's to keep: the next group has the room
+            self.loader.keep_only({g.file for g in following})
+
     def run(self) -> Dict:
         """The pass; the grad.pt dict (module docstring). Raises
         `GamePassRefused`, which carries the dict, when an exact check
         fails."""
         t0 = time.time()
-        for _, p in self.named:
-            p.grad = None
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
         total = {n: torch.zeros_like(p, dtype=torch.float32) for n, p in self.named}
@@ -363,11 +393,7 @@ class GamePass:
         decisions = shadow = 0
         squares = [0.0, 0.0]                     # the weights' squares: at the pass's lambda, at 1
         groups = []
-        for k, group in enumerate(self.groups):
-            self.loader.prefetch({g.file for g in group} | {g.file for g in self.groups[min(k + 1, len(self.groups) - 1)]})
-            start = self._clock()
-            grad, r = self._group_gradient(group)
-            seconds = self._clock() - start
+        for k, group, grad, r, seconds in self.group_gradients():
             square = torch.zeros((), dtype=torch.float64, device=self.device)
             for n, g in grad.items():
                 total[n] += g
@@ -383,7 +409,6 @@ class GamePass:
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
                      r["decisions"] / max(seconds, 1e-9))
-            self.loader.keep_only({g.file for g in self.groups[min(k + 1, len(self.groups) - 1)]})
         self.loader.close()
         n_sides = sum(len(g) for g in self.groups)
         total = {n: (t / n_sides).cpu() for n, t in total.items()}

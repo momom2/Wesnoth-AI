@@ -154,12 +154,16 @@ log = logging.getLogger("pg_pass")
 
 
 def load_network(path: Path, device: torch.device):
-    """(encoder, model) of a checkpoint, in eval mode, on `device`, the
-    fused fp16 loop's bias fold off (WesnothModel.fold_biases: these tools'
-    no-grad fp16 forwards, the floor's and the evaluator's, run the loop
-    that served stage 1)."""
+    """`network_of` the checkpoint at `path`."""
+    return network_of(torch.load(path, map_location="cpu", weights_only=True), device)
+
+
+def network_of(ck: Dict, device: torch.device):
+    """(encoder, model) of a loaded checkpoint, in eval mode, on `device`,
+    the fused fp16 loop's bias fold off (WesnothModel.fold_biases: these
+    tools' no-grad fp16 forwards, the floor's and the evaluator's, run the
+    loop that served stage 1)."""
     from wesnoth_ai.checkpoint_structure import saved_structure
-    ck = torch.load(path, map_location="cpu", weights_only=True)
     arch = {k: int(ck["arch"][k]) for k in ARCH}
     structure = saved_structure(ck)
     encoder, model = build_modules(ck["unit_type_to_id"], ck["faction_to_id"], device, arch,

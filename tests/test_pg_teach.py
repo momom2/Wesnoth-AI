@@ -1,0 +1,334 @@
+"""The teaching (tools/pg_teach.py): the loop's pass at weight 1 over the
+game-sides each round's own network played, one Adam step a group, a state
+it goes on from, and the fresh network it starts from
+(tools/fresh_network.py)."""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from wesnoth_ai import game_core as gc  # noqa: E402
+
+needs_core = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
+CPU = torch.device("cpu")
+OTHER_PLAYER = "f" * 64
+
+
+def _run_dir(tmp_path, rounds: int, past_is_another: bool = True):
+    """A simple-loop run's rounds made of the suite's games (helpers.pg_games),
+    each round a copy of the three under names of its own: g0 and g1 in
+    games_self, g2 in games_past with its side B given to another network,
+    and a grad.json naming the suite's network as the round's player."""
+    from helpers.pg_games import played_games
+    from tools.pg_positions import RECORD_SUFFIX, result_path
+    games = played_games()
+    run = tmp_path / "run"
+    for n in range(1, rounds + 1):
+        d = run / f"round_{n:04d}"
+        (d / "games_self").mkdir(parents=True)
+        (d / "games_past").mkdir()
+        (d / "grad.json").write_text(json.dumps({"checkpoint_sha256": games.sha256}), encoding="utf-8")
+        for name, stem in games.names.items():
+            sub = "games_past" if name == "g2" else "games_self"
+            record = d / sub / f"{stem}_r{n}{RECORD_SUFFIX}"
+            shutil.copy(games.records[stem], record)
+            res = json.loads(result_path(games.records[stem]).read_text(encoding="utf-8"))
+            if name == "g2" and past_is_another:
+                res["checkpoint_sha256_b"] = OTHER_PLAYER
+            result_path(record).write_text(json.dumps(res), encoding="utf-8")
+    return games, run
+
+
+def _fresh(tmp_path, games, seed: int = 9, name: str = "fresh.pt") -> Path:
+    """A tiny fresh network of the new structure: unit rows 3, a weapon
+    pointer and the distance term, on the suite's vocabularies."""
+    from helpers.pg_games import TINY_ARCH
+    from tools.fresh_network import fresh_checkpoint
+    path = tmp_path / name
+    torch.save(fresh_checkpoint(games.checkpoint, TINY_ARCH, seed, unit_row_version=3, weapon_target=8,
+                                attention_distance=True), path)
+    return path
+
+
+def _teaching(out: Path, start: Path, run: Path, rounds: int, **config):
+    from tools.eval_provenance import file_sha256
+    from tools.pg_teach import TeachConfig, Teaching, games_digest, round_games
+    records, players = round_games(run, 1, rounds)
+    settings = {"seed": 3, "lr": 3e-3, "warmup": 0, "chunk_games": 3, "streams": 6, "probe_games": 0,
+                "probe_every": 0, **config}
+    cfg = TeachConfig(start_sha256=file_sha256(start), games=len(records), games_digest=games_digest(players),
+                      **settings)
+    return Teaching(out, start, records, players, cfg, CPU)
+
+
+def _log(out: Path, name: str = "log.jsonl"):
+    return [json.loads(line) for line in (out / name).read_text(encoding="utf-8").splitlines()]
+
+
+@needs_core
+def test_the_teaching_pass_is_the_gradient_of_the_played_actions_log_probability(tmp_path):
+    """Over the game-sides the round's own network played, the pass's
+    direction is the gradient of sum log pi(action played), every decision
+    at weight 1 and the memory's gradient never cut, with the value head's
+    cross-entropy against the result on the head alone: checked against
+    each game-side walked alone by code of its own. The side another
+    network played is left out. Read on the network that played, the KL
+    estimate from the players is 0 and the cross-entropy is minus the mean
+    log probability."""
+    from helpers.pg_games import side_forwards
+    from tools.pg_game_pass import GamePassConfig, value_cross_entropy
+    from tools.pg_pass import load_network
+    from tools.pg_positions import positions_of, read_record, result_path
+    from tools.pg_teach import TeachPass, round_games, step_readings
+    from wesnoth_ai.param_groups import group_of, named_model_parameters
+    from wesnoth_ai.pg_loss import action_log_probs
+    games, run = _run_dir(tmp_path, 1)
+    records, players = round_games(run, 1, 1)
+    assert len(records) == 3 and set(players.values()) == {games.sha256}
+    teach = TeachPass(load_network(games.checkpoint, CPU), records, players, CPU,
+                      GamePassConfig(streams=8, group_decisions=10 ** 6), "order")
+    assert len(teach.sides) == 5 and teach.skipped == 1 and len(teach.groups) == 1
+    [(_, group, grad, r, _)] = list(teach.group_gradients())
+    teach.loader.close()
+
+    encoder, model = load_network(games.checkpoint, CPU)
+    policy, value, n = torch.zeros(()), torch.zeros(()), 0
+    for game, path in records.items():
+        res = json.loads(result_path(path).read_text(encoding="utf-8"))
+        pos = positions_of(read_record(path), *games.vocab, game=game)
+        for side, rows in pos.sides.items():
+            if res["checkpoint_sha256_b"] == OTHER_PLAYER and side != int(res["side_a"]):
+                continue
+            z = torch.tensor([{"win": 1.0, "loss": -1.0}.get(res["outcome_a"], 0.0)
+                              * (1.0 if side == int(res["side_a"]) else -1.0)])
+            for out, batch in side_forwards(encoder, model, rows):
+                policy = policy + action_log_probs(out, batch)[0]
+                value = value - value_cross_entropy(out.value_logits.float(), z)[0]
+                n += 1
+    named = named_model_parameters(model, encoder)
+    params = [p for _, p in named]
+    g_policy = torch.autograd.grad(policy, params, allow_unused=True, retain_graph=True)
+    g_value = torch.autograd.grad(value, params, allow_unused=True)
+    worst = scale = 0.0
+    for (name, p), a, b in zip(named, g_policy, g_value):
+        ref = torch.zeros_like(p) if a is None else a
+        if group_of(name) == "value_head" and b is not None:
+            ref = ref + b
+        got = grad.get(name, torch.zeros_like(p))
+        worst, scale = max(worst, float((got - ref).abs().max())), max(scale, float(ref.abs().max()))
+    assert scale > 0 and worst < 1e-4 * scale + 1e-6
+    assert r["decisions"] == n and len(group) == 5
+    read = step_readings(r)
+    assert read["policy_ce"] == pytest.approx(-float(policy.detach()) / n, rel=1e-5)
+    assert read["value_ce"] == pytest.approx(-float(value.detach()) / n, rel=1e-5)
+    assert abs(read["teacher_kl"]) < 1e-6
+
+
+@needs_core
+def test_taught_the_same_play_again_and_again_a_fresh_network_comes_to_reproduce_it(tmp_path):
+    """Thirteen rounds that are copies of three games, read by a fresh
+    network of the new structure (other unit rows than the player's, a
+    weapon pointer, the distance term): its cross-entropy on the play
+    falls, the KL estimate from the players falls below 0 (the same samples
+    come back, so it ends above the players' own probability of them), and
+    the value head's cross-entropy falls. One step a group; the learning
+    rate rises over the warm-up; the table of the distance term is
+    trained. The probe reads the same held-out games before the first
+    step, every five steps and at the end, and they are never taught."""
+    games, run = _run_dir(tmp_path, 13, past_is_another=False)
+    start = _fresh(tmp_path, games)
+    t = _teaching(tmp_path / "teach", start, run, 13, warmup=4, probe_games=3, probe_every=5)
+    assert len(t.probe_games) == 3 and len(t.order) == 36 and set(t.probe_games).isdisjoint(t.order)
+    assert t.run() == 0
+    probes = _log(tmp_path / "teach", "probe.jsonl")
+    assert [p["step"] for p in probes] == [0, 5, 10, 12]
+    assert len({(p["game_sides"], p["decisions"]) for p in probes}) == 1 and probes[0]["decisions"] > 0
+    assert probes[-1]["policy_ce"] < probes[0]["policy_ce"] - 0.2
+    assert probes[-1]["teacher_kl"] < probes[0]["teacher_kl"] - 0.2
+    assert probes[-1]["value_ce"] < 0.7 * probes[0]["value_ce"]
+    rows = _log(tmp_path / "teach")
+    assert [r["step"] for r in rows] == list(range(1, 13)) and t.step == 12
+    assert all(r["game_sides"] == 6 for r in rows) and sum(r["decisions"] for r in rows) == t.decisions
+    assert [r["lr"] for r in rows[:5]] == pytest.approx([0.75e-3, 1.5e-3, 2.25e-3, 3e-3, 3e-3])
+
+    def mean(key, part):
+        return sum(r[key] for r in part) / len(part)
+    assert mean("teacher_kl", rows[:2]) > 0.05
+    assert mean("teacher_kl", rows[-3:]) < mean("teacher_kl", rows[:2]) - 0.3
+    assert mean("policy_ce", rows[-3:]) < mean("policy_ce", rows[:3]) - 0.2
+    assert rows[-1]["value_ce"] < 0.7 * rows[0]["value_ce"]
+    taught = torch.load(tmp_path / "teach" / "pi.pt", map_location="cpu", weights_only=True)
+    assert float(taught["model_state"]["distance_table"].abs().max()) > 0
+    assert taught["teaching"]["step"] == 12 and taught["unit_row_version"] == 3 and taught["attention_distance"]
+
+
+@needs_core
+def test_a_stopped_teaching_goes_on_from_its_state_to_the_same_network(tmp_path):
+    """Four steps in one go, and two steps, a new process's worth of
+    loading, and two more: the same network and the same log, the cut
+    falling inside a chunk. The taught checkpoint loads as the players load
+    one. A STOP file stops the run before anything, and another
+    configuration in the same directory is refused."""
+    from tools.eval_players import peek_checkpoint_arch
+    from tools.pg_pass import load_network
+    from tools.pg_teach import EXIT_STOP
+    games, run = _run_dir(tmp_path, 3)
+    start = _fresh(tmp_path, games)
+    probe = {"streams": 2, "probe_games": 2, "probe_every": 2}
+    whole = _teaching(tmp_path / "whole", start, run, 3, **probe)
+    assert whole.run(steps=4) == 0 and whole.step == 4
+    first = _teaching(tmp_path / "cut", start, run, 3, **probe)
+    assert first.run(steps=2) == 0 and (first.chunk, first.group) == (0, 2)
+    again = _teaching(tmp_path / "cut", start, run, 3, **probe)
+    assert (again.step, again.chunk, again.group, again.decisions) == (2, 0, 2, first.decisions)
+    assert sorted(again.probes) == [0, 2]
+    assert again.run(steps=2) == 0
+    cut_probes, whole_probes = _log(tmp_path / "cut", "probe.jsonl"), _log(tmp_path / "whole", "probe.jsonl")
+    assert [p["step"] for p in cut_probes] == [p["step"] for p in whole_probes] == [0, 2, 4]
+    assert [p["policy_ce"] for p in cut_probes] == pytest.approx([p["policy_ce"] for p in whole_probes], abs=1e-6)
+    a = torch.load(tmp_path / "whole" / "pi.pt", map_location="cpu", weights_only=True)
+    b = torch.load(tmp_path / "cut" / "pi.pt", map_location="cpu", weights_only=True)
+    for part in ("model_state", "encoder_state"):
+        assert set(a[part]) == set(b[part])
+        for k in a[part]:
+            assert torch.allclose(a[part][k], b[part][k], rtol=0, atol=1e-7), k
+    assert a["teaching"] == b["teaching"] and a["teaching"]["step"] == 4
+    assert [r["policy_ce"] for r in _log(tmp_path / "cut")] == pytest.approx(
+        [r["policy_ce"] for r in _log(tmp_path / "whole")], abs=1e-6)
+    moved = torch.load(start, map_location="cpu", weights_only=True)["model_state"]
+    assert not torch.equal(a["model_state"]["actor_head.weight"], moved["actor_head.weight"])
+    arch = peek_checkpoint_arch(tmp_path / "cut" / "pi.pt")
+    assert arch["unit_row_version"] == 3 and arch["attention_distance"] is True
+    encoder, model = load_network(tmp_path / "cut" / "pi.pt", CPU)
+    assert encoder.unit_row_version == 3 and model.attention_distance
+
+    (tmp_path / "cut" / "STOP").write_text("the user's\n", encoding="utf-8")
+    stopped = _teaching(tmp_path / "cut", start, run, 3, **probe)
+    assert stopped.run(steps=1) == EXIT_STOP and stopped.step == 4
+    with pytest.raises(ValueError, match="another teaching: lr differ"):
+        _teaching(tmp_path / "cut", start, run, 3, lr=1e-3, **probe)
+
+
+@needs_core
+def test_a_guards_reason_stops_the_run_with_the_step_not_taken(tmp_path):
+    """The caller's guard names a reason after the second group's gradient:
+    the step is not taken, the state of the step before is saved, and a
+    STOP file holds the reason, so a plain restart runs nothing."""
+    from tools.pg_teach import EXIT_FAILED, EXIT_STOP
+    games, run = _run_dir(tmp_path, 2)
+    start = _fresh(tmp_path, games)
+    t = _teaching(tmp_path / "teach", start, run, 2, streams=2)
+    asked = []
+
+    def guard():
+        asked.append(t.step)
+        return "a display reset" if len(asked) == 2 else None
+    assert t.run(guard=guard) == EXIT_FAILED
+    assert asked == [0, 1] and t.step == 1 and len(_log(tmp_path / "teach")) == 1
+    assert (tmp_path / "teach" / "STOP").read_text(encoding="utf-8").strip() == "a display reset"
+    again = _teaching(tmp_path / "teach", start, run, 2, streams=2)
+    assert (again.step, again.group) == (1, 1) and again.run() == EXIT_STOP
+
+
+@needs_core
+def test_a_probe_above_the_first_stops_the_run(tmp_path, monkeypatch):
+    """The barrier: the probes read 3.0, 2.9 and then 3.1 nats. The third
+    is above the first, so the run stops there with its state saved, and a
+    STOP file holds the reason."""
+    from tools.pg_teach import EXIT_BARRIER, EXIT_STOP, TeachPass
+    games, run = _run_dir(tmp_path, 3)
+    start = _fresh(tmp_path, games)
+    reads = iter([3.0, 2.9, 3.1])
+    monkeypatch.setattr(TeachPass, "read", lambda self: {
+        "game_sides": 1, "decisions": 1, "policy_ce": next(reads), "teacher_kl": 0.0, "value_ce": 0.0,
+        "value_se": 0.0, "teacher_value_se": 0.0})
+    t = _teaching(tmp_path / "teach", start, run, 3, streams=2, probe_games=2, probe_every=1)
+    assert t.run() == EXIT_BARRIER and t.step == 2
+    assert "above the first probe's 3.0000" in (tmp_path / "teach" / "STOP").read_text(encoding="utf-8")
+    again = _teaching(tmp_path / "teach", start, run, 3, streams=2, probe_games=2, probe_every=1)
+    assert again.step == 2 and sorted(again.probes) == [0, 1, 2] and again.run() == EXIT_STOP
+
+
+def test_round_games_names_each_rounds_player_and_refuses_a_round_without_one(tmp_path):
+    from tools.pg_positions import RECORD_SUFFIX
+    from tools.pg_teach import games_digest, round_games
+    for n, sha in ((7, "a" * 64), (8, "b" * 64)):
+        d = tmp_path / f"round_{n:04d}"
+        for sub, stem in (("games_self", f"game_s{n}_x"), ("games_past", f"game_s{n}_p")):
+            (d / sub).mkdir(parents=True)
+            (d / sub / (stem + RECORD_SUFFIX)).write_bytes(b"")
+        (d / "grad.json").write_text(json.dumps({"checkpoint_sha256": sha}), encoding="utf-8")
+    records, players = round_games(tmp_path, 7, 8)
+    assert players == {"game_s7_x": "a" * 64, "game_s7_p": "a" * 64, "game_s8_x": "b" * 64, "game_s8_p": "b" * 64}
+    assert records["game_s8_p"] == tmp_path / "round_0008" / "games_past" / ("game_s8_p" + RECORD_SUFFIX)
+    assert games_digest(players) != games_digest({**players, "game_s8_p": "a" * 64})
+    (tmp_path / "round_0008" / "grad.json").unlink()
+    with pytest.raises(FileNotFoundError, match="its player is not known"):
+        round_games(tmp_path, 7, 8)
+    shutil.copy(tmp_path / "round_0007" / "grad.json", tmp_path / "round_0008" / "grad.json")
+    (tmp_path / "round_0008" / "games_self" / ("game_s7_x" + RECORD_SUFFIX)).write_bytes(b"")
+    with pytest.raises(ValueError, match="two records answer to game_s7_x"):
+        round_games(tmp_path, 7, 8)
+
+
+def test_a_fresh_network_has_the_shape_asked_and_nothing_of_its_source(tmp_path):
+    """The vocabularies are the source's and nothing else is: the shape and
+    the structure are the ones asked, the weights follow the seed alone,
+    the distance table starts at zero, and the tool does not write over a
+    file."""
+    from helpers.pg_games import save_network, tiny_network
+    from tools.fresh_network import fresh_checkpoint, main
+    from tools.pg_pass import load_network
+    from wesnoth_ai.constants import OBSERVATION_EPOCH
+    vocab, encoder, model = tiny_network()
+    source = save_network(tmp_path / "source.pt", vocab, encoder, model)
+    arch = {"d_model": 48, "num_layers": 2, "num_heads": 4, "d_ff": 96}
+    a = fresh_checkpoint(source, arch, 5, unit_row_version=3, weapon_target=8, attention_distance=True)
+    assert a["arch"] == arch and a["observation_epoch"] == OBSERVATION_EPOCH
+    assert (a["unit_row_version"], a["weapon_target"], a["attention_distance"], a["memory_slots"]) == (3, 8, True, 64)
+    assert a["unit_type_to_id"] == vocab[0] and a["faction_to_id"] == vocab[1]
+    assert set(a) == {"observation_epoch", "arch", "relevant_set_hexes", "fog_hides_enemy_villages",
+                      "terrain_multi_hot", "observation_parity", "memory_slots", "relevant_set_version",
+                      "unit_row_version", "weapon_target", "attention_distance", "model_state", "encoder_state",
+                      "unit_type_to_id", "faction_to_id", "fresh"}
+    assert a["fresh"]["seed"] == 5 and len(a["fresh"]["vocabulary_sha256"]) == 64
+    assert float(a["model_state"]["distance_table"].abs().max()) == 0.0
+    assert a["model_state"]["distance_table"].shape[0] == 4
+    same = fresh_checkpoint(source, arch, 5, unit_row_version=3, weapon_target=8, attention_distance=True)
+    other = fresh_checkpoint(source, arch, 6, unit_row_version=3, weapon_target=8, attention_distance=True)
+    key = "encoder.layers.0.linear1.weight"
+    assert torch.equal(a["model_state"][key], same["model_state"][key])
+    assert not torch.equal(a["model_state"][key], other["model_state"][key])
+    plain = fresh_checkpoint(source, arch, 5)                # the source's own structure
+    assert (plain["unit_row_version"], plain["weapon_target"], plain["attention_distance"]) == (1, 0, False)
+
+    out = tmp_path / "fresh.pt"
+    argv = ["--vocabulary", str(source), "--out", str(out), "--seed", "5", "--d-model", "48", "--layers", "2",
+            "--heads", "4", "--d-ff", "96", "--unit-row-version", "3", "--weapon-target", "8", "--attention-distance"]
+    assert main(argv) == 0
+    enc, net = load_network(out, CPU)
+    assert net.d_model == 48 and enc.unit_row_version == 3 and net.attention_distance
+    counted = sum(p.numel() for p in net.parameters()) + sum(p.numel() for p in enc.parameters())
+    saved = torch.load(out, map_location="cpu", weights_only=True)["fresh"]["parameters"]
+    assert saved["model"] + saved["encoder"] == counted
+    with pytest.raises(SystemExit):
+        main(argv)
+
+
+def test_the_desktops_guard_names_a_display_reset_and_the_runner_needs_the_gpu_picked(monkeypatch):
+    from scripts.teach_local import ResetGuard, main
+    assert ResetGuard(resets=lambda since: 0)() is None
+    why = ResetGuard(resets=lambda since: 2)()
+    assert "2 display-driver reset(s)" in why and "the teaching" in why
+    monkeypatch.delenv("HIP_VISIBLE_DEVICES", raising=False)
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+    with pytest.raises(SystemExit, match="HIP_VISIBLE_DEVICES"):
+        main(["--keep-awake", "--", "--start", "x"])

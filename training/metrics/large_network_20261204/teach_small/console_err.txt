@@ -1,0 +1,64 @@
+2026-12-04 14:47:42,953 pg_teach INFO 53632 games of rounds 609 to 1027; config {"start_sha256": "a97b4e6484ece9c6a04964f6a596976286e57f91358a5891b0de9aa79db47010", "games": 53632, "games_digest": "a4a0c10876267f74c4baf73655b999e037d115e069ec0b99d93d8095f7397fe6", "seed": 20261204, "lr": 0.0001, "warmup": 100, "chunk_games": 64, "streams": 4, "group_decisions": 8192, "slots": 64, "fp16": true, "packed": true, "probe_games": 8, "probe_every": 25}
+2026-12-04 14:47:43,493 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-04 14:47:48,273 pg_teach INFO chunk 0: 64 games, 111 game-sides taught in 28 groups (17 sides of other players left out)
+2026-12-04 14:47:48,428 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-04 14:47:49,979 wesnoth_ai.hip_kernels INFO hip kernels: built for gfx1032 on cuda:0
+2026-12-04 14:47:50,279 wesnoth_ai.hip_distance INFO hip distance attention forward: built for gfx1032 on cuda:0
+2026-12-04 14:51:03,285 pg_teach INFO probe at step 0: 15 game-sides, 4956 decisions in 195 s; policy CE 5.1439, KL from the players 4.4018, value CE 3.8395 (squared error 1.009, the players' 0.432)
+2026-12-04 14:51:06,386 wesnoth_ai.hip_distance INFO hip distance attention backward: built for gfx1032 on cuda:0
+2026-12-04 14:52:25,882 pg_teach INFO step 1: 4 game-sides, 714 decisions in 81 s; policy CE 4.7838, KL from the players 4.0609, value CE 3.8100 (squared error 0.978, the players' 0.657); lr 1e-06, update 0.0121
+2026-12-04 14:53:25,404 pg_teach INFO step 2: 4 game-sides, 519 decisions in 58 s; policy CE 4.6990, KL from the players 3.9993, value CE 3.8527 (squared error 1.004, the players' 0.320); lr 2e-06, update 0.021
+2026-12-04 14:54:37,058 pg_teach INFO step 3: 4 game-sides, 639 decisions in 70 s; policy CE 4.7918, KL from the players 4.0698, value CE 3.8191 (squared error 0.997, the players' 0.835); lr 3e-06, update 0.0288
+2026-12-04 14:56:31,490 pg_teach INFO step 4: 4 game-sides, 881 decisions in 113 s; policy CE 4.8736, KL from the players 4.1188, value CE 3.8150 (squared error 1.019, the players' 0.223); lr 4e-06, update 0.0346
+2026-12-04 14:57:09,792 pg_teach INFO step 5: 3 game-sides, 262 decisions in 37 s; policy CE 4.5694, KL from the players 3.8333, value CE 3.7625 (squared error 0.989, the players' 0.474); lr 5e-06, update 0.038
+2026-12-04 15:04:42,763 pg_teach INFO step 6: 4 game-sides, 2283 decisions in 451 s; policy CE 5.6109, KL from the players 4.7827, value CE 3.7748 (squared error 1.002, the players' 1.216); lr 6e-06, update 0.0401
+2026-12-04 15:07:15,179 pg_teach INFO step 7: 4 game-sides, 1175 decisions in 151 s; policy CE 5.2158, KL from the players 4.4622, value CE 3.7946 (squared error 1.032, the players' 0.269); lr 7e-06, update 0.0454
+2026-12-04 15:08:09,529 pg_teach INFO step 8: 4 game-sides, 469 decisions in 53 s; policy CE 4.5714, KL from the players 3.8923, value CE 3.7365 (squared error 1.002, the players' 0.712); lr 8e-06, update 0.0505
+2026-12-04 15:13:08,071 pg_teach INFO step 9: 4 game-sides, 1939 decisions in 297 s; policy CE 5.2615, KL from the players 4.4987, value CE 3.7343 (squared error 1.036, the players' 0.774); lr 9e-06, update 0.0549
+2026-12-04 15:14:29,755 pg_teach INFO step 10: 4 game-sides, 677 decisions in 80 s; policy CE 4.5737, KL from the players 3.9168, value CE 3.6598 (squared error 0.998, the players' 0.294); lr 1e-05, update 0.0605
+2026-12-04 15:15:49,000 pg_teach INFO step 11: 4 game-sides, 745 decisions in 78 s; policy CE 4.3036, KL from the players 3.6051, value CE 3.6100 (squared error 0.958, the players' 0.616); lr 1.1e-05, update 0.0632
+2026-12-04 15:18:33,757 pg_teach INFO step 12: 4 game-sides, 1465 decisions in 163 s; policy CE 4.4734, KL from the players 3.8714, value CE 3.6404 (squared error 0.979, the players' 0.751); lr 1.2e-05, update 0.0686
+2026-12-04 15:18:34,648 pg_teach INFO saved at step 12 (chunk 0, group 12)
+2026-12-04 15:19:37,261 pg_teach INFO step 13: 4 game-sides, 582 decisions in 61 s; policy CE 4.4105, KL from the players 3.7391, value CE 3.5501 (squared error 0.973, the players' 0.450); lr 1.3e-05, update 0.0758
+2026-12-04 15:21:27,727 pg_teach INFO step 14: 4 game-sides, 844 decisions in 109 s; policy CE 4.7847, KL from the players 4.1749, value CE 3.5672 (squared error 1.001, the players' 0.421); lr 1.4e-05, update 0.081
+2026-12-04 15:23:32,434 pg_teach INFO step 15: 4 game-sides, 1020 decisions in 123 s; policy CE 4.8061, KL from the players 4.0720, value CE 3.5067 (squared error 0.996, the players' 0.446); lr 1.5e-05, update 0.086
+2026-12-04 15:25:19,500 pg_teach INFO step 16: 4 game-sides, 913 decisions in 106 s; policy CE 4.5953, KL from the players 3.9230, value CE 3.5760 (squared error 1.000, the players' 0.391); lr 1.6e-05, update 0.0922
+2026-12-04 15:27:43,680 pg_teach INFO step 17: 4 game-sides, 1160 decisions in 143 s; policy CE 4.7626, KL from the players 4.1207, value CE 3.5190 (squared error 1.013, the players' 0.346); lr 1.7e-05, update 0.0992
+2026-12-04 15:30:05,650 pg_teach INFO step 18: 4 game-sides, 1053 decisions in 141 s; policy CE 4.7395, KL from the players 4.0911, value CE 3.4515 (squared error 1.003, the players' 0.343); lr 1.8e-05, update 0.106
+2026-12-04 15:30:52,475 pg_teach INFO step 19: 4 game-sides, 424 decisions in 45 s; policy CE 4.0634, KL from the players 3.3963, value CE 3.6158 (squared error 0.992, the players' 0.826); lr 1.9e-05, update 0.108
+2026-12-04 15:34:10,302 pg_teach INFO step 20: 4 game-sides, 1604 decisions in 196 s; policy CE 4.4089, KL from the players 3.6770, value CE 3.5197 (squared error 0.998, the players' 1.046); lr 2e-05, update 0.109
+2026-12-04 15:36:05,597 pg_teach INFO step 21: 4 game-sides, 979 decisions in 114 s; policy CE 4.4925, KL from the players 3.7418, value CE 3.5080 (squared error 1.001, the players' 0.273); lr 2.1e-05, update 0.109
+2026-12-04 15:39:34,156 pg_teach INFO step 22: 4 game-sides, 1531 decisions in 207 s; policy CE 4.5812, KL from the players 3.8076, value CE 3.3921 (squared error 0.999, the players' 0.871); lr 2.2e-05, update 0.108
+2026-12-04 15:44:01,628 pg_teach INFO step 23: 4 game-sides, 1699 decisions in 266 s; policy CE 4.7834, KL from the players 3.9662, value CE 3.3629 (squared error 0.999, the players' 0.750); lr 2.3e-05, update 0.107
+2026-12-04 15:46:38,169 pg_teach INFO step 24: 4 game-sides, 1230 decisions in 155 s; policy CE 4.5996, KL from the players 3.8749, value CE 3.2385 (squared error 1.000, the players' 0.535); lr 2.4e-05, update 0.106
+2026-12-04 15:49:01,154 pg_teach INFO step 25: 4 game-sides, 1108 decisions in 142 s; policy CE 4.7430, KL from the players 4.0481, value CE 3.1628 (squared error 0.989, the players' 0.311); lr 2.5e-05, update 0.0996
+2026-12-04 15:49:02,258 pg_teach INFO saved at step 25 (chunk 0, group 25)
+2026-12-04 15:52:13,725 pg_teach INFO probe at step 25: 15 game-sides, 4956 decisions in 191 s; policy CE 4.5413, KL from the players 3.7993, value CE 3.1100 (squared error 0.995, the players' 0.432)
+2026-12-04 15:53:42,369 pg_teach INFO step 26: 4 game-sides, 786 decisions in 87 s; policy CE 4.0576, KL from the players 3.3536, value CE 3.2435 (squared error 1.027, the players' 0.339); lr 2.6e-05, update 0.112
+2026-12-04 15:56:27,169 pg_teach INFO step 27: 4 game-sides, 1336 decisions in 163 s; policy CE 4.4317, KL from the players 3.6895, value CE 3.0959 (squared error 1.016, the players' 0.734); lr 2.7e-05, update 0.11
+2026-12-04 15:58:56,429 pg_teach INFO step 28: 4 game-sides, 1280 decisions in 148 s; policy CE 4.2756, KL from the players 3.5921, value CE 3.0670 (squared error 1.003, the players' 0.619); lr 2.8e-05, update 0.099
+2026-12-04 15:59:00,183 pg_teach INFO chunk 1: 64 games, 116 game-sides taught in 29 groups (12 sides of other players left out)
+2026-12-04 16:01:17,050 pg_teach INFO step 29: 4 game-sides, 1113 decisions in 135 s; policy CE 4.3077, KL from the players 3.6021, value CE 2.9893 (squared error 1.002, the players' 0.611); lr 2.9e-05, update 0.0978
+2026-12-04 16:02:42,160 pg_teach INFO step 30: 4 game-sides, 651 decisions in 84 s; policy CE 4.5373, KL from the players 3.8559, value CE 2.7353 (squared error 0.972, the players' 0.455); lr 3e-05, update 0.103
+2026-12-04 16:04:37,637 pg_teach INFO step 31: 4 game-sides, 1012 decisions in 114 s; policy CE 4.3357, KL from the players 3.6965, value CE 2.6679 (squared error 0.997, the players' 0.598); lr 3.1e-05, update 0.0982
+2026-12-04 16:05:26,755 pg_teach INFO step 32: 4 game-sides, 440 decisions in 48 s; policy CE 3.7728, KL from the players 3.1508, value CE 2.8490 (squared error 1.073, the players' 0.314); lr 3.2e-05, update 0.0996
+2026-12-04 16:08:04,165 pg_teach INFO step 33: 4 game-sides, 1267 decisions in 156 s; policy CE 4.2935, KL from the players 3.6381, value CE 2.5988 (squared error 1.044, the players' 0.369); lr 3.3e-05, update 0.103
+2026-12-04 16:09:38,825 pg_teach INFO step 34: 4 game-sides, 785 decisions in 93 s; policy CE 4.1385, KL from the players 3.4971, value CE 2.5014 (squared error 1.036, the players' 0.223); lr 3.4e-05, update 0.0989
+2026-12-04 16:12:52,470 pg_teach INFO step 35: 4 game-sides, 1669 decisions in 192 s; policy CE 4.2328, KL from the players 3.5613, value CE 2.3086 (squared error 1.002, the players' 1.007); lr 3.5e-05, update 0.0973
+2026-12-04 16:15:37,664 pg_teach INFO step 36: 4 game-sides, 1318 decisions in 164 s; policy CE 4.4685, KL from the players 3.7852, value CE 2.2140 (squared error 0.996, the players' 0.389); lr 3.6e-05, update 0.102
+2026-12-04 16:19:02,398 pg_teach INFO step 37: 4 game-sides, 1722 decisions in 203 s; policy CE 4.3594, KL from the players 3.6826, value CE 2.0733 (squared error 0.993, the players' 0.782); lr 3.7e-05, update 0.101
+2026-12-04 16:19:03,337 pg_teach INFO saved at step 37 (chunk 1, group 9)
+2026-12-04 16:20:52,670 pg_teach INFO step 38: 4 game-sides, 950 decisions in 108 s; policy CE 4.0909, KL from the players 3.4219, value CE 1.9872 (squared error 0.994, the players' 0.523); lr 3.8e-05, update 0.104
+2026-12-04 16:23:20,984 pg_teach INFO step 39: 4 game-sides, 1349 decisions in 147 s; policy CE 4.1807, KL from the players 3.4910, value CE 1.9064 (squared error 0.992, the players' 1.114); lr 3.9e-05, update 0.104
+2026-12-04 16:26:14,408 pg_teach INFO step 40: 4 game-sides, 1441 decisions in 172 s; policy CE 4.2900, KL from the players 3.5401, value CE 1.9619 (squared error 1.061, the players' 0.762); lr 4e-05, update 0.106
+2026-12-04 16:28:18,620 pg_teach INFO step 41: 4 game-sides, 1059 decisions in 123 s; policy CE 4.3065, KL from the players 3.5662, value CE 1.7109 (squared error 0.979, the players' 0.573); lr 4.1e-05, update 0.108
+2026-12-04 16:31:08,069 pg_teach INFO step 42: 4 game-sides, 1404 decisions in 168 s; policy CE 4.3115, KL from the players 3.6082, value CE 1.6190 (squared error 0.991, the players' 0.641); lr 4.2e-05, update 0.11
+2026-12-04 16:32:47,254 pg_teach INFO step 43: 4 game-sides, 859 decisions in 98 s; policy CE 4.1058, KL from the players 3.3789, value CE 1.5343 (squared error 0.973, the players' 0.676); lr 4.3e-05, update 0.111
+2026-12-04 16:35:31,166 pg_teach INFO step 44: 4 game-sides, 1218 decisions in 163 s; policy CE 4.5019, KL from the players 3.8297, value CE 1.4978 (squared error 1.004, the players' 0.262); lr 4.4e-05, update 0.115
+2026-12-04 16:37:57,635 pg_teach INFO step 45: 4 game-sides, 1174 decisions in 145 s; policy CE 4.3858, KL from the players 3.6890, value CE 1.4513 (squared error 1.004, the players' 0.560); lr 4.5e-05, update 0.123
+2026-12-04 16:41:17,374 pg_teach INFO step 46: 4 game-sides, 1561 decisions in 198 s; policy CE 4.5362, KL from the players 3.7419, value CE 1.3669 (squared error 0.980, the players' 0.336); lr 4.6e-05, update 0.125
+2026-12-04 16:42:50,998 pg_teach INFO step 47: 4 game-sides, 687 decisions in 92 s; policy CE 4.1521, KL from the players 3.4465, value CE 1.3091 (squared error 0.998, the players' 0.456); lr 4.7e-05, update 0.126
+2026-12-04 16:52:24,505 pg_teach INFO step 48: 4 game-sides, 2504 decisions in 572 s; policy CE 5.3587, KL from the players 4.3815, value CE 1.1897 (squared error 0.909, the players' 0.299); lr 4.8e-05, update 0.142
+2026-12-04 16:55:31,202 pg_teach INFO probe at step 48: 15 game-sides, 4956 decisions in 187 s; policy CE 4.4428, KL from the players 3.7008, value CE 1.1599 (squared error 0.957, the players' 0.432)
+2026-12-04 16:55:32,227 pg_teach INFO saved at step 48 (chunk 1, group 20)
+2026-12-04 16:55:32,525 pg_teach INFO PG_TEACH_LIMIT at step 48, 53500 decisions taught
