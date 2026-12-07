@@ -218,3 +218,149 @@ def test_a_version_3_network_plays_and_passes_games_with_choices(tmp_path):
                         "--device", "cpu", "--workers", "0"]) == 0
     replay = json.loads(grad.with_suffix(".json").read_text(encoding="utf-8"))["replay"]
     assert replay["half_mean_square"] < 1e-9, replay
+
+
+# ---------------------------------------------------------------------------
+# A checkpoint of version 2 widened to version 3
+# ---------------------------------------------------------------------------
+
+HEADS = ("actor_logits", "type_logits", "target_logits", "weapon_logits", "value_logits")
+
+
+def _loud_version_2(tmp_path):
+    """A tiny checkpoint of version 2 whose added columns weigh: version 1
+    widened, then the added projection drawn."""
+    from helpers.pg_games import save_network, tiny_network
+    from tools.widen_unit_rows import NEW_WEIGHT, widen
+    vocab, encoder, model = tiny_network()
+    quiet = tmp_path / "pi2_quiet.pt"
+    widen(save_network(tmp_path / "pi1.pt", vocab, encoder, model), quiet)
+    ck = torch.load(quiet, map_location="cpu", weights_only=True)
+    torch.manual_seed(7)
+    ck["encoder_state"][NEW_WEIGHT] = 0.3 * torch.randn_like(ck["encoder_state"][NEW_WEIGHT])
+    loud = tmp_path / "pi2.pt"
+    torch.save(ck, loud)
+    return loud
+
+
+def _largest_move(out_a, out_b) -> float:
+    """The largest difference between two outputs over the heads' finite
+    entries."""
+    worst = 0.0
+    for name in HEADS:
+        a, b = getattr(out_a, name), getattr(out_b, name)
+        both = torch.isfinite(a) & torch.isfinite(b)
+        assert torch.equal(torch.isfinite(a), torch.isfinite(b)), name
+        if both.any():
+            worst = max(worst, float((a[both] - b[both]).abs().max()))
+    return worst
+
+
+def test_a_checkpoint_widened_to_version_3_is_its_source_where_no_unit_waits(tmp_path):
+    """The widened checkpoint holds the source's weights and one more
+    column of the added projection, at zero. Where no unit waits for its
+    side's choice it gives the source's output: the rows are version 2's
+    with a 0. Where one waits, the options' rows are the unit as it would
+    become, and the output moves by what the old weights read in them.
+    The widening names its source and the widening before it, and a
+    checkpoint of version 3 is refused."""
+    from helpers.pg_games import SLOTS, initial_forward
+    from tools.eval_provenance import file_sha256
+    from tools.pg_pass import load_network
+    from tools.widen_unit_rows import NEW_WEIGHT, WidenRefused, widen
+    source = _loud_version_2(tmp_path)
+    wide = tmp_path / "pi3.pt"
+    rec = widen(source, wide)
+    assert (rec["from_version"], rec["to_version"]) == (2, 3)
+    assert (rec["from_columns"], rec["to_columns"]) == (enc.UNIT_FEAT_DIM_ROWS2, enc.UNIT_FEAT_DIM_ROWS3)
+    old = torch.load(source, map_location="cpu", weights_only=True)
+    new = torch.load(wide, map_location="cpu", weights_only=True)
+    assert new["unit_row_version"] == 3 and new["unit_rows_widened"]["base_sha256"] == file_sha256(source)
+    assert new["unit_rows_widened"]["earlier"] == old["unit_rows_widened"]
+    added = new["encoder_state"][NEW_WEIGHT]
+    assert added.shape == (old["encoder_state"][NEW_WEIGHT].shape[0],
+                           enc.UNIT_FEAT_DIM_ROWS3 - enc.UNIT_FEAT_DIM_PARITY)
+    assert torch.equal(added[:, :-1], old["encoder_state"][NEW_WEIGHT]) and not added[:, -1].any()
+    for part in ("encoder_state", "model_state"):
+        assert list(new[part]) == list(old[part])
+        for name, weight in old[part].items():
+            if name != NEW_WEIGHT:
+                assert torch.equal(new[part][name], weight), name
+    with pytest.raises(WidenRefused, match="version 3"):
+        widen(wide, tmp_path / "again.pt")
+
+    cpu = torch.device("cpu")
+    enc2, model2 = load_network(source, cpu)
+    enc3, model3 = load_network(wide, cpu)
+    assert (enc2.unit_row_version, enc3.unit_row_version) == (2, 3)
+    vocab = dict(type_to_id=enc2.unit_type_to_id, faction_to_id=enc2.faction_to_id)
+
+    def outputs(cs):
+        with torch.no_grad():
+            return (initial_forward(model2, enc2, [cs.encode_raw(unit_row_version=2, **vocab, **RECIPE)], SLOTS),
+                    initial_forward(model3, enc3, [cs.encode_raw(unit_row_version=3, **vocab, **RECIPE)], SLOTS))
+
+    quiet = core_of(record([("Lieutenant", 1, 0, 3, True), ("Lieutenant", 2, 19, 3, True),
+                            ("Spearman", 1, 3, 3, False), ("Spearman", 2, 4, 3, False)],
+                           recruits={1: ["Spearman", "Mage", "Horseman"]}, fog=False))
+    quiet.apply_command(["init_side", 1])
+    # One more column of zeros in a matrix product may reorder its sums: equal to rounding.
+    assert _largest_move(*outputs(quiet)) < 1e-5
+    sim, _unit = _waiting("Dark Sorcerer")
+    assert _largest_move(*outputs(sim.core)) > 1e-3, "the options' rows changed, and the network reads them"
+
+
+def test_the_optimizer_state_follows_a_checkpoint_to_version_3(tmp_path):
+    """A round of the loop's tools at version 2 (games, pass, one Adam
+    step), the stepped checkpoint and its optimizer state widened, then a
+    round at version 3 from the carried state. The projection's moments
+    gain the new column at zero and its step count stays, so the step
+    after the widening is every parameter's second; the pass of the
+    version-3 games reproduces the players' logged probabilities."""
+    import json
+    from helpers.pg_games import selfplay_games
+    import tools.pg_game_pass as gp
+    from tools.eval_provenance import file_sha256
+    from tools.pg_adam_step import adam_step
+    from tools.widen_unit_rows import PARAMETER, WidenRefused, widen, widen_state
+    lr = 1e-5
+
+    def round_of(theta, name, state=None):
+        games = tmp_path / f"games_{name}"
+        selfplay_games(theta, games, [(1, 13), (2, 7)])
+        grad = tmp_path / f"grad_{name}.pt"
+        assert gp.main(["--checkpoint", str(theta), "--games", str(games), "--out", str(grad), "--device", "cpu",
+                        "--workers", "0"]) == 0
+        replay = json.loads(grad.with_suffix(".json").read_text(encoding="utf-8"))["replay"]
+        assert replay["half_mean_square"] < 1e-9, replay
+        out, state_out = tmp_path / f"pi_{name}.pt", tmp_path / f"adam_{name}.pt"
+        return out, state_out, adam_step(theta, grad, state, lr, out, state_out)
+
+    theta1, adam1, _step1 = round_of(_loud_version_2(tmp_path), "a")
+    wide, wide_state = tmp_path / "pi_wide.pt", tmp_path / "adam_wide.pt"
+    rec = widen(theta1, wide, adam1, wide_state)
+    assert rec["state"]["step"] == 1
+    before = torch.load(adam1, map_location="cpu", weights_only=True)
+    state = torch.load(wide_state, map_location="cpu", weights_only=True)
+    assert state["checkpoint_sha256"] == file_sha256(wide) == rec["checkpoint_sha256"]
+    assert state["names"] == list(before["names"]) and state["step"] == before["step"]
+    index = state["names"].index(PARAMETER)
+    assert set(state["optimizer"]["state"]) == set(before["optimizer"]["state"])
+    for key in ("exp_avg", "exp_avg_sq"):
+        got, want = state["optimizer"]["state"][index][key], before["optimizer"]["state"][index][key]
+        assert got.shape == (want.shape[0], want.shape[1] + 1)
+        assert torch.equal(got[:, :-1], want) and not got[:, -1].any() and want.any()
+    assert int(state["optimizer"]["state"][index]["step"]) == 1
+    with pytest.raises(WidenRefused, match="does not continue"):
+        widen_state(before, "0" * 64, "", version=2)
+
+    theta2, adam2, step2 = round_of(wide, "b", wide_state)
+    assert step2["step"] == 2
+    stepped = torch.load(theta2, map_location="cpu", weights_only=True)
+    assert stepped["unit_row_version"] == 3
+    weight = stepped["encoder_state"]["unit_feat_proj2.weight"]
+    source = torch.load(wide, map_location="cpu", weights_only=True)["encoder_state"]["unit_feat_proj2.weight"]
+    assert weight.shape == source.shape and bool(torch.isfinite(weight).all())
+    assert (weight[:, :-1] - source[:, :-1]).abs().max() > 0, "the projection trains on"
+    after = torch.load(adam2, map_location="cpu", weights_only=True)["optimizer"]["state"]
+    assert int(after[index]["step"]) == 2 and int(after[0]["step"]) == 2
