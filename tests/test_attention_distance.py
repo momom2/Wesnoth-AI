@@ -129,23 +129,27 @@ def test_a_terms_segment_biases_follow_the_offsets_and_are_built_once():
 
 
 def test_stream_rows_and_a_states_tokens_get_their_places():
-    """Hexes, units and sightings stand on their hex; recruit rows and the
-    rows after the sightings stand nowhere."""
+    """Hexes, units and sightings stand on their hex, and a recruit row
+    where the core puts it (the leader's hex, or the hex of the unit whose
+    options the rows are); the rows after the sightings stand nowhere."""
     hexes, units, sights = [(0, 0), (1, 0), (2, 5), (3, 1)], [(2, 5), (9, 9), (1, 0)], [(4, 4)]
+    recruits = [(2, 5), (9, 9), (9, 9)]                  # the first sample's leader, then the second's
     as_arrays = lambda pts: tuple(np.array(c, dtype=np.int64) for c in zip(*pts))  # noqa: E731
-    (hx, hy), (ux, uy), (sx, sy) = as_arrays(hexes), as_arrays(units), as_arrays(sights)
+    (hx, hy), (ux, uy), (sx, sy), (rx, ry) = (as_arrays(hexes), as_arrays(units), as_arrays(sights),
+                                              as_arrays(recruits))
     positions = {"hex_xs": torch.from_numpy(hx), "hex_ys": torch.from_numpy(hy),
                  "unit_xs": torch.from_numpy(ux), "unit_ys": torch.from_numpy(uy),
+                 "recruit_xs": torch.from_numpy(rx), "recruit_ys": torch.from_numpy(ry),
                  "sight_xs": torch.from_numpy(sx), "sight_ys": torch.from_numpy(sy)}
     # Two samples: (U, R, H) = (2, 1, 3) and (1, 2, 1); one sighting in the second; 5 rows after them.
     sizes, sightings = [(2, 1, 3), (1, 2, 1)], [0, 1]
     n_rows = 4 + 3 + 3 + 1 + 5
     got = ad.stream_places(positions, sizes, sightings, n_rows)
-    want = _codes(hexes + units + [None] * 3 + sights + [None] * 5)
+    want = _codes(hexes + units + recruits + sights + [None] * 5)
     assert got.dtype == torch.int32 and torch.equal(got, want)
     raw = SimpleNamespace(hex_xs=hx[:3], hex_ys=hy[:3], unit_xs=ux[:2], unit_ys=uy[:2],
-                          recruit_type_ids=np.zeros(1, dtype=np.int64), sight_xs=sx, sight_ys=sy)
+                          recruit_xs=rx[:1], recruit_ys=ry[:1], sight_xs=sx, sight_ys=sy)
     assert torch.equal(torch.from_numpy(ad.state_places(raw)),
-                       _codes(hexes[:3] + units[:2] + [None] + sights))
+                       _codes(hexes[:3] + units[:2] + recruits[:1] + sights))
     raw.sight_xs = None                                               # an encoder without the sighting stream
-    assert torch.equal(torch.from_numpy(ad.state_places(raw)), _codes(hexes[:3] + units[:2] + [None]))
+    assert torch.equal(torch.from_numpy(ad.state_places(raw)), _codes(hexes[:3] + units[:2] + recruits[:1]))

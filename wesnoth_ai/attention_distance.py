@@ -14,11 +14,18 @@ every layer, here with the board's hex distance as the distance.
 The table is [heads, DISTANCE_ENTRIES] and starts at zero, so a network
 with the term begins as the same network without it.
 
-Which tokens stand on the board: a hex token, a unit token and a sighting
-token, each on its hex. A row of the recruit stream stands nowhere (a
-recruit option has no hex until the side picks one, and an advancement
-option is not on the board beside the unit it would replace), as do the
-memory tokens, the global token and the end-of-turn token.
+Which tokens stand on the board (the user's ruling of 2026-12-07:
+"Recruit should always be located, and advancement too."):
+- a hex token, a unit token and a sighting token, each on its hex;
+- a row of the recruit stream, where its own position embedding already
+  puts it (the core's `recruit_xs`, `recruit_ys`): a recruit option on
+  the hex of the side's leader, who recruits it, and an advancement
+  option on the hex of the unit that waits for the choice. A side with
+  no leader on the board has its recruit rows at (0, 0), as in the
+  embedding.
+
+The memory tokens, the global token and the end-of-turn token stand
+nowhere.
 
 This module is the term's definition in plain torch: the places' codes,
 the pair's entry, and the bias matrix of one segment. The packed trunk's
@@ -90,7 +97,7 @@ def state_places(raw) -> np.ndarray:
     """The codes of one state's tokens in stream order (its hexes, units,
     recruit rows and sightings), int32 on the host, from its RawEncoded."""
     parts = [place_codes(raw.hex_xs, raw.hex_ys), place_codes(raw.unit_xs, raw.unit_ys),
-             np.full(raw.recruit_type_ids.shape[0], NO_PLACE_CODE, dtype=np.int32)]
+             place_codes(raw.recruit_xs, raw.recruit_ys)]
     if getattr(raw, "sight_xs", None) is not None:
         parts.append(place_codes(raw.sight_xs, raw.sight_ys))
     return np.concatenate(parts)
@@ -102,14 +109,17 @@ def stream_places(positions: Dict[str, torch.Tensor], sizes: Sequence[Tuple[int,
     order: every sample's hexes, then the units, the recruit rows, the
     sightings, and after them rows that stand nowhere), int32 [n_rows] on
     the device, from the staged batch's position fields (`hex_xs`, `hex_ys`,
-    `unit_xs`, `unit_ys`, `sight_xs`, `sight_ys`; int64) and the per-sample
-    sizes (U_b, R_b, H_b)."""
+    `unit_xs`, `unit_ys`, `recruit_xs`, `recruit_ys`, `sight_xs`,
+    `sight_ys`; int64) and the per-sample sizes (U_b, R_b, H_b)."""
     n_hex, n_unit, n_recruit = (sum(s[i] for s in sizes) for i in (2, 0, 1))
     out = torch.full((n_rows,), NO_PLACE_CODE, dtype=torch.int32, device=positions["hex_xs"].device)
     if n_hex:
         out[:n_hex] = _codes(positions["hex_xs"], positions["hex_ys"])
     if n_unit:
         out[n_hex:n_hex + n_unit] = _codes(positions["unit_xs"], positions["unit_ys"])
+    if n_recruit:
+        r0 = n_hex + n_unit
+        out[r0:r0 + n_recruit] = _codes(positions["recruit_xs"], positions["recruit_ys"])
     n_sighting = sum(sighting_counts or ())
     if n_sighting:
         s0 = n_hex + n_unit + n_recruit
