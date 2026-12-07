@@ -90,8 +90,17 @@ def _args(tmp_path, *extra):
     return args
 
 
-def _loop(tmp_path, fake, *extra):
-    return sl.Loop(_args(tmp_path, *extra), runner=fake, resets=lambda t0: 0)
+def _loop(tmp_path, fake, *extra, gpu_yield=None):
+    """The loop on the fake tools. Asked to yield, it reads `gpu_yield`, or
+    a card nothing else uses: never the machine's own counters."""
+    from scripts.gpu_yield import GpuYield
+    args = _args(tmp_path, *extra)
+    if gpu_yield is None and (args.yield_gpu > 0 or args.yield_gpu_mb > 0):
+        gpu_yield = GpuYield(threshold=args.yield_gpu, memory_mb=args.yield_gpu_mb, sample=lambda: {},
+                             memory_sample=lambda: ({}, {}))
+    loop = sl.Loop(args, runner=fake, resets=lambda t0: 0, gpu_yield=gpu_yield)
+    loop.poll_s = 0.01
+    return loop
 
 
 def _flag(cmd, flag):
@@ -333,3 +342,37 @@ def test_the_driver_imports_no_torch():
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-2000:]
     assert r.stdout.strip() == "False"
+
+
+def test_no_tool_starts_while_the_users_programs_hold_the_card(tmp_path):
+    """Under --yield-gpu-mb the run's first tool, the start network's
+    match, waits until the others have left the card's memory, and the
+    match is not told to yield a second time. A STOP file ends such a
+    wait, the tool not started."""
+    from scripts.gpu_yield import GpuYield
+    card = "0x00000000_0x0000cb34"
+    held = [4400.0, 4400.0, 4400.0]
+
+    def memory():
+        return ({card: held.pop(0) if held else 900.0}, {})
+    fake = FakeTools()
+    y = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=0.001, memory_sample=memory)
+    loop = _loop(tmp_path, fake, "--max-rounds", "1", "--yield-gpu-mb", "2600", gpu_yield=y)
+    assert loop.run() == 0
+    assert not held and fake.calls[0][0] == "match at step 0"
+    assert not any(tok.startswith("--yield") for _, cmd in fake.calls for tok in cmd)
+    text = (loop.out / "runner.log").read_text(encoding="utf-8")
+    assert "match at step 0: not started, the GPU is the user's (other programs hold 4,400 MB" in text
+
+    def stop_at_the_second_reading():
+        seen.append(1)
+        if len(seen) == 2:
+            (again.out / "STOP").write_text("asked\n", encoding="utf-8")
+        return ({card: 4400.0}, {})
+    seen, fake2 = [], FakeTools()
+    (tmp_path / "second").mkdir()
+    y2 =GpuYield(threshold=0, memory_mb=2600, quiet_minutes=60, memory_sample=stop_at_the_second_reading)
+    again = _loop(tmp_path / "second", fake2, "--max-rounds", "1", "--yield-gpu-mb", "2600", gpu_yield=y2)
+    with pytest.raises(sl.Stopped, match="STOP found while match at step 0 waited for the GPU"):
+        again.run()
+    assert fake2.calls == []

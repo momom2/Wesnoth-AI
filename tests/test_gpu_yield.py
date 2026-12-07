@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from gpu_yield import GpuYield, busiest_other, parse_samples  # noqa: E402
+from gpu_yield import GpuYield, busiest_other, others_memory_mb, parse_memory, parse_samples  # noqa: E402
+
+CARD, CHIP = "0x00000000_0x0000cb34", "0x00000000_0x0000aa11"      # two adapters
 
 
 def test_parse_keeps_each_process_busiest_engine():
@@ -76,3 +81,96 @@ def test_run_match_steps_aside_and_runs_the_match_again(tmp_path):
     assert rc == 0
     assert starts.read_text().split() == ["start", "start"]
     assert "yielded to the user" in (tmp_path / "runner.log").read_text(encoding="utf-8")
+
+
+# ---- the card's memory ------------------------------------------------------------
+
+def test_the_memory_counters_parse_by_adapter_and_process():
+    """What the others hold on an adapter is its total less the run's own
+    share, whatever the processes' figures add up to; the reading is the
+    adapter where they hold the most."""
+    text = (f"luid_{CARD}_phys_0=4294967296\n"
+            f"luid_{CHIP}_phys_0=419430400\n"
+            f"pid_2796_luid_{CARD}_phys_0=3221225472\n"
+            f"pid_9000_luid_{CARD}_phys_0=2147483648\n"
+            "garbage line\n"
+            f"pid_9000_luid_{CHIP}_phys_0=notanumber\n")
+    adapters, processes = parse_memory(text)
+    assert adapters == {CARD: 4096.0, CHIP: 400.0}
+    assert processes == {(CARD, 2796): 3072.0, (CARD, 9000): 2048.0}
+    assert others_memory_mb((adapters, processes), {2796}) == 1024.0
+    assert others_memory_mb((adapters, processes), set()) == 4096.0
+    assert others_memory_mb(({CARD: 300.0, CHIP: 400.0}, {}), {2796}) == 400.0
+    assert others_memory_mb(({}, {}), {2796}) == 0.0
+
+
+def test_memory_the_others_hold_makes_the_gpu_theirs_without_any_time_used():
+    """A game left open uses almost no time and holds its memory: the run
+    does not start, and one in flight steps aside after two such samples.
+    The run's own memory is not the others'."""
+    readings = iter([({CARD: 4400.0}, {}),
+                     ({CARD: 6500.0}, {(CARD, 1): 5000.0}),
+                     ({CARD: 7700.0}, {(CARD, 1): 5000.0}),
+                     ({CARD: 7700.0}, {(CARD, 1): 5000.0})])
+    y = GpuYield(threshold=15, busy_samples=2, memory_mb=2600, sample=lambda: {9000: 3.0},
+                 memory_sample=lambda: next(readings))
+    assert "other programs hold 4,400 MB" in y.busy_now({1})
+    assert y.step_aside({1}) is None          # 1,500 MB held by the others
+    assert y.step_aside({1}) is None          # 2,700 MB: one busy sample
+    assert "2,700 MB" in y.step_aside({1})    # two in a row
+
+
+def test_the_policy_of_a_runners_arguments_reads_what_they_ask():
+    assert GpuYield.from_args(SimpleNamespace()) is None
+    assert GpuYield.from_args(SimpleNamespace(yield_gpu=0.0, yield_gpu_mb=0.0, yield_quiet_min=10.0)) is None
+    y = GpuYield.from_args(SimpleNamespace(yield_gpu=0.0, yield_gpu_mb=2600.0, yield_quiet_min=5.0))
+    assert (y.threshold, y.memory_mb, y.quiet_s) == (0.0, 2600.0, 300.0)
+    y = GpuYield.from_args(SimpleNamespace(yield_gpu=20.0, yield_quiet_min=10.0))
+    assert (y.threshold, y.memory_mb, y.quiet_s) == (20.0, 0.0, 600.0)
+    # At threshold 0 the time is not read, and at 0 MB the memory is not.
+    none = GpuYield(threshold=0, memory_mb=2600, sample=lambda: {9000: 99.0},
+                    memory_sample=lambda: ({CARD: 100.0}, {}))
+    assert none.busy_now({1}) is None
+    assert GpuYield(threshold=15, sample=lambda: {9000: 1.0},
+                    memory_sample=lambda: ({CARD: 8000.0}, {})).busy_now({1}) is None
+
+
+def test_a_wait_ends_on_its_stop():
+    now = [0.0]
+    asked = iter([None, None, "a STOP file"])
+    y = GpuYield(threshold=15, quiet_minutes=60, sample=lambda: {9000: 80.0})
+
+    def sleep(s):
+        now[0] += s
+    why = y.wait_until_quiet(lambda: {1}, every_s=30, log=lambda m: None, clock=lambda: now[0], sleep=sleep,
+                             stop=lambda: next(asked))
+    assert why == "a STOP file" and now[0] == 90
+
+
+def test_run_match_does_not_start_on_a_card_in_use(tmp_path):
+    """Other programs hold the card's memory: the tool starts only once
+    they have left it for the quiet spell. A stop asked during such a wait
+    ends it, the tool never started."""
+    from scripts.local_machine import ToolStopped, run_match
+    readings, starts = [], []
+
+    def memory():
+        readings.append(1)
+        return ({CARD: 4400.0 if len(readings) <= 3 else 900.0}, {})
+
+    def runner(out, name, cmd, log_name, timeout_min, python, **kw):
+        starts.append(len(readings))
+        return 0
+    y = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=0.005, memory_sample=memory)
+    assert run_match(tmp_path, "toy", ["toy.py"], "toy.log", 5, sys.executable, gpu_yield=y, poll_s=0.05,
+                     runner=runner) == 0
+    assert len(starts) == 1 and starts[0] > 3
+    text = (tmp_path / "runner.log").read_text(encoding="utf-8")
+    assert "toy: not started, the GPU is the user's (other programs hold 4,400 MB" in text
+    assert "the tool runs" in text
+
+    held = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=60, memory_sample=lambda: ({CARD: 4400.0}, {}))
+    with pytest.raises(ToolStopped, match="a STOP file"):
+        run_match(tmp_path, "toy", ["toy.py"], "toy.log", 5, sys.executable, gpu_yield=held, poll_s=0.05,
+                  runner=runner, while_waiting=lambda: "a STOP file")
+    assert len(starts) == 1

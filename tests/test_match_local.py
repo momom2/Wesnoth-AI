@@ -93,6 +93,9 @@ def _declared(tool: str) -> set:
 @pytest.mark.parametrize("tool, argv", [
     ("tools/run_elo_batch.py", lambda tmp: ml.match_argv(
         ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, []), _ref(), tmp, 800, 900000, 1500, 96, 8, 38)),
+    ("tools/run_elo_batch.py", lambda tmp: ml.match_argv(
+        ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, []), _ref(), tmp, 800, 900000, 1500, 64, 8, 38,
+        ml.DECODE_SAMPLED, 32)),
     ("tools/elo_collect.py", lambda tmp: ml.fit_argv(tmp, REF_LABEL, tmp / "fit.json")),
 ])
 def test_every_flag_the_script_passes_is_one_its_tool_declares(tool, argv, tmp_path):
@@ -555,3 +558,16 @@ def test_the_tools_python_is_the_repositorys_venv_when_there_is_one(tmp_path):
 def test_the_reference_flags_are_the_reference_players():
     assert lm.reference_flags("b", sys.executable) == batch_flags("b")
     assert lm.reference_flags("a", sys.executable) == batch_flags("a")
+
+
+def test_the_forward_is_capped_only_when_asked(tmp_path):
+    """--max-batch reaches run_elo_batch as its forward's cap; without it
+    the tool keeps its own (the games in flight)."""
+    cand = ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, [])
+    plain = ml.match_argv(cand, _ref(), tmp_path, 800, 900000, 1500, 96, 8, 38)
+    assert "--inference-max-batch" not in plain
+    capped = ml.match_argv(cand, _ref(), tmp_path, 800, 900000, 1500, 64, 8, 38, ml.DECODE_SAMPLED, 32)
+    assert capped[-2:] == ["--inference-max-batch", "32"] and capped[:-2] != plain
+    args = ml.parse_args(["--label", "x", "--checkpoint", "c.pt", "--out", str(tmp_path), "--max-batch", "32",
+                          "--yield-gpu-mb", "2600"])
+    assert (args.max_batch, args.yield_gpu_mb) == (32, 2600.0)

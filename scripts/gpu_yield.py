@@ -2,18 +2,32 @@
 option 3): watch the GPU use of every process outside a run's own tree and
 say when the run should step aside and when it may come back.
 
-Windows reports each process's share of each GPU engine's time as the
-performance counter `\\GPU Engine(*)\\Utilization Percentage`, one instance
-per process and engine (`pid_<pid>_luid_..._engtype_3D`, `..._Compute 1`,
-...). A process's use here is its busiest engine's percentage. Typing,
-browsing and the compositor stay in single digits; a game or a 3D program
-takes most of an engine.
+Two readings, each from Windows' performance counters.
+
+**Time.** `\\GPU Engine(*)\\Utilization Percentage` is each process's share
+of each GPU engine's time, one instance per process and engine
+(`pid_<pid>_luid_..._engtype_3D`, `..._Compute 1`, ...). A process's use
+here is its busiest engine's percentage. Typing, browsing and the
+compositor stay in single digits; a game or a 3D program takes most of an
+engine.
+
+**Memory.** `\\GPU Adapter Memory(*)\\Dedicated Usage` is the memory held on
+each adapter (`luid_<adapter>_phys_0`), and the same counter of
+`\\GPU Process Memory(*)` what each process holds on each
+(`pid_<pid>_luid_<adapter>_phys_0`). What the others hold on an adapter is
+its total less the run's own processes' share, and the reading is the
+largest over the adapters. The processes' own figures are not summed: they
+count shared surfaces more than once and add up to more than the adapter
+holds. A game left open holds its memory while it takes almost no time, and
+a run that needs most of the card then spills out of it, so time alone does
+not say that the card is free.
 
 The policy:
-- step aside when some process outside the run has used at least
-  `threshold` percent for `busy_samples` samples in a row;
-- come back when no process outside the run has reached `threshold` for
-  `quiet_minutes`.
+- the GPU is the user's when some process outside the run uses at least
+  `threshold` percent of an engine (0: time is not read), or when the
+  others hold at least `memory_mb` MB (0: memory is not read);
+- step aside when it has been theirs for `busy_samples` samples in a row;
+- come back, or start, when it has not been theirs for `quiet_minutes`.
 
 The caller stops its work when told to step aside: a match resumes,
 losing only its games in flight.
@@ -27,7 +41,30 @@ import time
 from typing import Callable, Dict, Iterable, Optional, Set, Tuple
 
 _COUNTER = r"\GPU Engine(*)\Utilization Percentage"
+_MEMORY_COUNTERS = (r"\GPU Adapter Memory(*)\Dedicated Usage", r"\GPU Process Memory(*)\Dedicated Usage")
 _INSTANCE = re.compile(r"pid_(\d+)_")
+_ADAPTER = re.compile(r"^luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys_\d+$", re.IGNORECASE)
+_PROCESS = re.compile(r"^pid_(\d+)_luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys_\d+$", re.IGNORECASE)
+_MB = 1024.0 * 1024.0
+
+# One memory reading: ({adapter: MB held on it}, {(adapter, pid): MB the process holds on it}).
+Memory = Tuple[Dict[str, float], Dict[Tuple[str, int], float]]
+
+
+def _counter_lines(counters: Iterable[str], timeout_s: float) -> Optional[str]:
+    """One sample of `counters` as `instance=value` lines; None off Windows
+    or when they cannot be read (no GPU counters, a timeout)."""
+    if sys.platform != "win32":
+        return None
+    paths = ", ".join(f"'{c}'" for c in counters)
+    cmd = (f"(Get-Counter {paths} -ErrorAction Stop).CounterSamples | "
+           f"ForEach-Object {{ $_.InstanceName + '=' + $_.CookedValue }}")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
+                           text=True, timeout=timeout_s)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
 
 
 def parse_samples(text: str) -> Dict[int, float]:
@@ -52,16 +89,50 @@ def gpu_use_by_pid(timeout_s: float = 60.0) -> Dict[int, float]:
     """One counter sample: each process's busiest GPU engine, in percent.
     {} off Windows or when the counter cannot be read (no GPU counters, a
     timeout): the caller then sees no use."""
-    if sys.platform != "win32":
-        return {}
-    cmd = (f"(Get-Counter '{_COUNTER}' -ErrorAction Stop).CounterSamples | "
-           f"ForEach-Object {{ $_.InstanceName + '=' + $_.CookedValue }}")
-    try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
-                           text=True, timeout=timeout_s)
-    except (OSError, subprocess.TimeoutExpired):
-        return {}
-    return parse_samples(r.stdout) if r.returncode == 0 else {}
+    text = _counter_lines([_COUNTER], timeout_s)
+    return parse_samples(text) if text is not None else {}
+
+
+def parse_memory(text: str) -> Memory:
+    """`instance=bytes` lines of the two memory counters as one reading."""
+    adapters: Dict[str, float] = {}
+    processes: Dict[Tuple[str, int], float] = {}
+    for line in text.splitlines():
+        name, sep, value = line.strip().rpartition("=")
+        if not sep:
+            continue
+        try:
+            mb = float(value) / _MB
+        except ValueError:
+            continue
+        m = _PROCESS.match(name)
+        if m is not None:
+            key = (m.group(2).lower(), int(m.group(1)))
+            processes[key] = processes.get(key, 0.0) + mb
+            continue
+        m = _ADAPTER.match(name)
+        if m is not None:
+            adapters[m.group(1).lower()] = adapters.get(m.group(1).lower(), 0.0) + mb
+    return adapters, processes
+
+
+def gpu_memory(timeout_s: float = 60.0) -> Memory:
+    """One reading of the memory counters; ({}, {}) off Windows or when
+    they cannot be read: the caller then sees no memory held."""
+    text = _counter_lines(_MEMORY_COUNTERS, timeout_s)
+    return parse_memory(text) if text is not None else ({}, {})
+
+
+def others_memory_mb(memory: Memory, own: Iterable[int]) -> float:
+    """The MB that processes outside `own` hold on the adapter where they
+    hold the most: each adapter's total less what `own` holds on it."""
+    adapters, processes = memory
+    own = set(own)
+    mine: Dict[str, float] = {}
+    for (adapter, pid), mb in processes.items():
+        if pid in own:
+            mine[adapter] = mine.get(adapter, 0.0) + mb
+    return max((total - mine.get(adapter, 0.0) for adapter, total in adapters.items()), default=0.0)
 
 
 def tree_pids(root: int) -> Set[int]:
@@ -89,36 +160,68 @@ class GpuYield:
     """The policy over successive samples (module docstring)."""
 
     def __init__(self, threshold: float = 15.0, busy_samples: int = 2, quiet_minutes: float = 10.0,
-                 sample: Callable[[], Dict[int, float]] = gpu_use_by_pid):
+                 sample: Callable[[], Dict[int, float]] = gpu_use_by_pid, memory_mb: float = 0.0,
+                 memory_sample: Callable[[], Memory] = gpu_memory):
         self.threshold = float(threshold)
+        self.memory_mb = float(memory_mb)
         self.busy_samples = int(busy_samples)
         self.quiet_s = 60.0 * float(quiet_minutes)
         self._sample = sample
+        self._memory_sample = memory_sample
         self._busy_run = 0
 
-    def step_aside(self, own: Iterable[int]) -> Optional[str]:
-        """Takes one sample. Returns why the run should step aside now (a
-        process and its use), or None."""
-        pid, pct = busiest_other(self._sample(), own)
-        if pid is not None and pct >= self.threshold:
-            self._busy_run += 1
-            if self._busy_run >= self.busy_samples:
-                self._busy_run = 0
+    @classmethod
+    def from_args(cls, args) -> Optional["GpuYield"]:
+        """The policy a runner's --yield-gpu, --yield-gpu-mb and
+        --yield-quiet-min ask for; None when neither reading is asked."""
+        pct = float(getattr(args, "yield_gpu", 0.0) or 0.0)
+        mb = float(getattr(args, "yield_gpu_mb", 0.0) or 0.0)
+        if pct <= 0 and mb <= 0:
+            return None
+        return cls(threshold=pct, memory_mb=mb, quiet_minutes=float(getattr(args, "yield_quiet_min", 10.0)))
+
+    def busy_now(self, own: Iterable[int]) -> Optional[str]:
+        """Takes one sample. Why the GPU is the user's now (a process and
+        its use, or the memory the others hold), or None."""
+        own = set(own)
+        if self.threshold > 0:
+            pid, pct = busiest_other(self._sample(), own)
+            if pid is not None and pct >= self.threshold:
                 return f"pid {pid} at {pct:.0f}% of a GPU engine"
-        else:
-            self._busy_run = 0
+        if self.memory_mb > 0:
+            held = others_memory_mb(self._memory_sample(), own)
+            if held >= self.memory_mb:
+                return f"other programs hold {held:,.0f} MB of the card's memory"
         return None
 
+    def step_aside(self, own: Iterable[int]) -> Optional[str]:
+        """Takes one sample. Returns why the run should step aside now, or
+        None."""
+        why = self.busy_now(own)
+        if why is None:
+            self._busy_run = 0
+            return None
+        self._busy_run += 1
+        if self._busy_run < self.busy_samples:
+            return None
+        self._busy_run = 0
+        return why
+
     def wait_until_quiet(self, own: Callable[[], Iterable[int]], every_s: float = 30.0,
-                         log: Callable[[str], None] = print, clock=time.monotonic,
-                         sleep=time.sleep) -> None:
-        """Returns once no process outside `own()` has reached the threshold
-        for quiet_minutes."""
+                         log: Callable[[str], None] = print, clock=time.monotonic, sleep=time.sleep,
+                         stop: Optional[Callable[[], Optional[str]]] = None) -> Optional[str]:
+        """Returns None once the GPU has not been the user's for
+        quiet_minutes. `stop` is asked at each sample: a reason it gives
+        ends the wait and is returned."""
         quiet_since = clock()
         while clock() - quiet_since < self.quiet_s:
             sleep(every_s)
-            pid, pct = busiest_other(self._sample(), own())
-            if pid is not None and pct >= self.threshold:
+            why = stop() if stop is not None else None
+            if why:
+                return why
+            busy = self.busy_now(own())
+            if busy:
                 if clock() - quiet_since > every_s:
-                    log(f"the GPU is in use again (pid {pid} at {pct:.0f}%): waiting")
+                    log(f"the GPU is in use again ({busy}): waiting")
                 quiet_since = clock()
+        return None

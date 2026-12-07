@@ -42,9 +42,10 @@ The run resumes from its own markers (`r0007_play.done`, `r0007_pass.done`,
 `r0007_step.done`, `m0024_match.done`): the same command again goes on
 where it stopped, a match from the games on disk. A STOP file in --out
 ends it before the next tool; a display-driver reset during a GPU tool
-writes one. --yield-gpu steps aside while the machine's user's programs
-use the GPU (scripts/gpu_yield.py): a tool is stopped and run again once
-they have been quiet.
+writes one. --yield-gpu and --yield-gpu-mb step aside while the machine's
+user's programs use the GPU or hold its memory (scripts/gpu_yield.py): a
+tool does not start then, a running one is stopped, and it runs again
+once they have been quiet. A STOP file ends such a wait.
 
 In --out: config.json (a later start with another configuration is
 refused; --lr, --lam and --max-rounds may change), round_0007/ (games_self/,
@@ -76,8 +77,8 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    MATCH_SHORT, Steps, Stopped, below_normal_priority, default_tools_python, display_resets_since, keep_awake,
-    log, require_visible_gpu, reset_reason, run_match, run_tool,
+    MATCH_SHORT, Steps, Stopped, ToolStopped, below_normal_priority, default_tools_python, display_resets_since,
+    keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 from scripts.match_local import POOL  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
@@ -197,17 +198,18 @@ def _write_json(path: Path, obj) -> None:
 
 class Loop:
     """The run in `args.out` (module docstring). `runner` stands in for
-    run_tool and `resets` for display_resets_since (the tests replace
-    both)."""
+    run_tool, `resets` for display_resets_since and `gpu_yield` for the
+    policy the arguments ask for (the tests replace them)."""
 
-    def __init__(self, args, runner=None, resets=None):
+    poll_s = 60.0                     # seconds between two readings of the GPU's use
+
+    def __init__(self, args, runner=None, resets=None, gpu_yield=None):
         self.a = args
         self.out: Path = args.out
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         self.steps = Steps(self.out, args.python, args.tools_python, runner=self.runner, resets=self.resets)
-        self.gpu_yield = (GpuYield(threshold=args.yield_gpu, quiet_minutes=args.yield_quiet_min)
-                          if args.yield_gpu > 0 else None)
+        self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
 
     # ---- the run's records --------------------------------------------------
     def pool(self) -> List[dict]:
@@ -234,13 +236,18 @@ class Loop:
 
     # ---- tools ----------------------------------------------------------------
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float) -> int:
-        """A GPU tool to its end or its cut, stepping aside for the user's
-        programs under --yield-gpu (it is then run again); a display reset
-        during it writes STOP and ends the run."""
+        """A GPU tool to its end or its cut, waiting and stepping aside for
+        the user's programs under --yield-gpu and --yield-gpu-mb (it is then
+        run again); a STOP file ends such a wait, and a display reset during
+        the tool writes STOP and ends the run."""
         self.steps.check_stop(name)
         t0 = time.time()
-        rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
-                       runner=self.runner)
+        try:
+            rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
+                           runner=self.runner, poll_s=self.poll_s,
+                           while_waiting=lambda: "a STOP file" if (self.out / "STOP").exists() else None)
+        except ToolStopped as e:
+            raise Stopped(f"STOP found while {name} waited for the GPU") from e
         n = self.resets(t0)
         if n:
             why = reset_reason(n, name)
@@ -368,15 +375,12 @@ class Loop:
         cmd = (["scripts/match_local.py", "--label", f"s{k:04d}", "--checkpoint", str(spec), "--out", str(d),
                 "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                 "--tools-python", self.a.tools_python, "--jobs", str(self.a.jobs),
-                "--worker-games", str(self.a.worker_games), "--normal-priority"]
-               + (["--yield-gpu", str(self.a.yield_gpu), "--yield-quiet-min", str(self.a.yield_quiet_min)]
-                  if self.a.yield_gpu > 0 else []))
-        self.steps.check_stop(f"the match at step {k}")
-        t0 = time.time()
-        rc = self.runner(self.out, f"match at step {k}", cmd, "matches.log", self.a.match_cut_min, self.a.python)
-        n = self.resets(t0)
-        if n or rc == 5:
-            why = reset_reason(n, f"the match at step {k}") if n else f"the match at step {k} stopped itself (rc 5)"
+                "--worker-games", str(self.a.worker_games), "--normal-priority"])
+        # The loop waits and steps aside for the match as for its other
+        # tools, so the match's cut counts only the time it runs.
+        rc = self.gpu_tool(f"match at step {k}", cmd, "matches.log", self.a.match_cut_min)
+        if rc == 5:
+            why = f"the match at step {k} stopped itself (rc 5)"
             (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
             raise Stopped(why)
         result = _read_json(d / "result.json", None)
@@ -470,6 +474,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--normal-priority", action="store_true")
     ap.add_argument("--yield-gpu", type=float, default=0.0, metavar="PCT",
                     help="step aside while another process uses at least PCT%% of a GPU engine")
+    ap.add_argument("--yield-gpu-mb", type=float, default=0.0, metavar="MB",
+                    help="step aside, and do not start, while other programs hold at least MB of the "
+                         "card's memory (a game left open holds it without using the card's time); 0 "
+                         "(the default) does not read it")
     ap.add_argument("--yield-quiet-min", type=float, default=10.0)
     ap.add_argument("--keep-awake", action="store_true")
     args = ap.parse_args(argv)

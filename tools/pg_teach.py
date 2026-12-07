@@ -47,7 +47,8 @@ group's length moves them.
 
 **What stops it.**
 - a STOP file in --out, read between steps: the state is saved (exit 2);
-- --steps or --minutes of this start, or the games' end (exit 0);
+- --steps or --minutes of this start, --until-step steps in all, or the
+  games' end (exit 0);
 - a gradient that is not finite, or the caller's `guard` naming a reason (a
   display reset on the desktop, scripts/teach_local.py): the step is not
   taken, the state as of the step before is saved and a STOP file written
@@ -60,6 +61,12 @@ refused); state.pt, written whole and renamed (the network, the optimizer,
 where the sample stands); log.jsonl, one line a step; probe.jsonl, one
 line a probe; pi.pt, the network as a checkpoint the players load, written
 when the tool ends.
+
+**Ended from outside** (scripts/teach_legs_local.py, when the machine's
+user takes the GPU; a restart of the machine), the tool goes on from
+state.pt, saved every --save-minutes: the steps taken since are taught
+again, and their lines, with a last line cut short, leave the two logs at
+the next start.
 
     python tools/pg_teach.py --start fresh.pt --run <simple_loop> --rounds 609 1027 --out DIR \\
         --lr 1e-4 --warmup 100 --seed 20261204 --device cuda --fp16 --packed-trunk --minutes 120
@@ -110,10 +117,19 @@ def atomic_save(obj, path: Path) -> None:
 
 
 def _rows(path: Path) -> List[Dict]:
-    """A .jsonl file's rows; none without the file."""
+    """A .jsonl file's rows; none without the file. A last line that is
+    not whole is left out: the tool was ended while it wrote it."""
     if not path.is_file():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = []
+    for i, line in enumerate(lines):
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            if i != len(lines) - 1:
+                raise
+    return rows
 
 
 def round_games(run: Path, first: int, last: int) -> Tuple[Dict[str, Path], Dict[str, str]]:
@@ -286,14 +302,17 @@ class Teaching:
 
     def _trim(self, name: str) -> List[Dict]:
         """The rows of a log of the run, without those of steps after the
-        state's: they were taken after the last save and are lost."""
+        state's (they were taken after the last save and are lost) and
+        without a last line cut short."""
         path = self.out / name
         rows = _rows(path)
         kept = [r for r in rows if int(r["step"]) <= self.step]
-        if len(kept) != len(rows):
-            log.info("%s: %d rows of steps after the last save are dropped", name, len(rows) - len(kept))
+        text = "".join(json.dumps(r) + "\n" for r in kept)
+        if path.is_file() and path.read_text(encoding="utf-8") != text:
+            log.info("%s: written again without %d rows of steps after the last save and without a line cut "
+                     "short", name, len(rows) - len(kept))
             tmp = path.with_name(path.name + ".tmp")
-            tmp.write_text("".join(json.dumps(r) + "\n" for r in kept), encoding="utf-8")
+            tmp.write_text(text, encoding="utf-8")
             os.replace(tmp, path)
         return kept
 
@@ -415,15 +434,17 @@ class Teaching:
 
     # ---- the run ----------------------------------------------------------
     def run(self, steps: int = 0, minutes: float = 0.0, save_minutes: float = 120.0,
-            guard: Optional[Callable[[], Optional[str]]] = None) -> int:
+            guard: Optional[Callable[[], Optional[str]]] = None, until_step: int = 0) -> int:
         """Teach until `steps` more steps (0: no limit), `minutes` (0: no
-        limit), a STOP file, the games' end or a stop (module docstring):
-        the exit status. `guard` is asked after each group's gradient and
-        before its step; a reason it returns stops the run with that step
-        not taken."""
+        limit), `until_step` steps in all (0: no limit), a STOP file, the
+        games' end or a stop (module docstring): the exit status. `guard`
+        is asked after each group's gradient and before its step; a reason
+        it returns stops the run with that step not taken."""
         if (self.out / "STOP").exists():
             log.error("PG_TEACH_STOPPED a STOP file stands in %s: nothing is run", self.out)
             return EXIT_STOP
+        if until_step and self.step >= until_step:
+            return self._end("LIMIT", 0)
         begun = saved = time.monotonic()
         taken = 0
         size = self.config.chunk_games
@@ -468,7 +489,8 @@ class Teaching:
                     now = time.monotonic()
                     if (self.out / "STOP").exists():
                         return self._end("STOP", EXIT_STOP)
-                    if (steps and taken >= steps) or (minutes and now - begun >= 60.0 * minutes):
+                    if ((steps and taken >= steps) or (minutes and now - begun >= 60.0 * minutes)
+                            or (until_step and self.step >= until_step)):
                         return self._end("LIMIT", 0)
                     if now - saved >= 60.0 * save_minutes:
                         self.save()
@@ -503,6 +525,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--steps", type=int, default=0, help="stop after this many steps of this start (0: no limit)")
     ap.add_argument("--minutes", type=float, default=0.0, help="stop after this long (0: no limit)")
+    ap.add_argument("--until-step", type=int, default=0,
+                    help="stop once the teaching has taken this many steps in all (0: no limit)")
     ap.add_argument("--save-minutes", type=float, default=120.0, help="the state is saved this often")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
@@ -519,7 +543,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
                         workers=args.workers, verify=not args.no_verify)
-    return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard)
+    return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
+                        until_step=args.until_step)
 
 
 if __name__ == "__main__":
