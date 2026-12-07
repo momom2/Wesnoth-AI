@@ -102,7 +102,7 @@ def test_legs_and_matches_until_a_match_reads_the_threshold(tmp_path):
     match = " ".join(fake.calls[1][1])
     for part in ("scripts/match_local.py --label t000010", f"--out {out / 'matches' / 'step_000010'}",
                  "--games 800 --sampled-candidate --python gpu-python --tools-python cpu-python",
-                 "--jobs 64 --worker-games 8 --max-batch 32 --games-per-h 1150.0 --normal-priority"):
+                 "--jobs 64 --worker-games 8 --max-batch 32 --games-per-h 600.0 --normal-priority"):
         assert part in match, part
     assert _legs(tmp_path, fake).run() == 0 and len(fake.calls) == 6
 

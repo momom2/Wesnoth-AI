@@ -255,10 +255,12 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     ap.add_argument("--match-worker-games", type=int, default=8)
     ap.add_argument("--match-max-batch", type=int, default=32,
                     help="positions a forward of the match holds at most (the larger shape's cap)")
-    ap.add_argument("--match-games-per-h", type=float, default=1150.0,
-                    help="the match's rate, for its time budget (today's 3,450 over 3: half its positions "
-                         "cost 5 times today's)")
-    ap.add_argument("--match-cut-min", type=float, default=300.0)
+    ap.add_argument("--match-games-per-h", type=float, default=600.0,
+                    help="the match's rate, for its time budget and its own cut. By proportion it is about "
+                         "1,150 (today's 3,450 over 3: half its positions cost 5 times today's); the "
+                         "default is half that, so that a match slower than the estimate is not cut short")
+    ap.add_argument("--match-cut-min", type=float, default=480.0,
+                    help="this runner's cut of a match, above the match's own two attempts")
     ap.add_argument("--python", default=sys.executable, help="the interpreter of the GPU tools (the ROCm venv)")
     ap.add_argument("--tools-python", default=None, help="the interpreter of the CPU tools (default: .venv)")
     ap.add_argument("--normal-priority", action="store_true")
