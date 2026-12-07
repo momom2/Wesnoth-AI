@@ -45,7 +45,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, NO_PLACE_CODE, DistanceTerm, stream_places
 from wesnoth_ai.encoder import EncodedState
+from wesnoth_ai.hip_distance import hip_distance_applies, hip_distance_attention
 from wesnoth_ai.memory import MemoryBatch, MemoryState, SlotMemory, stream_row_index
 from wesnoth_ai.model_output import (
     MAX_ATTACKS, VALUE_N_ATOMS, VALUE_V_MAX, VALUE_V_MIN, ActorKind, ModelOutput,
@@ -64,7 +66,7 @@ from wesnoth_ai.hip_kernels import hip_varlen_applies, hip_varlen_attention, hip
 from wesnoth_ai.material import MATERIAL_SCALE
 from wesnoth_ai.profile_regions import region
 from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting_stream,
-                                       extra_streams, material_batch, memory_batch,
+                                       extra_streams, material_batch, memory_batch, pad_encoded_places,
                                        pad_encoded_streams, pad_sighting_streams, padded_index,
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
@@ -125,6 +127,10 @@ class WesnothModel(nn.Module):
         # (constants.WEAPON_TARGET_RANK), 0 for a network that scores a
         # weapon from the attacker's token alone.
         weapon_target: int = 0,
+        # The attention's distance term (wesnoth_ai/attention_distance.py):
+        # a learned number per head and hex distance, added to every pair's
+        # attention score in every layer.
+        attention_distance: bool = False,
     ):
         super().__init__()
         self.d_model     = d_model
@@ -320,6 +326,13 @@ class WesnothModel(nn.Module):
             self.weapon_q_proj = nn.Linear(d_model, max_attacks * self.weapon_target)
             self.weapon_k_proj = nn.Linear(d_model, self.weapon_target, bias=False)
             nn.init.zeros_(self.weapon_k_proj.weight)
+        # The attention's distance term (wesnoth_ai/attention_distance.py;
+        # the user's choice of 2026-12-04): one table for every layer, zero
+        # at the start, so the network begins as the one without it. Such a
+        # network runs the packed trunk alone (`_packed_choice`).
+        self.attention_distance = bool(attention_distance)
+        self.register_parameter("distance_table", nn.Parameter(torch.zeros(num_heads, DISTANCE_ENTRIES))
+                                if self.attention_distance else None)
 
     @property
     def extended_streams(self) -> bool:
@@ -367,7 +380,7 @@ class WesnothModel(nn.Module):
         one sample."""
         if isinstance(memory, MemoryState):
             memory = self.initial_memory(memory.k) if memory.state is None else memory.state
-        if self.extended_streams:
+        if self.extended_streams or self.attention_distance:
             states = None if memory is None else [memory]
             return self.forward_padded([encoded], memory=states).sample(0)
         if memory is not None:
@@ -572,10 +585,11 @@ class WesnothModel(nn.Module):
     def _forward_padded_impl(self, encoded_list, packed: Optional[bool] = None,
                              memory: Optional[Sequence[torch.Tensor]] = None) -> "PaddedOutput":
         sighting, counts = pad_sighting_streams(encoded_list, self.d_model)
+        places = pad_encoded_places(encoded_list) if self.attention_distance else None
         return self.forward_streams(*pad_encoded_streams(encoded_list, self.d_model),
                                     packed=packed, material=material_batch(encoded_list),
                                     sighting_batch=sighting, sighting_counts=counts,
-                                    memory=memory)
+                                    memory=memory, places=places)
 
     def forward_streams(self, hex_batch, unit_batch, recruit_batch, global_batch,
                         end_turn_batch, sizes, packed: Optional[bool] = None,
@@ -583,7 +597,8 @@ class WesnothModel(nn.Module):
                         sighting_batch: Optional[torch.Tensor] = None,
                         sighting_counts: Optional[Sequence[int]] = None,
                         memory: Optional[Sequence[torch.Tensor]] = None,
-                        index: Optional[PaddedIndex] = None) -> "PaddedOutput":
+                        index: Optional[PaddedIndex] = None,
+                        places: Optional[torch.Tensor] = None) -> "PaddedOutput":
         """Batched forward over already-padded streams ([B, L_max, d]
         each, WITHOUT token-kind embeddings) and per-sample sizes
         (U_b, R_b, H_b). The inference server feeds this straight from
@@ -603,19 +618,21 @@ class WesnothModel(nn.Module):
         new states in `memory`.
 
         `index`: the padded trunk's index arrays already on the device
-        (`trunk_index`); built here otherwise."""
+        (`trunk_index`); built here otherwise.
+
+        `places`: for a network with the distance term, the codes of the
+        hex, unit, recruit and sighting slots, int32 [B, H_max + U_max +
+        R_max + S_max] (padded_streams.pad_encoded_places)."""
         if self.infer_compile_packed and not self.infer_packed_trunk:
             raise ValueError("infer_compile_packed requires infer_packed_trunk")
         extras = extra_streams(self, len(sizes), hex_batch.device, sighting_batch,
                                sighting_counts, memory)
-        if packed is None:
-            packed = self._packed_trunk_applies(hex_batch)
-        if packed:
+        if self._packed_choice(packed, hex_batch):
             if index is not None:
                 raise ValueError("a padded trunk index reached the packed trunk")
             return self._forward_streams_packed(hex_batch, unit_batch, recruit_batch,
                                                 global_batch, end_turn_batch, sizes,
-                                                material=material, extras=extras)
+                                                material=material, extras=extras, places=places)
         d = self.d_model
         device = hex_batch.device
         U_max, R_max, H_max = unit_batch.size(1), recruit_batch.size(1), hex_batch.size(1)
@@ -681,10 +698,23 @@ class WesnothModel(nn.Module):
         head_dim = self.d_model // self.encoder.layers[0].self_attn.num_heads
         return varlen_attention_applies(x.device, dtype, head_dim)
 
+    def _packed_choice(self, packed: Optional[bool], x: torch.Tensor) -> bool:
+        """The trunk of a forward_streams or forward_embedded call: the
+        caller's choice, and for none the packed trunk where it applies. A
+        network with the distance term runs the packed trunk alone: the
+        padded trunk's attention carries no such term."""
+        if self.attention_distance:
+            if packed is False:
+                raise NotImplementedError("a network with the distance term runs the packed trunk; the "
+                                          "padded trunk's attention carries no such term")
+            return True
+        return self._packed_trunk_applies(x) if packed is None else bool(packed)
+
     def _forward_streams_packed(self, hex_batch, unit_batch, recruit_batch, global_batch,
                                 end_turn_batch, sizes,
                                 material: Optional[torch.Tensor] = None,
-                                extras: Optional[ExtraStreams] = None) -> "PaddedOutput":
+                                extras: Optional[ExtraStreams] = None,
+                                places: Optional[torch.Tensor] = None) -> "PaddedOutput":
         """forward_streams on the packed layout (design note section 5.3;
         the index arrays follow section 4.3). One gather packs the real
         tokens of the padded streams into [total, d] and one embedding
@@ -709,8 +739,16 @@ class WesnothModel(nn.Module):
         L = H_max + U_max + R_max + S_max + K_max + 2
         padded = torch.cat(blocks + [global_batch, end_turn_batch], dim=1).reshape(B * L, d)
         x = padded.index_select(0, index.src) + self.token_kind_embed(index.kind)   # [total, d]
+        distance = None
+        if self.attention_distance:
+            if places is None or tuple(places.shape) != (B, L - K_max - 2):
+                raise ValueError("a network with the distance term needs the codes of its hex, unit, "
+                                 "recruit and sighting slots (EncodedState.places; forward_streams' `places`)")
+            nowhere = places.new_full((B, K_max + 2), NO_PLACE_CODE)     # the memory, global and end_turn slots
+            distance = DistanceTerm(self.distance_table,
+                                    torch.cat([places, nowhere], dim=1).reshape(B * L).index_select(0, index.src))
         return self._packed_trunk_heads(x, index, layout, sizes, H_max, U_max, R_max,
-                                        material=material, extras=extras)
+                                        material=material, extras=extras, distance=distance)
 
     def forward_embedded(self, streams: EmbeddedStreams,
                          packed: Optional[bool] = None,
@@ -737,9 +775,7 @@ class WesnothModel(nn.Module):
         B, d = len(sizes), self.d_model
         H_max, U_max, R_max, S_max, _ = stream_widths(sizes, sight_counts)
         check_sighting_stream(self, sight_counts, B)
-        if packed is None:
-            packed = self._packed_trunk_applies(tokens)
-        if packed:
+        if self._packed_choice(packed, tokens):
             if index is not None and not isinstance(index, PackedEmbeddedIndex):
                 raise ValueError("a padded trunk index reached the packed trunk")
             return self._forward_embedded_packed(streams, H_max, U_max, R_max, S_max,
@@ -805,16 +841,24 @@ class WesnothModel(nn.Module):
             index = layout.to_device(tokens.device)
         else:
             layout, index = prebuilt.layout, prebuilt.index
+        distance = None
         with region("order"):
             x = tokens.index_select(0, index.src) + self.token_kind_embed(index.kind)
+            if self.attention_distance:
+                if streams.positions is None:
+                    raise ValueError("a network with the distance term needs the staged batch's position "
+                                     "fields (EmbeddedStreams.positions, as GameStateEncoder.embed_staged sets)")
+                places = stream_places(streams.positions, sizes, streams.sighting_counts, tokens.shape[0])
+                distance = DistanceTerm(self.distance_table, places.index_select(0, index.src))
         extras = (ExtraStreams(sighting=None, sighting_counts=streams.sighting_counts, memory=mem)
                   if streams.sighting_counts is not None or mem is not None else None)
         return self._packed_trunk_heads(x, index, layout, sizes, H_max, U_max, R_max,
-                                        material=material, extras=extras)
+                                        material=material, extras=extras, distance=distance)
 
     def _packed_trunk_heads(self, x, index, layout, sizes, H_max, U_max, R_max,
                             material: Optional[torch.Tensor] = None,
-                            extras: Optional[ExtraStreams] = None) -> "PaddedOutput":
+                            extras: Optional[ExtraStreams] = None,
+                            distance: Optional[DistanceTerm] = None) -> "PaddedOutput":
         """The trunk on packed tokens x [total, d] (token kinds added),
         then the heads on the actor / hex / global (and unit, for GBC)
         contexts laid out in the padded shapes by index_select, so the
@@ -829,8 +873,12 @@ class WesnothModel(nn.Module):
         if self.infer_compile_packed and self.training:
             raise ValueError("the compiled packed trunk (infer_compile_packed) serves inference only: its "
                              "attention op has no backward and its weights are a frozen copy")
+        if self.attention_distance and distance is None:
+            raise ValueError("a network with the distance term reaches its trunk with the term (the tokens' "
+                             "places): this caller built none")
         with region("trunk"):
-            x = self._inference_layers(x, index)
+            x = (self._inference_layers(x, index) if distance is None
+                 else self._distance_layers(x, index, distance))
         with region("gather"):
             actor_ctx = x.index_select(0, index.actor).view(B, A_max, d)
             hex_ctx = x.index_select(0, index.hex).view(B, H_max, d)
@@ -860,8 +908,9 @@ class WesnothModel(nn.Module):
         if not getattr(self, "_packed_trunk_checked", False):
             check_packed_trunk_supported(self.encoder)
             self._packed_trunk_checked = True
-        if self.infer_compile_packed or self.has_gbc:
-            raise ValueError("the window-batched trunk runs the eager packed trunk of a model without GBC heads")
+        if self.infer_compile_packed or self.has_gbc or self.attention_distance:
+            raise ValueError("the window-batched trunk runs the eager packed trunk of a model without GBC heads "
+                             "and without the distance term")
         rows = [self.slot_memory.stream_rows(memory, index.memory_rows)] if memory.K_max else []
         tokens = torch.cat(list(before) + rows + list(after))
         x = tokens.index_select(0, index.index.src) + self.token_kind_embed(index.index.kind)
@@ -877,6 +926,8 @@ class WesnothModel(nn.Module):
         inactive mode: packed_trunk as before); a compiled mode builds its
         CompiledBlock, which compiles at its first call."""
         if mode is not None and mode.active:
+            if self.attention_distance:
+                raise NotImplementedError("the packed trunk's training variants carry no distance term")
             check_packed_trunk_supported(self.encoder)
             check_trunk_mode_supported(self.encoder, mode)
         self.trunk_mode = mode if mode is not None and mode.active else None
@@ -908,6 +959,25 @@ class WesnothModel(nn.Module):
         if self.infer_compile_packed:
             return self._run_compiled_packed_trunk(x, index)
         return self._packed_layers(x, index)
+
+    def _distance_layers(self, x: torch.Tensor, index, distance: DistanceTerm) -> torch.Tensor:
+        """`_inference_layers` of a network with the distance term: the
+        fused fp16 loop on a ROCm GPU where the distance kernel serves,
+        packed_trunk otherwise. The other trunks (the fp8 loop, the bf16
+        trunk modes, the compiled loop, the training variants) carry no such
+        term and are refused."""
+        if (self.infer_fp8 or self.infer_compile_packed or self.infer_bf16_residual or self.infer_fused_relu
+                or self.trunk_mode is not None):
+            raise NotImplementedError("a network with the distance term runs packed_trunk or the fused fp16 "
+                                      "loop: not the fp8 loop, the bf16 trunk modes, the compiled loop or a "
+                                      "training trunk mode")
+        head_dim = self.d_model // self.encoder.layers[0].self_attn.num_heads
+        # The fused loop has no backward: a gradient wanted by the table alone takes packed_trunk too.
+        table_grad = torch.is_grad_enabled() and self.distance_table.requires_grad
+        if (not table_grad and self._hip_fp16_inference(x)
+                and hip_distance_applies(x.device, torch.float16, head_dim)):
+            return self._run_hip_fp16_trunk(x, index, distance)
+        return packed_trunk(self.encoder, x, index, distance)
 
     def window_heads(self, x: torch.Tensor, index: WindowHeadIndex) -> "PaddedOutput":
         """The heads over a window's trunk outputs `x` (each time step's
@@ -1033,7 +1103,8 @@ class WesnothModel(nn.Module):
         return (hip_add_layer_norm_applies(x.device, self.d_model)
                 and hip_varlen_applies(x.device, torch.float16, head_dim))
 
-    def _run_hip_fp16_trunk(self, x: torch.Tensor, index) -> torch.Tensor:
+    def _run_hip_fp16_trunk(self, x: torch.Tensor, index,
+                            distance: Optional[DistanceTerm] = None) -> torch.Tensor:
         """The packed trunk's layers in the fp16 autocast's numerics on fused
         kernels: the linears on an fp16 copy of the weights (the autocast
         casts the same values every call), the attention by the HIP varlen
@@ -1051,10 +1122,13 @@ class WesnothModel(nn.Module):
         norm, and the first feed-forward linear's in one bias and ReLU pass
         where the activation is a ReLU. Where the attention's bias variant
         or the row-wise kernels' bias variants are not served, the linears
-        take their biases as before. Returns float32 rows."""
+        take their biases as before. Returns float32 rows.
+
+        `distance`: the distance term of a network that has one. Its kernel
+        has no bias variant, so the linears then take their biases."""
         w = self._weight_copy(torch.float16, torch.float32, x.device)
         total = x.shape[0]
-        fold = (getattr(self, "fold_biases", False)
+        fold = (distance is None and getattr(self, "fold_biases", False)
                 and hip_varlen_bias_applies(x.device, w.layers[0][0].shape[2])
                 and hip_elementwise_bias_applies(x.device, self.d_model))
         with torch.autocast("cuda", enabled=False):
@@ -1066,8 +1140,11 @@ class WesnothModel(nn.Module):
                 qkv = F.linear(h16, qkv_w.view(3 * E, E),
                                None if fold or qkv_b is None else qkv_b.view(3 * E))
                 q, k, v = qkv.view(total, 3, heads, head_dim).unbind(1)
-                ctx = hip_varlen_attention(q, k, v, index.cu_seqlens, index.max_len,
-                                           bias=qkv_b if fold else None)
+                if distance is not None:
+                    ctx = hip_distance_attention(q, k, v, index.cu_seqlens, index.max_len, distance)
+                else:
+                    ctx = hip_varlen_attention(q, k, v, index.cu_seqlens, index.max_len,
+                                               bias=qkv_b if fold else None)
                 sa = F.linear(ctx.view(total, E), out_w, None if fold else out_b)
                 h32, h16 = hip_add_layer_norm(h32, sa, ln1_w, ln1_b, layer.norm1.eps,
                                               y_bias=out_b if fold else None)

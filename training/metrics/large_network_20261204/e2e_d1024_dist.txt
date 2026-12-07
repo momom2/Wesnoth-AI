@@ -1,0 +1,9 @@
+## the play's log (tail): 8 games of 3 turns, the loop's flags, --inference-max-batch 32
+13:37:11 INFO chunk end: 0/8 RESULTS (8 no-result absences, replacements 0/0; 8 files) in C:\Users\momom2\wesnoth_runs\large_network_timing\e2e_dist_games (this chunk: 8 played, 0 failed, 0 timed out)
+13:37:11 INFO exit 4: every slot is played with fewer decisive results than --games: the replacement guard is spent, a re-run adds nothing, and the fit's interval widens
+## the gradient pass on 4 of those games (tools/pg_game_pass.py, the loop's arguments, --streams 8)
+2026-12-04 13:37:23,387 wesnoth_ai.hip_kernels INFO hip kernels: built for gfx1032 on cuda:0
+2026-12-04 13:37:23,704 wesnoth_ai.hip_distance INFO hip distance attention forward: built for gfx1032 on cuda:0
+2026-12-04 13:37:24,099 wesnoth_ai.hip_distance INFO hip distance attention backward: built for gfx1032 on cuda:0
+2026-12-04 13:37:30,609 pg_game_pass INFO group 1 of 1: 8 game-sides, 78 decisions, 14 steps, 12 s (6.5 decisions/s)
+2026-12-04 13:37:32,172 pg_game_pass INFO PG_GAME_PASS_DONE 8 game-sides (0 skipped), 78 decisions, 1 groups in 14 s; norm 151.7; replay {"kl": -2.090025631670751e-06, "half_mean_square": 2.1308994987257776e-08, "mean_abs": 0.00016037357135565935, "max_abs": 0.0006854607780013566, "limit": 0.0001}; value {"cross_entropy": 3.894154884876349, "squared_error": 1.2426856724942446e-05}; weight {"lam": 0.99, "mean_square": 1.1617502814899078e-05, "mean_square_at_1": 1.2417158068518532e-05}; peak 2845 MB

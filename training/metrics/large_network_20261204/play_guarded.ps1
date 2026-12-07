@@ -6,6 +6,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Checkpoint,
     [Parameter(Mandatory = $true)][string]$Tag,
+    [string]$Repo = 'C:\Users\momom2\Desktop\perso\projects\wesnoth_ai',   # the checkout whose code runs
     [int]$Jobs = 96,              # games in flight (the loop's)
     [int]$Games = 102,            # games asked for (the loop's self-play share of a round)
     [string]$BudgetMin = '3',     # the play's own budget (the loop's)
@@ -17,7 +18,6 @@ param(
     [int]$SpillMB = 400           # my own holding outside the card (shared memory) past which it is stopped
 )
 $ErrorActionPreference = 'Stop'
-$repo = 'C:\Users\momom2\Desktop\perso\projects\wesnoth_ai'
 $dir = 'C:\Users\momom2\wesnoth_runs\large_network_timing'
 $python = 'C:\Users\momom2\venvs\wesnoth_rocm\Scripts\python.exe'
 $luid = '0x6c0cd486'

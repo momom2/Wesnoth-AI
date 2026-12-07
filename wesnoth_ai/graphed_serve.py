@@ -357,6 +357,8 @@ class GraphedServe:
             raise ValueError("graphed serve does not carry the GBC unit context")
         if getattr(model, "has_value_material", False):
             raise ValueError("graphed serve does not carry the material value input")
+        if getattr(model, "attention_distance", False):
+            raise ValueError("graphed serve does not carry the attention's distance term")
         if bool(getattr(encoder, "observation_parity", False)) != bool(getattr(model, "observation_parity", False)):
             raise ValueError("graphed serve: the encoder and the model disagree on the parity observation")
         check_packed_trunk_supported(model.encoder)
