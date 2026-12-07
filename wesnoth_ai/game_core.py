@@ -52,7 +52,7 @@ MODELED_GLOBALS = (
     "_advance_uniform", "_advance_salt", "_advance_counter", "_fog_cleared",
     "_shroud_delayed", "_pending_vision", "_plan_unit_advance", "_pa_fresh_turn",
     "_skip_first_turn_resting", "_keep_removed_uncovered", "_sighting_stops", "_ask_advance",
-    "_pending_advance",
+    "_pending_advance", "_advance_without_musthave",
 )
 # The unit underscore attributes the state comparison checks; the core
 # also keeps `_object_effects` (WML nodes) and `_ai_guardian`.
@@ -96,8 +96,11 @@ _RECORD_SIDES = (1, 2)
 # under fog where it brings an enemy into view, under `sighting_stops`, 42
 # makes a player's unit that levels up on its own side's turn with several
 # types to become wait for the side's choice, under `ask_advance`
-# (`advance_options`, `apply_advance`).
-_CORE_PHASE = 42
+# (`advance_options`, `apply_advance`), 43 gives a unit that advances the
+# must-have traits of its new type (`advance_without_musthave` keeps the
+# earlier rule for records of format 8 and earlier), 44 builds the unit row
+# of version 3, where an advancement option is the unit as it would become.
+_CORE_PHASE = 44
 # The arrays `encode_raw(masks=True)` takes from the core into
 # `RawEncoded.core_masks`.
 CORE_MASK_KEYS = ("mask_actor", "mask_type_valid", "mask_attack_bits", "mask_move_bits",
@@ -610,6 +613,8 @@ class CoreState:
             gi._skip_first_turn_resting = True
         if g["keep_removed_uncovered"]:
             gi._keep_removed_uncovered = True
+        if g["advance_without_musthave"]:
+            gi._advance_without_musthave = True
         if g["sighting_stops"]:
             gi._sighting_stops = True
         if g["ask_advance"]:
@@ -1058,6 +1063,7 @@ class CoreState:
             "advance_counter": int(getattr(gi, "_advance_counter", 0) or 0),
             "skip_first_turn_resting": bool(getattr(gi, "_skip_first_turn_resting", False)),
             "keep_removed_uncovered": bool(getattr(gi, "_keep_removed_uncovered", False)),
+            "advance_without_musthave": bool(getattr(gi, "_advance_without_musthave", False)),
             "sighting_stops": bool(getattr(gi, "_sighting_stops", False)),
             "ask_advance": bool(getattr(gi, "_ask_advance", False)),
             "game_over": bool(gs.game_over), "winner": -1 if gs.winner is None else int(gs.winner),
@@ -1207,6 +1213,7 @@ def _check_parity_layout() -> None:
         # The unit row of version 2: its widths, the level's divisor, and its
         # per-class columns in the hex tokens' class order.
         "unit_extra_v2": enc.UNIT_EXTRA_ROWS2, "facts_cols": enc.UNIT_FACTS_COLS,
+        "unit_extra_v3": enc.UNIT_FEAT_DIM_ROWS3 - enc.UNIT_FEAT_DIM,
         "fight_directions": enc.FIGHT_DIRECTIONS, "fight_cols": enc.FIGHT_COLS,
         "level_norm": enc.LEVEL_NORM, "archetype_classes": list(range(enc.NUM_TERRAINS_PARITY)),
     }

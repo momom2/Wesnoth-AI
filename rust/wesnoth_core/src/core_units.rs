@@ -14,8 +14,8 @@ use crate::combat::{LoggedRng, Mt19937, StrikeRng};
 use crate::core::{sorted, DefTable, GameCore, UnitRec};
 use crate::effects::apply_effect;
 use crate::units::{
-    apply_traits, attacks_from_type, build_plague_corpse, build_recruit_unit_with, defenses_of, numeric_uid,
-    resistances_of, scaled_max_exp, seed_int_of, sha256_hex,
+    apply_traits, attacks_from_type, build_plague_corpse, build_recruit_unit_with, defenses_of, musthave_traits,
+    numeric_uid, resistances_of, scaled_max_exp, seed_int_of, sha256_hex,
 };
 
 /// Statuses advancement clears (advancement.cpp:319-326 heal_fully and
@@ -116,8 +116,9 @@ impl GameCore {
     /// One advance of `u` to `new_type` (one of `advance_targets`): the
     /// new type's statistics at full health, the experience past the cap
     /// kept, the cap scaled by the game's modifier, the moves left kept,
-    /// the feeding bonus, the traits in their rolled order and the
-    /// [object] effects re-applied, the statuses advancement cures gone.
+    /// the feeding bonus, the traits in their rolled order, then the new
+    /// type's must-have traits the unit lacks, and the [object] effects
+    /// re-applied, the statuses advancement cures gone.
     pub(crate) fn advance_to(&self, u: &mut UnitRec, new_type: &str) {
         // The advanced unit re-initializes under the pick-advance mod.
         u.pickadvance = self.game_pick(u.side, new_type);
@@ -153,7 +154,7 @@ impl GameCore {
         let mut table: DefTable = nt.defense.clone();
         // Traits in the order they were rolled, the ones the order lacks
         // after it (sorted: the Python walks a set there).
-        let trait_ids: Vec<String> = match &u.trait_order {
+        let mut trait_ids: Vec<String> = match &u.trait_order {
             Some(order) if !order.is_empty() => {
                 let mut ids: Vec<String> = order.iter().filter(|x| old_traits.contains(x)).cloned().collect();
                 ids.extend(old_traits.iter().filter(|x| !order.contains(x)).cloned());
@@ -161,6 +162,17 @@ impl GameCore {
             }
             _ => old_traits,
         };
+        // The new type's must-have traits the unit lacks come after them
+        // (src/units/unit.cpp:1008-1016 and generate_traits, :773-794, at
+        // 1.18.4): a Dark Sorcerer that becomes a Lich gains undead. Game
+        // records of format 8 and earlier were played without the rule.
+        if !self.global.advance_without_musthave {
+            for must in musthave_traits(&nt) {
+                if !trait_ids.contains(&must) {
+                    trait_ids.push(must);
+                }
+            }
+        }
         if !trait_ids.is_empty() {
             apply_traits(u, &trait_ids, nt.level, &mut table);
             u.trait_order = Some(trait_ids);

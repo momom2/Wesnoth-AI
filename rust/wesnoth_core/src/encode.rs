@@ -129,6 +129,20 @@ fn unit_feature_row(
     write_onehot(alignment, n_align, &mut out[UNIT_NUMERIC_FEATS..])
 }
 
+/// The width of a unit row's first columns: the numeric block and the
+/// alignment one-hot.
+pub(crate) fn unit_base_cols(n_align: usize) -> usize {
+    UNIT_NUMERIC_FEATS + n_align
+}
+
+/// `unit_feature_row` for one unit, from the `norms` array: `stats` are
+/// max_hp, current_hp, max_moves, current_moves, max_exp, current_exp, cost.
+pub(crate) fn unit_base_row(stats: &[f64; UNIT_STAT_COLS], alignment: i64, is_leader: bool, has_attacked: bool,
+                            norms: [f64; NUM_NORMS], n_align: usize, out: &mut [f32]) -> PyResult<()> {
+    unit_feature_row(stats, alignment, is_leader as i64, has_attacked as i64, &Norms::from_array(norms), n_align,
+                     out)
+}
+
 /// encoder._recruit_features_for: a full-HP / 0-MP / 0-XP / non-leader
 /// phantom of the type (stats = max_hp, max_moves, max_exp, cost,
 /// alignment).

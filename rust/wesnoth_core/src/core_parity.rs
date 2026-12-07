@@ -13,6 +13,7 @@ use crate::combat::combat_modifier;
 use crate::core::{ClassRec, GameCore, UnitRec};
 use crate::core_attack::{apply_illumination, dt_index};
 use crate::db::{UnitType, DAMAGE_TYPES};
+use crate::encode::{unit_base_cols, unit_base_row, NUM_NORMS};
 use crate::observe::SideView;
 use crate::outcomes::{FightLine, StrikeLine};
 use crate::terrain::{archetype_class, CLASS_ARCHETYPES, FUNGUS, REEF, UNREACHABLE_COST};
@@ -84,6 +85,14 @@ pub const FIGHT_COLS: usize = 8 + WEAPON_SLOTS;
 pub const FIGHTS_COLS: usize = FIGHT_DIRECTIONS * WEAPON_SLOTS * FIGHT_COLS;
 /// The columns a unit or recruit row of version 2 gains after its first 13.
 pub const UNIT_EXTRA_V2: usize = UNIT_EXTRA + FACTS_COLS + FIGHTS_COLS;
+/// The unit row of version 3 (docs/large_network_prereg_20261204.md):
+/// version 2's columns, then one that marks an advancement option, the row
+/// of a unit as it would be after advancing to one of the types it is
+/// offered (`advancement_rows`). The layout is encoder.py's
+/// ("The unit row, version 3").
+pub const UNIT_EXTRA_V3: usize = UNIT_EXTRA_V2 + 1;
+/// The marker's column among those a row gains after its first 13.
+pub const ADVANCE_OPTION_AT: usize = UNIT_EXTRA_V2;
 /// The level's divisor: the highest level of the default era's unit types
 /// (encoder.LEVEL_NORM).
 pub const LEVEL_NORM: f64 = 4.0;
@@ -91,12 +100,13 @@ const PERCENT: f64 = 100.0;
 
 /// The columns a unit or recruit row gains after its first 13 under a
 /// unit row version: 1, the parity observation's; 2, with the sidebar's
-/// facts and the fights' lines.
+/// facts and the fights' lines; 3, with the advancement option's marker.
 pub(crate) fn unit_extra_cols(unit_row_version: i64) -> PyResult<usize> {
     match unit_row_version {
         1 => Ok(UNIT_EXTRA),
         2 => Ok(UNIT_EXTRA_V2),
-        v => Err(pyo3::exceptions::PyValueError::new_err(format!("unit_row_version {v}: 1 or 2"))),
+        3 => Ok(UNIT_EXTRA_V3),
+        v => Err(pyo3::exceptions::PyValueError::new_err(format!("unit_row_version {v}: 1, 2 or 3"))),
     }
 }
 
@@ -316,6 +326,64 @@ impl GameCore {
         Ok(())
     }
 
+    /// Unit `i`'s columns after its first 13 under a unit row version: the
+    /// parity columns, and from version 2 the sidebar's facts and, for a
+    /// unit of `side` with an attack left, its fights' lines. The columns
+    /// past them (version 3's marker) are left as they are.
+    pub(crate) fn unit_row_extra(&self, i: usize, side: i64, view: &SideView, pn: &ParityNorms,
+                                 unit_row_version: i64, out: &mut [f32]) -> PyResult<()> {
+        let (row, more) = out.split_at_mut(UNIT_EXTRA);
+        self.unit_extra(i, pn, row);
+        if unit_row_version >= 2 {
+            let (facts, fights) = more.split_at_mut(FACTS_COLS);
+            self.unit_facts(i, facts);
+            if self.may_attack(i, side) {
+                self.unit_fights(i, view, pn, &mut fights[..FIGHTS_COLS])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The rows of the options of unit `i`, which waits for its side's
+    /// choice, under unit row version 3: for each type of `targets`, the
+    /// whole row of the unit after the core's own advancement to it
+    /// (`advance_to`, the one `apply_advance` makes), read where it stands,
+    /// then the advancement marker. So an option carries the unit's traits
+    /// and those the new type adds, its new weapons after them, full
+    /// health, the experience past the cap and the moves it has left.
+    ///
+    /// It is what the engine's dialog shows for each option, a copy of the
+    /// unit advanced to it: `previews.push_back(get_advanced_unit(u,
+    /// advance))` in `advance_unit_dialog` (src/actions/advancement.cpp:71;
+    /// `get_advanced_unit` is :312-329, 1.18.4).
+    ///
+    /// Returns [targets, first columns + the version's extra columns].
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn advancement_rows(&self, i: usize, targets: &[String], side: i64, view: &SideView,
+                                   norms: [f64; NUM_NORMS], num_alignments: usize, pn: &ParityNorms,
+                                   unit_row_version: i64) -> PyResult<Vec<f32>> {
+        let base_cols = unit_base_cols(num_alignments);
+        let cols = base_cols + unit_extra_cols(unit_row_version)?;
+        let mut rows = vec![0f32; targets.len() * cols];
+        for (k, target) in targets.iter().enumerate() {
+            // The game as it would be with the unit advanced: its leadership
+            // and its time of day are read with its new level and traits.
+            let mut then = self.clone();
+            let mut u = then.units[i].clone();
+            then.advance_to(&mut u, target);
+            then.place_unit_facts(&mut u);
+            then.units[i] = u;
+            let u = &then.units[i];
+            let (base, extra) = rows[k * cols..(k + 1) * cols].split_at_mut(base_cols);
+            unit_base_row(&[u.max_hp as f64, u.current_hp as f64, u.max_moves as f64, u.current_moves as f64,
+                            u.max_exp as f64, u.current_exp as f64, u.cost as f64],
+                          u.alignment, u.is_leader, u.has_attacked, norms, num_alignments, base)?;
+            then.unit_row_extra(i, side, view, pn, unit_row_version, extra)?;
+            extra[ADVANCE_OPTION_AT] = 1.0;
+        }
+        Ok(rows)
+    }
+
     /// The engine's combat modifier for unit `i` at its hex
     /// (attack.cpp `combat_modifier`): its alignment and fearless trait
     /// under the illuminated time of day there, as its fights read it
@@ -503,6 +571,7 @@ pub fn parity_layout(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     // class each archetype's columns stand for (0..TERRAIN_CLASSES in
     // order when the tables' columns line up with the hex tokens' classes).
     d.set_item("unit_extra_v2", UNIT_EXTRA_V2)?;
+    d.set_item("unit_extra_v3", UNIT_EXTRA_V3)?;
     d.set_item("facts_cols", FACTS_COLS)?;
     d.set_item("fight_directions", FIGHT_DIRECTIONS)?;
     d.set_item("fight_cols", FIGHT_COLS)?;

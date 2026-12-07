@@ -239,7 +239,16 @@ ERA_FACTIONS = {
 #      (docs/blindspot_audit_20261125.md, gap 2; the core's `ask_advance`).
 #      While it waits, the recruit rows hold its options on its hex and
 #      nothing else is legal. The encoding's columns are unchanged.
-OBSERVATION_EPOCH = 14
+#  15  (2026-12-04) two changes of docs/large_network_prereg_20261204.md:
+#      - a unit that advances gains the must-have traits of its new type,
+#        as in the engine: a Dark Sorcerer that becomes a Lich is undead
+#        (docs/wesnoth_rules.md, "Advancement adds the new type's must-have
+#        traits"). Generated games in which that happens change.
+#      - the unit row of version 3, behind its checkpoint key
+#        `unit_row_version`: an advancement option is the row of the unit
+#        as it would become, and marked. A checkpoint of version 1 or 2
+#        reads its rows unchanged.
+OBSERVATION_EPOCH = 15
 
 # The width of the pointer by which a weapon's score reads its target
 # (model.py `weapon_q_proj` and `weapon_k_proj`; the checkpoint key

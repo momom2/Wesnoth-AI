@@ -13,7 +13,9 @@
 //! (core_parity.rs) and a sighting stream is added; `relevant_set_version`
 //! 2 widens the relevant set. That encoding is built here only.
 //! `unit_row_version` 2 widens its unit and recruit rows further, with the
-//! sidebar's facts and the attack dialog's lines (core_parity.rs).
+//! sidebar's facts and the attack dialog's lines (core_parity.rs), and 3
+//! shows an advancement option as the unit it would become
+//! (core_parity.rs `advancement_rows`).
 
 use numpy::ndarray::Array2;
 use numpy::{IntoPyArray, PyArray2};
@@ -102,6 +104,13 @@ impl GameCore {
     /// side's units with an attack left, the attack dialog's lines against
     /// each enemy on a hex that touches the unit's
     /// (docs/input_facts_design_20261124.md; core_parity.rs).
+    ///
+    /// `unit_row_version` 3 appends one more column, which marks an
+    /// advancement option. While a unit of the side waits for the type it
+    /// becomes, each recruit row is then the row of that unit as it would
+    /// be after advancing to the option, with the marker set
+    /// (`advancement_rows`; docs/large_network_prereg_20261204.md). Every
+    /// other row is version 2's with the marker 0.
     ///
     /// With `recruit_costs` (the gold of each of the side's recruit
     /// options, in its recruit-list order) the decision's packed legality
@@ -289,7 +298,7 @@ impl GameCore {
         let extra_cols = unit_extra_cols(unit_row_version)?;
         if unit_row_version != 1 && parity.is_none() {
             return Err(pyo3::exceptions::PyValueError::new_err(
-                "unit_row_version 2 widens the parity observation's rows: pass observation_parity=True"));
+                "a unit row version past 1 widens the parity observation's rows: pass observation_parity=True"));
         }
         let obs = self.observe_relevant(side, relevant_set, relevant_set_version)?;
         let m = &self.map;
@@ -484,16 +493,18 @@ impl GameCore {
                 let hex_extra = self.hex_extra(&slots, &obs.view.seen, pn);
                 let mut unit_extra = vec![0f32; vis.len() * extra_cols];
                 for (k, &i) in vis.iter().enumerate() {
-                    let (row, more) = unit_extra[k * extra_cols..(k + 1) * extra_cols].split_at_mut(UNIT_EXTRA);
-                    self.unit_extra(i, pn, row);
-                    if unit_row_version == 2 {
-                        let (facts, fights) = more.split_at_mut(FACTS_COLS);
-                        self.unit_facts(i, facts);
-                        if self.may_attack(i, side) {
-                            self.unit_fights(i, &obs.view, pn, fights)?;
-                        }
-                    }
+                    self.unit_row_extra(i, side, &obs.view, pn, unit_row_version,
+                                        &mut unit_extra[k * extra_cols..(k + 1) * extra_cols])?;
                 }
+                // Under unit row version 3 the options of a unit that waits
+                // are rows of that unit as it would become.
+                let waits = if unit_row_version >= 3 { self.pending_choice(side) } else { None };
+                let recruit_feats = match waits {
+                    // (`parity_recruit_names` checked the passed ids against them.)
+                    Some((i, targets)) => self.advancement_rows(i, &targets, side, &obs.view, norms,
+                                                                num_alignments, pn, unit_row_version)?,
+                    None => self.parity_recruit_feats(side, &c.r_feats, feat_dim, pn, unit_row_version)?,
+                };
                 let mut global = c.global_feats.clone();
                 global.extend(self.global_extra(side, them_side, norms[4], norms[5], pn));
                 debug_assert_eq!(global.len(), GLOBAL_FEAT_DIM + GLOBAL_EXTRA);
@@ -503,7 +514,7 @@ impl GameCore {
                     hex_dynamic: widen(&c.dynamic_flags, NUM_HEX_DYNAMIC_FLAGS, &hex_extra, HEX_EXTRA),
                     unit_cols: feat_dim + extra_cols,
                     unit_feats: widen(&c.feats, feat_dim, &unit_extra, extra_cols),
-                    recruit_feats: self.parity_recruit_feats(side, &c.r_feats, feat_dim, pn, unit_row_version)?,
+                    recruit_feats,
                     global, sight_ids, sight_xs, sight_ys, sight_feats,
                 })
             }
@@ -570,7 +581,7 @@ impl GameCore {
     /// arrives, docs/wesnoth_rules.md "Recruit place_recruit zeroes MP
     /// and attacks"), then the type's parity columns, and under unit row
     /// version 2 its sidebar columns (its fight columns stay 0: it stands
-    /// nowhere).
+    /// nowhere). Under version 3 the advancement marker stays 0.
     fn parity_recruit_feats(&self, side: i64, base: &[f32], feat_dim: usize, pn: &ParityNorms,
                             unit_row_version: i64) -> PyResult<Vec<f32>> {
         let names = self.parity_recruit_names(side, if feat_dim == 0 { 0 } else { base.len() / feat_dim })?;
@@ -581,7 +592,7 @@ impl GameCore {
             base[k * feat_dim + HAS_ATTACKED_COL] = 1.0;
             let (row, more) = extra[k * extra_cols..(k + 1) * extra_cols].split_at_mut(UNIT_EXTRA);
             recruit_extra(&self.db.get(name), pn, row);
-            if unit_row_version == 2 {
+            if unit_row_version >= 2 {
                 self.recruit_facts(name, &mut more[..FACTS_COLS]);
             }
         }

@@ -163,6 +163,61 @@ def test_petrified_source_projects_no_adjacency_abilities():
 
 
 # ---------------------------------------------------------------------
+# advancement adds the new type's must-have traits
+# ---------------------------------------------------------------------
+
+def _advanced_dark_sorcerer(target, *, old_rule=False):
+    """A Dark Sorcerer before and after the core advances it to `target`
+    (`old_rule`: under the rule of game records of format 8 and earlier,
+    set before a round trip through the Python state)."""
+    cs, _ = _duel("Dark Sorcerer", "Spearman")
+    if old_rule:
+        cs.core.set_global_int("advance_without_musthave", 1)
+        cs = gc.CoreState.from_state(cs.to_state())
+    uid = unit_id_at(cs, *ATTACKER)
+    before = cs.core.unit_export(uid)
+    options = list(before["levelup_names"])
+    cs.core.update_unit(uid, {"current_exp": before["max_exp"], "statuses": ["poisoned"]})
+    cs.core.set_advance_state([options.index(target)], [], [])
+    assert cs.core.advance_unit_id(uid)
+    after = cs.core.unit_export(uid)
+    assert after["name"] == target
+    return before, after
+
+
+def test_an_advancing_unit_gains_its_new_types_musthave_traits():
+    """A Dark Sorcerer that becomes a Lich gains undead, and with it the
+    three immunities of the trait, after its own traits, which stay.
+    `unit::advance_to` ends its trait step with `generate_traits(true)`
+    (src/units/unit.cpp:1008-1016, 1.18.4), which adds each must-have trait
+    of the new type the unit lacks (:773-794). A Necromancer, whose type has
+    none, gains nothing."""
+    before, lich = _advanced_dark_sorcerer("Lich")
+    assert "undead" not in before["traits"]
+    assert set(lich["traits"]) == {*before["traits"], "undead"} and lich["traits"][-1] == "undead"
+    assert {"unpoisonable", "undrainable", "unplagueable"} <= set(lich["statuses"])
+    assert "poisoned" not in lich["statuses"]
+
+    before, necromancer = _advanced_dark_sorcerer("Necromancer")
+    assert set(necromancer["traits"]) == set(before["traits"])
+    assert not {"unpoisonable", "undrainable", "unplagueable"} & set(necromancer["statuses"])
+
+
+def test_records_of_format_8_keep_the_advancement_without_musthave_traits():
+    """Game records of format 8 and earlier were played with an advancing
+    unit keeping its own traits alone, and their fingerprints cover the
+    units: the core keeps that rule under `advance_without_musthave`, which
+    `game_record.OLD_RULES` sets for them, across a round trip too."""
+    from tools import game_record
+
+    assert ("advance_without_musthave", 8) in game_record.OLD_RULES
+    assert game_record.FORMAT >= 9
+    before, lich = _advanced_dark_sorcerer("Lich", old_rule=True)
+    assert set(lich["traits"]) == set(before["traits"])
+    assert "unpoisonable" not in lich["statuses"]
+
+
+# ---------------------------------------------------------------------
 # AMLA -- +3 max_hp, +20% max_exp, clear poisoned/slowed
 # ---------------------------------------------------------------------
 

@@ -693,7 +693,15 @@ fn wesnoth_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // side's turn with several types to become waits for the side's choice
     // (`pending_advance`, apply_advance); while it waits the recruit rows
     // and the masks hold its options. Off by default, the simulator sets it.
-    m.add("__phase__", 42)?;
+    // 43: a unit that advances gains the must-have traits of its new type
+    // that it lacks, as in the engine (`advance_to`;
+    // `advance_without_musthave` keeps the earlier rule for game records of
+    // format 8 and earlier).
+    // 44: `unit_row_version` 3 adds a column that marks an advancement
+    // option, and while a unit waits for its side's choice its options are
+    // rows of the unit as it would become (core_parity.rs
+    // `advancement_rows`; parity_layout names the width).
+    m.add("__phase__", 44)?;
     m.add("__source_hash__", env!("WESNOTH_CORE_SOURCE_HASH"))?;
     m.add("mask_layout", (core_masks::UNIT_ACTION_TYPES, core_masks::TYPE_ATTACK, core_masks::TYPE_MOVE,
                           core_masks::MAX_ATTACKS))?;

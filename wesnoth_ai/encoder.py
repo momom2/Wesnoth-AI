@@ -371,7 +371,21 @@ ROWS2_STANDS_AT = ROWS2_LEVEL_AT + 1                                            
 ROWS2_DEFENCE_AT = ROWS2_STANDS_AT + 1                                              # 111
 ROWS2_MOVE_AT = ROWS2_DEFENCE_AT + NUM_TERRAINS_PARITY                              # 127
 ROWS2_FIGHT_AT = ROWS2_MOVE_AT + NUM_TERRAINS_PARITY                                # 143
-UNIT_ROW_VERSIONS = (1, 2)
+# ---------------------------------------------------------------------
+# The unit row, version 3: the rows a network built with the checkpoint key
+# `unit_row_version` 3 reads (2026-12-04,
+# docs/large_network_prereg_20261204.md). Version 2's columns, then
+#   341       the row is an advancement option
+# While a unit of the side waits for the type it becomes, each recruit row
+# is an option: the whole row of that unit as it would be after advancing to
+# the type, read where it stands (its traits and those the new type adds,
+# its new weapons after them, full health, the experience past the cap, the
+# moves it has left), with column 341 set. It is what the game's dialog
+# shows for each option. On every other row the column is 0.
+# GameCore.encode_streams builds it (core_parity.rs `advancement_rows`).
+UNIT_FEAT_DIM_ROWS3 = UNIT_FEAT_DIM_ROWS2 + 1                                       # 342
+ROWS3_ADVANCE_AT = UNIT_FEAT_DIM_ROWS2                                              # 341
+UNIT_ROW_VERSIONS = (1, 2, 3)
 
 
 @dataclass(frozen=True)
@@ -391,23 +405,26 @@ LEGACY_WIDTHS = ObservationWidths(NUM_TERRAINS, NUM_HEX_DYNAMIC_FLAGS, UNIT_FEAT
 PARITY_WIDTHS = ObservationWidths(NUM_TERRAINS_PARITY, NUM_HEX_DYNAMIC_FLAGS_PARITY,
                                   UNIT_FEAT_DIM_PARITY, NUM_SIDE_CODES_PARITY,
                                   GLOBAL_FEAT_DIM_PARITY)
-# The parity observation's with the unit row of version 2.
+# The parity observation's with the unit row of version 2, and of version 3.
 ROWS2_WIDTHS = ObservationWidths(NUM_TERRAINS_PARITY, NUM_HEX_DYNAMIC_FLAGS_PARITY,
                                  UNIT_FEAT_DIM_ROWS2, NUM_SIDE_CODES_PARITY,
+                                 GLOBAL_FEAT_DIM_PARITY)
+ROWS3_WIDTHS = ObservationWidths(NUM_TERRAINS_PARITY, NUM_HEX_DYNAMIC_FLAGS_PARITY,
+                                 UNIT_FEAT_DIM_ROWS3, NUM_SIDE_CODES_PARITY,
                                  GLOBAL_FEAT_DIM_PARITY)
 
 
 def observation_widths(observation_parity: bool, unit_row_version: int = 1) -> ObservationWidths:
     """The input widths of an observation: obs8's, the parity observation's,
-    or the parity observation's with the unit row of version 2 (which only
-    the parity observation has)."""
+    or the parity observation's with the unit row of version 2 or 3 (which
+    only the parity observation has)."""
     if unit_row_version not in UNIT_ROW_VERSIONS:
         raise ValueError(f"unit_row_version {unit_row_version!r}: one of {UNIT_ROW_VERSIONS}")
-    if unit_row_version == 2:
+    if unit_row_version != 1:
         if not observation_parity:
-            raise ValueError("unit_row_version 2 widens the parity observation's unit rows: it needs "
-                             "observation_parity")
-        return ROWS2_WIDTHS
+            raise ValueError(f"unit_row_version {unit_row_version} widens the parity observation's unit rows: "
+                             f"it needs observation_parity")
+        return ROWS2_WIDTHS if unit_row_version == 2 else ROWS3_WIDTHS
     return PARITY_WIDTHS if observation_parity else LEGACY_WIDTHS
 
 # Normalization divisors. Re-exported from `constants.py` so era
@@ -668,8 +685,10 @@ class GameStateEncoder(nn.Module):
         self.observation_parity = bool(observation_parity)
         # Which unit and recruit rows the network reads: 1, the observation's
         # own; 2, the parity observation's with the sidebar's facts and the
-        # attack window's lines ("The unit row, version 2" above). Version 2
-        # adds `unit_feat_proj2` and rides the checkpoint (`unit_row_version`).
+        # attack window's lines ("The unit row, version 2" above); 3, with
+        # the advancement option's column ("The unit row, version 3"). A
+        # version past 1 adds `unit_feat_proj2`, as wide as its added
+        # columns, and rides the checkpoint (`unit_row_version`).
         self.unit_row_version = int(unit_row_version)
         self.widths = observation_widths(self.observation_parity, self.unit_row_version)
         # Which relevant set the hex stream holds when relevant_set_hexes
@@ -733,9 +752,9 @@ class GameStateEncoder(nn.Module):
 
         # --- unit embeddings ------------------------------------------
         self.unit_type_embed = nn.Embedding(MAX_UNIT_TYPES, d_model)
-        # Version 1's columns of the unit row; version 2's added columns
-        # have a projection of their own (`unit_feat_proj2`, below).
-        self.unit_base_feats = (UNIT_FEAT_DIM_PARITY if self.unit_row_version == 2
+        # Version 1's columns of the unit row; a later version's added
+        # columns have a projection of their own (`unit_feat_proj2`, below).
+        self.unit_base_feats = (UNIT_FEAT_DIM_PARITY if self.unit_row_version != 1
                                 else widths.unit_feats)
         self.unit_feat_proj  = nn.Linear(self.unit_base_feats, d_model)
         self.side_embed      = nn.Embedding(widths.side_codes, d_model)
@@ -773,7 +792,7 @@ class GameStateEncoder(nn.Module):
         # parameter, at its ordinary rate (tools/widen_unit_rows.py).
         # Built last, so the modules above draw as without it.
         self.unit_feat_proj2 = None
-        if self.unit_row_version == 2:
+        if self.unit_row_version != 1:
             self.unit_feat_proj2 = nn.Linear(widths.unit_feats - self.unit_base_feats, d_model, bias=False)
             nn.init.zeros_(self.unit_feat_proj2.weight)
 
@@ -816,8 +835,8 @@ class GameStateEncoder(nn.Module):
 
     def unit_row_tokens(self, feats: torch.Tensor) -> torch.Tensor:
         """The unit row's term of a unit or recruit token: version 1's
-        columns through `unit_feat_proj`, and under unit row version 2 the
-        added columns through `unit_feat_proj2`."""
+        columns through `unit_feat_proj`, and under a later unit row version
+        the added columns through `unit_feat_proj2`."""
         if self.unit_feat_proj2 is None:
             return self.unit_feat_proj(feats)
         n = self.unit_base_feats

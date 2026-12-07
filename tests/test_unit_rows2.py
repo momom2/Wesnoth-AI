@@ -70,7 +70,7 @@ def test_the_layout_adds_up():
     with pytest.raises(ValueError, match="observation_parity"):
         enc.observation_widths(False, 2)
     with pytest.raises(ValueError, match="unit_row_version"):
-        enc.observation_widths(True, 3)
+        enc.observation_widths(True, 4)
 
 
 def test_the_sidebar_columns_are_the_units_level_defence_and_movement():
