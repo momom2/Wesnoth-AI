@@ -441,6 +441,55 @@ These were settled while building, before the launch.
       first line: "1_kernel_tests: not started, the GPU is the user's
       (other programs hold 4,859 MB of the card's memory): waiting". No
       file of the run is changed until the card is free.
+    - **Read so far (written 2026-12-08):**
+      - The chain waited from 12:37 to 16:51 on 2026-12-07, while the
+        user's programs held 4.9 GB of the card, rising to 6.9 GB.
+      - **The RX 6600's kernel tests pass** (17:01, 43 tests in 20 s).
+      - **The switch match reads +199.9 ± 14.4 Elo** (608 of 800
+        decisive games, 17:02 to 17:15): above the gate of +152.4, and
+        0.3 standard errors of one match from the series' +195.6. The
+        widening and the new code did not change the player.
+      - Rounds 1028 to 1030 (17:15 to 18:24), every pass with its exact
+        check:
+
+        | Round | Decisions | Gradient norm | Update norm | Value CE | Play | Pass |
+        |---|---|---|---|---|---|---|
+        | 1028 | 60,780 | 62.33 | 0.007593 | 0.3649 | 255 s | 1,285 s |
+        | 1029 | 66,829 | 60.80 | 0.007721 | 0.4417 | 231 s | 1,140 s |
+        | 1030 | 58,774 | 71.79 | 0.007908 | 0.3678 | 215 s | 990 s |
+
+      - Round 1031's games were played, and its pass was stopped at
+        18:34 and held back to the log's last line at 20:47 (departure
+        14 says why). The machine was restarted at 21:48, which ended
+        the chain. It was started again on 2026-12-08 at 13:41, and
+        the pass was stopped again at 13:44.
+14. **The card's memory level for the loop's parts goes from 2,600 MB
+    to 4,000 MB** (written 2026-12-08, before it takes effect).
+    - **What happened.** Round 1031's pass was stopped on 2026-12-07 at
+      18:34 because other programs held 2,846 MB of the card, and it
+      then waited for 2 hours 13 minutes while they held 2,626 to 2,662
+      MB: 26 to 62 MB over the level. On 2026-12-08 it was stopped
+      again 3 minutes after its start, at 2,682 MB. Read that day,
+      those programs are the desktop's ordinary ones (the window
+      manager, a browser, chat programs, a game launcher's helper) and
+      a game at rest that holds 0.1 GB; none used 1% of an engine. Who
+      held the memory on 2026-12-07 was not recorded: the log gives the
+      sum.
+    - **Why the level was wrong.** 2,600 MB is what leaves the larger
+      network's pass its 5 GB, and departure 13 applied it to every
+      part. The loop's pass holds far less: 1,796 MB, read on
+      2026-12-08 while round 1031's pass ran.
+    - **The new level** is 4,000 MB for the loop's rounds and matches.
+      It leaves them 4,176 MB of the card's 8,176, over twice that
+      reading. The level on the card's time (25% of an engine) is
+      unchanged.
+    - **What it costs if it is wrong:** a part that runs beside more
+      than the card holds is pushed into shared memory and runs
+      several times slower. The pass's time is in every round's line
+      (990 to 1,285 s in rounds 1028 to 1030), so a slow round shows.
+    - Nothing else changes. The chain is stopped between two tools and
+      started again from the worktree moved to the commit that holds
+      this departure.
 
 ## The launch
 

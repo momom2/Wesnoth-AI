@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-07.
+Last updated 2026-12-08.
 
 ## In one paragraph
 
@@ -1120,37 +1120,51 @@ both sides, 3,200 decisive games on the same seeds:
     decisions in 542 steps, so all 25.5 million would take 42 days. A
     group is capped at 2,600 decisions for the teaching: the largest
     groups would otherwise pass the card's memory.
-  - **The teaching (step 5) is registered without a cap** (the user,
-    2026-12-07: "I don't see why we would limit ourselves on training
-    so."). It runs in legs of 1,000 steps, about 1.85 days each, with
-    the loop's match after each, until a match reads +167 or more or
-    the stored games are used up (about 42 days of the card). It stays
-    on the desktop and spends no money; reading "limit" as the 14-day
-    cap and not as the desktop is mine. +167 is taken as the default:
-    their answer did not speak of it. I expect weeks rather than days,
-    with no measurement behind that.
+  - **The teaching (step 5) has no cap and no reading ends it.** The
+    user, 2026-12-07: "I don't see why we would limit ourselves on
+    training so."; and on 2026-12-08, of the +167 I had kept: "I said no
+    limit! [...] Let's just train the network to be the best it can
+    be!" It runs in legs of 1,000 steps, about 1.85 days each, with the
+    loop's match after each as a reading, until the stored games are
+    used up (about 42 days of the card). It stays on the desktop and
+    spends no money.
+  - **Playing its own games follows the teaching without waiting for
+    the user** (step 7; the registration's departure 3). Its code for
+    the larger shape is not built yet: it is the next thing built, with
+    its registration, which says what decides the hand-over.
   - **The runs wait for the card and resume by themselves** (0.44.0).
     A tool does not start, and one in flight is stopped and run again
     later, while the user's programs use 25% of a GPU engine or hold
-    2,600 MB of the card's memory. Time alone did not say the card was
-    free: on 2026-12-07 two programs of the user's held 4.4 GB of it at
-    5% of an engine. `scripts/teach_legs_local.py` runs the teaching's
-    legs and matches; a leg ended this way loses at most 30 minutes.
+    more of the card's memory than the part can spare: 4,000 MB for the
+    loop's parts, 3,300 MB for the teaching's. Until 2026-12-08 the
+    level was 2,600 MB for every part, and the desktop's ordinary
+    programs (2,626 to 2,846 MB) held round 1031 back for over two
+    hours. `scripts/teach_legs_local.py` runs the teaching's legs and
+    matches; a leg ended this way loses at most 30 minutes.
   - **One chain runs what is registered**
     (`training/metrics/large_network_20261204/chain_20261207.py`, from
-    the worktree `wesnoth_runs\worktrees\run-20261207`, pinned at
-    0.44.1): the RX 6600's kernel tests, the simple loop's departure 13
-    (the widening, its match, rounds 1028 to 1040), then the teaching.
-    Its log is `wesnoth_runs\chain_20261207\runner.log`, and a STOP
-    file in that folder ends it before the next part. A restart of the
-    machine ends it; the same command starts it again where it stopped
-    (`wesnoth_runs\tools\launch_chain_20261207.ps1`). It was started on
-    2026-12-07 at 12:37 and waits before its first part: the user's
-    programs hold 4.9 GB of the card. Nothing records its results
-    unattended: each is written here when a session next reads its log.
+    the worktree `wesnoth_runs\worktrees\run-20261207`): the RX 6600's
+    kernel tests, the simple loop's departure 13 (the widening, its
+    match, rounds 1028 to 1040), then the teaching. Its log is
+    `wesnoth_runs\chain_20261207\runner.log`, and a STOP file in that
+    folder ends it before the next part. A restart of the machine ends
+    it; the same command starts it again where it stopped
+    (`wesnoth_runs\tools\launch_chain_20261207.ps1`). Nothing records
+    its results unattended: each is written here when a session next
+    reads its log.
+  - **Where the chain stands (2026-12-08):**
+    - It waited from 12:37 to 16:51 on 2026-12-07 while the user's
+      programs held 4.9 to 6.9 GB of the card.
+    - The kernel tests pass (43 tests).
+    - **The switch match reads +199.9 ± 14.4 Elo** (608 of 800 decisive
+      games): the widened network on the new inputs plays at the
+      series' level (+195.6 ± 2.8).
+    - Rounds 1028 to 1030 are done. Round 1031's pass was held back by
+      the old memory level, and a restart of the machine at 21:48 ended
+      the chain. It was started again on 2026-12-08, at the new levels.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
-  word, and so does the loop with the larger network (step 7).
+  word.
 - **The advancement choice is not being learned** (a uniform pick after
   419 rounds; `training/metrics/play_diagnosis_20261204/`). The user's
   ruling on the fifth weakness is the answer to try.

@@ -10,8 +10,10 @@ docs/large_network_prereg_20261204.md, step 5):
 3. the switch match of the widened network, and its gate;
 4. the simple loop's rounds 1028 to 1040, then a STOP file in its
    directory again;
-5. the teaching's threshold, by departure 13's rule;
-6. the teaching in legs (scripts/teach_legs_local.py).
+5. the level the two matches read under the new inputs, against the
+   series (a reading: it decides nothing since 2026-12-08);
+6. the teaching in legs (scripts/teach_legs_local.py), which no match's
+   reading ends (the user, 2026-12-08: "I said no limit!").
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -22,7 +24,11 @@ venv for the GPU's. Each part leaves a marker in --out and a line in its
 runner.log, and the same command goes on after the last marker. A STOP
 file in --out ends it before the next part, and a part that fails writes
 one. No part starts while the machine's user's programs have the card
-(scripts/gpu_yield.py: 25% of an engine, or 2,600 MB of its memory).
+(scripts/gpu_yield.py): 25% of an engine, or as much of its memory as
+would leave the part too little. That is 4,000 MB for the loop's parts and
+3,300 MB for the teaching's (the registrations' departures of 2026-12-08:
+at 2,600 MB for every part, the desktop's ordinary programs held the
+rounds back).
 """
 from __future__ import annotations
 
@@ -56,17 +62,20 @@ PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine
 
 LAST_ROUND, END_ROUND = 1027, 1040
 STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins
-YIELD = ["--yield-gpu", "25", "--yield-gpu-mb", "2600"]
+# The card holds 8,176 MB. The loop's pass was read at 1,796 MB (2026-12-08), the teaching's at 4,845 MB
+# (2026-12-04): each level leaves its part at least that much.
+LOOP_MB, TEACH_MB = 4000, 3300
+YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
+YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB)]
 # Departure 13's numbers: the series of 26 matches, one match's standard error.
 SERIES, SERIES_SE, MATCH_SE = 195.6, 2.8, 14.4
 GATE = SERIES - 3 * MATCH_SE                                          # +152.4: the switch match's gate
-THRESHOLD = 167.0                                                     # the registered +167
 
 
 class Chain:
     def __init__(self, out: Path):
         self.out = out
-        self.gpu_yield = GpuYield(threshold=25.0, memory_mb=2600.0)
+        self.gpu_yield = GpuYield(threshold=25.0, memory_mb=float(LOOP_MB))
 
     # ---- markers, stops ---------------------------------------------------
     def done(self, part: str) -> bool:
@@ -171,7 +180,7 @@ class Chain:
                 "scripts/match_local.py", "--label", f"s{LAST_ROUND}r3",
                 "--checkpoint", str(LOOP / f"round_{LAST_ROUND:04d}" / "pi.pt"), "--out", str(d), "--games", "800",
                 "--sampled-candidate", "--python", ROCM, "--tools-python", TOOLS, "--jobs", "96",
-                "--worker-games", "8", "--keep-awake"] + YIELD)
+                "--worker-games", "8", "--keep-awake"] + YIELD_LOOP)
             if display_resets_since(t0):
                 self.fail("a display-driver reset during the switch match")
             result = self.match_result(d)
@@ -199,7 +208,7 @@ class Chain:
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(LOOP), "--start", str(LOOP_START), "--lr", "1e-5",
             "--lam", "0.99", "--early-match", "6", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake",
-            "--max-rounds", str(END_ROUND)] + YIELD)
+            "--max-rounds", str(END_ROUND)] + YIELD_LOOP)
         if rc != 0 or not (LOOP / f"m{END_ROUND:04d}_match.done").exists():
             self.fail(f"the loop ended rc={rc} before round {END_ROUND}'s match (its runner.log says why)")
         stop.write_text(f"Stopped after round {END_ROUND}: the rounds of departure 13 are played "
@@ -213,14 +222,15 @@ class Chain:
                 "old.abs().max()))")
         self.run("4_column", TOOLS, ["-c", code, str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt")])
 
-    def threshold(self, switch: dict) -> float:
-        """Departure 13's rule: the level under the new inputs is the mean
-        of the switch match and round 1040's. Within 2 standard errors of
-        the series it stands and the threshold stays +167; outside, the
-        threshold is that mean less two standard errors of one match."""
-        path = self.out / "threshold.json"
+    def level(self, switch: dict) -> None:
+        """Departure 13's reading: the level under the new inputs is the
+        mean of the switch match and round 1040's, against the series with
+        the standard error of the difference. It is recorded; it restated
+        the teaching's threshold until 2026-12-08, and the teaching has
+        none since."""
+        path = self.out / "level.json"
         if path.is_file():
-            return float(json.loads(path.read_text(encoding="utf-8"))["threshold"])
+            return
         matches = json.loads((LOOP / "matches.json").read_text(encoding="utf-8"))
         last = [m for m in matches if int(m["step"]) == END_ROUND]
         if not last:
@@ -228,20 +238,17 @@ class Chain:
         mean = (float(switch["elo"]) + float(last[-1]["elo"])) / 2.0
         se = (MATCH_SE ** 2 / 2.0 + SERIES_SE ** 2) ** 0.5
         stands = abs(mean - SERIES) <= 2.0 * se
-        value = THRESHOLD if stands else mean - 2.0 * MATCH_SE
         path.write_text(json.dumps({"switch": switch["elo"], f"round_{END_ROUND}": last[-1]["elo"], "mean": mean,
-                                    "series": SERIES, "se_of_the_difference": se, "stands": stands,
-                                    "threshold": value}, indent=1) + "\n", encoding="utf-8")
-        log(self.out, f"5_threshold: the two matches' mean is {mean:+.1f} against the series' {SERIES:+.1f} "
-                      f"(+- {se:.1f}): the level {'stands' if stands else 'is restated'}, the threshold is "
-                      f"{value:+.1f}")
-        return value
+                                    "series": SERIES, "se_of_the_difference": se, "stands": stands},
+                                   indent=1) + "\n", encoding="utf-8")
+        log(self.out, f"5_level: the two matches' mean is {mean:+.1f} against the series' {SERIES:+.1f} "
+                      f"(+- {se:.1f}): the level {'stands' if stands else 'moved'} under the new inputs")
 
-    def teaching(self, threshold: float) -> int:
+    def teaching(self) -> int:
         part = "6_teaching"
         rc = self.run(part, TOOLS, [
-            "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000",
-            "--threshold", f"{threshold:.1f}", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD + [
+            "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
+            "--tools-python", TOOLS, "--keep-awake"] + YIELD_TEACH + [
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100", "--device", "cuda",
@@ -259,10 +266,10 @@ class Chain:
         if self.stop_asked():
             return 2
         self.rounds()
-        threshold = self.threshold(switch)
+        self.level(switch)
         if self.stop_asked():
             return 2
-        return self.teaching(threshold)
+        return self.teaching()
 
 
 def main(argv: Optional[List[str]] = None) -> int:

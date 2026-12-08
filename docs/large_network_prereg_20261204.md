@@ -7,10 +7,11 @@ teaching, recruit and advancement options placed in the distance term
 (0.43.0), and today's network trained a little under the new inputs
 first (the simple loop's departure 13). One chain runs both when the
 card is free of the user's own programs: 13 rounds of the loop, then
-the teaching in legs of 1,000 steps with a match after each, until a
-match reads +167 or the stored games are used up (about 42 days). The
-chain was started on 2026-12-07 at 12:37 and waits: the user's programs
-hold 4.9 GB of the card.**
+the teaching in legs of 1,000 steps with a match after each, until the
+stored games are used up (about 42 days). No match's reading ends it
+(the user, 2026-12-08: "I said no limit!"; departure 3), and playing
+its own games follows without waiting for their word. The chain was
+started on 2026-12-07 at 12:37 and is in the loop's 13 rounds.**
 Each step's result lands here whatever it says, and each later step's
 deciding number is written here before that step launches.
 
@@ -272,12 +273,14 @@ not as the desktop, is mine, and the user is told it.
   it; its time limits are set for twice that. The teaching does not run
   while a match plays.
 - **The card.** No part starts while the user's programs use 25% of a
-  GPU engine or hold 2,600 MB of the card's memory. A part in flight is
+  GPU engine or hold 3,300 MB of the card's memory (2,600 MB until
+  departure 3). A part in flight is
   stopped then, and run again once they have been quiet for 10 minutes.
   A leg goes on from the tool's state, saved every 30 minutes, so that
-  is the most it loses; a match loses its games in flight. 2,600 MB is
-  what leaves room for the pass's 5 GB on the card's 8. The 25% is my
-  choice (the simple loop's departure 13 says on what).
+  is the most it loses; a match loses its games in flight. 3,300 MB
+  leaves the pass 4,876 MB of the card's 8,176, against the 4,845 MB it
+  was read to hold (Results, step 4). The 25% is my choice (the simple
+  loop's departure 13 says on what).
 - **Where:** from the worktree pinned for the simple loop's departure
   13, after that departure's 13 rounds, in
   `C:\Users\momom2\wesnoth_runs\large_network\teaching`
@@ -285,6 +288,9 @@ not as the desktop, is mine, and the user is told it.
 
 **Measured:** each step's readings and the held-out games' (step 4's
 list), and each leg's match.
+
+**Overruled on 2026-12-08 (departure 3): no reading ends the teaching.**
+What was registered:
 
 **The number that decides.** A match with all its 800 decisive games at
 the threshold or above ends the teaching: the network has reached its
@@ -367,6 +373,37 @@ recorded under Results as it comes.
      record's format equal the code's constant and that both be 8; the
      format is 9 now, so it asks that the record's format equal the
      constant and that the constant be 8 or later.
+
+3. **2026-12-08. No reading ends the teaching, playing its own games
+   follows without waiting for the user, and the card's memory level is
+   3,300 MB.**
+   - **The user's word:** "Also, I said no limit! I don't see why there
+     would be an arbitrary +167 elo or 14-day limit. Let's just train
+     the network to be the best it can be!" On 2026-12-07 I had read
+     their "limit" as the 14-day cap alone and kept +167.
+   - **Step 5 no longer ends at a match's reading.** The legs' matches
+     are readings (`scripts/teach_legs_local.py` without `--threshold`,
+     0.44.3). The teaching goes on through the stored games, about 42
+     days of the card. The simple loop's rule that restated +167
+     (its departure 13) decides nothing any more; the level under the
+     new inputs is still read.
+   - **Step 7 no longer waits for the user's word.** +167 was also
+     where the teaching was to hand over to the network's own games,
+     and that step waited for their word. The hand-over stays: copying
+     the stored games cannot make the network better than the network
+     that played them, and its own games can. It is to happen by
+     itself. Its code for the larger shape (a forward capped at 32
+     positions, 64 games in flight, groups capped at 2,600 decisions)
+     is not built yet. It is built next, with its registration, which
+     says what decides the hand-over; until it is in the chain nothing
+     ends the teaching.
+   - **The card's memory level for the teaching is 3,300 MB,** not
+     2,600. At 2,600 the desktop's ordinary programs (2,626 to 2,846
+     MB) held the simple loop's rounds back for over two hours on
+     2026-12-07 (its departure 14). 3,300 MB still
+     leaves the pass 4,876 MB against the 4,845 MB it was read to hold.
+   - **What stands:** the desktop only, and no money; the teaching's
+     settings; its kill criteria.
 
 ## Results
 
