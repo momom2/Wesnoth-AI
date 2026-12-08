@@ -107,6 +107,24 @@ def test_legs_and_matches_until_a_match_reads_the_threshold(tmp_path):
     assert _legs(tmp_path, fake).run() == 0 and len(fake.calls) == 6
 
 
+def test_without_a_threshold_no_reading_ends_the_teaching(tmp_path):
+    """The user's word of 2026-12-08: no reading ends the teaching. Without
+    --threshold a match far above any level is one more reading, and the
+    legs go on until the stored games are used up."""
+    fake = FakeTools(elo=lambda step: 900.0, games_end=25)
+    args = tl.parse_args(["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--python", "gpu-python",
+                          "--tools-python", "cpu-python"])
+    assert args.threshold is None
+    args.out.mkdir(parents=True)
+    legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=lambda t0: 0)
+    legs.poll_s = 0.01
+    assert legs.run() == 0
+    assert fake.names() == ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20",
+                            "leg to step 30", "match at step 25"]
+    assert [r["elo"] for r in _records(legs.out)] == [900.0, 900.0, 900.0]
+    assert not (legs.out / "REACHED").exists() and "used up" in (legs.out / "ENDED").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("games_end, names, last", [
     (25, ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20", "leg to step 30",
           "match at step 25"], "its match is the last"),

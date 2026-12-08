@@ -59,6 +59,21 @@ def test_waits_for_a_quiet_spell_of_the_full_length():
     assert logs and "pid 9000" in logs[0]
 
 
+def test_a_long_wait_logs_the_busy_card_once_for_each_time_it_is_taken():
+    """A card busy at every sample is one wait, already logged by the
+    caller: nothing more is logged until it has been quiet and is taken
+    again (2026-12-07: a line a minute for hours)."""
+    now = [0.0]
+    samples = iter([{9000: 80.0}] * 50 + [{9000: 1.0}] * 2 + [{9000: 80.0}] * 3 + [{9000: 1.0}] * 100)
+    y = GpuYield(threshold=15, quiet_minutes=2, sample=lambda: next(samples))
+
+    def sleep(s):
+        now[0] += s + 3.0                         # a reading takes time too
+    logs = []
+    assert y.wait_until_quiet(lambda: {1}, every_s=30, log=logs.append, clock=lambda: now[0], sleep=sleep) is None
+    assert len(logs) == 1 and "in use again" in logs[0]
+
+
 def test_run_match_steps_aside_and_runs_the_match_again(tmp_path):
     """A tool that runs until stopped: two busy samples stop it, a quiet
     spell lets it run again, and the second run ends on its own."""
