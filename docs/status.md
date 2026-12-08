@@ -1150,11 +1150,31 @@ both sides, 3,200 decisive games on the same seeds:
     match, rounds 1028 to 1040), the teaching, then the larger
     network's own games. Its log is
     `wesnoth_runs\chain_20261207\runner.log`, and a STOP file in that
-    folder ends it before the next part. A restart of the machine ends
-    it; the same command starts it again where it stopped
-    (`wesnoth_runs\tools\launch_chain_20261207.ps1`). Nothing records
-    its results unattended: each is written here when a session next
-    reads its log.
+    folder ends it before the next part. Nothing records its results
+    unattended: each is written here when a session next reads its log.
+  - **A restart of the machine ends the chain, and a task of Windows
+    starts it again** (added on the user's word, 2026-12-08). The
+    scheduled task "Wesnoth AI - restart training at sign-in" runs the
+    launcher (`wesnoth_runs\tools\launch_chain_20261207.ps1`) two
+    minutes after the user's sign-in, and the chain goes on where it
+    stopped.
+    - It starts nothing while the chain runs, and the chain runs nothing
+      while a STOP file stands in its folder: a training stopped on
+      purpose stays stopped.
+    - It runs as the user, with no elevated rights. Each firing writes
+      a line to `wesnoth_runs\chain_20261207\restart_task.log`.
+    - It fires at a sign-in, not at the machine's start: a machine that
+      waits at the sign-in screen still waits.
+    - **Tried on 2026-12-08 at 16:38:** the loop was stopped between
+      two tools and the task, run on demand, started the chain one
+      second later. The task ended and the chain lived on; round 1038's
+      step and round 1039's games ran from it, on the card. Run while
+      the chain lived, it refused. The trigger itself, a sign-in, is
+      untried until the next one.
+    - To start the chain by hand: `Start-ScheduledTask -TaskName
+      'Wesnoth AI - restart training at sign-in'`. To remove the task:
+      `Unregister-ScheduledTask` with the same name. Its registration is
+      `wesnoth_runs\tools\register_restart_task.ps1`.
   - **Where the chain stands (2026-12-08):**
     - It waited from 12:37 to 16:51 on 2026-12-07 while the user's
       programs held 4.9 to 6.9 GB of the card.
@@ -1163,8 +1183,15 @@ both sides, 3,200 decisive games on the same seeds:
       games): the widened network on the new inputs plays at the
       series' level (+195.6 ± 2.8).
     - Rounds 1028 to 1030 are done. Round 1031's pass was held back by
-      the old memory level, and a restart of the machine at 21:48 ended
-      the chain. It was started again on 2026-12-08, at the new levels.
+      the old memory level, and the machine went down after 20:47
+      without a clean shutdown (System event 41, no bugcheck code and
+      no power-button press: a power cut, a freeze or a reset). No part
+      of the chain was on the card then: the pass had been waiting
+      since 18:34. The machine started again at 21:48.
+    - The chain was started again on 2026-12-08 at 13:41, and runs at
+      the new levels since 14:00. Rounds 1031 to 1038 are done by 16:38
+      (about 20 minutes a round, no wait for the card; the table is in
+      `docs/simple_loop_prereg_20261117.md`, departure 13).
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

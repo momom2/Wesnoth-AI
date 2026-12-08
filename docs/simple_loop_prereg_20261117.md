@@ -460,9 +460,39 @@ These were settled while building, before the launch.
 
       - Round 1031's games were played, and its pass was stopped at
         18:34 and held back to the log's last line at 20:47 (departure
-        14 says why). The machine was restarted at 21:48, which ended
-        the chain. It was started again on 2026-12-08 at 13:41, and
-        the pass was stopped again at 13:44.
+        14 says why). The machine then went down without a clean
+        shutdown and started again at 21:48, which ended the chain
+        (read on 2026-12-08: System event 41 with no bugcheck code and
+        no power-button press, so a power cut, a freeze or a reset; the
+        pass was still waiting, so no part of the run was on the card).
+        The chain was started again on 2026-12-08 at 13:41, and the
+        pass was stopped again at 13:44.
+    - **Read on 2026-12-08, at the level of departure 14** (from
+      14:00): rounds 1031 to 1038, every pass within its replay check's
+      limit (a half mean square of 8.0 to 8.8 × 10⁻⁶ against 10⁻⁴). No
+      part waited for the card.
+
+      | Round | Decisions | Gradient norm | Update norm | Value CE | Play | Pass |
+      |---|---|---|---|---|---|---|
+      | 1031 | 57,403 | 49.09 | 0.007861 | 0.3752 | (2026-12-07) | 894 s |
+      | 1032 | 57,064 | 43.82 | 0.007911 | 0.4011 | (two starts) | (two starts) |
+      | 1033 | 62,050 | 47.46 | 0.007918 | 0.4138 | 232 s | 992 s |
+      | 1034 | 62,577 | 45.91 | 0.007949 | 0.4032 | 234 s | 1,018 s |
+      | 1035 | 59,557 | 63.35 | 0.007832 | 0.3287 | 216 s | 940 s |
+      | 1036 | 60,197 | 38.58 | 0.007797 | 0.3947 | 218 s | 924 s |
+      | 1037 | 65,273 | 44.52 | 0.007811 | 0.3844 | 227 s | 1,063 s |
+      | 1038 | 64,754 | 44.56 | 0.007787 | 0.4041 | (two starts) | (two starts) |
+
+      A round's line gives the time of the parts its own start ran, so
+      a round split by a stop reads 0 s there. Round 1031's games were
+      played the day before. Round 1032 was split by the stop of 14:34
+      that moved the chain to the commit of step 7
+      (`docs/large_network_prereg_20261204.md`). Round 1038 was split
+      at 16:38 by the trial of the task that starts the chain again
+      after a restart of the machine (`docs/status.md`): the loop was
+      stopped between its pass and its step, and the task started the
+      chain one second later. Nothing registered changed in either
+      stop.
 14. **The card's memory level for the loop's parts goes from 2,600 MB
     to 4,000 MB** (written 2026-12-08, before it takes effect).
     - **What happened.** Round 1031's pass was stopped on 2026-12-07 at
