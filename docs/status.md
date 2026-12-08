@@ -1189,9 +1189,22 @@ both sides, 3,200 decisive games on the same seeds:
       of the chain was on the card then: the pass had been waiting
       since 18:34. The machine started again at 21:48.
     - The chain was started again on 2026-12-08 at 13:41, and runs at
-      the new levels since 14:00. Rounds 1031 to 1038 are done by 16:38
-      (about 20 minutes a round, no wait for the card; the table is in
-      `docs/simple_loop_prereg_20261117.md`, departure 13).
+      the new levels since 14:00. Rounds 1031 to 1040 were done by
+      17:14 (about 20 minutes a round, no wait for the card; the table
+      is in `docs/simple_loop_prereg_20261117.md`, departure 13).
+    - **The match at round 1040 reads +209.6 ± 14.6 Elo** (616 of 800
+      decisive games). With the switch match the mean is +204.8, which
+      is 0.9 standard errors above the series' +195.6: the level did
+      not move under the new inputs, and no gain is read. The loop is
+      stopped again, with its STOP file.
+    - **The teaching of the larger network runs since 17:27.** After 55
+      steps (19:33) its policy cross-entropy went from 5.14 on the
+      held-out games before any step to about 4.2 on the steps' own
+      games, and its value cross-entropy from 3.84 to about 1.1. The
+      players' own policy reads 0.74, so it is at the very start. It
+      runs at 27 steps an hour, so the first leg's match comes on the
+      morning of 2026-12-10. The readings are in
+      `docs/large_network_prereg_20261204.md` (Results, step 5).
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

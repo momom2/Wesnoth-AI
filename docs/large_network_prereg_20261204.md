@@ -1,6 +1,6 @@
 # A network ten times larger: pre-registration (2026-12-04)
 
-**Status (2026-12-07): steps 1 to 4 are done and merged (0.39.0 to
+**Status (2026-12-08): steps 1 to 4 are done and merged (0.39.0 to
 0.41.0), and step 5, the teaching, is registered. The user
 answered step 4's report on 2026-12-07 (departure 2): no cap on the
 teaching, recruit and advancement options placed in the distance term
@@ -11,7 +11,8 @@ the teaching in legs of 1,000 steps with a match after each, until the
 stored games are used up (about 42 days). No match's reading ends it
 (the user, 2026-12-08: "I said no limit!"; departure 3), and playing
 its own games follows without waiting for their word. The chain was
-started on 2026-12-07 at 12:37 and is in the loop's 13 rounds.**
+started on 2026-12-07 at 12:37. The loop's 13 rounds are played, and
+the teaching runs since 2026-12-08 at 17:27 (Results, step 5).**
 Each step's result lands here whatever it says, and each later step's
 deciding number is written here before that step launches.
 
@@ -856,3 +857,45 @@ the user's word.
 
 Logs and scripts: `training/metrics/large_network_20261204/teach_small/`
 on the branch.
+
+### Step 5: the teaching (launched 2026-12-08)
+
+Written as it goes.
+
+- **Launched on 2026-12-08 at 17:27:14** by the chain, from the worktree
+  at 8198ecc5, after the simple loop's 13 rounds and their match
+  (`docs/simple_loop_prereg_20261117.md`, departure 13: the level under
+  the new inputs is the series', +195.6). It teaches the 53,632 games of
+  rounds 609 to 1027.
+- **The held-out games before any step** (17:30; 15 game-sides, 4,956
+  decisions): policy cross-entropy 5.1439, KL from the players 4.4018,
+  value cross-entropy 3.8395 (squared error 1.009, the players' 0.432).
+  This first reading is the barrier's.
+- **The first 55 steps** (to 19:33), each step's own readings, as means
+  over ten steps:
+
+  | Steps | Policy CE | KL from the players | Value CE |
+  |---|---|---|---|
+  | 1 to 10 | 4.90 | 4.16 | 3.78 |
+  | 11 to 20 | 4.53 | 3.87 | 3.56 |
+  | 21 to 30 | 4.48 | 3.75 | 3.18 |
+  | 31 to 40 | 4.22 | 3.55 | 2.31 |
+  | 41 to 50 | 4.43 | 3.68 | 1.39 |
+  | 51 to 55 | 4.17 | 3.48 | 1.10 |
+
+  The learning rate is still rising: 5.5e-5 at step 55, 1e-4 from step
+  100. The next reading of the held-out games is at step 100.
+- **The rate so far:** 55 steps and 60,598 decisions in 2 hours 3
+  minutes, so 27 steps an hour (about 646 a day, against the small run's
+  542) and 8.2 decisions a second. At that rate a leg of 1,000 steps
+  takes about 37 hours, and the first match comes on the morning of
+  2026-12-10. Two hours do not fix the rate: it follows the groups'
+  sizes.
+- **Open: the largest groups are slow.** Groups under 2,000 decisions
+  ran at 8.4 to 9.4 decisions a second by class of size (the slowest
+  one at 7.0). The two over 2,000 ran at 5.0 (the slower, 2,504
+  decisions, at 4.6). Two groups do not say whether that is the size's
+  own cost or the card's memory at the peak.
+- **The card:** no part waited for it. Read at 19:34, the teaching held
+  4,717 MB of it and 243 MB of shared memory, and other programs held
+  2,253 MB, against the level of 3,300 MB.

@@ -468,7 +468,7 @@ These were settled while building, before the launch.
         The chain was started again on 2026-12-08 at 13:41, and the
         pass was stopped again at 13:44.
     - **Read on 2026-12-08, at the level of departure 14** (from
-      14:00): rounds 1031 to 1038, every pass within its replay check's
+      14:00): rounds 1031 to 1040, every pass within its replay check's
       limit (a half mean square of 8.0 to 8.8 × 10⁻⁶ against 10⁻⁴). No
       part waited for the card.
 
@@ -482,6 +482,8 @@ These were settled while building, before the launch.
       | 1036 | 60,197 | 38.58 | 0.007797 | 0.3947 | 218 s | 924 s |
       | 1037 | 65,273 | 44.52 | 0.007811 | 0.3844 | 227 s | 1,063 s |
       | 1038 | 64,754 | 44.56 | 0.007787 | 0.4041 | (two starts) | (two starts) |
+      | 1039 | 60,330 | 64.50 | 0.007903 | 0.4257 | 206 s | 909 s |
+      | 1040 | 57,290 | 46.79 | 0.007784 | 0.3575 | 200 s | 817 s |
 
       A round's line gives the time of the parts its own start ran, so
       a round split by a stop reads 0 s there. Round 1031's games were
@@ -493,6 +495,27 @@ These were settled while building, before the launch.
       stopped between its pass and its step, and the task started the
       chain one second later. Nothing registered changed in either
       stop.
+    - **The result (2026-12-08, 17:27): the loop runs under the new
+      inputs, and the level did not move.**
+      - The 13 rounds are played, and no kill criterion was met.
+      - **The match at round 1040 reads +209.6 ± 14.6 Elo** (616 of 800
+        decisive games, none without a result; 17:14 to 17:27).
+      - **The level under the new inputs:** the two matches' mean is
+        +204.8, against the series' +195.6. That is 0.9 standard errors
+        of the difference (10.56) above it, inside +174.5 to +216.7, so
+        the series carries over: the level is +195.6. No gain is read:
+        two matches cannot tell 9 Elo from chance. The threshold this
+        level was to restate no longer exists
+        (`docs/large_network_prereg_20261204.md`, departure 3).
+      - **The new column's weights at round 1040:** root mean square
+        1.310e-4, largest 3.162e-4. The projection's other 232 columns:
+        root mean square 2.414e-4, largest 9.889e-4. The column started
+        at zero, and its largest weight is under the 4e-4 that 13 steps
+        allow. So it receives a gradient. As registered, this does not
+        say that the advancement choice is learned.
+      - **The loop is stopped again:** a STOP file stands in its folder
+        since 17:27. Nothing beyond round 1040 is played without the
+        user's word.
 14. **The card's memory level for the loop's parts goes from 2,600 MB
     to 4,000 MB** (written 2026-12-08, before it takes effect).
     - **What happened.** Round 1031's pass was stopped on 2026-12-07 at
