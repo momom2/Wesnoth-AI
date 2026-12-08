@@ -97,7 +97,8 @@ cannot tell their effects apart.
    falls.
 5. The teaching.
 6. A match of the taught network.
-7. The loop, relaunched with it on the user's word.
+7. The loop, relaunched with it on the user's word. (Since 2026-12-08
+   it follows the teaching by itself: departure 3, and "Step 7" below.)
 
 **Step 1: what the desktop can do.** A network of the shape with random
 weights, and today's inputs, goes through the loop's own tools on stored
@@ -319,6 +320,71 @@ A plateau of the matches is not a kill criterion: 48 steps do not tell
 me the curve's shape, and the user asked for no limit. Each match is
 recorded under Results as it comes.
 
+## Step 7: the larger network plays its own games
+
+Written on 2026-12-08, before its code is in the chain.
+
+**The user's word** (2026-12-08): "Let's just train the network to be
+the best it can be!" So this step follows the teaching by itself, has no
+last round, and waits for no word (departure 3).
+
+**Why it follows the teaching.** Copying the stored games cannot make the
+network better than the network that played them. Its own games can.
+
+**What runs:** the simple loop (`docs/simple_loop_prereg_20261117.md`,
+and the user's rulings behind it), from the network the teaching leaves,
+in `C:\Users\momom2\wesnoth_runs\large_network\loop`.
+
+- **As in the simple loop:** 128 games a round (102 against the current
+  self, 26 against a past self from the pool), the whole-game gradient
+  with the weight at λ = 0.99, one Adam step a round at the one learning
+  rate 1e-5, a match every 16 rounds (800 decisive games against the
+  reference), its kill criteria. The optimizer's state is fresh at the
+  first round: the teaching's belongs to another rate and another loss.
+- **What the size changes,** each from a reading above:
+  - the play has 64 games in flight and caps a forward at 32 positions
+    (step 1; `scripts/simple_loop_local.py --jobs 64 --max-batch 32`,
+    0.45.0);
+  - the pass groups 4 game-sides and at most 2,600 decisions, as the
+    teaching does (step 4);
+  - the time cuts are 120 minutes for a round's games, 360 for its pass
+    and 480 for a match, whose own limits are set for 600 games an hour;
+  - the card's memory level is the teaching's, 3,300 MB.
+- **A round takes about 2.6 hours:** its pass at the small run's 7.6
+  decisions a second on a round's 62,000 decisions (rounds 1028 to
+  1030), and its games. So a match comes about every 42 hours.
+
+**The hand-over** is the teaching's end, which since departure 3 is the
+stored games used up. No number decides it. If the legs' matches show
+the network level with its teacher long before that, moving it to its
+own games earlier is a numbered departure, written with those readings.
+
+**Measured:** every round's readings and every match, as in the simple
+loop.
+
+**The numbers that decide.** Neither ends the run.
+
+- **The loop trains the larger network** if the mean of the matches at
+  rounds 128, 144 and 160 is above the match of the network it started
+  from by more than 3 standard errors of that difference: the simple
+  loop's own verdict.
+- **The size helps** if the mean of eight matches in a row is above
+  +213.0. That is the smaller network's flat series (+195.6 ± 2.8 over
+  26 matches) plus 3 standard errors of the difference (5.8: eight
+  matches' mean has 5.1).
+
+**Kill criteria:** the simple loop's (two matches in a row more than 3
+standard errors below the first; a display-driver reset; a tool's
+fault), the user's word, a STOP file. A plateau is not one: it is
+reported.
+
+**What is not tried before it starts.** No round of the loop has been
+played at this shape: the card is the teaching's. Each of its tools has
+run at this shape, or will have by then (the play and the pass in step
+1, the pass in the teaching, the play in the legs' matches). If its
+first round fails, the run stops with a STOP file and waits for a
+session to read it.
+
 ## Departures
 
 1. **2026-12-04, 11:31. Step 1 pauses while the user uses the card, and
@@ -392,11 +458,9 @@ recorded under Results as it comes.
      and that step waited for their word. The hand-over stays: copying
      the stored games cannot make the network better than the network
      that played them, and its own games can. It is to happen by
-     itself. Its code for the larger shape (a forward capped at 32
-     positions, 64 games in flight, groups capped at 2,600 decisions)
-     is not built yet. It is built next, with its registration, which
-     says what decides the hand-over; until it is in the chain nothing
-     ends the teaching.
+     itself. It is registered above as step 7 (written the same day):
+     the simple loop with the larger shape's settings, started by the
+     chain when the stored games are used up.
    - **The card's memory level for the teaching is 3,300 MB,** not
      2,600. At 2,600 the desktop's ordinary programs (2,626 to 2,846
      MB) held the simple loop's rounds back for over two hours on

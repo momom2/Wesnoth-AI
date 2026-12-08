@@ -13,7 +13,9 @@ docs/large_network_prereg_20261204.md, step 5):
 5. the level the two matches read under the new inputs, against the
    series (a reading: it decides nothing since 2026-12-08);
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
-   reading ends (the user, 2026-12-08: "I said no limit!").
+   reading ends (the user, 2026-12-08: "I said no limit!");
+7. the simple loop from the network the teaching leaves, with the larger
+   shape's settings and no last round (the same registration, step 7).
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -54,6 +56,7 @@ HOME = Path.home()
 RUNS = HOME / "wesnoth_runs"
 LOOP = RUNS / "simple_loop"
 TEACH = RUNS / "large_network" / "teaching"
+BIG_LOOP = RUNS / "large_network" / "loop"
 FRESH = RUNS / "large_network" / "fresh_d1024_l12_seed20261204.pt"
 LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
@@ -256,6 +259,22 @@ class Chain:
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 
+    def own_games(self) -> int:
+        """Step 7: the simple loop from the network the teaching left. The
+        size's settings are step 1's and step 4's: 64 games in flight and
+        a forward capped at 32 positions, 4 game-sides and at most 2,600
+        decisions a group, and time cuts for a round of about 2.5 hours."""
+        part = "7_own_games"
+        if not (TEACH / "ENDED").is_file():
+            self.fail(f"the teaching ended without its ENDED file ({TEACH}): the loop does not start")
+        rc = self.run(part, TOOLS, [
+            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", str(TEACH / "pi.pt"),
+            "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
+            "--max-batch", "32", "--match-games-per-h", "600", "--play-cut-min", "120", "--pass-cut-min", "360",
+            "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD_TEACH)
+        log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")
+        return rc
+
     def go(self) -> int:
         if self.stop_asked():
             log(self.out, "STOP found: nothing is run; delete it to resume")
@@ -269,7 +288,12 @@ class Chain:
         self.level(switch)
         if self.stop_asked():
             return 2
-        return self.teaching()
+        rc = self.teaching()
+        if rc != 0:
+            return rc
+        if self.stop_asked():
+            return 2
+        return self.own_games()
 
 
 def main(argv: Optional[List[str]] = None) -> int:

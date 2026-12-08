@@ -1129,9 +1129,11 @@ both sides, 3,200 decisive games on the same seeds:
     used up (about 42 days of the card). It stays on the desktop and
     spends no money.
   - **Playing its own games follows the teaching without waiting for
-    the user** (step 7; the registration's departure 3). Its code for
-    the larger shape is not built yet: it is the next thing built, with
-    its registration, which says what decides the hand-over.
+    the user** (step 7 of the registration, written 2026-12-08): the
+    simple loop with the larger shape's settings, started by the chain
+    when the stored games are used up, with no last round. A round
+    takes about 2.6 hours, so a match comes about every 42 hours. No
+    round has been played at this shape yet.
   - **The runs wait for the card and resume by themselves** (0.44.0).
     A tool does not start, and one in flight is stopped and run again
     later, while the user's programs use 25% of a GPU engine or hold
@@ -1145,7 +1147,8 @@ both sides, 3,200 decisive games on the same seeds:
     (`training/metrics/large_network_20261204/chain_20261207.py`, from
     the worktree `wesnoth_runs\worktrees\run-20261207`): the RX 6600's
     kernel tests, the simple loop's departure 13 (the widening, its
-    match, rounds 1028 to 1040), then the teaching. Its log is
+    match, rounds 1028 to 1040), the teaching, then the larger
+    network's own games. Its log is
     `wesnoth_runs\chain_20261207\runner.log`, and a STOP file in that
     folder ends it before the next part. A restart of the machine ends
     it; the same command starts it again where it stopped
