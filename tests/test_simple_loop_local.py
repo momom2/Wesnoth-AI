@@ -322,9 +322,32 @@ def _declared(tool: str) -> set:
     return flags
 
 
+def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_by_default(tmp_path):
+    """--max-batch caps a forward of the round's games and of the match,
+    and --match-games-per-h sets the match's own time limits; without them
+    no command changes."""
+    for name in ("large", "plain"):
+        (tmp_path / name).mkdir()
+    fake = FakeTools()
+    assert _loop(tmp_path / "large", fake, "--max-rounds", "1", "--max-batch", "32", "--jobs", "64",
+                 "--match-games-per-h", "600").run() == 0
+    by_name = dict(fake.calls)
+    for name in ("round 1 games (self)", "round 1 games (past)"):
+        assert _flag(by_name[name], "--inference-max-batch") == "32"
+    match = by_name["match at step 0"]
+    assert (_flag(match, "--max-batch"), _flag(match, "--games-per-h"), _flag(match, "--jobs")) == (
+        "32", "600.0", "64")
+
+    plain = FakeTools()
+    assert _loop(tmp_path / "plain", plain, "--max-rounds", "1").run() == 0
+    for _, cmd in plain.calls:
+        assert not {"--inference-max-batch", "--max-batch", "--games-per-h"} & set(cmd), cmd
+
+
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
-    assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20").run() == 0
+    assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
+                 "--match-games-per-h", "600").run() == 0
     seen = set()
     for _, cmd in fake.calls:
         seen.add(cmd[0])
