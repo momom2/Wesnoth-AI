@@ -1,11 +1,12 @@
 """The teaching in legs on the local RX 6600
 (docs/large_network_prereg_20261204.md, step 5): the teaching tool for a
-leg of steps, then a match of the network it left, again and again until a
-match reads the threshold or the stored games are used up.
+leg of steps, then a match of the network it left, again and again until
+the stored games are used up. The matches are readings: none ends the
+teaching, unless --threshold asks for it.
 
     set HIP_VISIBLE_DEVICES=1
-    <.venv>/python scripts/teach_legs_local.py --out <dir> --leg-steps 1000 --threshold 167 ^
-        --python <rocm venv>/python --yield-gpu 15 --yield-gpu-mb 2600 --keep-awake -- ^
+    <.venv>/python scripts/teach_legs_local.py --out <dir> --leg-steps 1000 ^
+        --python <rocm venv>/python --yield-gpu 25 --yield-gpu-mb 3000 --keep-awake -- ^
         --start fresh.pt --run <simple_loop> --rounds 609 1027 --lr 1e-4 --warmup 100 --seed 20261204 ^
         --group-decisions 2600 --probe-every 100 --device cuda --fp16 --packed-trunk
 
@@ -26,10 +27,10 @@ its reading joins <out>/legs.json. A match that ends without all its games
 is recorded as it is, with a warning, and decides nothing.
 
 **The end** (exit 0):
-- a match with all its games reads --threshold Elo or more: the file
-  REACHED says so;
-- or the tool has no game left to teach: the last network is matched if no
-  match has read it, and the file ENDED says so.
+- the tool has no game left to teach: the last network is matched if no
+  match has read it, and the file ENDED says so;
+- or, only under --threshold, a match with all its games reads that Elo
+  or more: the file REACHED says so.
 A start with either file runs nothing.
 
 **The card.** Under --yield-gpu and --yield-gpu-mb (scripts/gpu_yield.py)
@@ -232,7 +233,8 @@ class Legs:
             line = self.match(step, decisions, self.keep(step))
             if line is None:
                 return self.status
-            if line["complete"] and float(line["elo"]) >= self.a.threshold:
+            if (self.a.threshold is not None and line["complete"]
+                    and float(line["elo"]) >= self.a.threshold):
                 return self.end("REACHED", f"the match at step {step} reads {line['elo']:+.1f} +- "
                                            f"{line['se']:.1f} Elo, at or above the threshold {self.a.threshold:+.1f}")
             if step < target:
@@ -243,8 +245,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True, help="the run's directory, and the tool's")
     ap.add_argument("--leg-steps", type=int, required=True, help="steps between two matches")
-    ap.add_argument("--threshold", type=float, required=True,
-                    help="the Elo against the reference at which the teaching ends")
+    ap.add_argument("--threshold", type=float, default=None,
+                    help="end the teaching at a match of this Elo or more against the reference (default: "
+                         "no reading ends it)")
     ap.add_argument("--save-minutes", type=float, default=30.0,
                     help="the tool saves its state this often: what a leg loses when it is ended")
     ap.add_argument("--step-cut-min", type=float, default=6.0,

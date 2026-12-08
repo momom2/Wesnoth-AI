@@ -214,6 +214,7 @@ class GpuYield:
         quiet_minutes. `stop` is asked at each sample: a reason it gives
         ends the wait and is returned."""
         quiet_since = clock()
+        was_quiet = False                    # a wait begins on a busy reading, which its caller has logged
         while clock() - quiet_since < self.quiet_s:
             sleep(every_s)
             why = stop() if stop is not None else None
@@ -221,7 +222,8 @@ class GpuYield:
                 return why
             busy = self.busy_now(own())
             if busy:
-                if clock() - quiet_since > every_s:
+                if was_quiet:                # once for each time the GPU is taken again, not at every sample
                     log(f"the GPU is in use again ({busy}): waiting")
                 quiet_since = clock()
+            was_quiet = not busy
         return None
