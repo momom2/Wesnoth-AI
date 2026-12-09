@@ -1018,6 +1018,22 @@ event 4101) and no fault since the launch.
   programs held 3,377 MB then, and 4,629 MB at 17:00. The teaching
   stopped after step 610. It goes on from the state saved at step 601
   once the card has been quiet for 10 minutes.
+  - **It ran again at 17:16:58,** after 59 minutes of waiting, and
+    teaches steps 602 to 610 again.
+  - **What held the card was a game** (1,818 MB of the card's memory,
+    read at 17:00), on top of the 2,800 MB or so that the other
+    programs hold. The pass holds 4,845 MB at its peak and the card has
+    8,176 MB, so the two together are about 1,300 MB past the card. It
+    is the memory that does not fit; the game's share of the card's
+    time was not what stopped the teaching.
+  - **The user's word (2026-12-09):** "Wesnoth does not need GPU; the
+    iGPU is largely enough for all but the heaviest games. Keep
+    training." Nothing is changed yet. For the teaching to run beside
+    the game, the game's memory has to be off the card: Windows can be
+    told to run it on the integrated adapter (a setting of the user's
+    machine, put to them). The wait's reading of the engines' time
+    (`scripts/gpu_yield.py`) would then need to look at the card only:
+    today it counts a busy engine on either adapter.
 
 **Proposed and declined on 2026-12-09: teaching from the small
 network's move probabilities.** The user asked how the training could be
