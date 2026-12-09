@@ -1014,3 +1014,33 @@ event 4101) and no fault since the launch.
   step with 1 game-side, 0.45 s with 4, 0.58 s with 8). Filling the
   card's idle fifth could give a quarter more at most. What the card
   does within a time step is not measured: there is no profile.
+- **A second wait for the card,** since 2026-12-09 at 16:18:08: other
+  programs held 3,377 MB then, and 4,629 MB at 17:00. The teaching
+  stopped after step 610. It goes on from the state saved at step 601
+  once the card has been quiet for 10 minutes.
+
+**Proposed and declined on 2026-12-09: teaching from the small
+network's move probabilities.** The user asked how the training could be
+faster, then for the detail of this option, and answered: "No, let's
+keep things uncomplicated for now." It is not proposed again unless
+they raise it.
+
+- **What was proposed:** each decision teaches the probabilities the
+  small network of round 1040 gives to every legal move (the KL from
+  its law, `pg_loss.legal_kl`), in place of the move played. A test of
+  100 steps against the main run's same 100 steps would have decided.
+  Nothing was built.
+- **What was measured for it** (163,444 decisions of the own games of
+  rounds 609, 800 and 1027, from the records' `logp`, `H` and `n`):
+  - the players' law has an entropy of 0.734 nats a decision on average
+    (median 0.70), over 389 legal actions at the median;
+  - the move played had a probability over 0.9 in 34.4% of the
+    decisions, of 0.5 to 0.9 in 31.5%, of 0.2 to 0.5 in 19.3% and under
+    0.2 in 14.7%;
+  - 27 of the 419 rounds 609 to 1027 kept their network, and the
+    records hold no full law, so one network would have had to be run
+    again on every position.
+- **The other options named that day** were neither taken nor tested: a
+  higher learning rate (1e-4 was never tuned), a rented 4090 (the user's
+  "Desktop only" stands), and larger groups by recomputing the
+  activations.
