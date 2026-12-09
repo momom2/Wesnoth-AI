@@ -1005,3 +1005,12 @@ event 4101) and no fault since the launch.
   3,300. The loss scale rose from 1,024 to 2,048 (steps 301 to 400) and
   4,096 (steps 501 to 600). The largest gradient norm is 32.5 and the
   largest update norm 0.41.
+- **The card bounds the teaching** (2026-12-09, about 16:15; one minute
+  of Windows' counters while it ran, 30 samples of 2 s). The card's
+  engines were busy on the teaching 78% of the time on average (38% to
+  84%) and on other programs 4%. The teaching's main process used 1.6
+  of the machine's 12 logical processors, and its three workers almost
+  none. This agrees with step 1 ("bound by the card": 0.28 s a time
+  step with 1 game-side, 0.45 s with 4, 0.58 s with 8). Filling the
+  card's idle fifth could give a quarter more at most. What the card
+  does within a time step is not measured: there is no profile.
