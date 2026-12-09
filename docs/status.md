@@ -1205,6 +1205,25 @@ both sides, 3,200 decisive games on the same seeds:
       runs at 27 steps an hour, so the first leg's match comes on the
       morning of 2026-12-10. The readings are in
       `docs/large_network_prereg_20261204.md` (Results, step 5).
+    - **Read on 2026-12-09 at 15:58: step 601 of the first 1,000,**
+      2.5% of the stored games.
+      - On the held-out games the policy's cross-entropy fell at every
+        reading: 5.144, 4.367, 4.126, 4.011, 3.869, 3.771 and 3.557 at
+        steps 0 to 600. That is 36% of the way to the players' 0.742.
+      - **The value head does not yet tell who wins:** its squared
+        error is 1.01 to 1.08 in every hundred steps, where an estimate
+        of 0 reads 1 and the players read about 0.55. It is taught from
+        the trunk's row with the gradient cut, as in the loop, so it
+        reads only what copying the moves has built. Open, with nothing
+        changed.
+      - It waited once for the card (2026-12-08, 22:26 to 22:37; 29
+        minutes lost, and the steps taught again read the same).
+      - The rate holds at 27 steps an hour, about 670,000 decisions a
+        day: the leg ends at about 06:45 on 2026-12-10, and the stored
+        games last about 37 more days.
+      - A step's time follows the length of its longest game-side, not
+        its decisions, which answers the open point on the slow large
+        groups.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

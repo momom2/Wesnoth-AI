@@ -895,7 +895,113 @@ Written as it goes.
   ran at 8.4 to 9.4 decisions a second by class of size (the slowest
   one at 7.0). The two over 2,000 ran at 5.0 (the slower, 2,504
   decisions, at 4.6). Two groups do not say whether that is the size's
-  own cost or the card's memory at the peak.
+  own cost or the card's memory at the peak. (Answered on 2026-12-09,
+  below.)
 - **The card:** no part waited for it. Read at 19:34, the teaching held
   4,717 MB of it and 243 MB of shared memory, and other programs held
   2,253 MB, against the level of 3,300 MB.
+
+**Read on 2026-12-09 at 15:58: step 601 of the first leg's 1,000.**
+626,606 decisions are taught, 2.5% of the stored games, in 22.4 hours.
+The chain and the teaching are alive. No display-driver reset (System
+event 4101) and no fault since the launch.
+
+- **The held-out games** (the same 15 game-sides and 4,956 decisions at
+  every reading; the players read 0.742 on the policy and 0.432 on the
+  squared error):
+
+  | Step | Read at | Policy CE | KL from the players | Value CE | Value squared error |
+  |---|---|---|---|---|---|
+  | 0 | 12-08 17:30 | 5.144 | 4.402 | 3.839 | 1.009 |
+  | 100 | 12-08 21:00 | 4.367 | 3.625 | 0.755 | 1.097 |
+  | 200 | 12-09 00:51 | 4.126 | 3.384 | 0.760 | 1.117 |
+  | 300 | 12-09 04:34 | 4.011 | 3.269 | 0.670 | 0.945 |
+  | 400 | 12-09 08:20 | 3.869 | 3.127 | 0.670 | 0.945 |
+  | 500 | 12-09 12:04 | 3.771 | 3.029 | 0.708 | 1.020 |
+  | 600 | 12-09 15:54 | 3.557 | 2.815 | 0.885 | 1.314 |
+
+  **The policy's reading falls at every reading:** by 0.10 to 0.24 nats
+  a hundred steps since step 100, and by 0.21 over the last hundred. Of
+  the 4.40 nats between the fresh network and its teachers, 1.59 are
+  closed (36%). The barrier is a policy reading above the first, and it
+  is far.
+- **The steps' own games,** each read before its step, as means over a
+  hundred steps weighted by decisions:
+
+  | Steps | Decisions | Policy CE | KL from the players | Value CE | Value squared error | The players' squared error |
+  |---|---|---|---|---|---|---|
+  | 1 to 100 | 102,282 | 4.448 | 3.724 | 1.858 | 1.011 | 0.560 |
+  | 101 to 200 | 98,391 | 4.103 | 3.374 | 0.752 | 1.083 | 0.495 |
+  | 201 to 300 | 105,932 | 4.028 | 3.291 | 0.716 | 1.032 | 0.515 |
+  | 301 to 400 | 109,666 | 3.889 | 3.148 | 0.705 | 1.013 | 0.561 |
+  | 401 to 500 | 105,882 | 3.741 | 3.016 | 0.713 | 1.027 | 0.557 |
+  | 501 to 600 | 102,877 | 3.598 | 2.857 | 0.714 | 1.027 | 0.558 |
+
+- **Open: the value head does not yet tell who wins.**
+  - On the steps' own games its squared error is 1.01 to 1.08 in every
+    hundred steps. An estimate of 0 everywhere reads 1, and the players
+    read 0.49 to 0.56. In each hundred, about half the steps read under
+    1 (44 to 55 of 100).
+  - Its cross-entropy has stood at 0.71 since step 200, about that of
+    an even split between won and lost (ln 2 = 0.69). So it says "won
+    or lost" and not which, as after the small run's 48 steps.
+  - The held-out reading at step 600 (0.885, squared error 1.314) is
+    worse than at step 400 (0.670, 0.945). Those are 8 games, so the
+    value's reading rests on 8 results. The steps' own games (about 400
+    game-sides a hundred steps) are the steadier reading, and they are
+    flat.
+  - **Why, as I read it (not tested):** the value head is taught from
+    the trunk's global row with the gradient cut there
+    (`WesnothModel.value_logits_detached`), as in the loop. Its loss
+    shapes nothing below it, so it can only read what copying the moves
+    has put in that row, and after 2.5% of the games that says nothing
+    of who is ahead.
+  - **What it bears on.** Not the legs' matches: the network plays from
+    its policy. In step 7 the loop weighs a decision by the result less
+    this estimate. With an estimate that says nothing, the weight is
+    close to the bare result: the loop still learns, from a noisier
+    signal.
+  - **Nothing is changed.** It is read at every record. If it still
+    says nothing when the stored games near their end, that goes to the
+    user with the readings before step 7 begins: how the value is
+    taught is the loop's design and theirs to change.
+- **One wait for the card.** On 2026-12-08 at 22:25:58 other programs
+  held 3,432 MB, above the level of 3,300, and the tool was stopped. It
+  ran again at 22:37:32 from the state saved at step 133 (22:08).
+  Steps 134 to 141 were taught again and read the same to the four
+  decimals logged (step 134: 3.6687, 2.9412 and 0.5965 both times), so
+  the restart from the saved state is exact as far as the log shows.
+  It cost 29 minutes.
+- **The rate:** 26.8 steps an hour over the 22.4 hours, the wait
+  included (27.0 since it), and 27,940 decisions an hour, about 670,000
+  a day. The leg ends at about 06:45 on 2026-12-10 if nothing waits,
+  and its match follows. At this rate the stored games last about 37
+  more days, the matches not counted (a match's time at this size is
+  not measured yet).
+- **The open point on the largest groups is answered: a step's time
+  follows its time steps, not its decisions.** A group's time steps are
+  the length of its longest game-side (by the log's numbers: 182 for
+  step 1's 714 decisions of 4 game-sides).
+  - A straight-line fit of the 601 steps' seconds explains 96.0% of
+    their variance from the time steps alone (0.55 s a time step) and
+    87.9% from the decisions alone. Adding the decisions to the time
+    steps adds nothing (96.0%).
+  - A group of long game-sides holds fewer of them under the cap of
+    2,600 decisions, so it has fewer decisions for each time step: the
+    579 groups of 4 ran at 8.35 decisions a second, the 12 groups of 3
+    at 5.1 and the 6 groups of 2 at 4.2.
+  - A time step costs 0.40 s in groups under 150 time steps and 0.51
+    to 0.54 s in groups of 450 to 1,200. I did not look for the cause
+    of that rise.
+  - So I read the slow groups as the cost of long games. The card's
+    shared memory was not followed step by step, so memory running
+    short at the peak is not excluded as a part of it.
+- **A slow drift, cause not established.** Groups of one kind (4
+  game-sides, 500 to 1,500 decisions) ran at 9.04, 8.95, 8.79, 8.88,
+  8.67 and 8.47 decisions a second over the six hundreds of steps. The
+  last two hundreds ran by day, when other programs use the card more.
+- **The card at 15:58:** the teaching holds 4,624 MB and 115 MB of
+  shared memory, and other programs 2,751 MB against the level of
+  3,300. The loss scale rose from 1,024 to 2,048 (steps 301 to 400) and
+  4,096 (steps 501 to 600). The largest gradient norm is 32.5 and the
+  largest update norm 0.41.
