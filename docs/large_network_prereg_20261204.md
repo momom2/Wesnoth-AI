@@ -538,7 +538,7 @@ session to read it.
        closed), and the same ranking says it moves nothing either.
      - Both values are left in place, since they are the user's. They
        do nothing as the machine is wired.
-     - **Checked further at 16:50, on the user's objection** that with
+     - **Checked further at about 16:40, on the user's objection** that with
        both adapters available there must be a way to choose:
        - **A program that asks for the integrated adapter gets it.** A
          test program created a Direct3D 11 device on the integrated
@@ -1211,7 +1211,13 @@ they raise it.
   since 14:23:05 today. (It ended at 16:24:07, after 121 minutes: two
   games of the user's, one after the other, with the move to departure
   4's code inside it. Step 1,105 was taught at 16:26 on d1634c4b, with
-  no step taught again.) Each also teaches again the steps since the
+  no step taught again.)
+- **A fifth wait began three minutes later, with no game open.** At
+  16:27:17 the others held 3,397 MB and the teaching stepped aside
+  after that one step. At 16:44 they held 3,318 MB, and at 16:47 3,262
+  MB: the ordinary programs alone now sit on the level, and the
+  teaching cannot run beside them. I had told the user at 16:26 that
+  it ran again. Each also teaches again the steps since the
   last save. With them and the match, the run has made 24.6 steps an
   hour over its 44.8 hours (27 while it runs).
 - **The memory level has no margin left.** Read at 14:27 during the
