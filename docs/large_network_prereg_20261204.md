@@ -470,6 +470,33 @@ session to read it.
    - **What stands:** the desktop only, and no money; the teaching's
      settings; its kill criteria.
 
+4. **2026-12-10. A game runs on the integrated adapter, and a run steps
+   aside for the card's engines only.**
+   - **The user's word** (2026-12-09, after the teaching waited an hour
+     while a game was open): "Wesnoth does not need GPU; the iGPU is
+     largely enough for all but the heaviest games. Keep training." On
+     2026-12-10, to my question whether to set Windows to run Wesnoth
+     on the integrated GPU: "Yes, set it".
+   - **The setting,** which is their machine's and was set on that yes
+     at 14:24: Windows' graphics preference for the Steam `wesnoth.exe`
+     is "power saving", the processor's integrated adapter
+     (`HKCU\Software\Microsoft\DirectX\UserGpuPreferences`, the
+     program's path, `GpuPreference=1;`). It holds from the game's next
+     start. To undo it: Settings > System > Display > Graphics
+     settings, or remove that value.
+   - **The code** (`fix/yield-reads-the-card`): `scripts/gpu_yield.py`
+     counted a busy engine on either adapter, so a game on the
+     integrated adapter would still have stopped a run. It now counts
+     the card's engines only. The card is the adapter that holds the
+     most dedicated memory. The memory reading and the levels are
+     unchanged. The chain moves to this code when it merges: one stop
+     and start, with at most 30 minutes of steps taught again.
+   - **Not tested:** whether Windows honours the preference for this
+     game. The one open at the time had started before the setting and
+     was still on the card. It is read at the game's next start.
+   - **What it does not solve:** the memory level has no margin left
+     (Results, step 5, 2026-12-10).
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
@@ -1060,3 +1087,61 @@ they raise it.
   higher learning rate (1e-4 was never tuned), a rented 4090 (the user's
   "Desktop only" stands), and larger groups by recomputing the
   activations.
+
+**Read on 2026-12-10 at 14:25: the first leg, its match, and step
+1,104.**
+
+- **The first leg ended at 09:58** at step 1,000: 1,057,260 decisions,
+  4.1% of the stored games.
+- **Its match reads -750.7 ± 54.0 Elo** against the reference: 10 of
+  800 decisive games won, none without a result (the network sampling
+  at temperature 1 against the reference's pinned decode, fp16). It is
+  lost outright, as expected. It took 40 minutes (09:58:22 to
+  10:38:13), where an hour was my estimate, with 64 games in flight and
+  a forward capped at 32 positions. No display reset since the launch.
+- **The held-out games** (as above; the players read 0.742 and 0.432):
+
+  | Step | Read at | Policy CE | KL from the players | Value CE | Value squared error |
+  |---|---|---|---|---|---|
+  | 700 | 12-09 22:48 | 3.119 | 2.376 | 0.681 | 0.974 |
+  | 800 | 12-10 02:29 | 2.875 | 2.133 | 0.676 | 0.966 |
+  | 900 | 12-10 06:06 | 2.666 | 1.924 | 0.597 | 0.814 |
+  | 1,000 | 12-10 09:58 | 2.576 | 1.834 | 0.615 | 0.851 |
+  | 1,100 | 12-10 14:12 | 2.599 | 1.857 | 0.595 | 0.822 |
+
+  - **The policy's reading fell faster after step 600:** by 0.44 nats
+    over the next hundred steps, then 0.24, 0.21 and 0.09. The straight
+    line of steps 200 to 600 (0.14 a hundred) did not hold.
+  - **Step 1,100 is the first reading that did not fall** (2.576 to
+    2.599). The steps' own games still fell over those hundred steps
+    (below). One reading on 8 games does not say that it flattens.
+  - Of the 4.40 nats between the fresh network and its teachers, 2.55
+    are closed (58%).
+- **The steps' own games,** as before:
+
+  | Steps | Decisions | Policy CE | KL from the players | Value CE | Value squared error | The players' squared error |
+  |---|---|---|---|---|---|---|
+  | 601 to 700 | 106,603 | 3.175 | 2.443 | 0.699 | 0.999 | 0.509 |
+  | 701 to 800 | 106,486 | 2.895 | 2.156 | 0.687 | 0.983 | 0.533 |
+  | 801 to 900 | 106,115 | 2.674 | 1.952 | 0.660 | 0.931 | 0.571 |
+  | 901 to 1,000 | 113,026 | 2.472 | 1.752 | 0.637 | 0.892 | 0.592 |
+  | 1,001 to 1,100 | 102,881 | 2.370 | 1.647 | 0.606 | 0.837 | 0.581 |
+
+- **The value head has begun to tell who wins,** with nothing changed:
+  its squared error on the steps' own games went under 1 from about
+  step 700 and reads 0.837 over steps 1,001 to 1,100 (the players'
+  0.58), and 0.81 to 0.85 on the held-out games since step 900 (the
+  players' 0.432). The open point of 2026-12-09 is answered so far: it
+  was late, not stuck.
+- **Waits for the card: four.** 12, 59 and 101 minutes, and one running
+  since 14:23:05 today. Each also teaches again the steps since the
+  last save. With them and the match, the run has made 24.6 steps an
+  hour over its 44.8 hours (27 while it runs).
+- **The memory level has no margin left.** Read at 14:27 during the
+  wait: other programs hold 3,326 MB, of which a game at its title
+  screen holds 149 MB, so about 3,180 MB without it. On 2026-12-09 at
+  15:58 they held 2,751 MB. The wait of 19:35 that day began at 3,301
+  MB. The level is what the card spares beside the pass's peak (8,176
+  less 4,845 is 3,331 MB), so the ordinary programs alone now sit
+  within 150 MB of it. Moving the game off the card (departure 4) takes
+  the game out of the sum and leaves that.

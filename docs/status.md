@@ -1224,6 +1224,24 @@ both sides, 3,200 decisive games on the same seeds:
       - A step's time follows the length of its longest game-side, not
         its decisions, which answers the open point on the slow large
         groups.
+    - **Read on 2026-12-10 at 14:25: the first leg's match, and step
+      1,104.**
+      - **The match at step 1,000 reads -750.7 ± 54.0 Elo** (10 of 800
+        decisive games), lost outright as expected, in 40 minutes.
+      - The held-out policy cross-entropy went on to 3.119, 2.875,
+        2.666, 2.576 and 2.599 at steps 700 to 1,100: 58% of the way to
+        the players. Step 1,100 is the first reading that did not fall.
+      - **The value head has begun to tell who wins** (squared error
+        0.84 over steps 1,001 to 1,100, from 1.0; the players' 0.58).
+      - **The card's memory level has no margin left:** the ordinary
+        programs hold about 3,180 MB against the level of 3,300, and
+        the teaching has waited four times (12, 59 and 101 minutes, and
+        since 14:23 today).
+      - **Departure 4:** on the user's word, Windows runs their game on
+        the integrated adapter from its next start, and a run steps
+        aside for the card's engines only
+        (`fix/yield-reads-the-card`). Whether Windows honours the
+        setting for that game is not tested yet.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
