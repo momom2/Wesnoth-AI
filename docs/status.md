@@ -1237,11 +1237,16 @@ both sides, 3,200 decisive games on the same seeds:
         programs hold about 3,180 MB against the level of 3,300, and
         the teaching has waited four times (12, 59 and 101 minutes, and
         since 14:23 today).
-      - **Departure 4:** on the user's word, Windows runs their game on
-        the integrated adapter from its next start, and a run steps
-        aside for the card's engines only
-        (`fix/yield-reads-the-card`). Whether Windows honours the
-        setting for that game is not tested yet.
+      - **Departure 4:** on the user's word, Windows' graphics
+        preference for their game and their browser was set to the
+        integrated adapter, and a run steps aside for the card's
+        engines only (0.45.9).
+        - **The preference moves nothing on this machine** (tested at
+          16:18): the restarted browser was still on the card, and
+          Windows lists the card first for every preference.
+        - The memory level is still without margin. What is left is the
+          user's to do: the screen on the motherboard's output, or the
+          browser's hardware acceleration off.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

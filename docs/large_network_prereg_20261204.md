@@ -519,6 +519,32 @@ session to read it.
    - **At 15:09 the teaching still waited:** the first game was closed,
      another game of the user's was open on the card since 15:07, and
      the others held 3,609 MB.
+   - **Tested on 2026-12-10 at 16:18: the setting moves nothing on this
+     machine.** What I told the user it would do was wrong.
+     - The browser was restarted at 16:18:07 with its preference in
+       place. 25 seconds later it held 683 MB on the card and nothing
+       on the integrated adapter, whose dedicated memory in use read
+       0 MB.
+     - Windows lists the card first for every preference. Read with
+       DXGI's `EnumAdapterByGpuPreference` (Windows 10 22H2, build
+       19045), the order is the RX 6600, then the integrated adapter,
+       then the basic render driver, for no preference, for "power
+       saving" and for "high performance" alike. The card has the one
+       display output, and the integrated adapter has none.
+     - My reading, not tested: Windows does not rank the integrated
+       adapter as the power-saving one while the screen is plugged into
+       the card.
+     - The game's preference was not tested by itself (the game was
+       closed), and the same ranking says it moves nothing either.
+     - Both values are left in place, since they are the user's. They
+       do nothing as the machine is wired.
+     - **The code change stands:** counting the card's engines only is
+       right whichever programs run where.
+     - **What could still take programs off the card,** neither tested,
+       both the user's to do: the screen's cable on the motherboard's
+       output, so that the integrated adapter draws the desktop and the
+       ordinary programs; or the browser's own hardware acceleration
+       turned off, which covers the browser only.
 
 ## Results
 
