@@ -508,6 +508,17 @@ session to read it.
      still on the card, held 463 MB of that after 25 minutes (149 MB at
      its title screen). Without it the others hold about 3,290 MB,
      which is the level.
+   - **2026-12-10 at 15:08, the same setting for the user's browser,**
+     on their word. I had asked whether to move the browser and two
+     other programs, the three largest holders after Windows' desktop;
+     they answered to move the browser to the integrated adapter "but
+     not the other two." The browser held about 1,100 to 1,200 MB of the card. It holds
+     from the browser's next start; the browser was left running. The
+     two other programs (about 1,000 MB together) stay on the card by
+     the user's choice.
+   - **At 15:09 the teaching still waited:** the first game was closed,
+     another game of the user's was open on the card since 15:07, and
+     the others held 3,609 MB.
 
 ## Results
 
