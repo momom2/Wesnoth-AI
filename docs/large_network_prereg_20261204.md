@@ -560,6 +560,37 @@ session to read it.
          its source.
        - So what decides for such programs is which adapter Windows
          lists first, which is the one with the screen.
+     - **Checked again from 17:05 to 17:35, on the user's word that the
+       programs can definitely be moved.** No setting of Windows 10
+       moves a program that names no adapter while the screen is on
+       the card:
+       - **The preference in six forms on a scratch program** (a copy
+         of the Python launcher under its own path, so that the value
+         touched no other program; the value was removed after):
+         `GpuPreference=1;`, `GpuPreference=2;`, and four spellings of
+         the by-name form later Windows versions write
+         (`SpecificAdapter=...;GpuPreference=1073741824;`). In every
+         case the program was handed the RX 6600 first, by
+         `EnumAdapters1` and by `EnumAdapterByGpuPreference` alike.
+       - **The browser takes the first adapter it is handed,** from
+         Windows' own library: `gfx/thebes/DeviceManagerDx.cpp`,
+         "Pick the first adapter available",
+         `mFactory->EnumAdapters1(0, ...)`, with `dxgi.dll` loaded
+         from System32. Read in its source this time.
+       - **So does the game:** SDL2's Direct3D 11 renderer calls
+         `IDXGIFactory2_EnumAdapters(data->dxgiFactory, 0, ...)`
+         (`src/render/direct3d11/SDL_render_d3d11.c:469`). It loads
+         `dxgi.dll` by name, so a file placed beside the game could
+         hand it another adapter; nothing of the kind was built.
+       - **Others report the same** on Windows 10 with an AMD
+         processor's graphics and an AMD card: both choices of the
+         graphics settings list the adapter of the main display (two
+         threads on Microsoft's Q&A site; forum reports, not tests of
+         mine).
+       - The motherboard's "Hybrid Graphics" option also wants the
+         screen on the motherboard's output (two vendors' pages).
+     - **The teaching paused again at 17:29:21** (3,405 MB of ordinary
+       programs), after running from 16:54:37 to step 1,123.
      - **The code change stands:** counting the card's engines only is
        right whichever programs run where. If the screen moves to the
        integrated adapter, `card_adapter` must be read again: it names
