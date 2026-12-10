@@ -538,8 +538,33 @@ session to read it.
        closed), and the same ranking says it moves nothing either.
      - Both values are left in place, since they are the user's. They
        do nothing as the machine is wired.
+     - **Checked further at 16:50, on the user's objection** that with
+       both adapters available there must be a way to choose:
+       - **A program that asks for the integrated adapter gets it.** A
+         test program created a Direct3D 11 device on the integrated
+         adapter, named explicitly, and filled 128 MB of textures: the
+         counters read 131 MB for it on the integrated adapter and
+         nothing on the card. So the integrated adapter can be used
+         while the screen is on the card. The choice is each program's.
+       - **Windows does not see this machine as hybrid.** The kernel's
+         adapter types (`D3DKMT_ADAPTERTYPE`) carry neither the
+         hybrid-discrete nor the hybrid-integrated mark: the card reads
+         render, display, post; the integrated adapter reads render,
+         display. This supports the reading above; it is still a
+         reading.
+       - **Neither program offers the choice.** The game asks SDL for
+         its Direct3D 11 renderer and names no adapter
+         (`src/sdl/window.cpp:50` at 1.18.4:
+         `SDL_SetHint(SDL_HINT_RENDER_DRIVER, "direct3d11");`). For the
+         browser I found no setting, in its users' forum only, not in
+         its source.
+       - So what decides for such programs is which adapter Windows
+         lists first, which is the one with the screen.
      - **The code change stands:** counting the card's engines only is
-       right whichever programs run where.
+       right whichever programs run where. If the screen moves to the
+       integrated adapter, `card_adapter` must be read again: it names
+       the adapter that holds the most memory, which is the card only
+       while the desktop or a run is on it.
      - **What could still take programs off the card,** neither tested,
        both the user's to do: the screen's cable on the motherboard's
        output, so that the integrated adapter draws the desktop and the
