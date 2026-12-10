@@ -10,7 +10,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from gpu_yield import GpuYield, busiest_other, others_memory_mb, parse_memory, parse_samples  # noqa: E402
+import gpu_yield  # noqa: E402
+from gpu_yield import (GpuYield, busiest_other, card_adapter, gpu_use_by_pid, others_memory_mb,  # noqa: E402
+                       parse_memory, parse_samples)
 
 CARD, CHIP = "0x00000000_0x0000cb34", "0x00000000_0x0000aa11"      # two adapters
 
@@ -22,6 +24,55 @@ def test_parse_keeps_each_process_busiest_engine():
             "garbage line\n"
             "pid_9000_luid_0x00000000_0x0000cb34_phys_0_eng_5_engtype_copy=notanumber\n")
     assert parse_samples(text) == {2796: 88.4, 9000: 41.5}
+
+
+# One sample of the engines' time and the adapters' memory, as Windows names
+# them: a game (pid 9000) busy on the integrated adapter, the run (2796) and
+# a browser (9100) on the card.
+GAME_OFF_THE_CARD = (f"pid_2796_luid_{CARD}_phys_0_eng_3_engtype_Compute 1=88.4\n"
+                     f"pid_9000_luid_{CHIP.upper().replace('X', 'x')}_phys_0_eng_0_engtype_3D=93.0\n"
+                     f"pid_9000_luid_{CARD}_phys_0_eng_5_engtype_Copy=4.0\n"
+                     f"pid_9100_luid_{CARD}_phys_0_eng_0_engtype_3D=6.5\n"
+                     f"luid_{CARD}_phys_0=3882876928\n"            # 3,703 MB
+                     f"luid_{CHIP}_phys_0=419430400\n")            # 400 MB
+
+
+def test_only_the_engines_of_the_named_adapter_count():
+    """A game that Windows runs on the integrated adapter is busy there
+    and not on the card (user's word 2026-12-09)."""
+    assert parse_samples(GAME_OFF_THE_CARD) == {2796: 88.4, 9000: 93.0, 9100: 6.5}
+    assert parse_samples(GAME_OFF_THE_CARD, CARD) == {2796: 88.4, 9000: 4.0, 9100: 6.5}
+    assert parse_samples(GAME_OFF_THE_CARD, CHIP) == {9000: 93.0}
+
+
+def test_the_card_is_the_adapter_that_holds_the_most_memory():
+    assert card_adapter({CARD: 3703.0, CHIP: 400.0}) == CARD
+    assert card_adapter({CARD: 0.0, CHIP: 0.0}) is None
+    assert card_adapter({}) is None
+
+
+def test_a_game_on_the_integrated_adapter_does_not_take_the_card(monkeypatch):
+    """The sample the policy reads: the card's engines only, so the run
+    does not step aside for the game. With no adapter's memory read, every
+    adapter's engines count, as before."""
+    asked = []
+
+    def lines(counters, timeout_s):
+        asked.append(list(counters))
+        return GAME_OFF_THE_CARD
+    monkeypatch.setattr(gpu_yield, "_counter_lines", lines)
+    assert gpu_use_by_pid() == {2796: 88.4, 9000: 4.0, 9100: 6.5}
+    assert asked == [[r"\GPU Engine(*)\Utilization Percentage", r"\GPU Adapter Memory(*)\Dedicated Usage"]]
+    y = GpuYield(threshold=25, busy_samples=1, memory_mb=3300,
+                 memory_sample=lambda: ({CARD: 7600.0, CHIP: 400.0}, {(CARD, 2796): 4800.0}))
+    assert y.step_aside({2796}) is None
+
+    engines_only = "\n".join(line for line in GAME_OFF_THE_CARD.splitlines() if "_eng_" in line)
+    monkeypatch.setattr(gpu_yield, "_counter_lines", lambda counters, timeout_s: engines_only)
+    assert gpu_use_by_pid() == {2796: 88.4, 9000: 93.0, 9100: 6.5}
+    assert "pid 9000 at 93%" in GpuYield(threshold=25, busy_samples=1).step_aside({2796})
+    monkeypatch.setattr(gpu_yield, "_counter_lines", lambda counters, timeout_s: None)
+    assert gpu_use_by_pid() == {}
 
 
 def test_busiest_other_skips_the_run():
