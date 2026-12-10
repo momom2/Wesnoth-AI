@@ -496,6 +496,18 @@ session to read it.
      was still on the card. It is read at the game's next start.
    - **What it does not solve:** the memory level has no margin left
      (Results, step 5, 2026-12-10).
+   - **In effect since 2026-12-10 at 14:46:05.** The branch merged at
+     0.45.9 (d1634c4b; CI run 48556713775 green on its tip 89e5fb92).
+     The teaching was stopped with a STOP file at 14:32 while it waited
+     for the card, so no step is taught again for the move. The run's
+     worktree moved to d1634c4b, and the scheduled task started the
+     chain. Between 8198ecc5 and d1634c4b the code differs by
+     `scripts/gpu_yield.py`, its test and the version.
+   - **At 14:46:21 the teaching did not start:** other programs held
+     3,748 MB of the card. The game, started before the setting and
+     still on the card, held 463 MB of that after 25 minutes (149 MB at
+     its title screen). Without it the others hold about 3,290 MB,
+     which is the level.
 
 ## Results
 
