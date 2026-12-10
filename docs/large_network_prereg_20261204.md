@@ -1183,7 +1183,10 @@ they raise it.
   players' 0.432). The open point of 2026-12-09 is answered so far: it
   was late, not stuck.
 - **Waits for the card: four.** 12, 59 and 101 minutes, and one running
-  since 14:23:05 today. Each also teaches again the steps since the
+  since 14:23:05 today. (It ended at 16:24:07, after 121 minutes: two
+  games of the user's, one after the other, with the move to departure
+  4's code inside it. Step 1,105 was taught at 16:26 on d1634c4b, with
+  no step taught again.) Each also teaches again the steps since the
   last save. With them and the match, the run has made 24.6 steps an
   hour over its 44.8 hours (27 while it runs).
 - **The memory level has no margin left.** Read at 14:27 during the
