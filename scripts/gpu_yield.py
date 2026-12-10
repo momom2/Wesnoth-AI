@@ -11,6 +11,15 @@ here is its busiest engine's percentage. Typing, browsing and the
 compositor stay in single digits; a game or a 3D program takes most of an
 engine.
 
+Only the card's engines count. The card is the adapter that holds the
+most dedicated memory: the display is on it, so the compositor's memory
+always is (read on 2026-12-09: 3,703 MB on the RX 6600 and 0 MB on the
+processor's integrated adapter, whose dedicated memory is 512 MB). A
+program that Windows runs on the integrated adapter takes none of the
+card's time, and a run does not step aside for it (user's word
+2026-12-09: "Wesnoth does not need GPU; the iGPU is largely enough").
+When no adapter's memory can be read, every adapter's engines count.
+
 **Memory.** `\\GPU Adapter Memory(*)\\Dedicated Usage` is the memory held on
 each adapter (`luid_<adapter>_phys_0`), and the same counter of
 `\\GPU Process Memory(*)` what each process holds on each
@@ -42,7 +51,7 @@ from typing import Callable, Dict, Iterable, Optional, Set, Tuple
 
 _COUNTER = r"\GPU Engine(*)\Utilization Percentage"
 _MEMORY_COUNTERS = (r"\GPU Adapter Memory(*)\Dedicated Usage", r"\GPU Process Memory(*)\Dedicated Usage")
-_INSTANCE = re.compile(r"pid_(\d+)_")
+_ENGINE = re.compile(r"pid_(\d+)_luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys_\d+_eng_", re.IGNORECASE)
 _ADAPTER = re.compile(r"^luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys_\d+$", re.IGNORECASE)
 _PROCESS = re.compile(r"^pid_(\d+)_luid_(0x[0-9a-f]+_0x[0-9a-f]+)_phys_\d+$", re.IGNORECASE)
 _MB = 1024.0 * 1024.0
@@ -67,14 +76,18 @@ def _counter_lines(counters: Iterable[str], timeout_s: float) -> Optional[str]:
     return r.stdout if r.returncode == 0 else None
 
 
-def parse_samples(text: str) -> Dict[int, float]:
+def parse_samples(text: str, adapter: Optional[str] = None) -> Dict[int, float]:
     """`instance=value` lines (one counter sample) as the busiest engine's
-    percentage per process id."""
+    percentage per process id: over the engines of `adapter`, or of every
+    adapter when it is None. Lines of other counters are passed over."""
+    adapter = adapter.lower() if adapter is not None else None
     use: Dict[int, float] = {}
     for line in text.splitlines():
         name, sep, value = line.strip().rpartition("=")
-        m = _INSTANCE.search(name)
+        m = _ENGINE.search(name)
         if not sep or m is None:
+            continue
+        if adapter is not None and m.group(2).lower() != adapter:
             continue
         try:
             pct = float(value)
@@ -85,12 +98,23 @@ def parse_samples(text: str) -> Dict[int, float]:
     return use
 
 
+def card_adapter(adapters: Dict[str, float]) -> Optional[str]:
+    """The card among the adapters of a memory reading: the one that holds
+    the most dedicated memory (module docstring). None when no adapter
+    holds any, or none was read."""
+    held = {adapter: mb for adapter, mb in adapters.items() if mb > 0}
+    return max(held, key=held.get) if held else None
+
+
 def gpu_use_by_pid(timeout_s: float = 60.0) -> Dict[int, float]:
-    """One counter sample: each process's busiest GPU engine, in percent.
-    {} off Windows or when the counter cannot be read (no GPU counters, a
+    """One counter sample: each process's busiest engine on the card, in
+    percent (every adapter's engines when the card cannot be told). {} off
+    Windows or when the counters cannot be read (no GPU counters, a
     timeout): the caller then sees no use."""
-    text = _counter_lines([_COUNTER], timeout_s)
-    return parse_samples(text) if text is not None else {}
+    text = _counter_lines([_COUNTER, _MEMORY_COUNTERS[0]], timeout_s)
+    if text is None:
+        return {}
+    return parse_samples(text, card_adapter(parse_memory(text)[0]))
 
 
 def parse_memory(text: str) -> Memory:
