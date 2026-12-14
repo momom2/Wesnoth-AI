@@ -40,7 +40,9 @@ been quiet. A leg goes on from the tool's state, saved every
 --save-minutes, so what it loses is at most that; a match loses its games
 in flight. One job is on the card at a time. A match keeps two networks
 on the card, and may need more of it than the teaching's pass: under
---match-yield-gpu-mb it has a memory level of its own.
+--match-yield-gpu-mb it has a memory level of its own. The tool may end
+by itself for a fresh process to hold less of the card (exit 7,
+tools/pg_teach.py, "The card's room"): the leg is started again at once.
 
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
@@ -75,7 +77,7 @@ from scripts.local_machine import (  # noqa: E402
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
-EXIT_STOP, EXIT_FAILED, EXIT_BARRIER = 2, 5, 6
+EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
 TOOL = "scripts/teach_local.py"
 MATCH = "scripts/match_local.py"
 # The tool's flags this runner sets, or that would end a leg early.
@@ -233,6 +235,9 @@ class Legs:
             rc = self.teach(target)
             if rc is None:
                 return EXIT_STOP
+            if rc == EXIT_ROOM:                                    # its state is saved: a fresh process goes on
+                log(self.out, f"the tool ended for the card's room on the way to step {target}: starting it again")
+                continue
             if rc in (EXIT_STOP, EXIT_FAILED, EXIT_BARRIER):       # the tool's own stops: 5 and 6 wrote STOP
                 log(self.out, f"the tool stopped (exit {rc}) on the way to step {target}")
                 return rc
