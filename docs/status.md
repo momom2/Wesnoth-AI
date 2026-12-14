@@ -1352,8 +1352,12 @@ both sides, 3,200 decisive games on the same seeds:
         - **A known exposure:** a program that takes more than about
           1.3 GB of the card during a step kept together finds less
           room than the step counted on, until that step ends.
-        - **Not read yet:** the tool's own count during the run's
-          steps kept together, and after a restart for room.
+        - **In the run since step 1,813** (17:05): its first two steps
+          kept their layers together and took 18% less time a time
+          step, the tool holding 3,132 MB beside 2,842 MB of other
+          programs.
+        - **Not read yet:** the largest groups kept together in the
+          run, and a restart for room.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

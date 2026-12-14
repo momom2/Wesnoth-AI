@@ -1863,3 +1863,24 @@ they raise it.
     that kept them together, because the card does not get all of the
     memory back.** The branch is not merged as built. Departure 10
     takes the layers in turn in a fresh process instead.
+- **2026-12-14, 17:01 to 17:10: departure 10 is merged (0.47.0,
+  0bf10427), and the run goes on with it.**
+  - **Check 1 passes.** CI run 49325808539 is green on b5e72e96: the
+    choice by the two levels, the end with status 7 and the going-on
+    from its state, the levels with nothing to choose from refused,
+    the runner starting the leg again.
+  - **The switch.** The run was stopped on its save of step 1,812
+    (17:05:20), its pinned worktree moved to 0bf10427, and it went on
+    at 17:05:43. No step was lost.
+  - **Its first steps keep their layers together.** The tool's line:
+    "from step 1813 a step's layers are kept together: the other
+    programs hold 2,792 MB (the level is 3400 MB)". Steps 1,813 and
+    1,814 took 0.455 s a time step (871 decisions in 102.8 s, 995 in
+    111.2 s), where the 58 steps before them, in turn, took 0.558 s:
+    18% less, on two steps.
+  - **Check 2, a first reading.** After step 1,813 the tool held 3,132
+    MB (`own_mb`) and the other programs 2,842 MB: 5,986 MB of the
+    card's 8,176 MB. No restart for room has happened yet, and no
+    display reset today.
+  - **Still to read as the run goes:** the largest groups kept
+    together, and the first restart for room.
