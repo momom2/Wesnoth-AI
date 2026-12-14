@@ -60,7 +60,7 @@ def _fresh(tmp_path, games, seed: int = 9, name: str = "fresh.pt") -> Path:
 
 
 def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_from=None,
-              keep_layers_under_mb: float = 0.0, keep_layers_until_mb: float = 0.0, others_mb=None, **config):
+              keep_layers_under_mb: float = 0.0, keep_layers_until_mb: float = 0.0, card=None, **config):
     from tools.eval_provenance import file_sha256
     from tools.pg_teach import TeachConfig, Teaching, games_digest, round_games
     records, players = round_games(run, 1, rounds)
@@ -68,7 +68,7 @@ def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_f
                 "probe_every": 0, **config}
     cfg = TeachConfig(start_sha256=file_sha256(start), games=len(records), games_digest=games_digest(players),
                       **settings)
-    reading = {} if others_mb is None else {"others_mb": others_mb}
+    reading = {} if card is None else {"card": card}
     return Teaching(out, start, records, players, cfg, CPU, recompute_layers_from=recompute_layers_from,
                     keep_layers_under_mb=keep_layers_under_mb, keep_layers_until_mb=keep_layers_until_mb,
                     **reading)
@@ -292,9 +292,9 @@ def test_a_step_keeps_its_layers_together_while_the_other_programs_leave_the_roo
     step, its state saved and no checkpoint written: the teaching begun
     again from that state takes its layers in turn, and keeps them
     together again once the reading is under the first level. The step's
-    line records the choice and the reading. With no level, or with no
-    layers setting to choose from, no reading is taken and the lines
-    carry nothing of it."""
+    line records the choice, the reading and what the tool's own process
+    held. With no level, or with no layers setting to choose from, no
+    reading is taken and the lines carry nothing of it."""
     from scripts import teach_legs_local
     from tools.pg_teach import EXIT_ROOM, TeachPass
     assert teach_legs_local.EXIT_ROOM == EXIT_ROOM == 7
@@ -303,9 +303,9 @@ def test_a_step_keeps_its_layers_together_while_the_other_programs_leave_the_roo
     readings, asked, told = [], [], []
     keep = TeachPass.keep_layers_together
 
-    def others_mb():
+    def card():
         asked.append(readings[len(asked)])
-        return asked[-1]
+        return None if asked[-1] is None else (asked[-1], 2400.0 + len(asked))
 
     def spy(self, together):
         told.append(together)
@@ -318,33 +318,35 @@ def test_a_step_keeps_its_layers_together_while_the_other_programs_leave_the_roo
         del asked[:], told[:]
         readings[:] = mb
         status = _teaching(out, start, run, 8, recompute_layers_from=0, keep_layers_under_mb=3400.0,
-                           keep_layers_until_mb=3700.0, others_mb=others_mb).run()
+                           keep_layers_until_mb=3700.0, card=card).run()
         return status, len(asked), list(told)
 
     assert taught(3399.0, 3650.0, 3700.0) == (EXIT_ROOM, 3, [True, True])
     assert not (out / "pi.pt").exists()
     assert taught(3400.0, None, 3399.0, None) == (EXIT_ROOM, 4, [False, False, True])
-    assert [(r["step"], r["layers_together"], r["others_mb"]) for r in _log(out)] == [
-        (1, True, 3399.0), (2, True, 3650.0), (3, False, 3400.0), (4, False, None), (5, True, 3399.0)]
+    assert [(r["step"], r["layers_together"], r["others_mb"], r["own_mb"]) for r in _log(out)] == [
+        (1, True, 3399.0, 2401.0), (2, True, 3650.0, 2402.0), (3, False, 3400.0, 2401.0), (4, False, None, None),
+        (5, True, 3399.0, 2403.0)]
     for name, more in (("no_level", {"recompute_layers_from": 0}),
                        ("no_setting", {"keep_layers_under_mb": 3400.0})):
         del asked[:], told[:]
-        plain = _teaching(tmp_path / name, start, run, 8, others_mb=others_mb, **more)
+        plain = _teaching(tmp_path / name, start, run, 8, card=card, **more)
         assert plain.run(steps=1) == 0
         assert not asked and not told and "layers_together" not in _log(tmp_path / name)[0]
 
 
-def test_the_cards_reading_leaves_out_the_teachings_own_process(monkeypatch):
-    """`others_on_the_card`: the card's total less what this process holds
-    on it, and None when Windows' counters give nothing."""
+def test_the_cards_reading_tells_the_teachings_own_process_from_the_others(monkeypatch):
+    """`card_memory`: the card's total less what this process holds on it,
+    and what this process holds; None when Windows' counters give
+    nothing."""
     import scripts.gpu_yield as gpu_yield
-    from tools.pg_teach import others_on_the_card
+    from tools.pg_teach import card_memory
     card = "0x0_0x1"
     monkeypatch.setattr(gpu_yield, "gpu_memory", lambda timeout_s=60.0: (
         {card: 5000.0, "0x0_0x2": 300.0}, {(card, os.getpid()): 2400.0, (card, 1): 900.0}))
-    assert others_on_the_card() == 2600.0
+    assert card_memory() == (2600.0, 2400.0)
     monkeypatch.setattr(gpu_yield, "gpu_memory", lambda timeout_s=60.0: ({}, {}))
-    assert others_on_the_card() is None
+    assert card_memory() is None
 
 
 @pytest.mark.parametrize("levels, names", [

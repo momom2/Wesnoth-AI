@@ -49,13 +49,15 @@ group's length moves them.
 layer of a step in turn: less of the device's memory, one forward more
 (tools/pg_game_pass.py). With --keep-layers-under-mb as well, the tool
 reads before each step what the other programs hold on the card
-(`others_on_the_card`). Under that many MB the step keeps its layers
+(`card_memory`). Under that many MB the step keeps its layers
 together, and so does every step after it while the reading stays under
 --keep-layers-until-mb: the same number unless given, and a higher one
 keeps a reading near the level from turning the choice at every step.
 The gradient is the same either way, so nothing that is taught depends
 on the choice. A step's line of log.jsonl records it (`layers_together`,
-`others_mb`).
+`others_mb`), and what the tool's own process held on the card before
+the step (`own_mb`: torch keeps its pool, so that is the most it held
+over the steps before).
 
 A process that has kept its layers together takes none in turn, because
 the card's driver keeps part of what the process frees (read on
@@ -124,13 +126,18 @@ from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 log = logging.getLogger("pg_teach")
 
 
-def others_on_the_card() -> Optional[float]:
-    """The MB that other programs hold on the card now: Windows' counters
-    (scripts/gpu_yield.py), this process left out, which is the one that
-    holds the teaching's share. None when they cannot be read."""
+def card_memory() -> Optional[Tuple[float, float]]:
+    """(the MB that other programs hold on the card now, the MB this
+    process holds on it): Windows' counters (scripts/gpu_yield.py). This
+    process is the one that holds the teaching's share. None when they
+    cannot be read."""
     from scripts.gpu_yield import gpu_memory, others_memory_mb
     memory = gpu_memory(timeout_s=30.0)
-    return others_memory_mb(memory, {os.getpid()}) if memory[0] else None
+    if not memory[0]:
+        return None
+    pid = os.getpid()
+    own = max((mb for (_, p), mb in memory[1].items() if p == pid), default=0.0)
+    return others_memory_mb(memory, {pid}), own
 
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
 
@@ -275,15 +282,15 @@ class Teaching:
                  config: TeachConfig, device: torch.device, workers: int = 0, verify: bool = True,
                  recompute_layers_from: Optional[int] = None, keep_layers_under_mb: float = 0.0,
                  keep_layers_until_mb: float = 0.0,
-                 others_mb: Callable[[], Optional[float]] = others_on_the_card):
+                 card: Callable[[], Optional[Tuple[float, float]]] = card_memory):
         self.out, self.config, self.device = Path(out), config, device
         self.records, self.players = dict(records), dict(players)
         self.workers, self.verify = int(workers), bool(verify)
         # How the pass computes the gradient, not what is taught: outside the config that a going-on is held to.
         self.recompute_layers_from = recompute_layers_from
-        # A step starts keeping its layers together when `others_mb` reads less than the first (0: every step as
-        # set above), and the steps after it go on while it reads less than the second.
-        self.keep_layers_under_mb, self.others_mb = float(keep_layers_under_mb), others_mb
+        # A step starts keeping its layers together when `card` reads the others at less than the first (0: every
+        # step as set above), and the steps after it go on while it reads them at less than the second.
+        self.keep_layers_under_mb, self.card = float(keep_layers_under_mb), card
         self.keep_layers_until_mb = max(float(keep_layers_until_mb), self.keep_layers_under_mb)
         self._together = False
         self.out.mkdir(parents=True, exist_ok=True)
@@ -408,7 +415,7 @@ class Teaching:
         fresh one to take them in turn."""
         if self.keep_layers_under_mb <= 0 or self.recompute_layers_from is None:
             return {}
-        held = self.others_mb()
+        held, own = self.card() or (None, None)
         level = self.keep_layers_until_mb if self._together else self.keep_layers_under_mb
         together = held is not None and held < level
         if together != self._together:
@@ -419,7 +426,7 @@ class Teaching:
                 return None
         self._together = together
         chunk_pass.keep_layers_together(together)
-        return {"layers_together": together, "others_mb": held}
+        return {"layers_together": together, "others_mb": held, "own_mb": own}
 
     def _leave_for_room(self) -> int:
         """Ends at a step's edge for a fresh process to take the layers
