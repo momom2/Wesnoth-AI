@@ -330,15 +330,17 @@ def hand_kernel_form(distance: DistanceTerm, form: Tuple[torch.Tensor, torch.Ten
 
 def _kernel_term(distance: DistanceTerm, q: torch.Tensor):
     """`kernel_form` of the term, on q's device. Kept on the term: one table
-    serves every layer of the forward."""
+    serves every layer of the forward. The term is checked against q at
+    every call, a handed form included: the kernels index by it, and the
+    checks read shapes only."""
+    total, heads, _ = q.shape
+    if tuple(distance.table.shape) != (heads, DISTANCE_ENTRIES):
+        raise ValueError(f"a distance table {tuple(distance.table.shape)} for {heads} heads of "
+                         f"{DISTANCE_ENTRIES} entries")
+    if distance.places.numel() != total or distance.places.device != q.device:
+        raise ValueError(f"{distance.places.numel()} places on {distance.places.device} for {total} packed "
+                         f"tokens on {q.device}")
     if "hip" not in distance.cache:
-        total, heads, _ = q.shape
-        if tuple(distance.table.shape) != (heads, DISTANCE_ENTRIES):
-            raise ValueError(f"a distance table {tuple(distance.table.shape)} for {heads} heads of "
-                             f"{DISTANCE_ENTRIES} entries")
-        if distance.places.numel() != total or distance.places.device != q.device:
-            raise ValueError(f"{distance.places.numel()} places on {distance.places.device} for {total} packed "
-                             f"tokens on {q.device}")
         distance.cache["hip"] = kernel_form(distance.table, distance.places)
     return distance.cache["hip"]
 

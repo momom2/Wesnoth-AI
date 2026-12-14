@@ -124,6 +124,17 @@ def test_a_layer_recomputed_in_turn_reads_the_kernel_form_it_is_handed(monkeypat
     assert not builds and len(read) == 1 and read[0][0] is form[0] and read[0][1] is form[1]
 
 
+def test_a_handed_kernel_form_is_still_checked_against_the_tokens():
+    """A term that was handed its kernel form is checked like one that
+    builds it: places for another token count are refused before a kernel
+    could index by them."""
+    (q, _k, _v), _g, places, table, _cu_host, _cu = fixed_problem([5, 19], 2, 32, CPU, seed=3)
+    short = places[:-1]
+    term = hd.hand_kernel_form(DistanceTerm(table, short), hd.kernel_form(table, short))
+    with pytest.raises(ValueError, match="places"):
+        hd._kernel_term(term, q)
+
+
 def test_a_trunk_recomputed_in_turn_builds_the_kernel_form_once(monkeypatch):
     """One packed_trunk call with its layers recomputed in turn, forward and
     backward, builds the table's kernel form once (the reference attention
