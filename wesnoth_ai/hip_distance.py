@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 import math
 import threading
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -309,10 +309,28 @@ def hip_distance_backward_applies(device: torch.device, dtype: torch.dtype,
     return hip_distance_applies(device, dtype, head_dim) and _backward_for(device) is not None
 
 
-def _kernel_term(distance: DistanceTerm, q: torch.Tensor):
+def kernel_form(table: torch.Tensor, places: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
     """(places, table times log2 e) as the kernels read them: int32 [total]
-    and float32 [heads, DISTANCE_ENTRIES], contiguous, on q's device. Kept
-    on the term: one table serves every layer of the forward."""
+    and float32 [heads, DISTANCE_ENTRIES], contiguous, on the table's
+    device. The table is detached: its gradient comes back through the
+    trainable kernel's `table` argument."""
+    with torch.autocast(table.device.type, enabled=False):
+        tab = (table.detach().float() * _LOG2E).contiguous()
+    return places.contiguous(), tab
+
+
+def hand_kernel_form(distance: DistanceTerm, form: Tuple[torch.Tensor, torch.Tensor]) -> DistanceTerm:
+    """`distance`, with the kernel form `kernel_form` built for its table
+    and places kept on it, so that `_kernel_term` reads it and builds none
+    (packed_trunk's layers recomputed in turn: one form for the whole
+    trunk)."""
+    distance.cache["hip"] = form
+    return distance
+
+
+def _kernel_term(distance: DistanceTerm, q: torch.Tensor):
+    """`kernel_form` of the term, on q's device. Kept on the term: one table
+    serves every layer of the forward."""
     if "hip" not in distance.cache:
         total, heads, _ = q.shape
         if tuple(distance.table.shape) != (heads, DISTANCE_ENTRIES):
@@ -321,9 +339,7 @@ def _kernel_term(distance: DistanceTerm, q: torch.Tensor):
         if distance.places.numel() != total or distance.places.device != q.device:
             raise ValueError(f"{distance.places.numel()} places on {distance.places.device} for {total} packed "
                              f"tokens on {q.device}")
-        with torch.autocast(q.device.type, enabled=False):
-            tab = (distance.table.detach().float() * _LOG2E).contiguous()
-        distance.cache["hip"] = (distance.places.contiguous(), tab)
+        distance.cache["hip"] = kernel_form(distance.table, distance.places)
     return distance.cache["hip"]
 
 

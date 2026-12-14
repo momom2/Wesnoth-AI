@@ -101,6 +101,51 @@ def test_a_term_of_another_shape_never_reaches_a_kernel():
     assert hd._kernel_term(kept, q)[1] is tab                     # one copy serves every layer
 
 
+def test_a_layer_recomputed_in_turn_reads_the_kernel_form_it_is_handed(monkeypatch):
+    """The layers recomputed in turn are handed the table's kernel form,
+    built once for the trunk: the form is what `_kernel_term` builds, and a
+    layer's attention reads the handed tensors and builds none."""
+    import torch.nn as nn
+
+    import wesnoth_ai.packed_trunk as pt
+    (q, _k, _v), _g, places, table, cu_host, cu = fixed_problem([5, 19], 2, 32, CPU, seed=2)
+    built = hd._kernel_term(DistanceTerm(table, places), q)
+    form = hd.kernel_form(table, places)
+    assert all(torch.equal(a, b) and a.dtype == b.dtype for a, b in zip(form, built))
+
+    builds, read = [], []
+    monkeypatch.setattr(hd, "kernel_form", lambda *a: builds.append(1) or form)
+    monkeypatch.setattr(pt, "_distance_attention",
+                        lambda q, k, v, index, distance: read.append(hd._kernel_term(distance, q)) or q)
+    layer = nn.TransformerEncoderLayer(64, 2, 128, dropout=0.0)
+    x = torch.randn(cu_host[-1], 64)
+    pt._layer_from_tensors(layer, x, cu, cu_host, max(b - a for a, b in zip(cu_host[:-1], cu_host[1:])),
+                           table, form[0], form[1])
+    assert not builds and len(read) == 1 and read[0][0] is form[0] and read[0][1] is form[1]
+
+
+def test_a_trunk_recomputed_in_turn_builds_the_kernel_form_once(monkeypatch):
+    """One packed_trunk call with its layers recomputed in turn, forward and
+    backward, builds the table's kernel form once (the reference attention
+    on the CPU reads the term's own bias; the form is built all the same)."""
+    import torch.nn as nn
+
+    import wesnoth_ai.packed_trunk as pt
+    _qkv, _g, places, table, cu_host, cu = fixed_problem([5, 19], 2, 32, CPU, seed=4)
+    builds = []
+    form = hd.kernel_form
+    monkeypatch.setattr(pt, "kernel_form", lambda *a: builds.append(1) or form(*a))
+    monkeypatch.setattr(hd, "kernel_form", lambda *a: builds.append(1) or form(*a))
+    torch.manual_seed(0)
+    encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(64, 2, 128, dropout=0.0), 3,
+                                    enable_nested_tensor=False)
+    x = torch.randn(cu_host[-1], 64, requires_grad=True)
+    tab = table.clone().requires_grad_(True)
+    out = pt.packed_trunk(encoder, x, _index(cu_host, cu), DistanceTerm(tab, places), recompute_layers_from=0)
+    out.pow(2).sum().backward()
+    assert len(builds) == 1 and x.grad is not None and tab.grad is not None
+
+
 def _rocm_kernel() -> bool:
     return (torch.version.hip is not None and torch.cuda.is_available()
             and hip_varlen_applies(torch.device("cuda"), torch.float16, 32))
@@ -328,3 +373,61 @@ def test_a_distance_networks_fp16_gradients_match_fp32(heads):
     assert not fused_calls and set(alone) == {"distance_table"}
     table_rel = ((alone["distance_table"] - ref["distance_table"]).abs().max() / ref["distance_table"].abs().max())
     assert table_rel.item() < 0.05, table_rel
+
+
+@rocm
+def test_a_trunk_recomputed_in_turn_on_the_card_builds_the_form_once_and_keeps_the_gradient(monkeypatch):
+    """One packed_trunk call in fp16 with a gradient, its layers recomputed
+    in turn, builds the table's kernel form once, and its gradient is the
+    one of the layers kept together, bit for bit for the trunk's input and
+    every weight. The table's gradient is the same sum taken in another
+    order (the kernel returns it a layer at a time, and the layers'
+    checkpoints accumulate it in their own order), so it is held to the
+    allowance of tests/test_pg_teach.py's test of the same change: 1e-5 of
+    its largest entry."""
+    import torch.nn as nn
+
+    import wesnoth_ai.packed_trunk as pt
+    lens = _lens(11)
+    cu_host = [0]
+    for n in lens:
+        cu_host.append(cu_host[-1] + n)
+    cu = torch.tensor(cu_host, dtype=torch.int32, device=DEV)
+    gen = torch.Generator().manual_seed(12)
+    heads, d = 4, 128                                          # head size 32
+    xy = torch.randint(0, 80, (2, cu_host[-1]), generator=gen).numpy()
+    places = torch.from_numpy(place_codes(xy[0], xy[1]))
+    places[::7] = NO_PLACE_CODE                                # tokens that stand nowhere
+    places = places.to(DEV)
+    torch.manual_seed(13)
+    encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(d, heads, 2 * d, dropout=0.0), 3,
+                                    enable_nested_tensor=False).to(DEV).eval()
+    table = nn.Parameter(torch.randn(heads, DISTANCE_ENTRIES, generator=gen).to(DEV))
+    x0 = torch.randn(cu_host[-1], d, generator=gen).to(DEV)
+    g = torch.randn(cu_host[-1], d, generator=gen).to(DEV)
+    builds = []
+    form = hd.kernel_form
+    monkeypatch.setattr(pt, "kernel_form", lambda *a: builds.append(1) or form(*a))
+    monkeypatch.setattr(hd, "kernel_form", lambda *a: builds.append(1) or form(*a))
+
+    def gradients(layers_from):
+        encoder.zero_grad(set_to_none=True)
+        table.grad = None
+        x = x0.clone().requires_grad_(True)
+        del builds[:]
+        with torch.autocast("cuda", dtype=torch.float16):
+            out = pt.packed_trunk(encoder, x, _index(cu_host, cu), DistanceTerm(table, places),
+                                  recompute_layers_from=layers_from)
+        (out.float() * g).sum().backward()
+        grads = {n: p.grad.detach().clone() for n, p in encoder.named_parameters()}
+        return {**grads, "x": x.grad.detach().clone(), "distance_table": table.grad.detach().clone()}, len(builds)
+
+    ref, _ = gradients(None)
+    got, built = gradients(0)
+    assert built == 1
+    assert set(got) == set(ref) and ref["distance_table"].abs().max() > 0
+    for name, want in ref.items():
+        if name == "distance_table":
+            assert float((got[name] - want).abs().max()) <= 1e-5 * float(want.abs().max())
+        else:
+            assert torch.equal(got[name], want), name

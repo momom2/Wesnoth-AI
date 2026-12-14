@@ -76,8 +76,9 @@ from torch.utils.checkpoint import checkpoint
 
 from wesnoth_ai.attention_distance import DistanceTerm
 from wesnoth_ai.hip_attention_grad import hip_varlen_attention_trainable, hip_varlen_backward_applies
-from wesnoth_ai.hip_distance import (hip_distance_applies, hip_distance_attention,
-                                     hip_distance_attention_trainable, hip_distance_backward_applies)
+from wesnoth_ai.hip_distance import (hand_kernel_form, hip_distance_applies, hip_distance_attention,
+                                     hip_distance_attention_trainable, hip_distance_backward_applies,
+                                     kernel_form)
 from wesnoth_ai.hip_kernels import hip_varlen_applies, hip_varlen_attention
 
 log = logging.getLogger(__name__)
@@ -605,13 +606,15 @@ def _layer(layer: nn.TransformerEncoderLayer, x: torch.Tensor, index,
 
 def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_seqlens: torch.Tensor,
                         cu_host: List[int], max_len: int, table: Optional[torch.Tensor],
-                        places: Optional[torch.Tensor]) -> torch.Tensor:
+                        places: Optional[torch.Tensor], tab: Optional[torch.Tensor]) -> torch.Tensor:
     """`_layer` as a checkpoint runs it: everything on the device comes in
     as a tensor argument, which the step's own checkpoint then recomputes,
     so a layer's checkpoint holds nothing on the device between its two
-    forwards. The distance term is built here, one a layer: what a kernel
-    keeps on the term is then the same in a layer's two forwards."""
-    distance = None if table is None else DistanceTerm(table, places)
+    forwards. The distance term is built here, one a layer, with the
+    kernels' form of the table (`places` and `tab`, hip_distance.kernel_form)
+    handed in, built once for the whole trunk: a layer's two forwards read
+    the same tensors, and neither builds them again."""
+    distance = None if table is None else hand_kernel_form(DistanceTerm(table, places), (places, tab))
     return _layer(layer, x, Segments(cu_seqlens, cu_host, max_len), distance)
 
 
@@ -632,13 +635,18 @@ def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
     layer's forward is recomputed in the backward pass
     (torch.utils.checkpoint, which nests inside a caller's own): one
     layer's activations are held at a time, for one forward more. The
-    token count decides, so a forward and its recomputation agree."""
+    token count decides, so a forward and its recomputation agree. The
+    distance table's kernel form is then built once, here, and handed to
+    every layer (`_layer_from_tensors`)."""
     if recompute_layers_from is not None and x.shape[0] >= recompute_layers_from and torch.is_grad_enabled():
-        table, places = (None, None) if distance is None else (distance.table, distance.places)
+        table, places, tab = None, None, None
+        if distance is not None:
+            table = distance.table
+            places, tab = kernel_form(table, distance.places)
         for layer in encoder.layers:
             # No random draw in a layer, so no generator state to keep.
             x = checkpoint(_layer_from_tensors, layer, x, index.cu_seqlens, index.cu_host, index.max_len,
-                           table, places, use_reentrant=False, preserve_rng_state=False)
+                           table, places, tab, use_reentrant=False, preserve_rng_state=False)
     else:
         for layer in encoder.layers:
             x = _layer(layer, x, index, distance)
