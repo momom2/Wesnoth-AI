@@ -1297,16 +1297,39 @@ both sides, 3,200 decisive games on the same seeds:
         2,988 MB.** The inference server kept the network twice on the
         card (640 MB each), and the match now caps its forward at 8
         positions. It waits at a level of its own, 4,650 MB.
-      - **What set the peak** was one step's activations over the
-        twelve layers (1,680 MB plus 0.37 MB a token), not the inputs
-        of every step as I had written on 2026-12-10. The largest
-        groups peak higher because long games are on large maps.
+      - **What set the peak** was both: one step's activations over
+        the twelve layers (1,680 MB plus 0.37 MB a token), and on the
+        largest groups about 900 MB of inputs waiting on the card
+        (read that afternoon: the pass with its layers kept together
+        holds 3,702 MB on the largest group of a chunk, where the old
+        code held 4,845 MB). The largest groups peak higher because
+        long games are on large maps.
       - **Neither the user's browser nor their game was modified.**
         They had asked for it on 2026-12-10; nothing of the kind was
         built.
       - **Not read yet:** the larger network's own games (step 7) keep
         the level of 3,300 MB until their pass and their play are read
         with these changes.
+      - **That afternoon, on the user's questions** (0.46.5; the
+        registration's results of step 5):
+        - **The integrated GPU cannot run the training:** 486 MB of
+          its own, and the installed torch fails on its first kernel
+          there.
+        - **The 3.4 GB held with no game open** is seven background
+          programs of 150 to 650 MB each. No growth was shown. What
+          frees it is each program's own setting for drawing with the
+          GPU, which is the user's to choose.
+        - **The time of the layers in turn is the price of the
+          memory,** not unused code: 19 to 23% on small groups, about
+          25% on the largest. It comes off from 2,000 tokens (about 15%
+          back) when the other programs stay under about 4,075 MB,
+          and altogether (20% back on the largest groups) when they
+          stay under about 3,400 MB. They held 3,309 to 4,391 MB
+          today, so the setting stands.
+        - **Rejected: the distance table's kernel form built once a
+          step** (departure 8). It bought 0.9%, inside the runs'
+          spread. The training was stopped 16 minutes for the
+          readings and lost no step.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

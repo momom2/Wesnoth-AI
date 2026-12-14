@@ -1629,3 +1629,65 @@ they raise it.
   - **Not touched:** `AMD_SERIALIZE_KERNEL=3`, which the analysis
     names as the largest cost it could not measure. It is what keeps
     the card from faulting (`training/metrics/pg_fp16_20261030/README.md`).
+- **2026-12-14, 14:09 to 14:25: departure 8 is rejected, no gain
+  shown; and the pass kept together holds 3,702 MB on group 27, not
+  4,845.** The training was stopped on its save of step 1,754 (14:08)
+  and went on at 14:25 from the same commit, 104ba3eb, with no step
+  lost: step 1,755 at 14:26.
+  - **Check 1 passes.** The card's tests of the distance kernels and
+    of the packed trunk on the new code: 27 passed, none skipped.
+  - **Check 2 passes.** Group 15 of chunk 57 at the state of step
+    1,754, a gradient of norm 2,573.67: two runs of the present code
+    differ in one parameter of 186, by 3.4e-8 in norm; the new code
+    differs from the present in the same one parameter, by 2.1e-8 and
+    2.4e-8. The loss is 953.7489013671875 in all six runs.
+  - **Check 3 does not show a gain.** Seconds of the pass, in turn:
+
+    | code | run 1 | run 2 | run 3 | mean | spread |
+    |---|---:|---:|---:|---:|---:|
+    | present (104ba3eb) | 65.01 | 64.94 | 65.23 | 65.06 | 0.29 |
+    | new (2985447b) | 64.45 | 64.90 | 64.13 | 64.49 | 0.76 |
+
+    The new code is 0.57 s faster on average, 0.9%, less than its own
+    three runs spread. By the kill criterion it is not merged. Every
+    new run is below every present run, so the gain is likely real;
+    it is under 1% where the analysis put it at 1 to 2%, and too
+    small to carry 30 lines. **Rejected: the table's form built once
+    a step, because it buys under 1%.** The branch's tip is kept as
+    the tag `archive/fix-distance-table-once-a-step`.
+  - **Group 27 with its layers kept together** (departure 5 alone;
+    2,477 decisions, 690 steps, the heaviest of 2,956 tokens): 402.5
+    s, where the run took 503.3 s for it this morning with its layers
+    in turn (step 1,700). So the layers in turn cost about 25% more
+    time on the largest groups, and 19 to 23% on the small ones. The
+    run's count reads about 2% above this reading's on group 15 (66.3
+    s against 65.0 s), so the 25% is a little high. Torch 2,760 MB allocated (the formula
+    gives 2,774) and 3,270 MB reserved; **3,702 MB in Windows' count,
+    nothing spilled,** beside 3,309 MB of other programs. No display
+    reset.
+  - **So departure 5 alone had lowered the largest groups' peak by
+    about 900 MB,** which was not read this morning: the run's 4,845
+    MB (the old code) against about 3,975 MB for the heaviest step of
+    the 14 chunks counted (3,542 tokens; by the formula, with torch
+    reserving 1.185 times what it uses and Windows counting 432 MB
+    more, as on group 27). This corrects two sentences of mine. On
+    2026-12-10 I wrote that the inputs of every step waiting on the
+    card set the peak; this morning, that it was one step's
+    activations and not those inputs. Both hold: on the largest
+    groups the waiting inputs were about 900 MB of the 4,845, and one
+    step's activations the rest.
+  - **What each setting needs of the card,** by the level's rule
+    (8,176 MB less the peak less 500 MB):
+
+    | layers in turn | peak, Windows' count | level | time |
+    |---|---:|---:|---|
+    | every step (the run) | 2,569 MB | 5,100 MB | 503.3 s on group 27 |
+    | steps of 2,000 tokens and more | about 3,300 MB | 4,376 MB | about 15% less over the 14 chunks (computed) |
+    | none | about 3,975 MB | 3,700 MB | 402.5 s on group 27, 20% less |
+
+    The other programs held up to 4,391 MB today, and departure 6
+    asks for a level 300 MB above the most they hold. So the setting
+    stays at every step. It can come off from 2,000 tokens when
+    their most is under about 4,075 MB, and altogether when it is
+    under about 3,400 MB: 3,309 to 3,445 MB is what they held this
+    afternoon.
