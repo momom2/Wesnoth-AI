@@ -228,6 +228,12 @@ class WesnothModel(nn.Module):
         # --fp8-inference): another rounding, for generation only. Under a
         # bf16 autocast in eval mode only; compiled with infer_compile_packed.
         self.infer_fp8 = False
+        # Where a gradient is taken through packed_trunk over at least this
+        # many tokens (0: always; None: never), recompute each layer's
+        # forward in the backward pass (packed_trunk.packed_trunk): the same
+        # arithmetic, one layer's activations held at a time. The whole-game
+        # pass sets it (tools/pg_game_pass.py).
+        self.recompute_layers_from: Optional[int] = None
         self._fp8_weights: Optional[Fp8TrunkWeights] = None
         self._fp8_compile: Optional[CompiledPackedTrunk] = None
         self._weights_version = 0        # bumped by load_state_dict; the copies follow it
@@ -941,7 +947,7 @@ class WesnothModel(nn.Module):
         """The packed trunk's layers on x [total, d]: packed_trunk, or its
         training variant when one is set (set_trunk_mode)."""
         if self.trunk_mode is None:
-            return packed_trunk(self.encoder, x, index)
+            return packed_trunk(self.encoder, x, index, recompute_layers_from=self.recompute_layers_from)
         return run_trunk(self.encoder, x, index, self.trunk_mode, self._trunk_block)
 
     def _inference_layers(self, x: torch.Tensor, index) -> torch.Tensor:
@@ -977,7 +983,7 @@ class WesnothModel(nn.Module):
         if (not table_grad and self._hip_fp16_inference(x)
                 and hip_distance_applies(x.device, torch.float16, head_dim)):
             return self._run_hip_fp16_trunk(x, index, distance)
-        return packed_trunk(self.encoder, x, index, distance)
+        return packed_trunk(self.encoder, x, index, distance, recompute_layers_from=self.recompute_layers_from)
 
     def window_heads(self, x: torch.Tensor, index: WindowHeadIndex) -> "PaddedOutput":
         """The heads over a window's trunk outputs `x` (each time step's

@@ -66,12 +66,13 @@ import math
 import threading
 import time
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from wesnoth_ai.attention_distance import DistanceTerm
 from wesnoth_ai.hip_attention_grad import hip_varlen_attention_trainable, hip_varlen_backward_applies
@@ -587,8 +588,36 @@ def _same_activation(a, b) -> bool:
     return a is b or (isinstance(a, nn.Module) and type(a) is type(b))
 
 
+class Segments(NamedTuple):
+    """What a layer's attention reads of a `PackedIndex`: the segments'
+    offsets on the device and on the host, and the longest segment."""
+    cu_seqlens: torch.Tensor
+    cu_host: List[int]
+    max_len: int
+
+
+def _layer(layer: nn.TransformerEncoderLayer, x: torch.Tensor, index,
+           distance: Optional[DistanceTerm] = None) -> torch.Tensor:
+    """One encoder layer on the packed tokens (post-norm, no dropout)."""
+    x = layer.norm1(x + _self_attention(layer.self_attn, x, index, distance))
+    return layer.norm2(x + layer.linear2(layer.activation(layer.linear1(x))))
+
+
+def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_seqlens: torch.Tensor,
+                        cu_host: List[int], max_len: int, table: Optional[torch.Tensor],
+                        places: Optional[torch.Tensor]) -> torch.Tensor:
+    """`_layer` as a checkpoint runs it: everything on the device comes in
+    as a tensor argument, which the step's own checkpoint then recomputes,
+    so a layer's checkpoint holds nothing on the device between its two
+    forwards. The distance term is built here, one a layer: what a kernel
+    keeps on the term is then the same in a layer's two forwards."""
+    distance = None if table is None else DistanceTerm(table, places)
+    return _layer(layer, x, Segments(cu_seqlens, cu_host, max_len), distance)
+
+
 def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
-                 index: PackedIndex, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
+                 index: PackedIndex, distance: Optional[DistanceTerm] = None,
+                 recompute_layers_from: Optional[int] = None) -> torch.Tensor:
     """The encoder stack on the packed [total, d] tensor. The layers'
     dropouts are omitted: identities in eval mode, and a network trained
     on this path (tools/sequence_train.py --packed-trunk) trains without
@@ -598,10 +627,21 @@ def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
     `_flash_attention_backward_symint` with the cumulative lengths), and
     so is the HIP kernel's on ROCm (wesnoth_ai/hip_attention_grad.py).
     `distance`: the distance term every layer's attention adds, for a
-    network that has one."""
-    for layer in encoder.layers:
-        x = layer.norm1(x + _self_attention(layer.self_attn, x, index, distance))
-        x = layer.norm2(x + layer.linear2(layer.activation(layer.linear1(x))))
+    network that has one. `recompute_layers_from`: where a gradient is
+    taken over at least this many tokens (0: always; None: never), each
+    layer's forward is recomputed in the backward pass
+    (torch.utils.checkpoint, which nests inside a caller's own): one
+    layer's activations are held at a time, for one forward more. The
+    token count decides, so a forward and its recomputation agree."""
+    if recompute_layers_from is not None and x.shape[0] >= recompute_layers_from and torch.is_grad_enabled():
+        table, places = (None, None) if distance is None else (distance.table, distance.places)
+        for layer in encoder.layers:
+            # No random draw in a layer, so no generator state to keep.
+            x = checkpoint(_layer_from_tensors, layer, x, index.cu_seqlens, index.cu_host, index.max_len,
+                           table, places, use_reentrant=False, preserve_rng_state=False)
+    else:
+        for layer in encoder.layers:
+            x = _layer(layer, x, index, distance)
     return x if encoder.norm is None else encoder.norm(x)
 
 

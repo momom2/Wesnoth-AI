@@ -33,7 +33,11 @@ step's two forwards nothing of it waits on the device: its inputs are
 staged again from the positions, which the loader holds in main memory,
 and the memory states it read wait there too (`_HeldMemories`). So the
 device holds the weights, the gradient and one step's activations, however
-long the group. Game-sides are dealt to groups longest first, at most
+long the group. With `recompute_layers_from` each layer of the trunk is
+recomputed in turn as well, in the steps of at least that many tokens
+(WesnothModel.recompute_layers_from): the device then holds one layer's
+activations of such a step, for one forward more of its trunk.
+Game-sides are dealt to groups longest first, at most
 `streams` to a group and at most `group_decisions` decisions (a game-side
 longer than that is a group of its own), so a group's rows stay near
 `streams` for most of its steps.
@@ -134,6 +138,8 @@ class GamePassConfig:
     fp16: bool = False                      # the device's float16 autocast, loss-scaled (CUDA only)
     packed: Optional[bool] = None           # None: the trunk the forward picks
     recompute: Optional[bool] = None        # recompute each step in the backward pass (default: on CUDA)
+    # And each trunk layer in turn, in the recomputed steps of at least this many tokens (0: all; None: none).
+    recompute_layers_from: Optional[int] = None
     verify: bool = True                     # check the records' fingerprints while replaying
     procedure: str = SELF_PLAY_PROCEDURE    # the procedure every trained game-side was played under
     replay_kl_limit: float = REPLAY_KL_LIMIT
@@ -280,6 +286,7 @@ class GamePass:
         cuda = device.type == "cuda"
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
+        self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = LossScale() if config.fp16 else None
 
     def _sides(self, facts: Dict[str, Dict[int, dict]]) -> Tuple[Dict[GameSide, dict], int]:
@@ -533,6 +540,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
     ap.add_argument("--packed-trunk", action="store_true",
                     help="the packed trunk (tools/pg_pass.py); default: the trunk the forward picks")
+    ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
+                    help="recompute each trunk layer in turn in the steps of at least this many tokens "
+                         "(0: every step; default: none): less of the device's memory, one forward more")
     ap.add_argument("--replay-kl-limit", type=float, default=REPLAY_KL_LIMIT)
     ap.add_argument("--no-value-loss", action="store_true", help="leave the value head untrained")
     ap.add_argument("--lam", type=float, default=defaults.lam,
@@ -551,7 +561,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     config = GamePassConfig(streams=args.streams, group_decisions=args.group_decisions, slots=args.slots,
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
-                            value_loss=not args.no_value_loss, lam=args.lam)
+                            value_loss=not args.no_value_loss, lam=args.lam,
+                            recompute_layers_from=args.recompute_layers_from)
     try:
         result = GamePass(args.checkpoint, records, torch.device(args.device), config).run()
     except GamePassRefused as e:

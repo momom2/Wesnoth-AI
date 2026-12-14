@@ -58,7 +58,7 @@ def _fresh(tmp_path, games, seed: int = 9, name: str = "fresh.pt") -> Path:
     return path
 
 
-def _teaching(out: Path, start: Path, run: Path, rounds: int, **config):
+def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_from=None, **config):
     from tools.eval_provenance import file_sha256
     from tools.pg_teach import TeachConfig, Teaching, games_digest, round_games
     records, players = round_games(run, 1, rounds)
@@ -66,7 +66,7 @@ def _teaching(out: Path, start: Path, run: Path, rounds: int, **config):
                 "probe_every": 0, **config}
     cfg = TeachConfig(start_sha256=file_sha256(start), games=len(records), games_digest=games_digest(players),
                       **settings)
-    return Teaching(out, start, records, players, cfg, CPU)
+    return Teaching(out, start, records, players, cfg, CPU, recompute_layers_from=recompute_layers_from)
 
 
 def _log(out: Path, name: str = "log.jsonl"):
@@ -130,6 +130,98 @@ def test_the_teaching_pass_is_the_gradient_of_the_played_actions_log_probability
     assert read["policy_ce"] == pytest.approx(-float(policy.detach()) / n, rel=1e-5)
     assert read["value_ce"] == pytest.approx(-float(value.detach()) / n, rel=1e-5)
     assert abs(read["teacher_kl"]) < 1e-6
+
+
+@needs_core
+def test_recomputing_each_layer_in_turn_changes_the_gradient_by_no_bit(tmp_path, monkeypatch):
+    """A three-layer network of the new structure on the packed trunk, each
+    step recomputed in the backward pass: with each layer of a step
+    recomputed in turn as well (in every step, or in the steps of at least
+    a given number of tokens), every parameter's gradient is equal bit for
+    bit to the one with a step's layers kept together. The one exception is
+    the distance table under a CPU's reference attention, which builds the
+    term's bias once a layer under the recomputation: the table's gradient
+    is then the same sum in another order (the card's kernel returns the
+    table's gradient a layer either way). A layer runs three times where it
+    is recomputed in turn: the step's forward, the step's recomputation,
+    its own."""
+    import wesnoth_ai.packed_trunk as trunk
+    from helpers.pg_games import TINY_ARCH
+    from tools.fresh_network import fresh_checkpoint
+    from tools.pg_game_pass import GamePassConfig
+    from tools.pg_pass import load_network
+    from tools.pg_teach import TeachPass, round_games
+    games, run = _run_dir(tmp_path, 1)
+    records, players = round_games(run, 1, 1)
+    start = tmp_path / "three_layers.pt"
+    torch.save(fresh_checkpoint(games.checkpoint, {**TINY_ARCH, "num_layers": 3}, 9, unit_row_version=3,
+                                weapon_target=8, attention_distance=True), start)
+    in_turn, together = [], []
+    layer_from_tensors, layer = trunk._layer_from_tensors, trunk._layer
+
+    def counted_in_turn(*args):
+        in_turn.append(int(args[1].shape[0]))
+        return layer_from_tensors(*args)
+
+    def counted(module, x, index, distance=None):
+        if not isinstance(index, trunk.Segments):      # not the call a layer recomputed in turn makes
+            together.append(int(x.shape[0]))
+        return layer(module, x, index, distance)
+
+    monkeypatch.setattr(trunk, "_layer_from_tensors", counted_in_turn)
+    monkeypatch.setattr(trunk, "_layer", counted)
+
+    def gradients(recompute_layers_from):
+        del in_turn[:], together[:]
+        teach = TeachPass(load_network(start, CPU), records, players, CPU,
+                          GamePassConfig(streams=2, group_decisions=40, recompute=True, packed=True,
+                                         recompute_layers_from=recompute_layers_from), "order")
+        try:
+            out = [(grad, r["loss"]) for _, _, grad, r, _ in teach.group_gradients()]
+        finally:
+            teach.loader.close()
+        return out, list(in_turn), list(together)
+
+    kept, none_in_turn, steps = gradients(None)
+    assert len(kept) > 2 and not none_in_turn and len(steps) % 6 == 0     # 3 layers, a forward and a recomputation
+    sizes = sorted(set(steps))
+    assert len(sizes) > 2
+    middle = sizes[len(sizes) // 2]
+    for threshold in (0, middle):
+        got, turned, kept_together = gradients(threshold)
+        assert len(turned) == 3 * sum(1 for n in steps if n >= threshold) // 2
+        assert all(n >= threshold for n in turned)
+        assert sorted(kept_together) == sorted(n for n in steps if n < threshold)
+        assert len(got) == len(kept)
+        for (grad, loss), (ref, ref_loss) in zip(got, kept):
+            assert loss == ref_loss and set(grad) == set(ref)
+            for name, g in ref.items():
+                if name.endswith("distance_table"):
+                    # Rounding's size: 7.6e-7 at most beside a largest entry of 0.217 when this was written.
+                    assert float((grad[name] - g).abs().max()) <= 1e-5 * float(g.abs().max())
+                else:
+                    assert torch.equal(grad[name], g), name
+    assert any(name.endswith("distance_table") for name in kept[0][0])
+
+
+@needs_core
+def test_the_layers_setting_reaches_the_teachings_passes_and_is_no_part_of_its_config(tmp_path):
+    """The token count from which a step's layers are recomputed in turn
+    is how the pass computes, not what is taught: the teaching hands it to
+    its passes, and a teaching begun without it goes on with it, its
+    config.json the same."""
+    games, run = _run_dir(tmp_path, 1)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    begun = _teaching(out, start, run, 1)
+    config = (out / "config.json").read_text(encoding="utf-8")
+    without = begun._pass(begun.order[:1], "x", 0)
+    without.loader.close()
+    assert without.config.recompute_layers_from is None
+    gone_on = _teaching(out, start, run, 1, recompute_layers_from=0)
+    with_it = gone_on._pass(gone_on.order[:1], "x", 0)
+    with_it.loader.close()
+    assert with_it.config.recompute_layers_from == 0
+    assert (out / "config.json").read_text(encoding="utf-8") == config and "recompute_layers" not in config
 
 
 @needs_core
