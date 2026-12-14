@@ -66,11 +66,12 @@ class FakeTools:
         raise AssertionError(f"an unexpected tool: {cmd[:2]}")
 
 
-def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None):
+def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None):
     args = tl.parse_args(["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--threshold", "167",
                           "--python", "gpu-python", "--tools-python", "cpu-python", *extra])
     args.out.mkdir(parents=True, exist_ok=True)
-    legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=resets or (lambda t0: 0), gpu_yield=gpu_yield)
+    legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=resets or (lambda t0: 0), gpu_yield=gpu_yield,
+                   match_yield=match_yield)
     legs.poll_s = 0.01
     return legs
 
@@ -218,6 +219,37 @@ def test_no_part_starts_while_the_users_programs_hold_the_card(tmp_path):
     y2 = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=60, memory_sample=stop_at_the_second_reading)
     waiting = _legs(tmp_path / "second", idle, "--yield-gpu-mb", "2600", gpu_yield=y2)
     assert waiting.run() == tl.EXIT_STOP and idle.calls == []
+
+
+def test_a_match_waits_at_its_own_memory_level_while_the_teaching_runs(tmp_path):
+    """Other programs hold 4,400 MB: under the teaching's level, so the
+    leg runs beside them; at the match's level or over, so the match
+    waits until they have left. Without a level of its own the match has
+    the teaching's policy."""
+    card = "0x00000000_0x0000cb34"
+    held = [4400.0, 4400.0]
+
+    def leaving():
+        return ({card: held.pop(0) if held else 900.0}, {})
+    fake = FakeTools(elo=lambda step: 200.0)
+    teaching = GpuYield(threshold=0, memory_mb=5100, quiet_minutes=0.001,
+                        memory_sample=lambda: ({card: 4400.0}, {}))
+    match = GpuYield(threshold=0, memory_mb=3500, quiet_minutes=0.001, memory_sample=leaving)
+    legs = _legs(tmp_path, fake, gpu_yield=teaching, match_yield=match)
+    assert legs.run() == 0 and not held and fake.names() == ["leg to step 10", "match at step 10"]
+    text = (legs.out / "runner.log").read_text(encoding="utf-8")
+    assert "match at step 10: not started, the GPU is the user's (other programs hold 4,400 MB" in text
+    assert "leg to step 10: not started" not in text
+
+    def built(*extra):
+        args = tl.parse_args(["--out", str(tmp_path / "built"), "--leg-steps", "10", "--yield-gpu", "25",
+                              "--yield-gpu-mb", "5100", *extra])
+        return tl.Legs(args, TOOL_ARGS, runner=fake)
+    own = built("--match-yield-gpu-mb", "3500")
+    assert (own.gpu_yield.memory_mb, own.match_yield.memory_mb) == (5100.0, 3500.0)
+    assert own.match_yield.threshold == own.gpu_yield.threshold == 25.0
+    same = built()
+    assert same.match_yield is same.gpu_yield
 
 
 def _declared(tool: str) -> set:

@@ -1247,6 +1247,37 @@ both sides, 3,200 decisive games on the same seeds:
         - The memory level is still without margin. What is left is the
           user's to do: the screen on the motherboard's output, or the
           browser's hardware acceleration off.
+    - **2026-12-14: the teaching needs half the memory it did, and its
+      level went from 3,300 MB to 5,100 MB** (0.46.0; departures 5 to
+      7 of `docs/large_network_prereg_20261204.md`).
+      - **Where it stood:** waiting since 2026-12-12 11:19 at step
+        1,689. Of the 87.8 hours since 2026-12-10 17:29 it had run
+        20.8: the ordinary programs held 3,400 to 4,400 MB of the card
+        against the level of 3,300.
+      - **The pass's peak fell from 4,845 MB to 2,531 MB.** A step's
+        inputs and memory states now wait in main memory, and each of
+        the trunk's twelve layers is recomputed in turn in the backward
+        pass, so the card holds one layer's activations of one step.
+        The gradient is the same: one parameter of 186 differs, by
+        what two runs of the old code differ from each other.
+      - **It costs 20 to 23% more time a step** (read on a group of 470
+        decisions). The user was told with the default taken;
+        `--recompute-layers-from 0` out of the chain's command turns it
+        off.
+      - **A leg's match fell from 3,696 MB, with 429 MB spilled, to
+        2,988 MB.** The inference server kept the network twice on the
+        card (640 MB each), and the match now caps its forward at 8
+        positions. It waits at a level of its own, 4,650 MB.
+      - **What set the peak** was one step's activations over the
+        twelve layers (1,680 MB plus 0.37 MB a token), not the inputs
+        of every step as I had written on 2026-12-10. The largest
+        groups peak higher because long games are on large maps.
+      - **Neither the user's browser nor their game was modified.**
+        They had asked for it on 2026-12-10; nothing of the kind was
+        built.
+      - **Not read yet:** the larger network's own games (step 7) keep
+        the level of 3,300 MB until their pass and their play are read
+        with these changes.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

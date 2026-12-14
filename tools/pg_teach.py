@@ -242,10 +242,13 @@ class Teaching:
     checkpoint `start`, or gone on from `out`/state.pt."""
 
     def __init__(self, out: Path, start: Path, records: Dict[str, Path], players: Dict[str, str],
-                 config: TeachConfig, device: torch.device, workers: int = 0, verify: bool = True):
+                 config: TeachConfig, device: torch.device, workers: int = 0, verify: bool = True,
+                 recompute_layers_from: Optional[int] = None):
         self.out, self.config, self.device = Path(out), config, device
         self.records, self.players = dict(records), dict(players)
         self.workers, self.verify = int(workers), bool(verify)
+        # How the pass computes the gradient, not what is taught: outside the config that a going-on is held to.
+        self.recompute_layers_from = recompute_layers_from
         self.out.mkdir(parents=True, exist_ok=True)
         self._hold_config()
         order = sorted(self.records)
@@ -352,7 +355,8 @@ class Teaching:
     def _pass(self, games: Sequence[str], order_seed: str, workers: int) -> TeachPass:
         c = self.config
         config = GamePassConfig(streams=c.streams, group_decisions=c.group_decisions, slots=c.slots,
-                                workers=workers, fp16=c.fp16, packed=c.packed, verify=self.verify)
+                                workers=workers, fp16=c.fp16, packed=c.packed, verify=self.verify,
+                                recompute_layers_from=self.recompute_layers_from)
         p = TeachPass((self.encoder, self.model), {g: self.records[g] for g in games},
                       {g: self.players[g] for g in games}, self.device, config, order_seed)
         if self.loss_scale is not None:
@@ -522,6 +526,9 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
     ap.add_argument("--packed-trunk", action="store_true")
     ap.add_argument("--workers", type=int, default=3, help="replay processes")
+    ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
+                    help="recompute each trunk layer in turn in the steps of at least this many tokens "
+                         "(0: every step; default: none): less of the device's memory, one forward more")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--steps", type=int, default=0, help="stop after this many steps of this start (0: no limit)")
     ap.add_argument("--minutes", type=float, default=0.0, help="stop after this long (0: no limit)")
@@ -542,7 +549,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                          probe_games=args.probe_games, probe_every=args.probe_every)
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
-                        workers=args.workers, verify=not args.no_verify)
+                        workers=args.workers, verify=not args.no_verify,
+                        recompute_layers_from=args.recompute_layers_from)
     return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
                         until_step=args.until_step)
 

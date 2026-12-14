@@ -38,7 +38,9 @@ neither part starts while the machine's user's programs have the GPU, and
 a part in flight is ended when they take it and run again once they have
 been quiet. A leg goes on from the tool's state, saved every
 --save-minutes, so what it loses is at most that; a match loses its games
-in flight. One job is on the card at a time.
+in flight. One job is on the card at a time. A match keeps two networks
+on the card, and may need more of it than the teaching's pass: under
+--match-yield-gpu-mb it has a memory level of its own.
 
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
@@ -115,12 +117,20 @@ class Legs:
 
     poll_s = 60.0                     # seconds between two readings of the GPU's use
 
-    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None):
+    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
+        # The match's policy: the teaching's, at the match's own memory level when one is given.
+        if match_yield is not None:
+            self.match_yield = match_yield
+        elif gpu_yield is None and args.match_yield_gpu_mb > 0:
+            self.match_yield = GpuYield.from_args(
+                argparse.Namespace(**{**vars(args), "yield_gpu_mb": args.match_yield_gpu_mb}))
+        else:
+            self.match_yield = self.gpu_yield
 
     # ---- the run's records ------------------------------------------------
     def legs(self) -> List[dict]:
@@ -141,11 +151,13 @@ class Legs:
         return 0
 
     # ---- a part on the card -------------------------------------------------
-    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float) -> Optional[int]:
+    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None) -> Optional[int]:
         """A part to its end or its cut, waiting and stepping aside for the
-        user's programs; None when a STOP file ended a wait."""
+        user's programs under `policy` (default: the teaching's); None when
+        a STOP file ended a wait."""
         try:
-            return run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
+            return run_match(self.out, name, cmd, log_name, cut_min, self.a.python,
+                             gpu_yield=policy if policy is not None else self.gpu_yield,
                              runner=self.runner, poll_s=self.poll_s, while_waiting=self.stop_asked)
         except ToolStopped:
             return None
@@ -178,7 +190,7 @@ class Legs:
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
                "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
         t0 = time.time()
-        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min)
+        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield)
         if rc is None:
             self.status = EXIT_STOP
             return None
@@ -272,6 +284,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     ap.add_argument("--yield-gpu-mb", type=float, default=0.0, metavar="MB",
                     help="step aside, and do not start, while other programs hold at least MB of the "
                          "card's memory")
+    ap.add_argument("--match-yield-gpu-mb", type=float, default=0.0, metavar="MB",
+                    help="--yield-gpu-mb for a match, when it needs more of the card than the teaching "
+                         "(default: the same level)")
     ap.add_argument("--yield-quiet-min", type=float, default=10.0)
     ap.add_argument("--keep-awake", action="store_true")
     args = ap.parse_args(argv)

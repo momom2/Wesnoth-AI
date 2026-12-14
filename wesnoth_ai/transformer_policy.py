@@ -478,6 +478,17 @@ class TransformerPolicy:
         gate = getattr(self, "_serve_gate", None)
         return gate.exclusive() if gate is not None else contextlib.nullcontext()
 
+    def release_trained_instance(self) -> None:
+        """Moves the instance `train_step` trains off the device, for a
+        process that only serves (tools/eval_inference_server.py): the
+        device then holds the inference instance alone. For the larger
+        network that is 640 MB of a card (read on 2026-12-14). Nothing
+        trains or loads a checkpoint through this policy afterwards."""
+        self._model.to("cpu")
+        self._encoder.to("cpu")
+        if self._device.type == "cuda":
+            torch.cuda.empty_cache()
+
     def _snapshot_inference_weights(self) -> None:
         """Copy the current trainer-side `_model` / `_encoder`
         state_dict into the inference copies. Held under `_lock` for
