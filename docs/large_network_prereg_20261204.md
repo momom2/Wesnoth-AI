@@ -883,6 +883,59 @@ session to read it.
      layers kept together on every step, and no change, and answered
      "Yes, go on" (16:10).
 
+10. **2026-12-14. Departure 9's choice, with the layers in turn always
+    taken by a fresh process.**
+    - **Why.** Departure 9's check 2 failed (results of step 5): after
+      a group kept together, with torch's pool given back, the next
+      group in turn held 2,764 MB in Windows' count, where it holds
+      2,411 MB in a process of its own. The card's driver keeps part
+      of what a process frees. The runner's level of 5,100 MB counts
+      on 2,569 MB for a step in turn.
+    - **What changes from departure 9.**
+      - A process that has kept a step's layers together takes no
+        later step's in turn. When the reading says to turn back, the
+        tool saves its state and ends (exit 7, with no probe), and its
+        runner, `scripts/teach_legs_local.py`, starts it again at
+        once. The new process takes its layers in turn and holds what
+        the run has held all day.
+      - Two levels instead of one, so that a reading near the level
+        does not end the process at every other step. A step starts
+        keeping its layers together under 3,400 MB
+        (`--keep-layers-under-mb`), and a process that keeps them goes
+        on under 3,700 MB (`--keep-layers-until-mb`). The 3,700 MB is
+        departure 9's, by the levels' rule. The 300 MB between the two
+        is the margin departure 6 took over what the other programs
+        were seen to hold.
+      - Going from in turn to together stays inside the process: its
+        memory only grows.
+    - **Why the result is the same.** As in departure 9, both ways
+      compute one gradient. A restart teaches no step twice and skips
+      none: the state is saved at the step's edge, and the tool goes
+      on from it.
+    - **Checks.**
+      1. Tests, and CI green: the choice by the two levels; the tool
+         ends with status 7 before the step it would take in turn, its
+         state saved at that step and no line written for it; the
+         runner starts the leg again on status 7.
+      2. In the run, read from its records as it goes: Windows' count
+         of the tool's process during its steps kept together, and
+         after the first restart for room, whenever the user's
+         programs cause one.
+      3. Departure 9's check 3 stands as read: group 15 in 52.8 s kept
+         together against 63.9 s in turn.
+    - **Kill criteria.** Check 1 fails: not merged. In the run: a
+      display reset during a step kept together, or a process in turn
+      after a restart for room that holds more than 2,719 MB (the
+      2,569 MB of departure 6 and 150 MB). Either puts every step back
+      in turn, departure 6's setting, and is recorded.
+    - **Read as the run goes:** as in departure 9, and how many
+      restarts for room there were and what each cost.
+    - **What stands:** departure 9's exposure, the runner's level of
+      5,100 MB, the match's level and cap, the groups, the learning
+      rate, the legs.
+    - Written at 16:50, with the run going on at departure 6's setting
+      (it went on at 16:39 from its save of step 1,801).
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
@@ -1777,3 +1830,36 @@ they raise it.
     16:05). The second and third rows carry it.
   - So the other programs hold 2.4 to 2.8 GB with no game open
     (2,704 MB at 16:05). Departure 9 is registered on that.
+- **2026-12-14, 16:33 to 16:39: departure 9 is rejected as built. A
+  step in turn after one kept together holds 353 MB more than in a
+  process of its own.** The training was stopped on its save of step
+  1,801 (16:32) and went on at 16:39 from the same commit, 104ba3eb,
+  with no step lost. A game of the user's was open: the other programs
+  held 3,529 to 3,676 MB.
+  - **Check 1 passes.** Four tests; CI run 49319288268 is green on
+    7cace066.
+  - **Check 3 passes.** Group 15 of chunk 57 at the state of step
+    1,801: 52.8 s kept together, 63.9 s in turn, so 17% less time (in
+    turn costs 21% more). Group 16 kept together took 104.5 s, where
+    the run took 128.7 s for it in turn.
+  - **Check 2 fails on the memory.** MB, the branch's code (7cace066):
+
+    | | torch reserves | Windows' count of the process |
+    |---|---:|---:|
+    | group 16 kept together | 2,696 | 3,124 |
+    | torch's pool given back, 4 s later | 688 | 2,158 |
+    | group 15 in turn, in that process | 2,014 | 2,764 |
+    | group 15 in turn, a process of its own | 2,014 | 2,411 |
+    | group 15 kept together, a process of its own | 2,700 | 3,098 |
+
+    The step in turn held 353 MB more than in a process of its own,
+    and the check allowed 150 MB. Torch reserved the same 2,014 MB in
+    both, so the rest is held below torch: the card's driver keeps
+    part of what the process freed. The loss is the same in the three
+    readings of group 15 (995.761474609375).
+  - Nothing spilled out of the card (77 to 115 MB shared, the
+    process's floor), and no display reset.
+  - **Rejected: turning back to the layers in turn inside the process
+    that kept them together, because the card does not get all of the
+    memory back.** The branch is not merged as built. Departure 10
+    takes the layers in turn in a fresh process instead.
