@@ -147,6 +147,62 @@ def test_the_pass_is_the_uncut_gradient_however_the_game_sides_are_grouped(tmp_p
 
 
 @needs_core
+def test_recomputing_each_step_in_the_backward_pass_changes_no_bit_of_the_gradient(tmp_path):
+    """The same groups with each step's forward recomputed in the backward
+    pass, its inputs staged a second time and the memories it read copied
+    back, and with every activation kept instead: the two gradients are
+    equal bit for bit, and so are the readings."""
+    games, records, _ = _games_with_results(tmp_path)
+    kept = _run(games, records, streams=2, group_decisions=40, recompute=False)
+    again = _run(games, records, streams=2, group_decisions=40, recompute=True)
+    assert len(kept["groups"]) > 2 and kept["norm"] > 0
+    assert all(torch.equal(again["total"][n], kept["total"][n]) for n in kept["names"])
+    assert again["replay"] == kept["replay"] and again["value"] == kept["value"]
+
+
+@needs_core
+def test_a_recomputed_step_keeps_neither_its_staging_nor_the_memories_it_read(tmp_path, monkeypatch):
+    """With every step of a group run forward and none yet run backward,
+    no step's staged inputs and no tensor of the memories a step read is
+    still alive: on a card, that is the card's memory, which then holds one
+    step at a time however long the group. The backward pass stages each
+    step once more."""
+    import gc as collector
+    import weakref
+
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_schedule import PGMemoryRouter
+    games, records, _ = _games_with_results(tmp_path)
+    p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=2, group_decisions=40, recompute=True))
+    stagings, staged, read = [], [], []
+    stage_raws, batch = p.encoder.stage_raws, PGMemoryRouter.batch
+
+    def staging(raws, **kw):
+        s = stage_raws(raws, **kw)
+        stagings.append(len(raws))
+        staged.extend(weakref.ref(v) for v in s.views.values())
+        return s
+
+    def reading(self, steps):
+        m = batch(self, steps)
+        read.append(weakref.ref(m.padded))
+        return m
+
+    monkeypatch.setattr(p.encoder, "stage_raws", staging)
+    monkeypatch.setattr(PGMemoryRouter, "batch", reading)
+    try:
+        loss, r = p._forward_group(p.groups[0])
+        collector.collect()
+        assert len(stagings) == len(read) == r["steps"] > 2 and sum(stagings) == r["decisions"]
+        assert staged and not any(ref() is not None for ref in staged)
+        assert not any(ref() is not None for ref in read)
+        loss.backward()
+        assert len(stagings) == 2 * r["steps"] and sum(stagings) == 2 * r["decisions"]
+    finally:
+        p.loader.close()
+
+
+@needs_core
 def test_under_lambda_each_game_side_is_weighted_by_its_own_later_estimates(tmp_path):
     """At lambda 0.9, in small groups: the pass is the uncut gradient of
     sum a_t log pi, a_t the blend of the game-side's own later logged

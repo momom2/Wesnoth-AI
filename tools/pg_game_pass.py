@@ -28,11 +28,15 @@ readings get wrong.
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
 with every later decision of its side. Each time step's forward is
-recomputed in the backward pass (torch.utils.checkpoint), so a group holds
-its steps' inputs and memory states and one step's activations. Game-sides
-are dealt to groups longest first, at most `streams` to a group and at most
-`group_decisions` decisions (a game-side longer than that is a group of its
-own), so a group's rows stay near `streams` for most of its steps.
+recomputed in the backward pass (torch.utils.checkpoint), and between a
+step's two forwards nothing of it waits on the device: its inputs are
+staged again from the positions, which the loader holds in main memory,
+and the memory states it read wait there too (`_HeldMemories`). So the
+device holds the weights, the gradient and one step's activations, however
+long the group. Game-sides are dealt to groups longest first, at most
+`streams` to a group and at most `group_decisions` decisions (a game-side
+longer than that is a group of its own), so a group's rows stay near
+`streams` for most of its steps.
 
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
@@ -102,6 +106,7 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
+from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.model_output import VALUE_V_MAX, VALUE_V_MIN  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import action_log_probs  # noqa: E402
@@ -221,6 +226,32 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
     return out, others
 
 
+class _HeldMemories:
+    """The memories a recomputed step reads, for its two forwards: the
+    router's tensor, in the graph, for the first; from `release` on, a copy
+    in main memory, which the second forward reads back. The values are the
+    same, so the recomputed activations are."""
+    __slots__ = ("counts", "padded", "host", "requires_grad")
+
+    def __init__(self, mems: MemoryBatch):
+        self.counts, self.padded = mems.counts, mems.padded
+        self.host = mems.padded.detach().cpu()
+        self.requires_grad = bool(mems.padded.requires_grad)
+
+    def release(self) -> None:
+        """The first forward is done: the device's tensor is let go."""
+        self.padded = None
+
+    def on(self, device: torch.device) -> MemoryBatch:
+        padded = self.padded
+        if padded is None:
+            # A leaf that asks for a gradient where the first forward's
+            # tensor did, so that the second forward saves the same tensors
+            # in the same order (the checkpoint matches them by order).
+            padded = self.host.to(device).detach().requires_grad_(self.requires_grad)
+        return MemoryBatch(padded=padded, counts=self.counts)
+
+
 class GamePass:
     """The pass of the module docstring over `records` (game name -> record
     path). Given `network`, an (encoder, model) on `device`, the pass
@@ -262,10 +293,16 @@ class GamePass:
         return lambda_weights([p.v for p in rows], self.z[side], self.config.lam)
 
     # ---- one time step ----------------------------------------------------
-    def _step(self, staged, mems, batch, w, z, logged):
+    def _step(self, positions, mems, w, z, logged):
         """The step's signed loss, its new memories and its readings: the
         log probabilities' differences from the logged ones, the value
-        head's cross-entropies and its squared errors."""
+        head's cross-entropies and its squared errors. The positions are
+        staged here, so a recomputed step stages them for each of its
+        forwards and leaves no staging on the device between the two."""
+        staged = self.encoder.stage_raws([p.raw for p in positions], device=self.device)
+        batch = stage_step(positions, staged, self.model, self.device)
+        if isinstance(mems, _HeldMemories):
+            mems = mems.on(self.device)
         sink: List[dict] = []
         with torch.autocast(self.device.type, dtype=self.autocast, enabled=self.autocast is not None):
             streams = self.encoder.embed_staged(staged)
@@ -306,15 +343,16 @@ class GamePass:
             live = [i for i, r in enumerate(rows) if t < len(r)]
             steps = [Step(slot=i, game_side=group[i], offset=t, k=self.config.slots, starts=t == 0) for i in live]
             positions = [rows[i][t] for i in live]
-            mems = router.batch(steps)
-            staged = self.encoder.stage_raws([p.raw for p in positions], device=self.device)
-            batch = stage_step(positions, staged, self.model, self.device)
             z = torch.tensor([self.z[group[i]] for i in live], device=self.device)
             w = torch.tensor([weights[i][t] for i in live], device=self.device)
             logged = torch.tensor([p.logp for p in positions], dtype=torch.float64, device=self.device)
-            args = (staged, mems, batch, w, z, logged)
-            loss, mem_padded, diff, ce, error = (checkpoint(self._step, *args, use_reentrant=False)
-                                                 if self.recompute else self._step(*args))
+            if self.recompute:
+                held = _HeldMemories(router.batch(steps))
+                loss, mem_padded, diff, ce, error = checkpoint(self._step, positions, held, w, z, logged,
+                                                               use_reentrant=False)
+                held.release()
+            else:
+                loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
             total = total + loss
             router.wrote(steps, mem_padded, [p.shadow for p in positions])
             sums[0] += diff.abs().sum()
