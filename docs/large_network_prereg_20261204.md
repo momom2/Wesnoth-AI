@@ -602,6 +602,66 @@ session to read it.
        ordinary programs; or the browser's own hardware acceleration
        turned off, which covers the browser only.
 
+5. **2026-12-14. The pass keeps a group's inputs and memory states in
+   main memory, so that it needs less of the card.**
+   - **The user's words.** On 2026-12-10, to my proposal to run the
+     largest groups in halves: "I don't see how you could reduce the
+     training's load without compromising on quality." They asked
+     instead that the browser and the game be modified to run on the
+     integrated adapter. On 2026-12-14: "Do what you need to continue
+     training on the GPU."
+   - **Neither program was modified.** No file of the browser or of the
+     game was changed, and the file of departure 4 that would hand the
+     game another adapter was not built. The two preferences of
+     departure 4 stand as set, and move nothing.
+   - **Where the teaching stood** on 2026-12-14 at 09:18: waiting since
+     2026-12-12 11:19:01 at step 1,689 (saved at 1,687), the ordinary
+     programs holding 3,498 to 4,196 MB of the card against the level
+     of 3,300. Of the 87.8 hours since 2026-12-10 17:29 it ran 20.8
+     (23:32 to 09:33 on the 11th, 00:33 to 11:19 on the 12th).
+   - **What changes** (`tools/pg_game_pass.py`), where a step's forward
+     is recomputed in the backward pass, which is every pass on the
+     card:
+     - a step's inputs are staged on the card for each of its two
+       forwards, from the positions the loader already holds in main
+       memory. Until now one staging stayed on the card from the first
+       forward to the second;
+     - the memory states a step reads are kept in main memory between
+       its two forwards, and copied to the card for the second.
+
+     The card then holds the weights, the gradient and one step's
+     activations, whatever the group's size. The groups, their
+     decisions, the loss, the order of the steps and every operation
+     on the card are as before.
+   - **Why the result is the same.** The first forward is unchanged.
+     The second reads copies of the same values, so it recomputes the
+     same activations, and the backward pass runs the same operations
+     in the same order. Nothing is cut: the memory's gradient still
+     runs from a side's last decision to its first.
+   - **What is measured before it takes effect,** on the teaching's
+     own network and games, on the card:
+     1. the gradient of one group, every parameter, and its loss,
+        against the present code's on the same group: equal bit for
+        bit. If the present code does not repeat its own gradient bit
+        for bit between two runs, then no further from it than those
+        two runs are from each other;
+     2. the pass's peak on the card (Windows' counter and torch's), on
+        a group of over 2,000 decisions and on one under 700;
+     3. the seconds a decision, against the present code's on the same
+        group.
+   - **Kill criteria.** The change is not merged if (1) fails, or if
+     the peak on the large group is not at least 1,000 MB under the
+     present 4,845 MB. A cost of over 10% in seconds a decision is put
+     to the user before it takes effect.
+   - **The level** at which a part steps aside is then set from the
+     measured peaks: the card's 8,176 MB, less the larger of the
+     pass's peak and a leg's match's, less a margin of 500 MB. The
+     match's peak has not been read, so it is read first, on a short
+     match. Today's margin is 31 MB.
+   - **What stands:** the teaching's settings (its config.json is
+     unchanged, so the run goes on from its state), the steps taken,
+     the stored games' order, and the kill criteria.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
