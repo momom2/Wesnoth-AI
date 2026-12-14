@@ -662,6 +662,64 @@ session to read it.
      unchanged, so the run goes on from its state), the steps taken,
      the stored games' order, and the kill criteria.
 
+6. **2026-12-14. A step's layers are recomputed in turn, so that the
+   pass needs still less of the card.**
+   - **Why departure 5 is not enough.** Read today on the card (the
+     results of step 5, below): what sets the pass's peak is not the
+     inputs kept on the card but one step's activations, held for all
+     twelve layers while that step runs backward: about 1,680 MB plus
+     0.37 MB for each token of the step. The largest groups peak
+     higher because their games are on larger maps (about 3,000 tokens
+     a step against 1,800), not because they are longer. Departure 5
+     took 70 MB off a small group's peak, and a large group still
+     needs more than the card spares beside today's programs.
+   - **What changes** (`wesnoth_ai/packed_trunk.py`,
+     `tools/pg_game_pass.py`, `tools/pg_teach.py`): inside a step that
+     is recomputed in the backward pass, each of the trunk's twelve
+     layers is recomputed in turn as well (torch's checkpoint, nested
+     in the step's). The card then holds one layer's activations of
+     one step, not twelve layers'. An option of the pass turns it on
+     (`--recompute-layers-from 0`); without it the pass is departure
+     5's.
+   - **Why the result is the same.** Every forward runs the same
+     operations on the same values, and the backward pass is the same
+     graph's: only the moment an activation is computed changes. On a
+     CPU the suite checks it bit for bit on a three-layer network of
+     the new structure, for every parameter but the distance table:
+     the CPU's reference attention then sums the table's gradient in
+     another order (under 4e-6 of its largest entry away), where the
+     card's kernel returns it a layer either way.
+   - **The cost** is one more forward of the trunk for each step:
+     three where there were two.
+   - **What is measured before it takes effect,** as in departure 5:
+     the gradient of one group against the present code's; the peak
+     on the card on a group of over 2,000 decisions and on one under
+     700; the seconds a decision.
+   - **Kill criteria.** Not merged if the gradient is further from the
+     present code's than two runs of the present code are from each
+     other, or if the large group's peak is not at least 1,000 MB
+     under the present 4,845 MB. Not used by the teaching if the level
+     it allows (the next point) is not at least 300 MB above the most
+     that the ordinary programs have held with no game open (4,303 MB,
+     today).
+   - **The level** is set as departure 5 says: the card's 8,176 MB,
+     less the larger of the pass's peak and a leg's match's, less 500
+     MB. The larger network's own games (step 7) keep 3,300 MB until
+     their pass is read.
+   - **Its cost in time, and departure 5's 10%.** Departure 5 says
+     that a cost of over 10% in seconds a decision is put to the user
+     before it takes effect. This one is over it. It is put to them in
+     the report of this change with the default taken, which is that
+     the teaching uses it: without it the teaching does not run beside
+     today's programs (20.8 hours of 87.8 since 2026-12-10), nothing
+     waits on their answer (their ruling of 2026-12-07), and their
+     word today is to do what is needed for the training to go on.
+     Taking the option out of the chain's command turns it off.
+   - **The order of things.** This was written at 10:02 with the small
+     group's readings taken (10:00, in the results) and the large
+     group's and the match's not yet read.
+   - **What stands:** as in departure 5.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
@@ -1319,3 +1377,43 @@ they raise it.
   less 4,845 is 3,331 MB), so the ordinary programs alone now sit
   within 150 MB of it. Moving the game off the card (departure 4) takes
   the game out of the sum and leaves that.
+
+- **2026-12-14: departure 5's change, read on the card.** The teaching
+  was stopped with its STOP file at 09:32:52 for these readings (it had
+  been waiting for the card since 2026-12-12 11:19:01). All are on the
+  state saved at step 1,687, in chunk 57, at loss scale 2,048, with the
+  other programs holding 3,903 to 4,303 MB of the card.
+  - **The gradient is the same** (check 1). On group 15 (470
+    decisions, 120 time steps) the loss is 1000.910400390625 in every
+    run. Two runs of the present code differ from each other in one
+    parameter of 186, `encoder.end_turn_token`: 52 of its 1,024
+    elements, by 3.2e-8 in norm, where the whole gradient's norm is
+    2,137.84. The changed code differs from each of the two in that
+    parameter alone, by 3.4e-8 and 2.8e-8. On a CPU the suite finds
+    the two codes' gradients equal bit for bit.
+  - **It costs no time** (check 3): 55.5 s, against 56.1 and 57.1.
+  - **It frees little** (check 2). On that group the peak is 3,088 MB
+    in Windows' count (torch: 2,375 MB allocated, 2,690 reserved)
+    against 3,216 and 3,088 (2,445 and 2,826). On the chunk's largest
+    group (2,477 decisions) the run ended itself at its guard, torch
+    reserving 3,292 MB with the backward pass not over, beside 4,209
+    MB of other programs. So its peak is not read; it is at least
+    3,275 MB in Windows' count. The kill criterion, 3,845 MB at most
+    on the large group, is not established for this change alone.
+  - **What sets the peak,** read step by step on group 15: a step's
+    backward pass peaks at 1,680 MB plus 0.37 MB a token of the step
+    (torch's allocated count; the worst miss is 71 MB over 120 steps,
+    and a square term adds nothing). The heaviest step holds 1,797 to
+    1,844 tokens in three groups of 320 to 634 decisions, and 2,956
+    and 3,073 in the two groups of over 2,000: long games are on large
+    maps. My reading of 2026-12-10, "about 2,450 MB plus 0.955 MB a
+    decision" with every step's inputs waiting on the card, was wrong
+    in its cause: on this group the inputs and memory states held
+    about 70 MB.
+- **2026-12-14: departure 6's change on the small group** (read at
+  10:00, before departure 6 was written): 68.3 s against 55.5 to 57.1
+  (20 to 23% more); the same loss; a peak of 2,411 MB in Windows'
+  count (torch: 1,742 MB allocated, 2,014 reserved) against 3,088. Its
+  gradient differs from each run of the present code in
+  `encoder.end_turn_token` alone, by 3.1e-8 in norm (60 and 58
+  elements): what those two runs differ by from each other.
