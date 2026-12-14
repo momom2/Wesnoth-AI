@@ -1502,3 +1502,20 @@ they raise it.
   above the most the ordinary programs have held with no game open
   (4,391 MB). The larger network's own games (step 7) keep 3,300 MB
   until their parts are read.
+- **The run went on at 10:48:50 on 2026-12-14,** on 104ba3eb (0.46.0),
+  with no wait for the card: the other programs held 3,908 MB against
+  the level of 5,100.
+  - **Steps 1,688 and 1,689, taught again from the save at 1,687, read
+    as they did on 2026-12-12** to every digit printed (policy
+    cross-entropy 1.6438 and 1.8300, value 0.4858 and 0.5787). A
+    rehearsal on a copy of the state had read the same before the
+    merge, the gradient's norm differing in its sixteenth digit.
+  - **Steps 1,690 and 1,691 followed** (1,567 decisions in 254 s,
+    1,041 in 150 s). Step 1,689 took 129 s where it had taken 109 s:
+    19% more.
+  - **The run held 2,411 MB of the card at most** over its first nine
+    minutes, with nothing spilled, beside 3,906 to 3,930 MB of other
+    programs. No display reset today.
+  - The held-out reading of the rehearsal at step 1,688 (not the
+    run's own, which comes at step 1,700): policy cross-entropy 2.078,
+    from 2.138 at step 1,600; value squared error 0.668, from 0.728.
