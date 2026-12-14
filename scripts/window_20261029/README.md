@@ -1,7 +1,7 @@
 # The autonomous window's helpers (2026-10-29 to 2026-11-08)
 
 Copies of the one-off helpers that ran from `C:/Users/momom2/wesnoth_runs/tools/`
-during the window (docs/autonomy_20261029.md), committed for the record
+during the window (docs/archive/autonomy_20261029.md), committed for the record
 (the 2026-11-02 21:45 review). The run uses the copies there; these are
 snapshots as of 2026-11-02 23:12.
 

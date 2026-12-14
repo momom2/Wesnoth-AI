@@ -1,7 +1,7 @@
 # Stage C and the rounds on the local GPU (pre-registration, 2026-10-30)
 
 Branch `feature/pg-corrections` (on `feature/pg-fp16`). Written during the
-user's 10-day absence (docs/autonomy_20261029.md), while the RX 6600's HIP
+user's 10-day absence (docs/archive/autonomy_20261029.md), while the RX 6600's HIP
 compute was wedged (training/metrics/pg_fp16_20261030). Nothing here has
 run on the GPU. It is the plan for the first session after the user's
 reboot, with the user present.

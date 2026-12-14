@@ -750,7 +750,7 @@ followed by fine-tuning on its own recorded games.
   pre-registration and its 50 departures are in
   `docs/stage_c_rounds_local_prereg_20261030.md` (main's copy holds 1-41;
   42-50 are on `feature/local-gpu-stage1`). The autonomous window's
-  card, plan, reviews and log are in `docs/autonomy_20261029.md`.
+  card, plan, reviews and log are in `docs/archive/autonomy_20261029.md`.
 - **A round:**
   1. π_k plays itself at T=1: 5,000 games to train on, plus 2,500 held out
      (more in rounds 2-6).
@@ -919,7 +919,7 @@ both sides, 3,200 decisive games on the same seeds:
   account below explains why the step came out small; it no longer says
   the trunk cannot be trained on this memory. The readings are `training/metrics/trunk_*_20261110.json`
   on `feature/local-gpu-stage1` (69ce95ff), and the account is that
-  branch's `docs/autonomy_20261029.md`, the entries of 2026-11-10 14:20
+  branch's `docs/archive/autonomy_20261029.md`, the entries of 2026-11-10 14:20
   and 19:07. The 22:01 review's limits are folded in below: the sides
   walked were picked by the step's KL, not sampled, and no reading
   compares the push with another direction of its size.
@@ -1043,6 +1043,35 @@ both sides, 3,200 decisive games on the same seeds:
   bits. The two kinds of match are not pooled in one fit.
 
 ## Open (for the user unless noted)
+
+- **Dead weight: what was removed on 2026-12-14, and what waits for the
+  user's word** (0.46.2; the user: "get rid of the dead weight").
+  Two audits listed every tracked file that nothing alive reaches.
+  - **Removed:** 23 unused modules with their own tests, two Kaggle
+    notebooks, four one-shot box scripts and a table script, five
+    configs nothing reads,
+    and the 49 input lists of a September box run: about 42,000 lines,
+    35,000 of them the lists. Six superseded documents moved into
+    `docs/archive/`. No behaviour changed: in the code that stays, only
+    comments and docstrings were edited.
+  - **Kept, the user's to decide** (109 Python files, 36,600 lines,
+    unused by today's training but each under a ruling or a
+    documented procedure): imitation (43 files, parked on 2026-10-04),
+    the earlier self-play and the searched players (27), the earlier
+    policy-iteration rounds (15), tools only the rented-box procedure
+    uses (13), the fidelity tools (9), two developer tools. Also 74
+    box scripts, five superseded desktop runners, the autonomous
+    window's folder, and nine old checkpoints (70 MB of the tree's 154).
+  - **The match's code still imports the searched players and the old
+    trainer** (about 8,000 lines: `tools/mcts.py`, `mcts_policy.py`,
+    `plan_tournament.py`, `turn_search.py`, `wesnoth_ai/trainer.py`).
+    Removing the earlier self-play means cutting those imports first.
+  - **Not done:** eight functions the Rust core exports and no Python
+    calls (BACKLOG schedules six); two Rust comments that cite the
+    removed swap detector. Both wait for a wheel rebuild, which is not
+    installed beside a live run.
+  - **The history is 133 MB and removals do not shrink it.** That
+    takes a rewrite and a force-push, on the user's word only.
 
 - **The value estimate is too low over the opening** (up to 0.17 at a
   side's third turn, falling since about round 250;

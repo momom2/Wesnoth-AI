@@ -262,16 +262,22 @@ The user's, with dates. Ask before acting against one.
   - matches: `run_elo_batch.py`, `elo_eval_game.py`,
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
     `elo_collect.py`, `game_record.py`;
-  - the rounds' steps: `pg_corrections.py`, `pg_pass.py`, `pg_round.py`,
-    `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
+  - the loop that runs today: `pg_game_pass.py` (a group's backward
+    pass), `pg_adam_step.py`, and `pg_teach.py` (the larger network's
+    teaching from stored games);
+  - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
+    `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,
     `hidden_units_oracle.py`, `scenario_init_oracle.py`;
   - the earlier self-play, now unused for training: `az_loop.py`,
     `sim_self_play.py`, `mcts.py`.
 - **`scripts/`, the runners:**
-  - the desktop's: `selfplay_t1_local.py`, `stage_c_local.py`,
-    `p_local.py`, `rounds_local.py`, `chain_local.py`, `match_local.py`,
-    `local_machine.py`, `gpu_yield.py`;
+  - the desktop's, in use: `simple_loop_local.py` (the self-play
+    rounds), `teach_legs_local.py` and `teach_local.py` (the larger
+    network's teaching), `match_local.py`, `local_machine.py`,
+    `gpu_yield.py`;
+  - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,
+    `stage_c_local.py`, `p_local.py`, `rounds_local.py`, `chain_local.py`;
   - the box's: `rent_box.py`, `scripts/box/`, `*_box.sh`;
   - the autonomous window's arming, watchers and analyses:
     `scripts/window_20261029/`.

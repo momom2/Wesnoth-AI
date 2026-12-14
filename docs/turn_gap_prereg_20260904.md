@@ -322,7 +322,7 @@ number, not the fraction, is what a phase-2 teacher design has to
 beat: a better proposer raises the hit rate, cheaper playouts (fewer
 tokens per leaf, decisive continuation policies) lower the price.
 
-## Audit of the confirmation (2026-09-05, docs/turn_proposer_design_20260905.md)
+## Audit of the confirmation (2026-09-05, docs/archive/turn_proposer_design_20260905.md)
 
 Re-reading the two JSON files: 12 of the 48 sampled alternatives in the
 confirmation run were DIFFERENT turns from run 1's (decision counts
@@ -343,7 +343,7 @@ screen would have found the same nominal hits with 35% fewer playouts.
 
 ## Pre-grader measurement (pre-registered 2026-09-05, before the run)
 
-From docs/turn_proposer_design_20260905.md section 5. Settings: the
+From docs/archive/turn_proposer_design_20260905.md section 5. Settings: the
 same 12 positions, K = 4 alternatives at temperature 1 with a NEW
 sampling seed (2), P = 160 playouts at temperature 0.5, cap 30; every
 candidate turn records its action list, the value head's read of the
@@ -368,7 +368,7 @@ above its base.
 ## Continue-edit proposer (pre-registered 2026-09-05 evening, before the run)
 
 Motivation: two of the three confirmed large gaps were base turns
-that ended early (the audit); docs/turn_proposer_design_20260905.md
+that ended early (the audit); docs/archive/turn_proposer_design_20260905.md
 names the "do not end the turn yet" edit as the first deterministic
 proposer arm. Settings: the first 60 positions, K = 0 sampled
 alternatives, `--continue-edits 3` (the base turn minus its end_turn

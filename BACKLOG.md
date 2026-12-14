@@ -11,8 +11,8 @@ the attack from a distance; `docs/input_facts_prereg_20261125.md`), merged
 at 0.36.0. Small items it leaves, none blocking the run:
 
 - **The earlier self-play's actors do not carry `unit_row_version`**
-  (`tools/actor_pool.py`, `tools/actor_worker.py`, `tools/turn_gap.py`,
-  `tools/net2net.py`). They build their encoders at version 1, so a
+  (`tools/actor_pool.py`, `tools/actor_worker.py`, `tools/turn_gap.py`).
+  They build their encoders at version 1, so a
   checkpoint of version 2 is refused there by the row-width check. They
   are unused for training; thread the key through if one is revived.
 - **The planted readout's test stands on a favourable seed**
@@ -493,7 +493,7 @@ nodes, and Muesli's clipped target; each round's tilted player gated
 against `parity3` before it is distilled; its evaluator chosen by
 measurement. Its code is at tag `archive/exp-value-policy-iteration` (the critics, the
 look-ahead player, the gate script). The CPU turn planner's proposal
-(docs/selfplay_algorithm_design_20261007.md) is step 1's kill branch.
+(docs/archive/selfplay_algorithm_design_20261007.md) is step 1's kill branch.
 
 **Runs** (user, 2026-10-09: about $100 on Vast is the budget for the
 foreseeable future; the lead decides runs, cents-scale diagnostics freely,
@@ -578,7 +578,7 @@ against a bar of 6) and neither forward-only
 grader passes the section-6 check (both 2026-09-23,
 docs/turn_gap_ref_prereg_20260921.md), so by the design's rules the
 pipeline is built from rows 1 to 6 of
-docs/turn_proposer_design_20260905.md. **Found 2026-09-26: every search
+docs/archive/turn_proposer_design_20260905.md. **Found 2026-09-26: every search
 and playout runs on the true state under fog**
 (docs/hidden_information_20260926.md), the turn-gap grading included, so
 RICH carries a second caveat and a turn search needs a determinized root,
@@ -586,7 +586,7 @@ drawn from a belief model, before it meets the 800-game gate. MCTS,
 the turn search and the turn-gap tool carry the memory since 0.14.0.
 
 **3. The Rust core replaces the Python one** (user order 2026-09-28;
-docs/rust_core_port_20260928.md). Done (0.9.0): units, events, the
+docs/archive/rust_core_port_20260928.md). Done (0.9.0): units, events, the
 encoding and every rule asked of a position are the core's, and it is
 the state of record of the simulator, reconstruction and the pipeline
 tools. Certified 2026-10-01 over the whole corpus (14,376 of 14,376

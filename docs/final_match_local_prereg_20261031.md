@@ -2,7 +2,7 @@
 
 Written 2026-10-31, before any round of the local rounds has played
 (docs/stage_c_rounds_local_prereg_20261030.md; the window's plan is
-docs/autonomy_20261029.md). Sized by the 2026-10-31 morning review.
+docs/archive/autonomy_20261029.md). Sized by the 2026-10-31 morning review.
 
 ## Question
 

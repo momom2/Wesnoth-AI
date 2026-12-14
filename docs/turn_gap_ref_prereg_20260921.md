@@ -9,7 +9,7 @@ distribution, positions 15 and 57 carry luck in the alternative's favour
 them (`tools/analysis/turn_gap_luck.py`, record
 training/metrics/turn_gap_ref_20260921/luck.json: -6.8, -17.1, -8.7,
 -1.7 and -1.5 at positions 11, 20, 24, 42 and 47). Re-realizing 15 and 57 under a second turn salt (the design's own
-control, docs/turn_proposer_design_20260905.md 2.2; cents on a box)
+control, docs/archive/turn_proposer_design_20260905.md 2.2; cents on a box)
 decides whether RICH stands. Separately, 5 of the 16 replayed positions
 of the pre-grader check came from maps with a third side, where the code
 of the day read side 3's value after the turn (fixed in 0.7.7). A second
@@ -24,7 +24,7 @@ Phase 2's first measurement (docs/plan_20260904.md 5), taken again
 against the current reference. Run 1 (docs/turn_gap_prereg_20260904.md,
 2026-09-05) measured the seed at `raw:t0`; two of its three confirmed
 gaps were the base ending its turn early
-(docs/turn_proposer_design_20260905.md 2.1), and the reference has
+(docs/archive/turn_proposer_design_20260905.md 2.1), and the reference has
 since moved to `terrain` at `raw:t0+eo-1.5`, a decode that acts 1.42x
 more per side-turn and is +263 +- 16 Elo over the seed's successor
 (configs/reference_player.json). The question is the plan's: how often
@@ -54,7 +54,7 @@ As run 1 (its "Estimand" section holds), with these changes:
 - Playouts: both sides at `raw:t0.5+eo-1.5` (run 1 played `raw:t0.5`
   to avoid the deterministic stalls; the offset travels with the
   player), cap 30 turns after the boundary as run 1 ran.
-- Grading: the sequential schedule of docs/turn_proposer_design_20260905.md
+- Grading: the sequential schedule of docs/archive/turn_proposer_design_20260905.md
   2.5, which on run 1's recorded outcomes reproduced its 12 nominal
   hits with 7,790 playouts instead of 12,000. Screen: rounds of 10
   per surviving candidate, drop at gap + 2 SE < 0.25, stop as a
@@ -84,7 +84,7 @@ share of playouts.
   with a searcher.
 - SPARSE: 3 to 5 confirmed, as run 1 read (3 to 4 of 60). The
   searcher stays an instrument that produces confirmed pairs to
-  validate a cheap grader (docs/turn_proposer_design_20260905.md 5),
+  validate a cheap grader (docs/archive/turn_proposer_design_20260905.md 5),
   not a teacher.
 - RICH: 6 or more confirmed (10%). The pre-graded pipeline of the
   design (rows 1 to 7) is built and measured as the next factor.
@@ -178,11 +178,11 @@ property of `configs/bench_states.json`), so the reading is about the
 second player's turns.
 
 By the rule, the next factor is the pre-graded pipeline of
-docs/turn_proposer_design_20260905.md (rows 1 to 7).
+docs/archive/turn_proposer_design_20260905.md (rows 1 to 7).
 
 ## Pre-grader check on this run's candidates (pre-registered 2026-09-23, before the analysis)
 
-The section-6 check of docs/turn_proposer_design_20260905.md: does a
+The section-6 check of docs/archive/turn_proposer_design_20260905.md: does a
 forward-only grader rank candidate turns against the playout truth well
 enough to pre-grade them? This run recorded both graders the tool reads
 for every candidate, so the check is an analysis of the files above,

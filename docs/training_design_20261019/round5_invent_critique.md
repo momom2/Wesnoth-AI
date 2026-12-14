@@ -58,7 +58,7 @@ Make it an invariant against independently coded truth, or remove it.
 Repair: name one metric per gate and state the minimum detectable gain before running.
 
 **2.7 §2.5 over-reaches.**
-- **Most of it is on record.** Common random numbers were rejected "under any keying" on measurement (`docs/selfplay_redesign_20260904.md`, ✅5: a median of 0 matched downstream fights). Only keyed tie-breaking is new, and its rejection is sound.
+- **Most of it is on record.** Common random numbers were rejected "under any keying" on measurement (`docs/archive/selfplay_redesign_20260904.md`, ✅5: a median of 0 matched downstream fights). Only keyed tie-breaking is new, and its rejection is sound.
 - **"Paired matches" must mean shared dice.** The provenance stance's side-swapped setups share no draws and remove a measured 0.151 of the variance.
 - **Drop** 40×, ρ > 0.975 and "batch arithmetic alone".
 

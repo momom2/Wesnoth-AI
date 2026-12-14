@@ -11,14 +11,14 @@ between two hexes. On that geometry:
     `leadership` and a HIGHER level adds 25% x (its level - the unit's
     level) to the unit's damage. Several leaders do not stack, the best
     one counts, and the opponent's level plays no part; a petrified
-    unit projects none. The swap detector's leadership screen reads it.
+    unit projects none.
 
 The Rust core applies every ability in play
 (rust/wesnoth_core/src/core_attack.rs, core_step.rs).
 
 Dependencies: classes
 Dependents:   tools.replay_dataset, wesnoth_sim, neutral_ai,
-              swap_detector, selfplay_game, random_positions;
+              selfplay_game, random_positions;
               wesnoth_ai.observe (the geometry)
 """
 from __future__ import annotations

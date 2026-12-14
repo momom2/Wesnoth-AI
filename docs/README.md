@@ -14,7 +14,11 @@ leg records and runbooks (index in `archive/README.md`).
 |---|---|
 | status.md | the project's state: the reference player and its lineage, the self-play rounds' results, the open questions, compute |
 | training_design_20261019/current_design.md | the design the self-play rounds follow: on-policy policy gradient, one certified step a round |
-| autonomy_20261029.md | the autonomous window of 2026-10-29 to 2026-11-09 on the desktop: its card for the user's return, rules, plan, reviews and log |
+| simple_loop_prereg_20261117.md | the simple loop's pre-registration (2026-11-17): what runs, what is measured, the numbers that decide, the kill criteria, and its departures |
+| input_facts_prereg_20261125.md | the new inputs and the end of the attack from a distance, the simple loop's departure 10, switched in at round 545 |
+| audit_fixes_prereg_20261125.md | three fixes from the blind-spot audit, and a fourth: the simple loop's departure 11, switched in at round 609 |
+| large_network_prereg_20261204.md | a network ten times larger (2026-12-04): its steps, the teaching in legs of 1,000 steps, and their results |
+| local_machine_use_20261029.md | the desktop as a compute source: its measurements and the rules of use |
 | plan_20260904.md | the plan of 2026-09-04: engineering first (phase 1, closed), then search over turns (phase 2, superseded by the policy-iteration rounds); its standing rules still apply |
 | wesnoth_rules.md | the engine rules the simulator follows, each with its source citation |
 | design_constants.md | where the derived numerical constants come from |
@@ -23,12 +27,10 @@ leg records and runbooks (index in `archive/README.md`).
 | checkpoint_naming.md | the checkpoint naming scheme and the lineage of named checkpoints |
 | new_machine.md | setting up a new development machine: credentials, the secret guard, Claude's state, the Rust core, Wesnoth, and the data that lived only on the first laptop |
 | rust_port_plan.md | the Rust kernels: rules of the port, phases and status |
-| turn_proposer_design_20260905.md | the design of the turn-level search pipeline that phase 2 builds (rows 1 to 6 without a pre-grader) |
 | techniques.md | catalog of every learning technique the training system implements beyond bare REINFORCE, with its default and a code citation |
 | corpus_v2_20260926.md | the corrected imitation corpus (version 2): what each correction changes, its measured reach, and the rebuild |
 | hidden_information_20260926.md | every search and playout runs on the true state under fog: where, what it means for the turn-gap and turn-value verdicts, and the determinization the fix needs |
 | observation_parity_20260926.md | what the network observes against what a player sees: the parity table, eight input gaps with their frequency in corpus games, two facts a player does not have |
-| rust_core_port_20260928.md | finishing the Rust game core and retiring the Python one: what Python still does, the end state, the decisions, the steps |
 | refactor_plan_20260925.md | the refactor into one package per system: what is wrong now, the target layout, what a move must not break, the order of steps |
 | refactor_inventory_20260925.md | the inventory the refactor plan rests on: the system map, dead code with evidence, structure problems (commit 90ff321) |
 
@@ -54,14 +56,14 @@ leg records and runbooks (index in `archive/README.md`).
 | document | what it is |
 |---|---|
 | raw_argmax_control_20260904.md | the finding that set the reference frame: argmax beats sampling +412, and 32-evaluation search loses to argmax |
-| selfplay_redesign_20260904.md | the 20-agent panel's verdict on self-play designs; its XOD proposal was not built on `main` |
+| archive/selfplay_redesign_20260904.md | the 20-agent panel's verdict on self-play designs; its XOD proposal was not built on `main` |
 | gpu_forward_design_20260904.md | the GPU cost of one inference batch and the levers against it, priced at 1,270 tokens per leaf (the relevant-set basis runs about 320) |
 | training_signal_panel_20260905.md | six proposers, three judges, seven kept proposals; test 1 (end_turn) ran 2026-09-19 |
 | model_cost_study_20260905.md | plan step 1.4: tokens per leaf; the relevant-set basis adopted 2026-09-11 |
 | value_head_study_20260907.md | the seed's value head against human outcomes, by game phase |
 | data_contamination_20260908.md | the holdout contamination review, and the manifest split every tool now uses |
 | literature_sparse_signal_20260921.md | literature survey: human data densifies the win-loss signal; its notes are in literature_notes/sparse_signal_20260921/ |
-| scenario_build_plan_20260922.md | the scenario builder checked against the game; done 2026-09-23 |
+| archive/scenario_build_plan_20260922.md | the scenario builder checked against the game; done 2026-09-23 |
 
 ## Environment variables the code reads
 

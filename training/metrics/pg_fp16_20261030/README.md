@@ -49,7 +49,7 @@ it:
 - `PAL_DISABLE_SDMA=1`.
 
 DirectX kept working. There is no admin right and no auto-logon, so only a
-reboot by the user restores HIP (docs/autonomy_20261029.md, the log).
+reboot by the user restores HIP (docs/archive/autonomy_20261029.md, the log).
 
 **Ruled out:**
 - **Out-of-range indices in the data.** The same walk on the CPU (2 games,

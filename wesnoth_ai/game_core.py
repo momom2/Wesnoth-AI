@@ -1,5 +1,5 @@
 """The Rust-owned game state (docs/rust_port_plan.md phase 4,
-docs/rust_core_port_20260928.md): the adapter between
+docs/archive/rust_core_port_20260928.md): the adapter between
 `wesnoth_ai.classes.GameState` and `wesnoth_core.GameCore`.
 
 `CoreState.from_state(gs)` builds a core from a Python state: the map's

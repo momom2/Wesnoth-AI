@@ -37,6 +37,17 @@ and `docs/plan_20260904.md`.
 | running_on_gpu.md | 2026-07 | launching `tools/sim_self_play.py` on a CUDA node; its command passes `--drill-ratio`, which no parser defines, and self-play runs through `tools/az_loop.py` now |
 | gpu_perf_patches.md | 2026-07-02 | CUDA-stall patches for in-process MCTS rollouts: B3, #1 and #2 are in the code (`tools/mcts.py`, `wesnoth_ai/encoder.py`), and the note lists their CUDA checks as still required |
 
+## Designs and plans superseded or done (moved 2026-12-14)
+
+| file | period | why it is here |
+|---|---|---|
+| selfplay_redesign_20260904.md | 2026-09-04 | the 20-agent panel's verdict on self-play designs; its own status line (2026-09-26): XOD was not built on `main` and was parked by user ruling 2026-09-24 |
+| turn_proposer_design_20260905.md | 2026-09-05 | the turn-level search pipeline of the 2026-09-04 plan's phase 2, which that plan's status (2026-10-08) says the self-play program superseded |
+| scenario_build_plan_20260922.md | 2026-09-22..23 | the scenario builder checked against the game; done 2026-09-23 |
+| rust_core_port_20260928.md | 2026-09-28..10-09 | finishing the Rust core and retiring the Python one; its own text: "The port and the retirement are done" |
+| selfplay_algorithm_design_20261007.md | 2026-10-07 | the CPU turn planner's proposal, never built; parked by docs/selfplay_program_20261008.md (2026-10-08); the self-play that runs is the policy-iteration rounds (CLAUDE.md, "Search distillation is out") |
+| autonomy_20261029.md | 2026-10-29..11-09 | the autonomous window's card, rules, plan, reviews and log; the window ended 2026-11-09 |
+
 ## Mechanism specs (all in quarantine/INVENTORY.md)
 
 | file | mechanism |
@@ -69,11 +80,11 @@ name such a branch or one of its commits resolve through these tags;
 
 | tag | what it holds | its record on `main` |
 |---|---|---|
-| archive/exp-xod-dominance | XOD, parked by user ruling 2026-09-24 | the tip commit's message; docs/selfplay_redesign_20260904.md |
+| archive/exp-xod-dominance | XOD, parked by user ruling 2026-09-24 | the tip commit's message; docs/archive/selfplay_redesign_20260904.md |
 | archive/exp-turn-value | the turn-ranking value function: generator, features, arms | docs/turn_value_prereg_20260925.md |
 | archive/refactor-step4a-sim | step 4a of the refactor, dropped when the Rust core took over the rules | docs/refactor_plan_20260925.md |
 | archive/exp-memory-in-play | `parity2`'s memory in play: match tempo, a counterfactual reader | BACKLOG.md, "The memory's cost in play" |
-| archive/exp-cpu-turn-planner | the CPU turn planner's design (its files are on `main`) | docs/selfplay_algorithm_design_20261007.md |
+| archive/exp-cpu-turn-planner | the CPU turn planner's design (its files are on `main`) | docs/archive/selfplay_algorithm_design_20261007.md |
 | archive/feature-critic-step1 | step 1's critics: data, training, the turn benchmark | docs/selfplay_program_20261008.md, "Step 1, measured" |
 | archive/feature-lookahead-player | the one-step look-ahead player | docs/lookahead_material_gate_prereg_20261009.md |
 | archive/feature-lookahead-gate-box | the look-ahead's gate script | docs/lookahead_material_gate_prereg_20261009.md |

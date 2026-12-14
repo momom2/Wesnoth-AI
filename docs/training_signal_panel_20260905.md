@@ -70,7 +70,7 @@ Mechanism: at each boundary the player builds K = 8 candidates (base,
 lists), plays one argmax reply on each fork, reads the current value
 head at the mover's next boundary, and commits a candidate only if it
 beats the base by a margin m; m = infinity is bit-identical to
-`raw:t0`. Step A (docs/turn_proposer_design_20260905.md section 6,
+`raw:t0`. Step A (docs/archive/turn_proposer_design_20260905.md section 6,
 already pre-registered) measures whether the head ranks candidates
 within a position at all.
 
@@ -326,7 +326,7 @@ box-hours.
 ### Pre-registration draft: test 2, the lookahead player (#18 step B)
 
 Runs only if step A passes as pre-registered in
-docs/turn_proposer_design_20260905.md section 6 (any grader at sigma_s
+docs/archive/turn_proposer_design_20260905.md section 6 (any grader at sigma_s
 <= 0.2 with its 2-SE upper bound below 0.3 and all three confirmed
 alternatives above their base). Step A's own resolution is stated
 there: about 48 paired candidates, SE about 0.05.

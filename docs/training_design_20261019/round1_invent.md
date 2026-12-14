@@ -46,7 +46,7 @@ V(x) = E[R_mover | x, both sides play π] at the mover's end_turn, just before t
 4. From each forced state the mover re-decides to its end_turn (x_T1, x_T2), then the game runs to its end under π with coupled dice.
 5. The label y = R1 - R2 has E[y | x_T1, x_T2] = V(x_T1) - V(x_T2): each twin is a legal continuation of a reachable state.
 
-The effect is the dice's whole share, rare outcomes get labels (a leader hurt, an attacker killed on its own attack), and what it teaches is what the prior lacks: the price, in context, of hit points, kills, experience, slow and poison (the deployed player has no combat arithmetic in its priors, docs/selfplay_redesign_20260904.md, S1).
+The effect is the dice's whole share, rare outcomes get labels (a leader hurt, an attacker killed on its own attack), and what it teaches is what the prior lacks: the price, in context, of hit points, kills, experience, slow and poison (the deployed player has no combat arithmetic in its priors, docs/archive/selfplay_redesign_20260904.md, S1).
 
 **Turn twins** complete V's data: from one turn start, the argmax turn and the argmax turn with one decision replaced by the prior's second choice, each re-decided and rolling its own dice. Turns with their own dice are valid here because V scores states; the ruling forbids them only for comparing choices.
 

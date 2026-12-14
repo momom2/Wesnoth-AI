@@ -14,7 +14,7 @@ under the reference, 7 of 60 positions have a sampled alternative turn
 better by at least 0.25 in expected outcome
 (docs/turn_gap_ref_prereg_20260921.md). Grading by full playouts costs
 $0.006-0.013 per side-turn, so an 800-game gate of such a player costs
-$50-300 (docs/turn_proposer_design_20260905.md); a teacher that can be
+$50-300 (docs/archive/turn_proposer_design_20260905.md); a teacher that can be
 matched needs a grader that costs a forward pass or a few short
 rollouts. The value head we have ranks candidate turns poorly: on the
 2026-09-23 screen (60 positions, 10-40 playouts per candidate) its
@@ -144,7 +144,7 @@ For each judged grader on the validation positions:
 0.7 is the design's bar: a grader error of 0.2 against a true
 within-position spread of 0.15-0.2 is a correlation of about 0.7, the
 level at which a pre-grader enriches gaps of 0.5 tenfold
-(docs/turn_proposer_design_20260905.md). The second statistics review
+(docs/archive/turn_proposer_design_20260905.md). The second statistics review
 simulated the rule as coded (200 positions x 5 candidates, 20 truth
 playouts, raw outcomes, 50-60 runs per row, +- 0.06), at the 2026-09-23
 spread of candidate values and at half its large gaps:
@@ -308,7 +308,7 @@ The fit's positions come from `obs8`'s own games, built with two sides.
   chosen on the choosing games.
 - Rejected: common random numbers across candidates' playouts, because
   after two turns diverge they share a median of 0 fights
-  (docs/selfplay_redesign_20260904.md).
+  (docs/archive/selfplay_redesign_20260904.md).
 - Rejected: judging against the raw outcomes, because a grader that
   reads the realized material of a candidate turn earns correlation
   from that turn's own dice, which a teacher cannot use.
