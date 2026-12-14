@@ -359,6 +359,15 @@ The user's, with dates. Ask before acting against one.
   `constants.py` with its rationale beside it.
 - **Prefer removing over adding.** The codebase is recovering from bloat; a
   feature comes back with evidence.
+- **Dead files are cleaned up, and the documentation is kept up to date**
+  (user ruling 2026-12-14).
+  - A change removes what it leaves unused (a module, a script, a config,
+    a test of something gone) in the same branch.
+  - It also updates every document that describes what it changes: this
+    file's code map, `README.md`, `docs/README.md`, `docs/status.md`. A
+    superseded document moves to `docs/archive/`, with a line in its index.
+  - What an earlier ruling keeps is listed in `docs/status.md` ("Open") and
+    waits for the user's word.
 - **Lint:** `ruff check .` is clean before every commit (config in
   `ruff.toml`). Intentional exceptions get a targeted `# noqa: <rule>` with
   a reason, never a file-wide ignore.

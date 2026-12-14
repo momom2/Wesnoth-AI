@@ -818,6 +818,71 @@ session to read it.
    - Written at 14:01, before the training was stopped for the checks
      (14:03; its tool ended at 14:08 on its save of step 1,754).
 
+9. **2026-12-14. A step keeps its layers together when the card has
+   the room, and recomputes them in turn when it has not.**
+   - **Why.** Departure 6 costs 19 to 23% of a step's time, about 25%
+     on the largest groups, and that is the price of memory: 2,569 MB
+     against about 3,975 MB (results of step 5, this afternoon). The
+     user asked for the time back and freed memory for it: two of
+     their programs changed, and the others hold 2,404 to 2,822 MB
+     (15:10 to 15:40) where they held 3,309 to 3,445 MB. A fixed
+     setting gives either the time or the room. With the layers kept
+     together on every step the level is 3,700 MB, and the training
+     would wait whenever a game that holds 1 GB or more is open, which
+     is what departure 6 ended. So each step chooses, from the card's
+     reading at its start.
+   - **What changes.** `tools/pg_teach.py --keep-layers-under-mb MB`.
+     Before each step the tool reads what the other programs hold on
+     the card (the reading of `scripts/gpu_yield.py`, its own process
+     left out). Under MB the step keeps its layers together. At MB or
+     more, or when the reading fails, it recomputes them in turn, as
+     `--recompute-layers-from` says. When a step in turn follows one
+     kept together, torch's unused pool goes back to the card first.
+     The chain passes 3,700 MB: the card's 8,176 MB, less the 3,975 MB
+     of the heaviest step kept together, less 500 MB, which is the
+     levels' rule.
+   - **Why the result is the same.** Both ways compute one gradient:
+     departure 6's test (the input's gradient and every weight's by
+     the bit, the table within 1e-5), and this afternoon's readings on
+     the card (the two ways no further apart than two runs of one:
+     3e-8 of 2,574). What is taught, the groups, their order and the
+     learning rate do not depend on the choice. Each step's row of
+     `log.jsonl` records it (`layers_together`, `others_mb`).
+   - **Checks before it takes effect.**
+     1. Tests, and CI green: a step keeps its layers together under
+        the level, takes them in turn at the level and when the
+        reading fails, and without the option no reading is taken.
+     2. On the card, with the training stopped: in one process, group
+        16 of chunk 57 kept together, the pool given back, then group
+        15 in turn. Windows' count of the process during group 15 is
+        then within 150 MB of what group 15 in turn holds in a process
+        of its own, and its loss equals that process's.
+     3. Group 15's time kept together against in turn, both at the
+        state of the stop.
+   - **Kill criteria.** Check 1 or 2 fails: not merged, and the run
+     goes on as it is. Check 3 shows under 10%: not merged either (the
+     option would then not cost what I told the user). In the run: a
+     display reset during a step kept together puts every step back in
+     turn, and is recorded.
+   - **Read as the run goes:** the seconds a decision of the steps kept
+     together and of the steps in turn, and how many of each
+     (`log.jsonl`).
+   - **A known exposure.** A program that takes more than about 1.3 GB
+     of the card during a step kept together finds less room than the
+     step counted on, for the rest of that step (up to 7 minutes on
+     the largest groups). Windows then moves memory off the card and
+     the step slows. The next step reads the card and takes its layers
+     in turn. The rule's 500 MB is the margin.
+   - **What stands:** `--recompute-layers-from 0` for the steps in
+     turn, the runner's level of 5,100 MB, the match's 4,650 MB and its
+     cap, the groups, the learning rate, the legs. The larger
+     network's own games (step 7) are not touched. The run goes on
+     from its save, on the merged commit.
+   - Written at 15:55, with the run going on at departure 6's setting
+     (step 1,790). The user was given the choice between this, the
+     layers kept together on every step, and no change, and answered
+     "Yes, go on" (16:10).
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
@@ -1691,3 +1756,24 @@ they raise it.
     their most is under about 4,075 MB, and altogether when it is
     under about 3,400 MB: 3,309 to 3,445 MB is what they held this
     afternoon.
+- **2026-12-14, 15:10 to 15:40: what the user's changes to their
+  programs freed.** Windows' count of the card, the training at 2,413
+  MB throughout.
+
+  | change | by | other programs before | after |
+  |---|---|---:|---:|
+  | a launcher's windows no longer drawn with the GPU; a chat program quit | the user | 3,309 to 3,445 MB | 2,404 MB |
+  | the GPU vendor's in-game overlay off | me, on their word | 2,788 MB | 2,822 MB |
+  | Windows' search highlights off | me, on their word | 2,822 MB | 2,784 MB |
+
+  - **The first freed about 970 MB.** The launcher's share fell from
+    552 to 68 MB, and the chat program's 417 MB went.
+  - **The other two freed nothing so far.** The vendor's service still
+    holds 477 MB and the search panel 210 MB, each in the process it
+    has run since the machine started. Whether they let go at the next
+    start is not known.
+  - **Opening the vendor's settings window cost about 165 MB** for
+    some minutes after it was closed (190 MB against 26 MB; 51 MB at
+    16:05). The second and third rows carry it.
+  - So the other programs hold 2.4 to 2.8 GB with no game open
+    (2,704 MB at 16:05). Departure 9 is registered on that.
