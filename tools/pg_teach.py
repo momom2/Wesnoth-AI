@@ -45,6 +45,17 @@ readings (log.jsonl) are taken before the step on games not yet taught, so
 they are held-out readings too, but of other games each step, and a
 group's length moves them.
 
+**The card's room.** --recompute-layers-from has the pass recompute each
+layer of a step in turn: less of the device's memory, one forward more
+(tools/pg_game_pass.py). With --keep-layers-under-mb as well, the tool
+reads before each step what the other programs hold on the card
+(`others_on_the_card`). Under that many MB the step keeps its layers
+together, and at that or when the reading fails it takes them in turn.
+The gradient is the same either way, so nothing that is taught depends
+on the choice. A step's line of log.jsonl records it (`layers_together`,
+`others_mb`). When a step in turn follows one kept together, torch's
+unused pool goes back to the card first.
+
 **What stops it.**
 - a STOP file in --out, read between steps: the state is saved (exit 2);
 - --steps or --minutes of this start, --until-step steps in all, or the
@@ -101,6 +112,15 @@ from wesnoth_ai.param_groups import named_model_parameters  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 
 log = logging.getLogger("pg_teach")
+
+
+def others_on_the_card() -> Optional[float]:
+    """The MB that other programs hold on the card now: Windows' counters
+    (scripts/gpu_yield.py), this process left out, which is the one that
+    holds the teaching's share. None when they cannot be read."""
+    from scripts.gpu_yield import gpu_memory, others_memory_mb
+    memory = gpu_memory(timeout_s=30.0)
+    return others_memory_mb(memory, {os.getpid()}) if memory[0] else None
 
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER = 2, 5, 6
 
@@ -243,12 +263,16 @@ class Teaching:
 
     def __init__(self, out: Path, start: Path, records: Dict[str, Path], players: Dict[str, str],
                  config: TeachConfig, device: torch.device, workers: int = 0, verify: bool = True,
-                 recompute_layers_from: Optional[int] = None):
+                 recompute_layers_from: Optional[int] = None, keep_layers_under_mb: float = 0.0,
+                 others_mb: Callable[[], Optional[float]] = others_on_the_card):
         self.out, self.config, self.device = Path(out), config, device
         self.records, self.players = dict(records), dict(players)
         self.workers, self.verify = int(workers), bool(verify)
         # How the pass computes the gradient, not what is taught: outside the config that a going-on is held to.
         self.recompute_layers_from = recompute_layers_from
+        # A step keeps its layers together while `others_mb` reads less than this (0: every step as set above).
+        self.keep_layers_under_mb, self.others_mb = float(keep_layers_under_mb), others_mb
+        self._together = False
         self.out.mkdir(parents=True, exist_ok=True)
         self._hold_config()
         order = sorted(self.records)
@@ -363,6 +387,24 @@ class Teaching:
             p.loss_scale = self.loss_scale           # one scale for the whole teaching, not one a chunk
         return p
 
+    def _layers(self, chunk_pass: TeachPass) -> Dict:
+        """Chooses how the next step recomputes its layers and tells the
+        pass (module docstring, "The card's room"). What the step's line
+        records of it; {} where the choice is not asked for."""
+        if self.keep_layers_under_mb <= 0 or self.recompute_layers_from is None:
+            return {}
+        held = self.others_mb()
+        together = held is not None and held < self.keep_layers_under_mb
+        if together != self._together:
+            reading = "no reading of the card" if held is None else f"the other programs hold {held:,.0f} MB"
+            log.info("from step %d a step's layers are %s: %s (the level is %.0f MB)", self.step + 1,
+                     "kept together" if together else "recomputed in turn", reading, self.keep_layers_under_mb)
+            if not together:
+                torch.cuda.empty_cache()             # the larger pool goes back before the others need the room
+        self._together = together
+        chunk_pass.keep_layers_together(together)
+        return {"layers_together": together, "others_mb": held}
+
     def learning_rate(self, step: int) -> float:
         """The learning rate of step `step` (the first is 1)."""
         return self.config.lr * min(1.0, step / max(1, self.config.warmup))
@@ -464,6 +506,8 @@ class Teaching:
                         why = self.probe()
                         if why:
                             return self._halt(why, EXIT_BARRIER)
+                    # Chosen only where a group is left: a reading at a chunk's end would be no step's.
+                    layers = self._layers(chunk_pass) if self.group < len(chunk_pass.groups) else {}
                     try:
                         k, group, grad, r, seconds = next(gradients)
                     except StopIteration:
@@ -481,7 +525,7 @@ class Teaching:
                     self.group = k + 1
                     row = {"step": self.step, "chunk": self.chunk, "group": k, "game_sides": len(group),
                            "decisions": int(r["decisions"]), "shadow": int(r["shadow"]), "time_steps": int(r["steps"]),
-                           **step_readings(r), **applied, "loss_scale": r["scale"], "seconds": seconds,
+                           **step_readings(r), **applied, "loss_scale": r["scale"], "seconds": seconds, **layers,
                            "apply_seconds": time.perf_counter() - t0, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
                     self._append("log.jsonl", row)
                     log.info("step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
@@ -529,6 +573,9 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
                     help="recompute each trunk layer in turn in the steps of at least this many tokens "
                          "(0: every step; default: none): less of the device's memory, one forward more")
+    ap.add_argument("--keep-layers-under-mb", type=float, default=0.0, metavar="MB",
+                    help="with --recompute-layers-from: a step keeps its layers together while the card's other "
+                         "programs hold less than this, read before the step (0: never)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--steps", type=int, default=0, help="stop after this many steps of this start (0: no limit)")
     ap.add_argument("--minutes", type=float, default=0.0, help="stop after this long (0: no limit)")
@@ -539,6 +586,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     args = ap.parse_args(argv)
     if not args.lr > 0 or args.warmup < 0 or args.rounds[0] > args.rounds[1]:
         ap.error("--lr must be positive, --warmup not negative, and --rounds FIRST at most LAST")
+    if args.keep_layers_under_mb > 0 and args.recompute_layers_from is None:
+        ap.error("--keep-layers-under-mb chooses between the two ways of --recompute-layers-from: give that too")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     from tools.eval_provenance import file_sha256
     records, players = round_games(args.run, *args.rounds)
@@ -550,7 +599,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
                         workers=args.workers, verify=not args.no_verify,
-                        recompute_layers_from=args.recompute_layers_from)
+                        recompute_layers_from=args.recompute_layers_from,
+                        keep_layers_under_mb=args.keep_layers_under_mb)
     return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
                         until_step=args.until_step)
 

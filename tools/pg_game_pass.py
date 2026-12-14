@@ -36,7 +36,9 @@ device holds the weights, the gradient and one step's activations, however
 long the group. With `recompute_layers_from` each layer of the trunk is
 recomputed in turn as well, in the steps of at least that many tokens
 (WesnothModel.recompute_layers_from): the device then holds one layer's
-activations of such a step, for one forward more of its trunk.
+activations of such a step, for one forward more of its trunk. The two
+ways compute one gradient, and a caller that reads the device's room may
+choose between them a group at a time (`keep_layers_together`).
 Game-sides are dealt to groups longest first, at most
 `streams` to a group and at most `group_decisions` decisions (a game-side
 longer than that is a group of its own), so a group's rows stay near
@@ -408,6 +410,14 @@ class GamePass:
         if self.device.type == "cuda":
             torch.cuda.synchronize(self.device)
         return time.perf_counter()
+
+    def keep_layers_together(self, together: bool) -> None:
+        """How the groups from here on recompute a step: its layers kept
+        together whatever `config.recompute_layers_from` says, or in turn
+        as it says. One gradient either way (module docstring): together
+        takes more of the device's memory, in turn one forward more."""
+        in_turn = self.config.recompute_layers_from if self.recompute and not together else None
+        self.model.recompute_layers_from = in_turn
 
     def group_gradients(self, start: int = 0):
         """Each group from `start` on, in the groups' order: (its index, the
