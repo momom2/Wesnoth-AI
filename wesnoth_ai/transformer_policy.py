@@ -662,7 +662,7 @@ class TransformerPolicy:
         # already conveys this for the cluster log path. Keep this
         # available for low-level debugging without polluting steady-
         # state logs (one line per iter * thousands of iters = MB of
-        # log noise we'd then have to prune via cleanup.py).
+        # log noise).
         self._logger.debug(msg)
 
         if not taken:

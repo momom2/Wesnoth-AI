@@ -10,8 +10,7 @@
 #   pip install ./rust/wesnoth_core    (needs a Rust toolchain, https://rustup.rs)
 
 numpy
-# Rating fits (tools/player_ratings.py, which the test suite imports) and
-# the value-head comparison (tools/analysis/value_head_compare.py).
+# Rating fits (tools/player_ratings.py, which the test suite imports).
 scipy
 # The match driver's memory log (tools/run_elo_batch.py) and the tests
 # that check child processes exit.

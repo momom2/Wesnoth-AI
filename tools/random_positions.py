@@ -2,8 +2,7 @@
 plays on the Ladder maps: scenario starts (recruits), midgame positions
 with moves, attacks and sightings of enemy units gone back into the fog,
 and one position per game with a recruit rejected on the castle. The
-tests encode them (tests/helpers/core_positions.py), and
-tools/graphed_check.py serves them through a checkpoint on a box.
+tests encode them (tests/helpers/core_positions.py).
 """
 from __future__ import annotations
 

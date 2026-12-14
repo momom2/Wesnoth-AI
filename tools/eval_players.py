@@ -6,8 +6,8 @@ structural flags a checkpoint was trained with (`peek_checkpoint_arch`,
 `CHECKPOINT_STRUCT_FLAGS`) and loads its weights. `_PolicyPair` binds a
 policy to the side it plays, and `_play_one_eval_game` plays one
 simulator game between two pairs, without training, into a
-`GameResult`. The eval command lines (tools/eval_sim.py,
-tools/elo_eval_game.py, tools/elo_ladder.py), turn_gap, the benchmarks
+`GameResult`. The eval command lines (tools/elo_eval_game.py,
+tools/elo_ladder.py), turn_gap, the benchmarks
 and the probes build their players and play their games through here.
 """
 

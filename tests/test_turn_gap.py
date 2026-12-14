@@ -557,29 +557,3 @@ def test_replay_refuses_a_turn_that_does_not_realize(policy, positions):
     other["base"]["n_decisions"] = screen["base"]["n_decisions"] + 5
     with pytest.raises(RuntimeError, match="n_decisions"):
         tg.measure_position(policy, positions[0], cfg, replay=other)
-
-
-def test_pregrader_reads_terminal_turns_and_reports_ties():
-    """The analysis script: a terminal alternative's value read is its
-    outcome; an HP-margin tie is a tie, not a miss; the verdict kills
-    only on a strictly lower rank."""
-    sys.path.insert(0, str(Path(__file__).parent.parent / "tools" / "analysis"))
-    import turn_gap_pregrader as pg
-
-    def cand(outcomes, value, hp, terminal=False):
-        return {"outcomes": outcomes, "capped": [False] * len(outcomes),
-                "value_post": value, "hp_margin_post": hp, "terminal_in_turn": terminal}
-    records = [{"index": 0, "base": cand([-1, -1, 1, -1], -0.5, 10),
-                "alternatives": [cand([1, 1, 1, 1], None, 10, terminal=True)]},
-               {"index": 1, "base": cand([1, -1, 1, -1], 0.0, 0),
-                "alternatives": [cand([1, 1, -1, 1], 0.4, 5)]}]
-    out = pg.analyze(records, 0.25)
-    v = out["pregraders"]["value_post"]
-    assert v["n_skipped"] == 0 and v["n_confirmed"] == 2
-    assert v["n_confirmed_ranked_above"] == 2
-    h = out["pregraders"]["hp_margin_post"]
-    assert h["n_confirmed_tied"] == 1 and h["n_confirmed_ranked_below"] == 0
-    assert pg.verdict(out).startswith("ALIVE") or pg.verdict(out).startswith("inconclusive")
-    below = [{"index": 0, "base": cand([-1, -1, 1, -1], 0.5, 10),
-              "alternatives": [cand([1, 1, 1, -1], 0.1, 10)]}]
-    assert "ranked below" in pg.verdict(pg.analyze(below, 0.25))

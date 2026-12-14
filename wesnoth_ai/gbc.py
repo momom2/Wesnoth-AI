@@ -12,8 +12,7 @@ this project's own measurements.
 
 This module is the layering-clean core (no tools/ imports): the
 heads (built into WesnothModel behind the `gbc` flag, as the
-moves-left head is) and the hindsight label machinery (shared with the
-offline scanner `tools/gbc_labels.py`).
+moves-left head is) and the hindsight label machinery.
 
 Contracts (docs/archive/gbc_spec.md par.2, review amendment A1):
   * fog-censored CONFIRMED achievement: an event labels 1 for an
@@ -72,7 +71,7 @@ class GBCHeads(nn.Module):
 
 
 # ---------------------------------------------------------------------
-# Hindsight events (shared with tools/gbc_labels.py's offline scanner)
+# Hindsight events
 # ---------------------------------------------------------------------
 
 @dataclass(frozen=True)
