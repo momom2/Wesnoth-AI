@@ -759,6 +759,58 @@ session to read it.
      merge.
    - **What stands:** the match's games, seeds, procedure and fit, and
      everything departure 6 leaves standing.
+8. **2026-12-14. The layers recomputed in turn read one kernel form of
+   the distance table, built once a step's trunk.**
+   - **Why.** The user asked for departure 6's time back (20 to 23% a
+     step). An analysis of the pass (results of step 5, below) found
+     that the time is the third forward itself, which only memory buys
+     back, and one piece of work that is not needed: each layer's
+     checkpoint built the table's form for the kernels again (the
+     table times log2 e, and the places made contiguous: three small
+     kernels), 24 times a step where once serves. It is departure 6's
+     own code, of this morning. The analysis puts it at 1 to 2% of a
+     step, unmeasured.
+   - **What changes.** `packed_trunk` builds the form once a call when
+     its layers are recomputed in turn, and hands it to every layer's
+     checkpoint as tensors (`wesnoth_ai/hip_distance.py`: `kernel_form`,
+     `hand_kernel_form`). A term that is handed its form is checked
+     against the tokens like one that builds it. The path with the
+     layers kept together does not change.
+   - **Why the result is the same.** The kernels read the same values:
+     the same expression on the same table and places, detached as
+     before. The table's gradient comes back through the kernel's own
+     argument, as before.
+   - **Checks, on the card with the training stopped** (it is one heavy
+     job at a time):
+     1. The card's tests of the distance kernels, with a new one: a
+        trunk recomputed in turn builds the form once, and its
+        gradient equals the kept-together path's by the bit for the
+        input and every weight (the table within 1e-5 of its largest
+        entry, as in departure 6's test).
+     2. The gradient of group 15 of chunk 57 at the state of step
+        1,687, against this morning's reading of the present code
+        (`layers15`): no further from it than two runs of one code
+        were this morning (one parameter of 186 differing, about 3e-8
+        in norm).
+     3. Its time: three passes of that group on the present code
+        (104ba3eb's pass, which the run executes) and three on the
+        new, in turn.
+   - **Kill criteria.** A check 1 or 2 that fails: not merged. A mean
+     time that is not below the present code's by more than the
+     spread of the three runs: not merged either, and recorded as no
+     gain (the change adds 30 lines; a part that buys nothing does not
+     go in).
+   - **A reading taken in the same stop, with no change riding on it:**
+     what the pass holds on the largest group of chunk 57 (group 27)
+     without the layers in turn, with departure 5 alone. It could not
+     be read this morning (the other programs left no room). It says
+     what the other programs would have to free for `--recompute-layers-from`
+     to come off. The pass leaves at 4,000 MB reserved, before it can
+     spill.
+   - **What stands:** `--recompute-layers-from 0`, the levels, the
+     groups, the learning rate, the legs and their matches. The run
+     goes on from its save, on the merged commit.
+   - Written at 14:05, before the training was stopped for the checks.
 
 ## Results
 
@@ -1519,3 +1571,55 @@ they raise it.
   - The held-out reading of the rehearsal at step 1,688 (not the
     run's own, which comes at step 1,700): policy cross-entropy 2.078,
     from 2.138 at step 1,600; value squared error 0.668, from 0.728.
+- **2026-12-14, afternoon: what the user asked about the card, read
+  by a group of agents** (five readings in parallel; the changes that
+  followed are departure 8 and the removal of unused code, 0.46.2).
+  - **The integrated GPU cannot run the training.** Windows gives it
+    486 MB of its own (the RX 6600: 8,146 MB); beyond that both borrow
+    main memory. The installed torch lists its architecture (gfx1036)
+    but its first kernel there fails with "invalid kernel file", so no
+    speed was measured. By its specifications (2 compute units against
+    28) it would be at least 11 times slower than the 12.5 TFLOP/s
+    recorded for the card in fp16
+    (`training/metrics/local_gpu_20261028/README.md`). No display
+    reset during the reading.
+  - **Who holds the card's memory with no game open:** 3,340 to 3,445
+    MB over 29 minutes, in seven background programs of 150 to 650 MB
+    each by Windows' count for a process. None grew over the 29
+    minutes, and the browser held less than just after its restart of
+    2026-12-10, so growth with uptime is not shown. The count for a
+    process includes what it shares with the compositor (Microsoft's
+    own note on the counter), so the processes sum to more than the
+    adapter's total; the adapter's total is the figure the pause rule
+    reads. What frees it is each program's own setting for drawing
+    with the GPU: the user's to choose.
+  - **A threshold on a step's tokens buys almost nothing.** Tokens
+    were counted for every step of chunks 50 to 63 (418 groups,
+    113,397 steps; each group agrees with the run's log on its
+    decisions and steps). Light steps are rare: 5% of steps are under
+    816 trunk tokens, the median is 1,720. And a step kept together
+    already peaks at about 1,840 MB of torch's count at 420 tokens,
+    as high as the largest group's step recomputed in turn. By the
+    morning's two formulas, with the third forward at 18 to 22% of a
+    step: layers in turn from 1,500 tokens up would run 4 to 5% faster
+    at a level of 4,754 MB; from 2,000 tokens, about 15% faster at
+    4,561 MB, where the formula for steps kept together is not
+    measured (it was fitted up to 1,844 tokens). So the setting
+    stands at 0, and the time comes back only when the other programs
+    hold less.
+  - **The old code's peak is 4,845 MB, measured in the run,** on its
+    largest groups; the formula's 3,839 MB for them is 1,000 MB under
+    it. The gap is not explained (departure 5's change, or what torch
+    reserves beyond what it uses over a long group). Departure 8's
+    reading of group 27 kept together is to settle it.
+  - **The heaviest step of the 14 chunks has 3,542 staged tokens,**
+    which the formula puts at 2,569 MB in Windows' count, 38 MB above
+    group 27's 2,531. The level of 5,100 MB holds either way (8,176 -
+    2,569 - 500 = 5,107).
+  - **Not built:** each layer's input kept in main memory, which would
+    remove the third forward. The residual stream is float32 under
+    autocast, so the exact form needs 19.5 GiB for the median group
+    and 85 GiB for the largest, on a machine of 63 GB.
+  - **Not touched:** `AMD_SERIALIZE_KERNEL=3`, which the analysis
+    names as the largest cost it could not measure. It is what keeps
+    the card from faulting (`training/metrics/pg_fp16_20261030/README.md`).
