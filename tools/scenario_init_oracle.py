@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The scenario-init oracle: the starting state we build for each pool
 scenario against the one real Wesnoth builds
-(docs/scenario_build_plan_20260922.md, W4).
+(docs/archive/scenario_build_plan_20260922.md, W4).
 
 For each scenario it launches a real multiplayer game -- the scenario's
 own [side] blocks, the default era, both factions named, every side

@@ -2,7 +2,7 @@
 
 Written 2026-11-02 at about 03:30, before any round of the local rounds has
 played: the chain still waits on stage C's plant. The window's plan is
-docs/autonomy_20261029.md, the rounds' design and departures are
+docs/archive/autonomy_20261029.md, the rounds' design and departures are
 docs/stage_c_rounds_local_prereg_20261030.md, and the final match is
 docs/final_match_local_prereg_20261031.md. This answers two review
 findings:

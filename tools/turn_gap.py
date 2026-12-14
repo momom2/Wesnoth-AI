@@ -31,7 +31,7 @@ and the split-half gap (alternative chosen on the even-numbered
 playouts, gap measured on the odd-numbered ones), whose mean is an
 unbiased estimate of the chosen alternative's true advantage.
 
-Grading schedules (docs/turn_proposer_design_20260905.md 2.5 and 4).
+Grading schedules (docs/archive/turn_proposer_design_20260905.md 2.5 and 4).
 Flat: every candidate plays P playouts. Sequential (`--rounds n0`):
 rounds of n0 playouts per surviving candidate; an alternative is
 dropped when its gap + drop_z SE < threshold, the position stops as a
@@ -99,7 +99,7 @@ class GapConfig:
     k_alternatives: int = 4
     continue_edits: int = 0            # continue-edit alternatives: the base turn
                                        # minus its end_turn plus 1..k more argmax
-                                       # actions (docs/turn_proposer_design_20260905.md:
+                                       # actions (docs/archive/turn_proposer_design_20260905.md:
                                        # two of the three confirmed gaps were early
                                        # end_turns)
     playouts: int = 40
@@ -112,7 +112,7 @@ class GapConfig:
                                        # 2026-09-05: raw:t0 self-play stalls to the
                                        # 200-turn cap in 17 of 40 games, raw:t0.5
                                        # scores 22-18 against it with no stalls
-    # Sequential grading (docs/turn_proposer_design_20260905.md 2.5 and
+    # Sequential grading (docs/archive/turn_proposer_design_20260905.md 2.5 and
     # 4): playouts in rounds of `rounds` per surviving candidate (0 =
     # flat, every candidate plays `playouts`); after each round an
     # alternative whose gap + drop_z * SE < threshold is dropped, and
@@ -414,7 +414,7 @@ def _continue_candidate(position: BoundaryPosition, base_actions: List[Dict],
 
 def _hp_margin(gs: GameState, mover: int) -> int:
     """Mover's total unit HP minus the opponent's: the exact-material
-    pre-grader of docs/turn_proposer_design_20260905.md. A scenario's
+    pre-grader of docs/archive/turn_proposer_design_20260905.md. A scenario's
     other sides (statues, a tentacle) belong to neither."""
     opponent = opponent_of(mover)
     ours = sum(int(u.current_hp) for u in gs.map.units if u.side == mover)
@@ -510,7 +510,7 @@ def _candidate_turn(position: BoundaryPosition, player, max_turns: int,
         "sample_seed": sample_seed,
         "n_decisions": decisions,
         "actions": actions,
-        # Forward-only pre-graders (docs/turn_proposer_design_20260905.md):
+        # Forward-only pre-graders (docs/archive/turn_proposer_design_20260905.md):
         # the value head on the post-turn state and the HP margin, both
         # from the mover's side, to be compared with the playout mean.
         "value_post": (None if sim.done else
@@ -671,7 +671,7 @@ def _replay_candidate(position: BoundaryPosition, actions: List[Dict], policy,
                       memories: Optional[Dict[int, object]] = None) -> Tuple[Dict, WesnothSim]:
     """A recorded turn replayed command by command (a confirmation
     grades the turn the screen selected, not a fresh sample: 12 of 48
-    sampled turns did not reproduce across runs, docs/
+    sampled turns did not reproduce across runs, docs/archive/
     turn_proposer_design_20260905.md 2.7). With the screen's turn salt
     the realization is the screen's too."""
     sim = sim_from_state(position.gs, position.scenario_id, max_turns, salt)
@@ -896,7 +896,7 @@ def pooled_z(record: Dict) -> Optional[float]:
     """The mean over ALL alternatives' outcomes minus the base's mean,
     in standard errors: a screen statistic that reads a base blunder
     (every alternative does better) earlier than the best-of-K gap
-    (docs/turn_proposer_design_20260905.md, graders item 3)."""
+    (docs/archive/turn_proposer_design_20260905.md, graders item 3)."""
     alts = [o for a in record["alternatives"] for o in a["outcomes"]]
     base = record["base"]["outcomes"]
     if len(alts) < 2 or len(base) < 2:

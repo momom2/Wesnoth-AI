@@ -1,7 +1,7 @@
 """Everything a pool scenario declares is classified, and MODELLED
 means a reader that exists (2026-09-22).
 
-Detector 2 of docs/scenario_build_plan_20260922.md. The expansion diff
+Detector 2 of docs/archive/scenario_build_plan_20260922.md. The expansion diff
 answers "did we expand this scenario the way the game does"; this
 answers "of what the expansion contains, what do we actually READ?"
 

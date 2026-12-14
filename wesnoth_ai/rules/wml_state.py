@@ -306,7 +306,7 @@ def check_board_cycle(node, scenario_id: str = "") -> bool:
     a 24-slot hourly schedule would be played on a six-slot day
     silently, and every combat in it would use the wrong lawful bonus.
     No scenario in the pool and no game in the corpus declares one
-    (measured 2026-09-22, docs/scenario_build_plan_20260922.md), which
+    (measured 2026-09-22, docs/archive/scenario_build_plan_20260922.md), which
     is why the constant stands; this is what keeps that true.
 
     Making it a READ is the fix, and it has to land in both engines at

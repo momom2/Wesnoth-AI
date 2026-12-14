@@ -778,7 +778,7 @@ Pinned by `tests/test_mcts.py::test_prior_hardcoded_bias_defaults_off`.
 
 Entry points: `tools/build_imitation_dataset.py` (dataset),
 `tools/supervised_train.py` (trainer), `configs/imitation.json`,
-`tools/net2net.py` (growth).
+`tools/net2net.py` (growth; removed 2026-12-14, see 4.6).
 
 ### 4.1 Behavior cloning objective
 
@@ -927,6 +927,10 @@ the values below.
   anywhere in the SL path (verified by grep).
 
 ### 4.6 Net2Net growth
+
+**Removed 2026-12-14 as unused:** `tools/net2net.py` and
+`tools/measure_warm_start.py` are gone from the tree; both can be read in
+the history up to commit 1777d661, where the citations below hold.
 
 `tools/net2net.py`. Used to grow the 471K net to the 5.0M Tier-a net
 (`d_model 256, layers 6, heads 8, d_ff 1024`).

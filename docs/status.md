@@ -750,7 +750,7 @@ followed by fine-tuning on its own recorded games.
   pre-registration and its 50 departures are in
   `docs/stage_c_rounds_local_prereg_20261030.md` (main's copy holds 1-41;
   42-50 are on `feature/local-gpu-stage1`). The autonomous window's
-  card, plan, reviews and log are in `docs/autonomy_20261029.md`.
+  card, plan, reviews and log are in `docs/archive/autonomy_20261029.md`.
 - **A round:**
   1. π_k plays itself at T=1: 5,000 games to train on, plus 2,500 held out
      (more in rounds 2-6).
@@ -919,7 +919,7 @@ both sides, 3,200 decisive games on the same seeds:
   account below explains why the step came out small; it no longer says
   the trunk cannot be trained on this memory. The readings are `training/metrics/trunk_*_20261110.json`
   on `feature/local-gpu-stage1` (69ce95ff), and the account is that
-  branch's `docs/autonomy_20261029.md`, the entries of 2026-11-10 14:20
+  branch's `docs/archive/autonomy_20261029.md`, the entries of 2026-11-10 14:20
   and 19:07. The 22:01 review's limits are folded in below: the sides
   walked were picked by the step's KL, not sampled, and no reading
   compares the push with another direction of its size.

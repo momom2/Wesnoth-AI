@@ -71,7 +71,7 @@ The conditions: the centring law is the sampling law (temperature 1, no offset, 
 
 ### 1.5 Signal per dollar
 
-The walk costs nothing at the margin: its columns come from priors and tables the generator already computes, and as a ridge on a superset of the dice walk's columns it loses at most its degrees of freedom, 70/10,000 = 0.7% of r [D]. A2C or GAE need the value level the project never learned, and GAE's bootstrap biases the gradient. Per-decision forks lose to more games when downstream variance dominates ([Nauman & Cygan 2023](https://proceedings.mlr.press/v202/nauman23a.html)), and paired forks share a median of 0 fights (`docs/selfplay_redesign_20260904.md`). A game generated and trained once costs $7.52e-5 (training 1.89× generation); a 100,000-game round $8.34, nine in $81 [D, *budget* §2, §4].
+The walk costs nothing at the margin: its columns come from priors and tables the generator already computes, and as a ridge on a superset of the dice walk's columns it loses at most its degrees of freedom, 70/10,000 = 0.7% of r [D]. A2C or GAE need the value level the project never learned, and GAE's bootstrap biases the gradient. Per-decision forks lose to more games when downstream variance dominates ([Nauman & Cygan 2023](https://proceedings.mlr.press/v202/nauman23a.html)), and paired forks share a median of 0 fights (`docs/archive/selfplay_redesign_20260904.md`). A game generated and trained once costs $7.52e-5 (training 1.89× generation); a 100,000-game round $8.34, nine in $81 [D, *budget* §2, §4].
 
 ## 2. The optimizer
 

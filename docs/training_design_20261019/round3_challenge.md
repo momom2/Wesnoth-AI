@@ -109,6 +109,6 @@ Compounding under zero-sum play has no theory here either.
 - **Rejected: full-horizon forks as labels.** Seven times the variance per pair at seven times the cost: about 50 times less information per dollar than k = 3. They serve known answers only.
 - **Rejected: enumerating the window's dice.** About 6^2.75 ≈ 140 leaves per side-turn.
 - **Rejected: Rhee–Glynn randomised-horizon labels.** Their far increments carry the critic's whole residual, divided by a small probability.
-- **Rejected: common random numbers.** Measured dead under any keying (`docs/selfplay_redesign_20260904.md`).
+- **Rejected: common random numbers.** Measured dead under any keying (`docs/archive/selfplay_redesign_20260904.md`).
 - **Rejected: per-switch gates and caps, and the arcsine audit as the main readout.** Matches certify the total for less (section 1).
 - **Rejected: Longstaff–Schwartz on the critic's end-of-turn value.** That payoff is the position read statically, the critic's weakest quantity.

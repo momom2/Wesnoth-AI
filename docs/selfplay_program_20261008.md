@@ -211,7 +211,7 @@ between T50 and T100; Tsmall within 0.05 of T100.
 - **Kill:** otherwise. A learned critic at this scale does not select better
   than material and more data is not shown to help; the evaluator is
   rollouts, and the next measurement is the CPU planner's rung 0 with fresh
-  dice (docs/selfplay_algorithm_design_20261007.md), priced for the user.
+  dice (docs/archive/selfplay_algorithm_design_20261007.md), priced for the user.
   The correlations are reported either way.
 
 **Operating characteristics** (simulated 2026-10-08, before any box run:
@@ -351,7 +351,7 @@ the CPU planner's rung 0 with fresh dice, priced for the user. Under $1 for the 
   disturb, and an auxiliary head that cannot reach the trunk would leave the
   critic's value unchanged.
 - Parked, not rejected: the CPU turn planner
-  (docs/selfplay_algorithm_design_20261007.md, landed on `main` with this
+  (docs/archive/selfplay_algorithm_design_20261007.md, landed on `main` with this
   document). Its rung 0 with fresh dice is step 1's kill branch.
 - Parked: a policy-gradient leg (PPO or V-trace from `parity3`). It needs a
   critic only as a baseline, but trains the 4.24 ms memory policy on every

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every tag and attribute a pool scenario declares, classified.
 
-Detector 2 of docs/scenario_build_plan_20260922.md. The expansion diff
+Detector 2 of docs/archive/scenario_build_plan_20260922.md. The expansion diff
 (`expansion_diff.py`) answers "did we expand this scenario the way the
 game does"; this answers the next question: **of everything the
 expansion contains, what do we actually READ?**
