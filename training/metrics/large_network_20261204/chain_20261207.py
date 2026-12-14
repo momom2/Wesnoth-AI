@@ -32,7 +32,10 @@ would leave the part too little. That is 4,000 MB for the loop's parts
 the desktop's ordinary programs held the rounds back), 5,100 MB for the
 teaching's pass, 4,650 MB for a leg's match, and 3,300 MB for the
 larger network's own games until their parts are read (departure 6 of the
-larger network's registration, 2026-12-14).
+larger network's registration, 2026-12-14). A step of the teaching
+starts keeping its layers together under 3,400 MB, which is faster and
+takes more of the card, and the steps after it go on under 3,700 MB
+(departures 9 and 10, 2026-12-14).
 """
 from __future__ import annotations
 
@@ -73,6 +76,12 @@ STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the l
 # 2,988 MB with a forward capped at 8 positions. Their levels leave each that much and 500 MB. The larger
 # network's own games keep the level of 4,845 MB until their parts are read.
 LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 5100, 4650, 3300
+# A step of the teaching with its layers kept together was read at 3,702 MB on the largest group of a chunk, and
+# is 3,975 MB by the same formula for the heaviest step of 14 chunks (2026-12-14, departure 9): 8,176 less
+# that, less 500 MB. With more held by the other programs, a fresh process recomputes its layers in turn
+# (2,531 MB). A step starts keeping them together 300 MB lower, the margin departure 6 took over what the
+# other programs were seen to hold, so that a reading near the level does not turn the choice at every step.
+KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
 MATCH_CAP = 8                                                    # positions a forward of a leg's match
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
 YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB), "--match-yield-gpu-mb", str(MATCH_MB)]
@@ -262,7 +271,8 @@ class Chain:
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100", "--device", "cuda",
-            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0"])
+            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0",
+            "--keep-layers-under-mb", str(KEEP_LAYERS_MB), "--keep-layers-until-mb", str(KEEP_LAYERS_UNTIL_MB)])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 

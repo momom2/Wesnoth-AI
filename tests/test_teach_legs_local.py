@@ -160,6 +160,17 @@ def test_the_tools_stops_are_passed_on_and_any_other_end_writes_a_stop(tmp_path)
         assert _legs(tmp_path / str(status), fake).run() == tl.EXIT_STOP and len(fake.calls) == 1
 
 
+def test_a_tool_that_ends_for_the_cards_room_is_started_again(tmp_path):
+    """Status 7 is the tool ending for a fresh process to hold less of the
+    card (tools/pg_teach.py, "The card's room"): the leg is started again
+    at once, with no STOP file and no match in between."""
+    fake = FakeTools(elo={10: 170.5}.get, fail={"leg to step 10": tl.EXIT_ROOM})
+    legs = _legs(tmp_path, fake)
+    assert legs.run() == 0
+    assert fake.names() == ["leg to step 10", "leg to step 10", "match at step 10"]
+    assert not (legs.out / "STOP").exists() and (legs.out / "REACHED").exists()
+
+
 def test_a_run_goes_on_where_it_stopped(tmp_path):
     """A display reset during a match stops the run with a STOP file. The
     next start asks the tool for the same leg, which has nothing left to

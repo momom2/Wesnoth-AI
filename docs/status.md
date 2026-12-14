@@ -1330,6 +1330,30 @@ both sides, 3,200 decisive games on the same seeds:
           step** (departure 8). It bought 0.9%, inside the runs'
           spread. The training was stopped 16 minutes for the
           readings and lost no step.
+      - **That evening, each step chooses** (0.47.0; departures 9
+        and 10 of the registration):
+        - **The user changed two of their programs and freed about
+          970 MB.** The other programs hold 2.4 to 2.8 GB with no game
+          open. The two settings I turned off on their word freed
+          nothing so far.
+        - **Before each step the teaching reads the card.** With the
+          other programs under 3,400 MB, the step keeps its layers
+          together: 17 to 19% less time, and up to 3,975 MB. Once
+          they hold 3,700 MB or more, the tool saves, ends and is
+          started again, and the fresh process takes its layers in
+          turn at 2,531 MB, as before. The gradient is the same
+          either way.
+        - **Rejected: turning back inside the process** (departure
+          9's first form). After a group kept together, a group in
+          turn held 353 MB more than in a process of its own: the
+          card's driver keeps part of what a process frees.
+        - **Each step's line of `log.jsonl`** records the choice, what
+          the other programs held and what the tool itself held.
+        - **A known exposure:** a program that takes more than about
+          1.3 GB of the card during a step kept together finds less
+          room than the step counted on, until that step ends.
+        - **Not read yet:** the tool's own count during the run's
+          steps kept together, and after a restart for room.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

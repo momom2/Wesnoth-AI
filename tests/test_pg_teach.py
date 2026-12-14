@@ -5,6 +5,7 @@ it goes on from, and the fresh network it starts from
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -58,7 +59,8 @@ def _fresh(tmp_path, games, seed: int = 9, name: str = "fresh.pt") -> Path:
     return path
 
 
-def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_from=None, **config):
+def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_from=None,
+              keep_layers_under_mb: float = 0.0, keep_layers_until_mb: float = 0.0, card=None, **config):
     from tools.eval_provenance import file_sha256
     from tools.pg_teach import TeachConfig, Teaching, games_digest, round_games
     records, players = round_games(run, 1, rounds)
@@ -66,7 +68,10 @@ def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_f
                 "probe_every": 0, **config}
     cfg = TeachConfig(start_sha256=file_sha256(start), games=len(records), games_digest=games_digest(players),
                       **settings)
-    return Teaching(out, start, records, players, cfg, CPU, recompute_layers_from=recompute_layers_from)
+    reading = {} if card is None else {"card": card}
+    return Teaching(out, start, records, players, cfg, CPU, recompute_layers_from=recompute_layers_from,
+                    keep_layers_under_mb=keep_layers_under_mb, keep_layers_until_mb=keep_layers_until_mb,
+                    **reading)
 
 
 def _log(out: Path, name: str = "log.jsonl"):
@@ -222,6 +227,142 @@ def test_the_layers_setting_reaches_the_teachings_passes_and_is_no_part_of_its_c
     with_it.loader.close()
     assert with_it.config.recompute_layers_from == 0
     assert (out / "config.json").read_text(encoding="utf-8") == config and "recompute_layers" not in config
+
+
+@needs_core
+def test_a_pass_told_to_keep_its_layers_together_takes_none_in_turn_until_told_otherwise(tmp_path, monkeypatch):
+    """`keep_layers_together`: a pass set to recompute every step's layers
+    in turn takes none in turn in a group it is told to keep together, and
+    takes them in turn again once told so. Its losses are those of a pass
+    left alone. A pass that does not recompute its steps has no layer to
+    take in turn, whatever it is told."""
+    import wesnoth_ai.packed_trunk as trunk
+    from helpers.pg_games import TINY_ARCH
+    from tools.fresh_network import fresh_checkpoint
+    from tools.pg_game_pass import GamePassConfig
+    from tools.pg_pass import load_network
+    from tools.pg_teach import TeachPass, round_games
+    games, run = _run_dir(tmp_path, 1)
+    records, players = round_games(run, 1, 1)
+    start = tmp_path / "three_layers.pt"
+    torch.save(fresh_checkpoint(games.checkpoint, {**TINY_ARCH, "num_layers": 3}, 9, unit_row_version=3,
+                                weapon_target=8, attention_distance=True), start)
+    in_turn = []
+    layer_from_tensors = trunk._layer_from_tensors
+
+    def counted(*args):
+        in_turn.append(int(args[1].shape[0]))
+        return layer_from_tensors(*args)
+
+    monkeypatch.setattr(trunk, "_layer_from_tensors", counted)
+
+    def passed(choices, recompute=True):
+        teach = TeachPass(load_network(start, CPU), records, players, CPU,
+                          GamePassConfig(streams=2, group_decisions=40, recompute=recompute, packed=True,
+                                         recompute_layers_from=0), "order")
+        counts, losses = [], []
+        try:
+            gradients = teach.group_gradients()
+            for k in range(len(teach.groups)):
+                if choices is not None:
+                    teach.keep_layers_together(choices[k % len(choices)])
+                del in_turn[:]
+                _, _, _, r, _ = next(gradients)
+                counts.append(len(in_turn))
+                losses.append(r["loss"])
+        finally:
+            teach.loader.close()
+        return counts, losses
+
+    alone, losses = passed(None)
+    assert len(alone) > 2 and all(alone)
+    chosen, same = passed([True, False])
+    assert same == losses
+    assert chosen == [0 if k % 2 == 0 else n for k, n in enumerate(alone)]
+    assert not any(passed([False, True], recompute=False)[0])
+
+
+@needs_core
+def test_a_step_keeps_its_layers_together_while_the_other_programs_leave_the_room(tmp_path, monkeypatch):
+    """With the two levels, the teaching reads before each step what the
+    card's other programs hold. Under the first it tells the pass to keep
+    the step's layers together, and it goes on doing so while the reading
+    stays under the second. At the second, or with no reading, a process
+    that kept its layers together ends with status 7 before taking the
+    step, its state saved and no checkpoint written: the teaching begun
+    again from that state takes its layers in turn, and keeps them
+    together again once the reading is under the first level. The step's
+    line records the choice, the reading and what the tool's own process
+    held. With no level, or with no layers setting to choose from, no
+    reading is taken and the lines carry nothing of it."""
+    from scripts import teach_legs_local
+    from tools.pg_teach import EXIT_ROOM, TeachPass
+    assert teach_legs_local.EXIT_ROOM == EXIT_ROOM == 7
+    games, run = _run_dir(tmp_path, 8)
+    start = _fresh(tmp_path, games)
+    readings, asked, told = [], [], []
+    keep = TeachPass.keep_layers_together
+
+    def card():
+        asked.append(readings[len(asked)])
+        return None if asked[-1] is None else (asked[-1], 2400.0 + len(asked))
+
+    def spy(self, together):
+        told.append(together)
+        return keep(self, together)
+
+    monkeypatch.setattr(TeachPass, "keep_layers_together", spy)
+    out = tmp_path / "teach"
+
+    def taught(*mb):
+        del asked[:], told[:]
+        readings[:] = mb
+        status = _teaching(out, start, run, 8, recompute_layers_from=0, keep_layers_under_mb=3400.0,
+                           keep_layers_until_mb=3700.0, card=card).run()
+        return status, len(asked), list(told)
+
+    assert taught(3399.0, 3650.0, 3700.0) == (EXIT_ROOM, 3, [True, True])
+    assert not (out / "pi.pt").exists()
+    assert taught(3400.0, None, 3399.0, None) == (EXIT_ROOM, 4, [False, False, True])
+    assert [(r["step"], r["layers_together"], r["others_mb"], r["own_mb"]) for r in _log(out)] == [
+        (1, True, 3399.0, 2401.0), (2, True, 3650.0, 2402.0), (3, False, 3400.0, 2401.0), (4, False, None, None),
+        (5, True, 3399.0, 2403.0)]
+    for name, more in (("no_level", {"recompute_layers_from": 0}),
+                       ("no_setting", {"keep_layers_under_mb": 3400.0})):
+        del asked[:], told[:]
+        plain = _teaching(tmp_path / name, start, run, 8, card=card, **more)
+        assert plain.run(steps=1) == 0
+        assert not asked and not told and "layers_together" not in _log(tmp_path / name)[0]
+
+
+def test_the_cards_reading_tells_the_teachings_own_process_from_the_others(monkeypatch):
+    """`card_memory`: the card's total less what this process holds on it,
+    and what this process holds; None when Windows' counters give
+    nothing."""
+    import scripts.gpu_yield as gpu_yield
+    from tools.pg_teach import card_memory
+    card = "0x0_0x1"
+    monkeypatch.setattr(gpu_yield, "gpu_memory", lambda timeout_s=60.0: (
+        {card: 5000.0, "0x0_0x2": 300.0}, {(card, os.getpid()): 2400.0, (card, 1): 900.0}))
+    assert card_memory() == (2600.0, 2400.0)
+    monkeypatch.setattr(gpu_yield, "gpu_memory", lambda timeout_s=60.0: ({}, {}))
+    assert card_memory() is None
+
+
+@pytest.mark.parametrize("levels, names", [
+    (["--keep-layers-under-mb", "3400"], "--recompute-layers-from"),
+    (["--recompute-layers-from", "0", "--keep-layers-until-mb", "3700"], "--keep-layers-until-mb"),
+    (["--recompute-layers-from", "0", "--keep-layers-under-mb", "3400", "--keep-layers-until-mb", "3399"],
+     "--keep-layers-until-mb"),
+])
+def test_levels_that_have_nothing_to_choose_from_are_refused(tmp_path, capsys, levels, names):
+    """The first level needs the layers setting it chooses the way of, and
+    the second needs the first and is at least as large."""
+    from tools.pg_teach import main
+    with pytest.raises(SystemExit) as refused:
+        main(["--start", str(tmp_path / "x.pt"), "--run", str(tmp_path), "--rounds", "1", "1", "--out",
+              str(tmp_path / "out"), "--lr", "1e-4", "--warmup", "0", "--seed", "1", *levels])
+    assert refused.value.code == 2 and names in capsys.readouterr().err
 
 
 @needs_core
