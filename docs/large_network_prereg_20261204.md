@@ -787,11 +787,16 @@ session to read it.
         gradient equals the kept-together path's by the bit for the
         input and every weight (the table within 1e-5 of its largest
         entry, as in departure 6's test).
-     2. The gradient of group 15 of chunk 57 at the state of step
-        1,687, against this morning's reading of the present code
-        (`layers15`): no further from it than two runs of one code
-        were this morning (one parameter of 186 differing, about 3e-8
-        in norm).
+     2. The gradient of group 15 of chunk 57, the new code against the
+        present code: no further apart than two runs of the present
+        code are from each other (this morning: one parameter of 186
+        differing, about 3e-8 in norm).
+        - Corrected at 14:10, with the training stopped and before any
+          reading: I had written "at the state of step 1,687, against
+          this morning's reading". That state is gone, the run saved
+          over it (it stands at step 1,754). So both codes are read
+          today at the state of step 1,754, the present code twice for
+          the distance between two runs.
      3. Its time: three passes of that group on the present code
         (104ba3eb's pass, which the run executes) and three on the
         new, in turn.
@@ -810,7 +815,8 @@ session to read it.
    - **What stands:** `--recompute-layers-from 0`, the levels, the
      groups, the learning rate, the legs and their matches. The run
      goes on from its save, on the merged commit.
-   - Written at 14:05, before the training was stopped for the checks.
+   - Written at 14:01, before the training was stopped for the checks
+     (14:03; its tool ended at 14:08 on its save of step 1,754).
 
 ## Results
 
