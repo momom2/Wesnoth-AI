@@ -720,6 +720,46 @@ session to read it.
      group's and the match's not yet read.
    - **What stands:** as in departure 5.
 
+7. **2026-12-14. A leg's match keeps one copy of each network on the
+   card, caps its forward at 8 positions, and has a memory level of its
+   own.**
+   - **Why.** Departure 6 leaves the teaching's pass at 2,531 MB, and
+     a leg's match then needs the most of the card: read today at
+     3,696 MB, with 429 MB more spilled into shared memory (the
+     results of step 5, below). With one level for both parts, as
+     until now, the teaching would step aside at what the match
+     needs, for a match that plays 40 minutes in every 40 hours.
+   - **What changes.**
+     - The inference server moves the policy's trained instance off
+       the card (`tools/eval_inference_server.py`). It serves the
+       inference instance alone, and the card held both: 640 MB each
+       for the larger network. Every match and every round's play
+       gains it.
+     - A leg's match caps its forward at 8 positions, where it was 32
+       (`--match-max-batch 8` in the chain's command).
+     - The legs' runner gives the match a level of its own
+       (`scripts/teach_legs_local.py --match-yield-gpu-mb`).
+   - **Why the reading is the same.** The match plays the same games
+     by the same procedure: the candidate samples at temperature 1,
+     the reference keeps its pinned decode, and the seeds are the
+     same. The cap only sets how many positions share a forward. The
+     match at step 1,000 was played at 32 with both copies.
+   - **The levels,** by departure 5's rule (the card's 8,176 MB, less
+     the part's peak, less 500 MB): 5,100 MB for the teaching's pass
+     (peak 2,531) and 4,650 MB for a leg's match (peak 2,988). When a
+     leg ends while the other programs hold 4,650 MB or more, the
+     match waits, and the next leg behind it.
+   - **The order of things.** Here the readings came first: the
+     match's need was found when its peak was read for departure 6's
+     level. This was written at 10:33 with all of them taken, before
+     the change was merged or the run started again. So it states no
+     kill criterion after the fact. What was checked: the servers'
+     memory at each setting, and that the smaller cap plays no fewer
+     games (results below); the suite's server tests decide the
+     merge.
+   - **What stands:** the match's games, seeds, procedure and fit, and
+     everything departure 6 leaves standing.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
@@ -1417,3 +1457,48 @@ they raise it.
   gradient differs from each run of the present code in
   `encoder.end_turn_token` alone, by 3.1e-8 in norm (60 and 58
   elements): what those two runs differ by from each other.
+- **2026-12-14: departure 6's change on the large group.** Group 27 of
+  chunk 57 (2,477 decisions, 690 time steps, 2,956 tokens in its
+  heaviest step), beside 4,225 MB of other programs:
+  - **Its peak is 2,531 MB in Windows' count** (torch: 1,838 MB
+    allocated, 2,140 reserved) against the present code's 4,845 MB. It
+    is 2,314 MB under it, so the kill criterion (1,000 MB under)
+    passes. Step by step, the backward pass peaks at 1,592 MB plus
+    0.083 MB a token (worst miss 30 MB over 690 steps), where it was
+    1,680 MB plus 0.37.
+  - **It took 522 s** (115 forward, 406 backward). The present code
+    cannot run this group beside today's programs, so the two were not
+    read on the same group. The teaching's log holds 26 steps of that
+    size under the present code (620 to 760 time steps, over 2,200
+    decisions): 372 s on average, and 308 to 573 s over the twelve
+    longest. The small group's reading stands as the measured cost:
+    20 to 23% more time.
+  - **No display reset** in any run of today.
+- **2026-12-14: what a leg's match needs of the card.** Short matches
+  of the network of step 1,000 against the reference, 64 games in
+  flight, each stopped after 75 to 210 s. Windows' count, in MB:
+
+  | The match | The larger network's server | The reference's | Together | Spilled into shared memory |
+  |---|---|---|---|---|
+  | its forward capped at 32, as the legs played it | 2,837 | 859 | 3,696 | 429 |
+  | capped at 16 | 2,774 | 803 | 3,577 | 197 |
+  | capped at 16, one copy of each network on the card | 2,546 | 841 | 3,387 | none |
+  | capped at 8, one copy | 2,172 | 815 | 2,988 | none |
+
+  - **The server held the network twice:** the policy's trained
+    instance and its inference instance, 640 MB each for the larger
+    network, beside the half-precision copy of the trunk it runs (320
+    MB). It serves the inference instance alone.
+  - **The smaller cap costs no games.** In 210 s the match at 8 wrote
+    about 50 games, the match at 16 with one copy 38, and the match at
+    16 with both copies 15: the spill is what slowed the matches that
+    had one.
+  - **The other programs** held 4,391 MB at most over these readings,
+    and 3,821 to 3,905 MB while a match ran beside them.
+- **The levels from 2026-12-14** (the card's 8,176 MB, less the part's
+  peak, less 500 MB): 5,100 MB for the teaching's pass (peak 2,531)
+  and 4,650 MB for a leg's match (peak 2,988). Both stood at 3,300 MB
+  until today. Departure 6's last criterion passes: 5,100 MB is 709 MB
+  above the most the ordinary programs have held with no game open
+  (4,391 MB). The larger network's own games (step 7) keep 3,300 MB
+  until their parts are read.
