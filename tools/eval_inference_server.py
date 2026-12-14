@@ -714,6 +714,7 @@ def main(argv: List[str]) -> int:
                           infer_compile=False)
     model = policy._inference_model
     encoder = policy._inference_encoder
+    policy.release_trained_instance()        # a server trains nothing: one copy of the network on the device
     if fp16:
         model.infer_autocast_dtype = torch.float16
     model.infer_priors_only = bool(args.priors_only)

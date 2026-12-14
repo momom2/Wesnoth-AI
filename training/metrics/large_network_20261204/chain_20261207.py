@@ -27,10 +27,12 @@ runner.log, and the same command goes on after the last marker. A STOP
 file in --out ends it before the next part, and a part that fails writes
 one. No part starts while the machine's user's programs have the card
 (scripts/gpu_yield.py): 25% of an engine, or as much of its memory as
-would leave the part too little. That is 4,000 MB for the loop's parts and
-3,300 MB for the teaching's (the registrations' departures of 2026-12-08:
-at 2,600 MB for every part, the desktop's ordinary programs held the
-rounds back).
+would leave the part too little. That is 4,000 MB for the loop's parts
+(the registrations' departures of 2026-12-08: at 2,600 MB for every part,
+the desktop's ordinary programs held the rounds back), 5,100 MB for the
+teaching's pass, 4,650 MB for a leg's match, and 3,300 MB for the
+larger network's own games until their parts are read (departure 6 of the
+larger network's registration, 2026-12-14).
 """
 from __future__ import annotations
 
@@ -65,11 +67,16 @@ PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine
 
 LAST_ROUND, END_ROUND = 1027, 1040
 STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins
-# The card holds 8,176 MB. The loop's pass was read at 1,796 MB (2026-12-08), the teaching's at 4,845 MB
-# (2026-12-04): each level leaves its part at least that much.
-LOOP_MB, TEACH_MB = 4000, 3300
+# The card holds 8,176 MB. The loop's pass was read at 1,796 MB (2026-12-08): its level leaves it at least
+# that much. The teaching's pass was read at 4,845 MB (2026-12-04), and at 2,531 MB with each layer of a step
+# recomputed in turn (2026-12-14, departure 6 of the larger network's registration); a leg's match at
+# 2,988 MB with a forward capped at 8 positions. Their levels leave each that much and 500 MB. The larger
+# network's own games keep the level of 4,845 MB until their parts are read.
+LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 5100, 4650, 3300
+MATCH_CAP = 8                                                    # positions a forward of a leg's match
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
-YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB)]
+YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB), "--match-yield-gpu-mb", str(MATCH_MB)]
+YIELD_OWN = ["--yield-gpu", "25", "--yield-gpu-mb", str(OWN_MB)]
 # Departure 13's numbers: the series of 26 matches, one match's standard error.
 SERIES, SERIES_SE, MATCH_SE = 195.6, 2.8, 14.4
 GATE = SERIES - 3 * MATCH_SE                                          # +152.4: the switch match's gate
@@ -251,11 +258,11 @@ class Chain:
         part = "6_teaching"
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
-            "--tools-python", TOOLS, "--keep-awake"] + YIELD_TEACH + [
+            "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake"] + YIELD_TEACH + [
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100", "--device", "cuda",
-            "--fp16", "--packed-trunk", "--workers", "3"])
+            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0"])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 
@@ -271,7 +278,7 @@ class Chain:
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", str(TEACH / "pi.pt"),
             "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
             "--max-batch", "32", "--match-games-per-h", "600", "--play-cut-min", "120", "--pass-cut-min", "360",
-            "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD_TEACH)
+            "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD_OWN)
         log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")
         return rc
 
