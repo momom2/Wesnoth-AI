@@ -1408,6 +1408,14 @@ both sides, 3,200 decisive games on the same seeds:
           safe. The run keeps the wait until the user says to change
           it; the change would be a numbered departure whose rule is
           that any display reset puts the wait back for good.
+        - **The cause of October's fault is being looked for** (the
+          user's "Find the root issue and fix it.", 2026-12-15).
+          Copies from the host are cleared (2026-12-16, 00:17: 14,400
+          copies from temporary buffers, none wrong). The teaching's
+          probe takes the path of October's fault, and the test above
+          did not run it, so the run is not cleared by that test. A
+          walk that releases the wait one family of operations at a
+          time is registered.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

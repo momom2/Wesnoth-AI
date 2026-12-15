@@ -2190,3 +2190,101 @@ they raise it.
     display reset puts the wait back for good. It exposes the user's
     screen to a reset at any time the run is going, so it is theirs to
     say. Until then the run keeps the wait.
+- **2026-12-16, 00:12 to 00:17: the cause of October's fault: copies
+  from the host are cleared.** On the user's word of 2026-12-15 ("Find
+  the root issue and fix it."). The fault is the one of
+  `training/metrics/pg_fp16_20261030/README.md`: without the wait after
+  each launch, the evaluator's walk reset the display.
+  - **The lead:** that walk copies each step's data from a temporary
+    pinned buffer without waiting and drops the buffer at once. Had the
+    buffer been handed out again before the copy was carried out, the
+    card would have received other data, read through it as positions,
+    and faulted.
+  - **The test** (copies, matrix products as queued work, comparisons;
+    no operation in it reads through an index, so wrong data shows as
+    a wrong value and not as a fault). Three settings, each in a fresh
+    process: as the run (each launch waits), nothing waits, and
+    launches that do not wait with copies that do.
+
+    | reading | each launch waits | nothing waits | copies wait |
+    |---|---:|---:|---:|
+    | copies from a temporary buffer that arrived wrong, of 4,800 | 0 | 0 | 0 |
+    | events behind queued work that read as complete at once, of 200 | 0 | 0 | 0 |
+    | a buffer handed out again within a row of six, of 4,000 chances | 3,486 | 1,569 | 3,200 |
+    | a buffer overwritten after its copy was asked for: the later contents arrived, of 800 | 800 | 800 | 0 |
+    | a copy from memory that is not pinned: its contents as asked, of 160 | 160 | 160 | 160 |
+    | a 10 ms product's call (ms) | 11.6 | 0.02 | 0.03 |
+
+  - **Rejected: the temporary buffers as the cause,** because torch
+    never handed a buffer out again before its copy was done: 14,400
+    copies, none wrong, and the events it relies on never read as
+    complete early.
+  - **A fact the test adds:** on this card a copy asked for without
+    waiting from a pinned buffer is not carried out when it is asked
+    for, with or without the wait on launches. It is carried out when
+    something forces the queue. A pinned buffer that a program keeps
+    and fills again must wait for the card first; the match server's
+    do (one wait a batch).
+  - **October's logs, read again:**
+    - Both faults (2026-10-29 23:43, 2026-10-30 08:44) were reported at
+      the same line: the first wait for the card of a time step of the
+      laws walk, the first walk the script runs.
+    - The probe that hung (2026-10-29 23:48) waited for the card after
+      each of the layers' own kernels, so every copy of its first step
+      was done before the layers ended. It hung after them, in that
+      first step. It ran five minutes after a display reset, so its
+      runtime may not have been healthy.
+  - **What today's run shares with that walk:** the teaching's probe
+    (before the first step, every 100 steps and when the tool ends) is
+    a walk without a gradient. It takes the fused loop, the same staging and the memory
+    router, and nothing in a group of it waits for the card. The test
+    of 2026-12-15 ran the gradient's pass alone. So that test does not
+    clear the run.
+  - **No display reset.** The run was not delayed: it had stepped
+    aside for a program of the user's at 19:01, and it went on at
+    00:17:09.
+- **2026-12-16, 00:55: the walk with the waits released one family of
+  operations at a time: the test, written before it runs.** It
+  reproduces the fault on purpose, with one display reset at most, to
+  name the operations it needs.
+  - **What runs:** the probe's walk on its first group (3 game-sides,
+    489 decisions), the teaching's network as saved on 2026-12-15 at
+    12:31, each run in a fresh process, launches not waited for by the
+    runtime. The harness forces a wait for the card after each
+    operation, torch's and the own kernels', except the families a
+    stage has released:
+
+    | run | released |
+    |---|---|
+    | `ref` | none: the runtime waits at each launch, as the run does |
+    | `s0`, `s0L` | none: a wait after each operation (inside one operation that launches several kernels, none) |
+    | `s1L` | the own kernels |
+    | `s2L` | and matrix products |
+    | `s3L` | and the rest: element-wise, norms, reductions, casts |
+    | `s4L` | and gathers through an index |
+    | `s5L` | and copies between the host and the card |
+    | `s6L` | and selections by a mask: no forced wait is left |
+    | `s7L`, `s7` | the harness off: the walk as it stands |
+
+    The runs marked L add, after each time step, the operations of
+    October's laws walk (masks from bits, a masked log softmax, a
+    selection by each mask, a copy to the host). `s0` and `s7` are
+    today's probe as it is.
+  - **What decides:** the first run that ends in a display reset or a
+    launch failure names the family released at that stage. Each run
+    that ends clean must read `ref`'s loss to 0.01%; another value
+    without a fault is a finding too.
+  - **Kill criteria:** the runs stop at the first display reset, the
+    first run that fails, or a run past 10 minutes. After a fault,
+    nothing runs without the runtime's wait again tonight; a small
+    serialized product checks the card. Nothing runs while the other
+    programs hold 3,600 MB of the card or more.
+  - **If every run is clean,** October's fault does not show on
+    today's programs with this network. The same runs then go to the
+    small network (round 1040), whose layers use October's kernel.
+  - **The risk:** one display reset. In October the runtime stayed
+    usable after one fault both times; a second event the same night
+    left it unusable until the machine restarted. Hence one fault at
+    most.
+  - **The run:** stopped by a STOP file at its save, and going on as
+    it is (serialized) after the test, whatever the result.
