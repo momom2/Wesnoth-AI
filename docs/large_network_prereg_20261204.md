@@ -2014,3 +2014,58 @@ they raise it.
     a step at most,** and the backward's products would change form
     with it (not measured). The products run at what this card's
     library gives at these sizes.
+- **2026-12-15, 11:34 to 11:41: the recent fast matrix-multiplication
+  results, read and timed** (the user: "skim the recent literature, and
+  see if there's anything we can use to speed up training. Consider a
+  level of detail down to rewriting our own kernel."). The run was
+  stopped on its save of step 2,240 (11:39:51) and went on at 11:40:24;
+  the timing itself took 12 s. No display reset.
+  - **What the results are:**
+    - **Bounds on the exponent** (at most 9/4, from OpenAI's preprints
+      of autumn 2026, as arXiv 2611.04175 and 2611.09716 describe
+      them): statements about matrices of unbounded size. They come
+      with no algorithm for a size a machine holds.
+    - **Small schemes:** 4 by 4 blocks in 48 products where two levels
+      of Strassen take 49 (AlphaEvolve in 2025 over the complex
+      numbers, Dumas, Pernet and Sedoglavic over the rationals; arXiv
+      2609.12027 counts 204 additions beside the 48 products and times
+      nothing), X times its transpose in 5% fewer products (arXiv
+      2505.09814), new small rectangular formats (arXiv 2603.02398).
+      Each saves products by cutting the matrices into blocks and
+      adding blocks together.
+    - **Their kernels on GPUs:** one level of Strassen, 7 half-size
+      products for 8, breaks even at 1,536 square on a V100 in fp32
+      with the additions fused into the product's kernel (arXiv
+      1808.07984; an earlier implementation: 7,168). SubCuber (PLDI
+      2026) reads up to 12% for one level and 22% for two over cuBLAS
+      on an A100 and an H200, fp16 included; its abstract gives no
+      sizes.
+  - **Timed on the card:** one level of Strassen-Winograd from the
+    library's products, the weight's sums held ready (fp16, serialized
+    kernels; ms a product at 1,312 rows):
+
+    | product | direct, as the pass calls it | the 7 half products alone | the scheme whole |
+    |---|---:|---:|---:|
+    | in_proj, 1024 to 3072 | 0.957 | 1.132 | 1.929 |
+    | out_proj, 1024 to 1024 | 0.402 | 0.791 | 1.555 |
+    | linear1, 1024 to 4096 | 1.125 | 1.449 | 2.233 |
+    | linear2, 4096 to 1024 | 1.417 | 1.668 | 2.390 |
+
+    - The scheme takes 1.7 to 3.9 times the direct product, and 1.5 to
+      2.5 times at 4,096 rows.
+    - Its 7 half products alone take longer than the product they
+      replace, in 11 of the 12 cases timed (1,312, 1,824 and 4,096
+      rows). A call costs 0.06 ms whatever its work (0.115 ms with a
+      bias), and the library runs a half-size product slower than an
+      eighth of the whole: 0.14 to 0.23 ms against 0.04 to 0.14.
+    - In fp16 its mean error is 0.094% of the result's mean size,
+      against 0.018% for the direct product.
+  - **A kernel of our own that fused the scheme** gains at best an
+    eighth of the products' time beyond their calls' floors: 4.6% of a
+    step. That holds only if it ran the products at the library's rate
+    (12 TFLOP/s beyond the floor; the project's own attention kernel
+    read 9.5 on 2026-10-28) with its additions free, and the published
+    fused kernel breaks even above the pass's sizes.
+  - **Rejected: a fast matrix-multiplication scheme for the pass's
+    products, because at these sizes its 7 products cost more than the
+    one they replace.**

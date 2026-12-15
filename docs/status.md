@@ -1384,6 +1384,15 @@ both sides, 3,200 decisive games on the same seeds:
           rows, and 13.4 at the card's best size. They run at what the
           card's library gives at these sizes. Rejected: another form
           for them, because it buys 1.3% of a step at most.
+        - **The recent fast matrix-multiplication results were read
+          and one was timed** (11:40, five minutes of the run). They
+          are bounds for matrices of unbounded size, or schemes that
+          trade one product in eight for additions. On the card, at
+          the pass's sizes, one level of Strassen takes 1.7 to 3.9
+          times the direct product. Rejected: its 7 half-size
+          products alone cost more than the one they replace, and a
+          kernel of our own that fused it gains 4.6% of a step at
+          best.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
