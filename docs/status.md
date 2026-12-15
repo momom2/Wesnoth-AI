@@ -1399,8 +1399,11 @@ both sides, 3,200 decisive games on the same seeds:
           operations, launches that do not wait are 16 to 22% faster;
           no setting that keeps the wait gains anything. The pass
           itself is not run without the wait: that setting reset the
-          display in October, cause unknown, and a test waits for the
-          user's word.
+          display in October, cause unknown.
+        - **A test of the pass without the wait is registered** (the
+          user's "Yes, run it", 2026-12-15): one group, once without
+          the wait between two runs with it. It runs once the card is
+          free of the user's program.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

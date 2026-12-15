@@ -2119,3 +2119,44 @@ they raise it.
     never found, and the pass shares that walk's staging. A test can
     reset the display, and on 2026-10-29 a second fault wedged the
     card until a reboot. It waits for the user's word.
+- **2026-12-15, 16:00: the pass with launches that do not wait, on one
+  group: the test, written before it runs** (the user, on the test:
+  "Yes, run it").
+  - **What is run:** one group's gradient of the teaching's pass,
+    three times in a row, each in a fresh process, from the run's
+    pinned code (0bf10427) and its state as saved. The group is the
+    one the profile timed: chunk 75's group nearest 700 decisions (4
+    game-sides, 702 decisions, 178 time steps), its layers kept
+    together.
+    1. As the run: `AMD_SERIALIZE_KERNEL=3`.
+    2. Launches do not wait and copies are waited for:
+       `AMD_SERIALIZE_KERNEL` unset, `AMD_SERIALIZE_COPY=3`.
+    3. As the run again.
+  - **Why the copies are waited for:** the record of 2026-10-30 names
+    the staging's non-blocking copies as the likeliest hazard, and its
+    next step, never run, was the unserialized run with the copies
+    blocking.
+  - **What is read:** the seconds of the group's gradient, Windows'
+    count of the card's busy time, the loss, the gradient's sum of
+    absolute values (whole and by parameter), and the display resets
+    (System event 4101).
+  - **What decides:**
+    - It fails on any display reset, any exit but 0, or a run past 12
+      minutes. Nothing more is run without the wait, and the wait
+      stays.
+    - It fails if run 2's loss differs from run 1's by more than
+      0.01%, or its gradient's sum by more than 0.1%, unless runs 1
+      and 3 differ by as much.
+    - The gain is run 2's seconds against the mean of runs 1 and 3.
+      Under 10% less, the change is rejected as not worth its risk.
+  - **What a pass does not show:** that hours of training without the
+    wait are safe. The October faults came 27 and 38 s into a run, and
+    this run lasts about a minute. A pass leads to a numbered
+    departure, written before the run uses it, whose rule is that any
+    display reset puts the wait back for good.
+  - **The run:** it is stopped by a STOP file at its save and goes on
+    as it is (serialized) after the test, whatever the result. After a
+    fault, a small serialized product checks the card first.
+  - **When:** at 14:11 the run stepped aside for a program of the
+    user's on the card, after step 2,300. The test runs once the card
+    is free of it.
