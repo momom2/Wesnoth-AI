@@ -1966,3 +1966,51 @@ they raise it.
   - **The cost to the run:** five minutes, before its first step. It
     went on at 10:37:54, and steps 2,220 and 2,221 kept their layers
     together. No display reset.
+- **2026-12-15, 11:10 to 11:18: the matrix products, timed alone** (the
+  user: "Investigate the matrix products."). The run was stopped on its
+  save of step 2,232 (11:16:05) and went on at 11:17:50: about five
+  minutes after its last step, and no step lost. No display reset.
+  - **How they run.** By rocBLAS's own log of the calls, every product
+    is `gemm_ex` on fp16 matrices with float32 accumulation
+    (`--compute_type f32_r`); the library ships kernels tuned for this
+    card for that case (`HH_HPA`, gfx1032). torch 2.14.0 refuses the
+    choice of another library here ("preferred_blas_library [...] is
+    not supported on Windows"), and hipBLASLt logged no call.
+  - **The rates** (TFLOP/s; fp16, serialized kernels; three runs that
+    agree within 0.2 at 1,311 rows):
+
+    | product | 371 rows | 1,311 rows | 4,096 rows |
+    |---|---:|---:|---:|
+    | square, 4096 by 4096 by 4096 | | | 13.4 |
+    | in_proj, 1024 to 3072, as the pass calls it | 6.5 | 8.9 | 11.3 |
+    | out_proj, 1024 to 1024 | 3.8 | 7.4 | 10.7 |
+    | linear1, 1024 to 4096 | 7.0 | 10.1 | 11.4 |
+    | linear2, 4096 to 1024 | 1.5 | 8.2 | 10.6 |
+
+  - **Read over the profiled group's 178 time steps** (371 to 1,825
+    tokens, 1,311 on average): alone, the two forwards' products take
+    16.3 s (8.6 TFLOP/s) and the backward's 13.2 s (10.7), where the
+    profile read 21.9 s and 14.7 s in the pass.
+    - The profile's 21.9 s also hold 5,544 products outside the trunk.
+    - Four linears of different shapes in sequence take 4.27 ms, where
+      the four timed alone add to 3.70 ms: about 0.13 ms more a call.
+      Its cause is not established.
+  - **What changes a product's rate:**
+    - **Its size.** The same product runs 13 to 45% faster at 4,096
+      rows than at 1,311. Only larger groups give that, and step 1 read
+      what they give: 16% more decisions a second, for half the steps.
+    - **Its orientation.** With the weight stored transposed (rocBLAS's
+      N,N form; a linear is its T,N form), a product without its bias
+      is up to 17% faster at 1,311 rows. With the bias, the group's two
+      forwards go from 16.3 s to 15.2 s: 1.3% of a step. In the present
+      form linear2 falls to 1.5 TFLOP/s at 371 rows (8.5 transposed); 5%
+      of the group's steps are under 500 tokens.
+    - **Its bias:** about 0.1 ms a call, as `addmm` or as the product
+      then an add.
+    - **The casts around it** under fp16 autocast: a layer's four
+      linears take 5.05 ms as the pass calls them and 4.27 ms on fp16
+      inputs. A cast costs 0.05 to 0.07 ms whatever its size.
+  - **Rejected: another form for the products, because it buys 1.3% of
+    a step at most,** and the backward's products would change form
+    with it (not measured). The products run at what this card's
+    library gives at these sizes.

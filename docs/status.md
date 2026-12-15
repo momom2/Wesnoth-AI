@@ -1379,6 +1379,11 @@ both sides, 3,200 decisive games on the same seeds:
           about 200,000 small copies, adds, sums and norms; the card
           busy 71% of the time. The run had waited since 08:57 for a
           program of the user's that used the card.
+        - **The matrix products were timed alone** (11:16, five
+          minutes of the run): 7.4 to 10.1 TFLOP/s at the pass's 1,311
+          rows, and 13.4 at the card's best size. They run at what the
+          card's library gives at these sizes. Rejected: another form
+          for them, because it buys 1.3% of a step at most.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
