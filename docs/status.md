@@ -1400,10 +1400,14 @@ both sides, 3,200 decisive games on the same seeds:
           no setting that keeps the wait gains anything. The pass
           itself is not run without the wait: that setting reset the
           display in October, cause unknown.
-        - **A test of the pass without the wait is registered** (the
-          user's "Yes, run it", 2026-12-15): one group, once without
-          the wait between two runs with it. It runs once the card is
-          free of the user's program.
+        - **The pass without the wait, on one group: 23% less time
+          and the same gradient** (16:00, on the user's "Yes, run
+          it"; six minutes of the run). One group's gradient took
+          66.2 s against 86.1 and 85.6 s with the wait, with no
+          display reset. A minute's run does not show that hours are
+          safe. The run keeps the wait until the user says to change
+          it; the change would be a numbered departure whose rule is
+          that any display reset puts the wait back for good.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

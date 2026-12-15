@@ -2119,7 +2119,7 @@ they raise it.
     never found, and the pass shares that walk's staging. A test can
     reset the display, and on 2026-10-29 a second fault wedged the
     card until a reboot. It waits for the user's word.
-- **2026-12-15, 16:00: the pass with launches that do not wait, on one
+- **2026-12-15, 15:48: the pass with launches that do not wait, on one
   group: the test, written before it runs** (the user, on the test:
   "Yes, run it").
   - **What is run:** one group's gradient of the teaching's pass,
@@ -2160,3 +2160,33 @@ they raise it.
   - **When:** at 14:11 the run stepped aside for a program of the
     user's on the card, after step 2,300. The test runs once the card
     is free of it.
+- **2026-12-15, 15:55 to 16:01: the pass with launches that do not
+  wait, on one group: passed, 23% less time.** The user's program left
+  the card at about 15:50. The run's runner was stopped while it still
+  waited for the card (15:55:30), and the run went on, serialized, at
+  16:01:06. The run's state was that of step 2,300.
+
+  | run | setting | the group's gradient (s) | the card busy, Windows' count | gradient's sum of absolute values |
+  |---|---|---:|---:|---:|
+  | 1 | as the run: each launch waits | 86.14 | 74% | 8,572,614.373912178 |
+  | 2 | launches do not wait, copies are waited for | 66.18 | 83% | 8,572,614.373912170 |
+  | 3 | as the run again | 85.64 | 75% | 8,572,614.373912148 |
+
+  - **No display reset, and every run ended with exit 0.** Each
+    reserved 2,718 MB at most.
+  - **The results are the same.** The loss is 1216.855224609375 in
+    the three runs. The gradient's sum in run 2 differs from run 1's
+    by 9e-16 of it, less than runs 1 and 3 differ (3.5e-15). Over the
+    186 parameters the largest difference is 1.4e-10 of a parameter's
+    sum, against 5.7e-10 between runs 1 and 3 (the same parameter,
+    `encoder.end_turn_token`).
+  - **The gain:** 66.18 s against the 85.89 s of runs 1 and 3, 22.9%
+    less time, or 1.30 times the rate. The 12:28 timing estimated
+    about a fifth.
+  - **What it does not show,** as registered: 66 s without a fault is
+    not hours of training. The October faults came on the evaluator's
+    walk, which this test does not run.
+  - **Next: a numbered departure for the run,** with the rule that any
+    display reset puts the wait back for good. It exposes the user's
+    screen to a reset at any time the run is going, so it is theirs to
+    say. Until then the run keeps the wait.
