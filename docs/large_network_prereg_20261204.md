@@ -2069,3 +2069,13 @@ they raise it.
   - **Rejected: a fast matrix-multiplication scheme for the pass's
     products, because at these sizes its 7 products cost more than the
     one they replace.**
+  - **What the floor of a call adds up to** (an estimate, from this
+    floor and the profile's counts): a step makes about 337,000
+    operations on tensors, and at 0.054 ms each their floors are 18 s
+    of its 87.6 s, a fifth.
+    - Outside the products and the attention, 282,610 operations take
+      25.4 s, 0.090 ms each on average.
+    - Of those, 101,488 are conversions between float32 and fp16 (and
+      moves to the card): 9.1 s, 10.4% of a step.
+    - Not examined: which of them a fused kernel could take over, and
+      what that would gain.
