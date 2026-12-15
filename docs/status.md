@@ -1408,14 +1408,18 @@ both sides, 3,200 decisive games on the same seeds:
           safe. The run keeps the wait until the user says to change
           it; the change would be a numbered departure whose rule is
           that any display reset puts the wait back for good.
-        - **The cause of October's fault is being looked for** (the
-          user's "Find the root issue and fix it.", 2026-12-15).
-          Copies from the host are cleared (2026-12-16, 00:17: 14,400
-          copies from temporary buffers, none wrong). The teaching's
-          probe takes the path of October's fault, and the test above
-          did not run it, so the run is not cleared by that test. A
-          walk that releases the wait one family of operations at a
-          time is registered.
+        - **October's fault is reproduced: it needs the copies
+          between the host and the card** (2026-12-16, 00:43; the
+          user's "Find the root issue and fix it."). The teaching's
+          probe takes the path of October's fault. With a wait after
+          every copy and nowhere else, its walk is clean and takes
+          14.6 s against 20.0; with the copies released too, it
+          faults at once. How a copy goes wrong is not named yet.
+        - **The card's compute side is down until the machine
+          restarts** (since 2026-12-16, 00:43): the fault left the
+          runtime as in October, and every new context fails. The
+          run stopped at step 2,393 and starts again by itself at
+          the user's sign-in after a restart.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

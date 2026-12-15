@@ -2288,3 +2288,70 @@ they raise it.
     most.
   - **The run:** stopped by a STOP file at its save, and going on as
     it is (serialized) after the test, whatever the result.
+- **2026-12-16, 00:39 to 00:47: the walk with the waits released one
+  family at a time: the fault is reproduced, and it needs the copies
+  between the host and the card. The card's compute side is down until
+  the machine restarts.** The run saved at step 2,393 and stopped at
+  00:39:10.
+
+  | run | released | result | the walk (s) |
+  |---|---|---|---:|
+  | `ref` | none: the runtime waits at each launch | clean | 20.0 |
+  | `s0` | none: a wait after each operation (today's probe) | clean | 23.4 |
+  | `s0L` | none, with the laws' operations | clean | 23.9 |
+  | `s1L` | the own kernels | clean | 24.2 |
+  | `s2L` | and matrix products | clean | 23.8 |
+  | `s3L` | and the rest | clean | 15.8 |
+  | `s4L` | and gathers through an index | clean | 14.6 |
+  | `s5L` | and copies between the host and the card | **launch failure, display reset at 00:43:29** | |
+
+  - **Every clean run read the same values to the last digit:** the
+    loss 1038.501220703125 over 202 time steps, and the laws' sum
+    -2698401.1409057435. Each reserved 1,062 MB at most.
+  - **What the walk holds** (counts of `s0L`): 2,428 launches of the
+    own kernels, 14,685 matrix products, 5,507 gathers through an
+    index, 4,256 selections by a mask, and 2,640 copies between the
+    host and the card. A time step makes five copies of staged data
+    from the host, three small tensors from Python numbers, and five
+    copies to the host in the laws.
+  - **What it shows:** with every copy between the host and the card
+    waited for, the own kernels, the matrix products, the element-wise
+    operations and the gathers can all run without waiting (`s4L`,
+    14.6 s against the reference's 20.0). Releasing the copies brings
+    the fault at once. The runs `s6L`, `s7L` and `s7` were not run, as
+    registered.
+  - **What it does not show:** which copy, and how it goes wrong.
+    Three ways stay open, and all three end with a kernel reading
+    other data than its positions:
+    1. an operation queued behind a copy reads the copy's destination
+       before the copy is carried out;
+    2. a copy is carried out after its pinned source was handed out
+       again and refilled (the 00:12 test found no case, in 14,400
+       copies);
+    3. a copy is carried out ahead of kernels queued before it, into
+       memory whose earlier contents they still had to read.
+
+    The 00:12 test could not see the first or the third: it waited
+    for the card before reading each copy's destination.
+  - **The card's compute side did not come back.** A small serialized
+    product 40 s after the fault failed with the same launch failure
+    and a second display reset (00:44:09); one more try at 00:46
+    failed the same way, with a third. This is October's state: every
+    new context fails until the machine restarts. Nothing more is
+    tried on the card. The display works, and the user's programs
+    were not touched.
+  - **One fault was enough this time.** In October a single fault left
+    the runtime usable twice. So a fault is no longer something a test
+    may spend: nothing runs without the wait again until the cause is
+    fixed in the code and shown by a test that cannot fault.
+  - **The run cannot go on until the machine restarts.** The session's
+    STOP file is removed, so the scheduled task starts it again at the
+    user's sign-in, serialized as before. The night's training is
+    lost: the price of this test.
+  - **Next:**
+    1. the fix, in the code: a copy from the host waits for the card
+       on a ROCm build (it covers the three ways);
+    2. once the card is back, a test that cannot fault (copies, fills
+       and comparisons, no index read) to name the way;
+    3. then the pass and the probe without the wait, as a numbered
+       departure that is the user's to say.
