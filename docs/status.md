@@ -1373,6 +1373,12 @@ both sides, 3,200 decisive games on the same seeds:
         - 29 steps an hour, with no wait for the card since 2026-12-14
           at 10:48. 9.0% of the stored games are used, and the rest
           takes about 32 days of the card at this rate.
+        - **A step's time is profiled** (10:32, five minutes of the
+          run): 42% in the matrix products, at 7.7 TFLOP/s where the
+          card's best is 12.5; 14% in the attention kernels; 22% in
+          about 200,000 small copies, adds, sums and norms; the card
+          busy 71% of the time. The run had waited since 08:57 for a
+          program of the user's that used the card.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

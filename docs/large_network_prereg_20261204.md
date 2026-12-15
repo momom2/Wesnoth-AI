@@ -1917,3 +1917,52 @@ they raise it.
     - **Back together:** at step 2,000 the other programs had fallen
       to 2,957 MB, and that process kept its layers together again.
     - **No display reset** since 2026-12-14 at 09:00.
+- **2026-12-15, 08:57 to 10:38: a wait for the card, and a profile of
+  one step's time.**
+  - **The wait.** At 08:56:47 the other programs held 3,789 MB, so the
+    tool saved at step 2,219 and ended for room. Its runner did not
+    start it again: a program of the user's was using 41% of one of
+    the card's engines, over the pause rule's 25%. The runner started
+    the tool at 10:32:10, after ten quiet minutes.
+  - **The profile.** The user asked whether hardware or code could
+    make the training faster, and the entry of 2026-12-09 says "there
+    is no profile". I held the run with a STOP file from 10:32 to
+    10:37, before its first step, and ran one group's gradient twice
+    on the card, with the run's code (0bf10427) and its state of step
+    2,219: group 2 of chunk 75, 4 game-sides, 702 decisions, 178 time
+    steps, 1,311 tokens a time step on average, its layers kept
+    together. Kernels are serialized, so an operation's time on the
+    processor's side is its kernel's time on the card. Under torch's
+    profiler the gradient took 87.6 s (0.49 s a time step, where the
+    run takes 0.457 s):
+
+    | share | seconds | what |
+    |---:|---:|---|
+    | 41.8% | 36.6 | the matrix products (`addmm`, 21.9 s in the two forwards; `mm`, 14.7 s in the backward) |
+    | 14.2% | 12.5 | the attention, this project's kernels (backward 8.5 s, forward 4.0 s) |
+    | 9.9% | 8.7 | copies and casts between float32 and fp16 (`copy_`, 107,852 calls of 0.08 ms) |
+    | 9.3% | 8.2 | adds and sums (`add_`, `add`, `sum`) |
+    | 2.6% | 2.3 | the layer norms and their backward |
+    | 10.8% | 9.5 | other operations, none over 1.5% |
+    | 11.4% | 10.0 | outside any operation: Python, the loading, the profiler |
+
+  - **The matrix products run at 7.7 TFLOP/s,** where this card's best
+    fp16 product reads 12.5
+    (`training/metrics/local_gpu_20261028/README.md`): 6.4 in the
+    forwards and 9.6 in the backward. Counted as 2 FLOP a weight a
+    token for each forward and 4 for the backward, over the trunk's
+    151.0 million matrix weights and the group's 233,337 tokens.
+  - **The card's engine was busy on the process 71% of the time**
+    under cProfile (63 samples of Windows' counter), where it read
+    78% with no profiler on 2026-12-09.
+  - **What it bounds.**
+    - Products at the card's best rate would save 16% of a step; the
+      forwards' at the backward's rate, 8%.
+    - The copies, adds, sums and norms are 22% of a step, in about
+      200,000 small operations.
+    - Larger groups are not the lever: step 1 read 8.5 decisions a
+      second with 8 game-sides against 7.3 with 4, for half the steps
+      and 4,238 MB or more.
+  - **The cost to the run:** five minutes, before its first step. It
+    went on at 10:37:54, and steps 2,220 and 2,221 kept their layers
+    together. No display reset.
