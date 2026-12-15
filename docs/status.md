@@ -1393,6 +1393,14 @@ both sides, 3,200 decisive games on the same seeds:
           products alone cost more than the one they replace, and a
           kernel of our own that fused it gains 4.6% of a step at
           best.
+        - **The wait after each operation costs about a fifth of a
+          step** (12:35, seven minutes of the run). Each launch waits
+          for the card since 2026-10-30, 0.05 ms a call. On a layer's
+          operations, launches that do not wait are 16 to 22% faster;
+          no setting that keeps the wait gains anything. The pass
+          itself is not run without the wait: that setting reset the
+          display in October, cause unknown, and a test waits for the
+          user's word.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

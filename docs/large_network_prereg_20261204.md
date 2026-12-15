@@ -2079,3 +2079,43 @@ they raise it.
       moves to the card): 9.1 s, 10.4% of a step.
     - Not examined: which of them a fused kernel could take over, and
       what that would gain.
+- **2026-12-15, 12:28 to 12:35: what the wait after each operation
+  costs, timed** (the user, on fusing the small operations: "Only if
+  you think it's a promising lead. Otherwise, seek alternate ways to
+  speed up training."). The run was stopped on its save of step 2,261
+  (12:31:11) and went on at 12:35:12. No display reset.
+  - **Fusing the small operations one by one is not taken up.** Each
+    kernel of our own would take over a few thousand calls for 1 to 3%
+    of a step, with its own check of equality.
+  - **The floor of a call is the wait for it.** The pass's kernels run
+    serialized (`AMD_SERIALIZE_KERNEL=3`: each launch waits for the
+    card) since 2026-10-30, when the evaluator's walk reset the
+    display without it. Timed on torch's own operations on made-up
+    tensors, with no kernel of the project and no staging: one layer's
+    operations at 1,312 rows, without its attention.
+
+    | setting | a product, add, cast or norm on a 16 by 16 (ms) | one layer forward (ms) | forward and backward (ms) |
+    |---|---:|---:|---:|
+    | 3, as the run (timed twice) | 0.052 to 0.061 | 5.54, 5.78 | 14.28, 14.16 |
+    | 2; 2 with the copies waited for; 1 | the same | 5.65 to 5.73 | 13.85 to 14.48 |
+    | 3 with a busy wait (`hipSetDeviceFlags` 1 and 2; `ROC_ACTIVE_WAIT_TIMEOUT`) | the same | 5.66 to 5.81 | 13.98 to 14.56 |
+    | none: launches do not wait, a sync after each layer | 0.005 to 0.012 | 4.64 | 11.11 |
+
+    - **Only launches that do not wait are faster:** 16 to 20% on a
+      layer's forward (21% over twelve layers before a sync), 22% on
+      its forward and backward. The outputs are equal in every setting
+      (one checksum).
+    - No setting that keeps one operation on the card at a time gains
+      anything, and a busy wait in place of a sleeping one changes
+      nothing (`Event::awaitCompletion`, rocclr/platform/command.cpp).
+  - **What it would give a step** (an estimate): about a fifth less
+    time. The operations timed here are all of a step but its
+    attention (14%), and Windows' counter reads the card busy 71 to
+    78% of a step.
+  - **Not run: the pass itself with launches that do not wait.** That
+    is the setting under which the evaluator's walk reset the display
+    on 2026-10-29 and 2026-10-30, twice in two runs, within 40 s
+    (`training/metrics/pg_fp16_20261030/README.md`). Its cause was
+    never found, and the pass shares that walk's staging. A test can
+    reset the display, and on 2026-10-29 a second fault wedged the
+    card until a reboot. It waits for the user's word.
