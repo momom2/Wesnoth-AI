@@ -1884,3 +1884,36 @@ they raise it.
     display reset today.
   - **Still to read as the run goes:** the largest groups kept
     together, and the first restart for room.
+- **Read on 2026-12-15 at 08:50: the second leg's match, step 2,218,
+  and departure 10's check 2.**
+  - **The second leg ended at 00:15** at step 2,000: 2,091,296
+    decisions.
+  - **Its match reads -258.6 ± 15.8 Elo** against the reference: 147
+    of 800 decisive games won, 15 without a result left out (the
+    network sampling at temperature 1 against the reference's pinned
+    decode, fp16, a forward capped at 8 positions). The first leg's
+    read -750.7 ± 54.0 (10 of 800). It took 65 minutes (00:15:06 to
+    01:19:49).
+  - **The held-out games** (the players read 0.742 and 0.432): the
+    policy cross-entropy reads 2.004, 1.937, 1.951, 1.888 and 1.866 at
+    steps 1,812, 1,900, 2,000, 2,100 and 2,200, from 5.144 at the
+    start: 74% of the way to the players. The value's squared error
+    reads 0.808, 0.704, 0.696, 0.821 and 0.730.
+  - **The clock.** Since 01:19, 218 steps in 7.5 hours: 29.1 steps an
+    hour, the steps taking 96% of the clock. No wait for the card
+    since 2026-12-14 at 10:48. Step 2,218 is 9.0% of the stored games
+    (chunk 75 of 838). At this rate the rest takes about 32 days of
+    the card, the matches not counted.
+  - **Departure 10's check 2 passes.**
+    - **Kept together:** 370 steps at 0.457 s a time step. The tool
+      held up to 3,794 MB, where 3,975 MB is the figure registered for
+      the heaviest step, beside 2,699 to 3,473 MB of other programs.
+    - **The first restart for room:** on 2026-12-14 at 22:33:25 the
+      other programs held 3,814 MB. The tool saved at step 1,963 and
+      ended, and its runner started it again 3 seconds later. The
+      fresh process took its layers in turn for 36 steps, at 0.566 s a
+      time step, and held 2,429 to 2,557 MB: under the kill
+      criterion's 2,719 MB.
+    - **Back together:** at step 2,000 the other programs had fallen
+      to 2,957 MB, and that process kept its layers together again.
+    - **No display reset** since 2026-12-14 at 09:00.

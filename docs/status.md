@@ -1352,12 +1352,27 @@ both sides, 3,200 decisive games on the same seeds:
         - **A known exposure:** a program that takes more than about
           1.3 GB of the card during a step kept together finds less
           room than the step counted on, until that step ends.
-        - **In the run since step 1,813** (17:05): its first two steps
-          kept their layers together and took 18% less time a time
-          step, the tool holding 3,132 MB beside 2,842 MB of other
-          programs.
-        - **Not read yet:** the largest groups kept together in the
-          run, and a restart for room.
+        - **In the run since step 1,813** (17:05): kept together, a
+          time step takes 0.457 s over 370 steps, where it takes
+          0.566 s in turn. The tool held up to 3,794 MB.
+        - **The first restart for room** came at 22:33, when the other
+          programs reached 3,814 MB. The tool saved, ended and went on
+          in turn at 2,429 to 2,557 MB, then kept its layers together
+          again from step 2,000. Departure 10's check 2 passes.
+      - **Read on 2026-12-15 at 08:50: the second leg's match, and
+        step 2,218.**
+        - **The match at step 2,000 reads -258.6 ± 15.8 Elo** (147 of
+          800 decisive games), from -750.7 (10 of 800) at step 1,000.
+          The small network's matches of the same form average
+          +195.6.
+        - The held-out policy cross-entropy reads 1.866 at step 2,200:
+          74% of the way to the players. It still falls, by about
+          0.035 each 100 steps.
+        - The value's squared error on the held-out games reads 0.70
+          to 0.82 (the players' 0.43; 1.0 tells nothing).
+        - 29 steps an hour, with no wait for the card since 2026-12-14
+          at 10:48. 9.0% of the stored games are used, and the rest
+          takes about 32 days of the card at this rate.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
