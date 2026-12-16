@@ -54,6 +54,7 @@ runs serialized; only a person removes it:
   this runner's;
 - a display-driver reset while the tool runs, whatever its status, and
   also when it was then stopped for the user's programs;
+- a tool that takes no step for --step-stall-min minutes of its running;
 - a display-driver reset during a match;
 - a leg whose end this runner did not see (it was killed, or the machine
   went down), when the System log holds a display reset or an unclean
@@ -69,7 +70,8 @@ runs serialized; only a person removes it:
   probe above the first).
 - Anything else that ends a part writes one (exit 5): the tool ending with
   another status, a leg past its cut (--step-cut-min minutes for each step
-  it had to take), a display-driver reset while the tool or a match runs.
+  it had to take), a tool that takes no step for --step-stall-min minutes
+  of its running, a display-driver reset while the tool or a match runs.
 
 The same command goes on where the run stopped.
 """
@@ -147,7 +149,7 @@ class Legs:
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         self.unclean = unclean or unclean_stops_since
-        self.leg_reset: Optional[str] = None       # why the last leg was ended, when a display reset ended it
+        self.leg_halt: Optional[str] = None        # why this runner ended the last leg (a display reset, a stall)
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -231,12 +233,14 @@ class Legs:
                  **kw) -> int:
         """The teaching tool once, as run_tool, with what went wrong read
         before anything else is done with its end:
-        - a display reset while it ran ends the leg here with EXIT_FAILED
-          and `self.leg_reset`, also when the tool ended well or was
-          stopped for the user's programs, so that it is not run again as
-          it was;
-        - under WAIT_COPIES_ONLY, a reset, a status other than 0, 2 or 7
-          or an error puts the wait at each launch back (`wait_back`).
+        - a display reset while it ran, or no step for --step-stall-min
+          minutes of its running, ends the leg here with EXIT_FAILED and
+          `self.leg_halt`. A reset does so also when the tool ended well
+          or was stopped for the user's programs, so that it is not run
+          again as it was;
+        - under WAIT_COPIES_ONLY, either of those, a status other than
+          0, 2 or 7 or an error puts the wait at each launch back
+          (`wait_back`).
         LEG_OPEN stands while the tool's launches do not wait, and is
         removed once its end has been read."""
         copies_only = WAIT_COPIES_ONLY in cmd[:cmd.index("--")]
@@ -245,9 +249,24 @@ class Legs:
             tmp = self.out / (LEG_OPEN + ".tmp")
             tmp.write_text(f"{t0:.0f}\n{name}\n", encoding="utf-8")
             os.replace(tmp, self.out / LEG_OPEN)
+        asked, steps_log = kw.get("poll"), self.out / "log.jsonl"
+        # The stall is counted in polls, each poll_s of the tool's running or more, and not on the clock:
+        # a machine put to sleep for the night has taken no step and has not stalled.
+        last, quiet, stalled = [steps_log.stat().st_mtime if steps_log.exists() else None], [0], []
+
+        def poll() -> Optional[str]:
+            why = asked() if asked is not None else None
+            if why:
+                return why
+            now = steps_log.stat().st_mtime if steps_log.exists() else None
+            last[0], quiet[0] = now, 0 if now != last[0] else quiet[0] + 1
+            if quiet[0] * self.poll_s >= self.a.step_stall_min * 60:
+                stalled.append(f"the {name} took no step for {self.a.step_stall_min:.0f} min of the tool's running")
+                return stalled[0]
+            return None
         rc, stopped = None, None
         try:
-            rc = self.runner(out, name, cmd, log_name, timeout_min, python, **kw)
+            rc = self.runner(out, name, cmd, log_name, timeout_min, python, **{**kw, "poll": poll})
         except ToolStopped as e:
             stopped = e
         except Exception as e:
@@ -256,13 +275,13 @@ class Legs:
             (self.out / LEG_OPEN).unlink(missing_ok=True)
             raise
         n = self.resets(t0)
-        if n:
-            self.leg_reset = reset_reason(n, f"the {name}")
-            self.wait_back(self.leg_reset)
+        if n or stalled:
+            self.leg_halt = reset_reason(n, f"the {name}") if n else stalled[0]
+            self.wait_back(self.leg_halt)
         elif copies_only and stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
             self.wait_back(f"the {name} ended rc={rc} while its launches did not wait")
         (self.out / LEG_OPEN).unlink(missing_ok=True)
-        if n:
+        if self.leg_halt:
             return EXIT_FAILED
         if stopped is not None:
             raise stopped
@@ -270,16 +289,16 @@ class Legs:
 
     def teach(self, target: int) -> Optional[int]:
         """The tool until `target` steps in all: its exit status, EXIT_FAILED
-        with a STOP file written when a display reset ended the leg
-        (`self.leg_reset`)."""
+        with a STOP file written when this runner ended the leg for a
+        display reset or a stall (`self.leg_halt`)."""
         step, _ = taught(self.out)
         cut = max(60.0, (target - step) * self.a.step_cut_min)
         copies_only = self.a.wait_copies_only and not (self.out / LAUNCH_WAIT).exists()
         cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if copies_only else []) + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
-        self.leg_reset = None
+        self.leg_halt = None
         rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
-        return self.halt(self.leg_reset) if self.leg_reset else rc
+        return self.halt(self.leg_halt) if self.leg_halt else rc
 
     def keep(self, step: int) -> Path:
         """The network the tool left, kept as the leg's."""
@@ -347,7 +366,7 @@ class Legs:
             rc = self.teach(target)
             if rc is None:
                 return EXIT_STOP
-            if self.leg_reset:                                     # this runner stopped the leg, and wrote why
+            if self.leg_halt:                                      # this runner stopped the leg, and wrote why
                 return rc
             if rc == EXIT_ROOM:                                    # its state is saved: a fresh process goes on
                 log(self.out, f"the tool ended for the card's room on the way to step {target}: starting it again")
@@ -384,6 +403,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     ap.add_argument("--step-cut-min", type=float, default=6.0,
                     help="a leg is cut past this many minutes for each step it had to take (the small run "
                          "of 2026-12-04 took 2.4 a step)")
+    ap.add_argument("--step-stall-min", type=float, default=60.0,
+                    help="a leg is cut when its tool takes no step for this many minutes of its running (the "
+                         "longest of the first 2,393 steps took 15)")
     ap.add_argument("--match-games", type=int, default=800)
     ap.add_argument("--match-jobs", type=int, default=64, help="games in flight in a match")
     ap.add_argument("--match-worker-games", type=int, default=8)
@@ -414,8 +436,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     args = ap.parse_args(argv)
     if args.leg_steps < 1 or args.match_games < 1 or args.match_jobs < 1 or args.match_max_batch < 1:
         ap.error("--leg-steps, --match-games, --match-jobs and --match-max-batch must be positive")
-    if not args.save_minutes > 0 or not args.step_cut_min > 0:
-        ap.error("--save-minutes and --step-cut-min must be positive")
+    if not args.save_minutes > 0 or not args.step_cut_min > 0 or not args.step_stall_min > 0:
+        ap.error("--save-minutes, --step-cut-min and --step-stall-min must be positive")
     return args
 
 

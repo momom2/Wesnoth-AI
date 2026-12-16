@@ -3,6 +3,7 @@ each, on stand-ins for the tool and the match (no GPU, no network)."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -270,6 +271,44 @@ def test_a_leg_stopped_for_the_users_programs_is_not_run_again_after_a_reset(tmp
     assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"]
     assert "display-driver reset" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
     assert "display-driver reset" in (legs.out / "STOP").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+def test_a_tool_that_takes_no_step_is_cut_and_one_that_takes_steps_is_not(tmp_path, flag):
+    """A tool hung on the card takes no step and never ends: the leg's own
+    cut is hours away. After --step-stall-min minutes of the tool's
+    running without a step, the leg is cut and the run stops; under
+    --wait-copies-only the launches' wait is back. A tool that takes a
+    step between two polls is left alone however long it runs."""
+    fake = FakeTools(elo=lambda step: 0.0, games_end=10)
+    polls = []
+
+    def hung(out, name, cmd, *a, **kw):
+        fake.calls.append((name, list(cmd), 0))
+        for _ in range(50):
+            polls.append(1)
+            why = kw["poll"]()
+            if why:
+                raise ToolStopped(why)
+        raise AssertionError("fifty polls without a step and no cut")
+    legs = _legs(tmp_path / "hung", hung, *flag, "--step-stall-min", "0.001")       # 0.06 s: six polls of 0.01 s
+    assert legs.run() == tl.EXIT_FAILED and len(polls) == 6
+    why = "the leg to step 10 took no step for 0 min of the tool's running"
+    assert why in (legs.out / "STOP").read_text(encoding="utf-8")
+    assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag) and not (legs.out / tl.LEG_OPEN).exists()
+
+    def slow(out, name, cmd, *a, **kw):
+        if name.startswith("leg"):
+            d = Path(cmd[cmd.index("--out") + 1])
+            for step in range(1, 31):                          # thirty polls, a step before every third
+                if step % 3 == 0:
+                    with open(d / "log.jsonl", "a", encoding="utf-8") as f:
+                        f.write(json.dumps({"step": 100 + step, "decisions": 1}) + "\n")
+                    os.utime(d / "log.jsonl", (step, step))    # each step a time of its own, whatever the clock's grain
+                assert kw["poll"]() is None
+        return fake(out, name, cmd, *a, **kw)
+    legs = _legs(tmp_path / "slow", slow, *flag, "--step-stall-min", "0.001")
+    assert legs.run() == 0 and not (legs.out / "STOP").exists() and not (legs.out / tl.LAUNCH_WAIT).exists()
 
 
 def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_runs(tmp_path):
