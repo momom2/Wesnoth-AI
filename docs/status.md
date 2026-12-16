@@ -22,26 +22,38 @@ where things stand.
   when the stored games are used up.
   - It has taken 2,393 steps. Against the reference, sampling, it read
     -750.7 ± 54.0 Elo after 1,000 steps and -258.6 ± 15.8 after 2,000.
-  - **It is stopped since 2026-12-16, 00:39.** A test faulted the card,
-    and the card's compute side is down until the machine restarts. The
-    run starts again by itself at the user's sign-in after a restart.
+  - **It runs again since 2026-12-16, 11:12.** A test faulted the card
+    at 00:43, and the card's compute side stays down after a fault until
+    the machine restarts. The run started again by itself at the user's
+    sign-in after their restart (10:43) and was paused from 10:48 to
+    11:12 for the order test and a match.
 - **The small loop** is stopped at round 1040, on the user's word. Its
   last two matches average +204.8 Elo against the reference, which is the
   level of the series before them (+195.6; the difference is within
   ± 10.6).
+  - **At the reference's own decode its last network reads +231.1 ±
+    15.1 Elo** (2026-12-16, a PURE match of 800 decisive games;
+    `docs/loop_pure_match_prereg_20261120.md`, "A second match"). It is
+    the highest such reading in the record: the start network read
+    +114.7 ± 6.5 and round 208's +152.2 ± 13.5, both before the rules'
+    change of round 609. The loop improved the network's choices, and
+    not only how sharply it samples.
 - **The reference player** is unchanged: `own2`
   (`configs/reference_player.json`). Nothing has been adopted since.
-- **The card's fault of October is reproduced and has a fix in the code**
-  (0.47.15): it needs copies between the host and the card that are not
-  waited for. A test that cannot fault is registered to check how, and
-  the teaching without the wait at each launch (about a fifth less time
-  a step) is built and waits for that test and the user's yes
-  (departure 11).
-- **Waiting for the user:** a restart of the machine; a yes or no to
-  departure 11 once the test has run; a word on pausing the teaching for
-  about twenty minutes, for a match of the small loop's last network at
-  the reference's decode (registered 2026-12-16,
-  `docs/loop_pure_match_prereg_20261120.md`); the files, checkpoints and
+- **The card's fault of October is reproduced, its cause is shown on the
+  card, and the fix is in the code** (0.47.15). A copy between the host
+  and the card that nothing waits for can land before operations queued
+  ahead of it. The order test, which cannot fault, showed it on
+  2026-12-16: 109 wrong readings in the form the passes staged their
+  data in, none of 2,280 in the fix's form
+  (`training/metrics/wait_cause_20261216/README.md`). The teaching
+  without the wait at each launch (about a fifth less time a step) is
+  built and waits for the user's yes (departure 11).
+- **A restart the machine needs is the session's to make** (the user,
+  2026-12-16), with a wake-up left for after it:
+  `scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9.
+- **Waiting for the user:** a yes or no to departure 11; whether round
+  1040's network becomes the reference; the files, checkpoints and
   history that earlier rulings keep, and the design questions listed
   under "Open".
 
@@ -75,6 +87,15 @@ A short account. Every match, check and ruling of it is in
     +152.2 ± 13.5 Elo over `own2` in a PURE match. Against the start
     network's +114.7 that is 2.5 standard errors where 3 were
     registered: no change is read, and nothing is adopted.
+    - **Round 1040's network reads +231.1 ± 15.1** (2026-12-16, the same
+      document, "A second match"): +116.4 ± 16.4 over the start network
+      and +78.9 ± 20.2 over round 208's, both above the registered 3
+      standard errors. Those two matches were played before the rules'
+      change of round 609. Allowing for it by the one reading there is
+      (+22.0 ± 19.5), the gain over the start network stands at 3.7
+      standard errors and the gain since round 208 reads 2.0. Sampling
+      costs this network 21.5 ± 21.0 Elo, against 75.5 ± 14.0 for the
+      start network. Nothing is adopted.
 - **The value estimate was measured** (2026-11-20 to 2026-11-23,
   `docs/value_reliability_prereg_20261120.md`). It accounts for 45% of
   the result's spread, and it is optimistic in a game's middle and
@@ -848,6 +869,21 @@ both sides, 3,200 decisive games on the same seeds:
           test, which cannot fault, is registered with six
           predictions and waits for the card
           (`training/metrics/wait_cause_20261216/README.md`).
+        - **The order test shows a copy out of its turn on the card,
+          and none in the fix's form** (2026-12-16, 10:54, after the
+          machine's restart; four settings, no display reset). With
+          nothing waiting, a copy of 2 KB to 64 KB from a pinned
+          tensor dropped at once, with an event recorded before it,
+          landed before one matrix product queued ahead of it 60
+          times of 60, in memory that product still read: 109 wrong
+          readings in all, every one in that form, which is how the
+          passes staged their data. The fix's form read right 2,280
+          times of 2,280, and so did the match server's. Nothing
+          read wrong with the launches waited for, with the copies
+          waited for, or with the runtime's copy engine off. Half of
+          the source's reading was wrong: an operation queued behind
+          a copy always read what the copy brought. Departure 11's
+          first condition is met; its second is the user's yes.
         - **The passes' copies wait for the card in the code**
           (0.47.15, `wesnoth_ai/host_copy.py`). On a ROCm build a
           copy of host data drains the queue, is made from ordinary
@@ -873,11 +909,20 @@ both sides, 3,200 decisive games on the same seeds:
             has taken so far, and 2,393 are taken. The rest is about
             33 days of the card's time at about 130 s a step. A
             fifth less of it is about a week.
-        - **The card's compute side is down until the machine
-          restarts** (since 2026-12-16, 00:43): the fault left the
-          runtime as in October, and every new context fails. The
-          run stopped at step 2,393 and starts again by itself at
-          the user's sign-in after a restart.
+        - **The card's compute side was down until the machine
+          restarted** (2026-12-16, 00:43 to 10:41): the fault left
+          the runtime as in October, and every new context failed.
+          The run stopped at step 2,393 and started again by itself
+          at the user's sign-in, ten hours later. The session had
+          left the restart to the user, who was away. Their ruling
+          of that morning: a restart
+          the machine needs is the session's to make, with a wake-up
+          left for after it. `scripts/restart_desktop.ps1` does it:
+          Windows signs the user in again by itself after a restart
+          ordered while they are signed in, the run's task starts
+          the training at that sign-in, and a RunOnce entry opens
+          the app for the session's wake-up. No restart has been
+          ordered by it yet.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

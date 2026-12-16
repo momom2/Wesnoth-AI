@@ -104,9 +104,13 @@ step from its markers.
 
 ## A second match, registered 2026-12-16: the loop's last network
 
-**Status:** registered, not played. The card's compute side is down until
-the machine restarts, and the match needs the teaching paused for about
-twenty minutes, which waits for the user's word.
+**Status:** played on 2026-12-16 from 10:58, after the machine's restart,
+in the pause of the teaching taken for the order test
+(`docs/large_network_prereg_20261204.md`, 2026-12-16). The registration
+first said the pause waited for the user's word. Their word of that
+morning was that a step like this one is not to wait for them, so the
+match is played without asking: written here before it starts. Nothing
+else of the registration changes.
 
 ### Why
 
@@ -173,3 +177,57 @@ to adopt is the user's decision.
 1. A display-driver reset stops the match (the tool does it).
 2. Past 23 minutes the match is inspected.
 3. It does not start while the card's compute side is down.
+
+### Results (2026-12-16)
+
+**Round 1040's network reads +231.1 ± 15.1 Elo over `own2` at the
+reference's decode** (633 wins and 167 losses of 800 decisive games, none
+without a result; `wesnoth_runs\match_s1040_pure\result.json`).
+
+- **D1 is +116.4 ± 16.4, or 7.1 standard errors.** Above the registered
+  3: the loop improved the network's play at the reference's decode.
+- **D2 is +78.9 ± 20.2, or 3.9 standard errors.** Above the registered 3
+  (+60.7): by the rule as registered, the loop has improved that play
+  since round 208 too.
+- **What the registration left out: this match is on the other side of
+  the rules' change of round 609.** The start network's match and round
+  208's were played before the four fixes of 2026-11-25, which changed
+  the game both players play, and the record says matches do not chain
+  across them (`docs/audit_fixes_prereg_20261125.md`, "What is known
+  before the run"). The omission is this registration's.
+  - The one reading of how far the scale moved is the switch match's,
+    of round 608's network when it samples: +22.0 ± 19.5 (the same
+    document, "Measurement 1"). Nothing reads it at the reference's
+    decode.
+  - With that taken off, D1 is +94.4 ± 25.5 (3.7 standard errors) and
+    D2 is +56.9 ± 28.1 (2.0).
+  - So the gain over the start network stands either way. The gain
+    since round 208 stands by the rule as registered, and not once the
+    change of rules is allowed for.
+  - The inputs' widening of round 1028 lies between as well. Its own
+    switch match read the series' level (+199.9 ± 14.4 against +195.6
+    ± 2.8, `docs/status.md`).
+- **Sampling costs this network 21.5 ± 21.0 Elo** (it reads +209.6 ±
+  14.6 when it samples). It cost the start network 75.5 ± 14.0 and round
+  208's 59.9 ± 18.5. That is 54.0 ± 25.2 less than it cost the start
+  network, 2.1 standard errors: it leans to less, as a policy that has
+  concentrated would give, and is not established.
+- **The sampled rise since round 208 is +117.3 ± 19.4, and the rise at
+  the reference's decode +78.9 ± 20.2.** They differ by 38.4 ± 28.0. So
+  most of the sampled rise is read at the reference's decode too: it is
+  not only the policy concentrating. Both are across the change of
+  rules.
+- **Nothing is adopted.** +231.1 ± 15.1 is the highest reading at the
+  reference's decode in the record, on one PURE match of 800 decisive
+  games served in fp16 on the desktop. Whether to make this network the
+  reference is the user's decision.
+- **What would settle the change of rules:** round 208's network, or the
+  start network, played again at the reference's decode on today's code.
+  Neither is registered.
+
+**The pause.** The STOP file was written at 10:48:10 and the teaching
+ended after its step at 10:53:27. The order test ran from 10:54:38 to
+10:56:17. The match played from 10:58:47 to 11:12:05 (13 min 18 s; the
+23-minute limit was not reached and no display-driver reset is logged),
+and its fit was read at 11:12:08. The teaching was started again at
+11:12:41.

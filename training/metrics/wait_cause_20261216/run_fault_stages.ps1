@@ -4,6 +4,8 @@
 param([Parameter(Mandatory = $true)][string[]]$Runs, [int]$Groups = 1, [string]$Checkpoint = '', [string]$Tag = '',
       [string]$Out = "$env:USERPROFILE\wesnoth_runs\wait_cause_20261216\staged_walk",
       [string]$Python = "$env:USERPROFILE\venvs\wesnoth_rocm\Scripts\python.exe")
+# `powershell -File` passes a list as one word, commas and all: split it here.
+$Runs = @($Runs | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $S = $PSScriptRoot
 $out = $Out
 New-Item -ItemType Directory -Force $out | Out-Null

@@ -2617,3 +2617,66 @@ they raise it.
     as first registered, for both readings. A wrong `late` reading
     under `k0c3` beside a right `early` one would say that the desktop
     dispatches directly, where only the wait after is made.
+- **2026-12-16, 10:54 to 10:56: the order test ran, after the machine's
+  restart. A copy does go out of its turn, the `late` way, in the form
+  the passes staged their data in. The fix's form read none wrong.**
+  - **How it ran:** the teaching was paused with a STOP file at 10:48
+    (it had started again by itself at the user's sign-in, 10:43, from
+    step 2,393) and ended after its step at 10:53. Four settings, 18 to
+    36 s each, the other programs holding about 1,600 MB of the card, no
+    display reset. A first launch at 10:53 ran nothing: the runner took
+    its four settings as one word (corrected in the runner).
+  - **Under `k0`, nothing waiting:** 109 wrong readings, all in one
+    case: `late`, a copy from a temporary pinned tensor dropped at once,
+    an event recorded before the copy, torch's operation as the reader.
+    With one matrix product (1.2 ms) queued before the copy it landed
+    first 20 times of 20 at 2 KB, at 4 KB and at 64 KB; with 50 small
+    operations queued, 14, 17 and 16 of 20; with nothing queued, 0, 1
+    and 1. Under 1 KiB: 0. At 1 MB the copy never landed in the block
+    that was read, so that size shows nothing.
+  - **The predictions:** 1 not met (`early`: 0 wrong of 960); 2 met
+    (109 of 900); 3 met (0 of 3,600); 4 met (0 of 1,680); 5 met (the
+    fix's form: 0 of 2,280); 6 met (0 of 4,800). No event read complete
+    before its copy.
+  - **Under the other settings** (`k3`, `k0c3`, `k0nosdma`): no wrong
+    reading, `early`, `late` or `event`.
+  - **What is decided, as registered:**
+    - Prediction 2 with 3, 4 and 5 confirms the reading and names the
+      cause: a copy of 1 KiB or more, on the runtime's copy engine,
+      lands before operations queued ahead of it.
+    - Wrong under `k0` and none under `k0nosdma`: the copy engine is
+      the cause, and `PAL_DISABLE_SDMA=1` is a second candidate for the
+      fix. So is `AMD_SERIALIZE_COPY=3`.
+    - The fix's form read none wrong under every setting: the fix is
+      not rejected, and the reading says something of it, since a form
+      that does not wait read wrong.
+  - **Where the reading of the source was wrong:** an operation queued
+    behind a copy always read what the copy brought (prediction 1), and
+    of the forms that do not wait only the temporary one went wrong:
+    the pinned and held forms with the same event before the copy read
+    right 420 times of 420 each. An event before the copy is needed
+    and is not enough; why the kept forms hold was not read further.
+  - **How that makes the fault** (a reading; the test cannot show a
+    fault): each staged tensor of the passes was a temporary pinned
+    tensor dropped at once, so each copy after the first had the drop's
+    event before it. A staged block that lands in memory torch has just
+    freed, while a gather queued earlier still reads its index there,
+    makes the gather read far outside its table.
+  - **Departure 11's first condition is met** (the order test has run,
+    the fix's form reads none wrong, and a form that does not wait
+    reads wrong). Its second is the user's own yes: not given. The run
+    keeps the wait at each launch.
+  - Outputs and tables: `training/metrics/wait_cause_20261216/order_test/`
+    and that folder's README.
+- **2026-12-16, 10:43 to 11:12: the run after the machine's restart.**
+  The user restarted the machine in the morning and the chain started
+  again by itself at their sign-in (10:43), from step 2,393, on its
+  pinned code with the wait at each launch. It took steps 2,394 and on
+  until the session paused it at 10:48 with a STOP file, for the order
+  test above and for the match of the small loop's last network
+  (`docs/loop_pure_match_prereg_20261120.md`, "A second match": +231.1
+  ± 15.1 at the reference's decode). It was started again at 11:12.
+  - Ten hours of teaching were lost between 00:39 and 10:43: the
+    session left the restart to the user, who was away. Their ruling on
+    their return: a restart the machine needs is the session's to make
+    (`scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9).
