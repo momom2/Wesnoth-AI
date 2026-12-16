@@ -1435,7 +1435,14 @@ both sides, 3,200 decisive games on the same seeds:
           code is not moved to it. By the same reading the match
           server's overlapping batches may let a batch's copies land
           before the batch before has run: the order test has the
-          case, and nothing is established.
+          case, and the server's clean record speaks against it.
+        - **The teaching without the wait at each launch is built
+          and not in effect** (departure 11, written 2026-12-16;
+          branch `exp/wait-copies-only`, CI green, not merged). The
+          legs would wait for the card after each copy only, and any
+          failure puts the launches' wait back for good. It takes
+          the order test on the card first, then the user's own yes.
+          The one group measured on 2026-12-15 read 23% less time.
         - **The card's compute side is down until the machine
           restarts** (since 2026-12-16, 00:43): the fault left the
           runtime as in October, and every new context fails. The
