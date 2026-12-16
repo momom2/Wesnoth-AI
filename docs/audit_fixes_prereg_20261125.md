@@ -2125,3 +2125,111 @@ read from Adam's saved average and those rounds' gradient norms.
 - The user's rulings stand and are not reopened here: one learning rate
   for the whole network (2026-11-21), and no refit of the value head
   outside the loop (2026-11-23).
+
+### What the steps add up to, and how deterministic the policy is (read 2026-12-16, not registered)
+
+**The policy grew steadily more deterministic from round 1 to about
+round 740, and has not since. The trunk's moves over separate spans do
+share a direction, small and the same through the whole run.** Both are
+read from files the run left (its logs, its checkpoints every 16
+rounds); neither was registered, and neither is a reading of strength.
+
+**How deterministic the policy is** (`played_logp.py`,
+`played_logp_1_1025.json`). Each decision logs the log probability the
+policy gave the action it sampled. Its mean over a round's 102 self
+games is minus the policy's mean entropy at the positions it meets:
+nearer 0 is more deterministic. Every 32nd round was read; each mean is
+± 0.01 to 0.02, the games as units.
+
+| Round | All decisions | Attacks | Moves | Recruits | End of turn |
+|---|---|---|---|---|---|
+| 1 | −1.195 | −0.496 | −1.500 | −1.732 | −0.373 |
+| 129 | −1.016 | −0.374 | −1.303 | −1.357 | −0.312 |
+| 257 | −0.959 | −0.364 | −1.202 | −1.311 | −0.302 |
+| 385 | −0.843 | −0.318 | −1.081 | −1.063 | −0.271 |
+| 513 | −0.826 | −0.316 | −1.063 | −1.049 | −0.273 |
+| 609 | −0.760 | −0.295 | −0.967 | −0.943 | −0.259 |
+| 673 | −0.739 | −0.285 | −0.930 | −0.908 | −0.272 |
+| 737 | −0.661 | −0.274 | −0.814 | −0.852 | −0.252 |
+| 801 | −0.706 | −0.274 | −0.876 | −0.927 | −0.237 |
+| 865 | −0.765 | −0.283 | −0.966 | −0.905 | −0.256 |
+| 929 | −0.706 | −0.249 | −0.908 | −0.809 | −0.225 |
+| 993 | −0.733 | −0.261 | −0.932 | −0.897 | −0.223 |
+| 1025 | −0.736 | −0.288 | −0.931 | −0.870 | −0.241 |
+
+- **From −1.19 at round 1 to −0.66 at round 737, and between −0.77 and
+  −0.66 since.** Moves and recruits carry it (−1.50 to −0.81 and −1.73
+  to −0.85).
+- **The matches rose over the same stretch:** +39.2 at the start, +120.7
+  at rounds 128 to 160, and +195.6 ± 2.8 with no trend over rounds 624
+  to 1024 (`docs/simple_loop_prereg_20261117.md` and "Match 26" above).
+  The matches play the policy as it samples, so a policy that
+  concentrates on its own first choices gains there by that alone.
+  `docs/status.md` has the same of the rounds before this loop ("The
+  rounds mostly sharpen the sampled policy toward its own argmax ...
+  That headroom is finite").
+- **Not read: whether the choices themselves improved.** The one match
+  at the reference's decode is round 208's (+152.2 ± 13.5, against the
+  start network's +114.7: no change read). A match of a late network at
+  that decode would tell; it needs the card.
+
+**Whether separate spans' moves share a direction** (`span_cosines.py`,
+`span_cosines_0_1024.json`). A group's move over a span is the
+difference of its weights between two checkpoints 16 rounds apart; the
+cosine between two spans' moves is read. Adam's step averages the last
+rounds' gradients, so with gradients that share nothing two touching
+spans still read 0.38, spans one apart 0.07, spans four apart 0.0024,
+and less beyond. So the pairs four spans apart or more are read (64
+rounds between them at least). The error is from leaving each span out
+in turn, since the pairs share spans.
+
+| Group | Weights | Rounds 0 to 256 | Rounds 256 to 512 | Rounds 512 to 768 | Rounds 768 to 1024 | The first quarter with the last | All pairs |
+|---|---|---|---|---|---|---|---|
+| Trunk | 14,198,451 | +0.024 ± 0.004 | +0.007 ± 0.002 | +0.020 ± 0.003 | +0.010 ± 0.003 | +0.011 ± 0.002 | +0.013 ± 0.001 |
+| Target head (where to move, attack, recruit) | 294,912 | +0.019 ± 0.017 | +0.035 ± 0.012 | +0.048 ± 0.014 | −0.003 ± 0.013 | +0.017 ± 0.008 | +0.017 ± 0.003 |
+| Weapon head | 149,380 | +0.043 ± 0.026 | +0.002 ± 0.030 | +0.047 ± 0.040 | −0.022 ± 0.040 | the group changed shape between them | +0.017 ± 0.011 |
+| Memory's write | 443,136 | +0.119 ± 0.046 | −0.019 ± 0.030 | +0.014 ± 0.037 | −0.026 ± 0.018 | +0.022 ± 0.028 | +0.022 ± 0.013 |
+| Value head | 167,475 | +0.818 ± 0.030 | +0.776 ± 0.040 | +0.692 ± 0.048 | +0.575 ± 0.077 | +0.198 ± 0.063 | +0.455 ± 0.033 |
+
+- **The trunk's moves share a direction: +0.0125 ± 0.0012 over all such
+  pairs,** where two unrelated directions of that size scatter by
+  0.0003. It reads +0.0137 at four spans apart and +0.0108 at 32 (512
+  rounds), it is above zero in each quarter, and the first quarter's
+  moves share it with the last's (+0.0108 ± 0.0017): one direction for
+  the whole run.
+- **This corrects "The trunk moves as unrelated rounds would" above.**
+  Inside one span it does: a part of about 1% of a move's square cannot
+  be seen in sixteen steps. Across spans it adds up. Over the 1,024
+  rounds the trunk went 1.27, where spans that share nothing would give
+  0.78 (1.09 with Adam's averaging) and a straight line 6.14.
+- **Derived from those:** the part that keeps its direction grows as the
+  number of spans, the rest as its root. They are equal after about 154
+  spans, 2,463 rounds; over this run's 1,024 rounds about 29% of the
+  trunk's squared move is the part that keeps its direction and the rest
+  is the rounds' own noise.
+- **Whose part it is cannot be told from the weights.** The value head
+  is pushed one way throughout (the last row), and its loss reaches the
+  trunk; the policy's gradient may have a constant part too.
+- **The target head's moves share a direction in the first three
+  quarters (+0.019 ± 0.017, +0.035 ± 0.012, +0.048 ± 0.014) and none in
+  the last (−0.003 ± 0.013),** rounds 768 to 1024, where the policy has
+  stopped getting more deterministic. The last quarter is lower than the
+  two before it by 2 to 3 of these errors: suggestive, not established.
+- **Limits.** One run, nothing registered, and the errors are rough. The
+  inputs changed at rounds 545 and 609 and λ at round 465, inside the
+  second and third quarters. The encoder changed shape at the first of
+  those and the weapon head at the second, so their moves across it do
+  not exist. The two smallest heads (385 and 770 weights) are too small
+  to read this way.
+
+**What this says, and what it does not.**
+- It says the loop's first 740 rounds concentrated the policy and that
+  this has stopped. The matches have been level since round 624.
+- It says a round's gradient in the trunk is mostly that round's own
+  noise, with a small part that keeps its direction: the same finding as
+  for the value head above, some fifty times smaller.
+- It does not say the loop has stopped learning: the trunk's constant
+  part is still there in the last quarter (+0.0096 ± 0.0033).
+- It does not say what the constant part does to play, nor whether more
+  games a round, or another weight for a decision, would change the
+  share. Those are the user's to weigh, and nothing here was tried.

@@ -473,6 +473,24 @@ both sides, 3,200 decisive games on the same seeds:
   - **Open:** why the memory does it, and whether the larger network
     does the same (its matches do not log its estimates). It is a
     reading for the memory's rework (BACKLOG, "Open (2026-11-10)").
+- **What the small loop's steps add up to** (read 2026-12-16, not
+  registered; `docs/audit_fixes_prereg_20261125.md`, "What the steps add
+  up to").
+  - **The policy grew steadily more deterministic from round 1 to about
+    round 740, and has not since.** The mean log probability it gave the
+    action it sampled went from −1.19 to −0.66 and reads −0.77 to
+    −0.66 since. The matches play it as it samples, and they have been
+    level since round 624. Whether its choices improved is not read: the
+    one match at the reference's decode is round 208's.
+  - **The trunk's moves over separate sixteen-round spans share one
+    direction through the whole run,** small: a cosine of 0.0125 ±
+    0.0012 between two of them. Derived: about 29% of the trunk's
+    squared move over 1,024 rounds; the rest is the rounds' own noise.
+    The weights do not tell whether that part is the policy's training
+    or the value's.
+  - **The target head's moves share a direction in the first three
+    quarters of the run and none in the last** (suggestive, not
+    established).
 - **The value head has not arrived where its gradient sends it** (read
   2026-12-01, `docs/archive/status_one_paragraph_20261216.md`). It moves
   in a near-constant direction at half to
