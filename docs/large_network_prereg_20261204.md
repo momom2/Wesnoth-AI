@@ -936,6 +936,74 @@ session to read it.
     - Written at 16:50, with the run going on at departure 6's setting
       (it went on at 16:39 from its save of step 1,801).
 
+11. **2026-12-16. The teaching's legs wait for the card at each copy
+    between the host and the card, and not at each launch. Proposed: it
+    is not in effect, and takes effect only on the user's own yes.**
+    - **Why.** The wait after each launch costs about a fifth of a
+      step (results of step 5, 2026-12-15: one group's gradient in
+      66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
+      The fault that the wait protects against needs the copies between
+      the host and the card to go unwaited (2026-12-16: the staged walk
+      is clean with a wait at each copy and nowhere else, and faults
+      once the copies are released too).
+    - **What changes.**
+      - A leg's tool runs with `AMD_SERIALIZE_COPY=3` in
+        `AMD_SERIALIZE_KERNEL=3`'s place
+        (`scripts/teach_legs_local.py --wait-copies-only`, which the
+        chain's teaching carries). By the runtime's source, the card is
+        then waited for before and after every copy, and a launch does
+        not wait.
+      - The passes' own copies wait in the code as well
+        (`wesnoth_ai/host_copy.py`, 0.47.15): the run moves to the code
+        that has it.
+      - Anything going wrong puts the launches' wait back for good. A
+        leg that ends with a status other than 0 (done), 2 (asked to
+        stop) or 7 (the card's room), or a display reset during a
+        match, writes the file `LAUNCH_WAIT` in the run's directory.
+        While it stands every leg runs as today, across restarts. Only
+        a person removes it.
+      - The matches are unchanged: their server has always run without
+        the wait, with its own staging.
+    - **Why the result is the same.** The same operations run in the
+      same order on one queue; the wait changes when the host goes on,
+      not what the card computes. Measured on one group on 2026-12-15:
+      the same loss to its last digit, and the gradient's sum equal to
+      15 digits.
+    - **What it exposes.** A fault is a black screen for a few seconds,
+      and the card's compute side may then be down until the machine
+      restarts, as on 2026-12-16. The run stops, and starts again at
+      the user's sign-in with the wait back.
+    - **Before it takes effect.**
+      1. The order test has run on the card, which it cannot fault,
+         and the fix's form of copy reads none wrong (results of
+         step 5, the registrations of 2026-12-16).
+      2. The user's own yes.
+      3. Tests, and CI green on `exp/wait-copies-only`: the tool's
+         environment under the flag; the file written on each kind of
+         failure, and the legs serialized after it across restarts;
+         nothing written without the flag.
+    - **Checks in the run.**
+      1. The two steps after the switch are taught again from the same
+         save with the launches' wait: the same `policy_ce`, `value_ce`
+         and `grad_norm` on each, as steps 1,688 and 1,689 were
+         compared on 2026-12-14.
+      2. Seconds a decision over the first 100 steps, against the 300
+         steps before, steps that keep their layers together compared
+         with steps that do: at least 10% less. The one group measured
+         read 23%.
+      3. No display reset, read from Windows' events at each step as
+         today.
+    - **Kill criteria.** Check 1 differs: the file is written by hand,
+      and the difference is a finding to root-cause. Check 2 under 10%:
+      the file is written by hand, since the exposure then buys too
+      little. A display reset or a failed leg: the runner writes the
+      file, and the wait stays for good.
+    - **What stands:** the levels, the legs, the groups, the learning
+      rate, the matches, departure 10's choice.
+    - Written at 01:35, with the card's compute side down and the run
+      stopped at step 2,393. The code is on `exp/wait-copies-only`
+      (017f571f), not merged.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)
