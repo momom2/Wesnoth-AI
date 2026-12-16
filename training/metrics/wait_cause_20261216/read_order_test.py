@@ -93,12 +93,14 @@ def main(argv=None) -> int:
     for label in WAITS:
         if label in outs:
             wrong = outs[label]["wrong"]
-            print(f"{label}: wrong readings {wrong} (expects none), display resets {outs[label].get('display_resets')}")
+            expects = "none in early; late may be as k0's" if label == "k0c3" else "none"
+            print(f"{label}: wrong readings {wrong} (expects {expects}), "
+                  f"display resets {outs[label].get('display_resets')}")
         else:
             print(f"{label}: not run")
     print("what the registration says:", verdict(p))
-    waited_wrong = {label: outs[label]["wrong"] for label in WAITS
-                    if label in outs and any(outs[label]["wrong"].values())}
+    waited_wrong = {label: outs[label]["wrong"] for label in WAITS if label in outs and any(
+        n for reading, n in outs[label]["wrong"].items() if not (label == "k0c3" and reading == "late"))}
     if waited_wrong:
         print("and a setting that waits read wrong values, which nothing registered expects:", waited_wrong)
     return 0

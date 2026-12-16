@@ -950,12 +950,18 @@ session to read it.
       - A leg's tool runs with `AMD_SERIALIZE_COPY=3` in
         `AMD_SERIALIZE_KERNEL=3`'s place
         (`scripts/teach_legs_local.py --wait-copies-only`, which the
-        chain's teaching carries). By the runtime's source, the card is
-        then waited for before and after every copy, and a launch does
-        not wait.
-      - The passes' own copies wait in the code as well
-        (`wesnoth_ai/host_copy.py`, 0.47.15): the run moves to the code
-        that has it.
+        chain's teaching carries). A launch then does not wait, and the
+        runtime waits for everything queued after each copy, whatever
+        its direction. (Corrected at 01:47: this said "before and after
+        every copy". Read in `rocclr/platform/command.hpp` and
+        `command.cpp` at `rocm-6.4.2`: the setting reaches every read,
+        write, copy and fill command, and `Command::enqueue` acts on
+        its "after" half only. The wait before, which the setting's
+        description names, is not in the code that was read.)
+      - The passes' own copies of host data wait in the code as
+        well, before the copy and after it (`wesnoth_ai/host_copy.py`,
+        0.47.15): the run moves to the code that has it. The wait
+        before is the code's alone.
       - Anything going wrong puts the launches' wait back for good. A
         leg that ends with a status other than 0 (done), 2 (asked to
         stop) or 7 (the card's room), or a display reset during a
@@ -2530,3 +2536,8 @@ they raise it.
     behind the kernels queued before it. The same record fits
     prediction 4: the server records no event between its copies and
     the kernels that read them.
+  - **Noted at 01:47, before the test: under `k0c3` the runtime waits
+    after a copy and not before** (the source, as corrected in
+    departure 11). So under `k0c3` the `early` readings should all be
+    right, and the `late` readings may be as under `k0`. "None wrong
+    under `k0c3`" above stands for `early` only.
