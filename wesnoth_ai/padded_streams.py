@@ -35,6 +35,7 @@ import numpy as np
 import torch
 
 from wesnoth_ai.attention_distance import NO_PLACE_CODE
+from wesnoth_ai.host_copy import host_buffer, to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind
 from wesnoth_ai.packed_trunk import BatchCounts, FlatLayout, batch_counts, padded_gather_index
@@ -280,7 +281,7 @@ def padded_index(sizes, *, sightings: Optional[Sequence[int]], memory: Optional[
     """`padded_gather_index` and `padded_trunk_index` of a batch of
     per-sample sizes (U_b, R_b, H_b), sighting counts and memory slot
     counts (None for a stream the model does not read), copied to `device`
-    in one pinned non-blocking transfer (no host synchronization)."""
+    in one transfer (wesnoth_ai/host_copy.py: not waited for on CUDA)."""
     widths = stream_widths(sizes, sightings, memory)
     H_max, U_max, R_max, S_max, K_max = widths
     gather = padded_gather_index(sizes, H_max, U_max, R_max, sightings=sightings, S_max=S_max)
@@ -288,12 +289,12 @@ def padded_index(sizes, *, sightings: Optional[Sequence[int]], memory: Optional[
                                           memory=memory, K_max=K_max)
     layout = FlatLayout([("gather", torch.int64, gather.shape), ("actor", torch.int64, actor.shape),
                          ("pad", torch.uint8, pad.shape)])
-    host = torch.empty(layout.nbytes, dtype=torch.uint8, pin_memory=(device.type == "cuda"))
+    host = host_buffer(layout.nbytes, device)
     hv = layout.numpy_views(host.numpy())
     hv["gather"][...] = gather
     hv["actor"][...] = actor
     hv["pad"][...] = pad
-    dev = host if device.type == "cpu" else host.to(device, non_blocking=True)
+    dev = to_device(host, device)
     views = layout.torch_views(dev)
     return PaddedIndex(gather=views["gather"], pad_mask=views["pad"].view(torch.bool), actor=views["actor"],
                        actor_kind=torch.from_numpy(kind), widths=widths,

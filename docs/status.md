@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-08.
+Last updated 2026-12-16.
 
 ## In one paragraph
 
@@ -1414,7 +1414,28 @@ both sides, 3,200 decisive games on the same seeds:
           probe takes the path of October's fault. With a wait after
           every copy and nowhere else, its walk is clean and takes
           14.6 s against 20.0; with the copies released too, it
-          faults at once. How a copy goes wrong is not named yet.
+          faults at once.
+        - **AMD's public source gives how a copy goes out of its
+          turn** (2026-12-16, read by a subagent; nothing run). On
+          Windows a copy of 1 KiB or more runs on a copy engine of
+          its own, and what makes a kernel wait for it is cleared
+          when an event is recorded on the stream. torch records one
+          each time a pinned tensor that a non-waiting copy read is
+          dropped, which the passes' staging did right before the
+          kernels that read the copy. It is a reading: the order
+          test, which cannot fault, is registered with six
+          predictions and waits for the card
+          (`training/metrics/wait_cause_20261216/README.md`).
+        - **The passes' copies wait for the card in the code**
+          (0.47.15, `wesnoth_ai/host_copy.py`). On a ROCm build a
+          copy of host data drains the queue, is made from ordinary
+          memory by a call that waits, and drains the queue again;
+          no pinned tensor is made. The match server keeps its own
+          staging. Not shown on the card yet, and the run's pinned
+          code is not moved to it. By the same reading the match
+          server's overlapping batches may let a batch's copies land
+          before the batch before has run: the order test has the
+          case, and nothing is established.
         - **The card's compute side is down until the machine
           restarts** (since 2026-12-16, 00:43): the fault left the
           runtime as in October, and every new context fails. The

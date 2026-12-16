@@ -75,6 +75,7 @@ import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
 
 from wesnoth_ai.attention_distance import DistanceTerm
+from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.hip_attention_grad import hip_varlen_attention_trainable, hip_varlen_backward_applies
 from wesnoth_ai.hip_distance import (hip_distance_applies, hip_distance_attention,
                                      hip_distance_attention_trainable, hip_distance_backward_applies)
@@ -105,17 +106,12 @@ class PackedLayout:
     memory: Optional[np.ndarray] = None   # [B * K_max] packed row of each memory slot
 
     def to_device(self, device: torch.device) -> "PackedIndex":
-        """One host->device copy of every array (pinned and non-blocking
-        on CUDA: no host synchronization, torch 2.5.1
-        aten/src/ATen/native/cuda/Copy.cu:362-381), split into views."""
+        """One host->device copy of every array (wesnoth_ai/host_copy.py:
+        pinned and not waited for on CUDA), split into views."""
         memory = self.memory if self.memory is not None else np.zeros(0, dtype=np.int64)
         parts = [self.src, self.kind, self.actor, self.hex, self.unit, self.glob, memory,
                  self.cu_seqlens]
-        flat = torch.from_numpy(np.concatenate(parts))
-        if device.type == "cuda":
-            flat = flat.pin_memory().to(device, non_blocking=True)
-        elif device.type != "cpu":
-            flat = flat.to(device)
+        flat = to_device(torch.from_numpy(np.concatenate(parts)), device)
         src, kind, actor, hexes, unit, glob, mem, cu = torch.split(flat, [len(p) for p in parts])
         return PackedIndex(src=src, kind=kind, actor=actor, hex=hexes, unit=unit, glob=glob,
                            cu_seqlens=cu.to(torch.int32), cu_host=self.cu_seqlens.tolist(),
@@ -166,12 +162,9 @@ class PackedEmbeddedIndex:
 
 
 def host_to_device(array: np.ndarray, device: torch.device) -> torch.Tensor:
-    """A host array on `device`: pinned and non-blocking on CUDA (no host
-    synchronization), the array itself on the CPU."""
-    t = torch.from_numpy(array)
-    if device.type == "cuda":
-        return t.pin_memory().to(device, non_blocking=True)
-    return t if device.type == "cpu" else t.to(device)
+    """A host array on `device` (wesnoth_ai/host_copy.py: pinned and not
+    waited for on CUDA), the array itself on the CPU."""
+    return to_device(torch.from_numpy(array), device)
 
 
 def _ragged_arange(counts: np.ndarray) -> np.ndarray:

@@ -224,6 +224,10 @@ The user's, with dates. Ask before acting against one.
 - **Run the pg tools' fp16 GPU paths with `AMD_SERIALIZE_KERNEL=3`.**
   Unserialized, the evaluator faulted the card, and two faults in a row
   wedged HIP until a reboot (`training/metrics/pg_fp16_20261030/README.md`).
+- **In the pg tools, host data reaches the card through
+  `wesnoth_ai/host_copy.py`,** where a copy waits for the card. A walk
+  whose copies did not wait faulted the card once its launches did not
+  wait either (`training/metrics/wait_cause_20261216/README.md`).
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
@@ -247,6 +251,7 @@ The user's, with dates. Ask before acting against one.
   - `trainer.py`: REINFORCE and AlphaZero-style steps.
   - `hip_kernels.py`, `hip_attention_grad.py` and `hip_elementwise.py`: the
     RX 6600's kernels.
+  - `host_copy.py`: the passes' copies of host data to the device.
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.

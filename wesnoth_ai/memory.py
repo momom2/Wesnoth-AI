@@ -30,6 +30,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+from wesnoth_ai.host_copy import to_device
+
 # b_z's initial value: sigmoid(-2) = 0.12, so a fresh network keeps about
 # 88% of each slot at each step (the design's "most of its memory").
 MEMORY_GATE_BIAS_INIT = -2.0
@@ -107,11 +109,7 @@ class SlotMemory(nn.Module):
         `index`: `stream_row_index` of the batch already on the device."""
         tokens = self.tokens(batch).reshape(-1, self.d_model)
         if index is None:
-            index = torch.from_numpy(stream_row_index(batch.counts, batch.K_max))
-            if tokens.device.type == "cuda":
-                index = index.pin_memory().to(tokens.device, non_blocking=True)
-            elif tokens.device.type != "cpu":
-                index = index.to(tokens.device)
+            index = to_device(torch.from_numpy(stream_row_index(batch.counts, batch.K_max)), tokens.device)
         return tokens.index_select(0, index)
 
     def write(self, h: torch.Tensor, batch: MemoryBatch) -> torch.Tensor:
