@@ -307,9 +307,17 @@ def test_the_pipelined_loop_answers_every_client_its_own_reply():
     over a fake device of 10 ms a batch: every reply is its own request's,
     the loop launched a batch while the one before it ran, and two batches
     on the device together never held one connection (a game's next
-    request follows its reply)."""
+    request follows its reply).
+
+    Every other game thinks for half a batch's time before each request,
+    so a request arrives while a batch runs. Without that the overlap was
+    left to where the games' first requests landed: once all sixteen were
+    in one batch, every reply went out together, every next request came
+    back together, and no batch was launched while another ran (a CI run
+    of 2026-12-16, and 20 takes of 20 when the games start together)."""
     log = []
-    svc, address, _seen = _service(window_s=0.001, max_batch=64, pipelined=True, device_s=0.01, log=log)
+    device_s = 0.01
+    svc, address, _seen = _service(window_s=0.001, max_batch=64, pipelined=True, device_s=device_s, log=log)
     games, decisions = 16, 15
     bad = []
 
@@ -317,6 +325,8 @@ def test_the_pipelined_loop_answers_every_client_its_own_reply():
         conn = Client(address)
         try:
             for i in range(decisions):
+                if k % 2:
+                    time.sleep(device_s / 2)
                 v = 1000 * k + i
                 conn.send_bytes(_request(v))
                 got = _reply(conn.recv_bytes())
