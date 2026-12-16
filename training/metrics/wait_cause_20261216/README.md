@@ -107,9 +107,18 @@ It fits what was measured:
 - the staged walk is clean while a wait follows each copy;
 - the first copy test saw no wrong copy, since it waited before it read;
 - the match server keeps its pinned buffers until the forward is queued,
-  so torch's event comes after the kernels that read the copies (a reading
-  of `tools/serve_stage.py`; the events it records itself were not
-  checked).
+  and records its own events before a batch's copies and after its
+  kernels, so no event comes between a copy and the kernels that read it
+  (`tools/serve_stage.py`).
+
+One thing does not fit, and is noted before the test runs. By the reading
+a copy is not made to wait for kernels queued before an event either. When
+the match server's batches overlap, the next batch's copies follow the
+batch before's kernels and events, and would usually land in memory that
+batch has just freed. No fault and no plainly wrong play has come of it in
+hundreds of hours. Something the source that was read does not show may
+keep a copy behind the kernels queued before it; the order test has the
+case (`late`, the `held` form, with an event).
 
 ## The fix, and the test that checks the reading (not run yet)
 

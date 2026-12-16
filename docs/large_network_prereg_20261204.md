@@ -2516,3 +2516,17 @@ they raise it.
     Prediction 5 failing rejects the fix. Predictions 1 and 2 both
     failing leave the reading unconfirmed: the race may not be lost in
     these cases, and the fix rests on the staged walk alone.
+  - **Noted at 01:37, before the test: the match server's record
+    speaks against prediction 2.** Read in `tools/serve_stage.py`: when
+    batches overlap (every desktop match), a batch's kernels are
+    queued, events are recorded, and the next batch's copies follow,
+    which is prediction 2's order. Those copies would usually land in
+    memory the batch before has just freed (by torch's allocator; not
+    checked), its index among it. If a copy could run ahead there, a
+    batch would read another's index, and a fault or plainly wrong
+    play would have shown in hundreds of hours of matches. Neither
+    has. So prediction 2 may fail while prediction 1 holds: something
+    the source that was read does not show would then keep a copy
+    behind the kernels queued before it. The same record fits
+    prediction 4: the server records no event between its copies and
+    the kernels that read them.
