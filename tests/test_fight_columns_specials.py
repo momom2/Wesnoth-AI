@@ -1,17 +1,20 @@
 """The attack window's lines (the unit row's fight columns, version 2) under
-the weapon specials and the ability that change a fight's numbers, each
-worked by hand from Wesnoth's rules: marksman, magical, charge, backstab,
-steadfast, swarm and a slowed enemy; and drain, berserk and first strike,
-which change none of a line's numbers. The audit of 2026-11-25 read these as
-right in the code and found no test of the columns pinning them
-(docs/blindspot_audit_20261125.md, "Beside the audit").
+the rules that change a fight's numbers, each worked by hand from
+Wesnoth's: marksman, magical, charge, backstab, steadfast, swarm and a
+slowed enemy; drain, berserk and first strike, which change none of a
+line's numbers; an enemy with no weapon of the attack's range; and the
+time of day for a lawful, a chaotic and a liminal unit, a lit hex, and
+side 2 to move. The audit of 2026-11-25 read these as right in the code
+and found no test of the columns pinning them
+(docs/blindspot_audit_20261125.md, "Beside the audit";
+training/metrics/blindspot_audit_20261125/reports/fidelity.md, F4).
 
-Every board is at dawn (lawful bonus 0) with the leaders out of reach, on
-grass unless said, so a hit is the weapon's damage times the defender's
-resistance and nothing else. unit_stats.json gives a resistance as the
-share of the damage taken and a defence as the chance to be hit, both in
-percent. A hit rounds to the nearest, a half toward the weapon's damage
-(src/utils/math.hpp:80 `round_damage`, 1.18.4).
+A board is at dawn (lawful bonus 0) unless said, with the leaders out of
+reach, on grass unless said, so a hit is the weapon's damage times the
+defender's resistance and nothing else. unit_stats.json gives a
+resistance as the share of the damage taken and a defence as the chance
+to be hit, both in percent. A hit rounds to the nearest, a half toward the
+weapon's damage (src/utils/math.hpp:80 `round_damage`, 1.18.4).
 """
 from __future__ import annotations
 
@@ -34,23 +37,29 @@ from helpers.parity_games import FACTION_IDS, core_of, record, unit_id_at, unit_
 RECIPE = dict(relevant_set=True, fog_hides_enemy_villages=True, terrain_multi_hot=True, observation_parity=True,
               relevant_set_version=2)
 AT, ENEMY_AT, BEHIND_ENEMY = (5, 3), (5, 2), (5, 1)     # the enemy stands north of the unit
+SOUTH_OF_IT = (5, 4)                                     # touches the unit's hex and not the enemy's
 NORTH = 0                                                # the first of a row's six directions
 CASTLE = "Ch"
+DAWN, MORNING, FIRST_WATCH = 0, 1, 4                     # tod_start_index: lawful bonus 0, +25, -25
 
 
-def position(unit: str, enemy: str, *, behind: str | None = None, unit_on: str | None = None,
-             enemy_on: str | None = None, unit_fields: dict | None = None, enemy_fields: dict | None = None):
-    """Side 1's `unit` at (5, 3) and side 2's `enemy` on the hex north of
-    it, side 1 to move at dawn. `behind` is a unit of side 1 on the hex
-    past the enemy, `*_on` a terrain code under a unit, `*_fields` its
-    starting fields. Returns the core's state and the type vocabulary."""
-    units = [("Lieutenant", 1, 1, 3, True), (unit, 1, *AT, False, unit_fields or {}),
-             ("Lieutenant", 2, 18, 3, True), (enemy, 2, *ENEMY_AT, False, enemy_fields or {})]
-    if behind:
-        units.append((behind, 1, *BEHIND_ENEMY, False))
+def position(unit: str, enemy: str, *, side: int = 1, tod: int = DAWN, behind: str | None = None,
+             beside: str | None = None, unit_on: str | None = None, enemy_on: str | None = None,
+             unit_fields: dict | None = None, enemy_fields: dict | None = None):
+    """`unit` of `side` at (5, 3) and `enemy` of the other side on the hex
+    north of it, `side` to move in turn 1. `behind` is a unit of `side` on
+    the hex past the enemy, `beside` one on the hex south of the unit,
+    `*_on` a terrain code under a unit, `*_fields` its starting fields.
+    Returns the core's state and the type vocabulary."""
+    units = [("Lieutenant", 1, 1, 3, True), (unit, side, *AT, False, unit_fields or {}),
+             ("Lieutenant", 2, 18, 3, True), (enemy, 3 - side, *ENEMY_AT, False, enemy_fields or {})]
+    units += [(name, side, *where, False) for name, where in ((behind, BEHIND_ENEMY), (beside, SOUTH_OF_IT)) if name]
     special = {hex_: code for hex_, code in ((AT, unit_on), (ENEMY_AT, enemy_on)) if code}
-    cs = core_of(record(units, fog=False, special=special))
+    cs = core_of(record(units, fog=False, special=special, tod_start_index=tod))
     cs.apply_command(["init_side", 1])
+    if side == 2:
+        cs.apply_command(["end_turn"])
+        cs.apply_command(["init_side", 2])
     return cs, vocab_of(u[0] for u in units)
 
 
@@ -220,3 +229,63 @@ def test_drain_berserk_and_first_strike_change_no_number():
 
     frenzy, _, _ = lines_of(*position("Dwarvish Ulfserker", "Orcish Grunt"))
     assert np.array_equal(frenzy, line(4, 4, 60, answer=(7, 2, 70, 0)))
+
+
+def test_an_enemy_with_no_weapon_of_the_range_does_not_answer():
+    """A Dark Adept has two ranged weapons and none for melee. A
+    Spearman's spear does 7 three times at 60%, unanswered. Its javelin
+    does 6 once and is answered by the chill wave, 10 twice at magical's
+    70%: the better of the Adept's two (the shadow wave would do 7 x 90% =
+    6.3, so 6, with the same strikes and chance)."""
+    spear, javelin, _ = lines_of(*position("Spearman", "Dark Adept"))
+    assert np.array_equal(spear, line(7, 3, 60))
+    assert np.array_equal(javelin, line(6, 1, 60, answer=(10, 2, 70, 0)))
+
+
+def test_the_time_of_day_counts_for_each_side_and_side_2_reads_its_own_lines():
+    """src/actions/attack.cpp:1602 `generic_combat_modifier` (1.18.4). In
+    the morning (+25) side 2's lawful Spearman is to move against side 1's
+    chaotic Orcish Grunt. Its spear does 7 x 125% = 8.75, so 9, three
+    times at 60%, and the sword answers 9 x 75% = 6.75, so 7, twice at
+    60%. Its javelin does 6 x 125% = 7.5, so 7 (a half goes toward the
+    weapon's 6), once, unanswered."""
+    spear, javelin, _ = lines_of(*position("Spearman", "Orcish Grunt", side=2, tod=MORNING))
+    assert np.array_equal(spear, line(9, 3, 60, answer=(7, 2, 60, 0)))
+    assert np.array_equal(javelin, line(7, 1, 60))
+
+
+def test_a_liminal_unit_fights_best_at_twilight():
+    """attack.cpp:1617: a liminal unit's bonus is the schedule's largest
+    bonus, 25, less the size of the hour's. At dawn (0) a Dune Rover's axe
+    does 4 x 125% = 5 three times at 60% and its bow 5 x 125% = 6.25, so
+    6, three times; the chaotic Orcish Grunt's sword answers the axe with
+    a plain 9 twice at 60%. In the morning (+25) the Rover's bonus is 0:
+    the axe does 4 and the bow 5, and the sword answers 9 x 75% = 6.75, so
+    7."""
+    axe, bow, _ = lines_of(*position("Dune Rover", "Orcish Grunt"))
+    assert np.array_equal(axe, line(5, 3, 60, answer=(9, 2, 60, 0)))
+    assert np.array_equal(bow, line(6, 3, 60))
+
+    axe, bow, _ = lines_of(*position("Dune Rover", "Orcish Grunt", tod=MORNING))
+    assert np.array_equal(axe, line(4, 3, 60, answer=(7, 2, 60, 0)))
+    assert np.array_equal(bow, line(5, 3, 60))
+
+
+def test_a_lit_hex_fights_at_its_own_hour():
+    """wesnoth_src/data/core/macros/abilities.cfg:227 (`value=25`,
+    `max_value=25`) and src/tod_manager.cpp:221
+    `get_illuminated_time_of_day` (1.18.4): a unit fights at the hour of
+    the hex it stands on. At first watch (-25) a Spearman's spear does 7 x
+    75% = 5.25, so 5, and its javelin 6 x 75% = 4.5, so 5 (a half goes
+    toward the weapon's 6); the Orcish Grunt's sword answers 9 x 125% =
+    11.25, so 11. With a Mage of Light on the hex south of the Spearman,
+    which does not touch the Grunt's, the Spearman's hex is at 0: the
+    spear does 7 and the javelin 6, and the Grunt, unlit, still answers
+    11."""
+    spear, javelin, _ = lines_of(*position("Spearman", "Orcish Grunt", tod=FIRST_WATCH))
+    assert np.array_equal(spear, line(5, 3, 60, answer=(11, 2, 60, 0)))
+    assert np.array_equal(javelin, line(5, 1, 60))
+
+    spear, javelin, _ = lines_of(*position("Spearman", "Orcish Grunt", tod=FIRST_WATCH, beside="Mage of Light"))
+    assert np.array_equal(spear, line(7, 3, 60, answer=(11, 2, 60, 0)))
+    assert np.array_equal(javelin, line(6, 1, 60))
