@@ -5,6 +5,9 @@ Elo over `own2` at the reference's decode, +37.5 ± 15.0 over the start
 network: 2.5 standard errors, under the registered 3, so no change is
 read. See "Results".
 
+**A second match is registered (2026-12-16), not played:** the loop's
+last network, round 1040's. See "A second match" at the end.
+
 ## Why
 
 Every match of the simple loop so far has its network sampling at
@@ -98,3 +101,75 @@ from 15:13:40 to 15:26:11 (12 min 31 s; the 23-minute limit was not
 reached and no display-driver reset is logged), and its fit was read at
 15:26:13. The run was started again at 15:26:28 and took up round 216's
 step from its markers.
+
+## A second match, registered 2026-12-16: the loop's last network
+
+**Status:** registered, not played. The card's compute side is down until
+the machine restarts, and the match needs the teaching paused for about
+twenty minutes, which waits for the user's word.
+
+### Why
+
+- **The sampled readings have gone on rising.** Round 208's network read
+  +92.3 ± 12.7 when it sampled. The 26 matches of rounds 624 to 1024
+  average +195.6 ± 2.8, and round 1040's reads +209.6 ± 14.6
+  (`docs/audit_fixes_prereg_20261125.md`, `docs/status.md`).
+- **The policy has also grown more deterministic.** The mean log
+  probability it gave the action it sampled went from −1.19 at round
+  1 to −0.93 at round 193 and −0.66 at round 737, and is level
+  since (`docs/audit_fixes_prereg_20261125.md`, "What the steps add up
+  to"). A policy that concentrates on its first choices may lose less
+  to sampling. That is not read: sampling cost the start network 75.5 ±
+  14.0 Elo and round 208's 59.9 ± 18.5, a difference within its error.
+- **So the sampled rise since round 208, about 110 Elo, can be better
+  choices or less lost to sampling.** No match separates them: round
+  208's is the only one at the reference's decode.
+
+### What runs
+
+- **The candidate:** the loop's network after round 1040
+  (`wesnoth_runs\simple_loop\round_1040\pi.pt`, SHA-256
+  `fe086d6a…2a086d57`), on the widened inputs.
+- **The match:** as round 208's. `scripts/match_local.py --label s1040
+  --checkpoint <that file> --out wesnoth_runs\match_s1040_pure`, under
+  the ROCm venv with `HIP_VISIBLE_DEVICES=1`: both sides at the
+  reference's decode (`raw:t0+eo-1.5`) and 64 memory slots, the candidate
+  on side A, 800 decisive games from seed 900000 on the Ladder pool, fp16
+  serving.
+- **The larger network's teaching is paused for it** (one heavy GPU job
+  at a time): a STOP file ends the chain after its current step, and the
+  scheduled task starts it again when the match is done. Round 208's
+  match took 12 min 31 s.
+
+### The number that decides
+
+The reading R is the candidate's Elo over `own2` with its standard error
+(about 14 with a match of 800).
+
+- **Against the start network:** D1 is R less +114.7 ± 6.5, its
+  standard error about 15. Above +3 standard errors (about +45), the
+  loop improved the network's play at the reference's decode: the
+  question the first match left open at 2.5.
+- **Against round 208:** D2 is R less +152.2 ± 13.5, its standard
+  error about 19. Above +3 standard errors (about +58, so R of about
+  +210 or more), the loop has improved that play since round 208 too.
+  Under that, no change since round 208 is read, and the sampled rise
+  since then is not shown to be more than the policy concentrating.
+- **Read beside them, with no number set:** what sampling costs this
+  network, +209.6 ± 14.6 less R.
+
+Nothing is adopted by it. It would be a PURE match of 800 decisive
+games against the reference, the kind an adoption has rested on; whether
+to adopt is the user's decision.
+
+### What it does not show
+
+- The end-of-turn offset's caveat, as for the first match.
+- One network and one match of 800: a change under about 45 Elo is not
+  read.
+
+### Kill criteria
+
+1. A display-driver reset stops the match (the tool does it).
+2. Past 23 minutes the match is inspected.
+3. It does not start while the card's compute side is down.

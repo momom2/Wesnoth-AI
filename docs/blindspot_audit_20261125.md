@@ -305,6 +305,13 @@ short:
   right in the code and pinned by no test of the columns. The combat
   itself is pinned strike by strike against Wesnoth
   (`tests/test_combat_seed_alignment.py`).
+  **Pinned on 2026-12-16 (0.48.11):**
+  `tests/test_fight_columns_specials.py` works each by hand on a built
+  board, with the engine's rule cited, and with them the fidelity
+  report's other unchecked cases: an enemy with no weapon of the range,
+  the hour of the day for a lawful, a chaotic and a liminal unit, a lit
+  hex, side 2 to move, and a capped defence on a mixed hex. All thirteen
+  pass: the columns were right.
 - **Stale comments** to correct: `wesnoth_ai/action_sampler.py:36-37`
   (attack from a distance), `:41` (ending the turn is always legal);
   `tools/wesnoth_sim.py:29-31`, `:737-740` (the uniform draw),
@@ -313,6 +320,9 @@ short:
   `:310-312` (the lighting counts every unit); `wesnoth_ai/constants.py:106-109`
   (values above the divisors do occur, and nothing is clipped);
   `wesnoth_ai/rules/scenario_pool.py:672-677`.
+  **Corrected on 2026-12-16 (0.48.10),** each against the code and the
+  reports' detail (`training/metrics/blindspot_audit_20261125/reports/`);
+  the stale list of global columns is removed.
 - **Runs the reports propose and this audit did not make,** since they
   need the GPU the training holds: the current network with its memory
   against itself without (gap 7), and the memory reset each turn.

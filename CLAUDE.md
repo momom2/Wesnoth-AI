@@ -34,7 +34,7 @@ enough that humans can study its strategies.
 | What | Where |
 |---|---|
 | The current state, the reference player and the open questions | `docs/status.md` |
-| Open items and older rulings (its NEXT section dates from 2026-10-09) | `BACKLOG.md` |
+| Open items and older rulings | `BACKLOG.md` |
 | How to set up a machine: credentials, the Rust wheel, the ROCm venv | `docs/new_machine.md` |
 | Commands: install, the match, the local match | `README.md` |
 | The training design the self-play rounds follow | `docs/training_design_20261019/current_design.md` |

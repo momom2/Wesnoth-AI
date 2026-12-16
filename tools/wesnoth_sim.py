@@ -27,10 +27,11 @@ What's faithful to Wesnoth:
   - Village capture on entry.
   - Slow-status drop at end_turn.
   - Unit advancement at max experience, AMLA included: a replay's
-    [choose] when present, else advances_to[0]. The earlier self-play
-    (tools/selfplay_game.py) drew uniformly over the targets, after
-    enable_uniform_advancement(); the simple loop's games and the matches
-    do not call it and take advances_to[0].
+    [choose] when present; else the side's choice where it is asked (the
+    line on `ask_advance` below); else advances_to[0]. The earlier
+    self-play (tools/selfplay_game.py) drew uniformly over the targets,
+    after enable_uniform_advancement(); the simple loop's games and the
+    matches do not call it.
   - A player's move under fog stops where it brings an enemy into view
     (`sighting_stops`, on by default).
   - A unit that levels up on its own side's turn with several types to
@@ -765,9 +766,11 @@ class WesnothSim:
         return out
 
     def enable_uniform_advancement(self) -> None:
-        """Self-play: pick advancements UNIFORMLY over `advances_to`
-        (non-AMLA, >1 options) instead of the deterministic targets[0]
-        (until a model advancement head replaces it). The choice is
+        """The earlier self-play's rule (tools/selfplay_game.py): pick
+        advancements UNIFORMLY over `advances_to` (non-AMLA, >1 options)
+        instead of the deterministic targets[0]. The simple loop's games
+        and the matches do not call it; there the side is asked
+        (`ask_advance`). The choice is
         drawn from a SEPARATE, reproducible RNG channel (the core's
         advancement counter, salted) that never touches the combat seed
         counter, so strict-sync export parity is untouched.
@@ -1326,13 +1329,13 @@ class WesnothSim:
         if atype == "move":
             start: Position = action["start_hex"]
             target: Position = action["target_hex"]
-            # Move-action invariant: actions only carry (start, target)
-            # hex pairs -- single-step moves. The policy's mask
-            # restricts moves to adjacent hexes, and Wesnoth replays
-            # we EXTRACT can carry multi-hex paths (replay_extract
-            # preserves them), but the SIM doesn't model multi-hex
-            # action dicts. If a future change exposes multi-step
-            # moves to the policy:
+            # Move-action invariant: an action carries a (start,
+            # target) hex pair and no path. The policy's mask offers
+            # the unit's whole single-turn reach, and the route is
+            # planned below. Wesnoth replays we EXTRACT can carry
+            # multi-hex paths (replay_extract preserves them), but the
+            # SIM doesn't model a path in an action dict. If a future
+            # change lets the policy choose its path:
             #   1. The action dict gains a `path: List[Position]`
             #      field (or similar) -- assert below catches the
             #      transition.

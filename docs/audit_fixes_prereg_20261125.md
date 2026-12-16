@@ -1181,6 +1181,253 @@ the same split is the control.
 the user's word), and CI is green on it at 0.38.1 (14657e7e, both tiers).
 The run still executes from the branch's worktree.
 
+#### 2026-12-16: the opening's low estimate is the low point of the rise within a turn
+
+"Corrected the same day" above reads the estimate at the first decision
+of a side's turn, and leaves its cause open. The same files
+(`where_*.json`) also hold the estimate less the result over all the
+decisions of each turn (`by_own_turn`). The two were not set side by
+side. Here they are, each first decision ± 0.004 and each turn ± 0.005:
+
+| Rounds | Turn 2: first / all | Turn 3: first / all | Turn 4: first / all | Turn 5: first / all | Turn 3: all less first | All decisions of the game | The rise over a turn |
+|---|---|---|---|---|---|---|---|
+| 1 to 32 | +0.043 / +0.061 | +0.053 / +0.069 | +0.049 / +0.048 | +0.016 / +0.021 | 0.016 | +0.034 | +0.011 |
+| 65 to 96 | +0.069 / +0.092 | +0.079 / +0.104 | +0.087 / +0.084 | +0.056 / +0.059 | 0.024 | +0.053 | +0.002 |
+| 129 to 160 | +0.064 / +0.098 | +0.049 / +0.111 | +0.073 / +0.102 | +0.053 / +0.071 | 0.062 | +0.063 | +0.018 |
+| 177 to 208 | +0.057 / +0.096 | +0.025 / +0.102 | +0.062 / +0.111 | +0.074 / +0.098 | 0.078 | +0.078 | +0.002 |
+| 241 to 272 | +0.032 / +0.087 | −0.037 / +0.084 | −0.004 / +0.081 | −0.012 / +0.044 | 0.120 | +0.049 | +0.034 |
+| 283 to 314 | +0.010 / +0.072 | −0.075 / +0.065 | −0.036 / +0.065 | −0.035 / +0.038 | 0.140 | +0.045 | +0.040 |
+| 393 to 424 | −0.002 / +0.059 | −0.096 / +0.034 | −0.063 / +0.039 | −0.049 / +0.011 | 0.130 | +0.027 | +0.024 |
+| 433 to 464 | −0.013 / +0.041 | −0.095 / +0.023 | −0.043 / +0.042 | −0.025 / +0.020 | 0.118 | +0.030 | +0.006 |
+| 465 to 496 | −0.029 / +0.035 | −0.122 / +0.011 | −0.074 / +0.015 | −0.053 / −0.001 | 0.133 | +0.017 | +0.014 |
+| 497 to 528 | −0.022 / +0.043 | −0.111 / +0.027 | −0.061 / +0.040 | −0.037 / +0.017 | 0.138 | +0.032 | +0.019 |
+| 545 to 576 | −0.027 / +0.043 | −0.117 / +0.036 | −0.068 / +0.047 | −0.051 / +0.022 | 0.153 | +0.033 | +0.037 |
+| 577 to 608 | −0.043 / +0.031 | −0.141 / +0.005 | −0.094 / +0.027 | −0.072 / +0.012 | 0.147 | +0.024 | +0.048 |
+| 609 to 640 | −0.063 / +0.022 | −0.155 / −0.006 | −0.110 / +0.013 | −0.090 / +0.003 | 0.149 | +0.017 | +0.045 |
+| 641 to 672 | −0.055 / +0.037 | −0.142 / +0.019 | −0.086 / +0.043 | −0.061 / +0.026 | 0.161 | +0.032 | +0.045 |
+| 673 to 704 | −0.086 / +0.011 | −0.171 / −0.015 | −0.128 / +0.001 | −0.095 / −0.011 | 0.156 | +0.013 | +0.053 |
+
+- **Over all the decisions of a turn, the estimate is right within 0.02
+  in the opening.** At rounds 673 to 704 it reads +0.011, −0.015, +0.001 and
+  −0.011 at turns 2 to 5, where the first decision reads −0.086 to
+  −0.171.
+- **The difference between a turn's first decision and the whole turn
+  was in place by round 250 and has moved little since.** At turn 3 it
+  is 0.12 at rounds 241 to 272 and between 0.12 and 0.16 in every window
+  after.
+- **What fell for 450 rounds is mostly the level of the whole turn.**
+  From rounds 241 to 272 to rounds 673 to 704, turn 3's first decision
+  fell by 0.13 (−0.037 to −0.171): 0.10 of it is the whole turn's
+  level falling (+0.084 to −0.015) and 0.04 the difference growing. The
+  whole turn's level fell as the optimism over all the game's decisions
+  went (the column before last). That optimism had covered the first
+  decision's low reading, which showed as it went.
+- **So the opening has no bias of its own.** Its low reading is the rise
+  within a side's turn, which `docs/value_reliability_prereg_20261120.md`
+  has ("A correction to C1": the estimate rises as a side acts, and the
+  enemy's turn takes it back), read at its lowest point. The rise is
+  larger in the opening than over the game: at turn 3 the turn's mean
+  stands 0.16 above its first decision, where over all turns a turn's
+  last decision stands 0.05 above its first (the last column).
+- **For training,** the paragraph above ("Why it may matter") supposed a
+  dip that lasts over the opening. There is none: the rise is taken back
+  at each turn. What a rise within a turn leaves in a decision's weight
+  at λ = 0.99 is in the value document ("What the rise within a turn
+  means for λ": about 6% of it from the middle of a turn).
+- **Still open:** why the estimate rises as a side acts. My reading, not
+  measured: the head rates what is on the board (the units recruited,
+  the villages taken) above what the side is about to do with its gold
+  and its moves. The loss counts every decision once, so it is right
+  over a turn and not at each point of it.
+
+**One window, registered before it is read** (2026-12-16): rounds 996 to
+1027, the last 32 before the inputs were widened, among the games the
+larger network is taught on; `where_optimism.py` as for the windows
+above. If the reading above holds, own turn 3 reads below −0.10 at its
+first decision, within ± 0.03 of zero over all its decisions, and the
+difference is between 0.12 and 0.17. If the whole turn reads below
+−0.05, the opening has a bias of its own at the loop's end and the
+reading above is wrong for it. The 13 rounds on the widened inputs
+(1028 to 1040) are read beside it, with no number set: they are few.
+
+Read on the same window, with no number set: which decisions the rise
+follows and where in the turn it sits (`turn_rise.py`, new: a turn's
+rise split by the kind of decision each change comes after, the change
+across the enemy's turn, and the estimate less the result by a
+decision's place in its turn). One round outside the window, round 900,
+was read while the script was written: there the rise of turns 2 to 5
+follows the side's moves, its attacks take some of it back, and
+recruits carry it at turn 1 only.
+
+**A test with the network, registered before it is run** (2026-12-16;
+`second_look.py`, new). On round 900, by a decision's place in its turn,
+the estimate is low at the turn's first decision and steps up right
+after it, while the result's mean does not change with the place: they
+are the same sides of the same games. What differs at a turn's first
+decision is the memory the network reads. It wrote it at its previous
+decision, which was before the enemy's turn (`wesnoth_ai/memory.py`).
+The test runs the network again, on the CPU, over its own stored games,
+its memory carried along as in play. At a turn's first decision, and at
+its fourth as a control, it runs the same position twice more: with the
+memory it has just written (a second look at the same board), and with
+the game-side's initial memory (no memory).
+
+- **The sample:** the first 24 self games, in name order, of rounds 1009
+  and 1025, each run by the network that played them (the `pi.pt` of
+  rounds 1008 and 1024), over a game-side's first 12 own turns.
+- **A check of the method:** the estimate run again comes out as logged,
+  within 0.01 at every decision. If it does not, nothing below is read.
+- **The number:** at the first decisions of own turns 2 to 5, the
+  estimate with no memory less the estimate as played. If the low
+  reading is the memory's, it is +0.05 or more, and the same difference
+  at the fourth decisions is under half of it. Under +0.02 at the first
+  decisions, the memory is not what carries the low reading.
+- **Read beside it:** the second look less the first.
+- **Seen while the script was tried,** on two games of round 897,
+  outside the sample: at the first decisions of turns 2 to 5, +0.107
+  with no memory and +0.018 on a second look; at the fourth decisions,
+  +0.031 and −0.005; run again less logged, 0.0003 on average and 0.002
+  at most.
+- **Read beside it, for the choice of action:** the KL from the action
+  distribution as played to the one each of the two gives, at first and
+  at fourth decisions, by its unbiased estimate (the played action's
+  log probability as played less its log probability there). No number
+  set. It says how far the memory moves the choice, not which choice is
+  better: that takes games.
+
+**Results (2026-12-16).**
+
+*The registered window.*
+
+| Rounds | Turn 2: first / all | Turn 3: first / all | Turn 4: first / all | Turn 5: first / all | Turn 3: all less first | All decisions of the game | The rise over a turn |
+|---|---|---|---|---|---|---|---|
+| 996 to 1027 | −0.087 / −0.005 | −0.105 / −0.022 | −0.063 / +0.009 | −0.066 / −0.004 | 0.084 | +0.010 | +0.041 |
+| 1028 to 1040, widened inputs | −0.092 / −0.000 | −0.105 / −0.021 | −0.074 / −0.003 | −0.085 / −0.025 | 0.084 | −0.003 | +0.044 |
+
+- **Own turn 3, rounds 996 to 1027:** the first decision reads −0.105 ±
+  0.004 (registered: below −0.10; it holds), the whole turn −0.022 ±
+  0.005 (registered: within ± 0.03; it holds, and the −0.05 that would
+  have shown a bias of the opening's own is not reached), and the
+  difference is 0.084 (registered: 0.12 to 0.17; **it does not hold**).
+- **So the reading stands, and one statement of it was wrong:** that the
+  difference "has moved little" since round 250. That was so to rounds
+  673 to 704 and not after. Four more windows were read to see when (not
+  registered):
+
+| Rounds | Turn 3: first decision | Turn 3: all decisions | All less first | The rise over a turn |
+|---|---|---|---|---|
+| 673 to 704 | −0.171 | −0.015 | 0.156 | +0.053 |
+| 737 to 768 | −0.164 | −0.011 | 0.154 | +0.064 |
+| 801 to 832 | −0.158 | −0.008 | 0.150 | +0.072 |
+| 865 to 896 | −0.146 | −0.011 | 0.134 | +0.055 |
+| 929 to 960 | −0.143 | −0.030 | 0.113 | +0.065 |
+| 996 to 1027 | −0.105 | −0.022 | 0.084 | +0.041 |
+| 1028 to 1040 | −0.105 | −0.021 | 0.084 | +0.044 |
+
+- **The first decision's low reading was lowest about round 700 and has
+  been shrinking since,** the whole turn staying right. "Falling since
+  about round 250", as the status had it, was out of date.
+- **The widened inputs change nothing here:** rounds 1028 to 1040 read
+  as the window before them.
+
+*Where in the turn* (`turn_rise_996_1027.json`; no number was set). The
+estimate less the result by a decision's place in its turn, each ± 0.004
+to 0.006:
+
+| Own turn | 1st decision | 2nd | 3rd | 4th | 5th | 6th | 7th |
+|---|---|---|---|---|---|---|---|
+| 2 | −0.087 | −0.041 | −0.007 | +0.008 | +0.030 | +0.041 | +0.044 |
+| 3 | −0.105 | −0.052 | −0.035 | −0.026 | −0.016 | −0.005 | +0.004 |
+| 4 | −0.063 | −0.002 | −0.010 | +0.005 | +0.001 | +0.011 | +0.015 |
+| 5 | −0.066 | −0.003 | −0.016 | +0.006 | −0.001 | +0.011 | +0.010 |
+| 6 | −0.050 | +0.003 | −0.008 | +0.010 | +0.006 | +0.011 | +0.010 |
+| 7 | −0.041 | +0.008 | −0.003 | +0.008 | +0.005 | +0.008 | +0.007 |
+| 8 | −0.019 | +0.026 | +0.015 | +0.024 | +0.018 | +0.021 | +0.017 |
+
+- **From the fourth turn on, the low reading is at the turn's first
+  decision alone:** the second decision is already right. At turns 2 and
+  3 it comes back over about five decisions.
+- **By the kind of decision** (the same file): over a turn the estimate
+  rises after the side's moves (+0.114 to +0.176 a turn at turns 2 to 5,
+  over 7 to 10 moves), falls after its attacks (−0.068 and −0.095 at
+  turns 4 and 5), and falls across the enemy's turn (−0.120 to −0.090).
+  Recruits carry it at turn 1 only (+0.075 over 5.6 recruits). Part of
+  the rise late in a turn is the result's own: the decisions past a
+  turn's tenth belong to sides that win more (the result's mean is flat
+  over a turn's first eight decisions).
+
+*The test with the network* (`look_1009.json`, `look_1025.json`: 48
+games, 15,254 decisions run again).
+
+- **The method's check holds:** the estimate run again differs from the
+  logged one by 0.0002 on average and 0.0022 at most (registered: within
+  0.01 at every decision).
+
+| Own turns | Decision of the turn | The estimate less the result | With no memory, less as played | A second look, less the first | KL to no memory | KL to the second look | Decisions |
+|---|---|---|---|---|---|---|---|
+| 2 to 5 | first | −0.055 ± 0.008 | +0.105 ± 0.005 | +0.015 ± 0.001 | +0.114 ± 0.021 | +0.005 ± 0.004 | 384 |
+| 2 to 5 | fourth | +0.021 ± 0.010 | +0.052 ± 0.006 | −0.005 ± 0.001 | +0.095 ± 0.029 | +0.005 ± 0.002 | 384 |
+| 1 | first | −0.019 ± 0.008 | +0.000 ± 0.000 | −0.008 ± 0.002 | +0.000 ± 0.000 | +0.011 ± 0.014 | 96 |
+| 1 | fourth | +0.030 ± 0.015 | +0.015 ± 0.003 | −0.005 ± 0.001 | +0.006 ± 0.020 | +0.003 ± 0.002 | 95 |
+| 2 | first | −0.072 ± 0.009 | +0.102 ± 0.007 | +0.002 ± 0.001 | +0.064 ± 0.032 | −0.002 ± 0.003 | 96 |
+| 2 | fourth | +0.016 ± 0.011 | +0.075 ± 0.006 | −0.001 ± 0.001 | +0.110 ± 0.040 | +0.002 ± 0.004 | 96 |
+| 3 | first | −0.088 ± 0.010 | +0.127 ± 0.009 | +0.006 ± 0.001 | +0.139 ± 0.049 | +0.000 ± 0.007 | 96 |
+| 3 | fourth | −0.016 ± 0.013 | +0.075 ± 0.008 | −0.002 ± 0.001 | +0.099 ± 0.065 | −0.002 ± 0.002 | 96 |
+| 4 | first | −0.008 ± 0.015 | +0.089 ± 0.009 | +0.022 ± 0.002 | +0.161 ± 0.043 | +0.017 ± 0.011 | 96 |
+| 4 | fourth | +0.033 ± 0.017 | +0.041 ± 0.012 | −0.007 ± 0.002 | −0.021 ± 0.077 | +0.007 ± 0.004 | 96 |
+| 5 | first | −0.054 ± 0.019 | +0.103 ± 0.009 | +0.031 ± 0.002 | +0.091 ± 0.049 | +0.005 ± 0.008 | 96 |
+| 5 | fourth | +0.052 ± 0.028 | +0.015 ± 0.015 | −0.009 ± 0.002 | +0.192 ± 0.052 | +0.014 ± 0.005 | 96 |
+| 6 to 10 | first | −0.037 ± 0.012 | +0.085 ± 0.009 | +0.028 ± 0.002 | +0.136 ± 0.021 | +0.004 ± 0.003 | 472 |
+| 6 to 10 | fourth | +0.012 ± 0.011 | +0.011 ± 0.008 | −0.006 ± 0.001 | +0.153 ± 0.025 | +0.000 ± 0.002 | 470 |
+| 11 on | first | +0.013 ± 0.015 | +0.057 ± 0.011 | +0.021 ± 0.003 | +0.206 ± 0.049 | +0.011 ± 0.005 | 164 |
+| 11 on | fourth | +0.048 ± 0.020 | +0.010 ± 0.010 | −0.005 ± 0.001 | +0.139 ± 0.039 | −0.000 ± 0.003 | 164 |
+
+- **The registered number:** at the first decisions of own turns 2 to 5,
+  the estimate with no memory stands +0.105 ± 0.005 above the estimate
+  as played (+0.105 and +0.106 in the two rounds). Registered: +0.05 or
+  more if the low reading is the memory's; **it holds.** At the fourth
+  decisions the same difference is +0.052 ± 0.006, 49% of the first's,
+  where under half was registered: it holds by the letter and is not
+  resolved from half, so that condition is at its boundary.
+- **Why the control sits at the boundary** (read after the result, not
+  registered): at turns 2 and 3 the memory still lowers the fourth
+  decision's estimate by 0.075 and 0.075, and from turn 6 on by 0.011 ±
+  0.008, while it lowers the first decision's by 0.085 to 0.127 at every
+  turn to the tenth. That is the low reading's own shape in the logs
+  above: it comes back over about five decisions at turns 2 and 3, and
+  in one decision from turn 4 on.
+- **So the low reading at a turn's first decision is the memory's.** The
+  memory the network reads there, written before the enemy's turn,
+  lowers its estimate by about 0.10. Without a memory the estimate reads
+  high at both places (by +0.050 at the first decision and +0.073 at the
+  fourth, turns 2 to 5): the memory brings it down, to within 0.02 at
+  the fourth decision and 0.06 too far at the first. "No memory" is a
+  test, not a better estimate: in the self-play rounds the network meets
+  an empty memory at a game's first decision only.
+- **A second look restores part of it from turn 4 on, and nothing at
+  turns 2 and 3:** +0.002 and +0.006 at turns 2 and 3, +0.022 and +0.031
+  at turns 4 and 5, +0.028 at turns 6 to 10, where the logs' step from
+  the first decision to the second is 0.05 to 0.06. So a memory written
+  on the present board is part of what the second decision has, not all:
+  the rest comes with the first action itself. At fourth decisions a
+  second look changes the estimate by −0.005.
+- **The choice of action is not particular at a turn's first decision.**
+  Removing the memory moves the action distribution as far at the fourth
+  decision as at the first (KL 0.114 ± 0.021 and 0.095 ± 0.029 at turns
+  2 to 5, 0.136 and 0.153 at turns 6 to 10), and a second look moves it
+  by 0.006 at first decisions and 0.002 at fourth, over all turns. What
+  is particular at a turn's first decision is the estimate.
+- **For training it costs noise, not direction.** At a decision the
+  estimate is the weight's baseline (`tools/pg_game_pass.py`,
+  `lambda_weights`): it is a function of the history before the action,
+  so an error in it biases nothing. In the weights of the decisions
+  before it, a later estimate counts for 1 − λ = 1% a decision at λ =
+  0.99. The value head's own loss is what pushes against the low
+  reading, and it has shrunk since round 700.
+- **Still open:** why the memory read after the enemy's turn lowers the
+  estimate. Not measured: whether the larger network, which has the same
+  memory, does the same (its matches do not log its estimates).
+
 ### After the verdict: the run goes on (written 2026-11-27 17:50, before the match at round 736)
 
 The user, on 2026-11-27: "Well, I'll be back in two days. Let's see it
@@ -1878,3 +2125,138 @@ read from Adam's saved average and those rounds' gradient norms.
 - The user's rulings stand and are not reopened here: one learning rate
   for the whole network (2026-11-21), and no refit of the value head
   outside the loop (2026-11-23).
+
+### What the steps add up to, and how deterministic the policy is (read 2026-12-16, not registered)
+
+**The policy grew steadily more deterministic from round 1 to about
+round 740, and has not since. The trunk's moves over separate spans do
+share a direction, small and the same through the whole run.** Both are
+read from files the run left (its logs, its checkpoints every 16
+rounds); neither was registered, and neither is a reading of strength.
+
+**How deterministic the policy is** (`played_logp.py`,
+`played_logp_1_1025.json`). Each decision logs the log probability the
+policy gave the action it sampled. Its mean over a round's 102 self
+games is minus the policy's mean entropy at the positions it meets:
+nearer 0 is more deterministic. Every 32nd round was read; each mean is
+± 0.01 to 0.02, the games as units.
+
+| Round | All decisions | Attacks | Moves | Recruits | End of turn |
+|---|---|---|---|---|---|
+| 1 | −1.195 | −0.496 | −1.500 | −1.732 | −0.373 |
+| 129 | −1.016 | −0.374 | −1.303 | −1.357 | −0.312 |
+| 257 | −0.959 | −0.364 | −1.202 | −1.311 | −0.302 |
+| 385 | −0.843 | −0.318 | −1.081 | −1.063 | −0.271 |
+| 513 | −0.826 | −0.316 | −1.063 | −1.049 | −0.273 |
+| 609 | −0.760 | −0.295 | −0.967 | −0.943 | −0.259 |
+| 673 | −0.739 | −0.285 | −0.930 | −0.908 | −0.272 |
+| 737 | −0.661 | −0.274 | −0.814 | −0.852 | −0.252 |
+| 801 | −0.706 | −0.274 | −0.876 | −0.927 | −0.237 |
+| 865 | −0.765 | −0.283 | −0.966 | −0.905 | −0.256 |
+| 929 | −0.706 | −0.249 | −0.908 | −0.809 | −0.225 |
+| 993 | −0.733 | −0.261 | −0.932 | −0.897 | −0.223 |
+| 1025 | −0.736 | −0.288 | −0.931 | −0.870 | −0.241 |
+
+- **From −1.19 at round 1 to −0.66 at round 737, and between −0.77 and
+  −0.66 since.** Moves and recruits carry it (−1.50 to −0.81 and −1.73
+  to −0.85).
+- **The matches rose over the same stretch:** +39.2 at the start, +120.7
+  at rounds 128 to 160, and +195.6 ± 2.8 with no trend over rounds 624
+  to 1024 (`docs/simple_loop_prereg_20261117.md` and "Match 26" above).
+  The matches play the policy as it samples, so a policy that
+  concentrates on its own first choices gains there by that alone.
+  `docs/status.md` has the same of the rounds before this loop ("The
+  rounds mostly sharpen the sampled policy toward its own argmax ...
+  That headroom is finite").
+- **Not read: whether the choices themselves improved.** The one match
+  at the reference's decode is round 208's (+152.2 ± 13.5, against the
+  start network's +114.7: no change read). A match of a late network at
+  that decode would tell; it needs the card.
+
+**Whether separate spans' moves share a direction** (`span_cosines.py`,
+`span_cosines_0_1024.json`). A group's move over a span is the
+difference of its weights between two checkpoints 16 rounds apart; the
+cosine between two spans' moves is read. Adam's step averages the last
+rounds' gradients, so with gradients that share nothing two touching
+spans still read 0.38, spans one apart 0.07, spans four apart 0.0024,
+and less beyond. So the pairs four spans apart or more are read (64
+rounds between them at least). The error is from leaving each span out
+in turn, since the pairs share spans.
+
+| Group | Weights | Rounds 0 to 256 | Rounds 256 to 512 | Rounds 512 to 768 | Rounds 768 to 1024 | The first quarter with the last | All pairs |
+|---|---|---|---|---|---|---|---|
+| Trunk | 14,198,451 | +0.024 ± 0.004 | +0.007 ± 0.002 | +0.020 ± 0.003 | +0.010 ± 0.003 | +0.011 ± 0.002 | +0.013 ± 0.001 |
+| Target head (where to move, attack, recruit) | 294,912 | +0.019 ± 0.017 | +0.035 ± 0.012 | +0.048 ± 0.014 | −0.003 ± 0.013 | +0.017 ± 0.008 | +0.017 ± 0.003 |
+| Weapon head | 149,380 | +0.043 ± 0.026 | +0.002 ± 0.030 | +0.047 ± 0.040 | −0.022 ± 0.040 | the group changed shape between them | +0.017 ± 0.011 |
+| Memory's write | 443,136 | +0.119 ± 0.046 | −0.019 ± 0.030 | +0.014 ± 0.037 | −0.026 ± 0.018 | +0.022 ± 0.028 | +0.022 ± 0.013 |
+| Value head | 167,475 | +0.818 ± 0.030 | +0.776 ± 0.040 | +0.692 ± 0.048 | +0.575 ± 0.077 | +0.198 ± 0.063 | +0.455 ± 0.033 |
+
+- **The trunk's moves share a direction: +0.0125 ± 0.0012 over all such
+  pairs,** where two unrelated directions of that size scatter by
+  0.0003. It reads +0.0137 at four spans apart and +0.0108 at 32 (512
+  rounds), it is above zero in each quarter, and the first quarter's
+  moves share it with the last's (+0.0108 ± 0.0017): one direction for
+  the whole run.
+- **This corrects "The trunk moves as unrelated rounds would" above.**
+  Inside one span it does: a part of about 1% of a move's square cannot
+  be seen in sixteen steps. Across spans it adds up. Over the 1,024
+  rounds the trunk went 1.27, where spans that share nothing would give
+  0.78 (1.09 with Adam's averaging) and a straight line 6.14.
+- **Derived from those:** the part that keeps its direction grows as the
+  number of spans, the rest as its root. They are equal after about 154
+  spans, 2,463 rounds; over this run's 1,024 rounds about 29% of the
+  trunk's squared move is the part that keeps its direction and the rest
+  is the rounds' own noise.
+- **The constant part is the policy's training.** The value's loss does
+  not reach the trunk: the pass takes the value head's loss on the
+  trunk's output detached (`WesnothModel.value_logits_detached`; the
+  second step of the loop in `docs/simple_loop_prereg_20261117.md`), and
+  has since the loop's first round. The trunk's whole gradient is
+  the policy's term, the sum of the decisions' weights times the
+  gradient of the played action's log probability. The step is Adam's
+  with no weight decay, so no part of a move is a pull on the weights
+  themselves.
+  - **Corrected the same day.** This bullet first said (0.48.5 and
+    0.48.6) that the value's loss reaches the trunk, that the weights
+    cannot tell whose part it is, and that two passes on the card would.
+    That was wrong: I had not read the pass's loss before writing it.
+    No pass is needed.
+- **It is everywhere in the trunk, and it is not a change of scale**
+  (`trunk_direction.py`, `trunk_direction_0_1024.json`: the pairs'
+  summed dot products, split by tensor).
+  - Each of the eight layers holds 8 to 19% of the shared part, where an
+    even split is 12.5%. The last layer holds the most (18.5%) and moves
+    the most (15.8% of the squared moves).
+  - The four kinds of matrix hold it about as they move: the
+    feed-forward's first matrix 24% (32% of the squared moves), its
+    second 35% (31%), the attention's input matrices 30% (28%), its
+    output matrix 10% (9%). Biases and norms hold under 1% together.
+  - A span's move reads +0.0006 with the weights at its start (−0.003
+    to +0.004 over the 64 spans), and the trunk's norm went from 182.890
+    to 182.896. So the moves do not scale the weights, and the pairs'
+    cosine is the same +0.0125 with that part taken out.
+- **The target head's moves share a direction in the first three
+  quarters (+0.019 ± 0.017, +0.035 ± 0.012, +0.048 ± 0.014) and none in
+  the last (−0.003 ± 0.013),** rounds 768 to 1024, where the policy has
+  stopped getting more deterministic. The last quarter is lower than the
+  two before it by 2 to 3 of these errors: suggestive, not established.
+- **Limits.** One run, nothing registered, and the errors are rough. The
+  inputs changed at rounds 545 and 609 and λ at round 465, inside the
+  second and third quarters. The encoder changed shape at the first of
+  those and the weapon head at the second, so their moves across it do
+  not exist. The two smallest heads (385 and 770 weights) are too small
+  to read this way.
+
+**What this says, and what it does not.**
+- It says the loop's first 740 rounds concentrated the policy and that
+  this has stopped. The matches have been level since round 624.
+- It says a round's gradient in the trunk is mostly that round's own
+  noise, with a small part that keeps its direction: the same finding as
+  for the value head above, some fifty times smaller.
+- It says the policy's training has pushed the trunk one small way for
+  the whole run, the last quarter included (+0.0096 ± 0.0033), where
+  the matches are level and the policy no longer concentrates. So it
+  does not say the loop has stopped learning.
+- It does not say what the constant part does to play, nor whether more
+  games a round, or another weight for a decision, would change the
+  share. Those are the user's to weigh, and nothing here was tried.

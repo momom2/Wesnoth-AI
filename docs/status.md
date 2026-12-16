@@ -38,8 +38,12 @@ where things stand.
   a step) is built and waits for that test and the user's yes
   (departure 11).
 - **Waiting for the user:** a restart of the machine; a yes or no to
-  departure 11 once the test has run; the files, checkpoints and history
-  that earlier rulings keep, and the design questions listed under "Open".
+  departure 11 once the test has run; a word on pausing the teaching for
+  about twenty minutes, for a match of the small loop's last network at
+  the reference's decode (registered 2026-12-16,
+  `docs/loop_pure_match_prereg_20261120.md`); the files, checkpoints and
+  history that earlier rulings keep, and the design questions listed
+  under "Open".
 
 ## How it got here
 
@@ -447,18 +451,54 @@ both sides, 3,200 decisive games on the same seeds:
     `plan_tournament.py`, `turn_search.py`, `wesnoth_ai/trainer.py`).
     Removing the earlier self-play means cutting those imports first.
   - **Not done:** eight functions the Rust core exports and no Python
-    calls (BACKLOG schedules six); two Rust comments that cite the
+    calls (BACKLOG, "What the October program left open", schedules six); two Rust comments that cite the
     removed swap detector. Both wait for a wheel rebuild, which is not
     installed beside a live run.
   - **The history is 133 MB and removals do not shrink it.** That
     takes a rewrite and a force-push, on the user's word only.
 
-- **The value estimate is too low over the opening** (up to 0.17 at a
-  side's third turn, falling since about round 250;
-  `docs/audit_fixes_prereg_20261125.md`, "Corrected the same day").
-  Cause not established, cost in play not measured. Where it
-  sits (by faction, map and side at turns 2 to 5) can be read from the
-  logs on disk.
+- **The value estimate is low at the first decision of a side's turn,
+  and right over the turn** (read 2026-12-16;
+  `docs/audit_fixes_prereg_20261125.md`, "2026-12-16"). It is what read
+  as "too low over the opening" until then.
+  - **Where:** at a side's third turn, rounds 996 to 1027, the first
+    decision reads 0.105 low and the turn's decisions together 0.022.
+    From the fourth turn on the second decision is already right. The
+    low reading was largest about round 700 (0.171) and has shrunk
+    since.
+  - **The cause, by a test registered before it ran** (48 games run
+    again on the CPU): the memory the network reads there, which it
+    wrote before the enemy's turn. With no memory the estimate at a
+    turn's first decision stands 0.105 ± 0.005 higher, twice what
+    it does at the turn's fourth decision.
+  - **For training it costs noise, not direction:** at its own decision
+    the estimate is the weight's baseline. The memory moves the choice
+    of action no more at a turn's first decision than at its fourth.
+  - **Open:** why the memory does it, and whether the larger network
+    does the same (its matches do not log its estimates). It is a
+    reading for the memory's rework (BACKLOG, "Open (2026-11-10)").
+- **What the small loop's steps add up to** (read 2026-12-16, not
+  registered; `docs/audit_fixes_prereg_20261125.md`, "What the steps add
+  up to").
+  - **The policy grew steadily more deterministic from round 1 to about
+    round 740, and has not since.** The mean log probability it gave the
+    action it sampled went from −1.19 to −0.66 and reads −0.77 to
+    −0.66 since. The matches play it as it samples, and they have been
+    level since round 624. Whether its choices improved is not read: the
+    one match at the reference's decode is round 208's. A second, of
+    round 1040's network, is registered and waits for the card
+    (`docs/loop_pure_match_prereg_20261120.md`).
+  - **The trunk's moves over separate sixteen-round spans share one
+    direction through the whole run,** small: a cosine of 0.0125 ±
+    0.0012 between two of them. Derived: about 29% of the trunk's
+    squared move over 1,024 rounds; the rest is the rounds' own noise.
+    That part is the policy's training: the value's loss does not reach
+    the trunk. It is spread over all eight layers and is not a change of
+    the weights' scale. It is still there over rounds 768 to 1024, where
+    the matches are level.
+  - **The target head's moves share a direction in the first three
+    quarters of the run and none in the last** (suggestive, not
+    established).
 - **The value head has not arrived where its gradient sends it** (read
   2026-12-01, `docs/archive/status_one_paragraph_20261216.md`). It moves
   in a near-constant direction at half to
@@ -885,8 +925,11 @@ both sides, 3,200 decisive games on the same seeds:
     Plan Unit Advance modification lets a player;
   - the bounced recruit's hex, which CLAUDE.md's Principle 6 says the
     encoder shows and the code writes as 0.
-- **Not the user's, a chore:** the stale comments the audit lists, and
-  hand-computed tests of the fights' columns for the weapon specials.
+
+  The audit's two chores are done (2026-12-16): its stale comments are
+  corrected (0.48.10), and the fights' columns under the weapon specials
+  are pinned by tests worked by hand, which found the columns right
+  (0.48.11, `tests/test_fight_columns_specials.py`).
 - **Resume the lean line, or leave it stopped.** It stopped in round 23's
   games on 2026-11-10 (departure 48; "How it got here"). Rounds 23 and 24
   with round 24's claim and argmax match would give departures 43 and 44

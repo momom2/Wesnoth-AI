@@ -39,7 +39,7 @@ leg records and runbooks (index in `archive/README.md`).
 | document | result |
 |---|---|
 | lambda_prereg_20261123.md | a weight with lambda = 0.99: the registered verdict cannot be read, as the inputs change at round 545; lambda stays 0.99; matches at rounds 480 to 544 read +139.8 to +179.2 |
-| loop_pure_match_prereg_20261120.md | the simple loop's round 208 at the reference's decode: +152.2 +- 13.5 Elo over `own2`, +37.5 +- 15.0 over the start network (2.5 SE, under the registered 3), so no change is read (2026-11-20) |
+| loop_pure_match_prereg_20261120.md | the simple loop's round 208 at the reference's decode: +152.2 +- 13.5 Elo over `own2`, +37.5 +- 15.0 over the start network (2.5 SE, under the registered 3), so no change is read (2026-11-20); a second match, of round 1040's network, is registered and not played (2026-12-16) |
 | value_reliability_prereg_20261120.md | how reliable the value estimate is: by the registered rule it does not pass, narrowly (first-third slope 0.771 +- 0.030 against 0.8 to 1.2), so no run at lambda under 1 was registered then (2026-11-20) |
 | rca_games_prereg_20261119.md | the loop's network against Wesnoth's default AI: 91 of 94 finished games won (96.8% +- 1.8%), so the default AI is saturated as a yardstick; 6 games stopped (2026-11-19) |
 | trunk_step_match_prereg_20261111.md | a larger full-network step read by matches: mix8 +88.2 +- 6.3 Elo over `own2t1` (the heads alone +34.6 +- 6.2); at the reference's decode +15.9 +- 6.1 |
@@ -69,7 +69,7 @@ leg records and runbooks (index in `archive/README.md`).
 | imitation_anneal_prereg_20261003.md | imitation training under the anneal rule: the candidate beats `parity2` by +82 +- 13 Elo (493-307 over 800 decisive games), pass (2026-10-04) |
 | parity_memory_prereg_20260929.md | the parity-memory retrain: pass 1 killed (`obs8` +83 +- 13 Elo); pass 2 passes, +191 +- 14 Elo over `obs8`, though the memory costs 30 to 37 Elo in play (2026-10-02) |
 | turn_value_prereg_20260925.md | the turn-ranking value function: every judged grader FAILS (linear 0.274, head 0.269, rollout 0.422 against a bar of 0.7), barrier passed (2026-09-26) |
-| unit_vocab_retrain_prereg_20260925.md | `obs8`'s recipe with every unit type on its own embedding row; waiting on the user (BACKLOG.md, "NEXT") |
+| unit_vocab_retrain_prereg_20260925.md | `obs8`'s recipe with every unit type on its own embedding row; done inside the parity-memory retrain (2026-10-02; docs/archive/backlog_next_20261009.md) |
 | observation_retrain_prereg_20260924.md | `obs8`, the recipe on the current observation, beat `terrain` +73 +- 13 Elo and is the reference since 2026-09-25 |
 | time_of_day_prereg_20260922.md | not run alone: batched into the observation retrain |
 | turn_gap_ref_prereg_20260921.md | the turn-level gap under the reference is RICH (7 of 60), and no forward-only pre-grader passes (2026-09-23) |
