@@ -2357,3 +2357,48 @@ they raise it.
        departure that is the user's to say.
   - **The programs and outputs of both tests** are in
     `training/metrics/wait_cause_20261216/`, with a summary.
+- **2026-12-16, 01:15: the order test: is a copy carried out in its turn
+  among the queued operations? Written before it runs.** It runs once
+  the card's compute side is back (a restart of the machine).
+  - **Why:** the staged walk named the copies and not the way. This test
+    can name it without a fault: no kernel in it reads through an index,
+    so an operation out of its turn shows as a wrong value.
+  - **What runs:** `training/metrics/wait_cause_20261216/order_test.py`
+    under four settings of the runtime, each in a fresh process, about a
+    minute each: `k3` (each launch waits, as the run), `k0` (nothing
+    waits), `k0c3` (copies wait), `k0nosdma` (nothing waits, and the
+    runtime is told not to use its copy engine: `PAL_DISABLE_SDMA=1`,
+    the setting October's record names).
+    The training is stopped for it with a STOP file and started again
+    after.
+  - **What is measured,** for each form of copy the code has or had
+    (from a pinned buffer and not waited for; from a temporary pinned
+    tensor dropped at once; from ordinary memory with a call that waits;
+    a tensor built from Python numbers on the card) and for the fix's
+    (`wesnoth_ai/host_copy.py`):
+    1. `early`: an operation queued right behind a copy reads the copy's
+       destination. How many times, of 30 a case, did it read other
+       values than the copy brought?
+    2. `late`: an operation that reads a block is queued, the block is
+       freed, and a copy lands in it. How many times did the operation
+       read other values than the block's earlier ones?
+    3. `event`: an event recorded behind a pinned copy reads complete.
+       How many times had the copy not been made?
+  - **What decides:**
+    - A wrong reading under `k0` names the way and the forms of copy it
+      takes. The fix's form must read none wrong under every setting: one
+      wrong reading there rejects the fix.
+    - No wrong reading under `k0` in any form: this test does not see
+      the cause. The fix then rests on the staged walk alone, and showing
+      it takes the walk itself from stage 5 on, a run that can fault the
+      card, which is the user's to allow.
+    - Wrong under `k0` and none under `k0nosdma`: the runtime's copy
+      engine is the cause, and that setting is a second candidate for
+      the fix.
+  - **Kill criteria:** the runner stops at the first failure or display
+    reset, and nothing else then runs on the card that day but a
+    serialized health product. Nothing runs while the other programs
+    hold 3,600 MB of the card or more.
+  - **The fix is written:** branch `fix/host-copies-wait`. Under the
+    runtime's wait it changes nothing but the path, so it merges on a
+    green CI run without the card.
