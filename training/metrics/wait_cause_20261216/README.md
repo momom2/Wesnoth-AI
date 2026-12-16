@@ -93,12 +93,14 @@ layer under it, PAL, is closed. What the reading found:
 - **The wait after each launch** (`AMD_SERIALIZE_KERNEL=3`) is a full wait
   on the stream before and after the launch; it does not touch copies.
 - **The copies' own setting** (`AMD_SERIALIZE_COPY=3`) reaches every read,
-  write, copy and fill command, whatever its direction, and waits for
-  everything queued after the command is queued
+  write, copy and fill command, whatever its direction
   (`rocclr/platform/command.hpp`, the constructors of `OneMemoryArgCommand`
-  and `TwoMemoryArgsCommand`; `command.cpp`, `Command::enqueue`). The wait
-  before the command, which the setting's description names, is not in the
-  code that was read. `wesnoth_ai/host_copy.py` waits before as well.
+  and `TwoMemoryArgsCommand`). It waits for everything queued after the
+  command is queued (`command.cpp`, `Command::enqueue`), and before it is
+  queued when the runtime has a queue thread (`commandqueue.cpp`,
+  `HostQueue::append`), which is the default (`AMD_DIRECT_DISPATCH` is off
+  in `rocclr/utils/flags.hpp`). Under direct dispatch only the wait after
+  is made. `wesnoth_ai/host_copy.py` waits before and after either way.
 
 torch records an event each time a pinned tensor that a non-waiting copy
 read is dropped. The passes' staging dropped its pinned tensor right

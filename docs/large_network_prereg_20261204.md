@@ -951,17 +951,25 @@ session to read it.
         `AMD_SERIALIZE_KERNEL=3`'s place
         (`scripts/teach_legs_local.py --wait-copies-only`, which the
         chain's teaching carries). A launch then does not wait, and the
-        runtime waits for everything queued after each copy, whatever
-        its direction. (Corrected at 01:47: this said "before and after
-        every copy". Read in `rocclr/platform/command.hpp` and
-        `command.cpp` at `rocm-6.4.2`: the setting reaches every read,
-        write, copy and fill command, and `Command::enqueue` acts on
-        its "after" half only. The wait before, which the setting's
-        description names, is not in the code that was read.)
-      - The passes' own copies of host data wait in the code as
-        well, before the copy and after it (`wesnoth_ai/host_copy.py`,
-        0.47.15): the run moves to the code that has it. The wait
-        before is the code's alone.
+        runtime waits for everything queued before each copy and again
+        after it, whatever the copy's direction.
+        - Read at `rocm-6.4.2`: the setting reaches every read, write,
+          copy and fill command (`rocclr/platform/command.hpp`); the
+          wait after is in `Command::enqueue` (`command.cpp`), and the
+          wait before in `HostQueue::append` (`commandqueue.cpp`),
+          which a command goes through when the runtime has a queue
+          thread. That is the default (`AMD_DIRECT_DISPATCH` is off in
+          `rocclr/utils/flags.hpp`) and what the first reading
+          describes for Windows. Under direct dispatch only the wait
+          after is made.
+        - Two corrections on the way, both on 2026-12-16. At 01:36 this
+          said "before and after" on the first reading's word. At 01:47
+          it was changed to "after only", from two files that do not
+          hold the wait before. At 01:57 the third file was read, and
+          "before and after" stands for the path with a queue thread.
+      - The passes' own copies of host data wait in the code as well,
+        before the copy and after it (`wesnoth_ai/host_copy.py`,
+        0.47.15): the run moves to the code that has it.
       - Anything going wrong puts the launches' wait back for good. A
         leg that ends with a status other than 0 (done), 2 (asked to
         stop) or 7 (the card's room), or a display reset during a
@@ -2547,3 +2555,9 @@ they raise it.
     departure 11). So under `k0c3` the `early` readings should all be
     right, and the `late` readings may be as under `k0`. "None wrong
     under `k0c3`" above stands for `early` only.
+  - **Corrected at 01:57, before the test:** the wait before a copy
+    is in a third file (`HostQueue::append`), on the path with a queue
+    thread, which is the default. So "none wrong under `k0c3`" stands
+    as first registered, for both readings. A wrong `late` reading
+    under `k0c3` beside a right `early` one would say that the desktop
+    dispatches directly, where only the wait after is made.
