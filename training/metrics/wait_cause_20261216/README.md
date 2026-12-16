@@ -244,7 +244,7 @@ The outputs go to `%USERPROFILE%\wesnoth_runs\wait_cause_20261216\`.
 outputs against the six predictions registered for them; it was written
 before the test ran.
 
-## The teaching without the wait at each launch (departure 11, not in effect)
+## The teaching without the wait at each launch (departure 11: 17 steps on 2026-12-16, the wait back since)
 
 `two_steps_both_ways.py` is the departure's first check
 (`docs/large_network_prereg_20261204.md`): the teaching's next two steps,
@@ -255,3 +255,31 @@ stopped:
 
     set HIP_VISIBLE_DEVICES=1
     .venv\Scripts\python training\metrics\wait_cause_20261216\two_steps_both_ways.py --out <a new folder>
+
+The check was read in the run instead, on the 16 steps after a save,
+taken first with the wait and then without. One step's gradient norm
+agreed to 10 digits where 12 were registered, so the launches' wait came
+back (`LAUNCH_WAIT`). Two measurements followed, both with the wait at
+each launch and the run stopped:
+
+- **`same_group_again.py`: one group's gradient, four times in one
+  process.** Every element is the same to the bit in the four takes but
+  for `encoder.end_turn_token` (1,024 elements): about 30 of its
+  elements differ between two takes, by at most 32 float32 spacings. It
+  is the one token row that every position of a batch reads, so the card
+  adds several gradients into it, in an order that is not fixed. That
+  moves a step's gradient norm in its fifteenth digit or beyond.
+
+      <the ROCm venv>\python training\metrics\wait_cause_20261216\same_group_again.py --run <the teaching's folder> --games-run <the simple loop's folder> --rounds 609 1027 --chunk 84 --group 25 --out <a new folder>
+
+- **The 16 steps a third time** (`two_steps_both_ways.py --ways launches
+  --state <the kept save> --after-step 2474 --steps 16
+  --layers-as-the-run`), on the code of the taking without the wait and
+  a quiet card. All 16 read as they did without the wait, the step that
+  had differed among them. The first taking had run on the earlier
+  staging, in a process hours old, and its odd step ended 88 seconds
+  before a program of the user's took the card.
+
+So the two ways of waiting read the same when nothing else differs. A
+check of this kind compares takings made on one code, from one save, in
+fresh processes, on a quiet card, and allows for the fifteenth digit.

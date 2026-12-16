@@ -944,7 +944,10 @@ session to read it.
     steps 2,475 to 2,491 only (2026-12-16, 16:05 to 16:35): its first
     check missed the registered agreement on one step of sixteen, and
     the launches' wait is back from step 2,492 (`LAUNCH_WAIT`, written
-    by hand at 16:31). See "Checks in the run".**
+    by hand at 16:31). A third taking showed at 17:49 that the
+    difference was not the wait's: taken like for like, the two ways
+    read the same on all sixteen steps. The file stands until the user
+    says. See "Checks in the run".**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1241,6 +1244,44 @@ session to read it.
            - A display reset or a failed tool ends it, and nothing more
              is run on the card today. If the user's programs take the
              card it is stopped and not started again today.
+         - **The third taking's result (17:17 to 17:49): it agrees with
+           the second taking on all 16 steps** (the first case). With
+           the wait at each launch, on `main`'s code (1648bb45) and a
+           quiet card, the 16 steps kept their layers together and
+           read as the second taking's did without the wait:
+           `grad_norm` the same to 15 digits or more on every step (the
+           largest relative difference 5.6e-16), the encoder's part of
+           the update within 1.0e-12 of itself, every other part the
+           same to every digit.
+           - Step 2,490's `grad_norm`: 2.671661255437124 in the third
+             taking (with the wait), 2.6716612554371246 in the second
+             (without), 2.6716612558160553 in the first. The third
+             differs from the first by what the second did (1.4e-10;
+             the encoder's part of the update 1.3e-7).
+           - So the launches' wait changes nothing on these steps, and
+             the first taking's step 2,490 is the odd one. That step
+             took 117 s in the first taking and 101 s in the third,
+             under the same wait; the fifteen others took the same time
+             in both to within 5 s. What made it differ is not known:
+             the earlier staging, the age of the process, or the
+             program of the user's that took the card 88 seconds after
+             it. The earlier staging is no longer in the run.
+           - No display reset. The teaching was stopped from 17:13 to
+             17:50 for it and runs since with the launches' wait
+             (1dc38da7). The three takings' readings are kept
+             (`%USERPROFILE%\wesnoth_runs\wait_cause_20261216\`:
+             `save_before_switch\log.jsonl` and
+             `log_after_switch.jsonl`, `third_taking\result.json`);
+             the save's own files are removed.
+         - **Where departure 11 stands.** Its first check holds when
+           the two ways are compared like for like, on 16 steps. Its
+           second is read on 16 steps where 100 were registered (22.8%
+           less time a decision), its third on 30 minutes (no display
+           reset). `LAUNCH_WAIT` stands, written by hand at 16:31 on a
+           comparison that held more than the wait. Removing it is the
+           user's; the run then takes the 100 steps of check 2 as
+           registered, and any end that is not an ordinary one writes
+           the file again.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured
