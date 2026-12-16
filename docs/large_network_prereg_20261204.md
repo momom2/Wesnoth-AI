@@ -1048,6 +1048,9 @@ session to read it.
          nothing else: one group's pass on 2026-12-15 and one walk of
          one group on 2026-12-16 (`s4L`). The user is told so with the
          question.
+         **Met on 2026-12-16 at 10:56:** the order test ran, the fix's
+         form read none wrong of 2,280, and a form that does not wait
+         read wrong 109 times (prediction 2; the entry of 10:54 below).
       2. The user's own yes.
       3. Tests, and CI green on `exp/wait-copies-only`: the tool's
          environment under the flag; the file written on each end that
