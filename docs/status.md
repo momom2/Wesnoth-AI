@@ -9,6 +9,38 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 
 Last updated 2026-12-16.
 
+## Now (2026-12-16)
+
+The sections below are the record, oldest first within each. This is
+where things stand.
+
+- **What trains:** the larger network (1024 wide, 12 layers, 160 million
+  parameters), taught on the stored games of the small loop's rounds 609
+  to 1027, in legs of 1,000 steps with a match after each as a reading
+  (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
+  Nothing ends the teaching (the user, 2026-12-08); its own games follow
+  when the stored games are used up.
+  - It has taken 2,393 steps. Against the reference, sampling, it read
+    -750.7 ± 54.0 Elo after 1,000 steps and -258.6 ± 15.8 after 2,000.
+  - **It is stopped since 2026-12-16, 00:39.** A test faulted the card,
+    and the card's compute side is down until the machine restarts. The
+    run starts again by itself at the user's sign-in after a restart.
+- **The small loop** is stopped at round 1040, on the user's word. Its
+  last two matches average +204.8 Elo against the reference, which is the
+  level of the series before them (+195.6; the difference is within
+  ± 10.6).
+- **The reference player** is unchanged: `own2`
+  (`configs/reference_player.json`). Nothing has been adopted since.
+- **The card's fault of October is reproduced and has a fix in the code**
+  (0.47.15): it needs copies between the host and the card that are not
+  waited for. A test that cannot fault is registered to check how, and
+  the teaching without the wait at each launch (about a fifth less time
+  a step) is built and waits for that test and the user's yes
+  (departure 11).
+- **Waiting for the user:** a restart of the machine; a yes or no to
+  departure 11 once the test has run; the files, checkpoints and history
+  that earlier rulings keep, and the design questions listed under "Open".
+
 ## In one paragraph
 
 Self-play now beats the reference. The policy-iteration rounds, run on the

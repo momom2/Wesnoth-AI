@@ -978,7 +978,11 @@ session to read it.
     - **What it exposes.** A fault is a black screen for a few seconds,
       and the card's compute side may then be down until the machine
       restarts, as on 2026-12-16. The run stops, and starts again at
-      the user's sign-in with the wait back.
+      the user's sign-in with the wait back. The teaching does not run
+      while a game has the card, so a fault would come while the
+      machine's ordinary programs are open, and the screen's reset
+      reaches them too. Three such resets happened on 2026-12-16 from
+      00:43; whether anything of the user's suffered is theirs to say.
     - **Before it takes effect.**
       1. The order test has run on the card, which it cannot fault,
          and the fix's form of copy reads none wrong (results of
