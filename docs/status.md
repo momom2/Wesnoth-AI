@@ -447,7 +447,7 @@ both sides, 3,200 decisive games on the same seeds:
     `plan_tournament.py`, `turn_search.py`, `wesnoth_ai/trainer.py`).
     Removing the earlier self-play means cutting those imports first.
   - **Not done:** eight functions the Rust core exports and no Python
-    calls (BACKLOG schedules six); two Rust comments that cite the
+    calls (BACKLOG, "What the October program left open", schedules six); two Rust comments that cite the
     removed swap detector. Both wait for a wheel rebuild, which is not
     installed beside a live run.
   - **The history is 133 MB and removals do not shrink it.** That

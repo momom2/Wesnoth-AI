@@ -196,8 +196,7 @@ add-ons/wesnoth_ai/   Lua side of the eval bridge.
   trains now, how it got here, the reference player, the open questions.
 - **[CLAUDE.md](CLAUDE.md)** — the instructions: principles, rulings,
   the code map, and the working agreements.
-- **[BACKLOG.md](BACKLOG.md)** — open items and older rulings (its NEXT
-  section dates from 2026-10-09).
+- **[BACKLOG.md](BACKLOG.md)** — open items and older rulings.
 - **[docs/README.md](docs/README.md)** — what each document in docs/ is,
   and the environment variables the code reads.
 - **[docs/wesnoth_rules.md](docs/wesnoth_rules.md)** — catalog of
