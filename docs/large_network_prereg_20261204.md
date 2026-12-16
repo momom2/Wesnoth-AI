@@ -23,8 +23,10 @@ deciding number is written here before that step launches.
   reference, with a slope of −0.4 ± 2.3 Elo per 100 rounds
   (`docs/simple_loop_prereg_20261117.md`, "Results").
 - The user watched a self-play game, named six weaknesses, and ruled on
-  their diagnosis (`docs/status.md`, "The user's rulings on the
-  diagnosis"; readings in `training/metrics/play_diagnosis_20261204/`):
+  their diagnosis ("The user's rulings on the diagnosis", in
+  `docs/status.md` until 2026-12-16 and since in
+  `docs/archive/status_one_paragraph_20261216.md`; readings in
+  `training/metrics/play_diagnosis_20261204/`):
   nothing for the first four, two changes of what the network is shown,
   and: "For the rest, I guess it's time to upscale the network. Let's try
   to 10x the number of parameters."
@@ -935,6 +937,118 @@ session to read it.
       rate, the legs.
     - Written at 16:50, with the run going on at departure 6's setting
       (it went on at 16:39 from its save of step 1,801).
+
+11. **2026-12-16. The teaching's legs wait for the card at each copy
+    between the host and the card, and not at each launch. Proposed: it
+    is not in effect, and takes effect only on the user's own yes.**
+    - **Why.** The wait after each launch costs about a fifth of a
+      step (results of step 5, 2026-12-15: one group's gradient in
+      66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
+      The fault that the wait protects against needs the copies between
+      the host and the card to go unwaited (2026-12-16: the staged walk
+      is clean with a wait at each copy and nowhere else, and faults
+      once the copies are released too).
+    - **What changes.**
+      - A leg's tool runs with `AMD_SERIALIZE_COPY=3` in
+        `AMD_SERIALIZE_KERNEL=3`'s place
+        (`scripts/teach_legs_local.py --wait-copies-only`, which the
+        chain's teaching carries). A launch then does not wait, and the
+        runtime waits for everything queued before each copy and again
+        after it, whatever the copy's direction.
+        - Read at `rocm-6.4.2`: the setting reaches every read, write,
+          copy and fill command (`rocclr/platform/command.hpp`); the
+          wait after is in `Command::enqueue` (`command.cpp`), and the
+          wait before in `HostQueue::append` (`commandqueue.cpp`),
+          which a command goes through when the runtime has a queue
+          thread. That is the default (`AMD_DIRECT_DISPATCH` is off in
+          `rocclr/utils/flags.hpp`) and what the first reading
+          describes for Windows. Under direct dispatch only the wait
+          after is made.
+        - Two corrections on the way, both on 2026-12-16. At 01:36 this
+          said "before and after" on the first reading's word. At 01:47
+          it was changed to "after only", from two files that do not
+          hold the wait before. At 01:57 the third file was read, and
+          "before and after" stands for the path with a queue thread.
+      - The passes' own copies of host data wait in the code as well,
+        before the copy and after it (`wesnoth_ai/host_copy.py`,
+        0.47.15): the run moves to the code that has it.
+      - Anything going wrong puts the launches' wait back for good:
+        the file `LAUNCH_WAIT` is written in the run's directory, and
+        while it stands every leg runs as today, across restarts. Only
+        a person removes it. What writes it:
+        - a leg that ends with a status other than 0 (done), 2 (asked
+          to stop) or 7 (the card's room), or with an error of the
+          runner's own;
+        - a display reset while the tool runs, whatever its status,
+          and also when the tool was then stopped for the user's
+          programs. The runner reads the resets over each run of the
+          tool: the tool's own reading comes once a step, and misses
+          its last moments;
+        - a display reset during a match;
+        - a leg whose end the runner did not see (it was killed, or
+          the machine went down), when Windows' System log holds a
+          display reset or a shutdown that was not clean since the
+          tool began, or cannot be read. A restart that Windows or
+          the user asked for leaves neither, and holds nothing
+          against the leg.
+      - A review of the branch on 2026-12-16 found ends of a leg that
+        wrote nothing: a reset in the tool's last moments, a reset
+        before a stop for the user's programs, the runner's death, and
+        an error of the runner's. The list above is the branch since
+        02:09 (477b8bf8), each case with its test.
+      - The matches are unchanged: their server has always run without
+        the wait, with its own staging.
+    - **Why the result is the same.** The same operations run in the
+      same order on one queue; the wait changes when the host goes on,
+      not what the card computes. Measured on one group on 2026-12-15:
+      the same loss to its last digit, and the gradient's sum equal to
+      15 digits.
+    - **What it exposes.** A fault is a black screen for a few seconds,
+      and the card's compute side may then be down until the machine
+      restarts, as on 2026-12-16. The run stops, and starts again at
+      the user's sign-in with the wait back. The teaching does not run
+      while a game has the card, so a fault would come while the
+      machine's ordinary programs are open, and the screen's reset
+      reaches them too. Three such resets happened on 2026-12-16 from
+      00:43; whether anything of the user's suffered is theirs to say.
+    - **Before it takes effect.**
+      1. The order test has run on the card, which it cannot fault,
+         and the fix's form of copy reads none wrong (results of
+         step 5, the registrations of 2026-12-16). That reading says
+         something of the fix only if a form that does not wait reads
+         wrong (prediction 1 or 2). If none does, the switch rests on
+         the two runs that were clean with the copies waited for and
+         nothing else: one group's pass on 2026-12-15 and one walk of
+         one group on 2026-12-16 (`s4L`). The user is told so with the
+         question.
+      2. The user's own yes.
+      3. Tests, and CI green on `exp/wait-copies-only`: the tool's
+         environment under the flag; the file written on each kind of
+         failure, and the legs serialized after it across restarts;
+         nothing written without the flag.
+    - **Checks in the run.**
+      1. The two steps after the switch are taught again from the same
+         save with the launches' wait: the same `policy_ce`, `value_ce`
+         and `grad_norm` on each, as steps 1,688 and 1,689 were
+         compared on 2026-12-14.
+      2. Seconds a decision over the first 100 steps, against the 300
+         steps before, steps that keep their layers together compared
+         with steps that do: at least 10% less. The one group measured
+         read 23%. The 300 steps before the stop at step 2,393 all
+         kept their layers together and took 121.6 ms a decision
+         (8.22 decisions a second).
+      3. No display reset, read from Windows' events at each step as
+         today, and by the runner over each run of the tool.
+    - **Kill criteria.** Check 1 differs: the file is written by hand,
+      and the difference is a finding to root-cause. Check 2 under 10%:
+      the file is written by hand, since the exposure then buys too
+      little. A display reset or a failed leg: the runner writes the
+      file, and the wait stays for good.
+    - **What stands:** the levels, the legs, the groups, the learning
+      rate, the matches, departure 10's choice.
+    - Written at 01:35, with the card's compute side down and the run
+      stopped at step 2,393. The code is on `exp/wait-copies-only`
+      (477b8bf8 since 02:09), not merged.
 
 ## Results
 
@@ -2357,3 +2471,119 @@ they raise it.
        departure that is the user's to say.
   - **The programs and outputs of both tests** are in
     `training/metrics/wait_cause_20261216/`, with a summary.
+- **2026-12-16, 01:15: the order test: is a copy carried out in its turn
+  among the queued operations? Written before it runs.** It runs once
+  the card's compute side is back (a restart of the machine).
+  - **Why:** the staged walk named the copies and not the way. This test
+    can name it without a fault: no kernel in it reads through an index,
+    so an operation out of its turn shows as a wrong value.
+  - **What runs:** `training/metrics/wait_cause_20261216/order_test.py`
+    under four settings of the runtime, each in a fresh process, about a
+    minute each: `k3` (each launch waits, as the run), `k0` (nothing
+    waits), `k0c3` (copies wait), `k0nosdma` (nothing waits, and the
+    runtime is told not to use its copy engine: `PAL_DISABLE_SDMA=1`,
+    the setting October's record names).
+    The training is stopped for it with a STOP file and started again
+    after.
+  - **What is measured,** for each form of copy the code has or had
+    (from a pinned buffer and not waited for; from a temporary pinned
+    tensor dropped at once; from ordinary memory with a call that waits;
+    a tensor built from Python numbers on the card) and for the fix's
+    (`wesnoth_ai/host_copy.py`):
+    1. `early`: an operation queued right behind a copy reads the copy's
+       destination. How many times, of 30 a case, did it read other
+       values than the copy brought?
+    2. `late`: an operation that reads a block is queued, the block is
+       freed, and a copy lands in it. How many times did the operation
+       read other values than the block's earlier ones?
+    3. `event`: an event recorded behind a pinned copy reads complete.
+       How many times had the copy not been made?
+  - **What decides:**
+    - A wrong reading under `k0` names the way and the forms of copy it
+      takes. The fix's form must read none wrong under every setting: one
+      wrong reading there rejects the fix.
+    - No wrong reading under `k0` in any form: this test does not see
+      the cause. The fix then rests on the staged walk alone, and showing
+      it takes the walk itself from stage 5 on, a run that can fault the
+      card, which is the user's to allow.
+    - Wrong under `k0` and none under `k0nosdma`: the runtime's copy
+      engine is the cause, and that setting is a second candidate for
+      the fix.
+  - **Kill criteria:** the runner stops at the first failure or display
+    reset, and nothing else then runs on the card that day but a
+    serialized health product. Nothing runs while the other programs
+    hold 3,600 MB of the card or more.
+  - **The fix is written:** branch `fix/host-copies-wait`. Under the
+    runtime's wait it changes nothing but the path, so it merges on a
+    green CI run without the card.
+- **2026-12-16, 01:25: the runtime's source gives a way a copy goes out of
+  its turn; the order test gains the cases that check it, and what the
+  reading predicts is written here before the test runs.**
+  - **The reading** (AMD's public runtime, `ROCm/clr` at `rocm-6.4.2`, by
+    a subagent; nothing was run; files and lines in
+    `training/metrics/wait_cause_20261216/README.md` on the fix's
+    branch):
+    - On Windows a copy of 1 KiB or more runs on a copy engine of its
+      own. A smaller one goes in the kernels' queue.
+    - One record of what is pending makes a kernel wait for a copy
+      queued before it, and a copy for a kernel. Any event recorded on
+      the stream clears that record.
+    - torch records an event each time a pinned tensor that a
+      non-waiting copy read is dropped. The passes' staging dropped its
+      pinned tensor right after asking for the copy, so the kernels that
+      followed were not made to wait for it.
+    - A copy from ordinary memory returns once everything queued before
+      it is done; but after an event, it too may land before a kernel
+      queued earlier.
+  - **The test's added cases:** each form of copy plain and with an
+    event recorded between the copy and the operation; a size under
+    1 KiB (512 bytes) beside 2 KB, 4 KB, 64 KB and 1 MB; and the match
+    server's form, a pinned tensor kept until the operations that read
+    its copy are queued. 20 trials a case.
+  - **What the reading predicts under `k0`** (nothing waits):
+    1. `early`, 1 KiB and over, an event between the copy and torch's
+       operation (the `temporary` form always has one): wrong readings,
+       not at every trial, since the kernel and the copy then race.
+    2. `late`, 1 KiB and over, an event between the queued operation and
+       the copy, a 10 ms product queued first: wrong readings for the
+       forms that do not wait, and perhaps for a copy from ordinary
+       memory too.
+    3. Under 1 KiB: none wrong, in any form.
+    4. The `pinned` and `held` forms without an event in between: none
+       wrong.
+    5. The fix's form: none wrong, in any case.
+    6. The own kernel as the operation: none wrong in `early`, since it
+       passes its memory as parameters. A wrong reading there says the
+       runtime's second guard does not hold either.
+  - **And under the other settings:** none wrong under `k3` (each launch
+    waits), `k0c3` (copies wait) or `k0nosdma` (no copy engine).
+  - **What decides,** beside the registration above: predictions 1 or 2
+    met, with 3, 4 and 5, confirm the reading and name the cause.
+    Prediction 5 failing rejects the fix. Predictions 1 and 2 both
+    failing leave the reading unconfirmed: the race may not be lost in
+    these cases, and the fix rests on the staged walk alone.
+  - **Noted at 01:37, before the test: the match server's record
+    speaks against prediction 2.** Read in `tools/serve_stage.py`: when
+    batches overlap (every desktop match), a batch's kernels are
+    queued, events are recorded, and the next batch's copies follow,
+    which is prediction 2's order. Those copies would usually land in
+    memory the batch before has just freed (by torch's allocator; not
+    checked), its index among it. If a copy could run ahead there, a
+    batch would read another's index, and a fault or plainly wrong
+    play would have shown in hundreds of hours of matches. Neither
+    has. So prediction 2 may fail while prediction 1 holds: something
+    the source that was read does not show would then keep a copy
+    behind the kernels queued before it. The same record fits
+    prediction 4: the server records no event between its copies and
+    the kernels that read them.
+  - **Noted at 01:47, before the test: under `k0c3` the runtime waits
+    after a copy and not before** (the source, as corrected in
+    departure 11). So under `k0c3` the `early` readings should all be
+    right, and the `late` readings may be as under `k0`. "None wrong
+    under `k0c3`" above stands for `early` only.
+  - **Corrected at 01:57, before the test:** the wait before a copy
+    is in a third file (`HostQueue::append`), on the path with a queue
+    thread, which is the default. So "none wrong under `k0c3`" stands
+    as first registered, for both readings. A wrong `late` reading
+    under `k0c3` beside a right `early` one would say that the desktop
+    dispatches directly, where only the wait after is made.

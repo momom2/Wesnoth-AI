@@ -92,6 +92,15 @@ layer under it, PAL, is closed. What the reading found:
   torch's reuse of a pinned block is sound, as the copy test measured.
 - **The wait after each launch** (`AMD_SERIALIZE_KERNEL=3`) is a full wait
   on the stream before and after the launch; it does not touch copies.
+- **The copies' own setting** (`AMD_SERIALIZE_COPY=3`) reaches every read,
+  write, copy and fill command, whatever its direction
+  (`rocclr/platform/command.hpp`, the constructors of `OneMemoryArgCommand`
+  and `TwoMemoryArgsCommand`). It waits for everything queued after the
+  command is queued (`command.cpp`, `Command::enqueue`), and before it is
+  queued when the runtime has a queue thread (`commandqueue.cpp`,
+  `HostQueue::append`), which is the default (`AMD_DIRECT_DISPATCH` is off
+  in `rocclr/utils/flags.hpp`). Under direct dispatch only the wait after
+  is made. `wesnoth_ai/host_copy.py` waits before and after either way.
 
 torch records an event each time a pinned tensor that a non-waiting copy
 read is dropped. The passes' staging dropped its pinned tensor right
@@ -107,9 +116,18 @@ It fits what was measured:
 - the staged walk is clean while a wait follows each copy;
 - the first copy test saw no wrong copy, since it waited before it read;
 - the match server keeps its pinned buffers until the forward is queued,
-  so torch's event comes after the kernels that read the copies (a reading
-  of `tools/serve_stage.py`; the events it records itself were not
-  checked).
+  and records its own events before a batch's copies and after its
+  kernels, so no event comes between a copy and the kernels that read it
+  (`tools/serve_stage.py`).
+
+One thing does not fit, and is noted before the test runs. By the reading
+a copy is not made to wait for kernels queued before an event either. When
+the match server's batches overlap, the next batch's copies follow the
+batch before's kernels and events, and would usually land in memory that
+batch has just freed. No fault and no plainly wrong play has come of it in
+hundreds of hours. Something the source that was read does not show may
+keep a copy behind the kernels queued before it; the order test has the
+case (`late`, the `held` form, with an event).
 
 ## The fix, and the test that checks the reading (not run yet)
 
@@ -145,6 +163,9 @@ on can fault the card, which then needs a restart of the machine.
     powershell -File training\metrics\wait_cause_20261216\run_fault_stages.ps1 -Runs ref,s0L,s4L
 
 The outputs go to `%USERPROFILE%\wesnoth_runs\wait_cause_20261216\`.
+`read_order_test.py <that folder>\order_test` prints the order test's
+outputs against the six predictions registered for them; it was written
+before the test ran.
 
 ## The teaching without the wait at each launch (departure 11, not in effect)
 
