@@ -72,8 +72,8 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    ToolStopped, below_normal_priority, default_tools_python, display_resets_since, keep_awake, log,
-    require_visible_gpu, reset_reason, run_match, run_tool,
+    ToolStopped, WatchedRunner, below_normal_priority, default_tools_python, display_resets_since, keep_awake,
+    log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
@@ -153,14 +153,16 @@ class Legs:
         return 0
 
     # ---- a part on the card -------------------------------------------------
-    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None) -> Optional[int]:
+    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None,
+                 runner=None) -> Optional[int]:
         """A part to its end or its cut, waiting and stepping aside for the
         user's programs under `policy` (default: the teaching's); None when
-        a STOP file ended a wait."""
+        a STOP file ended a wait. `runner` runs the tool once (default:
+        the run's)."""
         try:
             return run_match(self.out, name, cmd, log_name, cut_min, self.a.python,
                              gpu_yield=policy if policy is not None else self.gpu_yield,
-                             runner=self.runner, poll_s=self.poll_s, while_waiting=self.stop_asked)
+                             runner=runner or self.runner, poll_s=self.poll_s, while_waiting=self.stop_asked)
         except ToolStopped:
             return None
 
@@ -184,22 +186,24 @@ class Legs:
     def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
         """The match of the network after `step` steps: its line in
         legs.json, or None when the run stops (a STOP file while waiting, a
-        display reset: `self.status`)."""
+        display reset while its tool ran: `self.status`)."""
         d = self.out / "matches" / f"step_{step:06d}"
         cmd = [MATCH, "--label", f"t{step:06d}", "--checkpoint", str(spec), "--out", str(d),
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
                "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
-        t0 = time.time()
-        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield)
-        if rc is None:
-            self.status = EXIT_STOP
-            return None
-        n = self.resets(t0)
+        # The resets are the match's while its tool runs, not while it waits for the card.
+        watched = WatchedRunner(self.runner, self.resets)
+        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
+                           runner=watched)
+        n = watched.n                       # read before a stop is passed on: a reset is not lost behind one
         if n or rc == 5:
             self.status = self.halt(reset_reason(n, f"the match at step {step}") if n
                                     else f"the match at step {step} stopped itself (rc 5)")
+            return None
+        if rc is None:
+            self.status = EXIT_STOP
             return None
         result = _read_json(d / "result.json", None) or {}
         complete = rc == 0 and result.get("elo") is not None and bool(result.get("complete"))

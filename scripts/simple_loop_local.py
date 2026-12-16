@@ -77,8 +77,8 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    MATCH_SHORT, Steps, Stopped, ToolStopped, below_normal_priority, default_tools_python, display_resets_since,
-    keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    MATCH_SHORT, Steps, Stopped, ToolStopped, WatchedRunner, below_normal_priority, default_tools_python,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 from scripts.match_local import POOL  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
@@ -240,21 +240,23 @@ class Loop:
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float) -> int:
         """A GPU tool to its end or its cut, waiting and stepping aside for
         the user's programs under --yield-gpu and --yield-gpu-mb (it is then
-        run again); a STOP file ends such a wait, and a display reset during
-        the tool writes STOP and ends the run."""
+        run again); a STOP file ends such a wait, and a display reset while
+        the tool runs writes STOP and ends the run. A reset while the tool
+        waits for the card is not the tool's."""
         self.steps.check_stop(name)
-        t0 = time.time()
+        watched, stopped = WatchedRunner(self.runner, self.resets), None
         try:
             rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
-                           runner=self.runner, poll_s=self.poll_s,
+                           runner=watched, poll_s=self.poll_s,
                            while_waiting=lambda: "a STOP file" if (self.out / "STOP").exists() else None)
         except ToolStopped as e:
-            raise Stopped(f"STOP found while {name} waited for the GPU") from e
-        n = self.resets(t0)
-        if n:
-            why = reset_reason(n, name)
+            stopped = e
+        if watched.n:                           # read before a stop is passed on: a reset is not lost behind one
+            why = reset_reason(watched.n, name)
             (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
             raise Stopped(why)
+        if stopped is not None:
+            raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
         return rc
 
     def fail(self, why: str) -> None:
