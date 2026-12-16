@@ -1,8 +1,9 @@
 # Readings behind the diagnosis of 2026-12-04
 
 The user watched a self-play game of the simple loop's network after round
-1024 and listed six weaknesses (`docs/status.md`, "The run is stopped since
-2026-12-04"). These readings were taken to check, for each, whether a
+1024 and listed six weaknesses ("The run is stopped since 2026-12-04", in
+`docs/status.md` until 2026-12-16 and since in
+`docs/archive/status_one_paragraph_20261216.md`). These readings were taken to check, for each, whether a
 training incentive or a missing input may be behind it. They read the
 stored games of rounds 1026 and 1027 and the checkpoint of round 1024;
 nothing was trained and nothing was changed. All on the CPU, after the run

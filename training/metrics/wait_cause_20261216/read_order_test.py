@@ -61,6 +61,14 @@ def predictions(table) -> Dict[str, dict]:
     }
 
 
+def same_block(out: dict, reading: str) -> Tuple[int, int]:
+    """(trials whose copy landed in the block the reading watches, trials)
+    of `reading`. A late reading can only go wrong on such a trial."""
+    table = out.get(reading, {})
+    return (sum(int(c["the_block_was_the_same"]) for c in table.values()),
+            sum(int(c["trials"]) for c in table.values()))
+
+
 def verdict(p: Dict[str, dict]) -> str:
     if not p["5"]["met"]:
         return "the fix's form read wrong values: the fix is rejected as built"
@@ -87,6 +95,11 @@ def main(argv=None) -> int:
     table = cases(outs["k0"])
     some = {":".join(key): f"{w} of {n}" for key, (w, n) in table.items() if w}
     print(f"  every case with a wrong reading: {some or 'none'}")
+    for reading in ("early", "late"):
+        same, trials = same_block(outs["k0"], reading)
+        print(f"  {reading}: the copy landed in the watched block on {same} of {trials} trials"
+              + ("" if reading == "early" or 2 * same >= trials else
+                 ": a late reading can only go wrong there, so this one tested little"))
     event = outs["k0"].get("wrong", {}).get("event")
     print(f"  an event read complete before its copy was made: {event} time(s) (torch's reuse of a pinned block "
           f"is sound when 0)")

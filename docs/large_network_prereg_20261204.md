@@ -23,8 +23,10 @@ deciding number is written here before that step launches.
   reference, with a slope of −0.4 ± 2.3 Elo per 100 rounds
   (`docs/simple_loop_prereg_20261117.md`, "Results").
 - The user watched a self-play game, named six weaknesses, and ruled on
-  their diagnosis (`docs/status.md`, "The user's rulings on the
-  diagnosis"; readings in `training/metrics/play_diagnosis_20261204/`):
+  their diagnosis ("The user's rulings on the diagnosis", in
+  `docs/status.md` until 2026-12-16 and since in
+  `docs/archive/status_one_paragraph_20261216.md`; readings in
+  `training/metrics/play_diagnosis_20261204/`):
   nothing for the first four, two changes of what the network is shown,
   and: "For the rest, I guess it's time to upscale the network. Let's try
   to 10x the number of parameters."
@@ -1012,7 +1014,13 @@ session to read it.
     - **Before it takes effect.**
       1. The order test has run on the card, which it cannot fault,
          and the fix's form of copy reads none wrong (results of
-         step 5, the registrations of 2026-12-16).
+         step 5, the registrations of 2026-12-16). That reading says
+         something of the fix only if a form that does not wait reads
+         wrong (prediction 1 or 2). If none does, the switch rests on
+         the two runs that were clean with the copies waited for and
+         nothing else: one group's pass on 2026-12-15 and one walk of
+         one group on 2026-12-16 (`s4L`). The user is told so with the
+         question.
       2. The user's own yes.
       3. Tests, and CI green on `exp/wait-copies-only`: the tool's
          environment under the flag; the file written on each kind of
