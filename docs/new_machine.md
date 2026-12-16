@@ -146,6 +146,44 @@ Steps 1 to 3 come before the first Claude Code session that touches a key.
      resets the display driver (System event 4101). Both scripts stop on
      one.
 
+9. **Restarting the desktop with nobody at the keyboard** (user ruling
+   2026-12-16: inside a stretch of hours the user gives a session to work
+   in, a restart the machine needs is the session's to make).
+   - **What comes back by itself.** After a restart ordered while the
+     user is signed in, Windows signs them in again and locks the session
+     (automatic restart sign-on, which is on unless a policy or the
+     account's sign-in options switch it off), and the run's scheduled
+     task starts the training at that sign-in. After a power loss, a
+     crash or a restart ordered from the sign-in screen, the machine
+     waits at the sign-in screen.
+   - **What does not:** the Claude app does not open at sign-in.
+   - **The steps,** from the session:
+     1. Lift the session's own pause of the run (its STOP file), and
+        write where things stand in the hand-over note.
+     2. Leave a wake-up: a one-time scheduled task of the app, due ten
+        minutes later. Its prompt sends the session's id a message that
+        says what happened and what to check first (the card works, the
+        training has started again), and says what to do when the
+        message cannot be delivered. A task that falls due while the app
+        is closed runs when the app opens.
+     3. Run the script:
+
+        ```powershell
+        powershell -NoProfile -ExecutionPolicy Bypass -File scripts\restart_desktop.ps1 -Restart
+        ```
+
+        It refuses when the sign-in is switched off, when the run's task
+        is missing or disabled, or when a STOP file of the session's is
+        left. Otherwise it writes a RunOnce entry that opens the app once
+        (Windows deletes the entry as it runs it) and runs
+        `shutdown /g /f /t 30`. Without `-Restart` it only checks.
+   - **The open programs are closed without being asked.** Say
+     afterwards that the machine was restarted, and why.
+   - **Not shown end to end yet.** The sign-in by itself is what this
+     machine has done after restarts ordered from the Start menu and by
+     Windows Update. A restart ordered by this script has not been made:
+     the first one is its test.
+
 Copy by hand anything else you want: the Claude Code session transcripts
 (`~/.claude/projects/<key>/*.jsonl`, 1.6 GB) and the Kaggle credential
 (`kaggle/kaggle_token.txt`).

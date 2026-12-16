@@ -6,6 +6,8 @@ param([Parameter(Mandatory = $true)][string[]]$Labels,
       [ValidateSet('async_hazard', 'order_test')][string]$Program = 'order_test',
       [string]$Out = '',
       [string]$Python = "$env:USERPROFILE\venvs\wesnoth_rocm\Scripts\python.exe")
+# `powershell -File` passes a list as one word, commas and all: split it here.
+$Labels = @($Labels | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $S = $PSScriptRoot
 $out = $Out
 if (-not $out) { $out = "$env:USERPROFILE\wesnoth_runs\wait_cause_20261216\$Program" }

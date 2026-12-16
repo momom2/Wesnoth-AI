@@ -241,9 +241,13 @@ The user's, with dates. Ask before acting against one.
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
   threads. At below-normal, one cost a round about an hour.
-- **A run must resume from its own markers.** A Windows Update restart ends
-  everything, and after a reboot the machine waits at the sign-in screen.
-  `--keep-awake` holds it awake while a run lives.
+- **A run must resume from its own markers.** A restart ends everything.
+  - After a restart ordered while the user is signed in, Windows signs
+    them in again by itself and locks the session, and the run's
+    scheduled task starts it again at that sign-in.
+  - After a power loss, a crash or a restart ordered from the sign-in
+    screen, the machine waits at the sign-in screen.
+  - `--keep-awake` holds it awake while a run lives.
 
 ## Code map
 
@@ -289,7 +293,8 @@ The user's, with dates. Ask before acting against one.
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds), `teach_legs_local.py` and `teach_local.py` (the larger
     network's teaching), `match_local.py`, `local_machine.py`,
-    `gpu_yield.py`;
+    `gpu_yield.py`, `restart_desktop.ps1` (a restart that comes back
+    with nobody at the keyboard);
   - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,
     `stage_c_local.py`, `p_local.py`, `rounds_local.py`, `chain_local.py`;
   - the box's: `rent_box.py`, `scripts/box/`, `*_box.sh`;
@@ -481,6 +486,11 @@ The user's, with dates. Ask before acting against one.
 - **Do not park work behind the user's answer** (2026-12-07). When
   something is theirs to decide, say it in plain terms with the default
   taken, and go on.
+- **A stretch of hours to work in means the user is away for all of it**
+  (2026-12-16). Nothing in it waits for them. When the machine needs a
+  restart to go on (the card's compute side is down), leave a wake-up and
+  restart it: `scripts/restart_desktop.ps1` (`docs/new_machine.md`,
+  step 9).
 - **Ask first before:**
   - force-pushing;
   - deleting a branch whose work is unmerged, or deleting tracked files;

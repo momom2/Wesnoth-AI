@@ -2137,8 +2137,8 @@ rounds); neither was registered, and neither is a reading of strength.
 **How deterministic the policy is** (`played_logp.py`,
 `played_logp_1_1025.json`). Each decision logs the log probability the
 policy gave the action it sampled. Its mean over a round's 102 self
-games is minus the policy's mean entropy at the positions it meets:
-nearer 0 is more deterministic. Every 32nd round was read; each mean is
+games estimates minus the policy's mean entropy at the positions it
+meets: nearer 0 is more deterministic. Every 32nd round was read; each mean is
 ± 0.01 to 0.02, the games as units.
 
 | Round | All decisions | Attacks | Moves | Recruits | End of turn |
@@ -2164,14 +2164,21 @@ nearer 0 is more deterministic. Every 32nd round was read; each mean is
   at rounds 128 to 160, and +195.6 ± 2.8 with no trend over rounds 624
   to 1024 (`docs/simple_loop_prereg_20261117.md` and "Match 26" above).
   The matches play the policy as it samples, so a policy that
-  concentrates on its own first choices gains there by that alone.
+  concentrates on its own first choices can gain there by that alone:
+  the start network read 75 Elo lower sampling than at the reference's
+  decode.
   `docs/status.md` has the same of the rounds before this loop ("The
   rounds mostly sharpen the sampled policy toward its own argmax ...
   That headroom is finite").
-- **Not read: whether the choices themselves improved.** The one match
-  at the reference's decode is round 208's (+152.2 ± 13.5, against the
-  start network's +114.7: no change read). A match of a late network at
-  that decode would tell; it needs the card.
+- **Whether the choices themselves improved was not read then. It is
+  since:** the match of round 1040's network at the reference's decode,
+  played on 2026-12-16, reads +231.1 ± 15.1, against the start
+  network's +114.7 ± 6.5 and round 208's +152.2 ± 13.5
+  (`docs/loop_pure_match_prereg_20261120.md`, "A second match"). The
+  loop improved the network's choices, and sampling now costs it 21.5 ±
+  21.0 Elo where it cost the start network 75.5 ± 14.0. The earlier
+  matches were played before the rules' change of round 609, which that
+  document allows for.
 
 **Whether separate spans' moves share a direction** (`span_cosines.py`,
 `span_cosines_0_1024.json`). A group's move over a span is the
