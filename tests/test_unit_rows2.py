@@ -141,8 +141,8 @@ def combat_modifier(alignment: str, lawful_bonus: int) -> int:
 
 
 def round_damage(base: int, bonus: int, divisor: int) -> int:
-    """src/utils/math.hpp `round_damage` (1.18.4): to the nearest, a half
-    away from the base damage, at least 1."""
+    """src/utils/math.hpp:80 `round_damage` (1.18.4): to the nearest, a half
+    toward the base damage, at least 1."""
     if base == 0:
         return 0
     rounding = divisor // 2 - (0 if bonus < divisor or divisor == 1 else 1)

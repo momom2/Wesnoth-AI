@@ -925,8 +925,11 @@ both sides, 3,200 decisive games on the same seeds:
     Plan Unit Advance modification lets a player;
   - the bounced recruit's hex, which CLAUDE.md's Principle 6 says the
     encoder shows and the code writes as 0.
-- **Not the user's, a chore:** the stale comments the audit lists, and
-  hand-computed tests of the fights' columns for the weapon specials.
+
+  The audit's two chores are done (2026-12-16): its stale comments are
+  corrected (0.48.10), and the fights' columns under the weapon specials
+  are pinned by tests worked by hand, which found the columns right
+  (0.48.11, `tests/test_fight_columns_specials.py`).
 - **Resume the lean line, or leave it stopped.** It stopped in round 23's
   games on 2026-11-10 (departure 48; "How it got here"). Rounds 23 and 24
   with round 24's claim and argmax match would give departures 43 and 44

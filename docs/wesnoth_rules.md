@@ -146,6 +146,64 @@ which silently overpriced every village hex. The Lua/WML code
 doesn't make the rule explicit; you have to read `movetype.cpp` to
 see the marker semantics.
 
+### A negative defence entry is a cap, and it holds on a mixed hex
+
+A movetype's defence entry may be negative (a Horseman's `forest=-70`,
+a Gryphon Rider's `fungus=-70`). Its size is the chance to be hit on
+that terrain. It is also a floor on the chance to be hit on every hex
+that has that terrain among its defence aliases, whatever the other
+alias gives.
+
+`src/movetype.cpp:40-50` (1.18.4):
+```cpp
+	/** Converts config defense values to a "max" value. */
+	int config_to_max(int value)
+	{
+		return value < 0 ? -value : value;
+	}
+
+	/** Converts config defense values to a "min" value. */
+	int config_to_min(int value)
+	{
+		return value < 0 ? -value : 0;
+	}
+```
+
+`src/movetype.cpp:83-86` (the arguments are min, max, the converter,
+`use_move`, `high_is_good`):
+```cpp
+const movetype::terrain_info::parameters
+	movetype::terrain_defense::params_min_(0, 100, config_to_min, false, true);
+const movetype::terrain_info::parameters
+	movetype::terrain_defense::params_max_(0, 100, config_to_max, false, false);
+```
+
+`src/movetype.hpp:194-196`:
+```cpp
+		/** Returns the defense associated with the given terrain. */
+		int defense(const t_translation::terrain_code & terrain) const
+		{ return std::max(min_.value(terrain), max_.value(terrain)); }
+```
+
+So two tables are walked over the hex's aliases. The usual one takes the
+sizes and prefers the lowest chance to be hit; the cap's takes the size
+of a negative entry and 0 for the rest, and prefers the highest. The
+chance to be hit is the larger of the two.
+
+- A Horseman (flat 60, forest -70) in pines on grass (`Gs^Fp`, which
+  defends as the better of its base and forest): the usual table gives
+  min(60, 70) = 60, the cap's max(0, 70) = 70, so it is hit at 70%.
+- A Gryphon Rider (flat 50, fungus -70) in a mushroom grove on grass
+  (`Gg^Tf`): 70%, not 50%.
+
+**Why non-obvious**: the alias rule alone ("the better of grass and
+forest") gives 60. The cap is a second table with the opposite
+preference, and nothing in the unit's WML says so beyond the minus sign.
+
+**In the simulator:** the unit row's "where it stands" column and the
+fights' chance to hit read 70 in both cases
+(`tests/test_fight_columns_specials.py::test_a_capped_defence_holds_on_a_mixed_hex`).
+
 ### Single-turn move limit: `total_path_cost ≤ current_moves`
 
 `wesnoth_src/src/actions/move.cpp:756-769` (`unit_mover::plot_turn`):
@@ -2678,12 +2736,14 @@ else
   random (`data/modifications/pick_advance/main.lua:214-220`:
   `unit.advances_to = { unit.advances_to[rand] }`).
 
-**In the simulator:** a recorded `[choose]` when replaying; otherwise the
-first type listed, on either turn (`core_units.rs`, `advance_once`), unless
-the earlier self-play's uniform draw is switched on. So on the unit's own
-turn the simulator takes the first type where a player would choose
-(`docs/blindspot_audit_20261125.md`, gap 2), and on the enemy's turn it
-does what the engine does for a player who planned nothing.
+**In the simulator:** a recorded `[choose]` when replaying. Otherwise, on
+the unit's own side's turn, the side is asked when the unit has several
+types to become (`ask_advance`, on by default since 0.38.0;
+`core_units.rs`, `asks_advance`), which closed gap 2 of
+`docs/blindspot_audit_20261125.md`. On the enemy's turn the unit takes the
+first type listed, as the engine does for a player who planned nothing.
+The earlier self-play's uniform draw, where it is switched on, decides in
+place of both.
 
 ### AMLA also emits `[choose] value=N`, must pop the queue
 
