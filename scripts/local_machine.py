@@ -195,20 +195,36 @@ class ToolStopped(Exception):
 # server ran stage 1's 13 h unserialized without a fault.
 SERIALIZE_ENV = {"AMD_SERIALIZE_KERNEL": "3"}
 UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_local.py", "scripts/match_local.py"})
+# The fault needs the copies between the host and the card to go unwaited:
+# with a wait at each copy and nowhere else, the walk that faults ran clean
+# (training/metrics/wait_cause_20261216). A serialized tool whose command
+# carries WAIT_COPIES_ONLY runs with COPIES_WAIT_ENV in SERIALIZE_ENV's
+# place: the card is waited for at each copy, and not at each launch.
+COPIES_WAIT_ENV = {"AMD_SERIALIZE_COPY": "3"}
+WAIT_COPIES_ONLY = "--wait-copies-only"
+
+
+def tool_waits(env: dict) -> str:
+    """What the tool run in `env` waits for, in the log's words."""
+    if all(env.get(k) == v for k, v in SERIALIZE_ENV.items()):
+        return "serialized"
+    return "copies waited for" if all(env.get(k) == v for k, v in COPIES_WAIT_ENV.items()) else "unserialized"
 
 
 def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
-    """The environment a tool runs in: this process's, with SERIALIZE_ENV
-    set when the tool is serialized and removed when it is not. `serialize`
-    None: serialized unless cmd[0] is in UNSERIALIZED_TOOLS."""
+    """The environment a tool runs in: this process's, with the waits the
+    tool is to have and no other. `serialize` None: serialized unless
+    cmd[0] is in UNSERIALIZED_TOOLS. A serialized tool gets SERIALIZE_ENV,
+    or COPIES_WAIT_ENV when its own arguments (before any `--`) carry
+    WAIT_COPIES_ONLY; an unserialized one gets neither."""
     if serialize is None:
         serialize = not cmd or cmd[0] not in UNSERIALIZED_TOOLS
+    own = cmd[:cmd.index("--")] if "--" in cmd else cmd
+    waits = {} if not serialize else COPIES_WAIT_ENV if WAIT_COPIES_ONLY in own else SERIALIZE_ENV
     env = dict(os.environ)
-    for k, v in SERIALIZE_ENV.items():
-        if serialize:
-            env[k] = v
-        else:
-            env.pop(k, None)
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):
+        env.pop(k, None)
+    env.update(waits)
     return env
 
 
@@ -234,12 +250,11 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     tool is killed and ToolStopped(reason) raised. A cut or a stop kills the
     tool's whole process tree (kill_tree). The tool's environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
-    and whether its kernels are serialized."""
+    and what it waits for (`tool_waits`)."""
     full = [python, "-u"] + cmd
     env = tool_env(cmd, serialize)
-    serialized = all(env.get(k) == v for k, v in SERIALIZE_ENV.items())
     log(out, f"{name}: {' '.join(cmd[:2])} ... (cut at {timeout_min:.0f} min, {log_name}; "
-             f"code {code_version(cwd)}, {'serialized' if serialized else 'unserialized'})")
+             f"code {code_version(cwd)}, {tool_waits(env)})")
     with open(out / log_name, "a", encoding="utf-8") as f:
         f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(full)}\n")
         f.flush()

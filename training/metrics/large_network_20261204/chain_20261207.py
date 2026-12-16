@@ -35,7 +35,10 @@ larger network's own games until their parts are read (departure 6 of the
 larger network's registration, 2026-12-14). A step of the teaching
 starts keeping its layers together under 3,400 MB, which is faster and
 takes more of the card, and the steps after it go on under 3,700 MB
-(departures 9 and 10, 2026-12-14).
+(departures 9 and 10, 2026-12-14). The teaching waits for the card at each
+copy between the host and the card and not at each launch, until anything
+goes wrong (scripts/teach_legs_local.py, "The wait for the card";
+departure 11).
 """
 from __future__ import annotations
 
@@ -54,7 +57,7 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu,
+    SERIALIZE_ENV, WAIT_COPIES_ONLY, display_resets_since, keep_awake, log, require_visible_gpu,
 )
 
 HOME = Path.home()
@@ -267,7 +270,8 @@ class Chain:
         part = "6_teaching"
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
-            "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake"] + YIELD_TEACH + [
+            "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake", WAIT_COPIES_ONLY]
+            + YIELD_TEACH + [
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100", "--device", "cuda",

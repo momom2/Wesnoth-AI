@@ -44,6 +44,14 @@ on the card, and may need more of it than the teaching's pass: under
 by itself for a fresh process to hold less of the card (exit 7,
 tools/pg_teach.py, "The card's room"): the leg is started again at once.
 
+**The wait for the card.** The tool's kernels run serialized (each
+launch waits for the card: scripts/local_machine.py, SERIALIZE_ENV). Under
+--wait-copies-only the card is waited for at each copy between the host
+and the card and not at each launch, until something goes wrong: a leg
+that ends with a status other than 0, 2 or 7, or a display-driver reset
+during a match, writes the file LAUNCH_WAIT in --out, and while it stands
+every leg runs serialized. Only a person removes it.
+
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
   runner before each part and at each sample of a wait for the card.
@@ -72,13 +80,14 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    ToolStopped, below_normal_priority, default_tools_python, display_resets_since, keep_awake, log,
-    require_visible_gpu, reset_reason, run_match, run_tool,
+    WAIT_COPIES_ONLY, ToolStopped, below_normal_priority, default_tools_python, display_resets_since, keep_awake,
+    log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
 TOOL = "scripts/teach_local.py"
+LAUNCH_WAIT = "LAUNCH_WAIT"       # a file in --out: every leg runs serialized while it stands
 MATCH = "scripts/match_local.py"
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
@@ -152,6 +161,13 @@ class Legs:
         (self.out / name).write_text(line + "\n", encoding="utf-8")
         return 0
 
+    def wait_back(self, why: str) -> None:
+        """Under --wait-copies-only, put the wait at each launch back for
+        good: LAUNCH_WAIT stands until a person removes it."""
+        if self.a.wait_copies_only and not (self.out / LAUNCH_WAIT).exists():
+            (self.out / LAUNCH_WAIT).write_text(why + "\n", encoding="utf-8")
+            log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
+
     # ---- a part on the card -------------------------------------------------
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None) -> Optional[int]:
         """A part to its end or its cut, waiting and stepping aside for the
@@ -168,9 +184,13 @@ class Legs:
         """The tool until `target` steps in all: its exit status."""
         step, _ = taught(self.out)
         cut = max(60.0, (target - step) * self.a.step_cut_min)
-        cmd = ([TOOL, "--"] + self.tool_args
+        copies_only = self.a.wait_copies_only and not (self.out / LAUNCH_WAIT).exists()
+        cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if copies_only else []) + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
-        return self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut)
+        rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut)
+        if copies_only and rc not in (None, 0, EXIT_STOP, EXIT_ROOM):
+            self.wait_back(f"the leg to step {target} ended rc={rc} while its launches did not wait")
+        return rc
 
     def keep(self, step: int) -> Path:
         """The network the tool left, kept as the leg's."""
@@ -198,8 +218,10 @@ class Legs:
             return None
         n = self.resets(t0)
         if n or rc == 5:
-            self.status = self.halt(reset_reason(n, f"the match at step {step}") if n
-                                    else f"the match at step {step} stopped itself (rc 5)")
+            why = (reset_reason(n, f"the match at step {step}") if n
+                   else f"the match at step {step} stopped itself (rc 5)")
+            self.wait_back(why)
+            self.status = self.halt(why)
             return None
         result = _read_json(d / "result.json", None) or {}
         complete = rc == 0 and result.get("elo") is not None and bool(result.get("complete"))
@@ -294,6 +316,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "(default: the same level)")
     ap.add_argument("--yield-quiet-min", type=float, default=10.0)
     ap.add_argument("--keep-awake", action="store_true")
+    ap.add_argument(WAIT_COPIES_ONLY, action="store_true",
+                    help="the tool waits for the card at each copy between the host and the card, not at each "
+                         "launch, until LAUNCH_WAIT stands in --out (module docstring)")
     args = ap.parse_args(argv)
     if args.leg_steps < 1 or args.match_games < 1 or args.match_jobs < 1 or args.match_max_batch < 1:
         ap.error("--leg-steps, --match-games, --match-jobs and --match-max-batch must be positive")

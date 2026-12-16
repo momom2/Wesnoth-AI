@@ -44,7 +44,7 @@ class FakeTools:
         def arg(flag):
             return cmd[cmd.index(flag) + 1]
         if cmd[0] == "scripts/teach_local.py":
-            assert cmd[1] == "--" and python == "gpu-python"
+            assert cmd[1:cmd.index("--")] in ([], [tl.WAIT_COPIES_ONLY]) and python == "gpu-python"
             d, target = Path(arg("--out")), int(arg("--until-step"))
             step, _ = tl.taught(d)
             with open(d / "log.jsonl", "a", encoding="utf-8") as f:
@@ -158,6 +158,51 @@ def test_the_tools_stops_are_passed_on_and_any_other_end_writes_a_stop(tmp_path)
         assert legs.run() == tl.EXIT_FAILED
         assert word in (legs.out / "STOP").read_text(encoding="utf-8")
         assert _legs(tmp_path / str(status), fake).run() == tl.EXIT_STOP and len(fake.calls) == 1
+
+
+def _waits(fake):
+    """For each leg the stand-in ran: whether the tool was told to wait at
+    each copy only."""
+    return [cmd[1:cmd.index("--")] == [tl.WAIT_COPIES_ONLY] for name, cmd, _ in fake.calls if name.startswith("leg")]
+
+
+def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp_path):
+    """Under --wait-copies-only the tool gets the flag before its `--`. Its
+    stop on request (2) and its end for the card's room (7) change
+    nothing. Any other end of a leg, or a display reset during a match,
+    writes LAUNCH_WAIT, and every leg after it runs without the flag,
+    across restarts. Without the option nothing is written."""
+    flag = tl.WAIT_COPIES_ONLY
+    fake = FakeTools(elo=lambda step: 0.0, games_end=20, fail={"leg to step 10": tl.EXIT_ROOM})
+    legs = _legs(tmp_path / "clean", fake, flag)
+    assert legs.run() == 0 and (legs.out / "ENDED").exists()
+    assert _waits(fake) == [True, True, True, True] and not (legs.out / tl.LAUNCH_WAIT).exists()
+    fake = FakeTools(elo=lambda step: 0.0, fail={"leg to step 10": tl.EXIT_STOP})
+    legs = _legs(tmp_path / "asked", fake, flag)
+    assert legs.run() == tl.EXIT_STOP and not (legs.out / tl.LAUNCH_WAIT).exists()
+
+    for status in (tl.EXIT_FAILED, tl.EXIT_BARRIER, 1, 124):
+        fake = FakeTools(elo=lambda step: 0.0, games_end=10, fail={"leg to step 10": status})
+        legs = _legs(tmp_path / f"rc{status}", fake, flag)
+        assert legs.run() in (status, tl.EXIT_FAILED)
+        assert f"rc={status}" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+        assert "every leg runs serialized" in (legs.out / "runner.log").read_text(encoding="utf-8")
+        (legs.out / "STOP").unlink(missing_ok=True)                 # a person looked, and starts it again
+        assert _legs(tmp_path / f"rc{status}", fake, flag).run() == 0
+        assert _waits(fake) == [True, False, False]
+
+    fake = FakeTools(elo=lambda step: 0.0, games_end=20)
+    legs = _legs(tmp_path / "match", fake, flag, resets=lambda t0: 1)
+    assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10", "match at step 10"]
+    assert "4101" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    (legs.out / "STOP").unlink()
+    again = _legs(tmp_path / "match", fake, flag)
+    assert again.run() == 0 and _waits(fake) == [True, False, False, False]
+
+    fake = FakeTools(elo=lambda step: 0.0, fail={"leg to step 10": 1})
+    legs = _legs(tmp_path / "without", fake)
+    assert legs.run() == tl.EXIT_FAILED and _waits(fake) == [False]
+    assert not (legs.out / tl.LAUNCH_WAIT).exists()
 
 
 def test_a_tool_that_ends_for_the_cards_room_is_started_again(tmp_path):

@@ -228,6 +228,11 @@ The user's, with dates. Ask before acting against one.
   `wesnoth_ai/host_copy.py`,** where a copy waits for the card. A walk
   whose copies did not wait faulted the card once its launches did not
   wait either (`training/metrics/wait_cause_20261216/README.md`).
+- **The teaching's legs may wait at each copy only**
+  (`scripts/teach_legs_local.py --wait-copies-only`:
+  `AMD_SERIALIZE_COPY=3` in the other setting's place). Any failure writes
+  `LAUNCH_WAIT` in the run's directory, and the legs run serialized while
+  it stands. Only a person removes it.
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4

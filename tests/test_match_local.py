@@ -406,6 +406,26 @@ def test_tools_run_serialized_and_match_drivers_do_not(monkeypatch):
     assert "AMD_SERIALIZE_KERNEL" not in lm.tool_env(["tools/pg_eval.py"], serialize=False)
 
 
+def test_a_tool_given_wait_copies_only_waits_at_each_copy_and_not_at_each_launch(monkeypatch):
+    """COPIES_WAIT_ENV takes SERIALIZE_ENV's place for a serialized tool
+    whose own arguments carry the flag, and no other tool keeps either
+    from the runner's environment."""
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    monkeypatch.delenv("AMD_SERIALIZE_COPY", raising=False)
+    env = lm.tool_env(["scripts/teach_local.py", lm.WAIT_COPIES_ONLY, "--", "--start", "x"])
+    assert "AMD_SERIALIZE_KERNEL" not in env and env["AMD_SERIALIZE_COPY"] == "3"
+    assert lm.tool_waits(env) == "copies waited for"
+    env = lm.tool_env(["scripts/teach_local.py", "--", "--start", lm.WAIT_COPIES_ONLY])   # not its own argument
+    assert env["AMD_SERIALIZE_KERNEL"] == "3" and "AMD_SERIALIZE_COPY" not in env
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    env = lm.tool_env(["scripts/match_local.py", lm.WAIT_COPIES_ONLY, "--out", "x"])
+    assert "AMD_SERIALIZE_KERNEL" not in env and "AMD_SERIALIZE_COPY" not in env
+    assert lm.tool_waits(env) == "unserialized"
+    env = lm.tool_env(["tools/pg_pass.py", "--fp16"])
+    assert env["AMD_SERIALIZE_KERNEL"] == "3" and "AMD_SERIALIZE_COPY" not in env
+    assert lm.tool_waits(env) == "serialized"
+
+
 def test_run_tool_passes_the_environment_and_logs_the_commit(tmp_path, monkeypatch):
     monkeypatch.delenv("AMD_SERIALIZE_KERNEL", raising=False)
     show = "import os; print('serial=' + os.environ.get('AMD_SERIALIZE_KERNEL', 'none'))"

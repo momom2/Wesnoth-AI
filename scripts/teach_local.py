@@ -10,6 +10,10 @@ Everything after `--` is the tool's. What the desktop adds:
 - the GPU is picked (HIP_VISIBLE_DEVICES), and the pass's kernels run
   serialized (AMD_SERIALIZE_KERNEL=3, set here before torch loads:
   unserialized, the pg tools' fp16 kernels faulted the card);
+- under --wait-copies-only the card is waited for at each copy between
+  the host and the card and not at each launch (AMD_SERIALIZE_COPY=3 in
+  the other's place: the fault needs unwaited copies,
+  training/metrics/wait_cause_20261216);
 - --keep-awake holds the machine awake while the run lives;
 - a display-driver reset (Windows System event 4101) since the run began
   stops it before the next step is taken: the tool saves the state of the
@@ -31,8 +35,11 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from scripts.local_machine import (  # noqa: E402
-    SERIALIZE_ENV, display_resets_since, keep_awake, require_visible_gpu, reset_reason,
+    COPIES_WAIT_ENV, SERIALIZE_ENV, WAIT_COPIES_ONLY, display_resets_since, keep_awake, require_visible_gpu,
+    reset_reason, tool_env,
 )
+
+TOOL = "scripts/teach_local.py"
 
 
 class ResetGuard:
@@ -53,9 +60,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     cut = argv.index("--") if "--" in argv else len(argv)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--keep-awake", action="store_true")
+    ap.add_argument(WAIT_COPIES_ONLY, action="store_true",
+                    help="wait for the card at each copy between the host and the card, not at each launch")
     args = ap.parse_args(argv[:cut])
     require_visible_gpu()
-    os.environ.update(SERIALIZE_ENV)                 # before torch loads the device's runtime
+    env = tool_env([TOOL] + argv)                    # before torch loads the device's runtime
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):
+        os.environ.pop(k, None)
+        if k in env:
+            os.environ[k] = env[k]
     if args.keep_awake:
         keep_awake()
     from tools.pg_teach import main as teach
