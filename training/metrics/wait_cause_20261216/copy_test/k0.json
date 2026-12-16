@@ -1,0 +1,362 @@
+{
+ "label": "k0",
+ "settings": {
+  "AMD_SERIALIZE_KERNEL": null,
+  "AMD_SERIALIZE_COPY": null,
+  "ROC_ACTIVE_WAIT_TIMEOUT": null,
+  "HIP_LAUNCH_BLOCKING": null
+ },
+ "torch": "2.14.0+rocm10.1.0",
+ "launch": {
+  "call_ms_median": 0.01769996015354991,
+  "sync_after_ms_median": 11.672199994791299
+ },
+ "event": {
+  "none": {
+   "complete_at_once": 0,
+   "complete_after_sync": 40,
+   "trials": 40
+  },
+  "big1": {
+   "complete_at_once": 0,
+   "complete_after_sync": 40,
+   "trials": 40
+  },
+  "big4": {
+   "complete_at_once": 0,
+   "complete_after_sync": 40,
+   "trials": 40
+  },
+  "small50": {
+   "complete_at_once": 0,
+   "complete_after_sync": 40,
+   "trials": 40
+  },
+  "small400": {
+   "complete_at_once": 0,
+   "complete_after_sync": 40,
+   "trials": 40
+  }
+ },
+ "late": {
+  "512:none": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "512:big1": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "512:big4": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "512:small50": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "512:small400": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "8192:none": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "8192:big1": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "8192:big4": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "8192:small50": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "8192:small400": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "131072:none": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "131072:big1": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "131072:big4": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "131072:small50": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "131072:small400": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "1048576:none": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "1048576:big1": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "1048576:big4": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "1048576:small50": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  },
+  "1048576:small400": {
+   "as_asked": 0,
+   "the_later_contents": 40,
+   "a_mix": 0
+  }
+ },
+ "temp": {
+  "512:none": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "512:big1": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "512:big4": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "512:small50": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 157,
+   "examples": []
+  },
+  "512:small400": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  },
+  "8192:none": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "8192:big1": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "8192:big4": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "8192:small50": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 150,
+   "examples": []
+  },
+  "8192:small400": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  },
+  "131072:none": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 141,
+   "examples": []
+  },
+  "131072:big1": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "131072:big4": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "131072:small50": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  },
+  "131072:small400": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  },
+  "1048576:none": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  },
+  "1048576:big1": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 1,
+   "examples": []
+  },
+  "1048576:big4": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 0,
+   "examples": []
+  },
+  "1048576:small50": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  },
+  "1048576:small400": {
+   "copies": 240,
+   "wrong": 0,
+   "blocks_handed_out_again_in_a_row": 160,
+   "examples": []
+  }
+ },
+ "pinned_cache": {
+  "active_bytes.allocated": [
+   9519616,
+   11417775616
+  ],
+  "active_bytes.current": [
+   8388608,
+   0
+  ],
+  "active_bytes.freed": [
+   1131008,
+   11417775616
+  ],
+  "active_bytes.peak": [
+   9506824,
+   57040904
+  ],
+  "active_requests.allocated": [
+   1604,
+   16004
+  ],
+  "active_requests.current": [
+   1,
+   0
+  ],
+  "active_requests.freed": [
+   1603,
+   16004
+  ],
+  "active_requests.peak": [
+   5,
+   25
+  ],
+  "allocated_bytes.allocated": [
+   9506824,
+   57040904
+  ],
+  "allocated_bytes.current": [
+   9506824,
+   57040904
+  ],
+  "allocated_bytes.peak": [
+   9506824,
+   57040904
+  ],
+  "allocations.allocated": [
+   5,
+   25
+  ],
+  "allocations.current": [
+   5,
+   25
+  ],
+  "allocations.peak": [
+   5,
+   25
+  ],
+  "host_alloc_time.avg": [
+   2872,
+   975
+  ],
+  "host_alloc_time.count": [
+   5,
+   25
+  ],
+  "host_alloc_time.min": [
+   6,
+   2
+  ],
+  "host_alloc_time.total": [
+   14364,
+   24378
+  ],
+  "num_host_alloc": [
+   5,
+   25
+  ]
+ },
+ "pageable": {
+  "512": {
+   "as_asked": 40,
+   "other": 0
+  },
+  "8192": {
+   "as_asked": 40,
+   "other": 0
+  },
+  "131072": {
+   "as_asked": 40,
+   "other": 0
+  },
+  "1048576": {
+   "as_asked": 40,
+   "other": 0
+  }
+ },
+ "display_resets": 0
+}

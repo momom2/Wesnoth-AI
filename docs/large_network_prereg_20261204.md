@@ -2355,3 +2355,5 @@ they raise it.
        and comparisons, no index read) to name the way;
     3. then the pass and the probe without the wait, as a numbered
        departure that is the user's to say.
+  - **The programs and outputs of both tests** are in
+    `training/metrics/wait_cause_20261216/`, with a summary.

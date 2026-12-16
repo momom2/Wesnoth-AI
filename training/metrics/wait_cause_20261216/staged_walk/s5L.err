@@ -1,0 +1,112 @@
+Exception in thread Thread-1 (guard):
+C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\wesnoth_ai\own_loss.py:206: UserWarning: uncheckedSetDevice() ignoring error: CUDA error: unspecified launch failure
+Search for `hipErrorLaunchFailure' in https://rocm.docs.amd.com/projects/HIP/en/latest/index.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing AMD_SERIALIZE_KERNEL=3
+Device-side assertion tracking was not enabled by user.
+Exception raised from SetDevice at B:/src/pytorch/c10/hip/HIPFunctions.cpp:334 (most recent call first):
+00007FF816D02E7500007FF816D02E10 c10.dll!c10::AcceleratorError::AcceleratorError [<unknown file> @ <unknown line number>]
+00007FFFEE02A57400007FFFEE02A340 c10_hip.dll!c10::cuda::c10_cuda_check_implementation [<unknown file> @ <unknown line number>]
+00007FFFEE02AFBF00007FFFEE02AF50 c10_hip.dll!c10::cuda::SetDevice [<unknown file> @ <unknown line number>]
+00007FFFEE010B3600007FFFEDFF1CA0 c10_hip.dll!c10::cuda::CUDAErrorLogCapture::get_error_log_suffix [<unknown file> @ <unknown line number>]
+00007FFF7356296C00007FFF735383E0 torch_python.dll!THPVariable_Wrap [<unknown file> @ <unknown line number>]
+00007FF840F3BB0000007FF840F3B890 VCRUNTIME140.dll!_CxxFrameHandler3 [<unknown file> @ <unknown line number>]
+00007FF840F23A9D00007FF840F21250 VCRUNTIME140.dll!is_exception_typeof [<unknown file> @ <unknown line number>]
+00007FF840F22CC800007FF840F21250 VCRUNTIME140.dll!is_exception_typeof [<unknown file> @ <unknown line number>]
+00007FF840F3B8F800007FF840F3B890 VCRUNTIME140.dll!_CxxFrameHandler3 [<unknown file> @ <unknown line number>]
+00007FF8568B29EF00007FF8568B2850 ntdll.dll!_chkstk [<unknown file> @ <unknown line number>]
+00007FF85684093900007FF856840600 ntdll.dll!RtlUnwindEx [<unknown file> @ <unknown line number>]
+00007FF840F3B3D600007FF840F3A920 VCRUNTIME140.dll!_C_specific_handler [<unknown file> @ <unknown line number>]
+00007FF840F21C2000007FF840F21250 VCRUNTIME140.dll!is_exception_typeof [<unknown file> @ <unknown line number>]
+00007FF840F22DD800007FF840F21250 VCRUNTIME140.dll!is_exception_typeof [<unknown file> @ <unknown line number>]
+00007FF840F3B8F800007FF840F3B890 VCRUNTIME140.dll!_CxxFrameHandler3 [<unknown file> @ <unknown line number>]
+00007FF8568B296F00007FF8568B2850 ntdll.dll!_chkstk [<unknown file> @ <unknown line number>]
+00007FF85686255400007FF8568620D0 ntdll.dll!RtlRaiseException [<unknown file> @ <unknown line number>]
+00007FF8568622A700007FF8568620D0 ntdll.dll!RtlRaiseException [<unknown file> @ <unknown line number>]
+00007FF85441536900007FF854415300 KERNELBASE.dll!RaiseException [<unknown file> @ <unknown line number>]
+00007FF840F255A900007FF840F25510 VCRUNTIME140.dll!CxxThrowException [<unknown file> @ <unknown line number>]
+00007FFF73B9E9B000007FFF73B9D100 torch_python.dll!torch::handle_torch_function_no_python_arg_parser [<unknown file> @ <unknown line number>]
+00007FFF7342B0A200007FFF73429AB0 torch_python.dll!getPyInterpreter [<unknown file> @ <unknown line number>]
+00007FFF1DEA6CF700007FFF1DEA6860 torch_cpu.dll!at::impl::MaybeSetTLSOnEntryGuard::~MaybeSetTLSOnEntryGuard [<unknown file> @ <unknown line number>]
+00007FFF1ED05EF900007FFF1ED055F0 torch_cpu.dll!at::_ops::_cufft_get_plan_cache_max_size::redispatch [<unknown file> @ <unknown line number>]
+00007FFF1ED0618600007FFF1ED060C0 torch_cpu.dll!at::_ops::index_Tensor::redispatch [<unknown file> @ <unknown line number>]
+00007FFF2161E3EC00007FFF214AABF0 torch_cpu.dll!torch::autograd::impl::JitDecompRegisterer::JitDecompRegisterer [<unknown file> @ <unknown line number>]
+00007FFF2161F24A00007FFF214AABF0 torch_cpu.dll!torch::autograd::impl::JitDecompRegisterer::JitDecompRegisterer [<unknown file> @ <unknown line number>]
+00007FFF1DEA783B00007FFF1DEA6860 torch_cpu.dll!at::impl::MaybeSetTLSOnEntryGuard::~MaybeSetTLSOnEntryGuard [<unknown file> @ <unknown line number>]
+00007FFF1ED05EF900007FFF1ED055F0 torch_cpu.dll!at::_ops::_cufft_get_plan_cache_max_size::redispatch [<unknown file> @ <unknown line number>]
+00007FFF1ECB761F00007FFF1ECB7470 torch_cpu.dll!at::_ops::index_Tensor::call [<unknown file> @ <unknown line number>]
+00007FFF73569D5300007FFF735383E0 torch_python.dll!THPVariable_Wrap [<unknown file> @ <unknown line number>]
+00007FFF73565B8400007FFF735383E0 torch_python.dll!THPVariable_Wrap [<unknown file> @ <unknown line number>]
+00007FFF7356202E00007FFF735383E0 torch_python.dll!THPVariable_Wrap [<unknown file> @ <unknown line number>]
+00007FFFEE22369F00007FFFEE223664 python313.dll!PyObject_GetItem [<unknown file> @ <unknown line number>]
+00007FFFEE24AC1F00007FFFEE248170 python313.dll!PyEval_EvalFrameDefault [<unknown file> @ <unknown line number>]
+00007FFFEE272AB800007FFFEE272434 python313.dll!PyObject_VectorcallDict [<unknown file> @ <unknown line number>]
+00007FFFEE2C175600007FFFEE2C16A0 python313.dll!PyEval_EvalCode [<unknown file> @ <unknown line number>]
+00007FFFEE2C166100007FFFEE2C063C python313.dll!PyNumber_InPlaceOr [<unknown file> @ <unknown line number>]
+00007FFFEE2BF95C00007FFFEE2BF3E0 python313.dll!PySys_GetOptionalAttrString [<unknown file> @ <unknown line number>]
+00007FFFEE2D6C8F00007FFFEE2D6A9C python313.dll!PyDict_PopString [<unknown file> @ <unknown line number>]
+00007FFFEE2D681900007FFFEE2D66DC python313.dll!PyUnicode_EqualToUTF8 [<unknown file> @ <unknown line number>]
+00007FFFEE2D70A900007FFFEE2D6A9C python313.dll!PyDict_PopString [<unknown file> @ <unknown line number>]
+00007FFFEE2D6FFD00007FFFEE2D6A9C python313.dll!PyDict_PopString [<unknown file> @ <unknown line number>]
+00007FFFEE1E1A9C00007FFFEE1E1968 python313.dll!Py_EndInterpreter [<unknown file> @ <unknown line number>]
+00007FFFEE1E388B00007FFFEE1E34FC python313.dll!PyPathConfig_ClearGlobal [<unknown file> @ <unknown line number>]
+00007FFFEE1E26FC00007FFFEE1E26E4 python313.dll!Py_RunMain [<unknown file> @ <unknown line number>]
+00007FFFEE3985CF00007FFFEE3985A4 python313.dll!Py_Main [<unknown file> @ <unknown line number>]
+00007FF694641230 <unknown symbol address> python.exe!<unknown symbol> [<unknown file> @ <unknown line number>]
+00007FF8564C737400007FF8564C7360 KERNEL32.DLL!BaseThreadInitThunk [<unknown file> @ <unknown line number>]
+00007FF85685CC9100007FF85685CC70 ntdll.dll!RtlUserThreadStart [<unknown file> @ <unknown line number>]
+ (Triggered internally at B:/src/pytorch\c10/hip/impl/HIPGuardImpl.h:70.)
+  actor_logits = padded.actor_logits.float()[rows]
+Traceback (most recent call last):
+  File "C:\Users\momom2\venvs\wesnoth_rocm\Lib\site-packages\torch\cuda\__init__.py", line 1291, in synchronize
+    return torch._C._cuda_synchronize()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+torch.AcceleratorError: CUDA error: unspecified launch failure
+Search for `hipErrorLaunchFailure' in https://rocm.docs.amd.com/projects/HIP/en/latest/index.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing AMD_SERIALIZE_KERNEL=3
+Device-side assertion tracking was not enabled by user.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\momom2\AppData\Local\Temp\claude\s\942559887743\scratchpad\fault_stages.py", line 290, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\momom2\AppData\Local\Temp\claude\s\942559887743\scratchpad\fault_stages.py", line 252, in main
+    loss, r = p._forward_group(group)
+              ~~~~~~~~~~~~~~~~^^^^^^^
+  File "C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\tools\pg_game_pass.py", line 364, in _forward_group
+    loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
+                                        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\tools\pg_game_pass.py", line 322, in _step
+    lp = action_log_probs(out, batch)
+  File "C:\Users\momom2\AppData\Local\Temp\claude\s\942559887743\scratchpad\fault_stages.py", line 209, in logp_and_laws
+    lp = original_logp(out, batch)
+  File "C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\wesnoth_ai\pg_loss.py", line 71, in action_log_probs
+    return legal_log_probs(padded, batch)[:, 0]
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\wesnoth_ai\own_loss.py", line 206, in legal_log_probs
+    actor_logits = padded.actor_logits.float()[rows]
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\momom2\venvs\wesnoth_rocm\Lib\site-packages\torch\_compile.py", line 54, in inner
+    return disable_fn(*args, **kwargs)
+  File "C:\Users\momom2\venvs\wesnoth_rocm\Lib\site-packages\torch\_dynamo\eval_frame.py", line 1548, in _fn
+    return fn(*args, **kwargs)
+  File "C:\Users\momom2\AppData\Local\Temp\claude\s\942559887743\scratchpad\fault_stages.py", line 161, in __torch_dispatch__
+    wait()
+    ~~~~^^
+  File "C:\Users\momom2\AppData\Local\Temp\claude\s\942559887743\scratchpad\fault_stages.py", line 96, in wait
+    torch.cuda.synchronize(device)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Users\momom2\venvs\wesnoth_rocm\Lib\site-packages\torch\cuda\__init__.py", line 1290, in synchronize
+    with torch.cuda.device(device):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Users\momom2\venvs\wesnoth_rocm\Lib\site-packages\torch\cuda\__init__.py", line 730, in __exit__
+    self.idx = torch.cuda._maybe_exchange_device(self.prev_idx)
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+torch.AcceleratorError: CUDA error: unspecified launch failure
+Search for `hipErrorLaunchFailure' in https://rocm.docs.amd.com/projects/HIP/en/latest/index.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing AMD_SERIALIZE_KERNEL=3
+Device-side assertion tracking was not enabled by user.

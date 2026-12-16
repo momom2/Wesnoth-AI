@@ -1,0 +1,52 @@
+{
+ "label": "ref",
+ "stage": 7,
+ "released": [
+  "blas",
+  "copy",
+  "gather",
+  "own",
+  "rest",
+  "scan"
+ ],
+ "laws": true,
+ "settings": {
+  "AMD_SERIALIZE_KERNEL": "3",
+  "AMD_SERIALIZE_COPY": null,
+  "ROC_ACTIVE_WAIT_TIMEOUT": null,
+  "HIP_LAUNCH_BLOCKING": null
+ },
+ "torch": "2.14.0+rocm10.1.0",
+ "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\pi.pt",
+ "groups": [
+  {
+   "group": 0,
+   "loss": 1038.501220703125,
+   "decisions": 489,
+   "time_steps": 202,
+   "sums": [
+    556.3223076982737,
+    7.658680858304668,
+    503.55259217995194,
+    1407.8055860458317,
+    220.9388026157394,
+    287.9913797079892
+   ],
+   "seconds": 19.99036099994555
+  }
+ ],
+ "seconds": 19.999287800048478,
+ "readings": {
+  "policy_ce": 1.6719067854547762,
+  "teacher_kl": 1.0297599022084907,
+  "value_ce": 0.45181759226122575,
+  "value_se": 0.5889394268057039,
+  "teacher_value_se": 0.24201343631447958
+ },
+ "laws_steps": 202,
+ "laws_sum": -2698401.1409057435,
+ "operations": {},
+ "waits": {},
+ "torch_peak_reserved_mb": 1062.0,
+ "display_resets": 0
+}
