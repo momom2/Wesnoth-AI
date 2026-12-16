@@ -16,11 +16,22 @@ Three readings, under the runtime settings the caller set:
   copy been carried out? (torch hands a pinned block out again on that
   reading.)
 
-Each copy is made in the forms the code has or had: `pinned` (a pinned
-buffer, not waited for), `temporary` (a temporary pinned tensor, not waited
-for, dropped at once), `ordinary` (ordinary memory, a call that waits),
-`numbers` (a tensor built from Python numbers on the card) and `helper`
-(wesnoth_ai/host_copy.py's to_device).
+Each copy is made in the forms the code has or had:
+- `pinned`: a pinned buffer that stays, not waited for;
+- `temporary`: a temporary pinned tensor, not waited for, dropped at once
+  (the passes' staging before wesnoth_ai/host_copy.py);
+- `held`: a temporary pinned tensor, not waited for, kept until the
+  operations that read its copy are queued (the match server's staging);
+- `ordinary`: ordinary memory, a call that waits;
+- `numbers`: a tensor built from Python numbers on the card;
+- `helper`: wesnoth_ai/host_copy.py's to_device.
+
+Each case runs plain and with an event recorded on the stream between the
+copy and the operation (`marker`): torch records one when a pinned tensor
+that a non-waiting copy read is dropped, and the runtime's source says a
+recorded event clears what makes a kernel and a copy wait for each other
+(README.md, "The runtime's source"). The sizes straddle 1 KiB, under
+which the runtime puts a copy in the kernels' own queue.
 
     set HIP_VISIBLE_DEVICES=1
     <rocm python> order_test.py --label k0 --out k0.json
@@ -38,8 +49,8 @@ import numpy as np
 
 SETTINGS = ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY", "PAL_DISABLE_SDMA", "ROC_ACTIVE_WAIT_TIMEOUT",
             "HIP_LAUNCH_BLOCKING")
-WIDTH = 1024                          # fp16 values a row
-ROWS = (1, 2, 32, 512)                # 2 KB, 4 KB, 64 KB and 1 MB of fp16
+# [rows, width] of fp16: 512 bytes, then 2 KB, 4 KB, 64 KB and 1 MB.
+SHAPES = ((1, 256), (1, 1024), (2, 1024), (32, 1024), (512, 1024))
 LOADS = (("none", 0), ("big", 1), ("small", 50))
 STALE, OLD, NEW = 500.0, 3.0, 40.0    # exact in fp16, and so are their sums below
 
@@ -50,7 +61,7 @@ def main():
                     help="the checkout whose code is used")
     ap.add_argument("--label", required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--trials", type=int, default=30)
+    ap.add_argument("--trials", type=int, default=20)
     ap.add_argument("--queries", type=int, default=200, help="the event's queries at most")
     ap.add_argument("--device", default="cuda", choices=("cuda", "cpu"))
     a = ap.parse_args()
@@ -96,6 +107,11 @@ def main():
             else:
                 small.add_(1.0)
 
+    def record_event():
+        """An event recorded on the stream, as torch records one when a
+        pinned tensor that a non-waiting copy read is dropped."""
+        torch.cuda.Event().record()
+
     def name(load):
         return f"{load[0]}{load[1] or ''}"
 
@@ -112,134 +128,155 @@ def main():
         from wesnoth_ai.hip_elementwise import _kernels_for, hip_bias_relu_  # noqa: E402
         kern = _kernels_for(dev)                       # built and tested here, with waits
         own = kern is not None and kern.bias_served
-    half = torch.full((WIDTH,), 0.5, dtype=h16, device=dev)
-    keep = torch.ones((64, WIDTH), dtype=h16, device=dev)
-    kinds = (("pinned", "temporary") if cuda else ()) + ("ordinary", "numbers", "helper")
-    pinned = {rows: torch.empty((rows, WIDTH), dtype=h16, pin_memory=True) for rows in ROWS} if cuda else {}
+    widths = sorted({w for _, w in SHAPES})
+    half = {w: torch.full((w,), 0.5, dtype=h16, device=dev) for w in widths}
+    keep = {w: torch.ones((64, w), dtype=h16, device=dev) for w in widths}
+    kinds = (("pinned", "temporary", "held") if cuda else ()) + ("ordinary", "numbers", "helper")
+    markers = (False, True) if cuda else (False,)
+    pinned = {s: torch.empty(s, dtype=h16, pin_memory=True) for s in SHAPES} if cuda else {}
     for _ in range(5):
         queue_work(("big", 1))
         sync()
 
-    def copy(kind, rows, value):
-        """The host's [rows, WIDTH] of `value`, on the card, in the form `kind`."""
+    def copy(kind, shape, value):
+        """(the host's `shape` of `value` on the card in the form `kind`,
+        what the caller keeps until its operations are queued)."""
         if kind == "pinned":
-            pinned[rows].fill_(value)
-            return pinned[rows].to(dev, non_blocking=True)
-        arr = np.full((rows, WIDTH), value, dtype=np.float16)
+            pinned[shape].fill_(value)
+            return pinned[shape].to(dev, non_blocking=True), None
+        arr = np.full(shape, value, dtype=np.float16)
         if kind == "temporary":
-            return torch.from_numpy(arr).pin_memory().to(dev, non_blocking=True)
+            return torch.from_numpy(arr).pin_memory().to(dev, non_blocking=True), None
+        if kind == "held":
+            p = torch.from_numpy(arr).pin_memory()
+            return p.to(dev, non_blocking=True), p
         if kind == "ordinary":
-            return torch.from_numpy(arr).to(dev)
+            return torch.from_numpy(arr).to(dev), None
         if kind == "numbers":
-            return torch.tensor(arr.tolist(), dtype=h16, device=dev)
-        return to_device(torch.from_numpy(arr), dev)
+            return torch.tensor(arr.tolist(), dtype=h16, device=dev), None
+        return to_device(torch.from_numpy(arr), dev), None
 
     def cells():
         for kind in kinds:
-            for rows in ROWS:
-                if kind == "numbers" and rows > 2:
+            for shape in SHAPES:
+                if kind == "numbers" and shape[0] * shape[1] > 2048:
                     continue
                 for load in LOADS:
-                    yield kind, rows, load
+                    for marker in markers:
+                        yield kind, shape, load, marker
 
-    def tally(table, key, ok, same, seen):
-        c = table.setdefault(key, {"trials": 0, "right": 0, "the_block_was_the_same": 0, "examples": []})
+    def key(kind, reader, load, marker, shape):
+        return f"{kind}:{reader}:{name(load)}:{'marker' if marker else 'plain'}:{shape[0]}x{shape[1]}"
+
+    def tally(table, k, ok, same, seen):
+        c = table.setdefault(k, {"trials": 0, "right": 0, "the_block_was_the_same": 0, "examples": []})
         c["trials"] += 1
         c["right"] += bool(ok)
         c["the_block_was_the_same"] += bool(same)
         if not ok and len(c["examples"]) < 3:
             c["examples"].append(seen)
 
+    def stale_block(shape):
+        """A block of `shape` that held STALE, freed: where the next tensor of that shape lands."""
+        s = torch.full(shape, STALE, dtype=h16, device=dev)
+        sync()
+        return s.data_ptr()
+
     out = {"label": a.label, "settings": settings, "torch": torch.__version__, "device": a.device,
-           "own_kernel": own}
+           "own_kernel": own, "trials": a.trials}
 
     # ---- early: does an operation queued behind a copy read what it brought
     early = {}
-    for kind, rows, load in cells():
+    for kind, shape, load, marker in cells():
+        width = shape[1]
         for trial in range(a.trials):
             value = 2.0 + trial % 50
             # torch's addition: a new tensor from the destination, then the destination in place.
-            s = torch.full((rows, WIDTH), STALE, dtype=h16, device=dev)
-            sync()
-            block = s.data_ptr()
-            del s
+            block = stale_block(shape)
             queue_work(load)
-            d = copy(kind, rows, value)
+            d, held = copy(kind, shape, value)
             same = d.data_ptr() == block
+            if marker:
+                record_event()
             r = d + 1
             d.add_(1)
             sync()
             seen = {"sum": whole(r), "in_place": whole(d), "asked": value}
-            tally(early, f"{kind}:torch:{name(load)}:{rows}", whole(r) == both(value + 1) == whole(d), same, seen)
-            del r, d
+            tally(early, key(kind, "torch", load, marker, shape), whole(r) == both(value + 1) == whole(d),
+                  same, seen)
+            del r, d, held
             if not own:
                 continue
             # the own kernel in place on the destination
-            s = torch.full((rows, WIDTH), STALE, dtype=h16, device=dev)
-            sync()
-            block = s.data_ptr()
-            del s
+            block = stale_block(shape)
             queue_work(load)
-            d = copy(kind, rows, value)
+            d, held = copy(kind, shape, value)
             same = d.data_ptr() == block
-            written = hip_bias_relu_(d, half)
+            if marker:
+                record_event()
+            written = hip_bias_relu_(d, half[width])
             sync()
-            seen = {"in_place": whole(d), "asked": value, "written_elsewhere": written is not d}
-            tally(early, f"{kind}:own:{name(load)}:{rows}", whole(written) == both(value + 0.5), same, seen)
-            del d, written
-            if rows != 1:
+            seen = {"in_place": whole(written), "asked": value, "written_elsewhere": written is not d}
+            tally(early, key(kind, "own", load, marker, shape), whole(written) == both(value + 0.5), same, seen)
+            del d, written, held
+            if shape[0] != 1:
                 continue
             # the own kernel reading the destination as its bias
-            s = torch.full((1, WIDTH), STALE, dtype=h16, device=dev)
-            sync()
-            block = s.data_ptr()
-            del s
-            keep.fill_(1.0)
+            block = stale_block(shape)
+            keep[width].fill_(1.0)
             queue_work(load)
-            d = copy(kind, 1, value)
+            d, held = copy(kind, shape, value)
             same = d.data_ptr() == block
-            hip_bias_relu_(keep, d.view(WIDTH))
+            if marker:
+                record_event()
+            hip_bias_relu_(keep[width], d.view(width))
             sync()
-            seen = {"rows": whole(keep), "asked": value}
-            tally(early, f"{kind}:own bias:{name(load)}:1", whole(keep) == both(value + 1), same, seen)
-            del d
+            seen = {"rows": whole(keep[width]), "asked": value}
+            tally(early, key(kind, "own bias", load, marker, shape), whole(keep[width]) == both(value + 1),
+                  same, seen)
+            del d, held
     out["early"] = early
     print("early", {k: (v["right"], v["trials"]) for k, v in early.items() if v["right"] != v["trials"]},
           flush=True)
 
     # ---- late: does a queued operation read a block's values of before the copy
     late = {}
-    for kind, rows, load in cells():
+    for kind, shape, load, marker in cells():
+        width = shape[1]
         for trial in range(a.trials):
-            s = torch.full((rows, WIDTH), OLD, dtype=h16, device=dev)
+            s = torch.full(shape, OLD, dtype=h16, device=dev)
             sync()
             block = s.data_ptr()
             queue_work(load)
             r = s + 1
             del s
-            d = copy(kind, rows, NEW)
+            if marker:
+                record_event()
+            d, held = copy(kind, shape, NEW)
             same = d.data_ptr() == block
             sync()
             seen = {"read": whole(r), "copied": whole(d)}
-            tally(late, f"{kind}:torch:{name(load)}:{rows}", whole(r) == both(OLD + 1) and whole(d) == both(NEW),
-                  same, seen)
-            del r, d
-            if not own or rows != 1:
+            tally(late, key(kind, "torch", load, marker, shape),
+                  whole(r) == both(OLD + 1) and whole(d) == both(NEW), same, seen)
+            del r, d, held
+            if not own or shape[0] != 1:
                 continue
-            s = torch.full((1, WIDTH), OLD, dtype=h16, device=dev)
+            s = torch.full(shape, OLD, dtype=h16, device=dev)
             sync()
             block = s.data_ptr()
-            keep.fill_(1.0)
+            keep[width].fill_(1.0)
             queue_work(load)
-            hip_bias_relu_(keep, s.view(WIDTH))
+            hip_bias_relu_(keep[width], s.view(width))
             del s
-            d = copy(kind, 1, NEW)
+            if marker:
+                record_event()
+            d, held = copy(kind, shape, NEW)
             same = d.data_ptr() == block
             sync()
-            seen = {"read": whole(keep), "copied": whole(d)}
-            tally(late, f"{kind}:own bias:{name(load)}:1",
-                  whole(keep) == both(OLD + 1) and whole(d) == both(NEW), same, seen)
-            del d
+            seen = {"read": whole(keep[width]), "copied": whole(d)}
+            tally(late, key(kind, "own bias", load, marker, shape),
+                  whole(keep[width]) == both(OLD + 1) and whole(d) == both(NEW), same, seen)
+            del d, held
     out["late"] = late
     print("late", {k: (v["right"], v["trials"]) for k, v in late.items() if v["right"] != v["trials"]},
           flush=True)
@@ -247,12 +284,12 @@ def main():
     # ---- event: an event behind a pinned copy reads complete: was the copy made
     event = {}
     if cuda:
-        for rows in ROWS:
+        for shape in SHAPES:
             for load in LOADS:
                 complete, void, asked = 0, 0, []
                 for trial in range(a.trials):
                     first, second = 2.0 + trial % 50, 100.0 + trial % 50
-                    P = pinned[rows]
+                    P = pinned[shape]
                     P.fill_(first)
                     sync()
                     queue_work(load)
@@ -268,27 +305,33 @@ def main():
                         P.fill_(second)
                     sync()
                     void += n < a.queries and whole(d) != both(first)
-                event[f"{name(load)}:{rows}"] = {
+                event[f"{name(load)}:{shape[0]}x{shape[1]}"] = {
                     "trials": a.trials, "read_complete_within_the_queries": complete,
                     "of_those_the_copy_had_not_been_made": int(void),
                     "queries_before_complete_median": float(np.median(asked)) if asked else None}
     out["event"] = event
     print("event", event, flush=True)
 
+    # ---- the totals, by what the runtime's source says matters ------------
+    cases = {}
+    for reading, table in (("early", early), ("late", late)):
+        for k, c in table.items():
+            kind, reader, _, mark, shape = k.split(":")
+            rows, width = (int(v) for v in shape.split("x"))
+            size = "under 1 KiB" if rows * width * 2 < 1024 else "1 KiB and over"
+            t = cases.setdefault(f"{reading}:{kind}:{mark}:{reader}:{size}", {"trials": 0, "wrong": 0})
+            t["trials"] += c["trials"]
+            t["wrong"] += c["trials"] - c["right"]
     wrong = {reading: sum(c["trials"] - c["right"] for c in table.values())
              for reading, table in (("early", early), ("late", late))}
     wrong["event"] = sum(c["of_those_the_copy_had_not_been_made"] for c in event.values())
-    by_kind = {}
-    for reading, table in (("early", early), ("late", late)):
-        for key, c in table.items():
-            k = by_kind.setdefault(f"{reading}:{key.split(':')[0]}", {"trials": 0, "wrong": 0})
-            k["trials"] += c["trials"]
-            k["wrong"] += c["trials"] - c["right"]
-    out["wrong"], out["by_kind"] = wrong, by_kind
+    out["wrong"], out["cases"] = wrong, cases
     sync()
     out["display_resets"] = display_resets_since(began) if cuda else 0
     a.out.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
-    print("wrong", wrong, by_kind, "display resets", out["display_resets"], flush=True)
+    print("wrong", wrong, flush=True)
+    print("cases with a wrong reading", {k: v for k, v in cases.items() if v["wrong"]}, flush=True)
+    print("display resets", out["display_resets"], flush=True)
 
 
 if __name__ == "__main__":

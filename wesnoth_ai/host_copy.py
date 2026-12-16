@@ -5,11 +5,13 @@ the host goes on staging while the device works.
 
 On a ROCm build the copy waits: the device's queue is drained, the copy
 is made from ordinary memory, and the call returns once it has landed.
-There a copy from a pinned buffer is not carried out when it is asked
-for, only when something forces the queue, and a walk whose copies are
-not waited for faults the RX 6600 once its launches do not wait either.
-With each copy waited for, the rest of the walk runs without waiting
-(training/metrics/wait_cause_20261216/README.md).
+A walk whose copies were not waited for faulted the RX 6600 once its
+launches did not wait either; with each copy waited for, the rest of the
+walk ran without waiting. The runtime's source gives the way: on Windows
+a copy runs on an engine of its own, and what makes a kernel wait for it
+is cleared when torch drops a pinned tensor that a non-waiting copy read
+(training/metrics/wait_cause_20261216/README.md). So no pinned tensor is
+made here on such a build, and nothing is left to that wait.
 
 The match server stages its own buffers (tools/serve_stage.py,
 wesnoth_ai/server_priors.py): it waits for the device once a batch and

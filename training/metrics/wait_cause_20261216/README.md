@@ -17,10 +17,8 @@ registration and the results are in
   the walk is clean with nothing else waited for: the own kernels, the
   matrix products, the element-wise operations and the gathers. With the
   copies released too, it faults at once.
-- **How a copy goes wrong is not named.** A copy from a pinned buffer is
-  not carried out when it is asked for, only when something forces the
-  queue; the first test found no copy that arrived wrong, and it could
-  not see a kernel that reads the destination too early.
+- **The runtime's source names how a copy goes out of its turn** (below).
+  It is a reading, not yet shown on the card: the order test checks it.
 - **One fault took the card's compute side down until a restart.**
 
 ## The copy test (00:12 to 00:17)
@@ -64,7 +62,56 @@ over the laws (-2698401.1409057435). The fault was reported at the first
 wait of a time step (`own_loss.legal_log_probs`, the rows taken from the
 actor's logits), as in October. Outputs: `staged_walk/`.
 
-## The fix, and the test that names the way (not run yet)
+## The runtime's source (read on 2026-12-16; nothing of it was run)
+
+AMD's runtime is public (github.com/ROCm/clr, read at the tag
+`rocm-6.4.2`, with the later tags checked for the same logic). The Windows
+layer under it, PAL, is closed. What the reading found:
+
+- **A copy of 1 KiB or more runs on a copy engine of its own,** with its
+  own queue. A smaller one goes in the kernels' queue
+  (`Resource::partialMemCopyTo`, `rocclr/device/pal/palresource.cpp`
+  1520-1534; the limit is `GPU_CP_DMA_COPY_SIZE`). With
+  `PAL_DISABLE_SDMA=1` every copy goes in the kernels' queue.
+- **A wait on the host keeps the two queues in order:** before a copy, for
+  the kernels queued; before the kernels are sent, for the copies queued
+  (`palvirtual.hpp` 571-593, `palvirtual.cpp` 416-420). Both go by one
+  record of what is pending (`VirtualGPU::events_`).
+- **An event recorded on the stream clears that record** (`hipEventRecord`:
+  `hipamd/src/hip_event.cpp` 235, `rocclr/platform/commandqueue.cpp`
+  255-257, `palvirtual.cpp` 3274-3281). After it, a kernel is not made to
+  wait for a copy queued before the event, nor a copy for a kernel.
+- **A second guard goes by the memory a kernel receives as pointer
+  parameters** (`palvirtual.cpp` 3696-3704). torch's kernels receive their
+  pointers inside structures, which the runtime does not see. The own
+  kernels pass theirs as parameters.
+- **A copy from ordinary memory waits:** on Windows the call returns only
+  once everything queued before it is done (`hipamd/src/hip_memory.cpp`
+  668-672, `palblit.cpp` 2050-2100).
+- **An event completes only after the copies queued before it,** so
+  torch's reuse of a pinned block is sound, as the copy test measured.
+- **The wait after each launch** (`AMD_SERIALIZE_KERNEL=3`) is a full wait
+  on the stream before and after the launch; it does not touch copies.
+
+torch records an event each time a pinned tensor that a non-waiting copy
+read is dropped. The passes' staging dropped its pinned tensor right
+after asking for the copy. By this reading the kernels that followed,
+torch's gathers through the staged indices among them, were then not made
+to wait for the copy: one that runs first reads what the block held
+before, and a gather through such values reads far outside its table.
+
+It fits what was measured:
+
+- the wait after each launch protects, since each launch then waits for
+  both queues;
+- the staged walk is clean while a wait follows each copy;
+- the first copy test saw no wrong copy, since it waited before it read;
+- the match server keeps its pinned buffers until the forward is queued,
+  so torch's event comes after the kernels that read the copies (a reading
+  of `tools/serve_stage.py`; the events it records itself were not
+  checked).
+
+## The fix, and the test that checks the reading (not run yet)
 
 `wesnoth_ai/host_copy.py` makes the passes' copies to the card: on a ROCm
 build the queue is drained, the copy is made with a call that waits, and
@@ -72,7 +119,9 @@ the queue is drained again. It is not shown on the card yet.
 
 `order_test.py`, run by `run_copy_tests.ps1 -Labels k3,k0,k0c3,k0nosdma`,
 asks whether a copy is carried out in its turn among the queued
-operations, for each form of copy the code has or had and for the fix's:
+operations, for each form of copy the code has or had and for the fix's,
+plain and with an event recorded between the copy and the operation, on
+sizes either side of 1 KiB:
 
 - `early`: an operation queued right behind a copy reads the copy's
   destination. Did it read what the copy brought?
