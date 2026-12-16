@@ -158,8 +158,14 @@ Steps 1 to 3 come before the first Claude Code session that touches a key.
      waits at the sign-in screen.
    - **What does not:** the Claude app does not open at sign-in.
    - **The steps,** from the session:
-     1. Lift the session's own pause of the run (its STOP file), and
-        write where things stand in the hand-over note.
+     1. Stop the run with a STOP file and wait for its tool to end.
+        A restart while a leg's tool runs with its launches not waiting
+        is an end no runner saw, and puts the launches' wait back for
+        good (`LAUNCH_WAIT`; `scripts/teach_legs_local.py`, "The wait
+        for the card"). Then remove the STOP file: the session's own,
+        and the runner's when it stopped for the card's fault, since a
+        STOP file that stays keeps the run stopped after the restart.
+        Write where things stand in the hand-over note.
      2. Leave a wake-up: a one-time scheduled task of the app, due ten
         minutes later. Its prompt sends the session's id a message that
         says what happened and what to check first (the card works, the
@@ -173,8 +179,10 @@ Steps 1 to 3 come before the first Claude Code session that touches a key.
         ```
 
         It refuses when the sign-in is switched off, when the run's task
-        is missing or disabled, or when a STOP file of the session's is
-        left. Otherwise it writes a RunOnce entry that opens the app once
+        is missing or disabled, when a STOP file of the session's is
+        left, or while a leg runs with its launches not waiting
+        (`-EvenMidLeg` restarts anyway, for a tool that hangs).
+        Otherwise it writes a RunOnce entry that opens the app once
         (Windows deletes the entry as it runs it) and runs
         `shutdown /g /f /t 30`. Without `-Restart` it only checks.
    - **The open programs are closed without being asked.** Say

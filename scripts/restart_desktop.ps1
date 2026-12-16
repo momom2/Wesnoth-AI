@@ -12,11 +12,18 @@
 #   entry as it runs it); the app then runs the scheduled task the session left as its wake-up.
 # It refuses when one of these would not hold, and says which. The programs that are open are
 # closed without being asked, as a forced restart does.
+#
+# It also refuses while a leg of the teaching runs with its launches not waiting (the file LEG_OPEN
+# in the run's directory, scripts/teach_legs_local.py --wait-copies-only): a restart then is an end
+# no runner saw, and the next start puts the launches' wait back for good (LAUNCH_WAIT). Stop the
+# run with a STOP file first, wait for its tool to end, and remove the STOP file. -EvenMidLeg
+# restarts anyway, for a tool that hangs.
 param([switch]$Restart,
       [int]$DelaySeconds = 30,
       [string]$RunTask = 'Wesnoth AI - restart training at sign-in',
       [string[]]$StopFiles = @("$env:USERPROFILE\wesnoth_runs\large_network\teaching\STOP"),
-      [switch]$NoApp)
+      [switch]$NoApp,
+      [switch]$EvenMidLeg)
 $SESSION_PAUSE = 'Paused by the session'        # how a session's own STOP file begins
 $RUN_ONCE = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $RUN_ONCE_NAME = 'WesnothAIOpenClaude'
@@ -36,6 +43,12 @@ $task = Get-ScheduledTask -TaskName $RunTask -ErrorAction SilentlyContinue
 if (-not $task) { $problems += "no scheduled task '$RunTask': the training would not start again" }
 elseif ($task.State -eq 'Disabled') { $problems += "the scheduled task '$RunTask' is disabled: the training would not start again" }
 foreach ($f in $StopFiles) {
+    $dir = Split-Path $f
+    if ((Test-Path (Join-Path $dir 'LEG_OPEN')) -and -not (Test-Path (Join-Path $dir 'LAUNCH_WAIT'))) {
+        $why = "a leg runs with its launches not waiting ($dir\LEG_OPEN): a restart now puts the launches' wait back for good (LAUNCH_WAIT)"
+        if ($EvenMidLeg) { $notes += $why }
+        else { $problems += "$why. Stop the run with a STOP file, wait for its tool to end, remove the STOP file, then restart (-EvenMidLeg restarts anyway)" }
+    }
     if (-not (Test-Path $f)) { continue }
     $first = "$(Get-Content $f -TotalCount 1)"
     if ($first.TrimStart([char]0xFEFF).StartsWith($SESSION_PAUSE)) { $problems += "the session's own STOP file would keep the run stopped after the restart: $f" }
