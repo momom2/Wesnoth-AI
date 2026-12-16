@@ -821,12 +821,18 @@ both sides, 3,200 decisive games on the same seeds:
         - **The teaching without the wait at each launch is built
           and not in effect** (departure 11, written 2026-12-16;
           branch `exp/wait-copies-only`, not merged). The legs
-          would wait for the card at each copy only, and a failed
-          leg, a display reset, a hung tool or an unclean shutdown
-          puts the launches' wait back for good (a review found
-          ends of a leg that did not; they are closed). It takes
-          the order test on the card first, then the user's own yes.
-          The one group measured on 2026-12-15 read 23% less time.
+          would wait for the card at each copy only, and any end of
+          the tool that is not an ordinary one puts the launches'
+          wait back for good: a failed leg, a display reset, a hang,
+          an end no runner saw (two reviews shaped this; the
+          registration has what each found). It takes the order
+          test on the card first, then the user's own yes. The one
+          group measured on 2026-12-15 read 23% less time.
+          - What is at stake: the stored games (53,632, in chunks
+            of 64) are about 24,500 steps at the 29 steps a chunk
+            has taken so far, and 2,393 are taken. The rest is about
+            33 days of the card's time at about 130 s a step. A
+            fifth less of it is about a week.
         - **The card's compute side is down until the machine
           restarts** (since 2026-12-16, 00:43): the fault left the
           runtime as in October, and every new context fails. The
@@ -1013,14 +1019,27 @@ both sides, 3,200 decisive games on the same seeds:
 
 ## The simulator
 
-- The Rust core (`rust/wesnoth_core`, phase 39) is the state of record. It
+- The Rust core (`rust/wesnoth_core`, phase 44) is the state of record. It
   answers every rule: commands, events, combat, reach, vision,
   observation and encoding.
-- Game records are format 5 since 0.33.2: a unit that leaves the board
-  leaves the uncovered list, as in the engine. Records of format 4 and
-  earlier rebuild under the rule they were played with.
+- Game records are format 9. Formats 4 to 9 each mark a change of rule,
+  most of them one brought into line with the engine, and an earlier
+  record rebuilds under the rule it was played with
+  (`tools/game_record.py`, "Formats").
 - It was certified against the retired Python applier on 14,376 of 14,376
   replays.
+- **The human corpus rebuilds at the current core** (2026-12-16, phase
+  44): `tools/diff_replay.py` over the 17,019 replays of the imitation
+  corpus finds no divergence, command by command, in 7 minutes on four
+  processes of the desktop. The sweeps on record before it ran on boxes,
+  on earlier phases of the core (`docs/box_specs.md`,
+  `docs/rust_port_plan.md`).
+  - The sweep's one warning is a known gap. On `around_mini`, side 2
+    starts with a Tentacle whose movement costs the scenario changes, and
+    the core drops that effect (`rust/wesnoth_core/src/effects.rs`,
+    `movement_costs`). Three replays of the corpus play that scenario. It
+    has been out of the scenario pool since 2026-07-14, on the user's
+    word, for that unit.
 - The engine checks it:
   - the scenario-init oracle, 28 of 28 scenarios;
   - the hidden-units oracle, 54 of 54 positions;
@@ -1030,7 +1049,7 @@ both sides, 3,200 decisive games on the same seeds:
     games, on all 21 Ladder maps, and one stopped game found the
     simulator's one defect of the series (a dead unit's id left in the
     uncovered list).
-- `OBSERVATION_EPOCH` is 11 and `CORPUS_VERSION` 5.
+- `OBSERVATION_EPOCH` is 15 and `CORPUS_VERSION` 5.
 
 ## Compute
 

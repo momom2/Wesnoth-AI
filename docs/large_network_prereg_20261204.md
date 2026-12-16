@@ -972,35 +972,55 @@ session to read it.
       - The passes' own copies of host data wait in the code as well,
         before the copy and after it (`wesnoth_ai/host_copy.py`,
         0.47.15): the run moves to the code that has it.
-      - Anything going wrong puts the launches' wait back for good:
-        the file `LAUNCH_WAIT` is written in the run's directory, and
-        while it stands every leg runs as today, across restarts. Only
-        a person removes it. What writes it:
-        - a leg that ends with a status other than 0 (done), 2 (asked
-          to stop) or 7 (the card's room), or with an error of the
-          runner's own;
-        - a display reset while the tool runs, whatever its status,
-          and also when the tool was then stopped for the user's
-          programs. The runner reads the resets over each run of the
-          tool: the tool's own reading comes once a step, and misses
-          its last moments;
-        - a display reset during a match;
-        - a tool that takes no step for an hour of its running (the
-          longest of the first 2,393 steps took 15 minutes): the leg
-          is cut there, where its own cut was up to 100 hours away;
-        - a leg whose end the runner did not see (it was killed, or
-          the machine went down), when Windows' System log holds a
-          display reset or a shutdown that was not clean since the
-          tool began, or cannot be read. A restart that Windows or
-          the user asked for leaves neither, and holds nothing
-          against the leg.
-      - A review of the branch on 2026-12-16 found ends of a leg that
-        wrote nothing: a reset in the tool's last moments, a reset
-        before a stop for the user's programs, the runner's death, an
-        error of the runner's, and a hung tool. The list above is the
-        branch since 02:27 (ac1cb298), each case with its test. A
-        display reset or a stall also stops the run with a STOP file,
-        with or without the departure.
+      - Any end of the tool that is not an ordinary one puts the
+        launches' wait back for good: the file `LAUNCH_WAIT` is written
+        in the run's directory, and while it stands the tool runs as
+        today, in that leg and in every later one, across restarts. Only
+        a person removes it.
+        - The ordinary ends are two. The tool ends with status 0
+          (done), 2 (asked to stop) or 7 (the card's room), and no
+          display reset was logged while it ran. Or the runner stops it,
+          for the user's programs or a STOP file, while it is taking
+          steps.
+        - Every other end writes the file:
+          - another status, or an error or an interruption of the
+            runner's own;
+          - a display reset while the tool ran, whatever its status.
+            The runner reads the resets over each run of the tool, 5 s
+            after its end, since the tool's own reading comes once a
+            step and misses its last moments. A count that cannot be
+            read is not taken for none;
+          - no step for an hour of the tool's running (the longest of
+            the first 2,393 steps took 15 minutes): the leg is cut
+            there, where its own cut was up to 100 hours away. Or a
+            stop after half an hour without a step;
+          - an end the runner did not see: it was killed, or the
+            machine went down or was restarted, whatever the reason.
+            Nothing tells such an end from the card's fault. A run is
+            stopped with a STOP file.
+        - A display reset while a match's tool runs writes it too.
+      - Two reviews of the branch on 2026-12-16 shaped this. The first
+        found ends of a leg that wrote nothing: a reset in the tool's
+        last moments, a reset before a stop for the user's programs,
+        the runner's death, an error of the runner's, and a hung tool.
+        The second found that the net still held an end to be ordinary
+        unless something showed otherwise: a hung tool stopped for the
+        user's programs ran again without the wait, an end nobody saw
+        was judged by Windows' log alone, and a log that gave no answer
+        read as no reset. Since 02:53 (e77585a6, CI run 49696706040) it is
+        the other way round, as above, each case with a test that
+        fails when its safeguard is removed.
+        - Left as they are, each worth one more start without the
+          launches' wait at most: a tool that was already failing when
+          the user's programs took the card, and a hang shorter than
+          half an hour before such a stop.
+        - What it costs: a restart of the machine during a leg puts
+          the wait back until a person removes the file.
+        - A display reset or a stall also stops the run with a STOP
+          file, with or without the departure. A match's resets are
+          counted while its tool runs, and no longer while it waits for
+          the card: a reset from a program of the user's then is not
+          the match's.
       - The matches are unchanged: their server has always run without
         the wait, with its own staging.
     - **Why the result is the same.** The same operations run in the
@@ -1028,9 +1048,10 @@ session to read it.
          question.
       2. The user's own yes.
       3. Tests, and CI green on `exp/wait-copies-only`: the tool's
-         environment under the flag; the file written on each kind of
-         failure, and the legs serialized after it across restarts;
-         nothing written without the flag.
+         environment under the flag; the file written on each end that
+         is not an ordinary one, and the tool serialized after it, in
+         the same leg and across restarts; nothing written without the
+         flag.
     - **Checks in the run.**
       1. The two steps after the switch are taught again from the same
          save with the launches' wait: the same `policy_ce`, `value_ce`
@@ -1047,13 +1068,14 @@ session to read it.
     - **Kill criteria.** Check 1 differs: the file is written by hand,
       and the difference is a finding to root-cause. Check 2 under 10%:
       the file is written by hand, since the exposure then buys too
-      little. A display reset or a failed leg: the runner writes the
-      file, and the wait stays for good.
+      little. A display reset, a failed leg or any other end that is
+      not an ordinary one: the runner writes the file, and the wait
+      stays for good.
     - **What stands:** the levels, the legs, the groups, the learning
       rate, the matches, departure 10's choice.
     - Written at 01:35, with the card's compute side down and the run
       stopped at step 2,393. The code is on `exp/wait-copies-only`
-      (ac1cb298 since 02:27, with `main` at 0.47.26 merged in), not merged.
+      (e77585a6 since 02:53, with `main` at 0.47.26 merged in), not merged.
 
 ## Results
 
