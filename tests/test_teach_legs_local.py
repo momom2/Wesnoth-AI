@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import teach_legs_local as tl  # noqa: E402
 from scripts.gpu_yield import GpuYield  # noqa: E402
+from scripts.local_machine import ToolStopped  # noqa: E402
 
 TOOL_ARGS = ["--start", "fresh.pt", "--run", "loop", "--rounds", "609", "1027", "--lr", "1e-4", "--warmup", "100",
              "--seed", "20261204", "--group-decisions", "2600", "--probe-every", "100", "--device", "cuda",
@@ -191,6 +193,61 @@ def test_a_run_goes_on_where_it_stopped(tmp_path):
     legs = _legs(tmp_path / "second", stopped)
     assert legs.run() == tl.EXIT_FAILED
     assert "stopped itself" in (legs.out / "STOP").read_text(encoding="utf-8")
+
+
+def test_a_reset_during_a_match_is_not_lost_behind_a_stop(tmp_path):
+    """A match's tool stopped (a STOP file) after a display reset while it
+    ran: the reset is read first, so the run stops for it, with its
+    reason. Without a reset the stop is passed on and nothing is written."""
+    fake = FakeTools(elo=lambda step: 0.0, games_end=10)
+
+    def stopped_match(out, name, cmd, *a, **kw):
+        if name.startswith("match"):
+            fake.calls.append((name, list(cmd), 0))
+            raise ToolStopped("a STOP file")
+        return fake(out, name, cmd, *a, **kw)
+    legs = _legs(tmp_path / "reset", stopped_match, resets=lambda t0: 1)
+    assert legs.run() == tl.EXIT_FAILED
+    assert "display-driver reset(s) (System event 4101) during the match at step 10" in (
+        legs.out / "STOP").read_text(encoding="utf-8")
+    quiet = _legs(tmp_path / "quiet", stopped_match)
+    assert quiet.run() == tl.EXIT_STOP and not (quiet.out / "STOP").exists()
+
+
+class LeftDuringTheWait:
+    """A policy under which the user's programs hold the card when a part
+    is due and leave it during the wait; `at` is when they left."""
+    quiet_s = 0.0
+
+    def __init__(self):
+        self.at = None
+
+    def busy_now(self, own):
+        return "a program of the user's" if self.at is None else None
+
+    def step_aside(self, own):
+        return None
+
+    def wait_until_quiet(self, own, every_s, log, stop):
+        time.sleep(0.05)
+        self.at = time.time()
+        return None
+
+
+def test_a_display_reset_while_a_match_waits_for_the_card_is_not_the_matchs(tmp_path):
+    """The user's programs hold the card when the match is due, and the
+    display driver is reset while the match waits (a program of theirs,
+    not this run's tool, which is not running): the run goes on. A
+    match's resets are counted from the start of its tool."""
+    fake = FakeTools(elo=lambda step: 0.0, games_end=10)
+    free, held = LeftDuringTheWait(), LeftDuringTheWait()
+    free.at = 0.0
+    legs = _legs(tmp_path, fake, gpu_yield=free, match_yield=held,
+                 resets=lambda t0: int(held.at is not None and t0 < held.at))      # one reset, during the wait
+    assert legs.run() == 0 and held.at is not None
+    assert not (legs.out / "STOP").exists()
+    assert "match at step 10: not started, the GPU is the user's" in (legs.out / "runner.log").read_text(
+        encoding="utf-8")
 
 
 def test_a_match_without_all_its_games_is_recorded_and_decides_nothing(tmp_path):

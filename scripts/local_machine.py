@@ -11,12 +11,14 @@ scripts/match_local.py import it.
 - `reference_flags`: the reference player's run_elo_batch flags for a side;
 - `run_tool`: one tool to its end or its cut, and, given a poll, stopped
   when the poll names a reason; `kill_tree` ends it with every process it
-  started. Its kernels run serialized except a match driver's (`tool_env`),
+  started, and no way out of run_tool leaves it running. Its kernels run
+  serialized except a match driver's (`tool_env`),
   and its log line names the commit it runs (`code_version`);
 - `run_match`: run_tool for a tool that resumes when run again (a match,
   the teaching): it waits for the GPU while the user's own programs have
   it (scripts/gpu_yield.py), steps aside when they take it, and resumes
-  after;
+  after; `WatchedRunner` counts the display resets of such a part while
+  its tool runs, and not while it waits;
 - `Steps`: a resumable run's parts (scripts/stage_c_local.py,
   scripts/rounds_local.py): `<part>.done` / `<part>.failed` markers, a STOP
   file between steps, and a display reset during a GPU step writing STOP
@@ -231,8 +233,13 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     """One tool to its end or its cut, its output appended to out/log_name:
     its exit status, 124 when cut at timeout_min. Given `poll`, it is asked
     every poll_s seconds while the tool runs; when it returns a reason, the
-    tool is killed and ToolStopped(reason) raised. A cut or a stop kills the
-    tool's whole process tree (kill_tree). The tool's environment is
+    tool is killed and ToolStopped(reason) raised, unless the tool ended by
+    itself while the poll was asked: its status is then returned, so that a
+    failure is not taken for a stop and the tool run again as it was. A cut
+    or a stop kills the tool's whole process tree (kill_tree), and so does
+    anything else that leaves this function while the tool runs (an error
+    of the poll's, an interruption): no tool is left running unwatched,
+    for a restart to start a second beside it. The tool's environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
     and whether its kernels are serialized."""
     full = [python, "-u"] + cmd
@@ -245,20 +252,27 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
         f.flush()
         p = subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
         deadline = time.monotonic() + timeout_min * 60
-        while True:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                log(out, f"{name}: past {timeout_min:.0f} min, cut")
-                kill_tree(p)
-                return 124
-            try:
-                return p.wait(timeout=left if poll is None else min(left, poll_s))
-            except subprocess.TimeoutExpired:
-                why = poll() if poll is not None and time.monotonic() < deadline else None
-                if why:
-                    log(out, f"{name}: {why}: stopped")
+        try:
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    log(out, f"{name}: past {timeout_min:.0f} min, cut")
                     kill_tree(p)
-                    raise ToolStopped(why)
+                    return 124
+                try:
+                    return p.wait(timeout=left if poll is None else min(left, poll_s))
+                except subprocess.TimeoutExpired:
+                    why = poll() if poll is not None and time.monotonic() < deadline else None
+                    if why:
+                        rc = p.poll()
+                        if rc is not None:
+                            return rc
+                        log(out, f"{name}: {why}: stopped")
+                        kill_tree(p)
+                        raise ToolStopped(why)
+        finally:
+            if p.poll() is None:                # an error of the poll's or of the log's, an interruption
+                kill_tree(p)
 
 
 SETTLE_S = 10.0                    # between the two readings that hold a tool's start back
@@ -323,6 +337,26 @@ def run_match(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: 
             if not yielded:
                 raise
         busy = yielded[-1]
+
+
+class WatchedRunner:
+    """`runner` (run_tool, or a stand-in) with the display resets logged
+    while its tool runs counted in `n`, over every start of the tool and
+    whatever ends it (RESET_CHECK_TIMED_OUT when a reading failed). It is
+    the runner to give run_match when a part's resets stop a run: a reset
+    while the part waits for the card is not its tool's, since the user's
+    programs have the card then."""
+
+    def __init__(self, runner: Callable[..., int], resets: Callable[[float], int]):
+        self.runner, self.resets, self.n = runner, resets, 0
+
+    def __call__(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
+                 **kw) -> int:
+        t0 = time.time()
+        try:
+            return self.runner(out, name, cmd, log_name, timeout_min, python, **kw)
+        finally:
+            self.n = self.n or self.resets(t0)
 
 
 class Stopped(Exception):

@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -399,3 +400,55 @@ def test_no_tool_starts_while_the_users_programs_hold_the_card(tmp_path):
     with pytest.raises(sl.Stopped, match="STOP found while match at step 0 waited for the GPU"):
         again.run()
     assert fake2.calls == []
+
+
+def test_a_display_reset_is_the_tools_while_it_runs_and_not_while_it_waits(tmp_path):
+    """The user's programs hold the card when the run's first tool is due,
+    and the display driver is reset during the wait: the tool is not
+    running, the reset is not its own, and the run goes on. A reset while
+    the tool runs stops the run with a STOP file that names it."""
+    from scripts.gpu_yield import GpuYield
+    card = "0x00000000_0x0000cb34"
+    held, started = [4400.0, 4400.0, 4400.0], []
+
+    def memory():
+        return ({card: held.pop(0) if held else 900.0}, {})
+
+    class Fake(FakeTools):
+        def __call__(self, *a, **kw):
+            started.append(time.time())
+            return super().__call__(*a, **kw)
+    (tmp_path / "waits").mkdir()
+    (tmp_path / "runs").mkdir()
+    t_run = time.time()
+    y = GpuYield(threshold=0, memory_mb=2600, quiet_minutes=0.001, memory_sample=memory)
+    loop = _loop(tmp_path / "waits", Fake(), "--max-rounds", "1", "--yield-gpu-mb", "2600", gpu_yield=y)
+    # One reset, before any tool started: a count from the run's start sees it, a count from a tool's does not.
+    loop.resets = loop.steps.resets = lambda t0: int(t0 <= t_run + 0.5 * (started[0] - t_run))
+    assert loop.run() == 0 and not held
+    assert not (loop.out / "STOP").exists()
+
+    during = _loop(tmp_path / "runs", FakeTools(), "--max-rounds", "1")
+    during.resets = lambda t0: 1
+    with pytest.raises(sl.Stopped, match="display-driver reset"):
+        during.run()
+    assert "during match at step 0" in (during.out / "STOP").read_text(encoding="utf-8")
+
+
+def test_a_reset_while_a_tool_ran_is_not_lost_behind_a_stop(tmp_path):
+    """A tool stopped (a STOP file found while it waited to run again)
+    after a display reset while it ran: the reset is read first, and the
+    run stops for it. Without a reset the stop is passed on as it was."""
+    def stopped(out, name, cmd, *a, **kw):
+        raise lm.ToolStopped("a STOP file")
+    (tmp_path / "reset").mkdir()
+    (tmp_path / "quiet").mkdir()
+    reset = _loop(tmp_path / "reset", stopped, "--max-rounds", "1")
+    reset.resets = lambda t0: 1
+    with pytest.raises(sl.Stopped, match="display-driver reset"):
+        reset.run()
+    assert "during match at step 0" in (reset.out / "STOP").read_text(encoding="utf-8")
+    quiet = _loop(tmp_path / "quiet", stopped, "--max-rounds", "1")
+    with pytest.raises(sl.Stopped, match="STOP found while match at step 0 waited for the GPU"):
+        quiet.run()
+    assert not (quiet.out / "STOP").exists()

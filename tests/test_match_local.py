@@ -497,6 +497,37 @@ def test_run_tool_stops_a_tool_when_its_poll_names_a_reason(tmp_path):
     assert "the display reset: stopped" in (tmp_path / "runner.log").read_text(encoding="utf-8")
 
 
+def test_run_tool_returns_the_status_of_a_tool_that_ended_while_its_poll_was_asked(tmp_path):
+    """The poll names a reason to stop a tool that has just ended by
+    itself: its own status is returned, so that a failure is not taken for
+    a stop and the tool run again as it was."""
+    def slow_poll():
+        time.sleep(3)                                       # the tool ends while the poll is being answered
+        return "the GPU yielded to the user"
+    rc = lm.run_tool(tmp_path, "failing", ["-c", "import sys, time; time.sleep(1); sys.exit(9)"], "failing.log", 5,
+                     sys.executable, poll=slow_poll, poll_s=0.2)
+    assert rc == 9
+    assert "stopped" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
+
+
+def test_run_tool_leaves_no_tool_running_when_its_poll_raises(tmp_path):
+    """An error of the poll's (or an interruption) leaves run_tool while
+    the tool runs: the tool is ended with it, so that none runs on
+    unwatched and a restart does not start a second beside it."""
+    psutil = pytest.importorskip("psutil")
+    pid_file = tmp_path / "pid"
+
+    def poll():
+        if pid_file.exists() and pid_file.read_text(encoding="utf-8").strip():
+            raise RuntimeError("the poll failed")
+        return None
+    code = ("import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(120)")
+    with pytest.raises(RuntimeError, match="the poll failed"):
+        lm.run_tool(tmp_path, "sleeper", ["-c", code, str(pid_file)], "sleeper.log", 5, sys.executable,
+                    poll=poll, poll_s=0.2)
+    assert _gone(psutil, int(pid_file.read_text(encoding="utf-8")), 30), "the error left the tool running"
+
+
 def test_display_resets_are_read_from_the_system_log(monkeypatch):
     calls = []
 
