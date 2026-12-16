@@ -28,7 +28,8 @@ where things stand.
     check missed its registered agreement on one step of sixteen (the
     card's item below). It was stopped from 16:35 to 17:06 and from
     17:13 to 17:50 that day for the check's measurements and a
-    registered match. A test
+    registered match. **From step 2,505 it waits at each copy only
+    again** (the user's word of 18:10 that day). A test
     faulted the card
     at 00:43, and the card's compute side stays down after a fault until
     the machine restarts. The run started again by itself at the user's
@@ -65,7 +66,7 @@ where things stand.
   the user's yes (2026-12-16, departure 11) and is in `main` since
   0.50.0. The run took 17 steps that way (2,475 to 2,491): 22.8% less
   time a decision, no display reset. **The launches' wait is back**
-  (`LAUNCH_WAIT`, written by hand at 16:31; only a person removes it),
+  (`LAUNCH_WAIT`, written by hand at 16:31),
   **on a comparison that held more than the wait.** Sixteen steps taken
   both ways from one save read the same losses to every digit; the
   gradient's norm agreed to 15 digits or more on fifteen and to 10 on
@@ -81,16 +82,16 @@ where things stand.
     card, it reads as it did without the wait, and so do the fifteen
     others.
 
-  **Like for like, the two ways read the same.** Removing the file,
-  which gives the fifth back, is the user's
+  **Like for like, the two ways read the same.** On the user's word
+  (2026-12-16, 18:10: "Stop asking me and just do things!") the file is
+  removed and the teaching waits at each copy only again from step
+  2,505. Its speed is read on the first 100 steps
   (`docs/large_network_prereg_20261204.md`, departure 11, "Checks in
   the run").
 - **A restart the machine needs is the session's to make** (the user,
   2026-12-16), with a wake-up left for after it:
   `scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9.
-- **Waiting for the user:** whether the teaching goes back to waiting
-  at each copy only (`LAUNCH_WAIT` removed: about a fifth less time a
-  step); whether round 1040's network becomes the
+- **Waiting for the user:** whether round 1040's network becomes the
   reference; the files, checkpoints and history that earlier rulings
   keep, and the design questions listed under "Open".
 
@@ -950,8 +951,9 @@ both sides, 3,200 decisive games on the same seeds:
           The cause was measured the same day: a third taking with
           the wait agrees with the taking without it on all 16 steps,
           so the difference was the first taking's (the earlier code,
-          a program of the user's arriving) and not the wait's. The
-          file stands until the user says.
+          a program of the user's arriving) and not the wait's. On
+          the user's word of 18:10 the file is removed, and the legs
+          wait at each copy only again from step 2,505.
           - What is at stake: the stored games (53,632, in chunks
             of 64) are about 24,500 steps at the 29 steps a chunk
             has taken so far, and 2,393 are taken. The rest is about

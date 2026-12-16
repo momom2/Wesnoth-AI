@@ -946,8 +946,10 @@ session to read it.
     the launches' wait is back from step 2,492 (`LAUNCH_WAIT`, written
     by hand at 16:31). A third taking showed at 17:49 that the
     difference was not the wait's: taken like for like, the two ways
-    read the same on all sixteen steps. The file stands until the user
-    says. See "Checks in the run".**
+    read the same on all sixteen steps. On the user's word of 18:10
+    ("Stop asking me and just do things!", in answer to whether the
+    file is removed) the file is removed and the legs wait at each copy
+    only again, from step 2,505. See "Checks in the run".**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1282,6 +1284,24 @@ session to read it.
            user's; the run then takes the 100 steps of check 2 as
            registered, and any end that is not an ordinary one writes
            the file again.
+         - **In effect again from step 2,505 (2026-12-16, written at
+           18:15 before the file is removed), on the user's word.** The
+           user was asked whether the file is removed, with the
+           session's recommendation that it is, and answered at 18:10:
+           "Stop asking me and just do things!". The run was stopped
+           with a STOP file and its tool ended after step 2,504, an
+           ordinary end. The session removes `LAUNCH_WAIT`, then the
+           STOP file, and starts the run again on its code (1dc38da7).
+           - Check 2 is read on the first 100 steps from step 2,505,
+             as registered: at least 10% less than 121.6 ms a decision
+             on steps that keep their layers together.
+           - Check 3 and the kill criteria stand as registered. Any
+             end of the tool that is not an ordinary one writes the
+             file again.
+           - From here on the session removes the file itself once the
+             cause of what wrote it is found and recorded, and says so
+             after (the same word of the user's). No runner removes
+             it.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured

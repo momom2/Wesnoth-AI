@@ -234,7 +234,9 @@ The user's, with dates. Ask before acting against one.
   tool that the runner does not read as an ordinary one writes
   `LAUNCH_WAIT` in the run's directory: a failed leg, a display reset, a
   hang, an end no runner saw. The tool runs serialized while the file
-  stands, and only a person removes it. Stop such a run with a STOP file:
+  stands. No runner removes it: the session does, once the cause of what
+  wrote it is found and recorded (user ruling 2026-12-16), and says so
+  after. Stop such a run with a STOP file:
   a runner that is killed, and a restart of the machine, write the file
   too.
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
@@ -490,6 +492,10 @@ The user's, with dates. Ask before acting against one.
 - **Do not park work behind the user's answer** (2026-12-07). When
   something is theirs to decide, say it in plain terms with the default
   taken, and go on.
+- **A choice the session has a recommendation on is taken, not put to
+  the user** (2026-12-16: "Stop asking me and just do things!"). Say
+  afterwards what was done and why. What "Ask first before" lists below
+  still asks.
 - **A stretch of hours to work in means the user is away for all of it**
   (2026-12-16). Nothing in it waits for them. When the machine needs a
   restart to go on (the card's compute side is down), leave a wake-up and

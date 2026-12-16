@@ -50,7 +50,7 @@ launch waits for the card: scripts/local_machine.py, SERIALIZE_ENV). Under
 and the card and not at each launch, until the tool ends in a way that
 is not one of its ordinary ends. That writes the file LAUNCH_WAIT in
 --out, and while it stands the tool runs serialized, in this leg and in
-every later one; only a person removes it.
+every later one; no runner removes it.
 - The ordinary ends: the tool's status 0, 2 or 7, read by this runner
   with no display-driver reset logged while the tool ran; and its stop
   by this runner, for the user's programs or a STOP file, while it was
@@ -192,7 +192,7 @@ class Legs:
 
     def wait_back(self, why: str, whatever_the_option: bool = False) -> None:
         """Under --wait-copies-only, put the wait at each launch back for
-        good: LAUNCH_WAIT stands until a person removes it.
+        good: LAUNCH_WAIT stands until it is removed by hand.
         `whatever_the_option`: also on a start without the option, for a
         leg that ran under it."""
         if (self.a.wait_copies_only or whatever_the_option) and not (self.out / LAUNCH_WAIT).exists():
