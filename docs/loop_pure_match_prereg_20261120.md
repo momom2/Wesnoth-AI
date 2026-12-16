@@ -118,9 +118,9 @@ twenty minutes, which waits for the user's word.
   probability it gave the action it sampled went from −1.19 at round
   1 to −0.93 at round 193 and −0.66 at round 737, and is level
   since (`docs/audit_fixes_prereg_20261125.md`, "What the steps add up
-  to"). A policy that concentrates on its own first choices loses less
-  to sampling: sampling cost the start network 75.5 ± 14.0 Elo and
-  round 208's 59.9 ± 18.5.
+  to"). A policy that concentrates on its first choices may lose less
+  to sampling. That is not read: sampling cost the start network 75.5 ±
+  14.0 Elo and round 208's 59.9 ± 18.5, a difference within its error.
 - **So the sampled rise since round 208, about 110 Elo, can be better
   choices or less lost to sampling.** No match separates them: round
   208's is the only one at the reference's decode.

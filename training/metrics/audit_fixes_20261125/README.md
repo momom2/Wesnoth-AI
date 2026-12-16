@@ -19,6 +19,7 @@ the four changes at round 609; the switch's own files are in
 | `tensor_drift.py` | One tensor at a list of kept checkpoints: its norm, the move between neighbours, the cosine between every two moves and of each move with the tensor. |
 | `span_cosines.py` | Whether a group's moves over separate spans of sixteen rounds share a direction: the cosine between two spans' moves by how far apart they are, beside what Adam's averaging alone gives, by quarter of the run. |
 | `played_logp.py` | How deterministic the policy is, round by round: the mean log probability it gave the action it sampled, from the self games' logs, overall and by kind of decision. |
+| `trunk_direction.py` | Where in the trunk the direction its moves share is: each layer's and each kind of tensor's share of the far pairs' dot products beside its share of the squared moves, and whether the moves are along the weights themselves. |
 
 | Output | Of |
 |---|---|
@@ -106,6 +107,7 @@ the four changes at round 609; the switch's own files are in
 | `tensor_drift_value_head_0_weight.json` | The value head's first layer at thirteen checkpoints from round 464 to round 976. |
 | `span_cosines_0_1024.json` | The cosines between the moves of the 64 spans of rounds 0 to 1024, for nine groups (2026-12-16). |
 | `played_logp_1_1025.json` | The played action's mean log probability at every 32nd round from 1 to 1025 (2026-12-16). |
+| `trunk_direction_0_1024.json` | The trunk's shared direction over rounds 0 to 1024, by layer and by kind of tensor (2026-12-16). |
 | `round_checks_961_to_992.json`, `pointer_weights_round_0992.json`, `advance_choices_round_0992.json`, `advance_choices_match_0992.json`, `match_pairs_0976_0992.json` | The match after round 992 and its rounds, as for the matches before. |
 | `match_line_0624_to_0992.json` | The twenty-four matches of rounds 624 to 992: their mean and the line through them. |
 | `past_self_753_to_992.json` | The second number over rounds 753 to 992 (979 of 1,950), with the bands by the self's age read at match 24. |

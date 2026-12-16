@@ -2221,6 +2221,20 @@ in turn, since the pairs share spans.
     cannot tell whose part it is, and that two passes on the card would.
     That was wrong: I had not read the pass's loss before writing it.
     No pass is needed.
+- **It is everywhere in the trunk, and it is not a change of scale**
+  (`trunk_direction.py`, `trunk_direction_0_1024.json`: the pairs'
+  summed dot products, split by tensor).
+  - Each of the eight layers holds 8 to 19% of the shared part, where an
+    even split is 12.5%. The last layer holds the most (18.5%) and moves
+    the most (15.8% of the squared moves).
+  - The four kinds of matrix hold it about as they move: the
+    feed-forward's first matrix 24% (32% of the squared moves), its
+    second 35% (31%), the attention's input matrices 30% (28%), its
+    output matrix 10% (9%). Biases and norms hold under 1% together.
+  - A span's move reads +0.0006 with the weights at its start (−0.003
+    to +0.004 over the 64 spans), and the trunk's norm went from 182.890
+    to 182.896. So the moves do not scale the weights, and the pairs'
+    cosine is the same +0.0125 with that part taken out.
 - **The target head's moves share a direction in the first three
   quarters (+0.019 ± 0.017, +0.035 ± 0.012, +0.048 ± 0.014) and none in
   the last (−0.003 ± 0.013),** rounds 768 to 1024, where the policy has
