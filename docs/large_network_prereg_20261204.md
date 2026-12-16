@@ -1312,10 +1312,29 @@ session to read it.
            114.9 ms a decision with the launches' wait, 88.8 without,
            22.8% less. The 100 steps were not reached: the wait came
            back after 17.
+         - **Read on the 100 steps from step 2,505 (2026-12-16, 18:16
+           to 21:11): passes.** Steps 2,505 to 2,604 all kept their
+           layers together: 104,621 decisions in 10,101 s of steps,
+           96.5 ms a decision (10.4 decisions a second), 20.6% less
+           than the 121.6 of the 300 steps before the switch.
+           - A step's own figure ran from 69.1 to 164.3 ms a decision,
+             with a median of 89.3.
+           - The user's other programs held 1,954 to 3,053 MB of the
+             card over these steps. The tool did not step aside
+             (`teach.log` holds no such line).
+           - Against the 13 steps taken with the launches' wait on
+             the same code that day (17:06 to 18:16, 114.8 ms a
+             decision), it is 15.9% less.
       3. No display reset, read from Windows' events at each step as
          today, and by the runner over each run of the tool.
          - **None from 16:05 to 16:35 on 2026-12-16** (Windows'
            events, read at 16:38), the 17 steps without the wait.
+         - **None from 18:16 to 21:12 on 2026-12-16** (Windows'
+           events, read at 21:12), steps 2,505 to 2,604. The runner
+           wrote nothing after the leg's start: the tool has not
+           ended. This check stays open for as long as the departure
+           is in effect: the runner reads it over each run of the
+           tool.
     - **Kill criteria.** Check 1 differs: the file is written by hand,
       and the difference is a finding to root-cause. Check 2 under 10%:
       the file is written by hand, since the exposure then buys too

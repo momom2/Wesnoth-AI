@@ -20,7 +20,8 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It has taken 2,496 steps. Against the reference, sampling, it read
+  - It had taken 2,604 steps on 2026-12-16 at 21:11. Against the
+    reference, sampling, it read
     -750.7 ± 54.0 Elo after 1,000 steps and -258.6 ± 15.8 after 2,000.
   - **It runs since 2026-12-16, 11:12.** It took steps 2,475 to 2,491
     without the wait at each launch (16:05 to 16:35, departure 11) and
@@ -29,7 +30,9 @@ where things stand.
     card's item below). It was stopped from 16:35 to 17:06 and from
     17:13 to 17:50 that day for the check's measurements and a
     registered match. **From step 2,505 it waits at each copy only
-    again** (the user's word of 18:10 that day). A test
+    again** (the user's word of 18:10 that day): its first 100 steps
+    that way took 96.5 ms a decision, 20.6% less than the 121.6 of
+    the 300 steps before the switch, with no display reset. A test
     faulted the card
     at 00:43, and the card's compute side stays down after a fault until
     the machine restarts. The run started again by itself at the user's
@@ -85,7 +88,10 @@ where things stand.
   **Like for like, the two ways read the same.** On the user's word
   (2026-12-16, 18:10: "Stop asking me and just do things!") the file is
   removed and the teaching waits at each copy only again from step
-  2,505. Its speed is read on the first 100 steps
+  2,505. **The departure's speed check passes:** steps 2,505 to 2,604
+  took 96.5 ms a decision (a step's seconds over the decisions it
+  teaches), 20.6% less than the 121.6 of the 300 steps before the
+  switch, where 10% was registered. No display reset came over them
   (`docs/large_network_prereg_20261204.md`, departure 11, "Checks in
   the run").
 - **A restart the machine needs is the session's to make** (the user,
@@ -953,7 +959,10 @@ both sides, 3,200 decisive games on the same seeds:
           so the difference was the first taking's (the earlier code,
           a program of the user's arriving) and not the wait's. On
           the user's word of 18:10 the file is removed, and the legs
-          wait at each copy only again from step 2,505.
+          wait at each copy only again from step 2,505. Checks 2 and 3
+          pass on steps 2,505 to 2,604 (18:16 to 21:11): 96.5 ms a
+          decision, 20.6% less than before the switch, and no display
+          reset.
           - What is at stake: the stored games (53,632, in chunks
             of 64) are about 24,500 steps at the 29 steps a chunk
             has taken so far, and 2,393 are taken. The rest is about
