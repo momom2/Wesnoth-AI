@@ -33,12 +33,13 @@ Masking rules (shared between the two paths):
         HIDDEN units stay offered (a human could order that move
         too -- the sim resolves it with Wesnoth's blocked/ambush
         semantics).
-      * Unit actor ATTACK: enemies the unit is adjacent to or can
-        land next to this turn (same reach).
+      * Unit actor ATTACK: the attackable enemies on the hexes that
+        touch the unit's own (no attack from a distance since
+        2026-11-24).
       * Recruit actor: BFS from leader's keep through connected
         castle/keep hexes; targets are empty hexes in that network.
         Leader must be on a keep for any recruit to be valid.
-      * End-turn: no target sampled (and gated while moves/recruits).
+      * End-turn: no target sampled; always legal.
     Contract (2026-07-17): the mask offers exactly what a HUMAN
     could attempt through the same fog -- everything it marks
     invalid is truly unorderable, and everything it offers, the sim

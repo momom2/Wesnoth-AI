@@ -313,6 +313,9 @@ short:
   `:310-312` (the lighting counts every unit); `wesnoth_ai/constants.py:106-109`
   (values above the divisors do occur, and nothing is clipped);
   `wesnoth_ai/rules/scenario_pool.py:672-677`.
+  **Corrected on 2026-12-16 (0.48.10),** each against the code and the
+  reports' detail (`training/metrics/blindspot_audit_20261125/reports/`);
+  the stale list of global columns is removed.
 - **Runs the reports propose and this audit did not make,** since they
   need the GPU the training holds: the current network with its memory
   against itself without (gap 7), and the memory reset each turn.

@@ -96,17 +96,16 @@ STATE_POLL_INTERVAL    = 0.01   # lowered from 0.05 — Python's 50 ms tick
 # Encoder feature normalization
 # ----------------------------------------------------------------------
 # Each scalar feature is divided by its NORM constant before being
-# concatenated into the unit / global token. The NORMs are chosen so
-# default-era values land in the [0, ~1] range (the transformer's
-# input scale). Override at config-time to support custom eras whose
-# unit costs / HP exceed these (a cost-200 unit feeds in as 2.5 with
-# the default COST_NORM=80; clipping is fine but you might want to
-# tune COST_NORM up so the spread of cost values is more uniform).
+# concatenated into the unit / global token. The NORMs put most
+# default-era values in [0, 1] (the transformer's input scale). They
+# only scale: a value above its divisor passes as it is, nothing is
+# clipped, and such values occur among the types a game can reach
+# (training/metrics/blindspot_audit_20261125/reports/fidelity.md).
 
-HP_NORM       = 80.0    # full Walking-Corpse's HP =~22; ladder Drake max =~70
-MOVES_NORM    = 10.0    # ladder caps around 7 (Wolf Rider with quick)
-EXP_NORM      = 150.0   # 4-level units (e.g. Lich) need ~150 XP to AMLA
-COST_NORM     = 80.0    # ladder caps around 60 (Yeti, Lich)
+HP_NORM       = 80.0    # exceeded by a Drake Enforcer (85) and a Grand Knight (84)
+MOVES_NORM    = 10.0    # exceeded by an Elvish Outrider (11)
+EXP_NORM      = 150.0   # a level-4 type needs 200, x 70% in multiplayer = 140
+COST_NORM     = 80.0    # exceeded by an Elvish Sylph (161) and a Great Mage (110)
 GOLD_NORM     = 500.0   # default-era 2p starts at 100; 500 covers
                         # late-game gold accumulation
 INCOME_NORM   = 50.0

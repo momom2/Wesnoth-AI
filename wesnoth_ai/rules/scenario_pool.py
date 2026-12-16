@@ -686,10 +686,10 @@ def build_scenario_gamestate(
             side_gold[sn] = gold
         # [side] income= is an OFFSET on the global base income, not
         # a replacement: team.hpp (1.18.4) `base_income() { return
-        # info_.income + game_config::base_income; }`. Thousand
-        # Stings Garrison sets income=-2 (net 0 on the no-villages
-        # garrison map); ignoring it overpaid both sides 2/turn
-        # (found 2026-07-21 with the starting-gold override bug).
+        # info_.income + game_config::base_income; }`. (Thousand
+        # Stings Garrison's income=-2 is on its side 3,
+        # 2p_Thousand_Stings_Garrison.cfg:87, which is not a player's
+        # and which this loop skips above.)
         income = wml_int(s.attrs.get("income"))
         if income is not None:
             side_income[sn] = income

@@ -197,13 +197,6 @@ UNIT_NUMERIC_FEATS    = 9
 UNIT_ALIGNMENT_ONEHOT = NUM_ALIGNMENTS       # 4 one-hot
 UNIT_FEAT_DIM         = UNIT_NUMERIC_FEATS + UNIT_ALIGNMENT_ONEHOT  # 13
 
-# Global features:
-#   0: turn / TURN_NORM
-#   1: current_side normalized to [-1, 1]
-#   2: our_gold / GOLD_NORM
-#   3: our_base_income / INCOME_NORM
-#   4: our_villages / VILLAGES_NORM
-#   5: their_villages / VILLAGES_NORM
 # Per-game GLOBAL features. Order MATTERS (the Linear is positional).
 #   0: turn number / TURN_NORM
 #   1: side to move, -1 or +1
@@ -310,7 +303,9 @@ PARITY_LEADERSHIP_AT = PARITY_TOD_AT + 1                                        
 # The parity hex dynamic columns: 0-2 obs8's (the recruit-rejected column is
 # written 0), 3 the side sees the hex now (every hex with fog off), 4 the
 # hex's lawful bonus minus the board's (its time area, lit terrain, and the
-# illumination of the units the side sees) / LAWFUL_BONUS_NORM. The static
+# illumination of every unit on or next to it, seen or not, as the engine
+# lights a hex: core_parity.rs, `get_illuminated_time_of_day`)
+# / LAWFUL_BONUS_NORM. The static
 # village column (hex_modifier_flags 0) is set on every village hex, and the
 # terrain stream is a mask over NUM_TERRAINS_PARITY classes.
 PARITY_HEX_SEEN_AT = NUM_HEX_DYNAMIC_FLAGS                                          # 3
