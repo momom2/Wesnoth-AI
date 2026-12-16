@@ -587,6 +587,9 @@ def test_the_desktops_runner_sets_the_waits_before_the_tool_loads(monkeypatch):
     monkeypatch.delenv("AMD_SERIALIZE_COPY", raising=False)
     assert runner.main([WAIT_COPIES_ONLY, "--", "--start", "x"]) == 0
     assert seen == [(["--start", "x"], "3", None), (["--start", "x"], None, "3")]
+    with pytest.raises(SystemExit):                       # the flag cut short is refused, not read as no flag
+        runner.main([WAIT_COPIES_ONLY[:-5], "--", "--start", "x"])
+    assert len(seen) == 2
 
 
 @needs_core

@@ -47,10 +47,19 @@ tools/pg_teach.py, "The card's room"): the leg is started again at once.
 **The wait for the card.** The tool's kernels run serialized (each
 launch waits for the card: scripts/local_machine.py, SERIALIZE_ENV). Under
 --wait-copies-only the card is waited for at each copy between the host
-and the card and not at each launch, until something goes wrong: a leg
-that ends with a status other than 0, 2 or 7, or a display-driver reset
-during a match, writes the file LAUNCH_WAIT in --out, and while it stands
-every leg runs serialized. Only a person removes it.
+and the card and not at each launch, until something goes wrong. Each of
+these writes the file LAUNCH_WAIT in --out, and while it stands every leg
+runs serialized; only a person removes it:
+- a leg that ends with a status other than 0, 2 or 7, or with an error of
+  this runner's;
+- a display-driver reset while the tool runs, whatever its status, and
+  also when it was then stopped for the user's programs;
+- a display-driver reset during a match;
+- a leg whose end this runner did not see (it was killed, or the machine
+  went down), when the System log holds a display reset or an unclean
+  shutdown since the leg began. The file LEG_OPEN in --out holds that
+  time while such a leg runs. A restart that Windows or the user asked
+  for holds nothing against the leg.
 
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
@@ -60,7 +69,7 @@ every leg runs serialized. Only a person removes it.
   probe above the first).
 - Anything else that ends a part writes one (exit 5): the tool ending with
   another status, a leg past its cut (--step-cut-min minutes for each step
-  it had to take), a display-driver reset during a match.
+  it had to take), a display-driver reset while the tool or a match runs.
 
 The same command goes on where the run stopped.
 """
@@ -80,14 +89,16 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    WAIT_COPIES_ONLY, ToolStopped, below_normal_priority, default_tools_python, display_resets_since, keep_awake,
-    log, require_visible_gpu, reset_reason, run_match, run_tool,
+    RESET_CHECK_TIMED_OUT, WAIT_COPIES_ONLY, ToolStopped, below_normal_priority, default_tools_python,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    unclean_stops_since,
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
 TOOL = "scripts/teach_local.py"
 LAUNCH_WAIT = "LAUNCH_WAIT"       # a file in --out: every leg runs serialized while it stands
+LEG_OPEN = "LEG_OPEN"             # a file in --out while a leg's launches do not wait: when the tool began
 MATCH = "scripts/match_local.py"
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
@@ -123,16 +134,20 @@ def taught(out: Path) -> tuple:
 
 class Legs:
     """The run in `args.out` (module docstring). `runner` stands in for
-    run_tool, `resets` for display_resets_since and `gpu_yield` for the
-    policy the arguments ask for (the tests replace them)."""
+    run_tool, `resets` for display_resets_since, `unclean` for
+    unclean_stops_since and `gpu_yield` for the policy the arguments ask
+    for (the tests replace them)."""
 
     poll_s = 60.0                     # seconds between two readings of the GPU's use
 
-    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None):
+    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None,
+                 unclean=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
+        self.unclean = unclean or unclean_stops_since
+        self.leg_reset: Optional[str] = None       # why the last leg was ended, when a display reset ended it
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -161,36 +176,110 @@ class Legs:
         (self.out / name).write_text(line + "\n", encoding="utf-8")
         return 0
 
-    def wait_back(self, why: str) -> None:
+    def wait_back(self, why: str, whatever_the_option: bool = False) -> None:
         """Under --wait-copies-only, put the wait at each launch back for
-        good: LAUNCH_WAIT stands until a person removes it."""
-        if self.a.wait_copies_only and not (self.out / LAUNCH_WAIT).exists():
+        good: LAUNCH_WAIT stands until a person removes it.
+        `whatever_the_option`: also on a start without the option, for a
+        leg that ran under it."""
+        if (self.a.wait_copies_only or whatever_the_option) and not (self.out / LAUNCH_WAIT).exists():
             (self.out / LAUNCH_WAIT).write_text(why + "\n", encoding="utf-8")
             log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
 
+    def close_open_leg(self) -> None:
+        """A leg whose launches did not wait and whose end no runner saw
+        (LEG_OPEN stands at a start): the wait at each launch comes back
+        when the System log holds a display reset or an unclean shutdown
+        since the tool began, or when that cannot be read."""
+        path = self.out / LEG_OPEN
+        if not path.is_file():
+            return
+        lines = path.read_text(encoding="utf-8").splitlines()
+        name = lines[1] if len(lines) > 1 else "a leg"
+        try:
+            n = self.unclean(float(lines[0]))
+        except (IndexError, ValueError):
+            n = RESET_CHECK_TIMED_OUT
+        if n == RESET_CHECK_TIMED_OUT:
+            why = f"the end of {name} was not seen, and what the System log holds since could not be read"
+        elif n:
+            why = (f"the end of {name} was not seen, and the System log holds {n} display reset(s) or unclean "
+                   f"shutdown(s) since it began")
+        else:
+            why = None
+            log(self.out, f"the end of {name} was not seen; the System log holds no display reset and no unclean "
+                          f"shutdown since it began: nothing is held against it")
+        if why:
+            self.wait_back(why, whatever_the_option=True)
+            log(self.out, why, name="warnings.log")
+        path.unlink()
+
     # ---- a part on the card -------------------------------------------------
-    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None) -> Optional[int]:
+    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None,
+                 runner=None) -> Optional[int]:
         """A part to its end or its cut, waiting and stepping aside for the
         user's programs under `policy` (default: the teaching's); None when
-        a STOP file ended a wait."""
+        a STOP file ended a wait. `runner` runs the tool once (default:
+        the run's)."""
         try:
             return run_match(self.out, name, cmd, log_name, cut_min, self.a.python,
                              gpu_yield=policy if policy is not None else self.gpu_yield,
-                             runner=self.runner, poll_s=self.poll_s, while_waiting=self.stop_asked)
+                             runner=runner or self.runner, poll_s=self.poll_s, while_waiting=self.stop_asked)
         except ToolStopped:
             return None
 
+    def leg_once(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
+                 **kw) -> int:
+        """The teaching tool once, as run_tool, with what went wrong read
+        before anything else is done with its end:
+        - a display reset while it ran ends the leg here with EXIT_FAILED
+          and `self.leg_reset`, also when the tool ended well or was
+          stopped for the user's programs, so that it is not run again as
+          it was;
+        - under WAIT_COPIES_ONLY, a reset, a status other than 0, 2 or 7
+          or an error puts the wait at each launch back (`wait_back`).
+        LEG_OPEN stands while the tool's launches do not wait, and is
+        removed once its end has been read."""
+        copies_only = WAIT_COPIES_ONLY in cmd[:cmd.index("--")]
+        t0 = time.time()
+        if copies_only:
+            tmp = self.out / (LEG_OPEN + ".tmp")
+            tmp.write_text(f"{t0:.0f}\n{name}\n", encoding="utf-8")
+            os.replace(tmp, self.out / LEG_OPEN)
+        rc, stopped = None, None
+        try:
+            rc = self.runner(out, name, cmd, log_name, timeout_min, python, **kw)
+        except ToolStopped as e:
+            stopped = e
+        except Exception as e:
+            self.wait_back(f"the {name} ended with an error of the runner's ({type(e).__name__}: {e}) while its "
+                           f"launches did not wait")
+            (self.out / LEG_OPEN).unlink(missing_ok=True)
+            raise
+        n = self.resets(t0)
+        if n:
+            self.leg_reset = reset_reason(n, f"the {name}")
+            self.wait_back(self.leg_reset)
+        elif copies_only and stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
+            self.wait_back(f"the {name} ended rc={rc} while its launches did not wait")
+        (self.out / LEG_OPEN).unlink(missing_ok=True)
+        if n:
+            return EXIT_FAILED
+        if stopped is not None:
+            raise stopped
+        return rc
+
     def teach(self, target: int) -> Optional[int]:
-        """The tool until `target` steps in all: its exit status."""
+        """The tool until `target` steps in all: its exit status, EXIT_FAILED
+        with a STOP file written when a display reset ended the leg
+        (`self.leg_reset`)."""
         step, _ = taught(self.out)
         cut = max(60.0, (target - step) * self.a.step_cut_min)
         copies_only = self.a.wait_copies_only and not (self.out / LAUNCH_WAIT).exists()
         cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if copies_only else []) + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
-        rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut)
-        if copies_only and rc not in (None, 0, EXIT_STOP, EXIT_ROOM):
-            self.wait_back(f"the leg to step {target} ended rc={rc} while its launches did not wait")
-        return rc
+        self.leg_reset = None
+        rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
+        return self.halt(self.leg_reset) if self.leg_reset else rc
 
     def keep(self, step: int) -> Path:
         """The network the tool left, kept as the leg's."""
@@ -213,15 +302,15 @@ class Legs:
                "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
         t0 = time.time()
         rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield)
-        if rc is None:
-            self.status = EXIT_STOP
-            return None
-        n = self.resets(t0)
+        n = self.resets(t0)                 # read before a stop is passed on: a reset is not lost behind one
         if n or rc == 5:
             why = (reset_reason(n, f"the match at step {step}") if n
                    else f"the match at step {step} stopped itself (rc 5)")
             self.wait_back(why)
             self.status = self.halt(why)
+            return None
+        if rc is None:
+            self.status = EXIT_STOP
             return None
         result = _read_json(d / "result.json", None) or {}
         complete = rc == 0 and result.get("elo") is not None and bool(result.get("complete"))
@@ -247,6 +336,7 @@ class Legs:
                 log(self.out, f"{name} stands ({(self.out / name).read_text(encoding='utf-8').strip()}): "
                               f"nothing is run")
                 return 0
+        self.close_open_leg()
         while True:
             if self.stop_asked():
                 log(self.out, "STOP found: not starting the next part; delete it to resume")
@@ -257,6 +347,8 @@ class Legs:
             rc = self.teach(target)
             if rc is None:
                 return EXIT_STOP
+            if self.leg_reset:                                     # this runner stopped the leg, and wrote why
+                return rc
             if rc == EXIT_ROOM:                                    # its state is saved: a fresh process goes on
                 log(self.out, f"the tool ended for the card's room on the way to step {target}: starting it again")
                 continue

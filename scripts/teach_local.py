@@ -58,7 +58,8 @@ class ResetGuard:
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     cut = argv.index("--") if "--" in argv else len(argv)
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    # No abbreviation: the tool's waits are read from the flag as written (`tool_env`).
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], allow_abbrev=False)
     ap.add_argument("--keep-awake", action="store_true")
     ap.add_argument(WAIT_COPIES_ONLY, action="store_true",
                     help="wait for the card at each copy between the host and the card, not at each launch")

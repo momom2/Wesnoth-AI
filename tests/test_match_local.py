@@ -517,6 +517,34 @@ def test_run_tool_stops_a_tool_when_its_poll_names_a_reason(tmp_path):
     assert "the display reset: stopped" in (tmp_path / "runner.log").read_text(encoding="utf-8")
 
 
+def test_run_tool_returns_the_status_of_a_tool_that_ended_while_its_poll_was_asked(tmp_path):
+    """The poll names a reason to stop a tool that has just ended by
+    itself: its own status is returned, so that a failure is not taken for
+    a stop and the tool run again as it was."""
+    def slow_poll():
+        time.sleep(3)                                       # the tool ends while the poll is being answered
+        return "the GPU yielded to the user"
+    rc = lm.run_tool(tmp_path, "failing", ["-c", "import sys, time; time.sleep(1); sys.exit(9)"], "failing.log", 5,
+                     sys.executable, poll=slow_poll, poll_s=0.2)
+    assert rc == 9
+    assert "stopped" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
+
+
+def test_unclean_stops_are_display_resets_and_shutdowns_that_were_not_clean(monkeypatch):
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="2\n", stderr="")
+    monkeypatch.setattr(lm.subprocess, "run", fake_run)
+    monkeypatch.setattr(lm.sys, "platform", "win32")
+    assert lm.unclean_stops_since(time.time() - 60) == 2
+    assert "Id=4101,41,6008;" in calls[0][-1] and "LogName='System'" in calls[0][-1]
+    assert lm.display_resets_since(time.time() - 60) == 2 and "Id=4101;" in calls[1][-1]
+    monkeypatch.setattr(lm.sys, "platform", "linux")
+    assert lm.unclean_stops_since(time.time() - 60) == 0 and len(calls) == 2
+
+
 def test_display_resets_are_read_from_the_system_log(monkeypatch):
     calls = []
 

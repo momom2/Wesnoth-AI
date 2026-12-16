@@ -4,7 +4,8 @@ scripts/match_local.py import it.
 
 - `below_normal_priority`, `keep_awake`: how a run holds the machine;
 - `display_resets_since`: the display-driver resets (Windows System event
-  4101) logged since a time;
+  4101) logged since a time; `unclean_stops_since`: those, and the
+  machine going down without a clean shutdown;
 - `require_visible_gpu`: HIP_VISIBLE_DEVICES (or CUDA_VISIBLE_DEVICES) is
   set;
 - `default_tools_python`: the interpreter of the CPU tools;
@@ -80,20 +81,25 @@ def keep_awake() -> None:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-RESET_CHECK_TIMED_OUT = -1         # display_resets_since's answer when its query hung twice: the run stops
+RESET_CHECK_TIMED_OUT = -1         # system_events_since's answer when its query hung twice: the run stops
+RESET_EVENT = 4101                 # the display driver stopped responding and was reset (a TDR)
+# What the System log holds when the machine went down in a way a fault of
+# the card can cause. Beside a display reset: Kernel-Power's 41 ("rebooted
+# without cleanly shutting down first") and EventLog's 6008 ("the previous
+# system shutdown was unexpected"), which the next start writes. A restart
+# that Windows or the user asked for writes none of the three.
+UNCLEAN_STOP_EVENTS = (RESET_EVENT, 41, 6008)
 
 
-def display_resets_since(t0: float) -> int:
-    """Display-driver resets (Windows System event 4101, a TDR) logged since
-    t0 (epoch seconds); 0 off Windows. The RX 6600 drives the display, so
-    a reset means a kernel stalled the GPU past 2 s: the run stops.
-    RESET_CHECK_TIMED_OUT (nonzero, so it stops a run too) when the query
-    hung twice."""
+def system_events_since(t0: float, ids: tuple) -> int:
+    """Events of the Windows System log with one of `ids`, logged since t0
+    (epoch seconds); 0 off Windows. RESET_CHECK_TIMED_OUT (nonzero, so it
+    stops a run too) when the query hung twice."""
     if sys.platform != "win32":
         return 0
     start = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0))
-    cmd = (f"(Get-WinEvent -FilterHashtable @{{LogName='System'; Id=4101; StartTime=[datetime]'{start}'}} "
-           f"-ErrorAction SilentlyContinue | Measure-Object).Count")
+    cmd = (f"(Get-WinEvent -FilterHashtable @{{LogName='System'; Id={','.join(str(i) for i in ids)}; "
+           f"StartTime=[datetime]'{start}'}} -ErrorAction SilentlyContinue | Measure-Object).Count")
     for _ in range(2):                          # a query that hangs once is asked again
         try:
             r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
@@ -105,6 +111,21 @@ def display_resets_since(t0: float) -> int:
         except ValueError:
             return 0
     return RESET_CHECK_TIMED_OUT
+
+
+def display_resets_since(t0: float) -> int:
+    """Display-driver resets (Windows System event 4101, a TDR) logged since
+    t0 (epoch seconds); 0 off Windows. The RX 6600 drives the display, so
+    a reset means a kernel stalled the GPU past 2 s: the run stops.
+    RESET_CHECK_TIMED_OUT as `system_events_since`."""
+    return system_events_since(t0, (RESET_EVENT,))
+
+
+def unclean_stops_since(t0: float) -> int:
+    """Display-driver resets and unclean shutdowns (UNCLEAN_STOP_EVENTS)
+    logged since t0, as `system_events_since`: what tells a run whose end
+    nothing saw apart from one ended by an ordinary restart."""
+    return system_events_since(t0, UNCLEAN_STOP_EVENTS)
 
 
 def reset_reason(n: int, during: str) -> str:
@@ -199,7 +220,9 @@ UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_l
 # with a wait at each copy and nowhere else, the walk that faults ran clean
 # (training/metrics/wait_cause_20261216). A serialized tool whose command
 # carries WAIT_COPIES_ONLY runs with COPIES_WAIT_ENV in SERIALIZE_ENV's
-# place: the card is waited for at each copy, and not at each launch.
+# place: a launch does not wait, and the runtime waits for everything queued
+# before each copy command and again after it, whatever its direction (that
+# README, "The runtime's source").
 COPIES_WAIT_ENV = {"AMD_SERIALIZE_COPY": "3"}
 WAIT_COPIES_ONLY = "--wait-copies-only"
 
@@ -247,7 +270,9 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     """One tool to its end or its cut, its output appended to out/log_name:
     its exit status, 124 when cut at timeout_min. Given `poll`, it is asked
     every poll_s seconds while the tool runs; when it returns a reason, the
-    tool is killed and ToolStopped(reason) raised. A cut or a stop kills the
+    tool is killed and ToolStopped(reason) raised, unless the tool ended by
+    itself while the poll was asked: its status is then returned, so that a
+    failure is not taken for a stop. A cut or a stop kills the
     tool's whole process tree (kill_tree). The tool's environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
     and what it waits for (`tool_waits`)."""
@@ -271,6 +296,9 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
             except subprocess.TimeoutExpired:
                 why = poll() if poll is not None and time.monotonic() < deadline else None
                 if why:
+                    rc = p.poll()
+                    if rc is not None:
+                        return rc
                     log(out, f"{name}: {why}: stopped")
                     kill_tree(p)
                     raise ToolStopped(why)

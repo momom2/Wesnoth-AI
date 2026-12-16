@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import teach_legs_local as tl  # noqa: E402
 from scripts.gpu_yield import GpuYield  # noqa: E402
+from scripts.local_machine import RESET_CHECK_TIMED_OUT, ToolStopped  # noqa: E402
 
 TOOL_ARGS = ["--start", "fresh.pt", "--run", "loop", "--rounds", "609", "1027", "--lr", "1e-4", "--warmup", "100",
              "--seed", "20261204", "--group-decisions", "2600", "--probe-every", "100", "--device", "cuda",
@@ -66,14 +68,20 @@ class FakeTools:
         raise AssertionError(f"an unexpected tool: {cmd[:2]}")
 
 
-def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None):
+def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None, unclean=None):
     args = tl.parse_args(["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--threshold", "167",
                           "--python", "gpu-python", "--tools-python", "cpu-python", *extra])
     args.out.mkdir(parents=True, exist_ok=True)
     legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=resets or (lambda t0: 0), gpu_yield=gpu_yield,
-                   match_yield=match_yield)
+                   match_yield=match_yield, unclean=unclean or (lambda t0: 0))
     legs.poll_s = 0.01
     return legs
+
+
+def _reset_during(fake, part):
+    """display_resets_since's stand-in: one reset while the stand-in's last
+    tool was a `part` ("leg" or "match"), none otherwise."""
+    return lambda t0: int(fake.names()[-1].startswith(part))
 
 
 def _records(out: Path):
@@ -192,7 +200,7 @@ def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp
         assert _waits(fake) == [True, False, False]
 
     fake = FakeTools(elo=lambda step: 0.0, games_end=20)
-    legs = _legs(tmp_path / "match", fake, flag, resets=lambda t0: 1)
+    legs = _legs(tmp_path / "match", fake, flag, resets=_reset_during(fake, "match"))
     assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10", "match at step 10"]
     assert "4101" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
     (legs.out / "STOP").unlink()
@@ -203,6 +211,156 @@ def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp
     legs = _legs(tmp_path / "without", fake)
     assert legs.run() == tl.EXIT_FAILED and _waits(fake) == [False]
     assert not (legs.out / tl.LAUNCH_WAIT).exists()
+
+
+@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+def test_a_display_reset_while_the_tool_runs_ends_the_leg_whatever_its_status(tmp_path, flag):
+    """The tool reads the resets once a step, before its update, so one in
+    its last moments goes unseen and it ends well. The runner reads them
+    over the tool's whole life: the run stops with a STOP file, and under
+    --wait-copies-only the launches' wait is back for good."""
+    fake = FakeTools(elo=lambda step: 0.0, games_end=20)
+    legs = _legs(tmp_path, fake, *flag, resets=_reset_during(fake, "leg"))
+    assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"]
+    why = "1 display-driver reset(s) (System event 4101) during the leg to step 10"
+    assert why in (legs.out / "STOP").read_text(encoding="utf-8")
+    assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag) and not (legs.out / tl.LEG_OPEN).exists()
+    if flag:
+        assert why in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+        (legs.out / "STOP").unlink()
+        assert _legs(tmp_path, fake, *flag).run() == 0 and _waits(fake) == [True, False, False, False]
+
+
+class AskedFirst(FakeTools):
+    """A stand-in that asks its poll before the tool does anything, as
+    run_tool asks it while the tool runs: a reason ends the tool there."""
+
+    def __call__(self, out, name, cmd, log_name, timeout_min, python, **kw):
+        why = kw["poll"]() if kw.get("poll") else None
+        if why:
+            self.calls.append((name, list(cmd), timeout_min))
+            raise ToolStopped(why)
+        return super().__call__(out, name, cmd, log_name, timeout_min, python, **kw)
+
+
+def _taken_once():
+    """A policy under which the user's programs take the card at the first
+    reading of a tool's life and have left it at every other."""
+    card = "0x00000000_0x0000cb34"
+    held = [900.0, 4400.0]
+    return GpuYield(threshold=0, busy_samples=1, memory_mb=2600, quiet_minutes=0.001,
+                    memory_sample=lambda: ({card: held.pop(0) if held else 900.0}, {}))
+
+
+def test_a_leg_stopped_for_the_users_programs_is_not_run_again_after_a_reset(tmp_path):
+    """A tool stopped for the user's programs is run again as it was once
+    they have left. Not after a display reset during the stopped run: the
+    new process would count resets from its own start, and under
+    --wait-copies-only would run with its launches not waiting again."""
+    flag = tl.WAIT_COPIES_ONLY
+    fake = AskedFirst(elo=lambda step: 0.0, games_end=10)
+    legs = _legs(tmp_path / "quiet", fake, flag, "--yield-gpu-mb", "2600", gpu_yield=_taken_once())
+    assert legs.run() == 0 and fake.names() == ["leg to step 10", "leg to step 10", "match at step 10",
+                                                "leg to step 20"]
+    assert _waits(fake) == [True, True, True] and not (legs.out / tl.LAUNCH_WAIT).exists()
+
+    fake = AskedFirst(elo=lambda step: 0.0, games_end=10)
+    legs = _legs(tmp_path / "reset", fake, flag, "--yield-gpu-mb", "2600", gpu_yield=_taken_once(),
+                 resets=_reset_during(fake, "leg"))
+    assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"]
+    assert "display-driver reset" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert "display-driver reset" in (legs.out / "STOP").read_text(encoding="utf-8")
+
+
+def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_runs(tmp_path):
+    """LEG_OPEN holds when the tool began and which leg it is, only under
+    the flag and only while the tool runs."""
+    fake = FakeTools(elo=lambda step: 0.0, games_end=10)
+    seen = []
+
+    def spy(out, name, cmd, *a, **kw):
+        marker = Path(out) / tl.LEG_OPEN
+        seen.append((name, marker.read_text(encoding="utf-8").splitlines() if marker.exists() else None))
+        return fake(out, name, cmd, *a, **kw)
+    legs = _legs(tmp_path / "with", spy, tl.WAIT_COPIES_ONLY)
+    t0 = time.time()
+    assert legs.run() == 0 and not (legs.out / tl.LEG_OPEN).exists()
+    assert [name for name, _ in seen] == ["leg to step 10", "match at step 10", "leg to step 20"]
+    (_, first), (_, during_match), (_, last) = seen
+    assert first[1] == "leg to step 10" and last[1] == "leg to step 20" and during_match is None
+    assert t0 - 5 <= float(first[0]) <= float(last[0]) <= t0 + 60
+    seen.clear()
+    assert _legs(tmp_path / "without", spy).run() == 0 and all(marker is None for _, marker in seen)
+
+
+@pytest.mark.parametrize("found, back", [(0, False), (2, True), (RESET_CHECK_TIMED_OUT, True), (None, True)])
+def test_a_leg_whose_end_nobody_saw_is_judged_by_the_system_log(tmp_path, found, back):
+    """The runner was killed, or the machine went down, while a leg's
+    launches did not wait: LEG_OPEN still stands at the next start. A
+    display reset or an unclean shutdown since the tool began, or a log or
+    a marker that cannot be read, puts the launches' wait back for good; a
+    restart that left neither holds nothing against the leg. The start is
+    judged the same without the option."""
+    flag = tl.WAIT_COPIES_ONLY
+    for name, extra in (("with", (flag,)), ("without", ())):
+        fake = FakeTools(elo=lambda step: 0.0, games_end=10)
+        asked = []
+
+        def unclean(t0, asked=asked):
+            asked.append(t0)
+            return found
+        legs = _legs(tmp_path / name, fake, *extra, unclean=unclean)
+        (legs.out / tl.LEG_OPEN).write_text("1765843200\nleg to step 10\n" if found is not None else "",
+                                            encoding="utf-8")
+        assert legs.run() == 0 and not (legs.out / tl.LEG_OPEN).exists()
+        assert asked == ([1765843200.0] if found is not None else [])
+        assert (legs.out / tl.LAUNCH_WAIT).exists() == back
+        assert _waits(fake) == [bool(extra) and not back] * 2
+        text = (legs.out / "runner.log").read_text(encoding="utf-8")
+        if back:
+            why = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+            assert "was not seen" in why and why.strip() in (legs.out / "warnings.log").read_text(encoding="utf-8")
+            assert ("could not be read" in why) == (found in (None, RESET_CHECK_TIMED_OUT))
+        else:
+            assert "nothing is held against it" in text and not (legs.out / "warnings.log").exists()
+
+
+def test_an_error_of_the_runners_during_a_leg_puts_the_wait_back(tmp_path):
+    """An error on the runner's side while the tool's launches do not wait
+    (it could not write its log, say) tells nothing of how the tool ended:
+    the wait at each launch is back, and the error is raised as it was."""
+    def broken(out, name, cmd, *a, **kw):
+        raise OSError("no room left on the disk")
+    legs = _legs(tmp_path, broken, tl.WAIT_COPIES_ONLY)
+    with pytest.raises(OSError, match="no room left"):
+        legs.run()
+    assert "OSError: no room left on the disk" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert not (legs.out / tl.LEG_OPEN).exists()
+    plain = _legs(tmp_path / "without", broken)
+    with pytest.raises(OSError):
+        plain.run()
+    assert not (plain.out / tl.LAUNCH_WAIT).exists()
+
+
+def test_a_reset_during_a_match_is_not_lost_behind_a_stop(tmp_path):
+    """A match stopped while it waited for the card (a STOP file) after a
+    display reset: the reset is read first, so the run stops for it, with
+    its reason, and the launches' wait is back."""
+    fake = FakeTools(elo=lambda step: 0.0, games_end=10)
+
+    def stopped_match(out, name, cmd, *a, **kw):
+        if name.startswith("match"):
+            fake.calls.append((name, list(cmd), 0))
+            raise ToolStopped("a STOP file")
+        return fake(out, name, cmd, *a, **kw)
+    legs = _legs(tmp_path / "reset", stopped_match, tl.WAIT_COPIES_ONLY, resets=_reset_during(fake, "match"))
+    assert legs.run() == tl.EXIT_FAILED
+    for name in ("STOP", tl.LAUNCH_WAIT):
+        assert "display-driver reset(s) (System event 4101) during the match at step 10" in (
+            legs.out / name).read_text(encoding="utf-8")
+    quiet = _legs(tmp_path / "quiet", stopped_match, tl.WAIT_COPIES_ONLY)
+    assert quiet.run() == tl.EXIT_STOP and not (quiet.out / tl.LAUNCH_WAIT).exists()
+    assert not (quiet.out / "STOP").exists()
 
 
 def test_a_tool_that_ends_for_the_cards_room_is_started_again(tmp_path):
@@ -221,7 +379,7 @@ def test_a_run_goes_on_where_it_stopped(tmp_path):
     next start asks the tool for the same leg, which has nothing left to
     teach, plays that match, and goes on."""
     fake = FakeTools(elo={10: 0.0, 20: 200.0}.get)
-    reset = _legs(tmp_path, fake, resets=lambda t0: 1)
+    reset = _legs(tmp_path, fake, resets=_reset_during(fake, "match"))
     assert reset.run() == tl.EXIT_FAILED
     assert "display-driver reset" in (reset.out / "STOP").read_text(encoding="utf-8")
     assert fake.names() == ["leg to step 10", "match at step 10"] and not (reset.out / "legs.json").exists()
