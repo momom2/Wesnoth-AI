@@ -87,7 +87,7 @@ def main():
     if not off < 1e-2:
         sys.exit(5)
 
-    side = 4096 if cuda else 64
+    side = 2048 if cuda else 64
     X = (torch.randn(side, side, generator=g) * 0.01).to(dev)
     X = X.half() if cuda else X
     Y = torch.empty_like(X)
@@ -98,8 +98,9 @@ def main():
             torch.cuda.synchronize(dev)
 
     def queue_work(load):
-        """Work queued with no wait: ("big", n) is n products of about 10 ms,
-        ("small", n) is n additions on 64 numbers."""
+        """Work queued with no wait: ("big", n) is n products of 2048-square
+        matrices (their time is measured below), ("small", n) is n
+        additions on 64 numbers."""
         kind, n = load
         for _ in range(n):
             if kind == "big":
@@ -137,6 +138,12 @@ def main():
     for _ in range(5):
         queue_work(("big", 1))
         sync()
+    t0 = time.perf_counter()
+    for _ in range(5):
+        queue_work(("big", 1))
+        sync()
+    product_ms = 1000 * (time.perf_counter() - t0) / 5
+    print(f"a product of the queued work takes {product_ms:.1f} ms", flush=True)
 
     def copy(kind, shape, value):
         """(the host's `shape` of `value` on the card in the form `kind`,
@@ -183,7 +190,7 @@ def main():
         return s.data_ptr()
 
     out = {"label": a.label, "settings": settings, "torch": torch.__version__, "device": a.device,
-           "own_kernel": own, "trials": a.trials}
+           "own_kernel": own, "trials": a.trials, "product_ms": product_ms}
 
     # ---- early: does an operation queued behind a copy read what it brought
     early = {}

@@ -996,7 +996,9 @@ session to read it.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured
-         read 23%.
+         read 23%. The 300 steps before the stop at step 2,393 all
+         kept their layers together and took 121.6 ms a decision
+         (8.22 decisions a second).
       3. No display reset, read from Windows' events at each step as
          today.
     - **Kill criteria.** Check 1 differs: the file is written by hand,
