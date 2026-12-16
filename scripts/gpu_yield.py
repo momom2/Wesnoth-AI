@@ -40,6 +40,12 @@ The policy:
 
 The caller stops its work when told to step aside: a match resumes,
 losing only its games in flight.
+
+A reason names the program where Windows gives its name: the process that
+takes an engine's time, and the two that hold the most of the card's
+memory. The names are for the machine's own logs, where they tell which
+programs are worth moving to the integrated adapter. They stay out of the
+repository's records.
 """
 from __future__ import annotations
 
@@ -47,7 +53,7 @@ import re
 import subprocess
 import sys
 import time
-from typing import Callable, Dict, Iterable, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 _COUNTER = r"\GPU Engine(*)\Utilization Percentage"
 _MEMORY_COUNTERS = (r"\GPU Adapter Memory(*)\Dedicated Usage", r"\GPU Process Memory(*)\Dedicated Usage")
@@ -147,16 +153,46 @@ def gpu_memory(timeout_s: float = 60.0) -> Memory:
     return parse_memory(text) if text is not None else ({}, {})
 
 
-def others_memory_mb(memory: Memory, own: Iterable[int]) -> float:
-    """The MB that processes outside `own` hold on the adapter where they
-    hold the most: each adapter's total less what `own` holds on it."""
+def _others_by_adapter(memory: Memory, own: Set[int]) -> Dict[str, float]:
+    """The MB that processes outside `own` hold on each adapter: its total
+    less what `own` holds on it."""
     adapters, processes = memory
-    own = set(own)
     mine: Dict[str, float] = {}
     for (adapter, pid), mb in processes.items():
         if pid in own:
             mine[adapter] = mine.get(adapter, 0.0) + mb
-    return max((total - mine.get(adapter, 0.0) for adapter, total in adapters.items()), default=0.0)
+    return {adapter: total - mine.get(adapter, 0.0) for adapter, total in adapters.items()}
+
+
+def others_memory_mb(memory: Memory, own: Iterable[int]) -> float:
+    """The MB that processes outside `own` hold on the adapter where they
+    hold the most."""
+    return max(_others_by_adapter(memory, set(own)).values(), default=0.0)
+
+
+def largest_others(memory: Memory, own: Iterable[int], count: int = 2) -> List[Tuple[int, float]]:
+    """The `count` processes outside `own` that hold the most on the adapter
+    where the others hold the most, largest first: (process id, MB).
+    Windows counts a shared surface for each process that maps it, so the
+    figures say who holds the memory and do not add up to
+    `others_memory_mb`."""
+    own = set(own)
+    others = _others_by_adapter(memory, own)
+    if not others:
+        return []
+    adapter = max(others, key=others.get)
+    held = sorted(((mb, pid) for (a, pid), mb in memory[1].items() if a == adapter and pid not in own), reverse=True)
+    return [(pid, mb) for mb, pid in held[:count]]
+
+
+def process_name(pid: int) -> Optional[str]:
+    """The file name of a process's program; None when the process is gone
+    or may not be asked."""
+    import psutil
+    try:
+        return psutil.Process(pid).name() or None
+    except (psutil.Error, OSError):
+        return None
 
 
 def tree_pids(root: int) -> Set[int]:
@@ -185,13 +221,15 @@ class GpuYield:
 
     def __init__(self, threshold: float = 15.0, busy_samples: int = 2, quiet_minutes: float = 10.0,
                  sample: Callable[[], Dict[int, float]] = gpu_use_by_pid, memory_mb: float = 0.0,
-                 memory_sample: Callable[[], Memory] = gpu_memory):
+                 memory_sample: Callable[[], Memory] = gpu_memory,
+                 name: Callable[[int], Optional[str]] = process_name):
         self.threshold = float(threshold)
         self.memory_mb = float(memory_mb)
         self.busy_samples = int(busy_samples)
         self.quiet_s = 60.0 * float(quiet_minutes)
         self._sample = sample
         self._memory_sample = memory_sample
+        self._name = name
         self._busy_run = 0
 
     @classmethod
@@ -204,18 +242,25 @@ class GpuYield:
             return None
         return cls(threshold=pct, memory_mb=mb, quiet_minutes=float(getattr(args, "yield_quiet_min", 10.0)))
 
+    def _who(self, pid: int) -> str:
+        name = self._name(pid)
+        return f"{name} (pid {pid})" if name else f"pid {pid}"
+
     def busy_now(self, own: Iterable[int]) -> Optional[str]:
         """Takes one sample. Why the GPU is the user's now (a process and
-        its use, or the memory the others hold), or None."""
+        its use, or the memory the others hold and who holds the most of
+        it), or None."""
         own = set(own)
         if self.threshold > 0:
             pid, pct = busiest_other(self._sample(), own)
             if pid is not None and pct >= self.threshold:
-                return f"pid {pid} at {pct:.0f}% of a GPU engine"
+                return f"{self._who(pid)} at {pct:.0f}% of a GPU engine"
         if self.memory_mb > 0:
-            held = others_memory_mb(self._memory_sample(), own)
+            reading = self._memory_sample()
+            held = others_memory_mb(reading, own)
             if held >= self.memory_mb:
-                return f"other programs hold {held:,.0f} MB of the card's memory"
+                most = ", ".join(f"{self._who(pid)} {mb:,.0f} MB" for pid, mb in largest_others(reading, own))
+                return f"other programs hold {held:,.0f} MB of the card's memory" + (f" (the most: {most})" if most else "")
         return None
 
     def step_aside(self, own: Iterable[int]) -> Optional[str]:
