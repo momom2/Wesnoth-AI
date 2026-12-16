@@ -940,8 +940,11 @@ session to read it.
 
 11. **2026-12-16. The teaching's legs wait for the card at each copy
     between the host and the card, and not at each launch. The user's
-    yes is given (2026-12-16, 14:17: "Yes, switch"). In effect from
-    step 2,475: the run is on the merged code since 14:53 that day.**
+    yes is given (2026-12-16, 14:17: "Yes, switch"). In effect for
+    steps 2,475 to 2,491 only (2026-12-16, 16:05 to 16:35): its first
+    check missed the registered agreement on one step of sixteen, and
+    the launches' wait is back from step 2,492 (`LAUNCH_WAIT`, written
+    by hand at 16:31). See "Checks in the run".**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1104,14 +1107,82 @@ session to read it.
            programs leave the card, and does not wait for the session.
            The save from before the switch is kept until the check is
            read, so that the run can go back to it.
+         - **Read on 2026-12-16 at 16:28: it does not pass as
+           registered, on one step of the sixteen.** The run took its
+           first step without the launches' wait at 16:05 (it had
+           waited for a program of the user's since 14:53) and the
+           sixteenth at 16:28. All 16 kept their layers together both
+           times and read the same `decisions`.
+           - `policy_ce` and `value_ce`: the same to every digit on
+             all 16, and so are the forward's two other readings
+             (`teacher_kl`, `value_se`).
+           - `grad_norm`: the same to every digit on 6 steps, to 15
+             digits or more on 9 (the largest relative difference
+             5.4e-16), and to 10 digits on step 2,490: 2.6716612558
+             with the wait, 2.6716612554 without (1.4e-10 of itself).
+           - Where a step differs at all, the encoder's part of the
+             update is the only part that does: by 1.3e-7 of itself on
+             step 2,490, by 5e-15 to 6e-12 on six others. The
+             trunk's, each head's and the memory's read the same to
+             every digit on all 16 steps.
+           - Both takes' readings are kept beside the save
+             (`log.jsonl` with the wait, `log_after_switch.jsonl`
+             without).
+         - **The kill criterion is applied (16:31):** `LAUNCH_WAIT` is
+           written by hand and the run stopped with a STOP file. Its
+           tool ended at 16:35 after step 2,491, an ordinary end. The
+           steps from 2,492 on wait at each launch.
+         - **The cause: a measurement registered at 16:44, before it
+           runs.** The check took for granted that a gradient computed
+           twice with nothing changed agrees to 12 digits. Nothing in
+           the record measures that: the comparison of 2026-12-14 was
+           between the two ways of the layers, on two steps.
+           `training/metrics/wait_cause_20261216/same_group_again.py`
+           differentiates step 2,490's group (chunk 84, group 25) four
+           times in one process from the run's state (step 2,491), with
+           the wait at each launch and the layers together, nothing
+           applied between two takes, and compares each take with the
+           first, parameter by parameter. About 10 minutes of the card
+           while the run is stopped. It does not start while the
+           user's programs have the card.
+           - **The four takes are the same to the bit:** the card
+             repeats a gradient within a process, and step 2,490's
+             difference is not explained. The sixteen steps are then
+             taken a third time from the kept save, with the launches'
+             wait, in a process of their own, to see which of step
+             2,490's two readings comes back. That taking is
+             registered apart.
+           - **Takes differ in the encoder alone, each element by a
+             few float32 spacings, and the gradient's norm by 1e-10 of
+             itself or more between some two takes:** on this card a
+             gradient is not repeatable to 12 digits with nothing
+             changed, and step 2,490's difference is of that kind and
+             that size. The check's 12 digits had no measurement behind
+             them. Whether the switch is tried again is the user's: the
+             file stays until a person removes it.
+           - **Takes differ in the encoder alone by such amounts, and
+             the norm by less than 1e-10 between every two takes:** the
+             kind is shown and the size is not. The third taking of the
+             sixteen steps follows, as in the first case.
+           - **Takes differ outside the encoder, or by more than
+             rounding:** a fault of the pass itself that the launches'
+             wait does not prevent. Its cause is looked for before
+             anything else; the teaching goes on with the wait
+             meanwhile, as it has run since its start.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured
          read 23%. The 300 steps before the stop at step 2,393 all
          kept their layers together and took 121.6 ms a decision
          (8.22 decisions a second).
+         - **Read on the 16 steps taken both ways (2026-12-16):**
+           114.9 ms a decision with the launches' wait, 88.8 without,
+           22.8% less. The 100 steps were not reached: the wait came
+           back after 17.
       3. No display reset, read from Windows' events at each step as
          today, and by the runner over each run of the tool.
+         - **None from 16:05 to 16:35 on 2026-12-16** (Windows'
+           events, read at 16:38), the 17 steps without the wait.
     - **Kill criteria.** Check 1 differs: the file is written by hand,
       and the difference is a finding to root-cause. Check 2 under 10%:
       the file is written by hand, since the exposure then buys too
