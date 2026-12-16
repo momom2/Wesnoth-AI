@@ -49,10 +49,17 @@ CLI
 ---
     python tools/diff_replay.py replays_dataset/0007*.json.gz
     python tools/diff_replay.py replays_dataset/ --limit 20
+    python tools/diff_replay.py replays_dataset_imitation/ --jobs 4
 
 Run on a directory: walks N replays in sorted order, classifies
 divergences by failure mode, prints a summary. Exit non-zero if any
 divergence found (so this can run in CI / pre-commit).
+
+The whole imitation corpus (17,019 replays) takes under 7 minutes on the
+desktop under --jobs 4 at Idle priority (2026-12-16): the check to run
+after a change to the core's rules. Beside a training run, start it at
+Idle priority (CLAUDE.md, "The desktop's GPU"); the worker processes
+inherit it.
 
 Dependencies: tools.replay_dataset (the reconstructor), classes
 Dependents: standalone CLI, tools/build_value_corpus.py.
@@ -64,6 +71,7 @@ import argparse
 import gzip
 import json
 import logging
+import multiprocessing
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -530,6 +538,21 @@ def _walk_inputs(inputs: List[Path]) -> List[Path]:
     return out
 
 
+def _diff_one(job: Tuple[str, bool]) -> List[Divergence]:
+    """diff_replay on (path, stop_on_first), for the batch driver and its
+    worker processes: a replay that cannot be loaded or walked is one
+    divergence of kind `loader:<error>`."""
+    path, stop_on_first = Path(job[0]), job[1]
+    try:
+        return diff_replay(path, stop_on_first=stop_on_first)
+    except Exception as e:
+        return [Divergence(
+            replay_file=path.name, cmd_index=-1, command=[],
+            side=0, turn=0, kind=f"loader:{type(e).__name__}",
+            detail=str(e)[:200],
+        )]
+
+
 def _summarize(divergences: List[Divergence], n_replays: int,
                n_clean: int) -> None:
     """Print a per-failure-mode breakdown across all replays."""
@@ -567,9 +590,14 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--filter-2p", action="store_true",
                     help="Only process replays whose game_id starts "
                          "with '2p'.")
+    ap.add_argument("--jobs", type=int, default=1,
+                    help="Worker processes. The replays are reported in "
+                         "the same order whatever the number.")
     ap.add_argument("--log-level", default="WARNING",
                     choices=["DEBUG", "INFO", "WARNING"])
     args = ap.parse_args(argv[1:])
+    if args.jobs < 1:
+        ap.error("--jobs must be positive")
 
     logging.basicConfig(level=getattr(logging, args.log_level),
                         format="%(message)s")
@@ -630,24 +658,25 @@ def main(argv: List[str]) -> int:
 
     all_divs: List[Divergence] = []
     n_clean = 0
-    for i, p in enumerate(files):
-        try:
-            divs = diff_replay(p, stop_on_first=not args.all_divergences)
-        except Exception as e:
-            divs = [Divergence(
-                replay_file=p.name, cmd_index=-1, command=[],
-                side=0, turn=0, kind=f"loader:{type(e).__name__}",
-                detail=str(e)[:200],
-            )]
-        if not divs:
-            n_clean += 1
-        else:
-            all_divs.extend(divs)
-            for d in divs[:1]:
-                log.warning(d.short())
-        if (i + 1) % 50 == 0:
-            log.info(f"  {i + 1}/{len(files)} processed "
-                     f"({n_clean} clean, {len(all_divs)} divergences)")
+    work = [(str(p), not args.all_divergences) for p in files]
+    pool = multiprocessing.Pool(args.jobs) if args.jobs > 1 else None
+    try:
+        # imap keeps the files' order, so the report is the serial one.
+        results = pool.imap(_diff_one, work, chunksize=16) if pool else map(_diff_one, work)
+        for i, divs in enumerate(results):
+            if not divs:
+                n_clean += 1
+            else:
+                all_divs.extend(divs)
+                for d in divs[:1]:
+                    log.warning(d.short())
+            if (i + 1) % 50 == 0:
+                log.info(f"  {i + 1}/{len(files)} processed "
+                         f"({n_clean} clean, {len(all_divs)} divergences)")
+    finally:
+        if pool:
+            pool.terminate()
+            pool.join()
 
     _summarize(all_divs, len(files), n_clean)
     return 0 if not all_divs else 1

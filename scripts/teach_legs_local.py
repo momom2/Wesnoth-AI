@@ -96,8 +96,8 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    WAIT_COPIES_ONLY, ToolStopped, below_normal_priority, default_tools_python, display_resets_since,
-    keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    WAIT_COPIES_ONLY, ToolStopped, WatchedRunner, below_normal_priority, default_tools_python,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
@@ -162,7 +162,6 @@ class Legs:
         # The reading for a tool whose launches did not wait: no count is not "none".
         self.sure_resets = resets or (lambda t0: display_resets_since(t0, strict=True))
         self.leg_halt: Optional[str] = None        # why this runner ended the last leg (a display reset, a stall)
-        self.match_resets = 0                      # display resets while the last match's tool ran
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -304,18 +303,6 @@ class Legs:
             raise stopped
         return rc
 
-    def match_once(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
-                   **kw) -> int:
-        """The match's tool once, as run_tool: the display resets logged
-        while it ran are kept in `self.match_resets`, whatever ends it. A
-        reset while the match waits for the card is not the match's (the
-        user's programs have the card then)."""
-        t0 = time.time()
-        try:
-            return self.runner(out, name, cmd, log_name, timeout_min, python, **kw)
-        finally:
-            self.match_resets = self.match_resets or self.resets(t0)
-
     def teach(self, target: int) -> Optional[int]:
         """The tool until `target` steps in all: its exit status, EXIT_FAILED
         with a STOP file written when this runner ended the leg for a
@@ -348,10 +335,11 @@ class Legs:
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
                "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
-        self.match_resets = 0
+        # The resets are the match's while its tool runs, not while it waits for the card.
+        watched = WatchedRunner(self.runner, self.resets)
         rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
-                           runner=self.match_once)
-        n = self.match_resets               # read before a stop is passed on: a reset is not lost behind one
+                           runner=watched)
+        n = watched.n                       # read before a stop is passed on: a reset is not lost behind one
         if n or rc == 5:
             why = (reset_reason(n, f"the match at step {step}") if n
                    else f"the match at step {step} stopped itself (rc 5)")

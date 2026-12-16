@@ -17,7 +17,8 @@ scripts/match_local.py import it.
 - `run_match`: run_tool for a tool that resumes when run again (a match,
   the teaching): it waits for the GPU while the user's own programs have
   it (scripts/gpu_yield.py), steps aside when they take it, and resumes
-  after;
+  after; `WatchedRunner` counts the display resets of such a part while
+  its tool runs, and not while it waits;
 - `Steps`: a resumable run's parts (scripts/stage_c_local.py,
   scripts/rounds_local.py): `<part>.done` / `<part>.failed` markers, a STOP
   file between steps, and a display reset during a GPU step writing STOP
@@ -261,11 +262,11 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     every poll_s seconds while the tool runs; when it returns a reason, the
     tool is killed and ToolStopped(reason) raised, unless the tool ended by
     itself while the poll was asked: its status is then returned, so that a
-    failure is not taken for a stop. A cut or a stop kills the
-    tool's whole process tree (kill_tree), and so does anything else that
-    leaves this function while the tool runs (an error of the poll's, an
-    interruption): no tool is left running unwatched. The tool's
-    environment is
+    failure is not taken for a stop and the tool run again as it was. A cut
+    or a stop kills the tool's whole process tree (kill_tree), and so does
+    anything else that leaves this function while the tool runs (an error
+    of the poll's, an interruption): no tool is left running unwatched,
+    for a restart to start a second beside it. The tool's environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
     and what it waits for (`tool_waits`)."""
     full = [python, "-u"] + cmd
@@ -362,6 +363,26 @@ def run_match(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: 
             if not yielded:
                 raise
         busy = yielded[-1]
+
+
+class WatchedRunner:
+    """`runner` (run_tool, or a stand-in) with the display resets logged
+    while its tool runs counted in `n`, over every start of the tool and
+    whatever ends it (RESET_CHECK_TIMED_OUT when a reading failed). It is
+    the runner to give run_match when a part's resets stop a run: a reset
+    while the part waits for the card is not its tool's, since the user's
+    programs have the card then."""
+
+    def __init__(self, runner: Callable[..., int], resets: Callable[[float], int]):
+        self.runner, self.resets, self.n = runner, resets, 0
+
+    def __call__(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
+                 **kw) -> int:
+        t0 = time.time()
+        try:
+            return self.runner(out, name, cmd, log_name, timeout_min, python, **kw)
+        finally:
+            self.n = self.n or self.resets(t0)
 
 
 class Stopped(Exception):
