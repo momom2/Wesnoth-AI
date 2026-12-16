@@ -453,12 +453,26 @@ both sides, 3,200 decisive games on the same seeds:
   - **The history is 133 MB and removals do not shrink it.** That
     takes a rewrite and a force-push, on the user's word only.
 
-- **The value estimate is too low over the opening** (up to 0.17 at a
-  side's third turn, falling since about round 250;
-  `docs/audit_fixes_prereg_20261125.md`, "Corrected the same day").
-  Cause not established, cost in play not measured. Where it
-  sits (by faction, map and side at turns 2 to 5) can be read from the
-  logs on disk.
+- **The value estimate is low at the first decision of a side's turn,
+  and right over the turn** (read 2026-12-16;
+  `docs/audit_fixes_prereg_20261125.md`, "2026-12-16"). It is what read
+  as "too low over the opening" until then.
+  - **Where:** at a side's third turn, rounds 996 to 1027, the first
+    decision reads 0.105 low and the turn's decisions together 0.022.
+    From the fourth turn on the second decision is already right. The
+    low reading was largest about round 700 (0.171) and has shrunk
+    since.
+  - **The cause, by a test registered before it ran** (48 games run
+    again on the CPU): the memory the network reads there, which it
+    wrote before the enemy's turn. With no memory the estimate at a
+    turn's first decision stands 0.105 ± 0.005 higher, twice what
+    it does at the turn's fourth decision.
+  - **For training it costs noise, not direction:** at its own decision
+    the estimate is the weight's baseline. The memory moves the choice
+    of action no more at a turn's first decision than at its fourth.
+  - **Open:** why the memory does it, and whether the larger network
+    does the same (its matches do not log its estimates). It is a
+    reading for the memory's rework (BACKLOG, "Open (2026-11-10)").
 - **The value head has not arrived where its gradient sends it** (read
   2026-12-01, `docs/archive/status_one_paragraph_20261216.md`). It moves
   in a near-constant direction at half to

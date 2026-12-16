@@ -1295,7 +1295,139 @@ the game-side's initial memory (no memory).
   set. It says how far the memory moves the choice, not which choice is
   better: that takes games.
 
-<!-- result of rounds 996 to 1027 -->
+**Results (2026-12-16).**
+
+*The registered window.*
+
+| Rounds | Turn 2: first / all | Turn 3: first / all | Turn 4: first / all | Turn 5: first / all | Turn 3: all less first | All decisions of the game | The rise over a turn |
+|---|---|---|---|---|---|---|---|
+| 996 to 1027 | −0.087 / −0.005 | −0.105 / −0.022 | −0.063 / +0.009 | −0.066 / −0.004 | 0.084 | +0.010 | +0.041 |
+| 1028 to 1040, widened inputs | −0.092 / −0.000 | −0.105 / −0.021 | −0.074 / −0.003 | −0.085 / −0.025 | 0.084 | −0.003 | +0.044 |
+
+- **Own turn 3, rounds 996 to 1027:** the first decision reads −0.105 ±
+  0.004 (registered: below −0.10; it holds), the whole turn −0.022 ±
+  0.005 (registered: within ± 0.03; it holds, and the −0.05 that would
+  have shown a bias of the opening's own is not reached), and the
+  difference is 0.084 (registered: 0.12 to 0.17; **it does not hold**).
+- **So the reading stands, and one statement of it was wrong:** that the
+  difference "has moved little" since round 250. That was so to rounds
+  673 to 704 and not after. Four more windows were read to see when (not
+  registered):
+
+| Rounds | Turn 3: first decision | Turn 3: all decisions | All less first | The rise over a turn |
+|---|---|---|---|---|
+| 673 to 704 | −0.171 | −0.015 | 0.156 | +0.053 |
+| 737 to 768 | −0.164 | −0.011 | 0.154 | +0.064 |
+| 801 to 832 | −0.158 | −0.008 | 0.150 | +0.072 |
+| 865 to 896 | −0.146 | −0.011 | 0.134 | +0.055 |
+| 929 to 960 | −0.143 | −0.030 | 0.113 | +0.065 |
+| 996 to 1027 | −0.105 | −0.022 | 0.084 | +0.041 |
+| 1028 to 1040 | −0.105 | −0.021 | 0.084 | +0.044 |
+
+- **The first decision's low reading was lowest about round 700 and has
+  been shrinking since,** the whole turn staying right. "Falling since
+  about round 250", as the status had it, was out of date.
+- **The widened inputs change nothing here:** rounds 1028 to 1040 read
+  as the window before them.
+
+*Where in the turn* (`turn_rise_996_1027.json`; no number was set). The
+estimate less the result by a decision's place in its turn, each ± 0.004
+to 0.006:
+
+| Own turn | 1st decision | 2nd | 3rd | 4th | 5th | 6th | 7th |
+|---|---|---|---|---|---|---|---|
+| 2 | −0.087 | −0.041 | −0.007 | +0.008 | +0.030 | +0.041 | +0.044 |
+| 3 | −0.105 | −0.052 | −0.035 | −0.026 | −0.016 | −0.005 | +0.004 |
+| 4 | −0.063 | −0.002 | −0.010 | +0.005 | +0.001 | +0.011 | +0.015 |
+| 5 | −0.066 | −0.003 | −0.016 | +0.006 | −0.001 | +0.011 | +0.010 |
+| 6 | −0.050 | +0.003 | −0.008 | +0.010 | +0.006 | +0.011 | +0.010 |
+| 7 | −0.041 | +0.008 | −0.003 | +0.008 | +0.005 | +0.008 | +0.007 |
+| 8 | −0.019 | +0.026 | +0.015 | +0.024 | +0.018 | +0.021 | +0.017 |
+
+- **From the fourth turn on, the low reading is at the turn's first
+  decision alone:** the second decision is already right. At turns 2 and
+  3 it comes back over about five decisions.
+- **By the kind of decision** (the same file): over a turn the estimate
+  rises after the side's moves (+0.114 to +0.176 a turn at turns 2 to 5,
+  over 7 to 10 moves), falls after its attacks (−0.068 and −0.095 at
+  turns 4 and 5), and falls across the enemy's turn (−0.120 to −0.090).
+  Recruits carry it at turn 1 only (+0.075 over 5.6 recruits). Part of
+  the rise late in a turn is the result's own: the decisions past a
+  turn's tenth belong to sides that win more (the result's mean is flat
+  over a turn's first eight decisions).
+
+*The test with the network* (`look_1009.json`, `look_1025.json`: 48
+games, 15,254 decisions run again).
+
+- **The method's check holds:** the estimate run again differs from the
+  logged one by 0.0002 on average and 0.0022 at most (registered: within
+  0.01 at every decision).
+
+| Own turns | Decision of the turn | The estimate less the result | With no memory, less as played | A second look, less the first | KL to no memory | KL to the second look | Decisions |
+|---|---|---|---|---|---|---|---|
+| 2 to 5 | first | −0.055 ± 0.008 | +0.105 ± 0.005 | +0.015 ± 0.001 | +0.114 ± 0.021 | +0.005 ± 0.004 | 384 |
+| 2 to 5 | fourth | +0.021 ± 0.010 | +0.052 ± 0.006 | −0.005 ± 0.001 | +0.095 ± 0.029 | +0.005 ± 0.002 | 384 |
+| 1 | first | −0.019 ± 0.008 | +0.000 ± 0.000 | −0.008 ± 0.002 | +0.000 ± 0.000 | +0.011 ± 0.014 | 96 |
+| 1 | fourth | +0.030 ± 0.015 | +0.015 ± 0.003 | −0.005 ± 0.001 | +0.006 ± 0.020 | +0.003 ± 0.002 | 95 |
+| 2 | first | −0.072 ± 0.009 | +0.102 ± 0.007 | +0.002 ± 0.001 | +0.064 ± 0.032 | −0.002 ± 0.003 | 96 |
+| 2 | fourth | +0.016 ± 0.011 | +0.075 ± 0.006 | −0.001 ± 0.001 | +0.110 ± 0.040 | +0.002 ± 0.004 | 96 |
+| 3 | first | −0.088 ± 0.010 | +0.127 ± 0.009 | +0.006 ± 0.001 | +0.139 ± 0.049 | +0.000 ± 0.007 | 96 |
+| 3 | fourth | −0.016 ± 0.013 | +0.075 ± 0.008 | −0.002 ± 0.001 | +0.099 ± 0.065 | −0.002 ± 0.002 | 96 |
+| 4 | first | −0.008 ± 0.015 | +0.089 ± 0.009 | +0.022 ± 0.002 | +0.161 ± 0.043 | +0.017 ± 0.011 | 96 |
+| 4 | fourth | +0.033 ± 0.017 | +0.041 ± 0.012 | −0.007 ± 0.002 | −0.021 ± 0.077 | +0.007 ± 0.004 | 96 |
+| 5 | first | −0.054 ± 0.019 | +0.103 ± 0.009 | +0.031 ± 0.002 | +0.091 ± 0.049 | +0.005 ± 0.008 | 96 |
+| 5 | fourth | +0.052 ± 0.028 | +0.015 ± 0.015 | −0.009 ± 0.002 | +0.192 ± 0.052 | +0.014 ± 0.005 | 96 |
+| 6 to 10 | first | −0.037 ± 0.012 | +0.085 ± 0.009 | +0.028 ± 0.002 | +0.136 ± 0.021 | +0.004 ± 0.003 | 472 |
+| 6 to 10 | fourth | +0.012 ± 0.011 | +0.011 ± 0.008 | −0.006 ± 0.001 | +0.153 ± 0.025 | +0.000 ± 0.002 | 470 |
+| 11 on | first | +0.013 ± 0.015 | +0.057 ± 0.011 | +0.021 ± 0.003 | +0.206 ± 0.049 | +0.011 ± 0.005 | 164 |
+| 11 on | fourth | +0.048 ± 0.020 | +0.010 ± 0.010 | −0.005 ± 0.001 | +0.139 ± 0.039 | −0.000 ± 0.003 | 164 |
+
+- **The registered number:** at the first decisions of own turns 2 to 5,
+  the estimate with no memory stands +0.105 ± 0.005 above the estimate
+  as played (+0.105 and +0.106 in the two rounds). Registered: +0.05 or
+  more if the low reading is the memory's; **it holds.** At the fourth
+  decisions the same difference is +0.052 ± 0.006, 49% of the first's,
+  where under half was registered: it holds by the letter and is not
+  resolved from half, so that condition is at its boundary.
+- **Why the control sits at the boundary** (read after the result, not
+  registered): at turns 2 and 3 the memory still lowers the fourth
+  decision's estimate by 0.075 and 0.075, and from turn 6 on by 0.011 ±
+  0.008, while it lowers the first decision's by 0.085 to 0.127 at every
+  turn to the tenth. That is the low reading's own shape in the logs
+  above: it comes back over about five decisions at turns 2 and 3, and
+  in one decision from turn 4 on.
+- **So the low reading at a turn's first decision is the memory's.** The
+  memory the network reads there, written before the enemy's turn,
+  lowers its estimate by about 0.10. Without a memory the estimate reads
+  high at both places (by +0.050 at the first decision and +0.073 at the
+  fourth, turns 2 to 5): the memory brings it down, to within 0.02 at
+  the fourth decision and 0.06 too far at the first. "No memory" is a
+  test, not a better estimate: in the self-play rounds the network meets
+  an empty memory at a game's first decision only.
+- **A second look restores part of it from turn 4 on, and nothing at
+  turns 2 and 3:** +0.002 and +0.006 at turns 2 and 3, +0.022 and +0.031
+  at turns 4 and 5, +0.028 at turns 6 to 10, where the logs' step from
+  the first decision to the second is 0.05 to 0.06. So a memory written
+  on the present board is part of what the second decision has, not all:
+  the rest comes with the first action itself. At fourth decisions a
+  second look changes the estimate by −0.005.
+- **The choice of action is not particular at a turn's first decision.**
+  Removing the memory moves the action distribution as far at the fourth
+  decision as at the first (KL 0.114 ± 0.021 and 0.095 ± 0.029 at turns
+  2 to 5, 0.136 and 0.153 at turns 6 to 10), and a second look moves it
+  by 0.006 at first decisions and 0.002 at fourth, over all turns. What
+  is particular at a turn's first decision is the estimate.
+- **For training it costs noise, not direction.** At a decision the
+  estimate is the weight's baseline (`tools/pg_game_pass.py`,
+  `lambda_weights`): it is a function of the history before the action,
+  so an error in it biases nothing. In the weights of the decisions
+  before it, a later estimate counts for 1 − λ = 1% a decision at λ =
+  0.99. The value head's own loss is what pushes against the low
+  reading, and it has shrunk since round 700.
+- **Still open:** why the memory read after the enemy's turn lowers the
+  estimate. Not measured: whether the larger network, which has the same
+  memory, does the same (its matches do not log its estimates).
+
 ### After the verdict: the run goes on (written 2026-11-27 17:50, before the match at round 736)
 
 The user, on 2026-11-27: "Well, I'll be back in two days. Let's see it

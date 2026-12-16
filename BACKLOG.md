@@ -153,6 +153,13 @@ at 0.36.0. Small items it leaves, none blocking the run:
     step's effect stays bounded, not that the pattern goes.
   - The memory stays (rulings 2026-10-05 and 2026-10-09): this changes its
     form, not whether there is one.
+  - **A reading for it (2026-12-16):** the memory the network reads at a
+    turn's first decision was written before the enemy's turn. There it
+    lowers the value estimate by about 0.10, twice what it does three
+    decisions later, and that is the estimate's low reading at a turn's
+    first decision. Reading the same board again with the memory just
+    written restores 0.02 to 0.03 of it from turn 4 on and nothing at
+    turns 2 and 3 (`docs/audit_fixes_prereg_20261125.md`, "2026-12-16").
 
 ## What the October program left open
 
