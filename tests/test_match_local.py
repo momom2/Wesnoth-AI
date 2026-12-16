@@ -309,6 +309,52 @@ def test_a_t1_match_samples_both_sides_and_fits_against_the_relabelled_reference
         run([(8, 0)])                       # the same directory at argmax is another match
 
 
+def test_against_puts_another_checkpoint_in_the_references_place_at_its_decode(match_env, tmp_path):
+    out, run = match_env
+    other = tmp_path / "other.pt"
+    other.write_bytes(b"the opponent's weights")
+    rc, fake = run([(8, 0)], "--against", "other", str(other))
+    assert rc == 0
+    (argv,) = fake.matches()
+    line = " ".join(argv)
+    assert f"--label-b other --spec-b {other.resolve()}" in line and REF_LABEL not in argv
+    assert f"--memory-b {REF_SLOTS}" in line and f"--raw-end-turn-offset-b {REF_EO}" in line
+    assert f"--memory-a {REF_SLOTS}" in line and f"--raw-end-turn-offset-a {REF_EO}" in line
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    assert result["complete"] and result["reference"] == "other" and isinstance(result["elo"], float)
+    assert result["against"] == str(other.resolve()) and result["against_sha256"] == ml.file_sha256(other)
+    assert json.loads((out / "fit.json").read_text(encoding="utf-8"))["tables"][ml.PURE]["other"]["elo"] == 0.0
+    config = json.loads((out / "match.json").read_text(encoding="utf-8"))["config"]
+    assert config["checkpoint_sha256_b"] == ml.file_sha256(other)
+    # The same directory against the reference, or against other weights under the same label, is another match.
+    with pytest.raises(SystemExit, match="MATCH_CHANGED"):
+        run([(8, 0)])
+    other.write_bytes(b"other weights under the same name")
+    with pytest.raises(SystemExit, match="MATCH_CHANGED"):
+        run([(8, 0)], "--against", "other", str(other))
+
+
+def test_against_refuses_the_candidates_label_and_a_smaller_memory(match_env, tmp_path, monkeypatch):
+    out, run = match_env
+    other = tmp_path / "other.pt"
+    other.write_bytes(b"the opponent's weights")
+    with pytest.raises(SystemExit, match="side B's label"):
+        run([(8, 0)], "--against", "cand", str(other))
+    monkeypatch.setattr(ml, "memory_slots_of", lambda spec, python: REF_SLOTS if spec.name == "cand.pt" else 0)
+    with pytest.raises(SystemExit, match="--against: .* has no memory"):
+        run([(8, 0)], "--against", "other", str(other))
+    assert not (out / "match.json").exists()
+
+
+def test_a_match_against_the_reference_records_no_opponent(match_env):
+    out, run = match_env
+    rc, _ = run([(8, 0)])
+    assert rc == 0
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    assert "against" not in result and "against_sha256" not in result
+    assert "checkpoint_sha256_b" not in json.loads((out / "match.json").read_text(encoding="utf-8"))["config"]
+
+
 def test_a_sampled_candidate_plays_at_temperature_1_against_the_references_own_decode(match_env):
     """--sampled-candidate (the simple loop's reading): side A samples with
     no end_turn offset, the reference keeps its flags, and the two

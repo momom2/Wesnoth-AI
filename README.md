@@ -106,6 +106,11 @@ GPU and resumes after quiet minutes (docs/local_machine_use_20261029.md).
 The games record their fp16 serving (`infer_fp16`), so they never pool
 with a box's bf16 games.
 
+`--against LABEL CHECKPOINT` puts that checkpoint on side B in the
+reference's place, at the reference's decode and memory slots. It reads
+one candidate against another and says nothing against the reference, so
+it is no strength claim.
+
 ```powershell
 $env:HIP_VISIBLE_DEVICES = "1"    # device 0 is the CPU's integrated GPU
 $py = "$env:USERPROFILE\venvs\wesnoth_rocm\Scripts\python.exe"

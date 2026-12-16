@@ -27,6 +27,11 @@ scripts/parity3_baselines_box.sh, scripts/unit_vocab_retrain_box.sh):
   decode: the procedures raw:t1 against raw:t0+eo-1.5, the simple loop's
   reading (docs/simple_loop_prereg_20261117.md). It measures the weights
   and the decode together, like --allow-decode-change.
+- With --against LABEL CHECKPOINT, side B is that checkpoint in the
+  reference's place, at the reference's memory slots and end_turn offset:
+  a match between two candidates. Its Elo is the candidate's over that
+  opponent's and says nothing against the reference, so it is no strength
+  claim and does not pool with the matches that are.
 - N decisive games (800) from --seed-base. A capped game of slot i is
   replaced at seed + i + k * 1,000,000, up to --max-extra-games (1,500, the
   box's 800-game matches; they capped at most 7 of 807 games). A match short
@@ -117,12 +122,15 @@ POOL =["--persistent-workers", "--shared-inference", "--no-infer-compile", "--de
 
 @dataclass
 class Reference:
-    """The reference's side B as `tools/reference_player.py --flags b` gives it."""
+    """Side B: the reference as `tools/reference_player.py --flags b` gives
+    it, or under --against another checkpoint in its place (`sha256` is
+    then that file's, and None for the reference itself)."""
     label: str
     spec: str
     memory: Optional[int]
     end_turn_offset: float
     flags: List[str]
+    sha256: Optional[str] = None
 
 
 def parse_reference(flags: List[str]) -> Reference:
@@ -149,7 +157,21 @@ def sampled(ref: Reference) -> Reference:
         if k == "--raw-end-turn-offset-b":
             continue
         flags += [k, label if k == "--label-b" else v]
-    return Reference(label, ref.spec, ref.memory, 0.0, flags)
+    return Reference(label, ref.spec, ref.memory, 0.0, flags, ref.sha256)
+
+
+def opponent(ref: Reference, label: str, spec: Path, slots: int, sha256: str) -> Reference:
+    """Side B under --against: the checkpoint `spec` under `label`, at the
+    reference's memory slots and end_turn offset. A checkpoint with fewer
+    memory slots than the reference plays is refused: the two sides would
+    not play the same decode."""
+    if ref.memory is not None and slots < ref.memory:
+        raise SystemExit(f"--against: {spec} has {_slots(slots or None)}, and side B plays the reference's "
+                         f"{_slots(ref.memory)}")
+    flags: List[str] = []
+    for k, v in zip(ref.flags[0::2], ref.flags[1::2]):
+        flags += [k, label if k == "--label-b" else str(spec) if k == "--spec-b" else v]
+    return Reference(label, str(spec), ref.memory, ref.end_turn_offset, flags, sha256)
 
 
 @dataclass
@@ -386,6 +408,8 @@ class Match:
                   "decode_differs": self.cand.diffs, "decode": self.decode, "infer_fp16": True,
                   "checkpoint": self.cand.spec, "checkpoint_sha256": self.cand.sha256,
                   "fit": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        if self.ref.sha256:                                # --against: side B is not the reference
+            result.update({"against": self.ref.spec, "against_sha256": self.ref.sha256})
         if t.decisive:
             rc = run_tool(self.out, "fit", fit_argv(self.games_dir, self.ref.label, fit_json), "fit.log", 15,
                           self.a.tools_python)
@@ -400,7 +424,8 @@ class Match:
 
 
 def summary(r: dict) -> str:
-    """The match's line: the candidate's PURE Elo against the reference."""
+    """The match's line: the candidate's PURE Elo against side B (the
+    reference, or the opponent of --against)."""
     head = (f"{r['candidate']}: no decisive game" if r["elo"] is None else
             f"{r['candidate']}: {r['elo']:+.1f} +- {r['se']:.1f} Elo against {r['reference']} = 0 (PURE)")
     tail = (f"over {r['decisive']} decisive games ({r['wins']}-{r['losses']}), {r['no_result']} no-result "
@@ -431,6 +456,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--sampled-candidate", action="store_true",
                     help="the candidate samples at temperature 1 with no end_turn offset (raw:t1) and the "
                          "reference keeps its own decode")
+    ap.add_argument("--against", nargs=2, metavar=("LABEL", "CHECKPOINT"), default=None,
+                    help="side B is this checkpoint in the reference's place, at the reference's decode and "
+                         "memory: a match between two candidates, no strength claim")
     ap.add_argument("--jobs", type=int, default=JOBS, help="games in flight (the pilots: 96 kept the GPU busy)")
     ap.add_argument("--worker-games", type=int, default=WORKER_GAMES)
     ap.add_argument("--games-per-h", type=float, default=GAMES_PER_H,
@@ -485,10 +513,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.keep_awake:
         keep_awake()
     ref = parse_reference(reference_flags("b", args.tools_python))
+    if args.against:
+        spec_b = Path(args.against[1]).resolve()
+        ref = opponent(ref, args.against[0], spec_b, memory_slots_of(spec_b, args.tools_python), file_sha256(spec_b))
     if args.t1:
         ref = sampled(ref)
     if args.label == ref.label:
-        raise SystemExit(f"--label {args.label} is the reference's label; give the candidate its own")
+        whose = "side B's label" if args.against else "the reference's label"
+        raise SystemExit(f"--label {args.label} is {whose}; give the candidate its own")
     spec = args.checkpoint.resolve()
     memory, plays, eo, diffs = candidate_decode(
         ref, memory_slots_of(spec, args.tools_python), args.memory,
@@ -497,11 +529,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.sampled_candidate:
         diffs = diffs + ["it samples at temperature 1, the reference plays its own decode"]
     cand = Candidate(args.label, str(spec), file_sha256(spec), memory, plays, eo, diffs)
-    check_config(args.out, {"label_a": cand.label, "checkpoint_sha256_a": cand.sha256,
-                            "memory_a": memory, "end_turn_offset_a": eo, "reference": ref.flags,
-                            "games": args.games, "seed_base": args.seed_base,
-                            "max_extra_games": args.max_extra_games,
-                            "decode": decode_of(args)})
+    config = {"label_a": cand.label, "checkpoint_sha256_a": cand.sha256,
+              "memory_a": memory, "end_turn_offset_a": eo, "reference": ref.flags,
+              "games": args.games, "seed_base": args.seed_base,
+              "max_extra_games": args.max_extra_games,
+              "decode": decode_of(args)}
+    if ref.sha256:                                         # a match against the reference keeps its fields
+        config["checkpoint_sha256_b"] = ref.sha256
+    check_config(args.out, config)
     log(args.out, f"match local: {cand.label} ({spec}) against {ref.label}, {args.games} decisive games from "
                   f"seed {args.seed_base}, jobs {args.jobs}x{args.worker_games}, python {args.python}, "
                   f"tools {args.tools_python}" + (f"; decode differs: {diffs}" if diffs else ""))
