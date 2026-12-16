@@ -1,15 +1,17 @@
 # Wesnoth AI
 
-A reinforcement-learning AI for *Battle for Wesnoth* 1.18.x, warm-started
-by behavior cloning of human replays, with self-play training being
-rebuilt (status: [docs/status.md](docs/status.md); plan:
-[docs/plan_20260904.md](docs/plan_20260904.md); next actions:
-[BACKLOG.md](BACKLOG.md)). Two goals shape the design:
+A reinforcement-learning AI for *Battle for Wesnoth* 1.18.x, trained by
+self-play in a simulator of the game's rules, after a warm start from
+human replays (where it stands: [docs/status.md](docs/status.md)). Two
+goals shape it:
 
-1. **Competitively strong** against human players.
-2. **Readable** — behavioral knobs (rewards, openers, biases) live in
-   code/config, not buried in weights, so a modder can flip a behavior
-   without retraining.
+1. **Strong** against human players. Strength comes first.
+2. **Readable** enough that humans can study its strategies. That comes
+   later, once a strong player exists.
+
+Behaviour is learned: nothing hand-set beside the network decides play or
+shapes its training signal, which is the game's outcome
+([CLAUDE.md](CLAUDE.md), Principle 3).
 
 ## Quickstart
 
@@ -23,8 +25,9 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-# Optional: the simulator's Rust kernels (needs a Rust toolchain,
-# https://rustup.rs). Without them the Python paths run, more slowly.
+# The simulator's rules are a Rust core, installed as a wheel (needs a
+# Rust toolchain, https://rustup.rs; docs/new_machine.md, step 5). The
+# simulator does not run without it.
 pip install ./rust/wesnoth_core
 
 # 2. The test suite's fast tier, after every change.
@@ -48,8 +51,9 @@ CI (`.github/workflows/tests.yml`) runs the full suite, `pytest -m ""`,
 on every push: the fast tier, the slow tier (which plays self-play
 games) and the Rust tests against a wheel built from the pushed commit.
 
-Matches run in the simulator (no Wesnoth needed) on a rented GPU box
-(docs/box_specs.md). A match of 40 decisive games between a checkpoint
+Matches run in the simulator (no Wesnoth needed), on a rented GPU box
+(docs/box_specs.md) or on the desktop (below). On a box, a match of 40
+decisive games between a checkpoint
 and the reference player (`configs/reference_player.json`), both
 players at the reference's decode (temperature 0, end_turn logit offset
 -1.5):
@@ -71,8 +75,12 @@ factions are drawn uniformly from the six default-era factions
 "Strength claims").
 
 Imitation training is `tools/supervised_train.py` (its docstring gives
-the reference recipe); self-play legs run through `tools/az_loop.py`
-(docs/plan_20260904.md).
+the reference recipe). Self-play runs on the desktop:
+`scripts/simple_loop_local.py` for the rounds, and
+`scripts/teach_legs_local.py` for the larger network's teaching from
+stored games. Each script's docstring gives its command; their
+registrations are `docs/simple_loop_prereg_20261117.md` and
+`docs/large_network_prereg_20261204.md`.
 
 A bare `git clone` can train: the simulator's runtime WML inputs are
 committed, so no Wesnoth install is required for self-play. Wesnoth
@@ -81,11 +89,10 @@ replays; `python main.py --check-setup` verifies that install.
 
 ### On the local Windows machine (RX 6600)
 
-The desktop's RX 6600 plays the same match at no cost, an 800-game match
-in about 15 minutes by its generation rate (not yet timed on a full match;
-`training/metrics/local_gpu_20261028/README.md`;
-setup in docs/new_machine.md, step 8). `scripts/match_local.py` is the
-whole procedure in one command:
+The desktop's RX 6600 plays the same match at no cost: 800 decisive
+games in about 13 minutes (the small loop's match at round 1040; setup in
+docs/new_machine.md, step 8). `scripts/match_local.py` is the whole
+procedure in one command:
 - the reference on side B, from `configs/reference_player.json`;
 - the candidate on side A at the reference's decode and memory slots;
   another decode or memory is refused unless `--allow-decode-change`;
@@ -95,8 +102,9 @@ whole procedure in one command:
 
 A re-run of the same command resumes, and a display-driver reset stops
 the match. `--yield-gpu PCT` steps aside while another program uses the
-GPU and resumes after quiet minutes (docs/local_machine_use_20261029.md). The games record their fp16 serving (`infer_fp16`), so they
-never pool with a box's bf16 games.
+GPU and resumes after quiet minutes (docs/local_machine_use_20261029.md).
+The games record their fp16 serving (`infer_fp16`), so they never pool
+with a box's bf16 games.
 
 ```powershell
 $env:HIP_VISIBLE_DEVICES = "1"    # device 0 is the CPU's integrated GPU
@@ -106,21 +114,26 @@ $py = "$env:USERPROFILE\venvs\wesnoth_rocm\Scripts\python.exe"
 
 ## Overview
 
-**The simulator is the production training path.**
-[`tools/wesnoth_sim.py`](tools/wesnoth_sim.py) reimplements Wesnoth
-1.18.4's game logic in-process, with no rendering and no engine
-subprocess. The game logic is Python; when the wheel is installed, Rust
-kernels (`rust/wesnoth_core`) compute reach, legal moves, the
-observation, the encoding and combat. Combat is bit-exact, checked
-strike-for-strike against Wesnoth's `[mp_checkup]` oracle on
+**The simulator is the training path.**
+[`tools/wesnoth_sim.py`](tools/wesnoth_sim.py) plays Wesnoth 1.18.4's
+rules in-process, with no rendering and no engine subprocess. Every rule
+lives in the Rust core (`rust/wesnoth_core`): commands, events, combat,
+reach, vision, the observation and the encoding. Combat is bit-exact,
+checked strike-for-strike against Wesnoth's `[mp_checkup]` oracle on
 strict-sync replays, and replay reconstruction is checked against the
-whole corpus command by command (`tools/diff_replay.py`). Self-play runs
-through [`tools/az_loop.py`](tools/az_loop.py): each iteration plays N
-games through the simulator with both sides on the current policy under
-MCTS, then applies one gradient step toward the search's visit counts
-and the games' results. [`tools/sim_self_play.py`](tools/sim_self_play.py),
-the earlier entry point, trains by search distillation by default
-(`--mcts`) and by REINFORCE with a value baseline under `--reinforce`.
+whole corpus command by command (`tools/diff_replay.py`).
+
+**Self-play is a plain policy-gradient loop**
+([`scripts/simple_loop_local.py`](scripts/simple_loop_local.py), since
+2026-11-17). A round is 128 games played by the current network, sampling
+from its policy, then one backward pass over those games
+(`tools/pg_game_pass.py`) and one Adam step on the whole network
+(`tools/pg_adam_step.py`). A match every 16 rounds reads the network
+against the reference player. A network ten times larger is being taught
+on that loop's stored games (`tools/pg_teach.py`, run by
+[`scripts/teach_legs_local.py`](scripts/teach_legs_local.py)). The
+search-based self-play (`tools/az_loop.py`, `tools/sim_self_play.py`,
+`tools/mcts.py`) is no longer used for training.
 
 **The model** is a transformer over tokenized state (per-unit, per-hex,
 recruit-phantom, and global features). One forward produces the action
@@ -133,7 +146,7 @@ exposed as `cliffness`.
 [`tools/supervised_train.py`](tools/supervised_train.py). Every
 reference checkpoint so far is such an imitation product
 (`configs/reference_player.json` names the current one), and self-play
-starts from one (`az_loop --seed-checkpoint`).
+started from it.
 
 **Real Wesnoth is for evaluation and rule checks only.**
 [`tools/live_vs_rca.py`](tools/live_vs_rca.py) plays a checkpoint live
@@ -145,21 +158,23 @@ touches real Wesnoth.
 ## Layout
 
 ```
-wesnoth_ai/       Core library: GameState/encoder/model/trainer/rewards,
-                  combat + visibility, policy adapters (imported as
+wesnoth_ai/       Core library: GameState/encoder/model/trainer, the
+                  adapter to the Rust core, visibility, policy adapters,
+                  the self-play rounds' step and loss (pg_*), the
+                  RX 6600's kernels (imported as
                   `from wesnoth_ai.X import ...`).
-tools/            Scripts + the simulator: imitation, self-play, MCTS,
-                  matches, replay extraction/reconstruction,
-                  scenario/faction pools; tools/analysis/ reads the
-                  measurements.
-rust/             The simulator's Rust kernels (wesnoth_core).
+tools/            Programs + the simulator: imitation, the self-play
+                  passes, matches, replay extraction/reconstruction;
+                  tools/analysis/ reads the measurements.
+rust/             The simulator's rules (wesnoth_core).
 tests/            pytest suite: the simulator, encoder, model, trainer
                   and tools on synthetic inputs and committed data; no
                   test launches Wesnoth. conftest.py bootstraps sys.path.
-scripts/          Box scripts: rent a GPU box (rent_box.py) and run one
-                  measurement or retrain end to end (*_box.sh).
-configs/          JSON configs: the reference player, the imitation
-                  recipe, the self-play reward, map whitelists, ...
+scripts/          Runners: the desktop's (the self-play rounds, the
+                  teaching, matches) and the box's (rent_box.py,
+                  *_box.sh).
+configs/          The reference player, the imitation recipe, the bench
+                  positions, ...
 docs/             Plans, pre-registrations, measurements and the
                   Wesnoth rules catalog (index: docs/README.md).
 training/         checkpoints/ (a few small tracked .pt files; the rest
@@ -169,7 +184,6 @@ quarantine/       The training mechanisms set aside on 2026-09-03, and
                   their inventory.
 signal_profiler/  Instruments that break the training signal down into
                   gradient amplitudes per part of the training system.
-benchmarks/       Micro-benchmarks.
 main.py           Setup/maintenance CLI (--check-setup, --clean-games).
 wesnoth_src/      WML-only copy of the Wesnoth 1.18.7 data tree (runtime
                   subset tracked; CLAUDE.md, "Wesnoth data and rules").
@@ -178,20 +192,22 @@ add-ons/wesnoth_ai/   Lua side of the eval bridge.
 
 ## Where to look next
 
-- **[docs/status.md](docs/status.md)** — where the project stands: the
-  reference player, the self-play rounds' results, the open questions.
+- **[docs/status.md](docs/status.md)** — where the project stands: what
+  trains now, how it got here, the reference player, the open questions.
 - **[CLAUDE.md](CLAUDE.md)** — the instructions: principles, rulings,
   the code map, and the working agreements.
-- **[BACKLOG.md](BACKLOG.md)** — the next actions in order, and the
-  open findings.
+- **[BACKLOG.md](BACKLOG.md)** — open items and older rulings (its NEXT
+  section dates from 2026-10-09).
 - **[docs/README.md](docs/README.md)** — what each document in docs/ is,
   and the environment variables the code reads.
 - **[docs/wesnoth_rules.md](docs/wesnoth_rules.md)** — catalog of
   Wesnoth-engine rules with verbatim source citations.
-- **[docs/plan_20260904.md](docs/plan_20260904.md)** — the current
-  plan: engineering first, then search over turns;
-  **[docs/box_specs.md](docs/box_specs.md)** for box shapes and
-  measured throughput.
+- **[docs/training_design_20261019/current_design.md](docs/training_design_20261019/current_design.md)**
+  — the training design the self-play rounds follow;
+  **[docs/plan_20260904.md](docs/plan_20260904.md)** — the standing
+  rules of the 2026-09-04 plan;
+  **[docs/box_specs.md](docs/box_specs.md)** — box shapes and measured
+  throughput.
 - **[docs/design_constants.md](docs/design_constants.md)** — where the
   derived magic numbers come from.
 
