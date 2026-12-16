@@ -25,7 +25,8 @@ registration and the results are in
 
 ## The copy test (00:12 to 00:17)
 
-`async_hazard.py`, run by `run_async_hazard.ps1 -Labels k3,k0,k0c3`: copies,
+`async_hazard.py`, run by `run_copy_tests.ps1 -Program async_hazard -Labels
+k3,k0,k0c3`: copies,
 matrix products as queued work, and comparisons. No kernel reads through
 an index, so wrong data would show as a wrong value and not as a fault.
 
@@ -63,14 +64,35 @@ over the laws (-2698401.1409057435). The fault was reported at the first
 wait of a time step (`own_loss.legal_log_probs`, the rows taken from the
 actor's logits), as in October. Outputs: `staged_walk/`.
 
-## Running them again
+## The fix, and the test that names the way (not run yet)
 
-Both need the card's compute side working, the training stopped, and no
-program of the user's working on the card. A stage from `s5L` on can fault
-the card, which then needs a restart of the machine: none is run again
-before the cause is fixed in the code.
+`wesnoth_ai/host_copy.py` makes the passes' copies to the card: on a ROCm
+build the queue is drained, the copy is made with a call that waits, and
+the queue is drained again. It is not shown on the card yet.
 
-    powershell -File training\metrics\wait_cause_20261216\run_async_hazard.ps1 -Labels k3,k0,k0c3
+`order_test.py`, run by `run_copy_tests.ps1 -Labels k3,k0,k0c3,k0nosdma`,
+asks whether a copy is carried out in its turn among the queued
+operations, for each form of copy the code has or had and for the fix's:
+
+- `early`: an operation queued right behind a copy reads the copy's
+  destination. Did it read what the copy brought?
+- `late`: an operation that reads a block is queued, the block is freed,
+  and a copy lands in it. Did the operation read the earlier values?
+- `event`: an event behind a pinned copy reads complete. Had the copy been
+  made?
+
+No kernel in it reads through an index, so an operation out of its turn
+shows as a wrong value and not as a fault. Its registration is in
+`docs/large_network_prereg_20261204.md`.
+
+## Running them
+
+All need the card's compute side working, the training stopped, and no
+program of the user's working on the card. A stage of the walk from `s5L`
+on can fault the card, which then needs a restart of the machine.
+
+    powershell -File training\metrics\wait_cause_20261216\run_copy_tests.ps1 -Labels k3,k0,k0c3,k0nosdma
+    powershell -File training\metrics\wait_cause_20261216\run_copy_tests.ps1 -Program async_hazard -Labels k3,k0,k0c3
     powershell -File training\metrics\wait_cause_20261216\run_fault_stages.ps1 -Runs ref,s0L,s4L
 
 The outputs go to `%USERPROFILE%\wesnoth_runs\wait_cause_20261216\`.
