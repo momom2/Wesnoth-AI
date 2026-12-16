@@ -1,6 +1,7 @@
-"""The passes' staging copies (wesnoth_ai/host_copy.py): on a ROCm build the
-copy waits for the device before and after; on a CUDA build it is pinned
-and not waited for; and no pass's module makes such a copy by itself."""
+"""The passes' copies of host data (wesnoth_ai/host_copy.py): on a ROCm
+build a copy waits for the device before and after; on a CUDA build a
+staging copy is pinned and not waited for; and no pass's module makes a
+pinned or non-waiting copy by itself."""
 import re
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 import torch
 
 from wesnoth_ai import host_copy
-from wesnoth_ai.host_copy import copies_wait, host_buffer, to_device
+from wesnoth_ai.host_copy import copies_wait, copy_into, host_buffer, to_device
 
 REPO = Path(__file__).resolve().parents[1]
 CUDA = torch.device("cuda")
@@ -75,6 +76,30 @@ def test_on_a_cuda_build_the_copy_is_pinned_and_not_waited_for(monkeypatch, call
     assert calls == [("copy", "pinned", "not waited for"), ("copy", "ordinary", "not waited for")]
 
 
+class _Dst:
+    """A stand-in tensor on a device that records what is copied into it."""
+
+    def __init__(self, calls, device):
+        self.calls, self.device = calls, device
+
+    def copy_(self, host):
+        self.calls.append(("copy into", host))
+
+
+def test_a_copy_into_a_tensor_on_the_device_waits_as_a_staging_copy_does(monkeypatch, calls):
+    monkeypatch.setattr(torch.version, "hip", "7.0")
+    copy_into(_Dst(calls, CUDA), "the host's values")
+    assert calls == ["wait", ("copy into", "the host's values"), "wait"]
+    del calls[:]
+    monkeypatch.setattr(torch.version, "hip", None)
+    copy_into(_Dst(calls, CUDA), "the host's values")
+    assert calls == [("copy into", "the host's values")]
+    del calls[:]
+    weight, host = torch.zeros(2, 3, dtype=torch.float16), torch.arange(6, dtype=torch.float32).reshape(2, 3)
+    copy_into(weight, host)
+    assert calls == [] and weight.dtype == torch.float16 and torch.equal(weight.float(), host)
+
+
 def test_no_other_module_of_the_passes_copies_by_itself():
     """A new pinned or non-waiting copy goes through host_copy, or joins
     OWN_COPIES with its reason."""
@@ -89,7 +114,15 @@ def test_no_other_module_of_the_passes_copies_by_itself():
 
 def test_the_pass_puts_host_data_on_the_device_through_the_helper():
     """tools/pg_game_pass.py and tools/pg_teach.py build no tensor from
-    Python data straight on the device."""
+    Python data straight on the device, and copy into none by themselves
+    (the teaching's weights go from the host to the device each step).
+
+    What these two guards do not read: a copy from ordinary memory that
+    torch waits for, made by another module. The kernels' self-tests make
+    such copies at a process's first use of them, and the padded trunk
+    (wesnoth_ai/model.py) makes two: the runs' passes carry --packed-trunk
+    and do not reach it."""
     for name in ("pg_game_pass.py", "pg_teach.py"):
         code = (REPO / "tools" / name).read_text(encoding="utf-8")
         assert not re.search(r"torch\.(tensor|as_tensor)\([^\n]*device\s*=", code), name
+        assert not re.search(r"\.copy_\(", code), name

@@ -37,6 +37,7 @@ from typing import Dict, Optional, Sequence, Tuple
 import numpy as np
 import torch
 
+from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.own_loss import OwnBatch, _log_softmax_masked, legal_log_probs, stage_own_batch
 from wesnoth_ai.sequence_records import OwnTarget
 from wesnoth_ai.server_priors import (_SLOT_END, _SLOT_RECRUIT, _SLOT_UNIT, KIND_ATTACK, KIND_END_TURN,
@@ -234,7 +235,7 @@ def expand_laws(compact: Dict[str, torch.Tensor], like: FactorLaws) -> FactorLaw
     out = {}
     for k in LAW_KEYS:
         ok = getattr(like, k + "_ok")
-        values = compact[k].to(ok.device)
+        values = to_device(compact[k], ok.device)
         if values.numel() != int(ok.sum()):
             raise ValueError(f"{k}: {values.numel()} stored entries for {int(ok.sum())} legal ones: other positions")
         dense = torch.zeros_like(getattr(like, k))

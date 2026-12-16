@@ -1,4 +1,4 @@
-"""Host data onto the device: the one place the passes' staging copies are made.
+"""Host data onto the device: the one place the passes' copies of it are made.
 
 On a CUDA build the host buffer is pinned and the copy does not wait, so
 the host goes on staging while the device works.
@@ -50,3 +50,16 @@ def to_device(host: torch.Tensor, device: torch.device, pin: bool = True) -> tor
     if pin and not host.is_pinned():
         host = host.pin_memory()
     return host.to(device, non_blocking=True)
+
+
+def copy_into(dst: torch.Tensor, host: torch.Tensor) -> None:
+    """`host`'s values into `dst`, which stays the tensor it is (a
+    network's weight on the device, say). Where a staging copy waits
+    (`copies_wait`), this one does too, before and after; elsewhere it is
+    torch's own copy, which returns once it has landed."""
+    wait = copies_wait(dst.device)
+    if wait:
+        torch.cuda.synchronize(dst.device)
+    dst.copy_(host)
+    if wait:
+        torch.cuda.synchronize(dst.device)

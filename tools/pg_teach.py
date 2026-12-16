@@ -120,6 +120,7 @@ from tools.pg_pass import network_of  # noqa: E402
 from tools.sequence_setup import ARCH  # noqa: E402
 from wesnoth_ai.checkpoint_structure import checkpoint_structure  # noqa: E402
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
+from wesnoth_ai.host_copy import copy_into  # noqa: E402
 from wesnoth_ai.param_groups import named_model_parameters  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 
@@ -457,7 +458,7 @@ class Teaching:
         update = {name: m.detach() - b for name, m, b in zip(self.names, self.master, before)}
         with torch.no_grad():
             for (_, p), m in zip(self.named, self.master):
-                p.copy_(m)
+                copy_into(p, m)
         self.model.weights_changed()
         for m in self.master:
             m.grad = None
