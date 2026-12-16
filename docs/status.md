@@ -1030,10 +1030,11 @@ both sides, 3,200 decisive games on the same seeds:
   replays.
 - **The human corpus rebuilds at the current core** (2026-12-16, phase
   44): `tools/diff_replay.py` over the 17,019 replays of the imitation
-  corpus finds no divergence, command by command, in 7 minutes on four
-  processes of the desktop. The sweeps on record before it ran on boxes,
-  on earlier phases of the core (`docs/box_specs.md`,
-  `docs/rust_port_plan.md`).
+  corpus finds no divergence, command by command. With `--jobs 4`
+  (since 0.48.0) the sweep takes under 7 minutes on the desktop at Idle
+  priority, so it can follow each change to the core's rules. The sweeps
+  on record before it ran on boxes, on earlier phases of the core
+  (`docs/box_specs.md`, `docs/rust_port_plan.md`).
   - The sweep's one warning is a known gap. On `around_mini`, side 2
     starts with a Tentacle whose movement costs the scenario changes, and
     the core drops that effect (`rust/wesnoth_core/src/effects.rs`,
