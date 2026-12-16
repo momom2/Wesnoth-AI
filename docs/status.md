@@ -492,8 +492,9 @@ both sides, 3,200 decisive games on the same seeds:
     direction through the whole run,** small: a cosine of 0.0125 ±
     0.0012 between two of them. Derived: about 29% of the trunk's
     squared move over 1,024 rounds; the rest is the rounds' own noise.
-    The weights do not tell whether that part is the policy's training
-    or the value's.
+    That part is the policy's training: the value's loss does not reach
+    the trunk. It is still there over rounds 768 to 1024, where the
+    matches are level.
   - **The target head's moves share a direction in the first three
     quarters of the run and none in the last** (suggestive, not
     established).

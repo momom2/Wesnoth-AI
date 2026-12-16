@@ -2207,14 +2207,20 @@ in turn, since the pairs share spans.
   spans, 2,463 rounds; over this run's 1,024 rounds about 29% of the
   trunk's squared move is the part that keeps its direction and the rest
   is the rounds' own noise.
-- **Whose part it is cannot be told from the weights.** The value head
-  is pushed one way throughout (the last row), and its loss reaches the
-  trunk; the policy's gradient may have a constant part too. What would
-  tell: a late round's pass run twice, with the value's loss and without
-  it (`tools/pg_game_pass.py --no-value-loss`), and each gradient's
-  cosine with the trunk's move over the run. That is two passes on the
-  card, about a quarter of an hour each. On the CPU it was tried and
-  stopped: four games were not through after ten minutes.
+- **The constant part is the policy's training.** The value's loss does
+  not reach the trunk: the pass takes the value head's loss on the
+  trunk's output detached (`WesnothModel.value_logits_detached`; the
+  second step of the loop in `docs/simple_loop_prereg_20261117.md`), and
+  has since the loop's first round. The trunk's whole gradient is
+  the policy's term, the sum of the decisions' weights times the
+  gradient of the played action's log probability. The step is Adam's
+  with no weight decay, so no part of a move is a pull on the weights
+  themselves.
+  - **Corrected the same day.** This bullet first said (0.48.5 and
+    0.48.6) that the value's loss reaches the trunk, that the weights
+    cannot tell whose part it is, and that two passes on the card would.
+    That was wrong: I had not read the pass's loss before writing it.
+    No pass is needed.
 - **The target head's moves share a direction in the first three
   quarters (+0.019 ± 0.017, +0.035 ± 0.012, +0.048 ± 0.014) and none in
   the last (−0.003 ± 0.013),** rounds 768 to 1024, where the policy has
@@ -2233,8 +2239,10 @@ in turn, since the pairs share spans.
 - It says a round's gradient in the trunk is mostly that round's own
   noise, with a small part that keeps its direction: the same finding as
   for the value head above, some fifty times smaller.
-- It does not say the loop has stopped learning: the trunk's constant
-  part is still there in the last quarter (+0.0096 ± 0.0033).
+- It says the policy's training has pushed the trunk one small way for
+  the whole run, the last quarter included (+0.0096 ± 0.0033), where
+  the matches are level and the policy no longer concentrates. So it
+  does not say the loop has stopped learning.
 - It does not say what the constant part does to play, nor whether more
   games a round, or another weight for a decision, would change the
   share. Those are the user's to weigh, and nothing here was tried.
