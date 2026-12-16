@@ -38,8 +38,12 @@ where things stand.
   a step) is built and waits for that test and the user's yes
   (departure 11).
 - **Waiting for the user:** a restart of the machine; a yes or no to
-  departure 11 once the test has run; the files, checkpoints and history
-  that earlier rulings keep, and the design questions listed under "Open".
+  departure 11 once the test has run; a word on pausing the teaching for
+  about twenty minutes, for a match of the small loop's last network at
+  the reference's decode (registered 2026-12-16,
+  `docs/loop_pure_match_prereg_20261120.md`); the files, checkpoints and
+  history that earlier rulings keep, and the design questions listed
+  under "Open".
 
 ## How it got here
 
@@ -481,7 +485,9 @@ both sides, 3,200 decisive games on the same seeds:
     action it sampled went from −1.19 to −0.66 and reads −0.77 to
     −0.66 since. The matches play it as it samples, and they have been
     level since round 624. Whether its choices improved is not read: the
-    one match at the reference's decode is round 208's.
+    one match at the reference's decode is round 208's. A second, of
+    round 1040's network, is registered and waits for the card
+    (`docs/loop_pure_match_prereg_20261120.md`).
   - **The trunk's moves over separate sixteen-round spans share one
     direction through the whole run,** small: a cosine of 0.0125 ±
     0.0012 between two of them. Derived: about 29% of the trunk's
