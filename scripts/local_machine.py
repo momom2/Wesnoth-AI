@@ -4,15 +4,15 @@ scripts/match_local.py import it.
 
 - `below_normal_priority`, `keep_awake`: how a run holds the machine;
 - `display_resets_since`: the display-driver resets (Windows System event
-  4101) logged since a time; `unclean_stops_since`: those, and the
-  machine going down without a clean shutdown;
+  4101) logged since a time;
 - `require_visible_gpu`: HIP_VISIBLE_DEVICES (or CUDA_VISIBLE_DEVICES) is
   set;
 - `default_tools_python`: the interpreter of the CPU tools;
 - `reference_flags`: the reference player's run_elo_batch flags for a side;
 - `run_tool`: one tool to its end or its cut, and, given a poll, stopped
   when the poll names a reason; `kill_tree` ends it with every process it
-  started. Its kernels run serialized except a match driver's (`tool_env`),
+  started, and no way out of run_tool leaves it running. Its kernels run
+  serialized except a match driver's (`tool_env`),
   and its log line names the commit it runs (`code_version`);
 - `run_match`: run_tool for a tool that resumes when run again (a match,
   the teaching): it waits for the GPU while the user's own programs have
@@ -81,57 +81,46 @@ def keep_awake() -> None:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-RESET_CHECK_TIMED_OUT = -1         # system_events_since's answer when its query hung twice: the run stops
-RESET_EVENT = 4101                 # the display driver stopped responding and was reset (a TDR)
-# What the System log holds when the machine went down in a way a fault of
-# the card can cause. Beside a display reset: Kernel-Power's 41 ("rebooted
-# without cleanly shutting down first") and EventLog's 6008 ("the previous
-# system shutdown was unexpected"), which the next start writes. A restart
-# that Windows or the user asked for writes none of the three.
-UNCLEAN_STOP_EVENTS = (RESET_EVENT, 41, 6008)
+RESET_CHECK_TIMED_OUT = -1         # display_resets_since's answer when its query gave no count: the run stops
 
 
-def system_events_since(t0: float, ids: tuple) -> int:
-    """Events of the Windows System log with one of `ids`, logged since t0
-    (epoch seconds); 0 off Windows. RESET_CHECK_TIMED_OUT (nonzero, so it
-    stops a run too) when the query hung twice."""
+def display_resets_since(t0: float, strict: bool = False) -> int:
+    """Display-driver resets (Windows System event 4101, a TDR) logged since
+    t0 (epoch seconds); 0 off Windows. The RX 6600 drives the display, so
+    a reset means a kernel stalled the GPU past 2 s: the run stops.
+    RESET_CHECK_TIMED_OUT (nonzero, so it stops a run too) when the query
+    hung twice. An answer that is no count reads as none, or, under
+    `strict`, as a query that hung, and so does a query that could not be
+    started: `strict` is for a reading that must not take "unknown" for
+    "none" (scripts/teach_legs_local.py, a leg whose launches do not
+    wait)."""
     if sys.platform != "win32":
         return 0
     start = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0))
-    cmd = (f"(Get-WinEvent -FilterHashtable @{{LogName='System'; Id={','.join(str(i) for i in ids)}; "
-           f"StartTime=[datetime]'{start}'}} -ErrorAction SilentlyContinue | Measure-Object).Count")
+    cmd = (f"(Get-WinEvent -FilterHashtable @{{LogName='System'; Id=4101; StartTime=[datetime]'{start}'}} "
+           f"-ErrorAction SilentlyContinue | Measure-Object).Count")
     for _ in range(2):                          # a query that hangs once is asked again
         try:
             r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
                                timeout=120)
         except subprocess.TimeoutExpired:
             continue
-        try:
-            return int(r.stdout.strip() or 0)
-        except ValueError:
+        except OSError:
+            if strict:
+                continue
+            raise
+        answer = r.stdout.strip()
+        if answer.isdigit():
+            return int(answer)
+        if not strict:
             return 0
     return RESET_CHECK_TIMED_OUT
-
-
-def display_resets_since(t0: float) -> int:
-    """Display-driver resets (Windows System event 4101, a TDR) logged since
-    t0 (epoch seconds); 0 off Windows. The RX 6600 drives the display, so
-    a reset means a kernel stalled the GPU past 2 s: the run stops.
-    RESET_CHECK_TIMED_OUT as `system_events_since`."""
-    return system_events_since(t0, (RESET_EVENT,))
-
-
-def unclean_stops_since(t0: float) -> int:
-    """Display-driver resets and unclean shutdowns (UNCLEAN_STOP_EVENTS)
-    logged since t0, as `system_events_since`: what tells a run whose end
-    nothing saw apart from one ended by an ordinary restart."""
-    return system_events_since(t0, UNCLEAN_STOP_EVENTS)
 
 
 def reset_reason(n: int, during: str) -> str:
     """STOP's text for display_resets_since's nonzero answer `n`."""
     if n == RESET_CHECK_TIMED_OUT:
-        return f"the display-reset check timed out twice after {during}"
+        return f"the display-reset check gave no count twice after {during}"
     return f"{n} display-driver reset(s) (System event 4101) during {during}"
 
 
@@ -273,7 +262,10 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     tool is killed and ToolStopped(reason) raised, unless the tool ended by
     itself while the poll was asked: its status is then returned, so that a
     failure is not taken for a stop. A cut or a stop kills the
-    tool's whole process tree (kill_tree). The tool's environment is
+    tool's whole process tree (kill_tree), and so does anything else that
+    leaves this function while the tool runs (an error of the poll's, an
+    interruption): no tool is left running unwatched. The tool's
+    environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
     and what it waits for (`tool_waits`)."""
     full = [python, "-u"] + cmd
@@ -285,23 +277,27 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
         f.flush()
         p = subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
         deadline = time.monotonic() + timeout_min * 60
-        while True:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                log(out, f"{name}: past {timeout_min:.0f} min, cut")
-                kill_tree(p)
-                return 124
-            try:
-                return p.wait(timeout=left if poll is None else min(left, poll_s))
-            except subprocess.TimeoutExpired:
-                why = poll() if poll is not None and time.monotonic() < deadline else None
-                if why:
-                    rc = p.poll()
-                    if rc is not None:
-                        return rc
-                    log(out, f"{name}: {why}: stopped")
+        try:
+            while True:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    log(out, f"{name}: past {timeout_min:.0f} min, cut")
                     kill_tree(p)
-                    raise ToolStopped(why)
+                    return 124
+                try:
+                    return p.wait(timeout=left if poll is None else min(left, poll_s))
+                except subprocess.TimeoutExpired:
+                    why = poll() if poll is not None and time.monotonic() < deadline else None
+                    if why:
+                        rc = p.poll()
+                        if rc is not None:
+                            return rc
+                        log(out, f"{name}: {why}: stopped")
+                        kill_tree(p)
+                        raise ToolStopped(why)
+        finally:
+            if p.poll() is None:                # an error of the poll's or of the log's, an interruption
+                kill_tree(p)
 
 
 SETTLE_S = 10.0                    # between the two readings that hold a tool's start back

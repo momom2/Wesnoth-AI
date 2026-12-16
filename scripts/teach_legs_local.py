@@ -47,20 +47,25 @@ tools/pg_teach.py, "The card's room"): the leg is started again at once.
 **The wait for the card.** The tool's kernels run serialized (each
 launch waits for the card: scripts/local_machine.py, SERIALIZE_ENV). Under
 --wait-copies-only the card is waited for at each copy between the host
-and the card and not at each launch, until something goes wrong. Each of
-these writes the file LAUNCH_WAIT in --out, and while it stands every leg
-runs serialized; only a person removes it:
-- a leg that ends with a status other than 0, 2 or 7, or with an error of
-  this runner's;
-- a display-driver reset while the tool runs, whatever its status, and
-  also when it was then stopped for the user's programs;
-- a tool that takes no step for --step-stall-min minutes of its running;
-- a display-driver reset during a match;
-- a leg whose end this runner did not see (it was killed, or the machine
-  went down), when the System log holds a display reset or an unclean
-  shutdown since the leg began. The file LEG_OPEN in --out holds that
-  time while such a leg runs. A restart that Windows or the user asked
-  for holds nothing against the leg.
+and the card and not at each launch, until the tool ends in a way that
+is not one of its ordinary ends. That writes the file LAUNCH_WAIT in
+--out, and while it stands the tool runs serialized, in this leg and in
+every later one; only a person removes it.
+- The ordinary ends: the tool's status 0, 2 or 7, read by this runner
+  with no display-driver reset logged while the tool ran; and its stop
+  by this runner, for the user's programs or a STOP file, while it was
+  taking steps.
+- Every other end writes the file: another status; an error or an
+  interruption of this runner's; a display-driver reset while the tool
+  ran, whatever its status, or a reset count that could not be read; no
+  step for --step-stall-min minutes of the tool's running, or a stop
+  after half that long without a step.
+- So does an end this runner did not see: it was killed, or the machine
+  went down or was restarted, for whatever reason. The file LEG_OPEN in
+  --out stands while a tool runs with its launches not waiting, and a
+  start that finds it writes LAUNCH_WAIT. A run is stopped with a STOP
+  file.
+- So does a display-driver reset while a match's tool runs.
 
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
@@ -91,16 +96,20 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    RESET_CHECK_TIMED_OUT, WAIT_COPIES_ONLY, ToolStopped, below_normal_priority, default_tools_python,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
-    unclean_stops_since,
+    WAIT_COPIES_ONLY, ToolStopped, below_normal_priority, default_tools_python, display_resets_since,
+    keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
 TOOL = "scripts/teach_local.py"
-LAUNCH_WAIT = "LAUNCH_WAIT"       # a file in --out: every leg runs serialized while it stands
-LEG_OPEN = "LEG_OPEN"             # a file in --out while a leg's launches do not wait: when the tool began
+LAUNCH_WAIT = "LAUNCH_WAIT"       # a file in --out: the tool runs serialized while it stands
+LEG_OPEN = "LEG_OPEN"             # a file in --out while a tool's launches do not wait: when it began, and its leg
+# A tool stopped (for the user's programs, a STOP file) after this share of
+# --step-stall-min without a step is not taken for one that was taking
+# steps: 30 min at the default, twice the longest gap between two steps of
+# the first 2,393 (15 min).
+SUSPECT_SHARE = 0.5
 MATCH = "scripts/match_local.py"
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
@@ -136,20 +145,24 @@ def taught(out: Path) -> tuple:
 
 class Legs:
     """The run in `args.out` (module docstring). `runner` stands in for
-    run_tool, `resets` for display_resets_since, `unclean` for
-    unclean_stops_since and `gpu_yield` for the policy the arguments ask
-    for (the tests replace them)."""
+    run_tool, `resets` for display_resets_since and `gpu_yield` for the
+    policy the arguments ask for (the tests replace them)."""
 
     poll_s = 60.0                     # seconds between two readings of the GPU's use
+    # Before the resets of a tool whose launches did not wait are read: a
+    # reset is logged once the card has not answered for 2 s, so one that
+    # the tool's last launch caused is in the log by then.
+    settle_s = 5.0
 
-    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None,
-                 unclean=None):
+    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
-        self.unclean = unclean or unclean_stops_since
+        # The reading for a tool whose launches did not wait: no count is not "none".
+        self.sure_resets = resets or (lambda t0: display_resets_since(t0, strict=True))
         self.leg_halt: Optional[str] = None        # why this runner ended the last leg (a display reset, a stall)
+        self.match_resets = 0                      # display resets while the last match's tool ran
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -188,31 +201,20 @@ class Legs:
             log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
 
     def close_open_leg(self) -> None:
-        """A leg whose launches did not wait and whose end no runner saw
-        (LEG_OPEN stands at a start): the wait at each launch comes back
-        when the System log holds a display reset or an unclean shutdown
-        since the tool began, or when that cannot be read."""
+        """A tool whose launches did not wait and whose end no runner read
+        (LEG_OPEN stands at a start: the runner was killed, or the machine
+        went down or was restarted): the wait at each launch comes back,
+        whatever ended it and with or without the option on this start.
+        Nothing tells such an end from the card's fault, so none is taken
+        for an ordinary one."""
         path = self.out / LEG_OPEN
         if not path.is_file():
             return
         lines = path.read_text(encoding="utf-8").splitlines()
-        name = lines[1] if len(lines) > 1 else "a leg"
-        try:
-            n = self.unclean(float(lines[0]))
-        except (IndexError, ValueError):
-            n = RESET_CHECK_TIMED_OUT
-        if n == RESET_CHECK_TIMED_OUT:
-            why = f"the end of {name} was not seen, and what the System log holds since could not be read"
-        elif n:
-            why = (f"the end of {name} was not seen, and the System log holds {n} display reset(s) or unclean "
-                   f"shutdown(s) since it began")
-        else:
-            why = None
-            log(self.out, f"the end of {name} was not seen; the System log holds no display reset and no unclean "
-                          f"shutdown since it began: nothing is held against it")
-        if why:
-            self.wait_back(why, whatever_the_option=True)
-            log(self.out, why, name="warnings.log")
+        what = f"{lines[1]}, begun {lines[0]}" if len(lines) > 1 else "a leg"
+        why = f"no runner saw the end of the tool whose launches did not wait ({what})"
+        self.wait_back(why, whatever_the_option=True)
+        log(self.out, why, name="warnings.log")
         path.unlink()
 
     # ---- a part on the card -------------------------------------------------
@@ -231,23 +233,26 @@ class Legs:
 
     def leg_once(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
                  **kw) -> int:
-        """The teaching tool once, as run_tool, with what went wrong read
-        before anything else is done with its end:
-        - a display reset while it ran, or no step for --step-stall-min
+        """The teaching tool once, as run_tool.
+        - A display reset while it ran, or no step for --step-stall-min
           minutes of its running, ends the leg here with EXIT_FAILED and
           `self.leg_halt`. A reset does so also when the tool ended well
           or was stopped for the user's programs, so that it is not run
-          again as it was;
-        - under WAIT_COPIES_ONLY, either of those, a status other than
-          0, 2 or 7 or an error puts the wait at each launch back
-          (`wait_back`).
-        LEG_OPEN stands while the tool's launches do not wait, and is
-        removed once its end has been read."""
+          again as it was.
+        - Under WAIT_COPIES_ONLY the tool's launches do not wait, unless
+          LAUNCH_WAIT stands: the flag is taken out of `cmd` then. Any end
+          that this method has not read as an ordinary one writes
+          LAUNCH_WAIT (`wait_back`; module docstring, "The wait for the
+          card"). LEG_OPEN stands while the launches do not wait, and is
+          removed once the end has been read."""
+        own = cmd[:cmd.index("--")]
+        if WAIT_COPIES_ONLY in own and (self.out / LAUNCH_WAIT).exists():
+            cmd = [c for c in own if c != WAIT_COPIES_ONLY] + cmd[len(own):]
         copies_only = WAIT_COPIES_ONLY in cmd[:cmd.index("--")]
         t0 = time.time()
         if copies_only:
             tmp = self.out / (LEG_OPEN + ".tmp")
-            tmp.write_text(f"{t0:.0f}\n{name}\n", encoding="utf-8")
+            tmp.write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t0))}\n{name}\n", encoding="utf-8")
             os.replace(tmp, self.out / LEG_OPEN)
         asked, steps_log = kw.get("poll"), self.out / "log.jsonl"
         # The stall is counted in polls, each poll_s of the tool's running or more, and not on the clock:
@@ -255,37 +260,61 @@ class Legs:
         last, quiet, stalled = [steps_log.stat().st_mtime if steps_log.exists() else None], [0], []
 
         def poll() -> Optional[str]:
-            why = asked() if asked is not None else None
-            if why:
-                return why
             now = steps_log.stat().st_mtime if steps_log.exists() else None
             last[0], quiet[0] = now, 0 if now != last[0] else quiet[0] + 1
             if quiet[0] * self.poll_s >= self.a.step_stall_min * 60:
                 stalled.append(f"the {name} took no step for {self.a.step_stall_min:.0f} min of the tool's running")
                 return stalled[0]
-            return None
-        rc, stopped = None, None
+            return asked() if asked is not None else None
+        # `bad`: why this end is not an ordinary one. It stays set until the end has been read as one.
+        rc, stopped, bad = None, None, f"the {name} ended in a way this runner did not read"
         try:
-            rc = self.runner(out, name, cmd, log_name, timeout_min, python, **{**kw, "poll": poll})
-        except ToolStopped as e:
-            stopped = e
-        except Exception as e:
-            self.wait_back(f"the {name} ended with an error of the runner's ({type(e).__name__}: {e}) while its "
-                           f"launches did not wait")
-            (self.out / LEG_OPEN).unlink(missing_ok=True)
+            try:
+                rc = self.runner(out, name, cmd, log_name, timeout_min, python, **{**kw, "poll": poll})
+            except ToolStopped as e:
+                stopped = e
+            if copies_only:
+                time.sleep(self.settle_s)
+            n = (self.sure_resets if copies_only else self.resets)(t0)
+            idle_min = quiet[0] * self.poll_s / 60
+            if n:
+                bad = reset_reason(n, f"the {name}")
+            elif stalled:
+                bad = stalled[0]
+            elif stopped is not None and idle_min >= SUSPECT_SHARE * self.a.step_stall_min:
+                bad = f"the {name} was stopped ({stopped}) after {idle_min:.0f} min of its running without a step"
+            elif stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
+                bad = f"the {name} ended rc={rc} while its launches did not wait"
+            else:
+                bad = None
+            if n or stalled:
+                self.leg_halt = bad
+        except BaseException as e:
+            bad = (f"the {name} ended with an error of the runner's ({type(e).__name__}: {e}) while its launches "
+                   f"did not wait")
             raise
-        n = self.resets(t0)
-        if n or stalled:
-            self.leg_halt = reset_reason(n, f"the {name}") if n else stalled[0]
-            self.wait_back(self.leg_halt)
-        elif copies_only and stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
-            self.wait_back(f"the {name} ended rc={rc} while its launches did not wait")
-        (self.out / LEG_OPEN).unlink(missing_ok=True)
+        finally:
+            if copies_only:
+                if bad:
+                    self.wait_back(bad)
+                (self.out / LEG_OPEN).unlink(missing_ok=True)
         if self.leg_halt:
             return EXIT_FAILED
         if stopped is not None:
             raise stopped
         return rc
+
+    def match_once(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
+                   **kw) -> int:
+        """The match's tool once, as run_tool: the display resets logged
+        while it ran are kept in `self.match_resets`, whatever ends it. A
+        reset while the match waits for the card is not the match's (the
+        user's programs have the card then)."""
+        t0 = time.time()
+        try:
+            return self.runner(out, name, cmd, log_name, timeout_min, python, **kw)
+        finally:
+            self.match_resets = self.match_resets or self.resets(t0)
 
     def teach(self, target: int) -> Optional[int]:
         """The tool until `target` steps in all: its exit status, EXIT_FAILED
@@ -293,8 +322,8 @@ class Legs:
         display reset or a stall (`self.leg_halt`)."""
         step, _ = taught(self.out)
         cut = max(60.0, (target - step) * self.a.step_cut_min)
-        copies_only = self.a.wait_copies_only and not (self.out / LAUNCH_WAIT).exists()
-        cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if copies_only else []) + ["--"] + self.tool_args
+        # leg_once takes the flag out again while LAUNCH_WAIT stands, at each start of the tool.
+        cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if self.a.wait_copies_only else []) + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
         self.leg_halt = None
         rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
@@ -312,16 +341,17 @@ class Legs:
     def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
         """The match of the network after `step` steps: its line in
         legs.json, or None when the run stops (a STOP file while waiting, a
-        display reset: `self.status`)."""
+        display reset while its tool ran: `self.status`)."""
         d = self.out / "matches" / f"step_{step:06d}"
         cmd = [MATCH, "--label", f"t{step:06d}", "--checkpoint", str(spec), "--out", str(d),
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
                "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
-        t0 = time.time()
-        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield)
-        n = self.resets(t0)                 # read before a stop is passed on: a reset is not lost behind one
+        self.match_resets = 0
+        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
+                           runner=self.match_once)
+        n = self.match_resets               # read before a stop is passed on: a reset is not lost behind one
         if n or rc == 5:
             why = (reset_reason(n, f"the match at step {step}") if n
                    else f"the match at step {step} stopped itself (rc 5)")
@@ -405,7 +435,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "of 2026-12-04 took 2.4 a step)")
     ap.add_argument("--step-stall-min", type=float, default=60.0,
                     help="a leg is cut when its tool takes no step for this many minutes of its running (the "
-                         "longest of the first 2,393 steps took 15)")
+                         "longest of the first 2,393 steps took 15); under --wait-copies-only a tool stopped "
+                         "after half of it without a step puts the launches' wait back")
     ap.add_argument("--match-games", type=int, default=800)
     ap.add_argument("--match-jobs", type=int, default=64, help="games in flight in a match")
     ap.add_argument("--match-worker-games", type=int, default=8)

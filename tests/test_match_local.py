@@ -530,19 +530,50 @@ def test_run_tool_returns_the_status_of_a_tool_that_ended_while_its_poll_was_ask
     assert "stopped" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
 
 
-def test_unclean_stops_are_display_resets_and_shutdowns_that_were_not_clean(monkeypatch):
+def test_run_tool_leaves_no_tool_running_when_its_poll_raises(tmp_path):
+    """An error of the poll's (or an interruption) leaves run_tool while
+    the tool runs: the tool is ended with it, so that none runs on
+    unwatched and a restart does not start a second beside it."""
+    psutil = pytest.importorskip("psutil")
+    pid_file = tmp_path / "pid"
+
+    def poll():
+        if pid_file.exists() and pid_file.read_text(encoding="utf-8").strip():
+            raise RuntimeError("the poll failed")
+        return None
+    code = ("import os, sys, time; open(sys.argv[1], 'w').write(str(os.getpid())); time.sleep(120)")
+    with pytest.raises(RuntimeError, match="the poll failed"):
+        lm.run_tool(tmp_path, "sleeper", ["-c", code, str(pid_file)], "sleeper.log", 5, sys.executable,
+                    poll=poll, poll_s=0.2)
+    assert _gone(psutil, int(pid_file.read_text(encoding="utf-8")), 30), "the error left the tool running"
+
+
+def test_a_strict_reading_of_the_resets_does_not_take_no_count_for_none(monkeypatch):
+    """What the query prints when it is not a count (nothing, an error's
+    text) reads as no reset, as it always has; under `strict` it is asked
+    again and then answered as a query that hung, and so is a query that
+    could not be started."""
     calls = []
 
     def fake_run(cmd, **kw):
         calls.append(cmd)
-        return subprocess.CompletedProcess(cmd, 0, stdout="2\n", stderr="")
+        if isinstance(answer, Exception):
+            raise answer
+        return subprocess.CompletedProcess(cmd, 0, stdout=answer, stderr="")
     monkeypatch.setattr(lm.subprocess, "run", fake_run)
     monkeypatch.setattr(lm.sys, "platform", "win32")
-    assert lm.unclean_stops_since(time.time() - 60) == 2
-    assert "Id=4101,41,6008;" in calls[0][-1] and "LogName='System'" in calls[0][-1]
-    assert lm.display_resets_since(time.time() - 60) == 2 and "Id=4101;" in calls[1][-1]
+    for answer in ("", "not a number\n", OSError("powershell could not be started")):
+        calls.clear()
+        assert lm.display_resets_since(time.time() - 60, strict=True) == lm.RESET_CHECK_TIMED_OUT
+        assert len(calls) == 2
+    for answer, n in (("0\r\n", 0), ("3\n", 3)):
+        calls.clear()
+        assert lm.display_resets_since(time.time() - 60, strict=True) == n and len(calls) == 1
+    answer = OSError("powershell could not be started")
+    with pytest.raises(OSError):
+        lm.display_resets_since(time.time() - 60)
     monkeypatch.setattr(lm.sys, "platform", "linux")
-    assert lm.unclean_stops_since(time.time() - 60) == 0 and len(calls) == 2
+    assert lm.display_resets_since(time.time() - 60, strict=True) == 0
 
 
 def test_display_resets_are_read_from_the_system_log(monkeypatch):

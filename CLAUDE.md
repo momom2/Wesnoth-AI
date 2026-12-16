@@ -230,10 +230,13 @@ The user's, with dates. Ask before acting against one.
   wait either (`training/metrics/wait_cause_20261216/README.md`).
 - **The teaching's legs may wait at each copy only**
   (`scripts/teach_legs_local.py --wait-copies-only`:
-  `AMD_SERIALIZE_COPY=3` in the other setting's place). A failed leg, a
-  display reset or an unclean shutdown writes `LAUNCH_WAIT` in the run's
-  directory, and the legs run serialized while it stands. Only a person
-  removes it.
+  `AMD_SERIALIZE_COPY=3` in the other setting's place). Any end of the
+  tool that the runner does not read as an ordinary one writes
+  `LAUNCH_WAIT` in the run's directory: a failed leg, a display reset, a
+  hang, an end no runner saw. The tool runs serialized while the file
+  stands, and only a person removes it. Stop such a run with a STOP file:
+  a runner that is killed, and a restart of the machine, write the file
+  too.
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
