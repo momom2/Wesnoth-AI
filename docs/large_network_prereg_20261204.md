@@ -985,6 +985,9 @@ session to read it.
           tool: the tool's own reading comes once a step, and misses
           its last moments;
         - a display reset during a match;
+        - a tool that takes no step for an hour of its running (the
+          longest of the first 2,393 steps took 15 minutes): the leg
+          is cut there, where its own cut was up to 100 hours away;
         - a leg whose end the runner did not see (it was killed, or
           the machine went down), when Windows' System log holds a
           display reset or a shutdown that was not clean since the
@@ -993,9 +996,11 @@ session to read it.
           against the leg.
       - A review of the branch on 2026-12-16 found ends of a leg that
         wrote nothing: a reset in the tool's last moments, a reset
-        before a stop for the user's programs, the runner's death, and
-        an error of the runner's. The list above is the branch since
-        02:09 (477b8bf8), each case with its test.
+        before a stop for the user's programs, the runner's death, an
+        error of the runner's, and a hung tool. The list above is the
+        branch since 02:27 (ac1cb298), each case with its test. A
+        display reset or a stall also stops the run with a STOP file,
+        with or without the departure.
       - The matches are unchanged: their server has always run without
         the wait, with its own staging.
     - **Why the result is the same.** The same operations run in the
@@ -1048,7 +1053,7 @@ session to read it.
       rate, the matches, departure 10's choice.
     - Written at 01:35, with the card's compute side down and the run
       stopped at step 2,393. The code is on `exp/wait-copies-only`
-      (477b8bf8 since 02:09), not merged.
+      (ac1cb298 since 02:27, with `main` at 0.47.26 merged in), not merged.
 
 ## Results
 

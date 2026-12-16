@@ -820,9 +820,11 @@ both sides, 3,200 decisive games on the same seeds:
           case, and the server's clean record speaks against it.
         - **The teaching without the wait at each launch is built
           and not in effect** (departure 11, written 2026-12-16;
-          branch `exp/wait-copies-only`, CI green, not merged). The
-          legs would wait for the card after each copy only, and any
-          failure puts the launches' wait back for good. It takes
+          branch `exp/wait-copies-only`, not merged). The legs
+          would wait for the card at each copy only, and a failed
+          leg, a display reset, a hung tool or an unclean shutdown
+          puts the launches' wait back for good (a review found
+          ends of a leg that did not; they are closed). It takes
           the order test on the card first, then the user's own yes.
           The one group measured on 2026-12-15 read 23% less time.
         - **The card's compute side is down until the machine
