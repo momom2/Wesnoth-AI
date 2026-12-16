@@ -40,6 +40,7 @@ AT, ENEMY_AT, BEHIND_ENEMY = (5, 3), (5, 2), (5, 1)     # the enemy stands north
 SOUTH_OF_IT = (5, 4)                                     # touches the unit's hex and not the enemy's
 NORTH = 0                                                # the first of a row's six directions
 CASTLE = "Ch"
+PINES_ON_GRASS, GROVE_ON_GRASS = "Gs^Fp", "Gg^Tf"        # each defends as the better of its two terrains
 DAWN, MORNING, FIRST_WATCH = 0, 1, 4                     # tod_start_index: lawful bonus 0, +25, -25
 
 
@@ -63,11 +64,16 @@ def position(unit: str, enemy: str, *, side: int = 1, tod: int = DAWN, behind: s
     return cs, vocab_of(u[0] for u in units)
 
 
+def row_of(cs, vocab, at: tuple) -> np.ndarray:
+    """The unit row, version 2, of the unit at `at`, as the side to move reads it."""
+    raw = cs.encode_raw(type_to_id=vocab, faction_to_id=FACTION_IDS, unit_row_version=2, **RECIPE)
+    return unit_row(raw, unit_id_at(cs, *at))
+
+
 def lines_of(cs, vocab) -> np.ndarray:
     """The fight lines of the unit at (5, 3) toward the north, one per
     weapon slot; nothing may stand in the other five directions' lines."""
-    raw = cs.encode_raw(type_to_id=vocab, faction_to_id=FACTION_IDS, unit_row_version=2, **RECIPE)
-    row = unit_row(raw, unit_id_at(cs, *AT))
+    row = row_of(cs, vocab, AT)
     lines = row[enc.ROWS2_FIGHT_AT:].reshape(enc.FIGHT_DIRECTIONS, enc.PARITY_WEAPON_SLOTS, enc.FIGHT_COLS)
     assert not lines[NORTH + 1:].any(), "the one enemy is north"
     return lines[NORTH]
@@ -289,3 +295,29 @@ def test_a_lit_hex_fights_at_its_own_hour():
     spear, javelin, _ = lines_of(*position("Spearman", "Orcish Grunt", tod=FIRST_WATCH, beside="Mage of Light"))
     assert np.array_equal(spear, line(7, 3, 60, answer=(11, 2, 60, 0)))
     assert np.array_equal(javelin, line(6, 1, 60))
+
+
+def test_a_capped_defence_holds_on_a_mixed_hex():
+    """src/movetype.hpp:195-196 (`std::max(min_.value(terrain),
+    max_.value(terrain))`) and src/movetype.cpp:47-50 `config_to_min`
+    (1.18.4): a negative defence entry is its size, and also a floor on
+    every hex that has its terrain. Pines on grass defend as the better of
+    grass and forest, and a mushroom grove on grass as the better of grass
+    and grove (terrain_db.json, `^Fp` and `^Tf`, `def_type`).
+
+    A Horseman is hit at 60% on grass and has -70 for forest. In pines on
+    grass the better is 60 and the floor 70: a Spearman's spear hits it at
+    70% (7 x 120% = 8.4, so 8, three times; the Horseman answers 9 twice
+    at 60%), and at 60% on plain grass. A Gryphon Rider is hit at 50% on
+    grass and has -70 for a grove: in a grove on grass the spear hits it
+    at 70%. Each one's "where it stands" column reads the same."""
+    for enemy, terrain, chance in (("Horseman", PINES_ON_GRASS, 70), ("Horseman", None, 60),
+                                   ("Gryphon Rider", GROVE_ON_GRASS, 70), ("Gryphon Rider", None, 50)):
+        cs, vocab = position("Spearman", enemy, enemy_on=terrain)
+        spear, _, _ = lines_of(cs, vocab)
+        assert spear[3] == np.float32(chance / 100), (enemy, terrain)
+        assert row_of(cs, vocab, ENEMY_AT)[enc.ROWS2_STANDS_AT] == np.float32(chance / 100), (enemy, terrain)
+
+    spear, javelin, _ = lines_of(*position("Spearman", "Horseman", enemy_on=PINES_ON_GRASS))
+    assert np.array_equal(spear, line(8, 3, 70, answer=(9, 2, 60, 0)))
+    assert np.array_equal(javelin, line(7, 1, 70))
