@@ -20,9 +20,11 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It has taken 2,393 steps. Against the reference, sampling, it read
+  - It has taken 2,490 steps. Against the reference, sampling, it read
     -750.7 ± 54.0 Elo after 1,000 steps and -258.6 ± 15.8 after 2,000.
-  - **It runs again since 2026-12-16, 11:12.** A test faulted the card
+  - **It runs since 2026-12-16, 11:12,** and without the wait at each
+    launch since 14:53 (departure 11; the card's item below). A test
+    faulted the card
     at 00:43, and the card's compute side stays down after a fault until
     the machine restarts. The run started again by itself at the user's
     sign-in after their restart (10:43) and was paused from 10:48 to
@@ -49,8 +51,10 @@ where things stand.
   (`training/metrics/wait_cause_20261216/README.md`). The teaching
   without the wait at each launch (about a fifth less time a step) has
   the user's yes (2026-12-16, departure 11) and is in `main` since
-  0.50.0. The run moves to it at its next start, and its three checks
-  are read then.
+  0.50.0. The run is on it since 14:53 that day, from step 2,475; its
+  three checks are read as its steps come
+  (`docs/large_network_prereg_20261204.md`, departure 11, "Checks in
+  the run").
 - **A restart the machine needs is the session's to make** (the user,
   2026-12-16), with a wake-up left for after it:
   `scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9.
@@ -905,7 +909,10 @@ both sides, 3,200 decisive games on the same seeds:
           an end no runner saw (two reviews shaped this; the
           registration has what each found). The order test ran on
           the card first. The one group measured on 2026-12-15 read
-          23% less time. The run moves to it at its next start.
+          23% less time. The run is on it since 14:53 on 2026-12-16,
+          from step 2,475: its last save held step 2,474, and the 16
+          steps taken after that save with the wait are taken again
+          without it, which is the departure's first check.
           - What is at stake: the stored games (53,632, in chunks
             of 64) are about 24,500 steps at the 29 steps a chunk
             has taken so far, and 2,393 are taken. The rest is about

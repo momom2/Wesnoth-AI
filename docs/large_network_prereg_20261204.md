@@ -940,9 +940,8 @@ session to read it.
 
 11. **2026-12-16. The teaching's legs wait for the card at each copy
     between the host and the card, and not at each launch. The user's
-    yes is given (2026-12-16, 14:17: "Yes, switch"). It takes effect
-    when the run next starts on the merged code; the step is written
-    under "Checks in the run" then.**
+    yes is given (2026-12-16, 14:17: "Yes, switch"). In effect from
+    step 2,475: the run is on the merged code since 14:53 that day.**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1078,6 +1077,33 @@ session to read it.
          save with the launches' wait: the same `policy_ce`, `value_ce`
          and `grad_norm` on each, as steps 1,688 and 1,689 were
          compared on 2026-12-14.
+         - **How it is read, written on 2026-12-16 at 14:58, before the
+           run's first step on the merged code.** The run was stopped
+           at 14:40 while it waited for the card, its worktree was
+           moved to 86506121 (0.50.0, CI run 49809979072 green), and it
+           was started again at 14:53. Its last save holds step 2,474.
+           Steps 2,475 to 2,490 were taken after that save with the
+           launches' wait, each keeping its layers together, and their
+           readings are kept with a copy of the save
+           (`%USERPROFILE%\wesnoth_runs\wait_cause_20261216\save_before_switch`).
+           The run now takes those 16 steps again from the same save
+           without the wait.
+         - Check 1 is read on those 16 steps in place of two, the two
+           ways in the other order: on each step, the same `decisions`,
+           and `policy_ce`, `value_ce` and `grad_norm` the same to 12
+           digits or more. On 2026-12-14 a gradient norm that differed
+           in its sixteenth digit was read as the same; the largest
+           difference found is reported.
+         - A step that does not keep its layers together this time is
+           reported apart, and a difference on it alone is not held
+           against the switch: `two_steps_both_ways.py`, which teaches
+           both ways with the layers in turn, is then run before the
+           check is called. It is run as well if fewer than two of the
+           16 steps keep their layers together.
+         - Why this order: the run starts by itself when the user's
+           programs leave the card, and does not wait for the session.
+           The save from before the switch is kept until the check is
+           read, so that the run can go back to it.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured
