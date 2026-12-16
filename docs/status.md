@@ -43,10 +43,13 @@ where things stand.
     +114.7 ± 6.5 and round 208's +152.2 ± 13.5, both before the rules'
     change of round 609. The loop improved the network's choices, and
     not only how sharply it samples.
-  - **Whether the loop stopped improving, or the reference stopped
-    showing it, is not known:** no match put two of the loop's networks
-    against each other. One is registered, round 1024 against round 736
-    (`docs/loop_head_to_head_prereg_20261216.md`), not played.
+  - **The reference does not hide a gain of the loop's, on the one pair
+    played** (2026-12-16): round 1024's network reads +30.4 ± 12.3 Elo
+    over round 736's when the two play each other, and their matches
+    against the reference differ by +32 ± 20. At 2.5 standard errors
+    the match is no reading by its rule: a slow gain, about 10 Elo a
+    hundred rounds, is neither shown nor excluded
+    (`docs/loop_head_to_head_prereg_20261216.md`).
 - **The reference player** is unchanged: `own2`
   (`configs/reference_player.json`). Nothing has been adopted since.
 - **The card's fault of October is reproduced, its cause is shown on the

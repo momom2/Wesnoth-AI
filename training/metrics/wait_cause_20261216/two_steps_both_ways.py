@@ -15,6 +15,12 @@ line of its teach.log), with the layers in turn at every step: the choice
 between the two ways of the layers goes by what the other programs hold,
 and would differ between the two runs.
 
+`--ways launches` runs one way alone, `--state` copies the state of
+another folder than the run's (with `--after-step`, the step it holds),
+and `--layers-as-the-run` leaves the layers' choice to the run's own rule:
+together they take again, as the run would, steps whose readings are kept
+(the third taking of steps 2,475 to 2,490, 2026-12-16).
+
 The run must be stopped first (a STOP file in its directory, and its tool
 gone): one job is on the card at a time. Nothing is written in the run's
 directory. It does not start while the machine's user's programs have the
@@ -55,9 +61,10 @@ RUN_TOOLS = ("chain_20261207", "teach_legs_local", "teach_local", "pg_teach", "m
 OTHERS_MB = 3600.0
 
 
-def last_start(teach_log: Path) -> Tuple[str, List[str]]:
+def last_start(teach_log: Path, layers_as_the_run: bool = False) -> Tuple[str, List[str]]:
     """(the interpreter, the tool's own arguments) of the run's last start,
-    without what its runner sets and what goes by the other programs."""
+    without what its runner sets and, unless `layers_as_the_run`, what goes
+    by the other programs."""
     starts = [line for line in teach_log.read_text(encoding="utf-8", errors="replace").splitlines()
               if line.startswith("==== ") and f" -u {TOOL} " in line]
     if not starts:
@@ -67,7 +74,7 @@ def last_start(teach_log: Path) -> Tuple[str, List[str]]:
     args = tokens[tokens.index("--") + 1:]
     kept, i = [], 0
     while i < len(args):
-        skip = RUNNERS_SET.get(args[i], BY_THE_OTHERS.get(args[i]))
+        skip = RUNNERS_SET.get(args[i], None if layers_as_the_run else BY_THE_OTHERS.get(args[i]))
         if skip is None:
             kept.append(args[i])
             i += 1
@@ -101,10 +108,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--steps", type=int, default=2)
     ap.add_argument("--cut-min", type=float, default=45.0, help="a run is cut past this")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--ways", choices=("both", "launches", "copies"), default="both")
+    ap.add_argument("--state", type=Path, default=None,
+                    help="the folder whose state is copied (default: the run's)")
+    ap.add_argument("--after-step", type=int, default=None,
+                    help="the step that state holds (default: the last line of its log.jsonl)")
+    ap.add_argument("--layers-as-the-run", action="store_true",
+                    help="the run's own choice between the two ways of the layers (default: in turn)")
     a = ap.parse_args(argv)
-    python, tool_args = last_start(a.run / "teach.log")
-    step = last_step(a.run)
-    ways = (("launches", []), ("copies", [WAIT_COPIES_ONLY]))
+    state = a.state or a.run
+    python, tool_args = last_start(a.run / "teach.log", a.layers_as_the_run)
+    step = last_step(state) if a.after_step is None else a.after_step
+    ways = tuple(w for w in (("launches", []), ("copies", [WAIT_COPIES_ONLY])) if a.ways in ("both", w[0]))
     cmds = {label: [TOOL] + own + ["--"] + tool_args
             + ["--out", str(a.out / label), "--until-step", str(step + a.steps), "--save-minutes", "600"]
             for label, own in ways}
@@ -134,8 +149,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         d = a.out / label
         d.mkdir(parents=True)
         for name in STATE:
-            if (a.run / name).exists():
-                shutil.copyfile(a.run / name, d / name)
+            if (state / name).exists():
+                shutil.copyfile(state / name, d / name)
         t0 = time.time()
         try:
             rc = run_tool(a.out, label, cmds[label], f"{label}.log", a.cut_min, python, poll=theirs, poll_s=30.0,
@@ -150,6 +165,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         rows = [json.loads(line) for line in (d / "log.jsonl").read_text(encoding="utf-8").splitlines()]
         lines[label] = [r for r in rows if int(r["step"]) > step]
         (d / "state.pt").unlink()                        # 2 GB each: the readings are what is kept
+    if len(ways) == 1:
+        (label, rows), = lines.items()
+        (a.out / "result.json").write_text(json.dumps({"step": step, "way": label, "steps": rows}, indent=1) + "\n",
+                                           encoding="utf-8")
+        print(f"{len(rows)} steps taken one way ({label}): nothing is compared here")
+        return 0 if len(rows) == a.steps else 1
     same = True
     result = {"step": step, "steps": []}
     for one, other in zip(lines["launches"], lines["copies"]):

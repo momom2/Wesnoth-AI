@@ -1,6 +1,10 @@
 # Pre-registration: two of the simple loop's own networks against each other (2026-12-16)
 
-**Status:** registered 2026-12-16, not played.
+**Status:** played 2026-12-16. Round 1024's network reads +30.4 ± 12.3
+Elo over round 736's (435 wins to 365): 2.5 standard errors, between the
+registered 2 and 3, so no reading by the rule. The direct difference is
+the one the two networks' matches against the reference gave (+32 ± 20):
+this pair shows no gain that the reference hides. See "Results".
 
 ## Why
 
@@ -41,7 +45,7 @@ One match tells them apart for one pair.
   under the ROCm venv with `HIP_VISIBLE_DEVICES=1`. Both sides play the
   reference's decode (`raw:t0+eo-1.5`) with 64 memory slots: 800 decisive
   games from seed 900000 on the Ladder pool, fp16 serving. `--against`
-  is new (`feature/match-against`); the match waits for its merge.
+  is new (`feature/match-against`, in `main` since 0.52.0).
 - **The teaching is paused for it** (one heavy GPU job at a time) with a
   STOP file, which is an ordinary end under departure 11, and started
   again when the match is done. About 13 minutes of the card, by the
@@ -103,4 +107,31 @@ Nothing is adopted and nothing in the training changes by this match.
 
 ## Results
 
-Not played yet.
+**Round 1024's network reads +30.4 ± 12.3 Elo over round 736's** (PURE:
+435 wins to 365 over 800 decisive games, none without a result; both
+sides at `raw:t0+eo-1.5` with 64 memory slots, fp16 serving;
+`%USERPROFILE%\wesnoth_runs\match_s1024_s0736\result.json`).
+
+Played on 2026-12-16 from 16:39 to 16:56, on the code of 0.52.0
+(8b529a4b), with the teaching stopped by a STOP file since 16:35. It
+took 17 minutes where 13 were estimated. No display reset, and the
+user's programs did not take the card. The fit ran after a commit of
+records only (1dc38da7).
+
+- **By the registered rule it is no reading:** D is 2.5 standard errors
+  from zero, between 2 and 3.
+- **What it bounds.** Two standard errors either side of it run from
+  +6 to +55 Elo. The later network is not the weaker one, and a gain of
+  more than about 55 Elo over these 288 rounds is excluded.
+- **Beside the matches against the reference.** Sampling against the
+  reference, the two networks read +203.5 ± 14.4 and +171.4 ± 13.8: a
+  difference of +32 ± 20. Played against each other, they differ by
+  +30 ± 12. The two figures agree, so for this pair the reference hid
+  nothing: what the later network gained on the earlier one is what its
+  matches against the reference showed, inside their error.
+- **What it leaves open.** A gain of about 30 Elo over 288 rounds, about
+  10 Elo a hundred rounds, is neither shown nor excluded. A second match
+  on other seeds would decide it at this size (800 more games bring the
+  standard error to about 8.7). It is not played: its answer would not
+  change what trains next, and the card's time is the teaching's.
+- Nothing is adopted and nothing in the training changes.

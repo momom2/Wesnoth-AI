@@ -1169,6 +1169,78 @@ session to read it.
              wait does not prevent. Its cause is looked for before
              anything else; the teaching goes on with the wait
              meanwhile, as it has run since its start.
+         - **The repeat test's result (16:56 to 17:03): the kind is
+           shown, the size is not** (the third case above). The four
+           takes read the same loss to every digit, and every element
+           of the gradient is the same to the bit in all four but for
+           one parameter of 1,024 elements, `encoder.end_turn_token`.
+           - Of its elements 31, 31 and 36 differ from the first
+             take's, other elements each time, by at most 32 float32
+             spacings (7.5e-9 at the largest, in a gradient whose norm
+             is 3,578).
+           - It is the one row of a batch's tokens that every position
+             of the batch reads (`tokens.index_select`,
+             `wesnoth_ai/model.py`), so the card adds several gradients
+             into it, and PyTorch lists that addition as one whose
+             order is not fixed on a GPU. Every other row is read once.
+           - It accounts for the differences in the fifteenth digit and
+             beyond that 9 of the 16 steps showed. It does not account
+             for step 2,490: there the gradient's norm differs by at
+             least 800,000 times what any two of the four takes show
+             (their norms agree in all 16 digits), on the same group
+             with the weights of two steps later.
+           - `%USERPROFILE%\wesnoth_runs\wait_cause_20261216\same_group_again\result.json`.
+           - The teaching was stopped from 16:35 to 17:06 for the
+             check, a registered match and this test, and runs since
+             on 1dc38da7 (0.52.1, CI run 49836801452 green) with the
+             launches' wait.
+         - **What the reading of 16:28 overlooked: the two takings
+           differ by more than the wait.** The first taking (13:49 to
+           14:18) was the run's own steps after its save, in a process
+           going since 11:12 on the code the run had then (0bf10427),
+           whose passes staged their host data the earlier way:
+           `host_copy.py` came with the switch. And its step 2,490
+           ended 88 seconds before the runner stopped the tool for a
+           program of the user's at 100% of a GPU engine: the step
+           took 51% more time than the second taking's, where the
+           seven steps before took 31 to 36% more. So the difference
+           on step 2,490 lies between two codes, two ages of the
+           process and two states of the card as well as between two
+           waits. The registration of 14:56 called the 16 steps the
+           same but for the wait, which was wrong.
+         - **The third taking, registered at 17:12, before it runs.**
+           Steps 2,475 to 2,490 are taken once more from the kept save,
+           in a folder of their own, on the code of `main` (the pass
+           and the staging of the second taking), with the wait at each
+           launch, the layers by the run's rule, and the card free of
+           the user's programs:
+           `two_steps_both_ways.py --ways launches --state <the kept
+           save> --after-step 2474 --steps 16 --layers-as-the-run`.
+           It differs from the second taking by the launches' wait
+           alone. About 35 minutes of the card with the teaching
+           stopped by a STOP file. Read on each step: `grad_norm` and
+           the encoder's part of the update, beside the first two
+           takings'; "agrees" is to the size the repeat test showed
+           (the norm in 15 digits, the encoder's part within 1e-10 of
+           itself).
+           - **It agrees with the second taking on all 16 steps:** the
+             launches' wait changes nothing on these steps, which is
+             what check 1 was to show, and the first taking's step
+             2,490 is the odd one. `LAUNCH_WAIT` stays until a person
+             removes it: trying the switch again is the user's.
+           - **It agrees with the first taking on step 2,490 and not
+             with the second:** the second taking's step deviated
+             without the launches' wait. The switch stays off, and its
+             cause is sought in that way of waiting, which takes runs
+             without the wait: the user's to allow.
+           - **It agrees with neither on step 2,490, or differs from
+             both on another step:** such differences come between
+             takes for a cause not found, and neither way of waiting
+             is charged with them. More takes with the wait, compared
+             parameter by parameter, follow.
+           - A display reset or a failed tool ends it, and nothing more
+             is run on the card today. If the user's programs take the
+             card it is stopped and not started again today.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured
