@@ -112,6 +112,7 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
+from wesnoth_ai.host_copy import to_device  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.model_output import VALUE_V_MAX, VALUE_V_MIN  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
@@ -256,7 +257,7 @@ class _HeldMemories:
             # A leaf that asks for a gradient where the first forward's
             # tensor did, so that the second forward saves the same tensors
             # in the same order (the checkpoint matches them by order).
-            padded = self.host.to(device).detach().requires_grad_(self.requires_grad)
+            padded = to_device(self.host, device, pin=False).detach().requires_grad_(self.requires_grad)
         return MemoryBatch(padded=padded, counts=self.counts)
 
 
@@ -352,9 +353,10 @@ class GamePass:
             live = [i for i, r in enumerate(rows) if t < len(r)]
             steps = [Step(slot=i, game_side=group[i], offset=t, k=self.config.slots, starts=t == 0) for i in live]
             positions = [rows[i][t] for i in live]
-            z = torch.tensor([self.z[group[i]] for i in live], device=self.device)
-            w = torch.tensor([weights[i][t] for i in live], device=self.device)
-            logged = torch.tensor([p.logp for p in positions], dtype=torch.float64, device=self.device)
+            z = to_device(torch.tensor([self.z[group[i]] for i in live]), self.device, pin=False)
+            w = to_device(torch.tensor([weights[i][t] for i in live]), self.device, pin=False)
+            logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device,
+                               pin=False)
             if self.recompute:
                 held = _HeldMemories(router.batch(steps))
                 loss, mem_padded, diff, ce, error = checkpoint(self._step, positions, held, w, z, logged,

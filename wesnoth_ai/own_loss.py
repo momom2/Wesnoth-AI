@@ -32,6 +32,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from wesnoth_ai.host_copy import host_buffer, to_device
 from wesnoth_ai.model_output import weapon_logits_for, weapon_slots
 from wesnoth_ai.packed_trunk import FlatLayout
 from wesnoth_ai.sequence_records import OwnTarget
@@ -147,8 +148,8 @@ def stage_own_batch(rows: Sequence[int], packs: Sequence, targets: Sequence[OwnT
     """The batch's own rows staged for `own_policy_loss`: `A_max` and
     `H_max` are the padded output's actor and hex widths (the whole
     batch's, own and human rows together). The masks, the rows and the
-    targets cross to the device in one buffer (pinned on CUDA) and one
-    non-blocking copy: nothing here waits for the device. The masks lie at
+    targets cross to the device in one buffer and one copy
+    (wesnoth_ai/host_copy.py: not waited for on CUDA). The masks lie at
     the buffer's start, as when they had a buffer of their own; the rows
     and targets from the next `_TARGETS_ALIGNMENT` boundary."""
     n = len(rows)
@@ -158,10 +159,10 @@ def stage_own_batch(rows: Sequence[int], packs: Sequence, targets: Sequence[OwnT
                      + [(name, torch.int64, (n, K)) for name in ("actor", "kind", "target", "weapon")]
                      + [("prob", torch.float32, (n, K))])
     base = -(-masks.nbytes // _TARGETS_ALIGNMENT) * _TARGETS_ALIGNMENT
-    host = torch.zeros(base + own.nbytes, dtype=torch.uint8, pin_memory=(device.type == "cuda"))
+    host = host_buffer(base + own.nbytes, device, zeroed=True)
     write_masks(masks.numpy_views(host.numpy()[:masks.nbytes]), packs)
     _write_targets(own.numpy_views(host.numpy()[base:]), rows, targets)
-    buf = host if device.type == "cpu" else host.to(device, non_blocking=True)
+    buf = to_device(host, device)
     t = own.torch_views(buf[base:])
     return OwnBatch(rows=t["rows"], views=masks.torch_views(buf[:masks.nbytes]), actor=t["actor"],
                     kind=t["kind"], target=t["target"], weapon=t["weapon"], prob=t["prob"])

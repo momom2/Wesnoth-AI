@@ -96,6 +96,8 @@ class GradientGroups:
         its step in one transfer. (A zero total on the host and None when no
         parameter holds a gradient.)"""
         import torch
+
+        from wesnoth_ai.host_copy import to_device
         held = [i for i, p in enumerate(self._params) if p.grad is not None]
         if not held:
             return torch.zeros(()), None
@@ -105,11 +107,9 @@ class GradientGroups:
             _scale_to_bound([self._params[i].grad for i in held], max_norm, total)
             key = tuple(held)
             index = self._index_cache.get(key)
-            if index is None:            # pinned and non-blocking on CUDA: the clip never waits for the device
-                index = torch.tensor([self._group[i] for i in held])
-                if norms.device.type == "cuda":
-                    index = index.pin_memory().to(norms.device, non_blocking=True)
-                index = self._index_cache[key] = index.to(norms.device)
+            if index is None:            # copied once for a set of parameters (wesnoth_ai/host_copy.py)
+                index = self._index_cache[key] = to_device(torch.tensor([self._group[i] for i in held]),
+                                                           norms.device)
             squares = torch.zeros(len(self.groups), device=norms.device, dtype=torch.float32)
             squares.index_add_(0, index, norms.float().pow(2))
         return total, squares.sqrt()

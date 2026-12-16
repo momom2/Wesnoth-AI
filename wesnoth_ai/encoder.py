@@ -31,6 +31,7 @@ import torch
 import torch.nn as nn
 
 from wesnoth_ai.attention_distance import state_places
+from wesnoth_ai.host_copy import host_buffer, to_device
 from wesnoth_ai.packed_trunk import EmbeddedStreams, FlatLayout
 
 from wesnoth_ai.classes import (
@@ -1040,25 +1041,10 @@ class GameStateEncoder(nn.Module):
             device = next(self.parameters()).device
         d = self.d_model
         self._check_raw(raw)
-        # `non_blocking=True` lets the H2D copy overlap with whatever
-        # the device was already doing. Harmless on CPU (no-op).
-        # Kept True on DML after the ablation -- see the matching
-        # comment in encode_from_raw_batch.
-        # [gpu-perf B3] On CUDA, non_blocking=True is SILENTLY SYNCHRONOUS
-        # from pageable (un-pinned) numpy memory, so we pin the host buffer
-        # first to get real async DMA overlap. pin_memory() is a host->
-        # pinned copy (small cost) that only pays off if it overlaps real
-        # compute -- profile on the GPU node before assuming a win.
-        nb = device.type != "cpu"
-        _pin = device.type == "cuda"
-
+        # Each field's copy is wesnoth_ai/host_copy.py's: pinned and not
+        # waited for on CUDA, waited for on a ROCm build.
         def _to_dev(arr_or_tensor):
-            t = torch.from_numpy(arr_or_tensor)
-            if device.type != "cpu":
-                if _pin:
-                    t = t.pin_memory()
-                t = t.to(device, non_blocking=nb)
-            return t
+            return to_device(torch.from_numpy(arr_or_tensor), device)
 
         # ---- hexes ----
         H = raw.hex_xs.shape[0]
@@ -1141,9 +1127,7 @@ class GameStateEncoder(nn.Module):
         # A small float vector + two ints — small enough that
         # torch.tensor scalar paths are fine; from_numpy on an 8-element
         # array would be a wash.
-        gf = torch.from_numpy(raw.global_feats).unsqueeze(0)
-        if device.type != "cpu":
-            gf = gf.to(device, non_blocking=nb)
+        gf = to_device(torch.from_numpy(raw.global_feats), device, pin=False).unsqueeze(0)
         our_fid  = torch.tensor([raw.our_faction_id],  device=device, dtype=torch.long)
         if self.observation_parity:
             them = _to_dev(raw.their_faction_probs).unsqueeze(0)            # [1, MAX_FACTIONS]
@@ -1375,7 +1359,7 @@ class GameStateEncoder(nn.Module):
         fields += [("global_feats", torch.float32, (B, self.widths.global_feats)),
                    ("our_faction_id", torch.int64, (B,)), their]
         layout = FlatLayout(fields)
-        host = torch.empty(layout.nbytes, dtype=torch.uint8, pin_memory=(device.type == "cuda"))
+        host = host_buffer(layout.nbytes, device)
         hv = layout.numpy_views(host.numpy())
         for stream, stream_fields in spec:
             if totals[stream]:
@@ -1387,7 +1371,7 @@ class GameStateEncoder(nn.Module):
             np.stack([r.their_faction_probs for r in raws], out=hv["their_faction_probs"])
         else:
             hv["their_faction_id"][:] = [r.their_faction_id for r in raws]
-        dev = host if device.type == "cpu" else host.to(device, non_blocking=True)
+        dev = to_device(host, device)
         return StagedBatch(views=layout.torch_views(dev), totals=totals,
                            sizes=list(zip(counts["unit"], counts["recruit"], counts["hex"])),
                            sighting_counts=counts.get("sighting"), their_field=their[0])
@@ -1442,8 +1426,6 @@ class GameStateEncoder(nn.Module):
         selection inputs). Bit-identity with the per-field path is
         pinned on CPU (tests/test_encoder_transfer.py); the alignment
         is what carries it to CUDA."""
-        nb = device.type != "cpu"
-        _pin = device.type == "cuda"   # [gpu-perf B3] see encode_from_raw
         self._check_raws(raws)
         w = self.widths
         parity = self.observation_parity
@@ -1507,11 +1489,7 @@ class GameStateEncoder(nn.Module):
             buf = np.zeros(total, dtype=dtype)
             for piece, off in zip(pieces[kind], offsets):
                 buf[off:off + piece.size] = piece
-            dev_buf = torch.from_numpy(buf)
-            if device.type != "cpu":
-                if _pin:
-                    dev_buf = dev_buf.pin_memory()
-                dev_buf = dev_buf.to(device, non_blocking=nb)
+            dev_buf = to_device(torch.from_numpy(buf), device)
             for (name, rows, width), off in zip(plan[kind], offsets):
                 n = rows * width
                 view = dev_buf[off:off + n]
