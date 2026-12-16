@@ -1077,7 +1077,7 @@ session to read it.
          save with the launches' wait: the same `policy_ce`, `value_ce`
          and `grad_norm` on each, as steps 1,688 and 1,689 were
          compared on 2026-12-14.
-         - **How it is read, written on 2026-12-16 at 14:58, before the
+         - **How it is read, written on 2026-12-16 at 14:56, before the
            run's first step on the merged code.** The run was stopped
            at 14:40 while it waited for the card, its worktree was
            moved to 86506121 (0.50.0, CI run 49809979072 green), and it

@@ -39,7 +39,8 @@ leg records and runbooks (index in `archive/README.md`).
 | document | result |
 |---|---|
 | lambda_prereg_20261123.md | a weight with lambda = 0.99: the registered verdict cannot be read, as the inputs change at round 545; lambda stays 0.99; matches at rounds 480 to 544 read +139.8 to +179.2 |
-| loop_pure_match_prereg_20261120.md | the simple loop's round 208 at the reference's decode: +152.2 +- 13.5 Elo over `own2`, +37.5 +- 15.0 over the start network (2.5 SE, under the registered 3), so no change is read (2026-11-20); a second match, of round 1040's network, is registered and not played (2026-12-16) |
+| loop_pure_match_prereg_20261120.md | the simple loop's round 208 at the reference's decode: +152.2 +- 13.5 Elo over `own2`, +37.5 +- 15.0 over the start network (2.5 SE, under the registered 3), so no change is read (2026-11-20); a second match, of round 1040's network, reads +231.1 +- 15.1 (2026-12-16), nothing adopted |
+| loop_head_to_head_prereg_20261216.md | one match between two of the simple loop's own networks (round 1024 against round 736), to tell a loop that stopped improving from a reference that stopped showing it; registered 2026-12-16, not played |
 | value_reliability_prereg_20261120.md | how reliable the value estimate is: by the registered rule it does not pass, narrowly (first-third slope 0.771 +- 0.030 against 0.8 to 1.2), so no run at lambda under 1 was registered then (2026-11-20) |
 | rca_games_prereg_20261119.md | the loop's network against Wesnoth's default AI: 91 of 94 finished games won (96.8% +- 1.8%), so the default AI is saturated as a yardstick; 6 games stopped (2026-11-19) |
 | trunk_step_match_prereg_20261111.md | a larger full-network step read by matches: mix8 +88.2 +- 6.3 Elo over `own2t1` (the heads alone +34.6 +- 6.2); at the reference's decode +15.9 +- 6.1 |
