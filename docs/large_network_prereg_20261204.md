@@ -2402,3 +2402,49 @@ they raise it.
   - **The fix is written:** branch `fix/host-copies-wait`. Under the
     runtime's wait it changes nothing but the path, so it merges on a
     green CI run without the card.
+- **2026-12-16, 01:25: the runtime's source gives a way a copy goes out of
+  its turn; the order test gains the cases that check it, and what the
+  reading predicts is written here before the test runs.**
+  - **The reading** (AMD's public runtime, `ROCm/clr` at `rocm-6.4.2`, by
+    a subagent; nothing was run; files and lines in
+    `training/metrics/wait_cause_20261216/README.md` on the fix's
+    branch):
+    - On Windows a copy of 1 KiB or more runs on a copy engine of its
+      own. A smaller one goes in the kernels' queue.
+    - One record of what is pending makes a kernel wait for a copy
+      queued before it, and a copy for a kernel. Any event recorded on
+      the stream clears that record.
+    - torch records an event each time a pinned tensor that a
+      non-waiting copy read is dropped. The passes' staging dropped its
+      pinned tensor right after asking for the copy, so the kernels that
+      followed were not made to wait for it.
+    - A copy from ordinary memory returns once everything queued before
+      it is done; but after an event, it too may land before a kernel
+      queued earlier.
+  - **The test's added cases:** each form of copy plain and with an
+    event recorded between the copy and the operation; a size under
+    1 KiB (512 bytes) beside 2 KB, 4 KB, 64 KB and 1 MB; and the match
+    server's form, a pinned tensor kept until the operations that read
+    its copy are queued. 20 trials a case.
+  - **What the reading predicts under `k0`** (nothing waits):
+    1. `early`, 1 KiB and over, an event between the copy and torch's
+       operation (the `temporary` form always has one): wrong readings,
+       not at every trial, since the kernel and the copy then race.
+    2. `late`, 1 KiB and over, an event between the queued operation and
+       the copy, a 10 ms product queued first: wrong readings for the
+       forms that do not wait, and perhaps for a copy from ordinary
+       memory too.
+    3. Under 1 KiB: none wrong, in any form.
+    4. The `pinned` and `held` forms without an event in between: none
+       wrong.
+    5. The fix's form: none wrong, in any case.
+    6. The own kernel as the operation: none wrong in `early`, since it
+       passes its memory as parameters. A wrong reading there says the
+       runtime's second guard does not hold either.
+  - **And under the other settings:** none wrong under `k3` (each launch
+    waits), `k0c3` (copies wait) or `k0nosdma` (no copy engine).
+  - **What decides,** beside the registration above: predictions 1 or 2
+    met, with 3, 4 and 5, confirm the reading and name the cause.
+    Prediction 5 failing rejects the fix. Predictions 1 and 2 both
+    failing leave the reading unconfirmed: the race may not be lost in
+    these cases, and the fix rests on the staged walk alone.
