@@ -2209,7 +2209,12 @@ in turn, since the pairs share spans.
   is the rounds' own noise.
 - **Whose part it is cannot be told from the weights.** The value head
   is pushed one way throughout (the last row), and its loss reaches the
-  trunk; the policy's gradient may have a constant part too.
+  trunk; the policy's gradient may have a constant part too. What would
+  tell: a late round's pass run twice, with the value's loss and without
+  it (`tools/pg_game_pass.py --no-value-loss`), and each gradient's
+  cosine with the trunk's move over the run. That is two passes on the
+  card, about a quarter of an hour each. On the CPU it was tried and
+  stopped: four games were not through after ten minutes.
 - **The target head's moves share a direction in the first three
   quarters (+0.019 ± 0.017, +0.035 ± 0.012, +0.048 ± 0.014) and none in
   the last (−0.003 ± 0.013),** rounds 768 to 1024, where the policy has
