@@ -970,12 +970,30 @@ session to read it.
       - The passes' own copies of host data wait in the code as well,
         before the copy and after it (`wesnoth_ai/host_copy.py`,
         0.47.15): the run moves to the code that has it.
-      - Anything going wrong puts the launches' wait back for good. A
-        leg that ends with a status other than 0 (done), 2 (asked to
-        stop) or 7 (the card's room), or a display reset during a
-        match, writes the file `LAUNCH_WAIT` in the run's directory.
-        While it stands every leg runs as today, across restarts. Only
-        a person removes it.
+      - Anything going wrong puts the launches' wait back for good:
+        the file `LAUNCH_WAIT` is written in the run's directory, and
+        while it stands every leg runs as today, across restarts. Only
+        a person removes it. What writes it:
+        - a leg that ends with a status other than 0 (done), 2 (asked
+          to stop) or 7 (the card's room), or with an error of the
+          runner's own;
+        - a display reset while the tool runs, whatever its status,
+          and also when the tool was then stopped for the user's
+          programs. The runner reads the resets over each run of the
+          tool: the tool's own reading comes once a step, and misses
+          its last moments;
+        - a display reset during a match;
+        - a leg whose end the runner did not see (it was killed, or
+          the machine went down), when Windows' System log holds a
+          display reset or a shutdown that was not clean since the
+          tool began, or cannot be read. A restart that Windows or
+          the user asked for leaves neither, and holds nothing
+          against the leg.
+      - A review of the branch on 2026-12-16 found ends of a leg that
+        wrote nothing: a reset in the tool's last moments, a reset
+        before a stop for the user's programs, the runner's death, and
+        an error of the runner's. The list above is the branch since
+        02:09 (477b8bf8), each case with its test.
       - The matches are unchanged: their server has always run without
         the wait, with its own staging.
     - **Why the result is the same.** The same operations run in the
@@ -1012,7 +1030,7 @@ session to read it.
          kept their layers together and took 121.6 ms a decision
          (8.22 decisions a second).
       3. No display reset, read from Windows' events at each step as
-         today.
+         today, and by the runner over each run of the tool.
     - **Kill criteria.** Check 1 differs: the file is written by hand,
       and the difference is a finding to root-cause. Check 2 under 10%:
       the file is written by hand, since the exposure then buys too
@@ -1022,7 +1040,7 @@ session to read it.
       rate, the matches, departure 10's choice.
     - Written at 01:35, with the card's compute side down and the run
       stopped at step 2,393. The code is on `exp/wait-copies-only`
-      (017f571f), not merged.
+      (477b8bf8 since 02:09), not merged.
 
 ## Results
 
