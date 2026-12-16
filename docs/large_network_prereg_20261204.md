@@ -1077,8 +1077,8 @@ session to read it.
       rate, the matches, departure 10's choice.
     - Written at 01:35, with the card's compute side down and the run
       stopped at step 2,393. The code is on `exp/wait-copies-only`
-      (4f327b23 since 03:36, with `main` at 0.48.1 merged in; CI run
-      49702995689 green), not merged.
+      (8d1fcd24 since 06:17, with `main` at 0.48.11 merged in; CI run
+      49725186472 green), not merged.
 
 ## Results
 

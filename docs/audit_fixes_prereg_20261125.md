@@ -2137,8 +2137,8 @@ rounds); neither was registered, and neither is a reading of strength.
 **How deterministic the policy is** (`played_logp.py`,
 `played_logp_1_1025.json`). Each decision logs the log probability the
 policy gave the action it sampled. Its mean over a round's 102 self
-games is minus the policy's mean entropy at the positions it meets:
-nearer 0 is more deterministic. Every 32nd round was read; each mean is
+games estimates minus the policy's mean entropy at the positions it
+meets: nearer 0 is more deterministic. Every 32nd round was read; each mean is
 ± 0.01 to 0.02, the games as units.
 
 | Round | All decisions | Attacks | Moves | Recruits | End of turn |
@@ -2164,7 +2164,9 @@ nearer 0 is more deterministic. Every 32nd round was read; each mean is
   at rounds 128 to 160, and +195.6 ± 2.8 with no trend over rounds 624
   to 1024 (`docs/simple_loop_prereg_20261117.md` and "Match 26" above).
   The matches play the policy as it samples, so a policy that
-  concentrates on its own first choices gains there by that alone.
+  concentrates on its own first choices can gain there by that alone:
+  the start network read 75 Elo lower sampling than at the reference's
+  decode.
   `docs/status.md` has the same of the rounds before this loop ("The
   rounds mostly sharpen the sampled policy toward its own argmax ...
   That headroom is finite").
