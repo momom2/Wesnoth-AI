@@ -154,3 +154,6 @@ on can fault the card, which then needs a restart of the machine.
     powershell -File training\metrics\wait_cause_20261216\run_fault_stages.ps1 -Runs ref,s0L,s4L
 
 The outputs go to `%USERPROFILE%\wesnoth_runs\wait_cause_20261216\`.
+`read_order_test.py <that folder>\order_test` prints the order test's
+outputs against the six predictions registered for them; it was written
+before the test ran.
