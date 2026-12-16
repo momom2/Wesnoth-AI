@@ -1181,6 +1181,121 @@ the same split is the control.
 the user's word), and CI is green on it at 0.38.1 (14657e7e, both tiers).
 The run still executes from the branch's worktree.
 
+#### 2026-12-16: the opening's low estimate is the low point of the rise within a turn
+
+"Corrected the same day" above reads the estimate at the first decision
+of a side's turn, and leaves its cause open. The same files
+(`where_*.json`) also hold the estimate less the result over all the
+decisions of each turn (`by_own_turn`). The two were not set side by
+side. Here they are, each first decision ± 0.004 and each turn ± 0.005:
+
+| Rounds | Turn 2: first / all | Turn 3: first / all | Turn 4: first / all | Turn 5: first / all | Turn 3: all less first | All decisions of the game | The rise over a turn |
+|---|---|---|---|---|---|---|---|
+| 1 to 32 | +0.043 / +0.061 | +0.053 / +0.069 | +0.049 / +0.048 | +0.016 / +0.021 | 0.016 | +0.034 | +0.011 |
+| 65 to 96 | +0.069 / +0.092 | +0.079 / +0.104 | +0.087 / +0.084 | +0.056 / +0.059 | 0.024 | +0.053 | +0.002 |
+| 129 to 160 | +0.064 / +0.098 | +0.049 / +0.111 | +0.073 / +0.102 | +0.053 / +0.071 | 0.062 | +0.063 | +0.018 |
+| 177 to 208 | +0.057 / +0.096 | +0.025 / +0.102 | +0.062 / +0.111 | +0.074 / +0.098 | 0.078 | +0.078 | +0.002 |
+| 241 to 272 | +0.032 / +0.087 | −0.037 / +0.084 | −0.004 / +0.081 | −0.012 / +0.044 | 0.120 | +0.049 | +0.034 |
+| 283 to 314 | +0.010 / +0.072 | −0.075 / +0.065 | −0.036 / +0.065 | −0.035 / +0.038 | 0.140 | +0.045 | +0.040 |
+| 393 to 424 | −0.002 / +0.059 | −0.096 / +0.034 | −0.063 / +0.039 | −0.049 / +0.011 | 0.130 | +0.027 | +0.024 |
+| 433 to 464 | −0.013 / +0.041 | −0.095 / +0.023 | −0.043 / +0.042 | −0.025 / +0.020 | 0.118 | +0.030 | +0.006 |
+| 465 to 496 | −0.029 / +0.035 | −0.122 / +0.011 | −0.074 / +0.015 | −0.053 / −0.001 | 0.133 | +0.017 | +0.014 |
+| 497 to 528 | −0.022 / +0.043 | −0.111 / +0.027 | −0.061 / +0.040 | −0.037 / +0.017 | 0.138 | +0.032 | +0.019 |
+| 545 to 576 | −0.027 / +0.043 | −0.117 / +0.036 | −0.068 / +0.047 | −0.051 / +0.022 | 0.153 | +0.033 | +0.037 |
+| 577 to 608 | −0.043 / +0.031 | −0.141 / +0.005 | −0.094 / +0.027 | −0.072 / +0.012 | 0.147 | +0.024 | +0.048 |
+| 609 to 640 | −0.063 / +0.022 | −0.155 / −0.006 | −0.110 / +0.013 | −0.090 / +0.003 | 0.149 | +0.017 | +0.045 |
+| 641 to 672 | −0.055 / +0.037 | −0.142 / +0.019 | −0.086 / +0.043 | −0.061 / +0.026 | 0.161 | +0.032 | +0.045 |
+| 673 to 704 | −0.086 / +0.011 | −0.171 / −0.015 | −0.128 / +0.001 | −0.095 / −0.011 | 0.156 | +0.013 | +0.053 |
+
+- **Over all the decisions of a turn, the estimate is right within 0.02
+  in the opening.** At rounds 673 to 704 it reads +0.011, −0.015, +0.001 and
+  −0.011 at turns 2 to 5, where the first decision reads −0.086 to
+  −0.171.
+- **The difference between a turn's first decision and the whole turn
+  was in place by round 250 and has moved little since.** At turn 3 it
+  is 0.12 at rounds 241 to 272 and between 0.12 and 0.16 in every window
+  after.
+- **What fell for 450 rounds is mostly the level of the whole turn.**
+  From rounds 241 to 272 to rounds 673 to 704, turn 3's first decision
+  fell by 0.13 (−0.037 to −0.171): 0.10 of it is the whole turn's
+  level falling (+0.084 to −0.015) and 0.04 the difference growing. The
+  whole turn's level fell as the optimism over all the game's decisions
+  went (the column before last). That optimism had covered the first
+  decision's low reading, which showed as it went.
+- **So the opening has no bias of its own.** Its low reading is the rise
+  within a side's turn, which `docs/value_reliability_prereg_20261120.md`
+  has ("A correction to C1": the estimate rises as a side acts, and the
+  enemy's turn takes it back), read at its lowest point. The rise is
+  larger in the opening than over the game: at turn 3 the turn's mean
+  stands 0.16 above its first decision, where over all turns a turn's
+  last decision stands 0.05 above its first (the last column).
+- **For training,** the paragraph above ("Why it may matter") supposed a
+  dip that lasts over the opening. There is none: the rise is taken back
+  at each turn. What a rise within a turn leaves in a decision's weight
+  at λ = 0.99 is in the value document ("What the rise within a turn
+  means for λ": about 6% of it from the middle of a turn).
+- **Still open:** why the estimate rises as a side acts. My reading, not
+  measured: the head rates what is on the board (the units recruited,
+  the villages taken) above what the side is about to do with its gold
+  and its moves. The loss counts every decision once, so it is right
+  over a turn and not at each point of it.
+
+**One window, registered before it is read** (2026-12-16): rounds 996 to
+1027, the last 32 before the inputs were widened, among the games the
+larger network is taught on; `where_optimism.py` as for the windows
+above. If the reading above holds, own turn 3 reads below −0.10 at its
+first decision, within ± 0.03 of zero over all its decisions, and the
+difference is between 0.12 and 0.17. If the whole turn reads below
+−0.05, the opening has a bias of its own at the loop's end and the
+reading above is wrong for it. The 13 rounds on the widened inputs
+(1028 to 1040) are read beside it, with no number set: they are few.
+
+Read on the same window, with no number set: which decisions the rise
+follows and where in the turn it sits (`turn_rise.py`, new: a turn's
+rise split by the kind of decision each change comes after, the change
+across the enemy's turn, and the estimate less the result by a
+decision's place in its turn). One round outside the window, round 900,
+was read while the script was written: there the rise of turns 2 to 5
+follows the side's moves, its attacks take some of it back, and
+recruits carry it at turn 1 only.
+
+**A test with the network, registered before it is run** (2026-12-16;
+`second_look.py`, new). On round 900, by a decision's place in its turn,
+the estimate is low at the turn's first decision and steps up right
+after it, while the result's mean does not change with the place: they
+are the same sides of the same games. What differs at a turn's first
+decision is the memory the network reads. It wrote it at its previous
+decision, which was before the enemy's turn (`wesnoth_ai/memory.py`).
+The test runs the network again, on the CPU, over its own stored games,
+its memory carried along as in play. At a turn's first decision, and at
+its fourth as a control, it runs the same position twice more: with the
+memory it has just written (a second look at the same board), and with
+the game-side's initial memory (no memory).
+
+- **The sample:** the first 24 self games, in name order, of rounds 1009
+  and 1025, each run by the network that played them (the `pi.pt` of
+  rounds 1008 and 1024), over a game-side's first 12 own turns.
+- **A check of the method:** the estimate run again comes out as logged,
+  within 0.01 at every decision. If it does not, nothing below is read.
+- **The number:** at the first decisions of own turns 2 to 5, the
+  estimate with no memory less the estimate as played. If the low
+  reading is the memory's, it is +0.05 or more, and the same difference
+  at the fourth decisions is under half of it. Under +0.02 at the first
+  decisions, the memory is not what carries the low reading.
+- **Read beside it:** the second look less the first.
+- **Seen while the script was tried,** on two games of round 897,
+  outside the sample: at the first decisions of turns 2 to 5, +0.107
+  with no memory and +0.018 on a second look; at the fourth decisions,
+  +0.031 and −0.005; run again less logged, 0.0003 on average and 0.002
+  at most.
+- **Read beside it, for the choice of action:** the KL from the action
+  distribution as played to the one each of the two gives, at first and
+  at fourth decisions, by its unbiased estimate (the played action's
+  log probability as played less its log probability there). No number
+  set. It says how far the memory moves the choice, not which choice is
+  better: that takes games.
+
+<!-- result of rounds 996 to 1027 -->
 ### After the verdict: the run goes on (written 2026-11-27 17:50, before the match at round 736)
 
 The user, on 2026-11-27: "Well, I'll be back in two days. Let's see it

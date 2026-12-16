@@ -1020,7 +1020,9 @@ session to read it.
           file, with or without the departure. A match's resets are
           counted while its tool runs, and no longer while it waits for
           the card: a reset from a program of the user's then is not
-          the match's.
+          the match's. `main` has this for the serialized run too since
+          0.48.1, with run_tool ending its tool on every way out; the
+          run's pinned code takes it when its worktree next moves.
       - The matches are unchanged: their server has always run without
         the wait, with its own staging.
     - **Why the result is the same.** The same operations run in the
@@ -1075,7 +1077,8 @@ session to read it.
       rate, the matches, departure 10's choice.
     - Written at 01:35, with the card's compute side down and the run
       stopped at step 2,393. The code is on `exp/wait-copies-only`
-      (e77585a6 since 02:53, with `main` at 0.47.26 merged in), not merged.
+      (4f327b23 since 03:36, with `main` at 0.48.1 merged in; CI run
+      49702995689 green), not merged.
 
 ## Results
 
