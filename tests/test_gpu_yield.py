@@ -2,6 +2,7 @@
 synthetic samples (no Windows counter, no GPU)."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,8 +12,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import gpu_yield  # noqa: E402
-from gpu_yield import (GpuYield, busiest_other, card_adapter, gpu_use_by_pid, others_memory_mb,  # noqa: E402
-                       parse_memory, parse_samples)
+from gpu_yield import (GpuYield, busiest_other, card_adapter, gpu_use_by_pid, largest_others,  # noqa: E402
+                       others_memory_mb, parse_memory, parse_samples, process_name)
 
 CARD, CHIP = "0x00000000_0x0000cb34", "0x00000000_0x0000aa11"      # two adapters
 
@@ -184,6 +185,34 @@ def test_memory_the_others_hold_makes_the_gpu_theirs_without_any_time_used():
     assert y.step_aside({1}) is None          # 1,500 MB held by the others
     assert y.step_aside({1}) is None          # 2,700 MB: one busy sample
     assert "2,700 MB" in y.step_aside({1})    # two in a row
+
+
+def test_a_reason_names_the_program_that_takes_the_engine():
+    y = GpuYield(threshold=15, sample=lambda: {9000: 93.0, 9100: 6.5}, name={9000: "game.exe"}.get)
+    assert y.busy_now({1}) == "game.exe (pid 9000) at 93% of a GPU engine"
+    # A process that is gone, or that may not be asked, is named by its number.
+    y = GpuYield(threshold=15, sample=lambda: {9000: 93.0}, name=lambda pid: None)
+    assert y.busy_now({1}) == "pid 9000 at 93% of a GPU engine"
+
+
+def test_a_memory_reason_names_the_two_that_hold_the_most_on_the_card():
+    reading = ({CARD: 6000.0, CHIP: 400.0},
+               {(CARD, 1): 1000.0, (CARD, 9000): 2500.0, (CARD, 9100): 1200.0, (CARD, 9200): 300.0,
+                (CHIP, 9300): 390.0})
+    assert largest_others(reading, {1}) == [(9000, 2500.0), (9100, 1200.0)]
+    assert largest_others(reading, {1, 9000}, count=3) == [(9100, 1200.0), (9200, 300.0)]
+    assert largest_others(({}, {}), {1}) == []
+    y = GpuYield(threshold=0, memory_mb=4000, memory_sample=lambda: reading, name={9000: "game.exe"}.get)
+    assert y.busy_now({1}) == ("other programs hold 5,000 MB of the card's memory "
+                               "(the most: game.exe (pid 9000) 2,500 MB, pid 9100 1,200 MB)")
+    # With no figure by process, the reason is the total alone.
+    y = GpuYield(threshold=0, memory_mb=4000, memory_sample=lambda: ({CARD: 4400.0}, {}), name=lambda pid: "x")
+    assert y.busy_now({1}) == "other programs hold 4,400 MB of the card's memory"
+
+
+def test_a_process_is_named_by_its_program_or_not_at_all():
+    assert process_name(os.getpid())                 # this test's own interpreter
+    assert process_name(2 ** 31 - 1) is None         # no such process
 
 
 def test_the_policy_of_a_runners_arguments_reads_what_they_ask():
