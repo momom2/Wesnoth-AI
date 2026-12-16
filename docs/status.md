@@ -47,15 +47,16 @@ where things stand.
   2026-12-16: 109 wrong readings in the form the passes staged their
   data in, none of 2,280 in the fix's form
   (`training/metrics/wait_cause_20261216/README.md`). The teaching
-  without the wait at each launch (about a fifth less time a step) is
-  built and waits for the user's yes (departure 11).
+  without the wait at each launch (about a fifth less time a step) has
+  the user's yes (2026-12-16, departure 11) and is in `main` since
+  0.50.0. The run moves to it at its next start, and its three checks
+  are read then.
 - **A restart the machine needs is the session's to make** (the user,
   2026-12-16), with a wake-up left for after it:
   `scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9.
-- **Waiting for the user:** a yes or no to departure 11; whether round
-  1040's network becomes the reference; the files, checkpoints and
-  history that earlier rulings keep, and the design questions listed
-  under "Open".
+- **Waiting for the user:** whether round 1040's network becomes the
+  reference; the files, checkpoints and history that earlier rulings
+  keep, and the design questions listed under "Open".
 
 ## How it got here
 
@@ -883,7 +884,8 @@ both sides, 3,200 decisive games on the same seeds:
           waited for, or with the runtime's copy engine off. Half of
           the source's reading was wrong: an operation queued behind
           a copy always read what the copy brought. Departure 11's
-          first condition is met; its second is the user's yes.
+          first condition is met; its second, the user's yes, was
+          given that afternoon.
         - **The passes' copies wait for the card in the code**
           (0.47.15, `wesnoth_ai/host_copy.py`). On a ROCm build a
           copy of host data drains the queue, is made from ordinary
@@ -894,16 +896,16 @@ both sides, 3,200 decisive games on the same seeds:
           server's overlapping batches may let a batch's copies land
           before the batch before has run: the order test has the
           case, and the server's clean record speaks against it.
-        - **The teaching without the wait at each launch is built
-          and not in effect** (departure 11, written 2026-12-16;
-          branch `exp/wait-copies-only`, not merged). The legs
-          would wait for the card at each copy only, and any end of
+        - **The teaching without the wait at each launch has the
+          user's yes** (departure 11, written 2026-12-16; "Yes,
+          switch" at 14:17 that day; in `main` since 0.50.0). The
+          legs wait for the card at each copy only, and any end of
           the tool that is not an ordinary one puts the launches'
           wait back for good: a failed leg, a display reset, a hang,
           an end no runner saw (two reviews shaped this; the
-          registration has what each found). It takes the order
-          test on the card first, then the user's own yes. The one
-          group measured on 2026-12-15 read 23% less time.
+          registration has what each found). The order test ran on
+          the card first. The one group measured on 2026-12-15 read
+          23% less time. The run moves to it at its next start.
           - What is at stake: the stored games (53,632, in chunks
             of 64) are about 24,500 steps at the 29 steps a chunk
             has taken so far, and 2,393 are taken. The rest is about

@@ -243,3 +243,15 @@ The outputs go to `%USERPROFILE%\wesnoth_runs\wait_cause_20261216\`.
 `read_order_test.py <that folder>\order_test` prints the order test's
 outputs against the six predictions registered for them; it was written
 before the test ran.
+
+## The teaching without the wait at each launch (departure 11, not in effect)
+
+`two_steps_both_ways.py` is the departure's first check
+(`docs/large_network_prereg_20261204.md`): the teaching's next two steps,
+taught twice from a copy of its state, with the wait at each launch and
+with the wait at each copy only. Each step should read the same. It runs
+only once the order test has run and the user has said yes, with the run
+stopped:
+
+    set HIP_VISIBLE_DEVICES=1
+    .venv\Scripts\python training\metrics\wait_cause_20261216\two_steps_both_ways.py --out <a new folder>

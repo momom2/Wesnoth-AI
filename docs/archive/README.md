@@ -48,7 +48,7 @@ and `docs/plan_20260904.md`.
 | scenario_build_plan_20260922.md | 2026-09-22..23 | the scenario builder checked against the game; done 2026-09-23 |
 | rust_core_port_20260928.md | 2026-09-28..10-09 | finishing the Rust core and retiring the Python one; its own text: "The port and the retirement are done" |
 | selfplay_algorithm_design_20261007.md | 2026-10-07 | the CPU turn planner's proposal, never built; parked by docs/selfplay_program_20261008.md (2026-10-08); the self-play that runs is the policy-iteration rounds (CLAUDE.md, "Search distillation is out") |
-| autonomy_20261029.md | 2026-10-29..11-09 | the autonomous window's card, rules, plan, reviews and log; the window ended 2026-11-09 |
+| autonomy_20261029.md | 2026-10-29..11-09 | the autonomous window's card, rules, plan, reviews and log; the window ended 2026-11-09 (its wake relay, a scheduled task of the app, was deleted on 2026-12-16) |
 
 ## Mechanism specs (all in quarantine/INVENTORY.md)
 

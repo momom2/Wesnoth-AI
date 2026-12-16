@@ -567,6 +567,31 @@ def test_the_desktops_guard_names_a_display_reset_and_the_runner_needs_the_gpu_p
         main(["--keep-awake", "--", "--start", "x"])
 
 
+def test_the_desktops_runner_sets_the_waits_before_the_tool_loads(monkeypatch):
+    """Each launch waits for the card (SERIALIZE_ENV), or under
+    --wait-copies-only each copy does and a launch does not; a setting of
+    the caller's does not stand beside either."""
+    import os
+
+    import scripts.teach_local as runner
+    import tools.pg_teach as tool
+    from scripts.local_machine import WAIT_COPIES_ONLY
+    seen = []
+    monkeypatch.setattr(runner, "require_visible_gpu", lambda: None)
+    monkeypatch.setattr(tool, "main", lambda argv, guard=None: seen.append(
+        (argv, os.environ.get("AMD_SERIALIZE_KERNEL"), os.environ.get("AMD_SERIALIZE_COPY"))) or 0)
+    monkeypatch.delenv("AMD_SERIALIZE_KERNEL", raising=False)
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    assert runner.main(["--", "--start", "x"]) == 0
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    monkeypatch.delenv("AMD_SERIALIZE_COPY", raising=False)
+    assert runner.main([WAIT_COPIES_ONLY, "--", "--start", "x"]) == 0
+    assert seen == [(["--start", "x"], "3", None), (["--start", "x"], None, "3")]
+    with pytest.raises(SystemExit):                       # the flag cut short is refused, not read as no flag
+        runner.main([WAIT_COPIES_ONLY[:-5], "--", "--start", "x"])
+    assert len(seen) == 2
+
+
 @needs_core
 def test_a_teaching_ended_from_outside_goes_on_from_its_last_save(tmp_path):
     """--until-step ends a start at a count of steps in all, and a start

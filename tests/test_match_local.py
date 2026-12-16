@@ -406,6 +406,26 @@ def test_tools_run_serialized_and_match_drivers_do_not(monkeypatch):
     assert "AMD_SERIALIZE_KERNEL" not in lm.tool_env(["tools/pg_eval.py"], serialize=False)
 
 
+def test_a_tool_given_wait_copies_only_waits_at_each_copy_and_not_at_each_launch(monkeypatch):
+    """COPIES_WAIT_ENV takes SERIALIZE_ENV's place for a serialized tool
+    whose own arguments carry the flag, and no other tool keeps either
+    from the runner's environment."""
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    monkeypatch.delenv("AMD_SERIALIZE_COPY", raising=False)
+    env = lm.tool_env(["scripts/teach_local.py", lm.WAIT_COPIES_ONLY, "--", "--start", "x"])
+    assert "AMD_SERIALIZE_KERNEL" not in env and env["AMD_SERIALIZE_COPY"] == "3"
+    assert lm.tool_waits(env) == "copies waited for"
+    env = lm.tool_env(["scripts/teach_local.py", "--", "--start", lm.WAIT_COPIES_ONLY])   # not its own argument
+    assert env["AMD_SERIALIZE_KERNEL"] == "3" and "AMD_SERIALIZE_COPY" not in env
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    env = lm.tool_env(["scripts/match_local.py", lm.WAIT_COPIES_ONLY, "--out", "x"])
+    assert "AMD_SERIALIZE_KERNEL" not in env and "AMD_SERIALIZE_COPY" not in env
+    assert lm.tool_waits(env) == "unserialized"
+    env = lm.tool_env(["tools/pg_pass.py", "--fp16"])
+    assert env["AMD_SERIALIZE_KERNEL"] == "3" and "AMD_SERIALIZE_COPY" not in env
+    assert lm.tool_waits(env) == "serialized"
+
+
 def test_run_tool_passes_the_environment_and_logs_the_commit(tmp_path, monkeypatch):
     monkeypatch.delenv("AMD_SERIALIZE_KERNEL", raising=False)
     show = "import os; print('serial=' + os.environ.get('AMD_SERIALIZE_KERNEL', 'none'))"
@@ -526,6 +546,34 @@ def test_run_tool_leaves_no_tool_running_when_its_poll_raises(tmp_path):
         lm.run_tool(tmp_path, "sleeper", ["-c", code, str(pid_file)], "sleeper.log", 5, sys.executable,
                     poll=poll, poll_s=0.2)
     assert _gone(psutil, int(pid_file.read_text(encoding="utf-8")), 30), "the error left the tool running"
+
+
+def test_a_strict_reading_of_the_resets_does_not_take_no_count_for_none(monkeypatch):
+    """What the query prints when it is not a count (nothing, an error's
+    text) reads as no reset, as it always has; under `strict` it is asked
+    again and then answered as a query that hung, and so is a query that
+    could not be started."""
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        if isinstance(answer, Exception):
+            raise answer
+        return subprocess.CompletedProcess(cmd, 0, stdout=answer, stderr="")
+    monkeypatch.setattr(lm.subprocess, "run", fake_run)
+    monkeypatch.setattr(lm.sys, "platform", "win32")
+    for answer in ("", "not a number\n", OSError("powershell could not be started")):
+        calls.clear()
+        assert lm.display_resets_since(time.time() - 60, strict=True) == lm.RESET_CHECK_TIMED_OUT
+        assert len(calls) == 2
+    for answer, n in (("0\r\n", 0), ("3\n", 3)):
+        calls.clear()
+        assert lm.display_resets_since(time.time() - 60, strict=True) == n and len(calls) == 1
+    answer = OSError("powershell could not be started")
+    with pytest.raises(OSError):
+        lm.display_resets_since(time.time() - 60)
+    monkeypatch.setattr(lm.sys, "platform", "linux")
+    assert lm.display_resets_since(time.time() - 60, strict=True) == 0
 
 
 def test_display_resets_are_read_from_the_system_log(monkeypatch):

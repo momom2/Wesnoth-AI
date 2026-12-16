@@ -82,15 +82,19 @@ def keep_awake() -> None:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-RESET_CHECK_TIMED_OUT = -1         # display_resets_since's answer when its query hung twice: the run stops
+RESET_CHECK_TIMED_OUT = -1         # display_resets_since's answer when its query gave no count: the run stops
 
 
-def display_resets_since(t0: float) -> int:
+def display_resets_since(t0: float, strict: bool = False) -> int:
     """Display-driver resets (Windows System event 4101, a TDR) logged since
     t0 (epoch seconds); 0 off Windows. The RX 6600 drives the display, so
     a reset means a kernel stalled the GPU past 2 s: the run stops.
     RESET_CHECK_TIMED_OUT (nonzero, so it stops a run too) when the query
-    hung twice."""
+    hung twice. An answer that is no count reads as none, or, under
+    `strict`, as a query that hung, and so does a query that could not be
+    started: `strict` is for a reading that must not take "unknown" for
+    "none" (scripts/teach_legs_local.py, a leg whose launches do not
+    wait)."""
     if sys.platform != "win32":
         return 0
     start = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0))
@@ -102,9 +106,14 @@ def display_resets_since(t0: float) -> int:
                                timeout=120)
         except subprocess.TimeoutExpired:
             continue
-        try:
-            return int(r.stdout.strip() or 0)
-        except ValueError:
+        except OSError:
+            if strict:
+                continue
+            raise
+        answer = r.stdout.strip()
+        if answer.isdigit():
+            return int(answer)
+        if not strict:
             return 0
     return RESET_CHECK_TIMED_OUT
 
@@ -112,7 +121,7 @@ def display_resets_since(t0: float) -> int:
 def reset_reason(n: int, during: str) -> str:
     """STOP's text for display_resets_since's nonzero answer `n`."""
     if n == RESET_CHECK_TIMED_OUT:
-        return f"the display-reset check timed out twice after {during}"
+        return f"the display-reset check gave no count twice after {during}"
     return f"{n} display-driver reset(s) (System event 4101) during {during}"
 
 
@@ -197,20 +206,38 @@ class ToolStopped(Exception):
 # server ran stage 1's 13 h unserialized without a fault.
 SERIALIZE_ENV = {"AMD_SERIALIZE_KERNEL": "3"}
 UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_local.py", "scripts/match_local.py"})
+# The fault needs the copies between the host and the card to go unwaited:
+# with a wait at each copy and nowhere else, the walk that faults ran clean
+# (training/metrics/wait_cause_20261216). A serialized tool whose command
+# carries WAIT_COPIES_ONLY runs with COPIES_WAIT_ENV in SERIALIZE_ENV's
+# place: a launch does not wait, and the runtime waits for everything queued
+# before each copy command and again after it, whatever its direction (that
+# README, "The runtime's source").
+COPIES_WAIT_ENV = {"AMD_SERIALIZE_COPY": "3"}
+WAIT_COPIES_ONLY = "--wait-copies-only"
+
+
+def tool_waits(env: dict) -> str:
+    """What the tool run in `env` waits for, in the log's words."""
+    if all(env.get(k) == v for k, v in SERIALIZE_ENV.items()):
+        return "serialized"
+    return "copies waited for" if all(env.get(k) == v for k, v in COPIES_WAIT_ENV.items()) else "unserialized"
 
 
 def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
-    """The environment a tool runs in: this process's, with SERIALIZE_ENV
-    set when the tool is serialized and removed when it is not. `serialize`
-    None: serialized unless cmd[0] is in UNSERIALIZED_TOOLS."""
+    """The environment a tool runs in: this process's, with the waits the
+    tool is to have and no other. `serialize` None: serialized unless
+    cmd[0] is in UNSERIALIZED_TOOLS. A serialized tool gets SERIALIZE_ENV,
+    or COPIES_WAIT_ENV when its own arguments (before any `--`) carry
+    WAIT_COPIES_ONLY; an unserialized one gets neither."""
     if serialize is None:
         serialize = not cmd or cmd[0] not in UNSERIALIZED_TOOLS
+    own = cmd[:cmd.index("--")] if "--" in cmd else cmd
+    waits = {} if not serialize else COPIES_WAIT_ENV if WAIT_COPIES_ONLY in own else SERIALIZE_ENV
     env = dict(os.environ)
-    for k, v in SERIALIZE_ENV.items():
-        if serialize:
-            env[k] = v
-        else:
-            env.pop(k, None)
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):
+        env.pop(k, None)
+    env.update(waits)
     return env
 
 
@@ -241,12 +268,11 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     of the poll's, an interruption): no tool is left running unwatched,
     for a restart to start a second beside it. The tool's environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
-    and whether its kernels are serialized."""
+    and what it waits for (`tool_waits`)."""
     full = [python, "-u"] + cmd
     env = tool_env(cmd, serialize)
-    serialized = all(env.get(k) == v for k, v in SERIALIZE_ENV.items())
     log(out, f"{name}: {' '.join(cmd[:2])} ... (cut at {timeout_min:.0f} min, {log_name}; "
-             f"code {code_version(cwd)}, {'serialized' if serialized else 'unserialized'})")
+             f"code {code_version(cwd)}, {tool_waits(env)})")
     with open(out / log_name, "a", encoding="utf-8") as f:
         f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(full)}\n")
         f.flush()

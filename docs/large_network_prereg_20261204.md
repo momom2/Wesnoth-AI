@@ -939,8 +939,10 @@ session to read it.
       (it went on at 16:39 from its save of step 1,801).
 
 11. **2026-12-16. The teaching's legs wait for the card at each copy
-    between the host and the card, and not at each launch. Proposed: it
-    is not in effect, and takes effect only on the user's own yes.**
+    between the host and the card, and not at each launch. The user's
+    yes is given (2026-12-16, 14:17: "Yes, switch"). It takes effect
+    when the run next starts on the merged code; the step is written
+    under "Checks in the run" then.**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1007,15 +1009,20 @@ session to read it.
         unless something showed otherwise: a hung tool stopped for the
         user's programs ran again without the wait, an end nobody saw
         was judged by Windows' log alone, and a log that gave no answer
-        read as no reset. Since 02:53 (e77585a6, CI run 49696706040) it is
+        read as no reset. Since 02:53 (018af5a5, CI run 49696706040) it is
         the other way round, as above, each case with a test that
-        fails when its safeguard is removed.
+        fails when its safeguard is removed. (The commit was e77585a6
+        when that run tested it. It was rebuilt on 2026-12-16 with the
+        same tree and one sentence of its message reworded, before the
+        branch merged.)
         - Left as they are, each worth one more start without the
           launches' wait at most: a tool that was already failing when
           the user's programs took the card, and a hang shorter than
           half an hour before such a stop.
         - What it costs: a restart of the machine during a leg puts
           the wait back until a person removes the file.
+          `scripts/restart_desktop.ps1` refuses to restart while a leg
+          runs so, and says to stop the run with a STOP file first.
         - A display reset or a stall also stops the run with a STOP
           file, with or without the departure. A match's resets are
           counted while its tool runs, and no longer while it waits for
@@ -1052,11 +1059,20 @@ session to read it.
          form read none wrong of 2,280, and a form that does not wait
          read wrong 109 times (prediction 2; the entry of 10:54 below).
       2. The user's own yes.
+         **Given on 2026-12-16 at 14:17:** "Yes, switch", to the
+         question "Switch the training to run without the wait at each
+         launch?". It was put with the order test's result, the gain
+         (about a fifth of a step, about a week over the stored games),
+         the exposure (a black screen for a few seconds if the fix is
+         wrong, the wait then back by itself) and what had not been
+         tried (hours of running without the wait).
       3. Tests, and CI green on `exp/wait-copies-only`: the tool's
          environment under the flag; the file written on each end that
          is not an ordinary one, and the tool serialized after it, in
          the same leg and across restarts; nothing written without the
          flag.
+         **Met on 2026-12-16:** CI run 49807247753 green on 273aaedc, the
+         branch's tip with `main` at 0.49.0 merged in.
     - **Checks in the run.**
       1. The two steps after the switch are taught again from the same
          save with the launches' wait: the same `policy_ce`, `value_ce`
@@ -1079,9 +1095,9 @@ session to read it.
     - **What stands:** the levels, the legs, the groups, the learning
       rate, the matches, departure 10's choice.
     - Written at 01:35, with the card's compute side down and the run
-      stopped at step 2,393. The code is on `exp/wait-copies-only`
-      (8d1fcd24 since 06:17, with `main` at 0.48.11 merged in; CI run
-      49725186472 green), not merged.
+      stopped at step 2,393. The code was on `exp/wait-copies-only`
+      and is in `main` since 0.50.0 (the branch's tip 273aaedc, CI run
+      49807247753 green).
 
 ## Results
 

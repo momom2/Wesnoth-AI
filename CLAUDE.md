@@ -228,6 +228,15 @@ The user's, with dates. Ask before acting against one.
   `wesnoth_ai/host_copy.py`,** where a copy waits for the card. A walk
   whose copies did not wait faulted the card once its launches did not
   wait either (`training/metrics/wait_cause_20261216/README.md`).
+- **The teaching's legs may wait at each copy only**
+  (`scripts/teach_legs_local.py --wait-copies-only`:
+  `AMD_SERIALIZE_COPY=3` in the other setting's place). Any end of the
+  tool that the runner does not read as an ordinary one writes
+  `LAUNCH_WAIT` in the run's directory: a failed leg, a display reset, a
+  hang, an end no runner saw. The tool runs serialized while the file
+  stands, and only a person removes it. Stop such a run with a STOP file:
+  a runner that is killed, and a restart of the machine, write the file
+  too.
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
@@ -376,6 +385,10 @@ The user's, with dates. Ask before acting against one.
   - It also updates every document that describes what it changes: this
     file's code map, `README.md`, `docs/README.md`, `docs/status.md`. A
     superseded document moves to `docs/archive/`, with a line in its index.
+  - A session removes its own leftovers when it sees them, without asking
+    (user ruling 2026-12-16), and says afterwards what it removed: a
+    scheduled task or a watcher of a finished window, a wake-up, a
+    temporary folder, a merged branch or worktree.
   - What an earlier ruling keeps is listed in `docs/status.md` ("Open") and
     waits for the user's word.
 - **Lint:** `ruff check .` is clean before every commit (config in
