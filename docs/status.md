@@ -20,17 +20,17 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 3,105 steps on 2026-12-17 at 14:32. Against the
+  - It had taken 3,114 steps on 2026-12-17 at 14:59. Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
     -258.6 ± 15.8 after 2,000 and **-97.9 ± 12.8 after 3,000**.
   - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
     was updated under it.** The tool lost its context on the card and
     failed; the runner took it for a failed leg, stopped and put the
-    wait at each launch back. It goes on serialized from its save of
-    step 3,089. Since 0.52.7 the runner reads such an end and runs
-    the part again by itself. The wait at each copy only comes back
-    once the order test has passed on the new driver (the card's item
-    below).
+    wait at each launch back. It went on serialized from its save of
+    step 3,089, and **with the wait at each copy only again from step
+    3,112** (14:54), once the order test had read on the new driver
+    as on the old (the card's item below). Since 0.52.7 the runner
+    reads such an end and runs the part again by itself.
   - **Before that it ran from 2026-12-16, 11:12.** It took steps 2,475 to 2,491
     without the wait at each launch (16:05 to 16:35, departure 11) and
     waits at each launch again from step 2,492: the departure's first
@@ -108,10 +108,12 @@ where things stand.
   switch, where 10% was registered. No display reset came over them
   (`docs/large_network_prereg_20261204.md`, departure 11, "Checks in
   the run"). **610 steps were taken that way with no fault** (2,475 to
-  2,491 and 2,505 to 3,097). The launches' wait is back since the
-  driver's update of 2026-12-17 (`LAUNCH_WAIT`, written by the runner
-  on the leg that update ended): the order test is run on the new
-  driver first, and the file is removed if it reads as before.
+  2,491 and 2,505 to 3,097). The runner put the launches' wait back on
+  the leg that the driver's update of 2026-12-17 ended. The order test
+  then read on the new driver as on the old: none wrong with the copies
+  waited for, 120 of 4,800 with nothing waiting, in the one case of
+  2026-12-16. So the session removed `LAUNCH_WAIT`, and the teaching
+  waits at each copy only again from step 3,112.
 - **A restart the machine needs is the session's to make** (the user,
   2026-12-16), with a wake-up left for after it:
   `scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9.
@@ -1030,6 +1032,13 @@ both sides, 3,200 decisive games on the same seeds:
           driver read as before, 8 of 8. The runner reads such an end
           since 0.52.7 (`scripts/local_machine.py`,
           `display_driver_starts_since`) and runs the part again.
+        - **The wait at each copy only is back from step 3,112**
+          (14:54). The order test on the new driver reads as on
+          2026-12-16, the run's pinned code is 0.52.7 (698442d7), and
+          the session removed `LAUNCH_WAIT`. The first three steps
+          took 97.2 ms a decision, against 126.1 for the 22 serialized
+          steps on the new driver. The pause for it lasted six
+          minutes.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

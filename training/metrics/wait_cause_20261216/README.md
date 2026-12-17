@@ -305,3 +305,8 @@ driver before, so after an update the order test is run again, to a
 folder of its own:
 
     powershell -File training\metrics\wait_cause_20261216\run_copy_tests.ps1 -Labels k3,k0,k0c3,k0nosdma -Out <a new folder>
+
+On the driver of 2026-12-17 (`order_test_driver_20261217/`, 14:52 to
+14:54) it reads as it did the day before: none wrong under `k3`, `k0c3`
+and `k0nosdma`; under `k0`, 120 of 4,800 `late` wrong (109 before), all
+in the same case; the fix's form none of 2,280; no display reset.

@@ -951,8 +951,9 @@ session to read it.
     file is removed) the file is removed and the legs wait at each copy
     only again, from step 2,505. The runner put the launches' wait
     back on 2026-12-17 at 12:24, on a leg that failed as the display
-    driver was updated under it; the file is removed again once the
-    order test has passed on the new driver. See "Checks in the run".**
+    driver was updated under it. The order test read on the new driver
+    as on the old, and the legs wait at each copy only again from step
+    3,112 (14:54 that day). See "Checks in the run".**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1366,6 +1367,34 @@ session to read it.
              - A setting that fails or resets the display ends the
                test (the launcher stops there): the file stays and
                the run goes on serialized.
+           - **The order test's result on the new driver (14:52 to
+             14:54): it reads as on 2026-12-16.** Four settings, 18 to
+             34 s each, 20 trials a case, no display reset.
+             - `k3` (each launch waits) and `k0c3` (copies wait): none
+               wrong, of 8,160 `early` and of 4,800 `late`, each.
+             - `k0` (nothing waits): 120 of 4,800 `late` wrong, where
+               2026-12-16 read 109, all in the one case of that day:
+               the copy from a temporary pinned tensor dropped at
+               once, an event recorded before it, torch's operation
+               as the reader, 1 KiB and over. The fix's form reads
+               none wrong of 2,280.
+             - `k0nosdma` (nothing waits, no copy engine): none wrong.
+             - Outputs:
+               `training/metrics/wait_cause_20261216/order_test_driver_20261217/`.
+           - **In effect again from step 3,112 (2026-12-17, 14:54).**
+             The run was stopped with a STOP file at 14:48 and its
+             tool ended after step 3,111, an ordinary end. Its pinned
+             code was moved to 0.52.7 (698442d7, CI run 50064818562
+             green), the order test ran, and the session removed
+             `LAUNCH_WAIT` and the STOP file: the cause of what wrote
+             the file is found and recorded, and the new driver is
+             checked. The run started again with the wait at each
+             copy only.
+             - Its first three steps took 97.2 ms a decision. The 22
+               steps taken serialized on the new driver (13:59 to
+               14:52) took 126.1.
+             - Checks 2 and 3 and the kill criteria stand as
+               registered.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured

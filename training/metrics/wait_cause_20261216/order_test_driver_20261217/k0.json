@@ -1,0 +1,4673 @@
+{
+ "label": "k0",
+ "settings": {
+  "AMD_SERIALIZE_KERNEL": null,
+  "AMD_SERIALIZE_COPY": null,
+  "PAL_DISABLE_SDMA": null,
+  "ROC_ACTIVE_WAIT_TIMEOUT": null,
+  "HIP_LAUNCH_BLOCKING": null
+ },
+ "torch": "2.14.0+rocm10.1.0",
+ "device": "cuda",
+ "own_kernel": true,
+ "trials": 20,
+ "product_ms": 1.226920000044629,
+ "early": {
+  "pinned:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  }
+ },
+ "late": {
+  "pinned:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "pinned:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "pinned:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "pinned:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "pinned:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "pinned:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "pinned:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "temporary:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 0,
+   "the_block_was_the_same": 20,
+   "examples": [
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    }
+   ]
+  },
+  "temporary:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 0,
+   "the_block_was_the_same": 20,
+   "examples": [
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    }
+   ]
+  },
+  "temporary:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 0,
+   "the_block_was_the_same": 20,
+   "examples": [
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    }
+   ]
+  },
+  "temporary:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 0,
+   "the_block_was_the_same": 20,
+   "examples": [
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    }
+   ]
+  },
+  "temporary:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 0,
+   "the_block_was_the_same": 20,
+   "examples": [
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    }
+   ]
+  },
+  "temporary:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 0,
+   "the_block_was_the_same": 20,
+   "examples": [
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    },
+    {
+     "read": [
+      41.0,
+      41.0
+     ],
+     "copied": [
+      40.0,
+      40.0
+     ]
+    }
+   ]
+  },
+  "temporary:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "temporary:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "temporary:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "temporary:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "temporary:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "temporary:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "held:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "held:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "held:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "held:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "held:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "held:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "held:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "ordinary:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "ordinary:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "ordinary:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "ordinary:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "ordinary:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "ordinary:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "numbers:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "numbers:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:plain:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:marker:1x256": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:none:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:big1:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:plain:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:own bias:small50:marker:1x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:2x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:big1:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:plain:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:small50:marker:32x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 20,
+   "examples": []
+  },
+  "helper:torch:none:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "helper:torch:none:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "helper:torch:big1:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "helper:torch:big1:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "helper:torch:small50:plain:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  },
+  "helper:torch:small50:marker:512x1024": {
+   "trials": 20,
+   "right": 20,
+   "the_block_was_the_same": 0,
+   "examples": []
+  }
+ },
+ "event": {
+  "none:1x256": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "big1:1x256": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "small50:1x256": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "none:1x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "big1:1x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "small50:1x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "none:2x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "big1:2x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "small50:2x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "none:32x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "big1:32x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "small50:32x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "none:512x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "big1:512x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  },
+  "small50:512x1024": {
+   "trials": 20,
+   "read_complete_within_the_queries": 0,
+   "of_those_the_copy_had_not_been_made": 0,
+   "queries_before_complete_median": null
+  }
+ },
+ "wrong": {
+  "early": 0,
+  "late": 120,
+  "event": 0
+ },
+ "cases": {
+  "early:pinned:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:plain:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:marker:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:pinned:plain:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:pinned:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:pinned:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:pinned:marker:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:pinned:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:plain:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:marker:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:temporary:plain:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:temporary:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:temporary:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:temporary:marker:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:temporary:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:plain:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:marker:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:held:plain:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:held:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:held:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:held:marker:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:held:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:plain:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:marker:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:ordinary:plain:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:ordinary:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:ordinary:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:ordinary:marker:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:ordinary:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:plain:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:marker:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:plain:torch:1 KiB and over": {
+   "trials": 120,
+   "wrong": 0
+  },
+  "early:numbers:plain:own:1 KiB and over": {
+   "trials": 120,
+   "wrong": 0
+  },
+  "early:numbers:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:numbers:marker:torch:1 KiB and over": {
+   "trials": 120,
+   "wrong": 0
+  },
+  "early:numbers:marker:own:1 KiB and over": {
+   "trials": 120,
+   "wrong": 0
+  },
+  "early:numbers:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:plain:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:marker:own:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:helper:plain:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:helper:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "early:helper:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:helper:marker:own:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "early:helper:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:pinned:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:pinned:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:pinned:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:pinned:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:pinned:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:pinned:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:pinned:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:pinned:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:temporary:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:temporary:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:temporary:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:temporary:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:temporary:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:temporary:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:temporary:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 120
+  },
+  "late:temporary:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:held:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:held:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:held:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:held:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:held:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:held:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:held:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:held:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:ordinary:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:ordinary:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:ordinary:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:ordinary:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:ordinary:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:ordinary:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:ordinary:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:ordinary:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:numbers:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:numbers:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:numbers:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:numbers:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:numbers:plain:torch:1 KiB and over": {
+   "trials": 120,
+   "wrong": 0
+  },
+  "late:numbers:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:numbers:marker:torch:1 KiB and over": {
+   "trials": 120,
+   "wrong": 0
+  },
+  "late:numbers:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:helper:plain:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:helper:plain:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:helper:marker:torch:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:helper:marker:own bias:under 1 KiB": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:helper:plain:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:helper:plain:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  },
+  "late:helper:marker:torch:1 KiB and over": {
+   "trials": 240,
+   "wrong": 0
+  },
+  "late:helper:marker:own bias:1 KiB and over": {
+   "trials": 60,
+   "wrong": 0
+  }
+ },
+ "display_resets": 0
+}
