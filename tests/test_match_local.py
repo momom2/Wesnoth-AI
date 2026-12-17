@@ -622,6 +622,37 @@ def test_a_strict_reading_of_the_resets_does_not_take_no_count_for_none(monkeypa
     assert lm.display_resets_since(time.time() - 60, strict=True) == 0
 
 
+def test_the_display_drivers_starts_are_read_from_the_device_log(monkeypatch):
+    """Events 400 and 410 of Windows' device-configuration log for the
+    display class, counted since a time given in UTC. Off Windows there
+    are none and nothing is asked; an answer that is no count, a query
+    that hangs or cannot be started is DRIVER_CHECK_FAILED, never a
+    start."""
+    calls = []
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd)
+        if isinstance(answer, Exception):
+            raise answer
+        return subprocess.CompletedProcess(cmd, 0, stdout=answer, stderr="")
+
+    monkeypatch.setattr(lm.subprocess, "run", fake_run)
+    monkeypatch.setattr(lm.sys, "platform", "linux")
+    answer = "7\n"
+    assert lm.display_driver_starts_since(time.time()) == 0 and calls == []
+    monkeypatch.setattr(lm.sys, "platform", "win32")
+    for answer, n in (("4\r\n", 4), ("0\n", 0)):
+        assert lm.display_driver_starts_since(time.time() - 60) == n
+    asked = calls[0][-1]
+    assert calls[0][0] == "powershell" and "Microsoft-Windows-Kernel-PnP/Configuration" in asked
+    assert "EventID=400 or EventID=410" in asked and lm.DISPLAY_CLASS in asked and '"' not in asked
+    calls.clear()
+    assert lm.display_driver_starts_since(0.0) == 0 and "''1970-01-01T00:00:00.000Z''" in calls[0][-1]
+    for answer in ("", "not a number", subprocess.TimeoutExpired("powershell", 120), OSError("no powershell")):
+        assert lm.display_driver_starts_since(time.time() - 60) == lm.DRIVER_CHECK_FAILED
+    assert lm.DRIVER_CHECK_FAILED < 0
+
+
 def test_display_resets_are_read_from_the_system_log(monkeypatch):
     calls = []
 

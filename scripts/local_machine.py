@@ -5,6 +5,8 @@ scripts/match_local.py import it.
 - `below_normal_priority`, `keep_awake`: how a run holds the machine;
 - `display_resets_since`: the display-driver resets (Windows System event
   4101) logged since a time;
+- `display_driver_starts_since`: the times Windows configured or started a
+  display adapter's driver since a time (a driver update);
 - `require_visible_gpu`: HIP_VISIBLE_DEVICES (or CUDA_VISIBLE_DEVICES) is
   set;
 - `default_tools_python`: the interpreter of the CPU tools;
@@ -123,6 +125,40 @@ def reset_reason(n: int, during: str) -> str:
     if n == RESET_CHECK_TIMED_OUT:
         return f"the display-reset check gave no count twice after {during}"
     return f"{n} display-driver reset(s) (System event 4101) during {during}"
+
+
+DISPLAY_CLASS = "{4d36e968-e325-11ce-bfc1-08002be10318}"       # Windows' device class of display adapters
+DRIVER_CHECK_FAILED = -1           # display_driver_starts_since's answer when its query gave no count
+
+
+def display_driver_starts_since(t0: float) -> int:
+    """Times Windows configured or started the driver of a display adapter
+    since t0 (epoch seconds): events 400 and 410 of the log
+    Microsoft-Windows-Kernel-PnP/Configuration for the display class; 0
+    off Windows.
+    - A driver update logs both, and it ends every job on the card, each
+      losing its context: on 2026-12-17 the vendor's installer replaced
+      the driver under the teaching, whose tool ended with
+      hipErrorLaunchFailure and no display reset.
+    - A fault of the card logs none: the one of 2026-12-16 left three
+      display resets and no such event.
+    DRIVER_CHECK_FAILED when the query gave no count: a caller does not
+    take it for a start."""
+    if sys.platform != "win32":
+        return 0
+    start = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t0))
+    xpath = (f"*[System[(EventID=400 or EventID=410) and TimeCreated[@SystemTime>='{start}']] and "
+             f"EventData[Data[@Name='ClassGuid']='{DISPLAY_CLASS}']]")
+    # In PowerShell's single quotes, a single quote is written twice.
+    cmd = ("(Get-WinEvent -LogName 'Microsoft-Windows-Kernel-PnP/Configuration' -FilterXPath '"
+           + xpath.replace("'", "''") + "' -ErrorAction SilentlyContinue | Measure-Object).Count")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
+                           timeout=120)
+    except (subprocess.TimeoutExpired, OSError):
+        return DRIVER_CHECK_FAILED
+    answer = r.stdout.strip()
+    return int(answer) if answer.isdigit() else DRIVER_CHECK_FAILED
 
 
 def stage_c_unfinished(sc: Path) -> Optional[str]:

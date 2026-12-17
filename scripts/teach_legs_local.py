@@ -67,6 +67,22 @@ every later one; no runner removes it.
   file.
 - So does a display-driver reset while a match's tool runs.
 
+**A start of the display driver.** When Windows configures or starts a
+display adapter's driver again (a driver update), every job on the card
+loses its context and fails. A leg or a match that fails with such a
+start logged in its last DRIVER_WINDOW_MIN minutes
+(scripts/local_machine.py, display_driver_starts_since) and no display
+reset does not stop the run: no STOP file is written, and the part runs
+again once no start has been logged for DRIVER_QUIET_MIN minutes.
+- Under --wait-copies-only it writes LAUNCH_WAIT like every end that is
+  not ordinary, with the driver named in it. The failure is not the
+  launches' doing, but what lets them not wait was read on the driver
+  before: the order test (training/metrics/wait_cause_20261216) is run
+  on the new one before the file is removed.
+- DRIVER_ENDS_MAX such ends in a row with no step between them stop the
+  run: the card does not come back by itself.
+- The tool's own stops (5, 6) stand whatever the driver did.
+
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
   runner before each part and at each sample of a wait for the card.
@@ -97,7 +113,8 @@ sys.path.insert(0, str(REPO))
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     WAIT_COPIES_ONLY, ToolStopped, WatchedRunner, below_normal_priority, default_tools_python,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu, reset_reason,
+    run_match, run_tool,
 )
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
@@ -110,6 +127,13 @@ LEG_OPEN = "LEG_OPEN"             # a file in --out while a tool's launches do n
 # steps: 30 min at the default, twice the longest gap between two steps of
 # the first 2,393 (15 min).
 SUSPECT_SHARE = 0.5
+# A part's failed end is the display driver's when Windows logged a start of
+# the driver in the part's last DRIVER_WINDOW_MIN minutes: a job dies with
+# its context, at the start and not hours after it (on 2026-12-17 the tool
+# had ended 40 s after the first of the update's events).
+DRIVER_WINDOW_MIN = 10.0
+DRIVER_QUIET_MIN = 2.0            # no start for this long before the part runs again: that update's events spanned 40 s
+DRIVER_ENDS_MAX = 3               # such ends in a row, with no step between them, stop the run
 MATCH = "scripts/match_local.py"
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
@@ -145,16 +169,19 @@ def taught(out: Path) -> tuple:
 
 class Legs:
     """The run in `args.out` (module docstring). `runner` stands in for
-    run_tool, `resets` for display_resets_since and `gpu_yield` for the
-    policy the arguments ask for (the tests replace them)."""
+    run_tool, `resets` for display_resets_since, `driver_starts` for
+    display_driver_starts_since and `gpu_yield` for the policy the
+    arguments ask for (the tests replace them)."""
 
     poll_s = 60.0                     # seconds between two readings of the GPU's use
+    driver_quiet_s = DRIVER_QUIET_MIN * 60
     # Before the resets of a tool whose launches did not wait are read: a
     # reset is logged once the card has not answered for 2 s, so one that
     # the tool's last launch caused is in the log by then.
     settle_s = 5.0
 
-    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None):
+    def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None,
+                 driver_starts=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
         self.runner = runner or run_tool
@@ -162,6 +189,10 @@ class Legs:
         # The reading for a tool whose launches did not wait: no count is not "none".
         self.sure_resets = resets or (lambda t0: display_resets_since(t0, strict=True))
         self.leg_halt: Optional[str] = None        # why this runner ended the last leg (a display reset, a stall)
+        # A stand-in for the resets (the tests) reads no start of the driver unless one is given too.
+        self.driver_starts = driver_starts or (display_driver_starts_since if resets is None else (lambda t0: 0))
+        self.leg_driver: Optional[str] = None      # the last leg failed at a start of the display driver: how
+        self.driver_ends, self.driver_step = 0, -1  # parts ended so in a row, and the step the last was at
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -198,6 +229,33 @@ class Legs:
         if (self.a.wait_copies_only or whatever_the_option) and not (self.out / LAUNCH_WAIT).exists():
             (self.out / LAUNCH_WAIT).write_text(why + "\n", encoding="utf-8")
             log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
+
+    def driver_started(self, t0: float) -> int:
+        """Starts of the display driver logged since `t0`, or since
+        DRIVER_WINDOW_MIN minutes ago when that is later."""
+        return self.driver_starts(max(t0, time.time() - DRIVER_WINDOW_MIN * 60))
+
+    def after_driver(self, why: str) -> Optional[int]:
+        """After a part that failed at a start of the display driver
+        (`why`): None once the part can run again, or the exit status when
+        the run stops instead (module docstring, "A start of the display
+        driver"). A reading of the starts that gives no count is not
+        waited on."""
+        step, _ = taught(self.out)
+        self.driver_ends = self.driver_ends + 1 if step == self.driver_step else 1
+        self.driver_step = step
+        log(self.out, f"{why}: such a start ends every job on the card, so this end is not the tool's, and the "
+                      f"part runs again")
+        log(self.out, why, name="warnings.log")
+        if self.driver_ends >= DRIVER_ENDS_MAX:
+            return self.halt(f"{self.driver_ends} parts in a row failed at a start of the display driver with no "
+                             f"step between them (the last: {why}): the card does not come back by itself")
+        while self.driver_starts(time.time() - self.driver_quiet_s) > 0:
+            if self.stop_asked():
+                log(self.out, "STOP found while the display driver settles: not running the part again")
+                return EXIT_STOP
+            time.sleep(self.poll_s)
+        return None
 
     def close_open_leg(self) -> None:
         """A tool whose launches did not wait and whose end no runner read
@@ -243,7 +301,11 @@ class Legs:
           that this method has not read as an ordinary one writes
           LAUNCH_WAIT (`wait_back`; module docstring, "The wait for the
           card"). LEG_OPEN stands while the launches do not wait, and is
-          removed once the end has been read."""
+          removed once the end has been read.
+        - A failed end at a start of the display driver, with no reset
+          and no stall, is the driver's (`self.leg_driver`): `run` has
+          the leg run again. It is still not an ordinary end, so it
+          writes LAUNCH_WAIT when the launches did not wait."""
         own = cmd[:cmd.index("--")]
         if WAIT_COPIES_ONLY in own and (self.out / LAUNCH_WAIT).exists():
             cmd = [c for c in own if c != WAIT_COPIES_ONLY] + cmd[len(own):]
@@ -283,7 +345,14 @@ class Legs:
             elif stopped is not None and idle_min >= SUSPECT_SHARE * self.a.step_stall_min:
                 bad = f"the {name} was stopped ({stopped}) after {idle_min:.0f} min of its running without a step"
             elif stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
-                bad = f"the {name} ended rc={rc} while its launches did not wait"
+                # The tool's own stops (5, 6) wrote their STOP and stand; any other failure may be the driver's.
+                started = self.driver_started(t0) if rc not in (EXIT_FAILED, EXIT_BARRIER) else 0
+                if started > 0:
+                    self.leg_driver = (f"the {name} ended rc={rc} as Windows configured or started the display "
+                                       f"driver ({started} such event(s))")
+                    bad = f"{self.leg_driver}: the order test is owed on this driver"
+                else:
+                    bad = f"the {name} ended rc={rc} while its launches did not wait"
             else:
                 bad = None
             if n or stalled:
@@ -312,7 +381,7 @@ class Legs:
         # leg_once takes the flag out again while LAUNCH_WAIT stands, at each start of the tool.
         cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if self.a.wait_copies_only else []) + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
-        self.leg_halt = None
+        self.leg_halt = self.leg_driver = None
         rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
         return self.halt(self.leg_halt) if self.leg_halt else rc
 
@@ -337,9 +406,20 @@ class Legs:
                "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
         # The resets are the match's while its tool runs, not while it waits for the card.
         watched = WatchedRunner(self.runner, self.resets)
-        rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
-                           runner=watched)
-        n = watched.n                       # read before a stop is passed on: a reset is not lost behind one
+        while True:
+            t0 = time.time()
+            rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
+                               runner=watched)
+            n = watched.n                   # read before a stop is passed on: a reset is not lost behind one
+            if n or rc in (None, 0) or self.driver_started(t0) <= 0:
+                break
+            # The match failed at a start of the display driver: it is played on from its games on disk.
+            why = f"the match at step {step} ended rc={rc} as Windows configured or started the display driver"
+            self.wait_back(f"{why}: the order test is owed on this driver")
+            status = self.after_driver(why)
+            if status is not None:
+                self.status = status
+                return None
         if n or rc == 5:
             why = (reset_reason(n, f"the match at step {step}") if n
                    else f"the match at step {step} stopped itself (rc 5)")
@@ -386,6 +466,11 @@ class Legs:
                 return EXIT_STOP
             if self.leg_halt:                                      # this runner stopped the leg, and wrote why
                 return rc
+            if self.leg_driver:                                    # the driver's start ended it: it runs again
+                status = self.after_driver(self.leg_driver)
+                if status is not None:
+                    return status
+                continue
             if rc == EXIT_ROOM:                                    # its state is saved: a fresh process goes on
                 log(self.out, f"the tool ended for the card's room on the way to step {target}: starting it again")
                 continue
