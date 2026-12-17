@@ -949,7 +949,10 @@ session to read it.
     read the same on all sixteen steps. On the user's word of 18:10
     ("Stop asking me and just do things!", in answer to whether the
     file is removed) the file is removed and the legs wait at each copy
-    only again, from step 2,505. See "Checks in the run".**
+    only again, from step 2,505. The runner put the launches' wait
+    back on 2026-12-17 at 12:24, on a leg that failed as the display
+    driver was updated under it; the file is removed again once the
+    order test has passed on the new driver. See "Checks in the run".**
     - **Why.** The wait after each launch costs about a fifth of a
       step (results of step 5, 2026-12-15: one group's gradient in
       66.2 s against 86.1 and 85.6 s, with the same loss and gradient).
@@ -1302,6 +1305,67 @@ session to read it.
              cause of what wrote it is found and recorded, and says so
              after (the same word of the user's). No runner removes
              it.
+         - **2026-12-17, 12:24: the runner put the launches' wait
+           back on a failed leg. The cause was an update of the
+           display driver, not the card's fault.** The tool ended
+           rc=1 in step 3,098 with `hipErrorLaunchFailure`, 2 h 45 min
+           into its run. The runner wrote `LAUNCH_WAIT` and a STOP
+           file, as the kill criterion says of a failed leg. The
+           session first took it for the card's fault and started the
+           run again serialized (13:59); the user's word a few minutes
+           later: "Don't just do it blindly, investigate and fix the
+           issue!"
+           - **What Windows logged.** Its device-configuration log
+             holds four events for the display class from 12:24:02 to
+             12:24:35: the driver configured on both adapters and the
+             card's started again, at version 32.0.21045.35002, dated
+             2026-12-10. The vendor's installer had run since
+             12:23:50. The runner's line is of 12:24:40. No display
+             reset is logged.
+           - **What the run's log shows.** The card's other programs
+             held 2,713 MB at step 3,096 and 269 MB at 13:59: every
+             program on the card lost its memory.
+           - **The card's fault looks otherwise.** The one of
+             2026-12-16 at 00:43 left three display resets and no
+             such event, and the card's compute side stayed down
+             after it. This time a new process computed on the card
+             at 13:58.
+           - **The new driver computes the same.** The run went on
+             from its save of step 3,089, and steps 3,090 to 3,097,
+             taken again, print the same losses to every digit as
+             their first takes (8 of 8).
+           - **So the failed leg is not the departure's.** The 610
+             steps without the launches' wait (2,475 to 2,491 and
+             2,505 to 3,097) had no fault and no display reset; the
+             593 in a row took 96.3 ms a decision.
+           - **The runner now reads such an end** (0.52.7,
+             `scripts/teach_legs_local.py`, "A start of the display
+             driver"): the part runs again by itself, with no STOP
+             file. It still writes `LAUNCH_WAIT`, with the driver
+             named in it, because what lets the launches not wait was
+             read on the driver before.
+           - **The order test on the new driver, registered at 14:32
+             before it runs.** The program and the four settings of
+             2026-12-16 (`run_copy_tests.ps1 -Labels
+             k3,k0,k0c3,k0nosdma`, to a folder of its own), with the
+             run stopped by a STOP file and no program of the user's
+             working on the card.
+             - What is read: the wrong readings of `early` (of 8,160)
+               and `late` (of 4,800) under each setting, and the
+               display resets.
+             - What decides: none wrong under `k3` and under `k0c3`,
+               and no display reset. Then the session removes
+               `LAUNCH_WAIT` and the legs wait at each copy only
+               again, on the code of 0.52.7.
+             - A wrong reading under `k0c3`: the copies' wait does
+               not order them on this driver. The file stays, and
+               the finding is recorded.
+             - `k0` and `k0nosdma` decide nothing: they tell whether
+               the hazard of 2026-12-16 is still there on this driver
+               (109 of 4,800 under `k0` then, none under `k0nosdma`).
+             - A setting that fails or resets the display ends the
+               test (the launcher stops there): the file stays and
+               the run goes on serialized.
       2. Seconds a decision over the first 100 steps, against the 300
          steps before, steps that keep their layers together compared
          with steps that do: at least 10% less. The one group measured
@@ -1335,6 +1399,9 @@ session to read it.
            ended. This check stays open for as long as the departure
            is in effect: the runner reads it over each run of the
            tool.
+         - **None up to the failed leg of 2026-12-17, 12:24**, which
+           an update of the display driver caused (the entry of that
+           day above).
     - **Kill criteria.** Check 1 differs: the file is written by hand,
       and the difference is a finding to root-cause. Check 2 under 10%:
       the file is written by hand, since the exposure then buys too
@@ -2948,3 +3015,22 @@ they raise it.
     session left the restart to the user, who was away. Their ruling on
     their return: a restart the machine needs is the session's to make
     (`scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9).
+- **2026-12-17: the third leg's match, and a stop that an update of
+  the display driver caused.**
+  - **The third leg ended at 08:28** at step 3,000: 3,119,391
+    decisions.
+  - **Its match reads -97.9 ± 12.8 Elo** against the reference: 290 of
+    800 decisive games won, 15 without a result left out (the network
+    sampling at temperature 1 against the reference's pinned decode,
+    fp16). The second leg's read -258.6 ± 15.8 (147 of 800), the
+    first's -750.7 ± 54.0 (10 of 800). It took 71 minutes (08:28 to
+    09:39).
+  - **The held-out games** (the players read 0.742 and 0.432): the
+    policy cross-entropy reads 1.792, 1.746, 1.814, 1.761, 1.720, 1.736,
+    1.707 and 1.724 at steps 2,300 to 3,000 by hundreds, from 5.144 at
+    the start: 78% of the way to the players. Its last four readings
+    are within 0.03 of each other. The value's squared error reads
+    0.650, 0.641, 0.676, 0.723, 0.640, 0.689, 0.611 and 0.621 at the
+    same steps, from 1.009.
+  - **The stop** (12:24 to 13:59), its cause and what follows are in
+    departure 11's entry of 2026-12-17.

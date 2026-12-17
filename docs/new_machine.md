@@ -145,6 +145,12 @@ Steps 1 to 3 come before the first Claude Code session that touches a key.
    - **The display.** The card drives the screen, and a GPU stall past 2 s
      resets the display driver (System event 4101). Both scripts stop on
      one.
+   - **Driver updates.** An update of the display driver ends every job
+     on the card (the vendor's installer did on 2026-12-17). The
+     teaching's runner starts its part again by itself
+     (`scripts/teach_legs_local.py`, "A start of the display driver");
+     the other runners stop with a failed part and are started again by
+     hand. Update the driver between runs, or with a STOP file in place.
 
 9. **Restarting the desktop with nobody at the keyboard** (user ruling
    2026-12-16: inside a stretch of hours the user gives a session to work

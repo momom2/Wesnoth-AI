@@ -283,3 +283,25 @@ each launch and the run stopped:
 So the two ways of waiting read the same when nothing else differs. A
 check of this kind compares takings made on one code, from one save, in
 fresh processes, on a quiet card, and allows for the fifteenth digit.
+
+## A failed leg that was not the card's fault (2026-12-17)
+
+The teaching then took 593 steps in a row with the wait at each copy
+only (2,505 to 3,097). Its tool ended with `hipErrorLaunchFailure` in
+step 3,098, and the runner put the launches' wait back. The cause was an
+update of the display driver under the run:
+
+| | the card's fault (2026-12-16, 00:43) | the driver's update (2026-12-17, 12:24) |
+|---|---|---|
+| display resets (System event 4101) | 3 | 0 |
+| the display class's events 400 and 410 in `Microsoft-Windows-Kernel-PnP/Configuration` | 0 | 4, over 33 s |
+| the card's compute side afterwards | down until the machine restarted | up: a new process computed on it |
+| the other programs' memory on the card | not read | lost (2,713 MB to 269) |
+
+`scripts/local_machine.py`'s `display_driver_starts_since` reads the
+second row, and `scripts/teach_legs_local.py` runs a part that failed
+at such a start again. What lets the launches not wait was read on the
+driver before, so after an update the order test is run again, to a
+folder of its own:
+
+    powershell -File training\metrics\wait_cause_20261216\run_copy_tests.ps1 -Labels k3,k0,k0c3,k0nosdma -Out <a new folder>

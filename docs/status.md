@@ -20,10 +20,18 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 2,604 steps on 2026-12-16 at 21:11. Against the
-    reference, sampling, it read
-    -750.7 ± 54.0 Elo after 1,000 steps and -258.6 ± 15.8 after 2,000.
-  - **It runs since 2026-12-16, 11:12.** It took steps 2,475 to 2,491
+  - It had taken 3,105 steps on 2026-12-17 at 14:32. Against the
+    reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
+    -258.6 ± 15.8 after 2,000 and **-97.9 ± 12.8 after 3,000**.
+  - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
+    was updated under it.** The tool lost its context on the card and
+    failed; the runner took it for a failed leg, stopped and put the
+    wait at each launch back. It goes on serialized from its save of
+    step 3,089. Since 0.52.7 the runner reads such an end and runs
+    the part again by itself. The wait at each copy only comes back
+    once the order test has passed on the new driver (the card's item
+    below).
+  - **Before that it ran from 2026-12-16, 11:12.** It took steps 2,475 to 2,491
     without the wait at each launch (16:05 to 16:35, departure 11) and
     waits at each launch again from step 2,492: the departure's first
     check missed its registered agreement on one step of sixteen (the
@@ -58,6 +66,12 @@ where things stand.
     (`docs/loop_head_to_head_prereg_20261216.md`).
 - **The reference player** is unchanged: `own2`
   (`configs/reference_player.json`). Nothing has been adopted since.
+- **An update of the display driver ends every job on the card**
+  (2026-12-17, 12:24): each loses its context, with no display reset.
+  Windows' device-configuration log shows it (the driver configured and
+  started again), which a fault of the card does not leave. The legs'
+  runner reads that log at a failed part and runs the part again
+  (0.52.7); the other runners stop and are started again by hand.
 - **The card's fault of October is reproduced, its cause is shown on the
   card, and the fix is in the code** (0.47.15). A copy between the host
   and the card that nothing waits for can land before operations queued
@@ -93,7 +107,11 @@ where things stand.
   teaches), 20.6% less than the 121.6 of the 300 steps before the
   switch, where 10% was registered. No display reset came over them
   (`docs/large_network_prereg_20261204.md`, departure 11, "Checks in
-  the run").
+  the run"). **610 steps were taken that way with no fault** (2,475 to
+  2,491 and 2,505 to 3,097). The launches' wait is back since the
+  driver's update of 2026-12-17 (`LAUNCH_WAIT`, written by the runner
+  on the leg that update ended): the order test is run on the new
+  driver first, and the file is removed if it reads as before.
 - **A restart the machine needs is the session's to make** (the user,
   2026-12-16), with a wake-up left for after it:
   `scripts/restart_desktop.ps1`, `docs/new_machine.md` step 9.
@@ -962,7 +980,10 @@ both sides, 3,200 decisive games on the same seeds:
           wait at each copy only again from step 2,505. Checks 2 and 3
           pass on steps 2,505 to 2,604 (18:16 to 21:11): 96.5 ms a
           decision, 20.6% less than before the switch, and no display
-          reset.
+          reset. It ran so to step 3,097; the leg failed at 12:24 on
+          2026-12-17 as the display driver was updated under it, and
+          the runner put the launches' wait back (the entry of
+          2026-12-17 below).
           - What is at stake: the stored games (53,632, in chunks
             of 64) are about 24,500 steps at the 29 steps a chunk
             has taken so far, and 2,393 are taken. The rest is about
@@ -982,6 +1003,33 @@ both sides, 3,200 decisive games on the same seeds:
           the training at that sign-in, and a RunOnce entry opens
           the app for the session's wake-up. No restart has been
           ordered by it yet.
+      - **Read on 2026-12-17 at 14:20: the third leg's match, and a
+        stop that a driver update caused.**
+        - **The match at step 3,000 reads -97.9 ± 12.8 Elo** (290 of
+          800 decisive games), from -258.6 (147 of 800) at step 2,000.
+          The small network's matches of the same form average
+          +195.6.
+        - The held-out policy cross-entropy reads 1.724 at step 3,000,
+          from 1.951 at step 2,000: 78% of the way to the players. Its
+          last four readings, steps 2,700 to 3,000, are within 0.03 of
+          each other; the loss on the games being taught still falls
+          (1.63 and 1.61 over the 250 steps to 2,750 and to 3,000,
+          1.54 over the 97 after). The match is the reading, and the
+          next is at step 4,000.
+        - The value's squared error on the held-out games reads 0.61
+          to 0.72 over steps 2,600 to 3,000 (the players' 0.43).
+        - 32.7 steps an hour from step 2,505 to step 3,097, the match
+          included, with the wait at each copy only: 96.3 ms a
+          decision.
+        - **The run stood from 12:24 to 13:59.** The vendor's
+          installer updated the display driver, the tool failed in
+          step 3,098 (`hipErrorLaunchFailure`, no display reset), and
+          the runner stopped as for a failed leg. Windows' log of
+          device configuration holds the driver's four events of
+          12:24:02 to 12:24:35. The steps taken again on the new
+          driver read as before, 8 of 8. The runner reads such an end
+          since 0.52.7 (`scripts/local_machine.py`,
+          `display_driver_starts_since`) and runs the part again.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

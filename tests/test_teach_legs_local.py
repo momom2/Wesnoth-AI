@@ -69,13 +69,13 @@ class FakeTools:
         raise AssertionError(f"an unexpected tool: {cmd[:2]}")
 
 
-def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None):
+def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None, driver_starts=None):
     args = tl.parse_args(["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--threshold", "167",
                           "--python", "gpu-python", "--tools-python", "cpu-python", *extra])
     args.out.mkdir(parents=True, exist_ok=True)
     legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=resets or (lambda t0: 0), gpu_yield=gpu_yield,
-                   match_yield=match_yield)
-    legs.poll_s, legs.settle_s = 0.01, 0.0
+                   match_yield=match_yield, driver_starts=driver_starts)
+    legs.poll_s, legs.settle_s, legs.driver_quiet_s = 0.01, 0.0, 0.0
     return legs
 
 
@@ -212,6 +212,120 @@ def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp
     legs = _legs(tmp_path / "without", fake)
     assert legs.run() == tl.EXIT_FAILED and _waits(fake) == [False]
     assert not (legs.out / tl.LAUNCH_WAIT).exists()
+
+
+def _driver_starts(answers):
+    """display_driver_starts_since's stand-in: `answers` in the order they
+    are asked for, then none."""
+    return lambda t0: answers.pop(0) if answers else 0
+
+
+class FailingLegs(FakeTools):
+    """Its first `n` legs end rc=1 without a step."""
+
+    def __init__(self, n, **kw):
+        super().__init__(**kw)
+        self.left = n
+
+    def __call__(self, out, name, cmd, log_name, timeout_min, python, **kw):
+        if name.startswith("leg") and self.left:
+            self.left -= 1
+            self.calls.append((name, list(cmd), timeout_min))
+            return 1
+        return super().__call__(out, name, cmd, log_name, timeout_min, python, **kw)
+
+
+@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+def test_a_leg_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path, flag):
+    """A driver update ends every job on the card: on 2026-12-17 the tool
+    ended rc=1 as the vendor's installer replaced the driver, with no
+    display reset. Such an end is not the tool's and does not stop the
+    run: no STOP file, and the leg runs again once no start is logged any
+    more (here at the second asking). Under --wait-copies-only it runs
+    again serialized: LAUNCH_WAIT is written with the driver named in it,
+    since the order test is owed on the new driver."""
+    fake = FailingLegs(1, elo=lambda step: 0.0, games_end=10)
+    answers = [4, 2, 0]                     # at the failed end, then twice while the driver settles
+    legs = _legs(tmp_path, fake, *flag, driver_starts=_driver_starts(answers))
+    assert legs.run() == 0 and (legs.out / "ENDED").exists() and answers == []
+    assert fake.names() == ["leg to step 10", "leg to step 10", "match at step 10", "leg to step 20"]
+    assert _waits(fake) == [bool(flag), False, False]
+    assert not (legs.out / "STOP").exists() and not (legs.out / tl.LEG_OPEN).exists()
+    assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag)
+    if flag:
+        why = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+        assert "display driver" in why and "the order test is owed on this driver" in why
+    said = (legs.out / "runner.log").read_text(encoding="utf-8")
+    assert "ended rc=1 as Windows configured or started the display driver (4 such event(s))" in said
+    assert "display driver" in (legs.out / "warnings.log").read_text(encoding="utf-8")
+
+
+def test_a_failed_leg_with_no_start_of_the_driver_stops_as_before(tmp_path):
+    """No start logged, or a reading that gave no count: the failed end is
+    the tool's, with its STOP file and, under --wait-copies-only,
+    LAUNCH_WAIT."""
+    from scripts.local_machine import DRIVER_CHECK_FAILED
+    for k, answer in enumerate((0, DRIVER_CHECK_FAILED)):
+        fake = FailingLegs(1, elo=lambda step: 0.0, games_end=10)
+        legs = _legs(tmp_path / str(k), fake, tl.WAIT_COPIES_ONLY, driver_starts=_driver_starts([answer]))
+        assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"]
+        assert "rc=1" in (legs.out / "STOP").read_text(encoding="utf-8")
+        assert "rc=1" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+
+
+def test_three_ends_in_a_row_at_a_start_of_the_driver_stop_the_run(tmp_path):
+    """A card that does not come back after the driver's start: the third
+    such end with no step between them stops the run, with a STOP file
+    that says so. Two of them, and then a leg that takes its steps, do
+    not."""
+    fake = FailingLegs(3, elo=lambda step: 0.0, games_end=10)
+    legs = _legs(tmp_path / "three", fake, tl.WAIT_COPIES_ONLY, driver_starts=_driver_starts([1, 0, 1, 0, 1]))
+    assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"] * 3
+    why = (legs.out / "STOP").read_text(encoding="utf-8")
+    assert "3 parts in a row failed at a start of the display driver" in why and "come back" in why
+    assert _waits(fake) == [True, False, False]
+
+    fake = FailingLegs(2, elo=lambda step: 0.0, games_end=10)
+    legs = _legs(tmp_path / "two", fake, tl.WAIT_COPIES_ONLY, driver_starts=_driver_starts([1, 0, 1, 0]))
+    assert legs.run() == 0 and fake.names()[:3] == ["leg to step 10"] * 3 and not (legs.out / "STOP").exists()
+
+
+@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+def test_a_reset_or_the_tools_own_stop_stands_whatever_the_driver_did(tmp_path, flag):
+    """A display reset during the leg stops the run even with a start of
+    the driver logged, and so do the tool's own stops (5, 6): the starts
+    are not even asked for."""
+    fake = FailingLegs(1, elo=lambda step: 0.0, games_end=10)
+    answers = [5]
+    legs = _legs(tmp_path / "reset", fake, *flag, resets=lambda t0: 1, driver_starts=_driver_starts(answers))
+    assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"] and answers == [5]
+    assert "4101" in (legs.out / "STOP").read_text(encoding="utf-8")
+    assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag)
+    for status in (tl.EXIT_FAILED, tl.EXIT_BARRIER):
+        fake = FakeTools(elo=lambda step: 0.0, fail={"leg to step 10": status})
+        legs = _legs(tmp_path / str(status), fake, *flag, driver_starts=_driver_starts(answers))
+        assert legs.run() == status and fake.names() == ["leg to step 10"] and answers == [5]
+        assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag)
+
+
+def test_a_match_that_fails_at_a_start_of_the_display_driver_is_played_on(tmp_path):
+    """The match's tool fails as the driver starts: the same command runs
+    again (it plays on from its games on disk) and its reading is
+    recorded whole; under --wait-copies-only the next leg runs
+    serialized. With no start logged, a failed match is recorded as it
+    is, as before."""
+    fake = FakeTools(elo=lambda step: 12.0, games_end=10, fail={"match at step 10": 1})
+    legs = _legs(tmp_path / "driver", fake, tl.WAIT_COPIES_ONLY, driver_starts=_driver_starts([2, 0]))
+    assert legs.run() == 0
+    assert fake.names() == ["leg to step 10", "match at step 10", "match at step 10", "leg to step 20"]
+    assert [(r["step"], r["complete"], r["elo"]) for r in _records(legs.out)] == [(10, True, 12.0)]
+    assert not (legs.out / "STOP").exists() and _waits(fake) == [True, False]
+    assert "the match at step 10 ended rc=1" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+
+    fake = FakeTools(elo=lambda step: 12.0, games_end=10, fail={"match at step 10": 1})
+    legs = _legs(tmp_path / "none", fake)
+    assert legs.run() == 0 and fake.names() == ["leg to step 10", "match at step 10", "leg to step 20"]
+    assert [(r["step"], r["complete"]) for r in _records(legs.out)] == [(10, False)]
 
 
 @pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])

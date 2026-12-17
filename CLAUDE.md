@@ -239,6 +239,14 @@ The user's, with dates. Ask before acting against one.
   after. Stop such a run with a STOP file:
   a runner that is killed, and a restart of the machine, write the file
   too.
+- **A driver update ends every job on the card.** Each loses its context
+  when Windows starts the display driver again, and no display reset is
+  logged. The legs' runner reads it from Windows' device events
+  (`scripts/local_machine.py`, `display_driver_starts_since`) and runs
+  the part again by itself, with the wait at each launch: it writes
+  `LAUNCH_WAIT`, whose text names the driver. Run the order test on the
+  new driver before removing the file
+  (`training/metrics/wait_cause_20261216/README.md`, "Running them").
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
