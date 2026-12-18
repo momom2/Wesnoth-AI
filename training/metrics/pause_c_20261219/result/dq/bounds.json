@@ -1,0 +1,293 @@
+{
+ "group_npz_sha256": "92caadca5ee24b51b34db17dbb4133190b4934bebe59005c15788464966e9770",
+ "shapes": [
+  "64x16",
+  "32x12"
+ ],
+ "old_ref": "1b4a86c5",
+ "mirrored_sha256": "5f167ba8c9bcdcabe064c3b8dc69aca15510dfddcd4364651fcda09320490ef7",
+ "kernels": [
+  "new d32",
+  "new d64",
+  "old d32",
+  "old d64",
+  "pad3 d32",
+  "pad3 d64",
+  "without the term d32",
+  "without the term d64"
+ ],
+ "launches": 474,
+ "shared_bytes": {
+  "old d32": 11584,
+  "old d64": 14656,
+  "new d32": 11712,
+  "new d64": 14784,
+  "pad3 d32": 11968,
+  "pad3 d64": 15040,
+  "without the term d32": 3084,
+  "without the term d64": 6156
+ },
+ "checks": 1896,
+ "violations": 0,
+ "first_violations": [],
+ "reach": {
+  "Ks[j][c * 4] = (Ks dimension 0)": {
+   "largest": 15,
+   "bound": 16,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Ks[j][c * 4] = (Ks dimension 1)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Vs[j][c * 4] = (Vs dimension 0)": {
+   "largest": 15,
+   "bound": 16,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Vs[j][c * 4] = (Vs dimension 1)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kp[jj][c * 8] = (store_pairs: dst) (Kp dimension 0)": {
+   "largest": 7,
+   "bound": 8,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kp[jj][c * 8] = (store_pairs: dst) (Kp dimension 1)": {
+   "largest": 59,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kp[jj][c * 8] = (store_pairs: dst + 4) (Kp dimension 0)": {
+   "largest": 7,
+   "bound": 8,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kp[jj][c * 8] = (store_pairs: dst + 4) (Kp dimension 1)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Ks[j][c * 4] (Ks dimension 0)": {
+   "largest": 15,
+   "bound": 16,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Ks[j][c * 4] (Ks dimension 1)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Vs[j][c * 4] (Vs dimension 0)": {
+   "largest": 15,
+   "bound": 16,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Vs[j][c * 4] (Vs dimension 1)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kp[jj][c * 4] (Kp dimension 0)": {
+   "largest": 7,
+   "bound": 8,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kp[jj][c * 4] (Kp dimension 1)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Tb[i] = (Tb dimension 0)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[tid][e] = 0.f (Bn dimension 0)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[tid][e] = 0.f (Bn dimension 1)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kn[j] = (Kn dimension 0)": {
+   "largest": 15,
+   "bound": 16,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Kn[j] (Kn dimension 0)": {
+   "largest": 15,
+   "bound": 16,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[u][e] (Bn dimension 0)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[u][e] (Bn dimension 1)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "cu[seg], cu[seg + 1]": {
+   "largest": 4,
+   "bound": 5,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "pos[start + qi]": {
+   "largest": 841,
+   "bound": 842,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "q": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "g": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "o": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "dq": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "delta": {
+   "largest": 13471,
+   "bound": 13472,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "lse": {
+   "largest": 13471,
+   "bound": 13472,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "k (the segment's last key)": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "v (the segment's last key)": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "pos[start + kb + j] (the segment's last key)": {
+   "largest": 841,
+   "bound": 842,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "k": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "v": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "k[start + j0]": {
+   "largest": 862207,
+   "bound": 862208,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "k[start + j0 + 1]": {
+   "largest": 831487,
+   "bound": 831488,
+   "kernel": "old d64",
+   "launch": "time step 2 at 64x16"
+  },
+  "Kn[j], pos[start + kb + j]": {
+   "largest": 841,
+   "bound": 842,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Tb[e] (Tb dimension 0)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[tid][e] += (Bn dimension 0)": {
+   "largest": 31,
+   "bound": 32,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[tid][e] += (Bn dimension 1)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Bn[tid][e] += (a bin the zeroing and the final sum cover)": {
+   "largest": 63,
+   "bound": 64,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "dtab": {
+   "largest": 28671,
+   "bound": 28672,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  },
+  "Tb[i], tab[hd * DIST_ENTRIES + i]": {
+   "largest": 1023,
+   "bound": 1024,
+   "kernel": "old d64",
+   "launch": "time step 0 at 64x16"
+  }
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "time": "2026-12-19 00:47:43",
+ "refused": null,
+ "stop_file": "pause C, 2026-12-19: the stop for departure 12's pin move (698442d7 to b4717c21) and for the registered pause C on the card (docs/large_network_prereg_20261204.md, the entry of 2026-12-19 at 00:41). Written by the run's session at 00:43:39; that session removes it and starts the run again.",
+ "tools_alive": [],
+ "teaching_last_step": {
+  "step": 4210,
+  "chunk": 143,
+  "group": 20,
+  "seconds": 99.08558569999877,
+  "layers_together": true,
+  "others_mb": 898.07421875,
+  "own_mb": 3695.89453125,
+  "time": "2026-12-19 00:44:55"
+ },
+ "checks": {
+  "dq": {
+   "worktree": "C:\\Users\\momom2\\wt\\dq2",
+   "head": "79c2da0eaed37da74ee29b55992b3ee96eedb0a6",
+   "wheel": {
+    "checks": {
+     "GameCore": true,
+     "wheel_current": true
+    },
+    "wheel_phase": 44,
+    "source_phase": 44,
+    "adapter_phase": 44,
+    "wheel_source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec",
+    "source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec"
+   }
+  },
+  "fp16": {
+   "worktree": "C:\\Users\\momom2\\wt\\fp16",
+   "head": "1b213ef27dc947c8c365c7c6c601a9644fdea241",
+   "wheel": {
+    "checks": {
+     "GameCore": true,
+     "wheel_current": true
+    },
+    "wheel_phase": 44,
+    "source_phase": 44,
+    "adapter_phase": 44,
+    "wheel_source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec",
+    "source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec"
+   }
+  }
+ },
+ "card_last_hour": {
+  "display_resets": 0,
+  "driver_starts": 0,
+  "why": null
+ }
+}

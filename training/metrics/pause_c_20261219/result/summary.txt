@@ -1,0 +1,7 @@
+pause C, 2026-12-19 00:47:43 to 2026-12-19 00:56:33: exit 0 (read)
+the card probe before the checks: read right in 2.6 s
+dq (fix/dq-serialized at 79c2da0e, rc=0 in 44 s): ADOPT: every condition of its rule holds. Next: may go into departure 13's pin move
+  dq: rows of 65 over rows of 64, by repeat: {'64x16': [0.9389798066428863, 0.9441997680952251, 0.9375536813542666, 0.9391106048491129, 0.9375958209815172], '32x12': [0.8974948112355643, 0.8939733362201286, 0.8882405849696653, 0.8951162668560891, 0.8939410281949407]}; rows of 67 better still: True; tests: 43 passed in 8.99s; bounds: {'launches': 474, 'checks': 1896, 'violations': 0, 'refused': None}
+fp16 (feature/fp16-trunk-weights at 1b213ef2, rc=0 in 445 s): ADOPT: exact: yes; speed: faster. Next: may go into departure 13's pin move
+  fp16: seconds a take old 58.05, new 56.07 (+3.4% saved; takes of one way within 0.22 s); own_mb {'old': 3422.83984375, 'new': 3133.71484375}; torch's peak allocated {'old': 2766.41064453125, 'new': 2485.18408203125}; group {'chunk': 143, 'group': 21, 'game_sides': 4, 'decisions': 507, 'time_steps': 130}
+Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch, with its probe, before the STOP file goes)

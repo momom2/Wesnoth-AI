@@ -853,4 +853,45 @@ All in the output folder:
 
 ## Result
 
-Not run yet.
+Run on 2026-12-19, 00:47:43 to 00:56:33, in the stop the run made at
+step 4,210 for departure 12's move (the run's session's "stopped" at
+00:47:13, the launch at 00:47:42). Its records are in `result/`. Exit 0:
+every part gave its decision. No display reset, no driver start, no
+fault and no `NOT_ORDINARY`. `--check-relaunch` read 0 at 00:56:44, its
+probe right in 2.4 s, and the run's session was told "done".
+
+- **The card probe before the checks:** right in 2.6 s, float32 and
+  float16, every element.
+- **dq (`fix/dq-serialized` at 79c2da0e): ADOPT,** every condition of its
+  rule:
+  - the kernels' 43 tests passed in 9 s, none skipped, the lock not
+    waited for; `same_code.py` read the 10 kernels without the term
+    identical to `--old-ref` 1b4a86c5;
+  - dq, D and the table's gradient the same to the bit as the old
+    kernel's at every time step at both head sizes, and the checked-out
+    backward's self-test passed;
+  - the new kernel's time over the old one's, by repeat: 0.939, 0.944,
+    0.938, 0.939, 0.938 at 64x16 and 0.897, 0.894, 0.888, 0.895, 0.894
+    at 32x12, so below at every repeat;
+  - the host check before anything ran: 474 launches, 1,896 checks, 0
+    violations; on the card, the guard's 1,418 checks, 0 violations;
+  - rows of 67 read faster still. That is a reading, not a verdict: it is
+    not adopted, and would need a check of its own.
+- **fp16 trunk weights (`feature/fp16-trunk-weights` at 1b213ef2): ADOPT,**
+  exact and faster:
+  - chunk 143, group 21: 4 game-sides, 507 decisions, 130 time steps;
+  - the loss and the six sums the same in all five paired takes, and
+    repeated within each way; no parameter that the old way repeats
+    differs; `encoder.end_turn_token` is not repeated by either way (16
+    float32 spacings by the old way, 32 by the new), within its bar of
+    32;
+  - seconds a take in the paired process (takes 3 and 4 old, 2 and 5
+    new): old 58.16 and 57.94, new 55.98 and 56.16, so 3.4% saved, with
+    the takes of one way within 0.22 s;
+  - in their own processes, a take each: old 63.14 s, new 60.91 s;
+  - the process's own memory: 3,134 MB against 3,423; torch's peak
+    allocated 2,485 MB against 2,766.
+- **What the verdicts do:** both changes may go into departure 13's pin
+  move, each with its branch merged and the departure written first. What
+  each gains in the run's own mode (the wait at copies only) is read from
+  the run's steps after that move.
