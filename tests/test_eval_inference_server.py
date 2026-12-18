@@ -21,11 +21,13 @@ from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 
 
 def _service(window_s: float, max_batch: int, poison=None, health=None, pipelined: bool = False,
-             device_s: float = 0.0, poison_at: str = "launch", log=None, retried=None, release=None):
+             device_s: float = 0.0, poison_at: str = "launch", log=None, retried=None, release=None,
+             on_forward=None):
     """An in-process service over a fake model: each request carries one
     int64, its reply the value doubled; the batch sizes it saw are the
     coalescer's record. A request holding `poison` makes the forward
-    raise; `health` is the device probe.
+    raise; `health` is the device probe. `on_forward` is called with each
+    forward's requests (the serial `infer_fn`, the pipelined launch).
 
     `pipelined`: the pipelined loop over a fake device that runs each
     launched batch for `device_s` seconds after the one before it (a
@@ -51,6 +53,8 @@ def _service(window_s: float, max_batch: int, poison=None, health=None, pipeline
 
     def infer(requests, stats=None):
         seen.append(sum(r.leaves for r in requests))
+        if on_forward is not None:
+            on_forward(requests)
         if retried is not None:
             retried.append(values_of(requests))
         return answer(requests, values_of(requests))
@@ -86,6 +90,8 @@ def _service(window_s: float, max_batch: int, poison=None, health=None, pipeline
 
     def launch(requests, stats=None):
         seen.append(sum(r.leaves for r in requests))
+        if on_forward is not None:
+            on_forward(requests)
         launched = Launched(requests)
         if log is not None:
             log.append(("launch", launched.n, sorted(r.cid for r in requests)))
@@ -206,6 +212,66 @@ def test_a_closed_connection_leaves_the_others_served(pipelined):
         assert _send_together(address, [5, 6]) == {5: (5, [10]), 6: (6, [12])}
     finally:
         svc.stop()
+
+
+@BOTH_LOOPS
+def test_more_ready_requests_than_a_batch_takes_are_served_in_turn(monkeypatch, pipelined):
+    """Twelve clients whose next request is always waiting, at max_batch 4:
+    each is served within 3 batches of the last time, and a batch keeps its
+    requests in the order the wait gave them. Read in the wait's order
+    instead, the first four connections took every batch while the other
+    eight waited: on Windows the wait gives the ready connections in the
+    order they came in, and the legs' matches at cap 8 lost 15 games each
+    to the 20-minute kill. The wait here is the stdlib's, in that order, on
+    every platform (CI's Linux waits through epoll, which gives them in
+    another order)."""
+    from multiprocessing.connection import wait as wait_any
+    from tools import serve_loop
+
+    def in_admission_order(self, timeout):
+        ready = set(wait_any(self.conns, timeout))
+        return [c for c in self.conns if c in ready]
+
+    monkeypatch.setattr(serve_loop._Ready, "wait", in_admission_order)
+    clients, cap, each = 12, 4, 6
+    forwards, first_held, all_sent = [], threading.Event(), threading.Event()
+
+    def on_forward(requests):
+        if not forwards:                 # the first batch holds until every other request is in
+            first_held.set()
+            all_sent.wait(10)
+        forwards.append([r.cid for r in requests])
+
+    svc, address, _seen = _service(window_s=0.0, max_batch=cap, pipelined=pipelined, on_forward=on_forward)
+    conns = []
+    try:
+        for _ in range(clients):
+            conns.append(Client(address))
+        _wait_for(lambda: svc.stats.connections == clients)
+        # The first client's first request is a batch of its own, so the
+        # turns wrap inside a batch: the fourth is (10, 11, 12, 1).
+        conns[0].send_bytes(_request(0))
+        assert first_held.wait(10)
+        for i in range(each):
+            for k, conn in enumerate(conns):
+                if k or i:
+                    conn.send_bytes(_request(100 * k + i))
+        all_sent.set()
+        for k, conn in enumerate(conns):
+            for i in range(each):
+                v = 100 * k + i
+                assert conn.poll(10), (k, i, forwards)
+                assert _reply(conn.recv_bytes()) == (v, [2 * v])
+    finally:
+        all_sent.set()
+        for conn in conns:
+            conn.close()
+        svc.stop()
+    assert all(len(f) <= cap and f == sorted(f) for f in forwards), forwards
+    for cid in range(1, clients + 1):        # connection numbers, in admission order
+        served = [n for n, f in enumerate(forwards) if cid in f]
+        assert len(served) == each, (cid, forwards)
+        assert served[0] <= 3 and all(b - a <= 3 for a, b in zip(served, served[1:])), (cid, forwards)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the buffer is a Windows named pipe's")

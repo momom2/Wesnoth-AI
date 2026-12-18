@@ -31,7 +31,9 @@ only accepts.
 Batching: the serve thread waits for the first ready connection, reads
 every ready request, then reads what arrives within `window_s` up to
 `max_batch` leaves, and runs one forward. Every worker game has one
-decision in flight, so a batch never exceeds the games in flight.
+decision in flight, so a batch never exceeds the games in flight. When
+more requests are ready than a batch takes, the connections read least
+recently go first (`InferenceService._read`).
 
 Here the device idles while the serve thread collects, stages and launches
 a batch and while it writes the replies of the last one;
@@ -39,6 +41,7 @@ tools/serve_pipelined.py overlaps them (opt-in).
 """
 from __future__ import annotations
 
+import itertools
 import logging
 import queue
 import selectors
@@ -192,7 +195,9 @@ class _Ready:
     """The connections the serve thread reads, and a wait for the ones
     with a message: an epoll (or other) selector on POSIX, which costs
     nothing per connection per wait; `multiprocessing.connection.wait`
-    on Windows, whose pipe handles no selector takes."""
+    on Windows, whose pipe handles no selector takes. The two give the
+    ready connections in different orders; the service reads them in
+    its own (`InferenceService._read`)."""
 
     def __init__(self, on_close: Optional[Callable[[Any], None]] = None):
         self.conns: List[Any] = []
@@ -262,6 +267,11 @@ class InferenceService:
         self._incoming: "queue.Queue[Any]" = queue.Queue()
         self._cids: Dict[Any, int] = {}
         self._next_cid = 1
+        # Each connection's place in the read order: the count of reads
+        # (admissions included) at its last one. `_read` takes the least
+        # recently read first.
+        self._last_read: Dict[Any, int] = {}
+        self._reads = itertools.count()
         self._ready = _Ready(on_close=self._closed)
         # The accept thread wakes the serve thread's wait through this pipe
         # when it hands over a connection (and the pipelined loop's waiter
@@ -360,6 +370,7 @@ class InferenceService:
             self.stats.connections += 1
             self._cids[conn] = self._next_cid
             self._next_cid += 1
+            self._last_read[conn] = next(self._reads)
             self._ready.add(conn)
 
     def _release(self, cid: int) -> None:
@@ -368,30 +379,46 @@ class InferenceService:
             self._release_fn(cid)
 
     def _closed(self, conn) -> None:
+        self._last_read.pop(conn, None)
         cid = self._cids.pop(conn, None)
         if cid is not None:
             self._release(cid)
 
     def _read(self, conns, batch: List[Request], leaves: int) -> int:
-        """Read one message from each of `conns` (ready ones) until the
-        batch holds `max_batch` leaves: an infer request joins the batch,
-        a hello is answered, a closed connection is dropped. Returns the
-        batch's leaves."""
+        """Read one message from each of `conns` (ready ones), the least
+        recently read connection first, until the batch holds `max_batch`
+        leaves: an infer request joins the batch, a hello is answered, a
+        closed connection is dropped. Returns the batch's leaves.
+
+        Least recently read first: when more requests are ready than the
+        batch takes, one left waiting is read before any connection read
+        since; with n connections and a cap of c one-leaf requests it is
+        read within n / c batches, rounded up. In the wait's order (on
+        Windows the order the connections came in,
+        `multiprocessing.connection.wait`), the first ones took every batch
+        while they had requests: the legs' matches at steps 2,000 and 3,000
+        (64 games, a cap of 8 positions) each lost 15 games to the
+        20-minute kill. The requests read join the batch in the wait's
+        order, as before, so a batch is the same list as before whenever
+        every ready request fits in it."""
         t0 = time.monotonic()
-        for conn in conns:
+        read: List[Tuple[int, Request]] = []
+        for at in sorted(range(len(conns)), key=lambda i: self._last_read[conns[i]]):
             if leaves >= self._max_batch:
                 break
+            conn = conns[at]
             try:
                 message = conn.recv_bytes()
             except (EOFError, OSError):
                 self._ready.remove(conn)
                 continue
+            self._last_read[conn] = next(self._reads)
             if len(message) < REQUEST_HEAD_BYTES:
                 self._send(conn, error_message(-1, f"a request of {len(message)} bytes"))
                 continue
             kind, rid, n = _REQUEST_HEAD.unpack_from(message, 0)
             if kind == KIND_INFER:
-                batch.append(Request(conn, rid, n, message, self._cids.get(conn, 0)))
+                read.append((at, Request(conn, rid, n, message, self._cids.get(conn, 0))))
                 leaves += n
             elif kind == KIND_RELEASE:
                 self._release(self._cids.get(conn, 0))
@@ -402,6 +429,8 @@ class InferenceService:
                     self._ready.remove(conn)
             else:
                 self._send(conn, error_message(rid, f"unknown message kind {kind}"))
+        read.sort(key=lambda r: r[0])
+        batch.extend(r for _at, r in read)
         self.stats.recv_s += time.monotonic() - t0
         return leaves
 
