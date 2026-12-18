@@ -11,11 +11,15 @@ reads the run's folder and never writes in it.
   or added in it, and a Rust wheel that serves each worktree's code.
 - `run_problems` and `tools_alive`: the same markers and processes, read
   again before each part.
+- `card_theirs`: whether the user's programs hold the card, read from
+  Windows' counters, failing closed: a reading that cannot be taken takes
+  the card as theirs.
 - `run_probe`: the card probe (card_probe.py), in a fresh process, under
-  a hard timeout.
+  a hard timeout, its process tree ended with every wait bounded
+  (`end_tree`).
 - `relaunch_check` and `relaunch_status`: whether the teaching may be
   started again after the pause, and what to do first when not, after a
-  card probe of its own.
+  reading of the card's counters and a card probe of its own.
 
 A copy of pause A's checks.py (training/metrics/pause_a_20261218/checks.py,
 on main since the merge 6233017f; the file as it stands at 69a9ee73).
@@ -25,8 +29,11 @@ functions it shares with pause A's file are byte-identical to pause A's,
 but `git`, `preflight` and `relaunch_check`. The differences:
 - this docstring;
 - the imports: shutil out (pause A's preflight read the disk), tempfile,
-  Tuple and kill_tree in;
+  Tuple and scripts.gpu_yield in;
 - PAUSE_STOP_PREFIX is "pause C" and RUNNER run_pause_c.py;
+- the level of the user's programs (ENGINE_PCT, LEVEL_MB) and the
+  counters' timeout (COUNTERS_TIMEOUT_S) are here, where pause A's runner
+  held its level;
 - RUN_TOOLS also names pause A's runner, the two checks, the card probe
   and the in-process readings' check of 2026-12-18;
 - OPEN and NOT_ORDINARY stand for every part on the card, not only for a
@@ -40,13 +47,15 @@ but `git`, `preflight` and `relaunch_check`. The differences:
   accordingly;
 - `relaunch_check` takes its list of what is alive from `pause_alive`
   (pause A's own line, moved), which counts the runner until ENDED where
-  pause A's counted it until CARD_DONE; it names the runner reading the
-  last part's end after CARD_DONE, gives OPEN only while no runner lives,
-  and its texts name a part on the card where pause A's named a take
-  whose launches did not wait;
+  pause A's counted it until CARD_DONE, and also counts any python
+  process whose command line names the pause's folder; it names the
+  runner reading the last part's end after CARD_DONE, gives OPEN only
+  while no runner lives, and its texts name a part on the card where
+  pause A's named a take whose launches did not wait;
 - REFUSED_FILES, the files a refused start may hold, include the
   relaunch's probe log;
-- `probe_env`, `probe_line`, `run_probe` and `relaunch_status` are new.
+- `card_theirs`, `probe_env`, `probe_line`, `end_tree`, `run_probe` and
+  `relaunch_status` are new.
 """
 from __future__ import annotations
 
@@ -59,8 +68,9 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from scripts import gpu_yield
 from scripts.gpu_yield import tree_pids
-from scripts.local_machine import display_driver_starts_since, display_resets_since, kill_tree
+from scripts.local_machine import display_driver_starts_since, display_resets_since
 
 PAUSE_STOP_PREFIX = "pause C"            # how the orchestrator's STOP file begins (README.md, "Running it")
 HISTORY_S = 3600.0                       # the card's history read before the pause: the last hour
@@ -70,6 +80,12 @@ RUN_TOOLS = ("pg_teach", "teach_local", "teach_legs_local", "chain_20261207", "m
              "two_steps_both_ways", "order_test", "async_hazard", "fault_stages", "profile_group", "pass_tokens",
              "run_pause_a", "dq_bins", "one_group_both_ways", "pdh_beside_hip", "card_probe")
 RUNNER = "run_pause_c.py"
+# The card is the user's while another program uses 25% of an engine or holds 3,600 MB: the checks' own level
+# (training/metrics/wait_cause_20261216/two_steps_both_ways.py, OTHERS_MB), which each reads again.
+ENGINE_PCT, LEVEL_MB = 25.0, 3600.0
+# Each of the two readings of the card's counters (Get-Counter for the engines' time, PDH for the memory), at
+# most: they answered in 1.6 s and 0.1 s on 2026-12-18. One that does not answer reads as no reading.
+COUNTERS_TIMEOUT_S = 20.0
 # Each git call and each run of kernel_status.py in the checks before the pause, at most: they answer in under
 # a second here, and the pause's bound counts from the runner's start (README.md, "The bound").
 GIT_TIMEOUT_S = 20.0
@@ -80,9 +96,11 @@ WHEEL_TIMEOUT_S = 60.0
 PROBE = Path(__file__).resolve().parent / "card_probe.py"
 PROBE_TIMEOUT_S = 120.0
 PROBE_GRACE_S = 5.0
-# --check-relaunch waits this long for ENDED when CARD_DONE stands and the runner still lives: its reads of the
-# last part's end (a settle of 10 s and four queries of Windows of about 2 s each) come after CARD_DONE.
-ENDED_WAIT_S = 30.0
+# The runner writes ENDED within AFTER_CARD_DONE_S of CARD_DONE: its one reading of Windows after the last part (a
+# settle of 10 s, then the resets and the driver's starts since the pause began, given up past 100 s) and its
+# records. --check-relaunch waits that long for ENDED, and 10 s more, when CARD_DONE stands and the runner lives.
+AFTER_CARD_DONE_S = 120.0
+ENDED_WAIT_S = AFTER_CARD_DONE_S + 10.0
 # Files in --out (README.md, "Outputs").
 OPEN = "OPEN"                            # stands while a part of the pause runs on the card
 NOT_ORDINARY = "NOT_ORDINARY"            # an end of a part on the card that was not an ordinary one
@@ -298,11 +316,17 @@ def set_priority(idle: bool = False) -> None:
 
 
 def pause_alive(out: Path) -> List[str]:
-    """The processes of the run or of the pause alive (tools_alive), the
-    pause's runner among them until it writes ENDED: after CARD_DONE it is
-    on the CPU, but it still reads the last part's end (display resets,
-    starts of the driver, HIP errors in its logs), which may be a fault."""
-    return tools_alive() if (out / ENDED).is_file() else tools_alive(RUN_TOOLS + (RUNNER,))
+    """The processes of the run or of the pause alive (tools_alive): the
+    run's tools and the pause's programs, any python process whose command
+    line names the pause's folder (every process of a part carries it, the
+    dq tests' pytest among them, whose own names none of RUN_TOOLS), and
+    the pause's runner until it writes ENDED: after CARD_DONE it is on the
+    CPU, but it still reads the last part's end (display resets, starts of
+    the driver, HIP errors in its logs), which may be a fault."""
+    names = RUN_TOOLS + (str(out), out.as_posix())
+    if (out / ENDED).is_file():
+        return [line for line in tools_alive(names) if RUNNER not in line]
+    return tools_alive(names + (RUNNER,))
 
 
 def relaunch_check(out: Path, run: Path) -> List[str]:
@@ -344,6 +368,39 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
     return blockers
 
 
+def card_theirs(timeout_s: float = COUNTERS_TIMEOUT_S) -> Optional[str]:
+    """Why the card is the user's now, or None when it is free: Windows'
+    counters (scripts/gpu_yield.py) read once, outside this process's tree,
+    against ENGINE_PCT and LEVEL_MB. It fails closed. gpu_yield reads a
+    counter that timed out or failed as no use (an engine reading with no
+    process, a memory reading with no adapter), which would read as free:
+    here such a reading says that the counters could not be read, and the
+    card is taken as the user's. A reading that answers is never empty on
+    this machine: on 2026-12-18 it named 16 processes on the card's engines
+    and 3 adapters."""
+    unread: List[str] = []
+
+    def engines() -> Dict[int, float]:
+        use = gpu_yield.gpu_use_by_pid(timeout_s)
+        if not use:
+            unread.append("the engines' time")
+        return use
+
+    def memory() -> gpu_yield.Memory:
+        reading = gpu_yield.gpu_memory(timeout_s)
+        if not reading[0]:
+            unread.append("the adapters' memory")
+        return reading
+
+    policy = gpu_yield.GpuYield(threshold=ENGINE_PCT, memory_mb=LEVEL_MB, sample=engines, memory_sample=memory)
+    why = policy.busy_now(tree_pids(os.getpid()))
+    if why:
+        return why
+    if unread:
+        return f"its counters could not be read ({' and '.join(unread)}), so it is taken as the user's"
+    return None
+
+
 def probe_env() -> Dict[str, str]:
     """The probe's environment: this process's, every launch waited for
     (AMD_SERIALIZE_KERNEL=3, no AMD_SERIALIZE_COPY), nothing of the
@@ -367,16 +424,48 @@ def probe_line(log: Path) -> Dict:
     return {}
 
 
+def end_tree(p: subprocess.Popen, grace_s: float) -> List[int]:
+    """`p` and every process under it ended as scripts/local_machine.py's
+    kill_tree ends them (terminate, `grace_s`, kill, `grace_s`), with no
+    wait past that: kill_tree's last wait, for `p` itself, has no bound,
+    and a process stuck in the driver may not end. The ids of those still
+    alive after it; empty when every one ended."""
+    import psutil
+    try:
+        root = psutil.Process(p.pid)
+        procs = [root] + root.children(recursive=True)     # listed before the root goes
+    except psutil.NoSuchProcess:
+        procs = []
+    for q in procs:
+        try:
+            q.terminate()
+        except psutil.NoSuchProcess:
+            pass
+    _gone, alive = psutil.wait_procs(procs, timeout=grace_s)
+    for q in alive:
+        try:
+            q.kill()
+        except psutil.NoSuchProcess:
+            pass
+    _gone, alive = psutil.wait_procs(alive, timeout=grace_s)
+    try:
+        p.wait(timeout=0.5)                     # its status, when it has ended
+    except subprocess.TimeoutExpired:
+        pass
+    return sorted(q.pid for q in alive)
+
+
 def run_probe(python: Path, log: Path, device: str = "cuda", timeout_s: float = PROBE_TIMEOUT_S,
               script: Path = PROBE) -> Dict:
     """The card probe (card_probe.py) in a fresh process: `python -I`, from
     an empty temporary folder, so that nothing of any checkout is on its
     path, in `probe_env`. Its output is appended to `log`. Past
-    `timeout_s` its process tree is killed (kill_tree). "ok" only when it
-    ended 0 and its line says every value read right; "why" otherwise."""
+    `timeout_s` its process tree is ended (`end_tree`), and "survivors"
+    names the processes that would not end. "ok" only when it ended 0 and
+    its line says every value read right; "why" otherwise."""
     cmd = [str(python), "-I", str(script), "--device", device]
     log.parent.mkdir(parents=True, exist_ok=True)
-    t0, rc = time.monotonic(), None
+    t0, rc, survivors = time.monotonic(), None, []
     with tempfile.TemporaryDirectory(prefix="pause_c_probe_", ignore_cleanup_errors=True) as cwd:
         with open(log, "a", encoding="utf-8") as f:
             f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(cmd)} (in {cwd})\n")
@@ -388,28 +477,33 @@ def run_probe(python: Path, log: Path, device: str = "cuda", timeout_s: float = 
                 pass
             finally:
                 if p.poll() is None or rc is None:
-                    kill_tree(p, grace_s=PROBE_GRACE_S)
+                    survivors = end_tree(p, grace_s=PROBE_GRACE_S)
     reading = probe_line(log)
     ok = rc == 0 and reading.get("ok") is True
     if ok:
         why = None
+    elif survivors:
+        why = (f"did not finish in {timeout_s:g} s, and its processes {survivors} could not be ended: they may hold "
+               f"the card")
     elif rc is None:
         why = f"did not finish in {timeout_s:g} s: its process tree was killed"
     else:
         why = f"ended rc={rc}: {reading.get('why') or 'with no line of its reading'}"
     return {"ok": ok, "rc": rc, "seconds": round(time.monotonic() - t0, 1), "why": why, "reading": reading,
-            "log": str(log)}
+            "log": str(log), "survivors": survivors}
 
 
 def relaunch_status(out: Path, run: Path, python: Path, timeout_s: float = PROBE_TIMEOUT_S) -> Tuple[int, List[str]]:
     """--check-relaunch (README.md, "Running it"): its exit status and its
     lines. With CARD_DONE standing, no ENDED and the runner alive, it waits
     up to ENDED_WAIT_S for ENDED. With a process of the run or of the pause
-    alive (the runner until ENDED), the probe is not run: 4. Otherwise a
-    fresh card probe (`run_probe`, its log RELAUNCH_PROBE_LOG in `out`): 6
-    when it did not read right or did not finish, whatever else stands (the
-    card is not shown to compute); else 4 when `relaunch_check` names
-    something, and 0 when it names nothing."""
+    alive (the runner until ENDED), the probe is not run: 4. Nor is it
+    while the user's programs hold the card, or its counters cannot be
+    read (`card_theirs`): 4. Otherwise a fresh card probe (`run_probe`, its
+    log RELAUNCH_PROBE_LOG in `out`): 6 when it did not read right or did
+    not finish, whatever else stands (the card is not shown to compute);
+    else 4 when `relaunch_check` names something, and 0 when it names
+    nothing."""
     deadline = time.monotonic() + ENDED_WAIT_S
     while ((out / CARD_DONE).is_file() and not (out / ENDED).is_file() and time.monotonic() < deadline
            and tools_alive((RUNNER,))):
@@ -418,6 +512,13 @@ def relaunch_status(out: Path, run: Path, python: Path, timeout_s: float = PROBE
     if pause_alive(out):
         return 4, blockers + ["the card probe was not run: a process of the run or of the pause is alive (above). "
                               "Run --check-relaunch again once none is"]
+    try:
+        theirs = card_theirs()
+    except Exception as e:                      # an error of the reading's own: no probe on an unread card
+        theirs = f"its counters could not be read ({type(e).__name__}: {e}), so it is taken as the user's"
+    if theirs:
+        return 4, blockers + [f"the card probe was not run: the card is the user's ({theirs}). Run --check-relaunch "
+                              f"again once it is free"]
     probe = run_probe(python, out / RELAUNCH_PROBE_LOG, timeout_s=timeout_s)
     if not probe["ok"]:
         lines = [f"the card is not shown to compute: the card probe {probe['why']} ({probe['log']}). Relaunch "

@@ -124,9 +124,10 @@ def test_a_probe_that_hangs_or_ends_without_its_reading_does_not_read_right(tmp_
 @pytest.fixture
 def relaunch(tmp_path, monkeypatch):
     """--check-relaunch with the probe stood in for (it reads right unless
-    `s.ok` is False; `s.probes` counts its runs) and the process list
-    (`s.alive`, matched by the names asked)."""
-    s = SimpleNamespace(ok=True, alive=[], probes=0, out=tmp_path / "out", run=tmp_path / "run")
+    `s.ok` is False; `s.probes` counts its runs), the process list
+    (`s.alive`, matched by the names asked) and the card's counters
+    (`s.theirs`, checks.card_theirs)."""
+    s = SimpleNamespace(ok=True, alive=[], probes=0, out=tmp_path / "out", run=tmp_path / "run", theirs=None)
     s.out.mkdir()
     s.run.mkdir()
 
@@ -138,6 +139,13 @@ def relaunch(tmp_path, monkeypatch):
     monkeypatch.setattr(checks, "run_probe", probe)
     monkeypatch.setattr(checks, "tools_alive",
                         lambda names=checks.RUN_TOOLS: [x for x in s.alive if any(t in x for t in names)])
+
+    def theirs(timeout_s=checks.COUNTERS_TIMEOUT_S):
+        if isinstance(s.theirs, Exception):
+            raise s.theirs
+        return s.theirs
+
+    monkeypatch.setattr(checks, "card_theirs", theirs)
     return s
 
 
@@ -165,6 +173,23 @@ def test_check_relaunch_is_6_when_the_probe_does_not_read_right_whatever_else_st
     lines = text.splitlines()
     assert code == 6 and lines[0].startswith("the card is not shown to compute")
     assert any(x.startswith("also standing: FAULT") and "LAUNCH_WAIT" in x for x in lines[1:])
+
+
+@pytest.mark.parametrize("theirs, why", [
+    ("python.exe (pid 7) at 90% of a GPU engine", "python.exe (pid 7) at 90% of a GPU engine"),
+    ("its counters could not be read (the engines' time), so it is taken as the user's", "the engines' time"),
+    (OSError("no answer"), "its counters could not be read (OSError: no answer), so it is taken as the user's"),
+])
+def test_check_relaunch_does_not_probe_on_the_users_card(relaunch, capsys, theirs, why):
+    """The relaunch's probe is a part of the pause on the card: Windows'
+    counters are read before it, and it does not start while the user's
+    programs work on the card or the counters cannot be read."""
+    relaunch.theirs = theirs
+    code, text = check(relaunch, capsys)
+    assert code == 4 and relaunch.probes == 0
+    assert "the card probe was not run: the card is the user's (" in text and why in text
+    relaunch.theirs = None
+    assert check(relaunch, capsys)[0] == 0 and relaunch.probes == 1
 
 
 RUNNER_LINE = "pid 9: python -u training/metrics/pause_c_20261219/run_pause_c.py --out x"
@@ -208,6 +233,34 @@ def test_check_relaunch_waits_for_the_runners_end_after_card_done(relaunch, caps
     assert (code, relaunch.probes) == (0, 1) and 0.9 <= time.monotonic() - t0 < 10.0, text
 
 
+def test_a_probe_that_would_not_end_does_not_hold_the_check(tmp_path, monkeypatch):
+    """A probe stuck in the driver may not end when it is killed: the
+    probe's every wait is bounded (checks.end_tree, where kill_tree's last
+    wait has none), and it does not read right, naming the processes left."""
+    psutil = pytest.importorskip("psutil")
+    terminate, kill = psutil.Process.terminate, psutil.Process.kill
+    monkeypatch.setattr(psutil.Process, "terminate", lambda self: None)
+    monkeypatch.setattr(psutil.Process, "kill", lambda self: None)
+    monkeypatch.setattr(checks, "PROBE_GRACE_S", 0.5)
+    script = tmp_path / "fake_probe.py"
+    script.write_text(HANG, encoding="utf-8")
+    t0 = time.monotonic()
+    r = checks.run_probe(Path(sys.executable), tmp_path / "probe.log", device="cpu", timeout_s=2, script=script)
+    took = time.monotonic() - t0
+    monkeypatch.setattr(psutil.Process, "terminate", terminate)
+    monkeypatch.setattr(psutil.Process, "kill", kill)
+    try:
+        assert took < 2 + 2 * 0.5 + 5, took
+        assert not r["ok"] and r["rc"] is None and r["survivors"], r
+        assert r["why"].startswith(f"did not finish in 2 s, and its processes {r['survivors']} could not be ended")
+    finally:
+        for pid in r["survivors"]:
+            try:
+                psutil.Process(pid).kill()
+            except psutil.NoSuchProcess:
+                pass
+
+
 # Its child holds none of the parent's pipes, so that the parent's output ends when the parent does.
 ORPHAN = ("import subprocess, sys; d = subprocess.DEVNULL; p = subprocess.Popen([sys.executable, '-c', "
           "'import time; time.sleep(60)', *sys.argv[1:]], stdin=d, stdout=d, stderr=d); print(p.pid)")
@@ -246,6 +299,30 @@ def test_commands_in_the_pinned_worktree_do_not_stop_the_pause():
         assert listed & mine_named
     finally:
         for pid in family(quiet) | family(named):
+            try:
+                psutil.Process(pid).kill()
+            except psutil.NoSuchProcess:
+                pass
+
+
+def test_the_relaunch_check_counts_a_process_that_names_the_pauses_folder(tmp_path):
+    """A part's process whose parent died (the dq tests' pytest names none
+    of RUN_TOOLS) is still the pause's: every process of a part names its
+    folder. The runner's own line counts only until ENDED."""
+    psutil = pytest.importorskip("psutil")
+    out = tmp_path / "pause_out"
+    out.mkdir()
+    stray = orphan("-m", "pytest", "tests/test_hip_kernels.py", "--dq-bounds-out", str(out / "dq" / "guard_tests"))
+    try:
+        time.sleep(1.0)
+        pids = family(stray)
+        listed = {int(line.split(":")[0].split()[1]) for line in checks.pause_alive(out)}
+        assert pids and listed & pids
+        (out / checks.ENDED).write_text("5 FAULT: x\n")
+        listed = {int(line.split(":")[0].split()[1]) for line in checks.pause_alive(out)}
+        assert listed & pids
+    finally:
+        for pid in family(stray):
             try:
                 psutil.Process(pid).kill()
             except psutil.NoSuchProcess:

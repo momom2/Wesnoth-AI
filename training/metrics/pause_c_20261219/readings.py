@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Tuple
 
 DECISIONS = ("ADOPT", "OPEN", "DO NOT ADOPT")
 ABORT_STATUS = 3          # abort()'s exit status on Windows; pytest's internal error shares it
@@ -33,9 +33,18 @@ LOCK_WAIT = "another pytest holds the lock"     # pytest_locked.py's line when i
 THEIRS = "the card is the user's"
 GUARD_DIRS = ("guard_tests", "guard_timing")    # dq_bins.py's GUARD_DIRS: where a part's guard writes refused.json
 # The reasons the card's own tests skip for (tests/test_hip_kernels.py and tests/test_hip_distance.py, the same
-# at 79c2da0e as at bf8a1577): a test skipped for one of them did not run on the card, so dq's first condition
-# was not read there.
+# at 79c2da0e as at bf8a1577). On the pause's card, which the probe has just read right, either is anomalous. The
+# first means the kernels' library failed to build or to pass its self-test there: the error it caught may be a
+# HIP error, and it is only logged as a warning, which pytest's capture keeps out of tests.log. The second means
+# the card did not report gfx1032, the RX 6600's architecture.
 CARD_SKIPS = ("needs a ROCm GPU the HIP kernel serves", "the digests are of gfx1032's code")
+# The statuses of dq's parts that its exit 2 may carry (a refusal or a stop beside it): dq_bins.py gives 2
+# whenever a guard's refused.json stands, before it reads the part's status. The tests' pytest: 0 (the refusal was
+# the timing's), 1 (a test failed: the refused launch's own), 2 (interrupted: the plugin stops the session after
+# a refused launch), 4 (a usage error: the plugin's refusal at its start). The timing: 0, and card_worker's 2 for
+# a refusal. None: not run, or stopped for the user's programs.
+TESTS_BESIDE_EXIT_2 = (None, 0, 1, 2, 4)
+TIMING_BESIDE_EXIT_2 = (None, 0, 2)
 
 
 def load_json(path: Path) -> Dict:
@@ -62,14 +71,80 @@ def crashed(rc: Optional[int]) -> bool:
     return rc is not None and (rc > 255 or rc < 0 or rc == ABORT_STATUS)
 
 
+def lines_after(text_: str, marker: str) -> List[str]:
+    """The non-blank lines of `text_` after its first line that holds
+    `marker`, run_tool's "==== " headers aside; [] without such a line."""
+    lines = text_.splitlines()
+    for k, line in enumerate(lines):
+        if marker in line:
+            return [x for x in lines[k + 1:] if x.strip() and not x.startswith("==== ")]
+    return []
+
+
+def tests_cut(tests: str, part: Dict) -> Tuple[str, str]:
+    """The kernels' tests cut at --cut-min (status 124): a fault once their
+    pytest ran (the runner's poll saw it, or it printed after
+    pytest_locked.py's line of its wait for the machine's lock) or with no
+    wait for the lock: they take about 20 s, so they may have hung on the
+    card. Cut while they waited, with no sight and no output of their
+    pytest, they may still have taken the lock in the last seconds, between
+    two of the runner's looks and before pytest printed anything: the two
+    cannot be told apart, so that end is not read as ordinary (NOT READ)."""
+    if part.get("pytest_seen"):
+        return "FAULT", (f"the kernels' tests ran from {part['pytest_seen']} and were cut at --cut-min "
+                         f"(dq/tests.log): they take about 20 s, so they may have hung on the card")
+    if LOCK_WAIT not in tests:
+        return "FAULT", ("the kernels' tests were cut at --cut-min with no wait for the machine's pytest lock "
+                         "(dq/tests.log): they may have hung on the card")
+    after = lines_after(tests, LOCK_WAIT)
+    if after:
+        return "FAULT", (f"the kernels' tests printed after taking the machine's pytest lock ({after[0].strip()[:80]!r}) "
+                         f"and were cut at --cut-min (dq/tests.log): they may have hung on the card")
+    return "NOT READ", ("the kernels' tests were cut at --cut-min while they waited for the machine's pytest lock, or "
+                        "just after taking it: their pytest was not seen and printed nothing, and the two cannot be "
+                        "told apart (dq/tests.log)")
+
+
+def beside_exit_2(r: Dict, tests: str, card: str, part: Dict) -> Optional[Tuple[str, str]]:
+    """What dq's exit 2 carries besides its refusal or its stop: its parts'
+    statuses in result.json, which dq_bins.py does not read when a guard's
+    refused.json stands. A crash's is a fault (the timing's 3 is abort()'s
+    unless card.log holds the launch bound's line); the tests cut at
+    --cut-min are read as under its exit 4 (`tests_cut`); the timing cut is
+    a fault; a status none of TESTS_BESIDE_EXIT_2 and TIMING_BESIDE_EXIT_2
+    is none of a refusal's or a stop's own (NOT READ). None when the
+    statuses are a refusal's or a stop's."""
+    tests_rc, timing_rc = (r.get("tests") or {}).get("rc"), (r.get("timing") or {}).get("rc")
+    if crashed(tests_rc):
+        return "FAULT", f"the kernels' tests ended with status {tests_rc}, a crash's, beside its exit 2 (dq/tests.log)"
+    if crashed(timing_rc) and not (timing_rc == ABORT_STATUS and BOUND_LINE in card):
+        return "FAULT", f"its timing ended with status {timing_rc}, a crash's, beside its exit 2 (dq/card.log)"
+    if tests_rc == 124:
+        return tests_cut(tests, part)
+    if timing_rc == 124:
+        return "FAULT", "its timing was cut at --cut-min beside its exit 2 (dq/card.log): it may have hung on the card"
+    if tests_rc not in TESTS_BESIDE_EXIT_2 or timing_rc not in TIMING_BESIDE_EXIT_2:
+        return "NOT READ", (f"beside its exit 2 ({r.get('ended')}), its tests ended rc={tests_rc} and its timing "
+                            f"rc={timing_rc}: not a refusal's or a stop's own statuses")
+    return None
+
+
 def read_dq(d: Path, rc: int, part: Dict) -> Dict:
     """dq_bins.py card's reading in its --out `d`, and its verdict by its own
     rule and exits (its README, "The card check", at 79c2da0e). `part` is
     the runner's record of the part: "pytest_seen", when its poll first saw
     the tests' pytest run (pytest_locked.py starts it once it holds the
-    machine's lock).
-    - 0: its decision, `adopt_new`; an adoption whose tests skipped for want
-      of the card (CARD_SKIPS) gives no verdict.
+    machine's lock). First what may be the card's:
+    - 2: its parts' statuses beside its refusal or its stop
+      (`beside_exit_2`);
+    - 3 with no line of its launch bound in card.log: a fault (abort()'s
+      status);
+    - 4, which takes every status of its tests' but 0 (result.json's
+      tests.rc): a crash's status is a fault; 124, their cut at --cut-min,
+      is read by `tests_cut`.
+    Then, whatever its exit, a test skipped for want of the card
+    (CARD_SKIPS) is NOT READ. Then its own ends:
+    - 0: its decision, `adopt_new`.
     - 2: STOPPED when the user's programs held the card (THEIRS: in
       result.json's "ended", or, with no result.json, its console's line
       "not started, the card is the user's"); else NOT RUN, an ordinary end
@@ -80,16 +155,12 @@ def read_dq(d: Path, rc: int, part: Dict) -> Dict:
       question (a part's refused.json: a launch out of bounds, a process in
       another mode, a compiled kernel's shared memory short, a checkout
       changed under it), or same_code.py with no reading.
-    - 3: no verdict, beside its line of the launch bound in card.log; else a
-      fault (abort()'s status).
-    - 4 takes every status of its tests' but 0 (result.json's tests.rc): 1
-      with a failure in their summary is its rejection; 124, their cut at
-      --cut-min, gives no verdict only when it fell while they waited for
-      the lock, no pytest of theirs having run, and is a fault otherwise
-      (they take about 20 s, so they may have hung on the card); a crash's
-      status is a fault; any other status is none of its ends."""
+    - 3: no verdict, beside its line of the launch bound in card.log.
+    - 4: its tests' 1 with a failure in their summary is its rejection; any
+      other status is none of its ends."""
     r = load_json(d / "result.json")
     tests = text(d / "tests.log")
+    card = text(d / "card.log")
     summary = [line.strip("= ") for line in tests.splitlines() if re.search(r"\d+ (passed|failed|error)", line)]
     skipped = [line.strip() for line in tests.splitlines()
                if line.startswith("SKIPPED") and any(why in line for why in CARD_SKIPS)]
@@ -112,11 +183,24 @@ def read_dq(d: Path, rc: int, part: Dict) -> Dict:
         out.update(verdict=v, why=why)
         return out
 
+    if rc == 2:
+        beside = beside_exit_2(r, tests, card, part)
+        if beside:
+            return verdict(*beside)
+    if rc == 3 and BOUND_LINE not in card:
+        return verdict("FAULT", f"it ended 3 with no line of its launch bound in dq/card.log: its timing's worker "
+                                f"ended with abort()'s status ({r.get('ended')})")
+    if rc == 4:
+        if crashed(tests_rc):
+            return verdict("FAULT", f"the kernels' tests ended with status {tests_rc}, a crash's (dq/tests.log)")
+        if tests_rc == 124:
+            return verdict(*tests_cut(tests, part))
+    if skipped:
+        return verdict("NOT READ", f"the kernels' tests skipped for want of the card ({'; '.join(skipped)[:300]}, "
+                                   f"dq/tests.log) on a card the probe had just read right: the kernels' library did "
+                                   f"not build or pass its self-test there, or the card did not report gfx1032, and "
+                                   f"no error of it is in tests.log")
     if rc == 0 and isinstance(r.get("adopt_new"), bool):
-        if r["adopt_new"] and skipped:
-            return verdict("NO VERDICT", f"every condition holds, but the kernels' tests skipped without the card "
-                                         f"({'; '.join(skipped)[:300]}, dq/tests.log): its first condition was "
-                                         f"not read on the card")
         failed = [c for c, holds in (r.get("conditions") or {}).items() if not holds]
         return verdict("ADOPT", "every condition of its rule holds") if r["adopt_new"] else \
             verdict("DO NOT ADOPT", f"conditions not met: {failed}")
@@ -128,26 +212,11 @@ def read_dq(d: Path, rc: int, part: Dict) -> Dict:
                                       f"{r.get('ended') or last_lines(console)}")
         return verdict("NOT RUN", r.get("ended") or last_lines(console))
     if rc == 3:
-        if BOUND_LINE in text(d / "card.log"):
-            return verdict("NO VERDICT", "the launch bound stopped the timing (dq/card.log)")
-        return verdict("FAULT", f"it ended 3 with no line of its launch bound in dq/card.log: its timing's worker "
-                                f"ended with abort()'s status ({r.get('ended')})")
+        return verdict("NO VERDICT", "the launch bound stopped the timing (dq/card.log)")
     if rc == 4:
         if tests_rc == 1 and summary and re.search(r"\d+ (failed|error)", summary[-1]):
             return verdict("DO NOT ADOPT", f"the kernels' tests failed ({summary[-1]}, dq/tests.log); the timing "
                                            f"was not run")
-        if tests_rc == 124:
-            if part.get("pytest_seen"):
-                return verdict("FAULT", f"the kernels' tests ran from {part['pytest_seen']} and were cut at "
-                                        f"--cut-min (dq/tests.log): they take about 20 s, so they may have hung "
-                                        f"on the card")
-            if waited:
-                return verdict("NO VERDICT", "the kernels' tests were cut at --cut-min while they waited for the "
-                                             "machine's pytest lock, no pytest of theirs having run (dq/tests.log)")
-            return verdict("FAULT", "the kernels' tests were cut at --cut-min with no wait for the machine's pytest "
-                                    "lock (dq/tests.log): they may have hung on the card")
-        if crashed(tests_rc):
-            return verdict("FAULT", f"the kernels' tests ended with status {tests_rc}, a crash's (dq/tests.log)")
         return verdict("NOT READ", f"the kernels' tests ended rc={tests_rc}, which is not their failure "
                                    f"(dq/tests.log: {summary[-1] if summary else last_lines(d / 'tests.log')})")
     return verdict("NOT READ", f"it ended rc={rc}: {r.get('ended') or last_lines(d.parent / 'dq.log')}")
