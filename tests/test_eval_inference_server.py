@@ -27,7 +27,8 @@ def _service(window_s: float, max_batch: int, poison=None, health=None, pipeline
     int64, its reply the value doubled; the batch sizes it saw are the
     coalescer's record. A request holding `poison` makes the forward
     raise; `health` is the device probe. `on_forward` is called with each
-    forward's requests (the serial `infer_fn`, the pipelined launch).
+    forward's requests (`infer_fn`, which the pipelined loop also calls
+    for its retries, and the pipelined launch).
 
     `pipelined`: the pipelined loop over a fake device that runs each
     launched batch for `device_s` seconds after the one before it (a
@@ -212,6 +213,42 @@ def test_a_closed_connection_leaves_the_others_served(pipelined):
         assert _send_together(address, [5, 6]) == {5: (5, [10]), 6: (6, [12])}
     finally:
         svc.stop()
+
+
+@BOTH_LOOPS
+def test_hellos_releases_and_new_connections_leave_no_connection_behind(pipelined):
+    """Inside a window: a client says hello, asks, releases its memory,
+    asks again and goes; another comes and goes; three ask at once; one
+    is still there when the service stops. Every request is answered,
+    each release and each close gives up the connection's states, and the
+    stopped service keeps no record of a connection: a stale one in the
+    reading order would end the serve thread at its next read."""
+    from tools.serve_loop import HELLO_MESSAGE, RELEASE_MESSAGE
+    released = []
+    svc, address, _seen = _service(window_s=0.05, max_batch=4, pipelined=pipelined, release=released.append)
+    try:
+        c = Client(address)
+        c.send_bytes(HELLO_MESSAGE)
+        assert c.recv() == {"hello": True}
+        for v, then in ((1, RELEASE_MESSAGE), (2, None)):
+            c.send_bytes(_request(v))
+            assert _reply(c.recv_bytes()) == (v, [2 * v])
+            if then is not None:
+                c.send_bytes(then)
+        c.close()
+        again = Client(address)
+        again.send_bytes(_request(3))
+        assert _reply(again.recv_bytes()) == (3, [6])
+        again.close()
+        assert _send_together(address, [4, 5, 6]) == {v: (v, [2 * v]) for v in (4, 5, 6)}
+        left = Client(address)
+        left.send_bytes(_request(7))
+        assert _reply(left.recv_bytes()) == (7, [14])
+        _wait_for(lambda: len(released) == 6)
+    finally:
+        svc.stop()
+    assert sorted(released) == [1, 1, 2, 3, 4, 5, 6] and svc._last_read == {}
+    left.close()
 
 
 @BOTH_LOOPS
