@@ -102,7 +102,9 @@ procedure in one command:
 
 A re-run of the same command resumes, and a display-driver reset stops
 the match. An attempt that a driver update ends is played again once the
-driver has settled. `--per-game-timeout-min` sets how long a game may run
+driver has settled; three such ends in a row with no game played between
+them stop it as a reset does (exit 5, a STOP file).
+`--per-game-timeout-min` sets how long a game may run
 before it is killed (run_elo_batch's own 20 minutes by default).
 `--yield-gpu PCT` steps aside while another program uses the GPU and
 resumes after quiet minutes (docs/local_machine_use_20261029.md).

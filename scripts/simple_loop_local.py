@@ -13,8 +13,11 @@ One round is one optimizer step:
    local pool of scripts/match_local.py): --past-games of them against one
    past self, drawn uniformly from the pool, the rest against itself. The
    pool is the start network and every checkpoint a match has read. A
-   game killed past GAME_TIMEOUT_MIN minutes leaves no record and is
-   missing: a set short of more than LOST_MAX games ends the run.
+   game killed past its time limit (`play_limits`: GAME_TIMEOUT_MIN
+   minutes, or the play's time budget when that is shorter) leaves no
+   record and is missing: a set short of more than LOST_MAX games ends
+   the run. The play's seeds, command line and limits are in
+   scripts/simple_loop_play.py.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -59,8 +62,12 @@ reset runs again as it was once no start has been logged for
 DRIVER_QUIET_MIN minutes, with the waits it had (the pass serialized,
 scripts/local_machine.py `tool_env`): a pass from its start, a play or a
 match from its games on disk. A tool's ordinary ends and its own stops
-(the pass's refusal; the match's STOP and display reset) are never the
-driver's. DRIVER_ENDS_MAX such ends of one tool in a row stop the run.
+(the pass's refusal; the match's OWN_STOPS: a STOP file, a display
+reset, its own DRIVER_ENDS_MAX-th end at a start) are never the
+driver's, and neither is the end of a match that rode out a start
+itself (scripts/match_local.py): no start is ridden out twice.
+DRIVER_ENDS_MAX such ends of one part in a row (a set of games, played
+again or not; a pass; a match) stop the run.
 
 In --out: config.json (a later start with another configuration is
 refused; --lr, --lam and --max-rounds may change, --lam not under a pass's
@@ -80,13 +87,12 @@ import argparse
 import json
 import math
 import os
-import random
 import shutil
 import statistics
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -97,36 +103,25 @@ from scripts.local_machine import (  # noqa: E402
     default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
     reset_reason, run_match, run_tool,
 )
-from scripts.match_local import POOL  # noqa: E402
+from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
+from scripts.simple_loop_play import (  # noqa: E402
+    GAME_TIMEOUT_MIN, LOST_MAX, PAST_SEED_OFFSET, PLAY_DRAIN_MIN, PLAY_ENDS, ROUND_SEEDS, SEED_BASE, SLOTS,
+    count_results, draw_past, play_argv, play_limits, round_seeds,
+)
 from tools.eval_provenance import file_sha256  # noqa: E402
 
 GAMES = 128                 # a round's games (user ruling 2026-11-17, a number to revise)
 PAST_GAMES = 26             # 20% of them against a past self (user ruling 2026-11-17)
-SLOTS = 64                  # the memory both players play at (configs/reference_player.json's)
-SEED_BASE = 100_000_000     # clear of the earlier rounds' seeds (10M + k * 1M, 39 rounds planned: under 50M)
-ROUND_SEEDS = 1000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +500
-PAST_SEED_OFFSET = 500
 MATCH_EVERY = 16            # rounds between matches: about four a day at the measured 23 min a round
 MATCH_GAMES = 800           # decisive games a match (CLAUDE.md, "Strength claims")
 KILL_SE = 3.0               # the kill criterion's standard errors
 BLOWUP_FACTOR = 10.0        # the blow-up warning's factor over the median norm
 BLOWUP_MIN_ROUNDS = 5       # rounds of norms before the warning reads
-LOST_MAX = 2                # games a round may lack (a failed slot, a game killed past its time)
 KEEP_LATEST = 2             # rounds whose checkpoints are kept beside the pool's
 JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
-# A game of the play is killed past this many minutes, which bounds a hung
-# one. run_elo_batch's own limit, 20, would cut the larger shape's longest
-# games for their length. At 64 games in flight on one server of that shape
-# (63.9 positions a second in step 1, docs/large_network_prereg_20261204.md)
-# a game takes about 1 s a decision; the 1,664 games of rounds 1028-1040
-# took 1,415 decisions at the 99th percentile and 2,230 at most: about 24
-# and 37 min there.
-GAME_TIMEOUT_MIN = 60
-TIMED_OUT = "timeout_kill"  # tools/run_elo_batch.py's outcome_a for a game it killed: it leaves no record to train on
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
-PLAY_ENDS = (0, 4)          # tools/run_elo_batch.py's ends with every slot played: complete, replacements spent
 
 
 class RunFailed(Exception):
@@ -140,37 +135,6 @@ def round_dir(out: Path, k: int) -> Path:
 def checkpoint_of(out: Path, k: int) -> Path:
     """The network after round k (round 0: the start network's copy)."""
     return round_dir(out, k) / "pi.pt"
-
-
-def round_seeds(k: int) -> Dict[str, int]:
-    """Round k's seed bases: its self-play games' and its past-self games'."""
-    base = SEED_BASE + k * ROUND_SEEDS
-    return {"self": base, "past": base + PAST_SEED_OFFSET}
-
-
-def draw_past(pool: List[dict], seed: int, k: int) -> dict:
-    """Round k's past self: a uniform draw from the pool, a pure function
-    of the run's seed and the round, so a resumed round draws the same."""
-    if not pool:
-        raise ValueError("the pool is empty")
-    return random.Random(f"{seed}|past|{k}").choice(sorted(pool, key=lambda m: m["step"]))
-
-
-def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
-              jobs: int, worker_games: int, max_batch: int = 0) -> List[str]:
-    """run_elo_batch's command line for a round's games: both players
-    sampling at temperature 1 with no offset at SLOTS memory slots, their
-    decisions logged, every slot played once (no replacement: a game
-    without a winner is kept, and trains at z = 0), a game killed past
-    GAME_TIMEOUT_MIN minutes. `max_batch` caps the positions of one
-    forward (0: the games in flight, the tool's default)."""
-    return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
-             "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
-             "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
-             "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
-             "--per-game-timeout-min", str(GAME_TIMEOUT_MIN), "--seed-base", str(seed_base)] + POOL
-            + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
-            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
 
 
 def blowup(norm: float, previous: List[float]) -> Optional[str]:
@@ -212,21 +176,6 @@ def prunable(done: int, pool_steps: List[int]) -> List[int]:
     return [k for k in range(done + 1) if k not in keep]
 
 
-def count_results(d: Path) -> int:
-    """The games of a set the pass can train on: the result files in `d`
-    whose outcome reads and is not TIMED_OUT. A game killed past its time
-    is a missing game, and so is a result that does not read
-    (run_elo_batch plays its slot again)."""
-    n = 0
-    for p in d.glob("game_*.json"):
-        try:
-            outcome = json.loads(p.read_text(encoding="utf-8")).get("outcome_a")
-        except (OSError, ValueError):
-            continue
-        n += outcome != TIMED_OUT
-    return n
-
-
 def _read_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
@@ -243,7 +192,9 @@ class Loop:
     display_driver_starts_since and `gpu_yield` for the policy the
     arguments ask for (the tests replace them)."""
 
-    poll_s = 60.0                     # seconds between two readings of the GPU's use
+    # Seconds between two readings of the GPU's use, or of the display
+    # driver's starts while it settles.
+    poll_s = 60.0
     driver_quiet_s = DRIVER_QUIET_MIN * 60
 
     def __init__(self, args, runner=None, resets=None, gpu_yield=None, driver_starts=None):
@@ -284,18 +235,23 @@ class Loop:
     def stop_asked(self) -> Optional[str]:
         return "a STOP file" if (self.out / "STOP").exists() else None
 
-    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, own: Tuple[int, ...] = (0,)) -> int:
+    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, own: Tuple[int, ...] = (0,),
+                 part: Optional[str] = None, rode_out: Optional[Callable[[], int]] = None) -> int:
         """A GPU tool to its end or its cut, waiting and stepping aside for
         the user's programs under --yield-gpu and --yield-gpu-mb (it is then
         run again); a STOP file ends such a wait, and a display reset while
         the tool runs writes STOP and ends the run. A reset while the tool
         waits for the card is not the tool's. A status outside `own` (the
         tool's ordinary ends and its own stops) with a start of the display
-        driver logged as it ended is the driver's: the tool runs again as it
-        was, once the driver has settled (module docstring)."""
+        driver logged as it ended is the driver's, unless the tool rode a
+        start out itself in that run (`rode_out`: how many it has logged):
+        the tool runs again as it was, once the driver has settled (module
+        docstring). Such ends in a row are counted at `part` (default: the
+        tool's name)."""
         while True:
             self.steps.check_stop(name)
             watched, stopped, t0 = WatchedRunner(self.runner, self.resets), None, time.time()
+            logged = rode_out() if rode_out is not None else 0
             try:
                 rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
                                runner=watched, poll_s=self.poll_s, while_waiting=self.stop_asked)
@@ -307,11 +263,13 @@ class Loop:
                 raise Stopped(why)
             if stopped is not None:
                 raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
-            started = self.driver.started(t0) if rc not in own else 0
+            if rc in own or (rode_out is not None and rode_out() > logged):
+                return rc
+            started = self.driver.started(t0)
             if started <= 0:
                 return rc
             halt = self.driver.ended(f"{name} ended rc={rc} as Windows configured or started the display driver "
-                                     f"({started} such event(s))", name, "other part")
+                                     f"({started} such event(s))", part or name, "other part")
             if halt:
                 self.fail(halt)
             if self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked):
@@ -326,14 +284,16 @@ class Loop:
         """One of round k's two sets of games, played again once when short."""
         theta = checkpoint_of(self.out, k - 1)
         d = round_dir(self.out, k) / f"games_{name}"
+        budget, limit = play_limits(self.a.play_cut_min)
         cmd = play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, d, games, seed_base, self.a.jobs,
-                        self.a.worker_games, self.a.max_batch) + ["--time-budget-min",
-                                                                 str(self.a.play_cut_min - 10)]
+                        self.a.worker_games, limit, self.a.max_batch) + ["--time-budget-min", str(budget)]
         tag = f"round {k} games ({name})"
-        rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS)
+        # The set is one part for the driver's ends in a row, played again or not.
+        rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS, part=tag)
         if rc in MATCH_SHORT and count_results(d) < games:
             log(self.out, f"{tag}: ended rc={rc}, short: played again once from the games on disk")
-            rc = self.gpu_tool(f"{tag} again", cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS)
+            rc = self.gpu_tool(f"{tag} again", cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS,
+                               part=tag)
         missing = games - count_results(d)
         if missing > LOST_MAX:
             self.fail(f"{tag}: rc={rc} with {missing} of {games} games missing, past {LOST_MAX}")
@@ -443,11 +403,14 @@ class Loop:
                + (["--max-batch", str(self.a.max_batch)] if self.a.max_batch > 0 else [])
                + (["--games-per-h", str(self.a.match_games_per_h)] if self.a.match_games_per_h > 0 else []))
         # The loop waits and steps aside for the match as for its other
-        # tools, so the match's cut counts only the time it runs.
-        # Its own stops: 2 on a STOP file in its directory, 5 on a display reset.
-        rc = self.gpu_tool(f"match at step {k}", cmd, "matches.log", self.a.match_cut_min, own=(0, 2, 5))
-        if rc == 5:
-            why = f"the match at step {k} stopped itself (rc 5)"
+        # tools, so the match's cut counts only the time it runs. Its own
+        # stops (OWN_STOPS) and an end after a start it rode out itself are
+        # not ridden out again. Its games keep run_elo_batch's own limit, the
+        # 20 min the legs' matches pass by name (MATCH_GAME_TIMEOUT_MIN).
+        rc = self.gpu_tool(f"match at step {k}", cmd, "matches.log", self.a.match_cut_min, own=(0, *OWN_STOPS),
+                           rode_out=lambda: len(driver_ends(d)))
+        if rc == EXIT_HALTED:
+            why = f"the match at step {k} stopped itself (rc {EXIT_HALTED})"
             (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
             raise Stopped(why)
         result = _read_json(d / "result.json", None)
@@ -540,7 +503,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--match-games-per-h", type=float, default=0.0,
                     help="the match's rate, for its own time limits (0: scripts/match_local.py's, which is "
                          "today's shape's)")
-    ap.add_argument("--play-cut-min", type=float, default=45.0)
+    ap.add_argument("--play-cut-min", type=float, default=45.0,
+                    help=f"a set of games' cut; its time budget is this less {PLAY_DRAIN_MIN}, and a game's time "
+                         f"limit {GAME_TIMEOUT_MIN} min or that budget when it is shorter")
     ap.add_argument("--pass-cut-min", type=float, default=90.0)
     ap.add_argument("--match-cut-min", type=float, default=120.0)
     ap.add_argument("--python", default=sys.executable, help="the interpreter of the GPU tools (the ROCm venv)")
@@ -565,6 +530,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lam must lie in 0..1")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
+    if not args.play_cut_min > PLAY_DRAIN_MIN:
+        ap.error(f"--play-cut-min must exceed {PLAY_DRAIN_MIN}: the play's time budget is the cut less that")
     return args
 
 

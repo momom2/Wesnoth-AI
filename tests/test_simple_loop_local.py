@@ -1,7 +1,8 @@
 """scripts/simple_loop_local.py, the simple training loop's runner: what a
 CPU can check. Every tool is faked (it writes the files the runner reads);
 the runner's own order, markers, pool, matches, kill criterion, warning
-and pruning are real."""
+and pruning are real. The play's tests (tests/test_simple_loop_play.py)
+use the fakes and _loop from here."""
 from __future__ import annotations
 
 import json
@@ -273,16 +274,6 @@ def test_a_finished_round_keeps_the_pool_and_the_latest_checkpoints_only(tmp_pat
     assert sl.prunable(5, [0, 2, 4]) == [1, 3] and sl.prunable(1, [0]) == []
 
 
-def test_the_past_self_is_a_pure_draw_that_covers_the_pool():
-    pool = [{"step": s, "checkpoint": f"c{s}", "sha256": ""} for s in (0, 24, 48)]
-    draws = [sl.draw_past(pool, 7, k)["step"] for k in range(1, 200)]
-    assert draws == [sl.draw_past(list(reversed(pool)), 7, k)["step"] for k in range(1, 200)]
-    assert set(draws) == {0, 24, 48} and min(draws.count(s) for s in (0, 24, 48)) > 40
-    assert draws != [sl.draw_past(pool, 8, k)["step"] for k in range(1, 200)]
-    with pytest.raises(ValueError):
-        sl.draw_past([], 7, 1)
-
-
 def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     """A set of games that ends short is played again once from the games on
     disk; more than LOST_MAX still missing ends the run."""
@@ -297,53 +288,6 @@ def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     with pytest.raises(sl.RunFailed, match="games missing"):
         _loop(tmp_path, fake, "--max-rounds", "1").run()
     assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)", "round 1 games (self) again"]
-
-
-class TimedOut(FakeTools):
-    """Its self-play sets have their first `n` games killed past their time,
-    as run_elo_batch records them: a result file and no record."""
-
-    def __init__(self, n, **kw):
-        super().__init__(**kw)
-        self.n = n
-
-    def __call__(self, out, name, cmd, *rest, **kw):
-        rc = super().__call__(out, name, cmd, *rest, **kw)
-        if cmd[0] == "tools/run_elo_batch.py" and "(self)" in name:
-            for p in sorted(Path(cmd[cmd.index("--outdir") + 1]).glob("game_*.json"))[:self.n]:
-                p.write_text(json.dumps({"outcome_a": sl.TIMED_OUT, "timeout_min": sl.GAME_TIMEOUT_MIN}),
-                             encoding="utf-8")
-        return rc
-
-
-def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
-    """The play kills a game past GAME_TIMEOUT_MIN minutes, not
-    run_elo_batch's own 20. Such a game leaves no record for the pass, so
-    it counts as missing: up to LOST_MAX the set is accepted and says so,
-    past it the run ends. Every slot was played (status 4), so nothing is
-    played again."""
-    for name in ("few", "many"):
-        (tmp_path / name).mkdir()
-    fake = TimedOut(sl.LOST_MAX)
-    loop = _loop(tmp_path / "few", fake, "--max-rounds", "1")
-    assert loop.run() == 0
-    own = dict(fake.calls)["round 1 games (self)"]
-    assert _flag(own, "--per-game-timeout-min") == str(sl.GAME_TIMEOUT_MIN)
-    assert (f"round 1 games (self): accepted with {sl.LOST_MAX} of {GAMES - PAST} games missing"
-            in (loop.out / "runner.log").read_text(encoding="utf-8"))
-
-    fake = TimedOut(sl.LOST_MAX + 1)
-    with pytest.raises(sl.RunFailed, match=f"{sl.LOST_MAX + 1} of {GAMES - PAST} games missing"):
-        _loop(tmp_path / "many", fake, "--max-rounds", "1").run()
-    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)"]
-
-    d = tmp_path / "count"
-    d.mkdir()
-    for name, text in (("game_a.json", "{}"), ("game_b.json", json.dumps({"outcome_a": "win"})),
-                       ("game_c.json", json.dumps({"outcome_a": sl.TIMED_OUT})), ("game_d.json", '{"outc'),
-                       ("failed_e.json", "{}")):
-        (d / name).write_text(text, encoding="utf-8")
-    assert sl.count_results(d) == 2
 
 
 def _driven(tmp_path, fake, answers, *extra, then=None):
@@ -401,16 +345,19 @@ def test_a_tool_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path,
 
 def test_a_tools_own_ends_are_never_the_drivers(tmp_path):
     """The pass's refusal stops the run whatever the driver did, the
-    match's own stop on a display reset too, and a play with every slot
-    played is not run again: the starts are not even asked for. A failure
-    with no start logged, or a reading that gives no count, stops the run
-    as before."""
+    match's own stops too (a display reset or its own last end at a start
+    of the driver, 5; a STOP file in its directory, 2), and a play with
+    every slot played is not run again: the starts are not even asked for.
+    A failure with no start logged, or a reading that gives no count,
+    stops the run as before."""
     from scripts.local_machine import DRIVER_CHECK_FAILED
     answers = [5]
     with pytest.raises(sl.RunFailed, match="exact check"):
         _driven(tmp_path / "refused", FakeTools(fail={"round 1 pass": sl.PASS_REFUSED}), answers).run()
     with pytest.raises(sl.Stopped, match="stopped itself"):
         _driven(tmp_path / "reset", FakeTools(fail={"match at step 0": 5}), answers).run()
+    with pytest.raises(sl.RunFailed, match="ended rc=2 without a complete fit"):
+        _driven(tmp_path / "stop", FakeTools(fail={"match at step 0": 2}), answers).run()
     assert answers == [5]
     for k, answer in enumerate((0, DRIVER_CHECK_FAILED)):
         fake = FailsTimes("round 1 pass", 1)
@@ -439,6 +386,29 @@ def test_three_ends_in_a_row_at_a_start_of_the_driver_stop_the_run(tmp_path):
     stopped = _driven(tmp_path / "stopped", FailsTimes("round 1 pass", 1), [1, 1], then=stop_at_the_second)
     with pytest.raises(sl.Stopped, match="STOP found while the display driver settled after round 1 pass"):
         stopped.run()
+
+
+def test_a_set_of_games_played_again_counts_its_ends_at_the_driver_as_one_part(tmp_path):
+    """A set's first call ends twice at a start of the driver, then short
+    for its own reason (no start), and is played again once: that call's
+    end at a start is the third of the same set in a row, so the run
+    stops. Counted by the call's name, the replay would have started from
+    one again."""
+    class Again(FailsTimes):
+        def __call__(self, out, name, cmd, *rest, **kw):
+            if name == "round 1 games (self) again":
+                self.calls.append((name, list(cmd)))
+                return 1
+            return super().__call__(out, name, cmd, *rest, **kw)
+    fake = Again("round 1 games (self)", 3)
+    # At the first end, settling; the second end, settling; the third (none); the replay's end.
+    loop = _driven(tmp_path, fake, [1, 0, 1, 0, 0, 1])
+    with pytest.raises(sl.RunFailed, match="come back"):
+        loop.run()
+    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)"] * 3 + ["round 1 games (self) again"]
+    stop = (loop.out / "STOP").read_text(encoding="utf-8")
+    assert "3 parts in a row failed at a start of the display driver" in stop
+    assert "(the last: round 1 games (self) again ended rc=1" in stop
 
 
 def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_change(tmp_path, monkeypatch):
