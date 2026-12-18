@@ -3110,3 +3110,52 @@ they raise it.
     Level with the teachers, if the power law holds: no earlier than
     about 6 to 11 days from now (4,350 steps to step 8,300). The stored
     games end about 26 to 52 days from now (20,650 steps).
+- **2026-12-18, written at 16:05: a pause on the card after the fourth
+  leg's match, registered before it runs.** About 60 minutes, from the
+  run's session's message that the runner has stopped after the match
+  (about 18:40) to the session's word that the pause is done. About 35
+  steps of the teaching.
+  - **Why.** (a) The only profile of a step (2026-12-15, above) was
+    taken with every kernel serialized; the run now waits at copies
+    only, so every share that sizes the staging of host data in one
+    copy is extrapolated. (b) Step 7's pass refuses a round whose
+    replay reads a half mean square above 1e-4
+    (`tools/pg_game_pass.py`); at this shape it was read only on random
+    weights (2.13e-8, `training/metrics/large_network_20261204/e2e_d1024_dist.txt`).
+  - **How.** This session runs it itself, one job at a time, no
+    subagent on the card. The scripts are
+    `training/metrics/pause_a_20261218/` on `test/pause-a-20261218`.
+    Outputs go to `C:\Users\momom2\wesnoth_runs\pause_a_20261218`;
+    nothing is written in the run's folder, and the step-4,000
+    checkpoint is copied out first and read with `weights_only=True`.
+    Windows' counters are read before each part; with a program of the
+    user's working on the card, (a) does not run.
+    - **(a), about 10 minutes, in the run's own mode:** one fixed
+      group's gradient from the run's state, on the run's pinned code
+      (698442d7), `AMD_SERIALIZE_COPY=3` and launches not waited for,
+      host data reaching the card only through
+      `wesnoth_ai/host_copy.py`. Read: wall seconds a time step, the
+      share of wall the card is busy, and copies and memsets a time
+      step.
+    - **(b), about 40 minutes, every kernel serialized:** 12 to 16
+      games of the step-4,000 network in the loop's play form (main's
+      code, temperature 1, 64 memory slots, forwards of at most 32
+      positions as in the legs' matches), then the loop's pass over 8
+      to 12 of their game-sides in at least two groups. Read: the
+      replay's half mean square, and the peak the play and the pass
+      hold on the card.
+  - **What decides.**
+    - Replay above 1e-4: step 7 cannot start as registered; its cause
+      is found before anything else is done for step 7.
+    - A peak above 4,376 MB (the card's 8,176 less the level's 3,300
+      and a margin of 500): step 7's memory level is reset, in a
+      departure written with the reading.
+    - (a)'s counts decide how the one-copy staging is built. Nothing
+      in the run changes on (a) alone.
+  - **Kill criteria.** A display reset (System event 4101) or a
+    `hipError` in either part ends the pause at once: nothing more runs
+    on the card, and the run's session is told. If (a) ends in any way
+    but an ordinary one, the run's session writes `LAUNCH_WAIT` and the
+    run goes on serialized until the cause is found. Past 90 minutes,
+    the run's session restarts the run if no program of the pause is
+    alive.
