@@ -1,9 +1,10 @@
 """The packed trunk's float16 weights read from a copy (wesnoth_ai/fp16_weights.py,
 WesnothModel.autocast_with_copy), on the CPU under its float16 autocast: every
 parameter's gradient is autocast's to the bit, over several steps with the
-weights moved between them, however the forwards fall into autocast blocks; a
-recomputed step casts no weight of the trunk; and the teaching takes the same
-steps and saves the same state."""
+weights moved between them, however the forwards fall into autocast blocks; the
+copy is not read where it would not be (inside another autocast block, outside a
+recomputation); a recomputed step casts no weight of the trunk; and the
+teaching reads the copy, takes the same steps and saves the same state."""
 from __future__ import annotations
 
 import contextlib
@@ -19,6 +20,7 @@ from torch.utils.checkpoint import checkpoint
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from wesnoth_ai import fp16_weights  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.model import WesnothModel  # noqa: E402
 from wesnoth_ai.packed_trunk import PackedIndex  # noqa: E402
@@ -101,6 +103,9 @@ def _steps(copy: bool, shape: str, watch: bool = False):
             elif shape == "inside an enabled autocast":
                 with torch.autocast("cpu", dtype=torch.float16):
                     loss = sum(checkpoint(step, x, w, use_reentrant=False) for x, w in zip(xs, ws))
+            elif shape == "inside a disabled autocast":
+                with torch.autocast("cpu", enabled=False):
+                    loss = sum(step(x, w) for x, w in zip(xs, ws))
             loss.backward()
         casts += counter.count if watch else 0
         grads.append([p.grad.clone() for p in trunk])
@@ -109,7 +114,8 @@ def _steps(copy: bool, shape: str, watch: bool = False):
 
 
 SHAPES = ["each forward its own block", "every forward in one block", "recomputed, layers together",
-          "recomputed, layers in turn", "inside an enabled autocast"]
+          "recomputed, layers in turn", "inside an enabled autocast", "inside a disabled autocast"]
+INSIDE = ("inside an enabled autocast", "inside a disabled autocast")    # where the copy is not read
 
 
 @pytest.mark.parametrize("shape", SHAPES)
@@ -117,10 +123,10 @@ def test_the_copy_gives_each_parameter_autocasts_gradient_to_the_bit(shape):
     """Under autocast a weight is cast once a block, and the gradients of
     its reads in the block are added in float16 before the cast back:
     whether a step's forwards stand in one block or several, are
-    recomputed with their layers together or in turn, or stand inside an
-    enabled autocast (where the copy is not read), the copy's gradients
-    are autocast's to the bit, step after step, the weights written in
-    place by the optimizer between two steps."""
+    recomputed with their layers together or in turn, or stand inside
+    another autocast block, enabled or not (where the copy is not read),
+    the copy's gradients are autocast's to the bit, step after step, the
+    weights written in place by the optimizer between two steps."""
     ref, _, _ = _steps(False, shape)
     got, _, model = _steps(True, shape)
     for k, (a, b) in enumerate(zip(ref, got)):
@@ -128,7 +134,21 @@ def test_the_copy_gives_each_parameter_autocasts_gradient_to_the_bit(shape):
         assert all(torch.equal(x, y) for x, y in zip(a, b)), f"step {k + 1}"
     # The copy is the fused fp16 loop's: one copy is held, not a second.
     held = list(model._weight_copies)
-    assert held == ([] if shape == "inside an enabled autocast" else [(torch.float16, torch.float32)])
+    assert held == ([] if shape in INSIDE else [(torch.float16, torch.float32)])
+
+
+def test_inside_a_disabled_autocast_the_copy_would_not_be_autocasts(monkeypatch):
+    """Inside a disabled autocast block autocast keeps a weight's cast from
+    one of its blocks to the next, so one cast takes the gradients of all
+    of them, added in float16: a copy read in each block would add them in
+    float32 and give another gradient. That is why the copy is read only
+    in a block opened outside any other, or in a recomputation."""
+    ref, _, _ = _steps(False, "inside a disabled autocast")
+    monkeypatch.setattr(fp16_weights, "reads_copy", lambda device_type, dtype, enabled: (
+        enabled and dtype == torch.float16 and not torch.is_autocast_enabled(device_type)))
+    got, _, model = _steps(True, "inside a disabled autocast")
+    assert list(model._weight_copies) == [(torch.float16, torch.float32)]       # the copy was read
+    assert not all(torch.equal(x, y) for a, b in zip(ref, got) for x, y in zip(a, b))
 
 
 def test_a_recomputed_step_casts_the_trunks_weights_once_a_step():
@@ -218,9 +238,16 @@ def test_the_teaching_takes_the_same_steps_and_saves_the_same_state(tmp_path, mo
 
     games, run = _run_dir(tmp_path, 2)
     start = _fresh(tmp_path, games)
+    called = fp16_weights.RegionCasts.__call__
 
     def taught(name, copy):
-        grads = []
+        grads, reads = [], []
+
+        def counted(self, p):
+            out = called(self, p)
+            if out is not p:
+                reads.append(1)
+            return out
 
         def recorded(self, grad, decisions):
             grads.append({n: g.clone() for n, g in grad.items()})
@@ -229,12 +256,15 @@ def test_the_teaching_takes_the_same_steps_and_saves_the_same_state(tmp_path, mo
         with monkeypatch.context() as m:
             m.setattr(GamePass, "__init__", card_like)
             m.setattr(Teaching, "_apply", recorded)
+            m.setattr(fp16_weights.RegionCasts, "__call__", counted)
             if not copy:
                 m.setattr(WesnothModel, "autocast_with_copy", autocast_alone)
             out = tmp_path / name
             teaching = _teaching(out, start, run, 2, recompute_layers_from=0 if in_turn else None, streams=2,
                                  fp16=True)
             assert teaching.run() == 0
+        # The step's forwards read the copy, or none do where autocast alone is the way.
+        assert bool(reads) == copy
         return grads, torch.load(out / "state.pt", map_location="cpu", weights_only=True)
 
     ref, ref_state = taught("autocast", False)

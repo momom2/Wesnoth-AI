@@ -606,15 +606,15 @@ def _linear(module: nn.Linear, x: torch.Tensor, casts) -> torch.Tensor:
 
 
 def _pair(weight: torch.Tensor, bias: Optional[torch.Tensor], casts):
-    """A linear's (weight, bias): the parameters, or as `casts` gives them,
-    the bias first. Autocast casts a linear's bias, then its weight, then
-    its input on the CPU wheel (read from the graph's sequence numbers,
-    2026-12-18; a C++ argument pack's order is the compiler's), so the
-    graph's nodes are made in its order there."""
+    """A linear's (weight, bias): the parameters, or as `casts` gives them.
+    The order in which the two nodes are made changes no bit, though
+    autocast casts the bias first on the CPU wheel (a C++ argument pack's
+    order is the compiler's): each node feeds its own parameter's gradient
+    alone, and the nodes of one parameter keep their order in the graph.
+    Both orders read the same in tests/test_fp16_weights.py (2026-12-18)."""
     if casts is None:
         return weight, bias
-    b = casts(bias)
-    return casts(weight), b
+    return casts(weight), casts(bias)
 
 
 def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_seqlens: torch.Tensor,
@@ -803,7 +803,9 @@ class PackedTrunkWeights:
     `refresh` copies the encoder's current values in place, so the
     compiled graph's guards see the same tensors. `sources`: each
     parameter of the encoder and its version counter when the copy was
-    last made (`holds`)."""
+    last made (`holds`). `halves`: the views of the copy that
+    wesnoth_ai/fp16_weights.py reads, made at their first read after each
+    build or refresh."""
     layers: List[LayerWeights]
     final_norm: Optional[Tuple[torch.Tensor, torch.Tensor]]
     dtype: torch.dtype
@@ -811,6 +813,7 @@ class PackedTrunkWeights:
     version: int
     norm_dtype: torch.dtype = torch.float32
     sources: Tuple[Tuple[torch.Tensor, int], ...] = ()
+    halves: Optional[dict] = None
 
     @classmethod
     def build(cls, encoder: nn.TransformerEncoder, dtype: torch.dtype, device: torch.device,
@@ -838,6 +841,7 @@ class PackedTrunkWeights:
                 self.final_norm[1].copy_(encoder.norm.bias)
         self.version = version
         self.sources = _sources(encoder)
+        self.halves = None
 
     def holds(self, encoder: nn.TransformerEncoder) -> bool:
         """Whether the copy was made from `encoder`'s parameters as they

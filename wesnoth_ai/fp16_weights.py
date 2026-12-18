@@ -23,25 +23,40 @@ stands in the graph:
 `RegionCasts` makes one such node per parameter in a block, where
 autocast's cache makes one cast: a weight read twice in a block reads
 one node, and the gradients of its two reads are added in float16 before
-the cast back, as under autocast. A gradient of the parameters is then
-the same bit for bit (tests/test_fp16_weights.py). The float32 weights
-stay where they are: the gradient lands in their `.grad` as before.
+the cast back, as under autocast. The float32 weights stay where they
+are: the gradient lands in their `.grad` as before.
 
-`WesnothModel.autocast_with_copy` opens a block. It reads the copy only
-where no enabled autocast encloses the block when it is entered: inside
-one, autocast's cache can hold a cast made before the block or keep one
-for after it, and the trunk then takes autocast's casts as it would
-without this. The pass enters its block outside any autocast, and torch's
-checkpoint recomputes it inside disabled ones (torch/utils/checkpoint.py,
-`recompute_fn`). One nesting this does not see: an enabled autocast
-around a disabled one around the block. No caller nests so.
+Where this is autocast's gradient to the bit. Autocast's cache lives until
+its count of open blocks comes back to 0, and every block counts, enabled
+or not, of any device (`__enter__` raises the count for each). A block
+opened at count 0 is the cache's whole life, so one node a block is one
+cast a block. Inside another block the cache can hold a cast from before
+the block and keep it for after, so autocast reads one cast in several
+blocks where the copy would make a node in each. A graph that is kept
+then adds those blocks' gradients in float32 where autocast adds them in
+float16, and they differ (tests/test_fp16_weights.py, "inside a disabled
+autocast"). So `copy_block` reads the copy only:
+- where the block opens at count 0, as the pass's step does (`_step` is
+  entered outside any autocast);
+- or inside a backward, where torch's checkpoint recomputes a step: in
+  autocast blocks of its own (torch/utils/checkpoint.py, `recompute_fn`),
+  but the graph it builds there is thrown away; only the tensors it saves
+  for the backward are kept, and their values are the casts'.
+Anywhere else the trunk takes autocast's casts. Taken on trust: a block
+opened inside a backward is a checkpoint's recomputation. A forward run
+from a backward hook and differentiated again would not be one; nothing
+here runs one.
 """
 from __future__ import annotations
 
-from typing import Dict, Optional, Tuple
+import contextlib
+from typing import TYPE_CHECKING, Callable, Dict, Iterator, Optional, Tuple
 
 import torch
 import torch.nn as nn
+
+if TYPE_CHECKING:
+    from wesnoth_ai.packed_trunk import PackedTrunkWeights
 
 
 class _CopiedCast(torch.autograd.Function):
@@ -59,21 +74,46 @@ class _CopiedCast(torch.autograd.Function):
         return (None if grad is None else grad.to(torch.float32)), None
 
 
-def linear_halves(encoder: nn.TransformerEncoder, copy) -> Dict[int, Tuple[torch.Tensor, torch.Tensor]]:
+def autocast_nesting() -> int:
+    """How many autocast blocks are open around the caller, enabled or not,
+    of any device. Torch keeps the count, one per thread, and reads it only
+    by moving it: it is moved up and back down here, and only a block's
+    `__exit__` acts on it (clearing the cache at 0)."""
+    depth = torch.autocast_increment_nesting() - 1
+    torch.autocast_decrement_nesting()
+    return depth
+
+
+def reads_copy(device_type: str, dtype: Optional[torch.dtype], enabled: bool) -> bool:
+    """Whether in a block `torch.autocast(device_type, dtype, enabled)`
+    opened here the copy gives the trunk autocast's values and gradient to
+    the bit (module docstring)."""
+    if not enabled or dtype != torch.float16 or torch.is_autocast_enabled(device_type):
+        return False
+    # The autograd engine's graph task: -1 outside a backward. Torch's checkpoint keys its recomputations by it
+    # (torch/utils/checkpoint.py, `unpack_hook`), on whichever thread the backward runs them.
+    return autocast_nesting() == 0 or torch._C._current_graph_task_id() != -1
+
+
+def linear_halves(encoder: nn.TransformerEncoder,
+                  copy: "PackedTrunkWeights") -> Dict[int, Tuple[torch.Tensor, torch.Tensor]]:
     """{id(parameter): (the parameter, its float16 value in the copy)} for
     each linear weight and bias of `encoder`, the value viewed in the
     parameter's shape. `copy`: the encoder's `PackedTrunkWeights` in
-    float16. A value whose strides are not the parameter's is refused: the
-    matrix product's backward picks its form by the weight's strides, and
+    float16, which keeps the result until it is made again (`halves`). A
+    value whose strides are not the parameter's is refused: the matrix
+    product's backward picks its form by the weight's strides, and
     autocast's cast keeps the parameter's."""
-    out: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
-    for param, value in copy.linears(encoder):
-        half = value.view(param.shape)
-        if half.stride() != param.stride():
-            raise ValueError(f"the float16 copy of a {tuple(param.shape)} weight has strides {half.stride()}, "
-                             f"the weight {param.stride()}")
-        out[id(param)] = (param, half)
-    return out
+    if copy.halves is None:
+        out: Dict[int, Tuple[torch.Tensor, torch.Tensor]] = {}
+        for param, value in copy.linears(encoder):
+            half = value.view(param.shape)
+            if half.stride() != param.stride():
+                raise ValueError(f"the float16 copy of a {tuple(param.shape)} weight has strides {half.stride()}, "
+                                 f"the weight {param.stride()}")
+            out[id(param)] = (param, half)
+        copy.halves = out
+    return copy.halves
 
 
 class RegionCasts:
@@ -115,3 +155,22 @@ class RegionCasts:
     def close(self) -> None:
         self.open = False
         self._made.clear()
+
+
+@contextlib.contextmanager
+def copy_block(device_type: str, dtype: Optional[torch.dtype], enabled: bool, encoder: nn.TransformerEncoder,
+               fresh_copy: Callable[[], "PackedTrunkWeights"]) -> Iterator[Optional[RegionCasts]]:
+    """torch.autocast(device_type, dtype, enabled), yielding the block's
+    `RegionCasts` where the trunk reads the copy in it (`reads_copy`), None
+    where it takes autocast's casts. `fresh_copy()` gives the float16 copy
+    of `encoder`'s weights as they stand."""
+    reads = reads_copy(device_type, dtype, enabled)
+    with torch.autocast(device_type, dtype=dtype, enabled=enabled):
+        if not reads:
+            yield None
+            return
+        casts = RegionCasts(linear_halves(encoder, fresh_copy()))
+        try:
+            yield casts
+        finally:
+            casts.close()

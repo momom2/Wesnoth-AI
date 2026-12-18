@@ -7,10 +7,11 @@ once a change of the weights (wesnoth_ai/fp16_weights.py). On the CPU the
 gradient is the same to the bit (tests/test_fp16_weights.py). This program
 reads it on the card, with the speed and the memory the copy changes.
 
-One group of the teaching, the one it takes next from its saved state
-(or --chunk and --group), is differentiated from that state in the two
-ways, layers kept together as the run keeps them, with the wait at each
-launch (AMD_SERIALIZE_KERNEL=3):
+One group of the teaching is differentiated from its saved state in the
+two ways, layers kept together as the run keeps them, with the wait at
+each launch (AMD_SERIALIZE_KERNEL=3). The group is the one the teaching
+takes next, or the first after it in its chunk of at most MAX_TIME_STEPS
+time steps (or --chunk and --group):
 - old: torch's autocast alone, as `_step` entered it before the branch
   (the trunk then runs main's code at d14dfc12 to the call);
 - new: `WesnothModel.autocast_with_copy`.
@@ -34,8 +35,9 @@ gone). Nothing is written in the run's directory. It does not start while
 the machine's user's programs hold the card, and ends if they take it.
 README.md beside it holds the decision rule.
 
-Exit status: 0 measured (out/result.json), 2 not run, 5 a tool failed or
-a display reset or a start of the display driver happened.
+It prints ADOPT, OPEN (run it again) or DO NOT ADOPT. Exit status: 0
+measured (out/result.json), 2 not run, 5 a tool failed or a display reset
+or a start of the display driver happened.
 """
 from __future__ import annotations
 
@@ -62,7 +64,15 @@ from two_steps_both_ways import OTHERS_MB, tools_alive  # noqa: E402
 
 TOOL = "training/metrics/fp16_weights_20261218/one_group_both_ways.py"
 ORDERS = {"paired": ["old", "new", "old", "old", "new"], "old": ["old"], "new": ["new"]}
-CUT_MIN = {"paired": 15.0, "old": 6.0, "new": 6.0}      # about 1 min a take serialized, and the loading
+# A take is one group's pass: about 0.44 s a time step serialized with the layers together (the run's log.jsonl,
+# steps 1,813 to 2,504, median), so at most 88 s at this many time steps, and seven takes about 10 card-minutes.
+# The median group of the run's first 4,000 steps has 241 time steps, the largest 1,361.
+MAX_TIME_STEPS = 200
+CUT_MIN = {"paired": 15.0, "old": 6.0, "new": 6.0}      # the takes at most, and the loading
+# What the card does not repeat by itself in one way, and the most float32 spacings between two takes it was
+# read at: the one token row every position reads (training/metrics/wait_cause_20261216/README.md,
+# same_group_again.py: about 30 of its 1,024 elements, at most 32 spacings, in three takes against a first).
+UNREPEATED_ULPS = {"encoder.end_turn_token": 32.0}
 
 
 def worker(a: argparse.Namespace) -> int:
@@ -97,16 +107,25 @@ def worker(a: argparse.Namespace) -> int:
                             recompute_layers_from=0)
     p = TeachPass((encoder, model), {g: records[g] for g in games}, {g: players[g] for g in games}, device,
                   config, f"{c['seed']}:{chunk}")
+
+    def time_steps(k: int) -> int:
+        return max(p.lengths[g] for g in p.groups[k])
+
+    if a.group is None:
+        group = next((k for k in range(group, len(p.groups)) if time_steps(k) <= MAX_TIME_STEPS), len(p.groups))
     if group >= len(p.groups):
         p.loader.close()
-        raise SystemExit(f"chunk {chunk} has {len(p.groups)} groups: pass --chunk {chunk + 1} --group 0")
+        print(f"chunk {chunk}'s {len(p.groups)} groups hold none to take (--group, or of at most {MAX_TIME_STEPS} "
+              f"time steps from the teaching's next on): pass --chunk and --group", flush=True)
+        return 2
     scale = float(state["loss_scale"])
     p.loss_scale = LossScale()
     p.keep_layers_together(True)
     if a.part == "old":
         model._weight_copy(torch.float16, torch.float32, device)    # the fused loop's copy, as after a probe
     print(json.dumps({"part": a.part, "state_step": int(state["step"]), "chunk": chunk, "group": group,
-                      "groups": len(p.groups), "loss_scale": scale, "hip": torch.version.hip,
+                      "time_steps": time_steps(group), "groups": len(p.groups), "loss_scale": scale,
+                      "hip": torch.version.hip,
                       "device": torch.cuda.get_device_name(device)}), flush=True)
     firsts: Dict[str, Dict] = {}
     try:
@@ -122,7 +141,7 @@ def worker(a: argparse.Namespace) -> int:
             del grad
             gradients.close()
             reading = card_memory()
-            row = {"take": take, "way": way, "group": k, "game_sides": len(sides), "decisions": int(r["decisions"]),
+            row = {"take": take, "way": way, "chunk": chunk, "group": k, "game_sides": len(sides), "decisions": int(r["decisions"]),
                    "time_steps": int(r["steps"]), "loss": r["loss"], "sums": [float(x) for x in r["sums"]],
                    "scale": r["scale"], "finite": r["finite"], "seconds": seconds,
                    "peak_allocated_mb": torch.cuda.max_memory_allocated(device) / 2 ** 20,
@@ -156,22 +175,45 @@ def decide(rows: List[Dict]) -> Dict:
                 for d in c["parameters"]:
                     held[d["parameter"]] = max(held.get(d["parameter"], 0.0), d["largest_ulps"])
     card = spread["old"]
-    unlike = sorted({n for which in ("across", "new") for n in spread[which] if n not in card})
-    wider = sorted({n for which in ("across", "new") for n, u in spread[which].items() if n in card and u > card[n]})
+    widest = {n: max(spread["across"].get(n, 0.0), spread["new"].get(n, 0.0))
+              for n in set(spread["across"]) | set(spread["new"])}
+    # A parameter the card repeats must not differ; one it does not repeat may differ as much as it does by itself:
+    # in this check's old way, or, for the token row, as it was read before (UNREPEATED_ULPS).
+    unlike = sorted(n for n in widest if n not in card and n not in UNREPEATED_ULPS)
+    wider = sorted(n for n, u in widest.items() if n in card and n not in UNREPEATED_ULPS and u > card[n])
+    token_wider = sorted(n for n, u in widest.items()
+                         if n in UNREPEATED_ULPS and u > max(card.get(n, 0.0), UNREPEATED_ULPS[n]))
     readings = {w: {(r["loss"], tuple(r["sums"])) for r in paired if r["way"] == w} for w in ("old", "new")}
     repeated = all(len(v) == 1 for v in readings.values())
     same = repeated and readings["old"] == readings["new"]
+    if unlike or wider or not same:
+        exact = "no"
+    else:
+        # Only the token row past its bar, every other parameter the same: chance, most likely, since a change in
+        # the trunk's arithmetic would show in the trunk's own gradients, which the card repeats.
+        exact = "open" if token_wider else "yes"
     timed = paired[1:]                                   # the first take warms the process
-    mean = {w: sum(r["seconds"] for r in timed if r["way"] == w) / sum(1 for r in timed if r["way"] == w)
-            for w in ("old", "new")}
+    seconds = {w: [r["seconds"] for r in timed if r["way"] == w] for w in ("old", "new")}
+    mean = {w: sum(v) / len(v) for w, v in seconds.items()}
+    # Faster or slower only by more than the takes of one way differ among themselves.
+    noise = max(max(v) - min(v) for v in seconds.values())
+    gap = mean["old"] - mean["new"]
+    speed = "faster" if gap > noise else "slower" if -gap > noise else "not resolved"
+    if exact == "no" or speed == "slower":
+        decision = "DO NOT ADOPT"
+    elif exact == "yes" and speed == "faster":
+        decision = "ADOPT"
+    else:
+        decision = "OPEN"
     alone = {r["part"]: r for r in rows if r["part"] in ("old", "new")}
-    exact = not unlike and not wider and same
-    return {"exact": exact, "faster": mean["new"] < mean["old"], "adopt": exact and mean["new"] < mean["old"],
+    return {"decision": decision, "exact": exact, "speed": speed,
             "differ_where_the_old_way_repeats": unlike, "differ_wider_than_the_old_way": wider,
+            "token_row_wider_than_its_bar": token_wider,
             "not_repeated_by_the_old_way": card, "not_repeated_by_the_new_way": spread["new"],
-            "loss_and_sums_repeated_within_each_way": repeated,
-            "loss_and_sums_the_same": same, "seconds_old": mean["old"], "seconds_new": mean["new"],
-            "time_saved": 1.0 - mean["new"] / mean["old"],
+            "widest_against_the_old_way": spread["across"],
+            "loss_and_sums_repeated_within_each_way": repeated, "loss_and_sums_the_same": same,
+            "seconds": seconds, "seconds_old": mean["old"], "seconds_new": mean["new"],
+            "seconds_within_a_way": noise, "time_saved": 1.0 - mean["new"] / mean["old"],
             "own_mb": {w: alone[w]["own_mb"] for w in alone},
             "peak_allocated_mb": {w: alone[w]["peak_allocated_mb"] for w in alone},
             "peak_reserved_mb": {w: alone[w]["peak_reserved_mb"] for w in alone}}
@@ -220,20 +262,29 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"stopped ({e})")
             return 2
         resets, starts = display_resets_since(t0), display_driver_starts_since(t0)
+        if rc == 2 and not resets and not starts:
+            print(f"{part}: not run (takes.log)")
+            return 2
         if rc != 0 or resets or starts:
             print(f"{part}: the tool ended rc={rc}, display resets {resets}, display driver starts {starts}")
             return 5
     rows = [json.loads(line) for line in (a.out / "takes.jsonl").read_text(encoding="utf-8").splitlines()]
+    taken = {(r["chunk"], r["group"]) for r in rows}
+    if len(taken) != 1:
+        print(f"the three processes took different groups {sorted(taken)}: not read")
+        return 2
     result = {"decision": decide(rows), "takes": rows}
     (a.out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     d = result["decision"]
     print(f"exact: {d['exact']} (loss and sums the same: {d['loss_and_sums_the_same']}; differ where the old way "
           f"repeats: {d['differ_where_the_old_way_repeats'] or 'none'}; wider than the old way: "
-          f"{d['differ_wider_than_the_old_way'] or 'none'}; not repeated by the old way: "
+          f"{d['differ_wider_than_the_old_way'] or 'none'}; the token row past its bar: "
+          f"{d['token_row_wider_than_its_bar'] or 'no'}; not repeated by the old way: "
           f"{d['not_repeated_by_the_old_way'] or 'none'})")
-    print(f"seconds a take: old {d['seconds_old']:.2f}, new {d['seconds_new']:.2f} ({100 * d['time_saved']:+.1f}% "
-          f"saved); own_mb {d['own_mb']}; torch's peak allocated {d['peak_allocated_mb']}")
-    print("ADOPT" if d["adopt"] else "DO NOT ADOPT")
+    print(f"speed: {d['speed']}: seconds a take old {d['seconds']['old']}, new {d['seconds']['new']} "
+          f"({100 * d['time_saved']:+.1f}% saved, takes of one way within {d['seconds_within_a_way']:.2f} s); "
+          f"own_mb {d['own_mb']}; torch's peak allocated {d['peak_allocated_mb']}")
+    print({"ADOPT": "ADOPT", "OPEN": "OPEN: run the check again", "DO NOT ADOPT": "DO NOT ADOPT"}[d["decision"]])
     return 0
 
 

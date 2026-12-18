@@ -71,7 +71,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
-from wesnoth_ai.fp16_weights import RegionCasts, linear_halves
+from wesnoth_ai.fp16_weights import RegionCasts, copy_block
 
 __all__ = [
     "WesnothModel", "autocast_dtype",
@@ -1276,29 +1276,29 @@ class WesnothModel(nn.Module):
 
     @contextlib.contextmanager
     def autocast_with_copy(self, device_type: str, dtype: Optional[torch.dtype], enabled: bool):
-        """torch.autocast(device_type, dtype, enabled). In a float16 one that
-        no enabled autocast encloses, the packed trunk's linears read their
-        float16 weights from the frozen copy the fused fp16 loop reads
-        (`_weight_copy`) instead of casting their parameters: the same
-        values and, differentiated, the same gradient in the parameters'
-        `.grad` (wesnoth_ai/fp16_weights.py). The copy is made again first
-        where the weight version or any parameter of the encoder moved since
-        it was made."""
-        reads_copy = enabled and dtype == torch.float16 and not torch.is_autocast_enabled(device_type)
-        with torch.autocast(device_type, dtype=dtype, enabled=enabled):
-            if not reads_copy:
-                yield
-                return
-            w = self._weight_copy(torch.float16, torch.float32, next(self.encoder.parameters()).device)
-            if not w.holds(self.encoder):
-                w.refresh(self.encoder, self._weights_version)
-            casts = RegionCasts(linear_halves(self.encoder, w))
-            previous, self._trunk_casts = self._trunk_casts, casts
+        """torch.autocast(device_type, dtype, enabled). In a float16 block
+        where that gives autocast's values and gradient to the bit
+        (wesnoth_ai/fp16_weights.py, `reads_copy`), the packed trunk's
+        linears read their float16 weights from the frozen copy the fused
+        fp16 loop reads (`_weight_copy`) instead of casting their
+        parameters; the gradient lands in the parameters' `.grad`."""
+        with copy_block(device_type, dtype, enabled, self.encoder, self._fresh_fp16_copy) as casts:
+            previous = self._trunk_casts
+            if casts is not None:
+                self._trunk_casts = casts
             try:
                 yield
             finally:
                 self._trunk_casts = previous
-                casts.close()
+
+    def _fresh_fp16_copy(self) -> PackedTrunkWeights:
+        """The float16 copy `autocast_with_copy` reads, made again first
+        where the weight version or any parameter of the encoder moved since
+        it was made: an in-place write nobody announced is seen too."""
+        w = self._weight_copy(torch.float16, torch.float32, next(self.encoder.parameters()).device)
+        if not w.holds(self.encoder):
+            w.refresh(self.encoder, self._weights_version)
+        return w
 
     def heads_from(self, inputs: dict) -> "PaddedOutput":
         """This network's heads on arguments `keeping_head_inputs` kept."""
