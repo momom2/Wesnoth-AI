@@ -168,10 +168,10 @@ def test_recomputing_each_layer_in_turn_changes_the_gradient_by_no_bit(tmp_path,
         in_turn.append(int(args[1].shape[0]))
         return layer_from_tensors(*args)
 
-    def counted(module, x, index, distance=None):
+    def counted(module, x, index, distance=None, casts=None):
         if not isinstance(index, trunk.Segments):      # not the call a layer recomputed in turn makes
             together.append(int(x.shape[0]))
-        return layer(module, x, index, distance)
+        return layer(module, x, index, distance, casts)
 
     monkeypatch.setattr(trunk, "_layer_from_tensors", counted_in_turn)
     monkeypatch.setattr(trunk, "_layer", counted)

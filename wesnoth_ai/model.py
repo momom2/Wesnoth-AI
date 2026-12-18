@@ -71,6 +71,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
+from wesnoth_ai.fp16_weights import RegionCasts, linear_halves
 
 __all__ = [
     "WesnothModel", "autocast_dtype",
@@ -241,6 +242,7 @@ class WesnothModel(nn.Module):
         self._weight_copies: Dict[Tuple[torch.dtype, torch.dtype], PackedTrunkWeights] = {}
         self._packed_compile: Optional[CompiledPackedTrunk] = None
         self._compiled_weights: Optional[PackedTrunkWeights] = None   # the copy the compiled loop last read
+        self._trunk_casts: Optional[RegionCasts] = None    # an open autocast_with_copy block's float16 weights
         # The packed trunk's training variants (wesnoth_ai/trunk_modes.py),
         # set by the sequence trainer through set_trunk_mode; None runs
         # packed_trunk as before.
@@ -947,13 +949,17 @@ class WesnothModel(nn.Module):
         """The packed trunk's layers on x [total, d]: packed_trunk, or its
         training variant when one is set (set_trunk_mode)."""
         if self.trunk_mode is None:
-            return packed_trunk(self.encoder, x, index, **self._layers_in_turn())
+            return packed_trunk(self.encoder, x, index, **self._trunk_options())
         return run_trunk(self.encoder, x, index, self.trunk_mode, self._trunk_block)
 
-    def _layers_in_turn(self) -> dict:
-        """packed_trunk's `recompute_layers_from`, named only where it is
-        set: the call is the plain one everywhere else."""
-        return {} if self.recompute_layers_from is None else {"recompute_layers_from": self.recompute_layers_from}
+    def _trunk_options(self) -> dict:
+        """packed_trunk's `recompute_layers_from`, and the float16 weights
+        of an `autocast_with_copy` block, each named only where it is set:
+        the call is the plain one everywhere else."""
+        options = {} if self.recompute_layers_from is None else {"recompute_layers_from": self.recompute_layers_from}
+        if self._trunk_casts is not None:
+            options["casts"] = self._trunk_casts
+        return options
 
     def _inference_layers(self, x: torch.Tensor, index) -> torch.Tensor:
         """The packed trunk's layers on x [total, d] for _packed_trunk_heads:
@@ -988,7 +994,7 @@ class WesnothModel(nn.Module):
         if (not table_grad and self._hip_fp16_inference(x)
                 and hip_distance_applies(x.device, torch.float16, head_dim)):
             return self._run_hip_fp16_trunk(x, index, distance)
-        return packed_trunk(self.encoder, x, index, distance, **self._layers_in_turn())
+        return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
 
     def window_heads(self, x: torch.Tensor, index: WindowHeadIndex) -> "PaddedOutput":
         """The heads over a window's trunk outputs `x` (each time step's
@@ -1267,6 +1273,32 @@ class WesnothModel(nn.Module):
             yield sink
         finally:
             self._head_sink = previous
+
+    @contextlib.contextmanager
+    def autocast_with_copy(self, device_type: str, dtype: Optional[torch.dtype], enabled: bool):
+        """torch.autocast(device_type, dtype, enabled). In a float16 one that
+        no enabled autocast encloses, the packed trunk's linears read their
+        float16 weights from the frozen copy the fused fp16 loop reads
+        (`_weight_copy`) instead of casting their parameters: the same
+        values and, differentiated, the same gradient in the parameters'
+        `.grad` (wesnoth_ai/fp16_weights.py). The copy is made again first
+        where the weight version or any parameter of the encoder moved since
+        it was made."""
+        reads_copy = enabled and dtype == torch.float16 and not torch.is_autocast_enabled(device_type)
+        with torch.autocast(device_type, dtype=dtype, enabled=enabled):
+            if not reads_copy:
+                yield
+                return
+            w = self._weight_copy(torch.float16, torch.float32, next(self.encoder.parameters()).device)
+            if not w.holds(self.encoder):
+                w.refresh(self.encoder, self._weights_version)
+            casts = RegionCasts(linear_halves(self.encoder, w))
+            previous, self._trunk_casts = self._trunk_casts, casts
+            try:
+                yield
+            finally:
+                self._trunk_casts = previous
+                casts.close()
 
     def heads_from(self, inputs: dict) -> "PaddedOutput":
         """This network's heads on arguments `keeping_head_inputs` kept."""
