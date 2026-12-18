@@ -18,8 +18,8 @@ exists only here (README, "What changed" and "The banks on a real group").
 
   bounds On the CPU (Idle priority, torch on 4 threads): the bounds check
          (dq_bounds.host_check) over --group-dir's group at every shape, for
-         every dq kernel the card launches: <group-dir>/bounds.json. Exit 2
-         if any index is out of bounds.
+         every dq kernel the card launches, to --out. Exit 2 if any index is
+         out of bounds.
 
   card   On the RX 6600, in a registered pause: the run stopped (a STOP
          file in --run and its programs gone). First the bounds check, as
@@ -29,17 +29,18 @@ exists only here (README, "What changed" and "The banks on a real group").
          decision rule, in order: same_code.py (no GPU); the kernels' tests
          (a failure ends the check there); then the dq kernel with the term
          compiled at each layout (--old-ref's template, the checked-out one,
-         and the checked-out one with rows of 67), its resources, the
-         checked-out backward's self-test, and over the group's time steps
-         dq, D and the table's gradient compared bit for bit with the old
-         kernel's and each kernel timed --repeats times (`measure`). Nothing
-         is written in --run. <out>/result.json holds every condition and
+         and the checked-out one with rows of 67), its resources (refused
+         unless its static shared memory holds the arrays its source
+         declares: lds_short), the checked-out backward's self-test, and
+         over the group's time steps dq, D and the table's gradient compared
+         bit for bit with the old kernel's and each kernel timed --repeats
+         times (`measure`). Nothing is written in --run. <out>/result.json holds every condition and
          the verdict, `adopt_new`.
 
     .venv/Scripts/python dq_bins.py build --run <the teaching's folder> \
         --games-run <the simple loop's folder> --rounds 609 1027 --network <a checkpoint of the network> \
         --step 3880 --out <a folder>
-    .venv/Scripts/python dq_bins.py bounds --group-dir <build's folder>
+    .venv/Scripts/python dq_bins.py bounds --group-dir <build's folder> --out <a file>
     set HIP_VISIBLE_DEVICES=1
     <the ROCm venv>/python dq_bins.py card --run <the teaching's folder> --group-dir <build's folder> \
         --out <a new folder>
@@ -56,10 +57,12 @@ through the library (dq_bounds.install: the backward's self-test) and in
 
 Exit status of card: 0 every condition read (the verdict in result.json,
 either way); 2 not run (refused before the card, a launch refused by the
-bounds check, a part not in the serialized mode) or stopped for the user's
-programs; 3 the launch bound stopped the timing (not a fault: no verdict);
-4 the kernels' tests failed (rejected, the timing not run); 5 a part
-failed or a display reset happened.
+bounds check, a part not in the serialized mode, a compiled kernel's
+shared memory under its source's, the layouts or the mirror refused in
+the timing's process) or stopped for the user's programs; 3 the launch
+bound stopped the timing (not a fault: no verdict); 4 the kernels' tests
+failed (rejected, the timing not run); 5 a part failed or a display reset
+happened.
 """
 from __future__ import annotations
 
@@ -179,6 +182,19 @@ def kernel_resources(hip, fn) -> Dict:
     return out
 
 
+def lds_short(resources: Dict, specs: Dict[str, Dict[int, dq_mirror.Kernel]]) -> List[Dict]:
+    """The compiled dq kernels whose static shared memory, as the runtime
+    reads it (`resources`, kernel_resources' by layout and head size), is
+    under what the arrays the mirror read from their source take
+    (`specs`): there the bounds check's shared dimensions would not be the
+    card's. In dq_bounds' violation form."""
+    return [{"site": "static shared memory", "kernel": k.name, "launch": "compiled, before any launch",
+             "detail": f"the runtime's {resources[name][f'd{d}']['shared_bytes']} bytes, under the "
+                       f"{k.shared_bytes} its source declares"}
+            for name, by_d in specs.items() for d, k in sorted(by_d.items())
+            if resources[name][f"d{d}"]["shared_bytes"] < k.shared_bytes]
+
+
 def same_bits(x, y) -> bool:
     import torch
 
@@ -211,7 +227,7 @@ def write_bounds(group_dir: Path, shapes: Sequence[str], old_ref: str, out: Path
 
 def bounds(a: argparse.Namespace) -> int:
     idle()
-    return write_bounds(a.group_dir, a.shapes, a.old_ref, a.out or a.group_dir / "bounds.json")
+    return write_bounds(a.group_dir, a.shapes, a.old_ref, a.out)
 
 
 def objdump_path() -> Path:
@@ -335,9 +351,11 @@ def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_m
 def card_worker(a: argparse.Namespace) -> int:
     """card's third part, in its own process. Refused (exit 2, with
     <out>/guard_timing/refused.json) before anything else unless every
-    launch waits (AMD_SERIALIZE_KERNEL=3, as run_tool sets it). Every dq
-    launch it makes is checked first (dq_bounds.Guard): the self-test's
-    through the library (dq_bounds.install), the timing's in `measure`."""
+    launch waits (AMD_SERIALIZE_KERNEL=3, as run_tool sets it); and so, if
+    the layouts or the mirror refuse here (`card` read both before, so only
+    a checkout changed in between can do that). Every dq launch it makes is
+    checked first (dq_bounds.Guard): the self-test's through the library
+    (dq_bounds.install), the timing's in `measure`."""
     guard = dq_bounds.Guard(a.out / GUARD_DIRS["timing"], "the timing")
     mode = os.environ.get("AMD_SERIALIZE_KERNEL")
     if mode != "3":
@@ -345,14 +363,21 @@ def card_worker(a: argparse.Namespace) -> int:
         guard.record(why)
         print(why, flush=True)
         return 2
-    undo = dq_bounds.install(guard)
+    undo = None
     try:
+        undo = dq_bounds.install(guard)
         return timing(a, guard)
     except dq_bounds.Refused as e:
         print(e, flush=True)
         return 2
+    except (NotTheLayouts, dq_mirror.NotMirrored, subprocess.CalledProcessError) as e:
+        why = f"not run: {e}"
+        guard.record(why)
+        print(why, flush=True)
+        return 2
     finally:
-        undo()
+        if undo is not None:
+            undo()
 
 
 def timing(a: argparse.Namespace, guard: dq_bounds.Guard) -> int:
@@ -366,14 +391,22 @@ def timing(a: argparse.Namespace, guard: dq_bounds.Guard) -> int:
     specs = {name: {k.d: k for k in dq_mirror.kernels(src, name)} for name, src in sources.items()}
     kernels = {name: hd._Kernels(device, src, "wesnoth_dist_bwd.hip", {"dq": "dist_attn_bwd_dq_f16"})
                for name, src in sources.items()}
+    resources = {name: {f"d{d}": kernel_resources(kern.hip, kern.functions["dq"][d]) for d in hd.HEAD_DIMS}
+                 for name, kern in kernels.items()}
+    print(json.dumps(resources), flush=True)
+    # Compiled, none launched yet: their shared memory must hold the arrays the bounds check read.
+    short = lds_short(resources, specs)
+    if short:
+        guard.refuse(f"not run: {dq_bounds.describe(short[0])}", short)
     result = {"rows": ROWS, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
               "waits": {k: os.environ.get(k) for k in ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY")},
-              "resources": {name: {f"d{d}": kernel_resources(kern.hip, kern.functions["dq"][d]) for d in hd.HEAD_DIMS}
-                            for name, kern in kernels.items()},
+              "resources": resources,
+              "shared_bytes_of_the_source": {name: {f"d{d}": k.shared_bytes for d, k in by_d.items()}
+                                             for name, by_d in specs.items()},
+              "spilled": {name: {key: r["scratch_bytes"] > 0 for key, r in by_d.items()} for name, by_d in resources.items()},
               # The checked-out backward's own check against the closed form (hip_distance._self_test_backward).
               "checked_out_backward_self_test": bool(hd.hip_distance_backward_applies(device, torch.float16, 64)),
               "shapes": {}}
-    print(json.dumps(result["resources"]), flush=True)
     fwd = hd._forward_for(device)
     if fwd is None:
         raise SystemExit("the forward with the term is not served on this device")
@@ -552,7 +585,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     h.add_argument("--group-dir", type=Path, required=True, help="build's --out")
     h.add_argument("--old-ref", default=OLD_REF)
     h.add_argument("--shapes", nargs="+", default=list(SHAPES))
-    h.add_argument("--out", type=Path, default=None, help="default <group-dir>/bounds.json")
+    h.add_argument("--out", type=Path, required=True, help="the reading's file (a group's own: <group-dir>/bounds.json)")
     c = sub.add_parser("card", help="the kernels on the card (a registered pause)")
     c.add_argument("--run", type=Path, required=True, help="the teaching's folder (read only)")
     c.add_argument("--group-dir", type=Path, required=True, help="build's --out")

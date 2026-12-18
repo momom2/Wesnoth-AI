@@ -94,7 +94,9 @@ The static LDS of the dq kernel with the term, in bytes:
   every case. At head size 32, the extra granule can cost one block in
   11 a workgroup processor.
 - The card check reads each kernel's shared bytes and resident blocks
-  from the runtime.
+  from the runtime. It refuses (exit 2) before the first launch of the
+  three layouts' kernels if a kernel's static shared bytes are under
+  this table's (below, "What it cannot cover").
 
 **Why rows of 65 and not the audit's `Bn[DIST_ENTRIES][NT + 1]`.** Bin e
 of thread t is in the same bank in both: (33e + t) mod 32 = (e + t) mod 32.
@@ -152,8 +154,11 @@ the folder:
    program.
 
    It reads each kernel's registers, scratch, shared bytes and resident
-   blocks, and the checked-out backward's self-test against the closed
-   form. Then, at head size 64 with 16 heads (the teaching's shape) and at
+   blocks. Before any of these kernels is launched, it refuses (exit 2,
+   `guard_timing/refused.json`) if the runtime's static shared bytes of
+   one are under what the arrays its source declares take
+   (`dq_bins.lds_short`). Then it runs the checked-out backward's
+   self-test against the closed form. Then, at head size 64 with 16 heads (the teaching's shape) and at
    32 with 12 (the simple loop's), it runs every time step. The inputs are
    seeded random q, k, v and dO, after the unchanged forward with the
    term. The three kernels' dq, D and table gradient are compared bit for
@@ -170,8 +175,12 @@ the folder:
 - 2: not run, or stopped because the user's programs took the card. Not
   run is: refused before the card (the run not stopped, a file missing,
   the layouts, a part that would not wait for every launch, an index out
-  of bounds on the host); or a part refused on the card (a launch out of
-  bounds, or a process started in another mode: its `refused.json`).
+  of bounds on the host); or a part refused on the card, before the
+  launch in question (its `refused.json`): a launch out of bounds, a
+  process started in another mode, a compiled kernel's static shared
+  memory under its source's, or the layouts or the mirror refused in the
+  timing's own process. That last can happen only if the checkout
+  changed after `card` read both.
 - 3: the launch bound stopped the timing (below). That is not a fault of
   the card, and there is no verdict. Read `card.log` before a new run.
 - 4: the kernels' tests failed: the change is rejected, and the timing
@@ -213,23 +222,28 @@ in a step is not read).
   timed launches, with one forward a time step.
   - The kernels: the serialized profile of 2026-12-15
     (`docs/large_network_prereg_20261204.md`, "The profile") read the
-    attention's backward, dq and dk/dv together, at 8.5 s over 178 time
-    steps × 12 layers at 1,311 tokens a time step: 4.0 ms a time step.
-    Step 3,880's group has 1,676 tokens a time step, so about 1.6 times
-    the work a time step (it goes as the square of the tokens). Taking
-    twice, a dq launch at 64x16 takes at most about 8 ms: about 30 s for
-    its 3,540 launches, and about 11 s at 32x12 (12 heads of 32: 0.375
-    of the work).
-  - The waits: the run took 126.1 ms a decision with every launch waited
-    for against 97.3 at each copy only (the same registration, the leg's
-    time), over about 2,100 launches a time step (pause A, (a)'s counts):
-    about 50 µs a launch. The timing's 7,000 launches and their fills add
-    seconds.
+    attention's backward at 8.5 s over 178 time steps × 12 layers, at
+    1,311 tokens a time step: 4.0 ms a time step and layer, dq and dk/dv
+    together (one launch of each). Step 3,880's group has 1,676 tokens a
+    time step, so about 1.6 times the work (it goes as the square of the
+    tokens): about 6.5 ms for the two. Taking all of that for dq, a dq
+    launch at 64x16 takes at most about 8 ms: about 30 s for its 3,540
+    launches, and about 11 s at 32x12 (12 heads of 32: 0.375 of the
+    work).
+  - The waits: on the new driver the run took 126.1 ms a decision with
+    every launch waited for (22 steps), against 97.2 at each copy only
+    (its first three steps after; `docs/large_network_prereg_20261204.md`,
+    departure 11). That is 28.9 ms a decision. A time step is about 3.95
+    decisions (the profiled group's 702 over 178; step 3,880's 933 over
+    236), so about 114 ms a time step, over 2,123 launches a time step
+    (pause A, (a)'s counts): about 54 µs a launch. The timing's 7,000
+    launches and their fills add seconds.
   - For scale: pause A's (b) ran the loop's pass serialized at 160M over
-    1,291 time steps, so about 15,500 launches of this kernel with the
-    term at 64x16 among the rest, in 530 s, with no fault and no display
-    reset (`training/metrics/pause_a_20261218/`). The timing launches it
-    fewer than half as often, alone.
+    1,291 time steps (its three groups' 646, 419 and 226), so about
+    15,500 launches of this kernel with the term at 64x16 (one a time
+    step and layer) among the rest, in 536 s, with no fault and no
+    display reset (`training/metrics/pause_a_20261218/`). The timing
+    launches it fewer than half as often, alone.
 - The bounds checks: 5.9 s for `bounds` on this group on the CPU
   (2026-12-18), before the first part, and about as much again in the
   guards.
@@ -258,13 +272,15 @@ Safety:
 The group can be rebuilt on the CPU in about 10 seconds. The program
 sets itself at Idle priority, with torch on 4 threads, so it can run
 beside the teaching. `build` ends with the bounds check on the group it
-wrote; `bounds` runs that check alone:
+wrote; `bounds` runs that check alone, to the file `--out` names (it has
+no default, so that a reading of the committed group writes outside the
+checkout and leaves it clean):
 
     .venv/Scripts/python training/metrics/dq_bins_20261218/dq_bins.py build --run <the teaching's folder> \
         --games-run <the simple loop's folder> --rounds 609 1027 \
         --network <the teaching's start checkpoint> --step 3880 --out <a folder>
     .venv/Scripts/python training/metrics/dq_bins_20261218/dq_bins.py bounds \
-        --group-dir training/metrics/dq_bins_20261218/step3880
+        --group-dir training/metrics/dq_bins_20261218/step3880 --out <a file outside the checkout>
 
 ## The bounds check
 
@@ -275,9 +291,10 @@ them, and checked against what they index, before the kernel is launched
 **Where it runs:**
 
 - On the CPU, `dq_bounds.host_check`:
-  - `dq_bins.py bounds` (and the end of `build`) writes it to
-    `<group-dir>/bounds.json`. `step3880/bounds.json` is this group's: 474
-    launches, 1,896 checks, no index out of bounds (2026-12-18).
+  - The end of `build` writes it to its folder's `bounds.json`, and
+    `dq_bins.py bounds` to its `--out`. `step3880/bounds.json` is this
+    group's: 474 launches, 1,896 checks, no index out of bounds
+    (2026-12-18).
   - `dq_bins.py card` (`card`, after the layouts' check and before it
     looks at the card) runs it on the exact group, shapes and sources the
     card will launch, and refuses on any index out of bounds.
@@ -329,15 +346,37 @@ that every line the check mirrors is in the source, that a changed kernel
 is refused, that this group passes, and that shrunk declarations and
 corrupted layouts are refused.
 
+The check's own arithmetic is held to the kernel's apart from that:
+`tests/test_dq_bounds_literal.py` transcribes `attn_bwd_dq` statement by
+statement, in plain loops over every block, thread, row, tile and key,
+written apart from the check's vectorised form. On four small launches
+(head sizes 32 and 64, with and without the term, rows and lse's rows
+padded, segments that end inside a tile, on one, on a block and past
+one, codes that stand nowhere) the largest index of every statement is
+the check's reach at its site, site by site, and the two read the same
+set of sites. A tensor one element short of what the kernel reads (q,
+the table's gradient) is refused at its site, at that element. Thirteen
+deliberate slips in the check (a dropped chunk or head term, the wrong
+row stride, D's head offset, the block of the table's gradient, the pair
+loads' second key, and others) each fail it (2026-12-18, a scratch run,
+not kept).
+
 **What it cannot cover: the compiler's lowering.** It reads the source,
 not the machine code. The access widths the compiler emits, spills to
 scratch, and how it lays out the shared arrays are not seen. Three things
-cover that ground instead:
+cover part of that ground instead:
 
 - `same_code.py` compares the machine code of the ten kernels without the
   term with 1b4a86c5's;
-- the card reads each kernel's shared bytes, scratch and resident blocks
-  from the runtime;
+- the timing reads each layout's compiled dq kernel's static shared bytes
+  from the runtime, and refuses before the first launch of any of them
+  (exit 2) if one is under what the arrays its source declares take:
+  14,656, 14,784 and 15,040 bytes at head size 64, 11,584, 11,712 and
+  11,968 at 32. More is no harm (padding between the arrays). It does not
+  see how the compiler places the arrays inside that, and it runs after
+  the kernels' tests, whose launches of the checked-out kernel rest on
+  the bounds check alone. Scratch (`spilled` in `measured.json`) and
+  resident blocks are recorded, not checked;
 - the timing compares dq, D and the table's gradient with the old
   kernel's to the bit, which reads the behaviour.
 

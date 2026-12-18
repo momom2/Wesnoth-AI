@@ -57,6 +57,101 @@ def test_the_copies_only_flag_is_gone():
         dq_bins.main(["card", "--run", ".", "--group-dir", ".", "--out", ".", local_machine.WAIT_COPIES_ONLY])
 
 
+def test_bounds_writes_only_where_it_is_told():
+    """No default --out: a pre-read on a committed group rewrites none of its files."""
+    with pytest.raises(SystemExit):
+        dq_bins.main(["bounds", "--group-dir", str(FOLDER / "step3880")])
+
+
+class Reached(Exception):
+    """The timing went past the point a test reads."""
+
+
+def worker(tmp_path: Path) -> int:
+    return dq_bins.main(["card", "--worker", "--run", str(tmp_path), "--group-dir", str(FOLDER / "step3880"),
+                         "--out", str(tmp_path / "out")])
+
+
+def worker_refused(tmp_path: Path) -> dict:
+    path = tmp_path / "out" / dq_bins.GUARD_DIRS["timing"] / "refused.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def compiled_nowhere(monkeypatch, runtime_less: dict) -> list:
+    """The timing's process up to its first launch, on the CPU: the three
+    layouts "compiled" (hip_distance._Kernels faked), each dq function's
+    static shared bytes as the runtime would read them, the mirror's less
+    runtime_less[(layout, head size)]; the self-test, where the first
+    launch would be, raises Reached. Returns the self-tests started."""
+    import wesnoth_ai.hip_distance as hd
+
+    layout_of = {rows: name for name, rows in dq_bins.ROWS.items()}
+    started = []
+
+    class Kernels:
+        def __init__(self, device, source, name, functions):
+            self.hip = None
+            self.functions = {"dq": {k.d: types.SimpleNamespace(layout=layout_of[k.shared["Bn"][2][1]], d=k.d,
+                                                                bytes=k.shared_bytes)
+                                     for k in dq_bins.dq_mirror.kernels(source, "compiled nowhere")}}
+
+    def resources(hip, fn):
+        less = runtime_less.get((fn.layout, fn.d), 0)
+        return {"registers": 128, "scratch_bytes": 0, "shared_bytes": fn.bytes - less, "resident_blocks": 8}
+
+    def self_test(*args):
+        started.append(args)
+        raise Reached()
+
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    monkeypatch.setattr(dq_bins, "old_template", lambda ref: hga.backward_template().replace(
+        dq_bins.NEW_DECLARATION, dq_bins.OLD_DECLARATION))
+    monkeypatch.setattr(hd, "_Kernels", Kernels)
+    monkeypatch.setattr(dq_bins, "kernel_resources", resources)
+    monkeypatch.setattr(hd, "hip_distance_backward_applies", self_test)
+    return started
+
+
+def test_the_timing_refuses_a_kernel_whose_shared_memory_is_short(tmp_path, monkeypatch):
+    """Compiled, before any launch: the runtime's static shared memory of
+    each layout's dq kernel holds at least the arrays the bounds check read."""
+    started = compiled_nowhere(monkeypatch, {("new", 32): 4})
+    assert worker(tmp_path) == 2
+    assert started == []
+    refused = worker_refused(tmp_path)
+    assert refused["why"].startswith("not run: static shared memory")
+    assert [v["kernel"] for v in refused["violations"]] == ["new d32"]
+
+
+def test_the_timing_goes_on_when_the_shared_memory_holds_the_arrays(tmp_path, monkeypatch):
+    started = compiled_nowhere(monkeypatch, {("pad3", 64): -16})    # more than declared (padding) is no harm
+    with pytest.raises(Reached):
+        worker(tmp_path)
+    assert len(started) == 1
+    assert not (tmp_path / "out" / dq_bins.GUARD_DIRS["timing"] / "refused.json").exists()
+
+
+@pytest.mark.parametrize("refusal", ["the layouts", "the mirror"])
+def test_the_timing_refuses_a_checkout_changed_under_it(tmp_path, monkeypatch, refusal):
+    """`card` reads the layouts and the mirror first; were the checkout to
+    change before the timing's process reads them again, that process
+    refuses (exit 2, refused.json), launches nothing and patches nothing."""
+    import wesnoth_ai.hip_distance as hd
+
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    kept = (hd.launch, hd._Backward.__init__, hga.launch, hga._BackwardKernels.__init__)
+
+    def refuse(*args):
+        raise (dq_bins.NotTheLayouts if refusal == "the layouts" else dq_bins.dq_mirror.NotMirrored)("changed")
+
+    monkeypatch.setattr(dq_bins, "layout_sources", refuse)
+    if refusal == "the mirror":
+        monkeypatch.setattr(dq_bounds, "kernels", refuse)
+    assert worker(tmp_path) == 2
+    assert worker_refused(tmp_path)["why"] == "not run: changed"
+    assert (hd.launch, hd._Backward.__init__, hga.launch, hga._BackwardKernels.__init__) == kept
+
+
 class Machine:
     """card's view of the machine, faked: the run stopped, the card free, no
     display reset, and each part a stand-in that records how it was run."""

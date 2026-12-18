@@ -44,8 +44,9 @@ Where it runs (dq_bins.py):
 What it cannot cover: the compiler's lowering of the source (the access
 widths it emits, spills to scratch, how it lays out the shared memory),
 which same_code.py's comparison of the machine code covers for the kernels
-without the term, and the card's bit-for-bit comparison of the outputs
-covers in behaviour; the forward and the dk/dv kernel, which it does not
+without the term, the timing's reading of each compiled kernel's static
+shared bytes (dq_bins.lds_short) in size, and the card's bit-for-bit
+comparison of the outputs in behaviour; the forward and the dk/dv kernel, which it does not
 mirror and which this change does not touch; and a read inside a tensor's
 span that is not the row meant (no fault: the bit comparison reads that).
 """
@@ -577,11 +578,11 @@ def install(guard: Guard) -> Callable[[], None]:
 
     kept = [(hd._Backward, "__init__", hd._Backward.__init__), (hga._BackwardKernels, "__init__",
             hga._BackwardKernels.__init__), (hd, "launch", hd.launch), (hga, "launch", hga.launch)]
-    for module, cls, functions, source, label in (
-            (hd, hd._Backward, lambda self: self.functions["dq"], hd._backward_source(), "checked-out (the term)"),
-            (hga, hga._BackwardKernels, lambda self: self.dq, hga._source(), "checked-out (without the term)")):
-        by_d = {k.d: k for k in kernels(source, label)}
-
+    # Both sources read (NotMirrored) before anything is patched.
+    routes = [(module, cls, functions, {k.d: k for k in kernels(source, label)}) for module, cls, functions, source, label
+              in ((hd, hd._Backward, lambda self: self.functions["dq"], hd._backward_source(), "checked-out (the term)"),
+                  (hga, hga._BackwardKernels, lambda self: self.dq, hga._source(), "checked-out (without the term)"))]
+    for module, cls, functions, by_d in routes:
         def registering(self, *args, _init=cls.__init__, _functions=functions, _by_d=by_d, **kwargs):
             _init(self, *args, **kwargs)
             for d, fn in _functions(self).items():
