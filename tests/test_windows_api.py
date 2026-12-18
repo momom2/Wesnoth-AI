@@ -118,6 +118,7 @@ class _Events:
         return True
 
 
+@windows                     # ctypes keeps a call's last error on Windows alone
 def test_a_query_that_fails_part_way_counts_the_events_read_before(monkeypatch, caplog):
     """As Get-WinEvent under -ErrorAction SilentlyContinue: the events read
     before an error are the count, with a warning; an error before any
