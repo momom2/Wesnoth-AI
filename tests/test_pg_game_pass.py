@@ -203,17 +203,20 @@ def test_a_recomputed_step_keeps_neither_its_staging_nor_the_memories_it_read(tm
 
 
 @needs_core
-def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_path, monkeypatch):
+def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_path, monkeypatch, caplog):
     """The pass's total is the one the device summed before 2026-12-18,
     bit for bit: float32, group by group in the groups' order, divided by
     the game-sides where the network is. It waits in main memory wherever
     the network is (parameters on the meta device stand for a card's), and
     no group's gradient is alive while the next group's is computed, so the
-    device holds one gradient at a time."""
+    device holds one gradient at a time. The log has what the replay
+    counted, every count that should read 0 at 0."""
     import gc as collector
+    import logging
     import weakref
 
     from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_partial import start_state
     games, records, _ = _games_with_results(tmp_path)
     config = GamePassConfig(streams=2, group_decisions=40)
     old = GamePass(games.checkpoint, records, CPU, config)
@@ -242,14 +245,17 @@ def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_
         return grad, r
 
     monkeypatch.setattr(p, "_group_gradient", computing)
-    result = p.run()
+    with caplog.at_level(logging.INFO, logger="pg_game_pass"):
+        result = p.run()
+    [counted] = [r for r in caplog.records if r.getMessage().startswith("the replay of this start's games counted")]
+    assert counted.levelno == logging.INFO and f'"decisions": {result["decisions"]}' in counted.getMessage()
     assert len(p.groups) > 2 and alive == [0] * len(p.groups)
     assert sorted(result["total"]) == sorted(before) and result["norm"] > 0
     assert all(torch.equal(result["total"][n], before[n]) for n in before)
     assert [g["norm_per_side"] for g in result["groups"]] == norms
 
     p.named = [(n, torch.nn.Parameter(torch.empty_like(q, device="meta"))) for n, q in p.named]
-    start = p._start()["total"]
+    start = start_state(p.named)["total"]
     assert {t.device.type for t in start.values()} == {"cpu"}
     assert all(start[n].shape == q.shape and start[n].dtype == torch.float32 for n, q in p.named)
 
@@ -302,7 +308,7 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     saved = torch.load(partial, weights_only=True)
     assert saved["done"] == 2 and not partial.with_name(partial.name + ".tmp").exists()
     assert saved["loss_scale"]["scale"] == straight["groups"][2]["scale"]
-    assert saved["identity"]["code_version"] == wesnoth_ai.__version__
+    assert saved["identity"]["code_version"] == wesnoth_ai.__version__ and saved["identity"]["device"] == "cpu"
     assert saved["identity"]["torch"] == torch.__version__
 
     for changed, differs in (({"lam": 0.9}, "config.lam"),
@@ -338,6 +344,28 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     def timeless(groups):
         return [{k: v for k, v in g.items() if k != "seconds"} for g in groups]
     assert timeless(again["groups"]) == timeless(straight["groups"])
+
+
+def test_a_partial_save_is_tied_to_the_kind_of_device_and_to_the_groups_as_dealt(tmp_path):
+    """A save made on a card is refused on the CPU, and taken up on
+    another card; the groups' digest, and it alone, differs when a
+    game-side moves to another group, the groups come in another order, or
+    a game-side's decisions or result differ."""
+    from tools.pg_partial import load_partial, pass_identity, save_partial
+    a, b, c = GameSide("g0", 1), GameSide("g0", 2), GameSide("g1", 1)
+    lengths, z = {a: 5, b: 4, c: 3}, {a: 1.0, b: -1.0, c: 0.0}
+
+    def identity(device="cuda:0", groups=((a, b), (c,)), lengths=lengths, z=z):
+        return pass_identity("f" * 64, torch.device(device), {"streams": 2, "lam": 1.0}, groups, lengths, z)
+    partial = tmp_path / "grad.partial.pt"
+    save_partial(partial, {"identity": identity(), "done": 1})
+    assert load_partial(partial, identity("cuda:1")) == {"done": 1}
+    for mine, differs in ((identity("cpu"), "device"), (identity(groups=((a,), (b, c))), "groups_sha256"),
+                          (identity(groups=((c,), (a, b))), "groups_sha256"),
+                          (identity(lengths={**lengths, c: 4}), "groups_sha256"),
+                          (identity(z={**z, c: 1.0}), "groups_sha256")):
+        with pytest.raises(ValueError, match=rf"\({differs} differ\)"):
+            load_partial(partial, mine)
 
 
 @needs_core

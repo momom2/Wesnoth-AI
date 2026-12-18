@@ -291,8 +291,8 @@ The user's, with dates. Ask before acting against one.
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
     `elo_collect.py`, `game_record.py`;
   - the loop that runs today: `pg_game_pass.py` (a group's backward
-    pass), `pg_adam_step.py`, and `pg_teach.py` (the larger network's
-    teaching from stored games);
+    pass; its partial saves in `pg_partial.py`), `pg_adam_step.py`, and
+    `pg_teach.py` (the larger network's teaching from stored games);
   - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
     `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,
