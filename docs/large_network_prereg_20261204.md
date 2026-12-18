@@ -3212,3 +3212,36 @@ they raise it.
     run goes on serialized until the cause is found. Past 90 minutes,
     the run's session restarts the run if no program of the pause is
     alive.
+  - **17:15, before it runs: two corrections and the rules in detail.**
+    - **Corrections.** (b)'s forwards are capped at 8 positions, the
+      legs' matches' cap (departure 7), not 32: 32 is step 7's, and the
+      run's session asked that no forward of the pause be larger than
+      the matches have run on this card. And (b) runs `main` at
+      d14dfc12 (0.53.1), whose loop pass keeps its total on the host
+      (0.53.0) and whose server serves its games in turn (0.52.12):
+      their first run on the card, serialized. (a) runs the pinned
+      worktree's code, 698442d7, as written.
+    - **The rules, as the scripts apply them**
+      (`training/metrics/pause_a_20261218/README.md` on
+      `test/pause-a-20261218`, bb225826):
+      - The memory rule reads one way only. A peak above 4,376 MB
+        resets step 7's level. A peak under it does not say the level
+        holds: the past-self form (two servers of the larger network at
+        once), forwards of 32 positions and step 7's heaviest step are
+        not read here, and the verdict names them.
+      - A pass that refuses for any reason, not only the replay, is a
+        blocker for step 7.
+      - The one-copy staging must take in card-to-card copies and fills
+        if (a) counts a median of 3 or more of them a time step. If the
+        card is idle under 4% of (a)'s timed step, the staging is not
+        built for the next departure.
+    - **The procedure.** The run's STOP for the pause begins with
+      "pause A"; the scripts refuse any other STOP, and refuse to start
+      if a display reset or a driver start was logged in the last hour,
+      if `LAUNCH_WAIT` stands, or if any tool of the run is alive. They
+      run detached, hold the machine awake, keep the whole pause under
+      58 minutes, and write `OPEN` in their own folder while a take of
+      (a) runs. Before the run's STOP is removed, their relaunch check
+      must find no program of the pause alive and no `OPEN`,
+      `NOT_ORDINARY` or `FAULT`; any of those three means `LAUNCH_WAIT`
+      in the run's folder before the teaching goes on.
