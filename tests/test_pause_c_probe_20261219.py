@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -166,17 +167,45 @@ def test_check_relaunch_is_6_when_the_probe_does_not_read_right_whatever_else_st
     assert any(x.startswith("also standing: FAULT") and "LAUNCH_WAIT" in x for x in lines[1:])
 
 
-@pytest.mark.parametrize("alive", ["pid 9: python -u training/metrics/pause_c_20261219/run_pause_c.py --out x",
+RUNNER_LINE = "pid 9: python -u training/metrics/pause_c_20261219/run_pause_c.py --out x"
+
+
+@pytest.mark.parametrize("alive", [RUNNER_LINE,
                                    "pid 11: python -I training/metrics/pause_c_20261219/card_probe.py --device cuda"])
-def test_check_relaunch_does_not_probe_beside_a_program_of_the_pause(relaunch, capsys, alive):
-    """The runner counts until CARD_DONE (it reads files on the CPU after
-    it); a probe left alive counts always."""
+def test_check_relaunch_does_not_probe_beside_a_program_of_the_pause(relaunch, capsys, monkeypatch, alive):
+    """The runner counts until ENDED: after CARD_DONE it still reads the
+    last part's end, which may be a fault. While it lives, OPEN is its part
+    and asks for no LAUNCH_WAIT. A probe left alive counts always."""
+    monkeypatch.setattr(checks, "ENDED_WAIT_S", 0.5)
     relaunch.alive = [alive]
+    (relaunch.out / checks.OPEN).write_text("2026-12-19 10:00:00\nfp16: feature/fp16-trunk-weights at 1b213ef2\n")
     code, text = check(relaunch, capsys)
     assert code == 4 and relaunch.probes == 0 and "the card probe was not run" in text
+    assert ("Write LAUNCH_WAIT" in text) == (alive != RUNNER_LINE)
     (relaunch.out / checks.CARD_DONE).write_text("2026-12-19 10:30:00 the pause has let the card go\n")
     code, text = check(relaunch, capsys)
-    assert (code, relaunch.probes) == ((0, 1) if "run_pause_c" in alive else (4, 0))
+    assert code == 4 and relaunch.probes == 0
+    assert ("Run --check-relaunch again once ENDED stands" in text) == (alive == RUNNER_LINE)
+    (relaunch.out / checks.OPEN).unlink()
+    (relaunch.out / checks.ENDED).write_text("0 read\n")
+    code, text = check(relaunch, capsys)
+    assert (code, relaunch.probes) == ((0, 1) if alive == RUNNER_LINE else (4, 0))
+
+
+def test_check_relaunch_waits_for_the_runners_end_after_card_done(relaunch, capsys, monkeypatch):
+    """Run as soon as CARD_DONE stands, it waits for ENDED while the runner
+    reads the last part's end, then probes."""
+    monkeypatch.setattr(checks, "ENDED_WAIT_S", 20.0)
+    relaunch.alive = [RUNNER_LINE]
+    (relaunch.out / checks.CARD_DONE).write_text("2026-12-19 10:30:00 the pause has let the card go\n")
+    timer = threading.Timer(1.0, lambda: (relaunch.out / checks.ENDED).write_text("0 read\n"))
+    timer.start()
+    try:
+        t0 = time.monotonic()
+        code, text = check(relaunch, capsys)
+    finally:
+        timer.cancel()
+    assert (code, relaunch.probes) == (0, 1) and 0.9 <= time.monotonic() - t0 < 10.0, text
 
 
 # Its child holds none of the parent's pipes, so that the parent's output ends when the parent does.

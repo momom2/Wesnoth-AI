@@ -102,8 +102,10 @@ ENGINE_PCT, LEVEL_MB = 25.0, 3600.0
 # (condition 5): the pause launched within 4 of it, CARD_DONE within PAUSE_MIN of the launch, then the relaunch
 # check, its probe included, within RELAUNCH_MIN.
 PAUSE_MIN = 38.0
-RELAUNCH_MIN = 3.0                       # checks.PROBE_TIMEOUT_S, its kill's two graces and the process list
-KILL_RESERVE_MIN = 0.5                   # a part is cut this early in what is left: kill_tree's two graces of 10 s
+RELAUNCH_MIN = 3.0                       # checks.ENDED_WAIT_S, PROBE_TIMEOUT_S, its kill's graces, the process lists
+# A part is cut this much before what is left of the pause: run_tool's two git calls of at most 30 s each, made
+# before its cut's clock starts (code_version, scripts/local_machine.py), and kill_tree's two graces of 10 s.
+KILL_RESERVE_MIN = 1.5
 PROBE_MIN = (checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S) / 60.0      # the probe, cut and killed
 DQ_CUT_MIN = 8.0                         # dq_bins.py card's --cut-min, for each of its 3 parts (1 min, 20 s, 2 to 3)
 DQ_BOUND_MIN = 14.0                      # dq in all: about 5 minutes expected (its README, "Time on the card")
@@ -314,7 +316,8 @@ class Pause:
 
     def tool(self, part: Part, i: int) -> Dict:
         """One check (run_tool, in its worktree, with the ROCm venv), cut at
-        its bound or at what is left of the pause, whichever is first; then
+        its bound or at what is left of the pause less KILL_RESERVE_MIN,
+        whichever is first; then
         CARD_DONE if no part may follow it, then the fault checks over its
         console and its own logs once it has ended, whatever ended it, then
         its reading (`Part.read`). OPEN stands in --out while it runs; it is
@@ -509,7 +512,7 @@ class Pause:
                         self.results["parts"][later.name]["why"] = f"not started: {part.name}'s end was not read"
                     self.card_done()
                     break
-            time.sleep(SETTLE_S)
+            # No settle here: the last part's own reads of Windows came SETTLE_S after its end.
             self.after_parts()
         except Fault as e:
             (self.out / checks.FAULT).write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {e}\n", encoding="utf-8")

@@ -380,9 +380,11 @@ def test_a_check_past_its_bound_is_a_fault(tmp_path, windows):
 
 
 def test_a_part_alive_at_the_pauses_bound_is_killed_as_a_fault(tmp_path, windows, monkeypatch):
-    """fp16 is cut at what is left of the pause (less the kill's graces)
-    and read as a fault; CARD_DONE stands within the pause's bound."""
+    """fp16 is cut at what is left of the pause, less KILL_RESERVE_MIN for
+    run_tool's git calls and the kill's graces, and read as a fault;
+    CARD_DONE stands within the pause's bound."""
     monkeypatch.setattr(R, "PROBE_MIN", 0.0)
+    monkeypatch.setattr(R, "KILL_RESERVE_MIN", 0.5)
     a, parts = pause(tmp_path, windows, fp16={**FP16_READ, "sleep": 60}, pause_min=0.6)
     fp16 = dataclasses.replace(parts[1], needs_min=0.0)
     t0 = time.time()
@@ -392,12 +394,13 @@ def test_a_part_alive_at_the_pauses_bound_is_killed_as_a_fault(tmp_path, windows
     assert done - t0 < 0.6 * 60
 
 
-@pytest.mark.parametrize("pause_min, ran", [(10.0, ()), (17.0, ("dq",)), (21.0, ("dq", "fp16"))])
+@pytest.mark.parametrize("pause_min, ran", [(10.0, ()), (18.0, ("dq",)), (21.0, ("dq", "fp16"))])
 def test_a_part_starts_only_with_its_minutes_left(tmp_path, windows, pause_min, ran):
-    """The probe and dq need 16.7 minutes, fp16 20. In 10 nothing runs, not
-    even the probe; in 17 dq runs and CARD_DONE stands as soon as its
+    """The probe and dq need 17.7 minutes, fp16 20. In 10 nothing runs, not
+    even the probe; in 18 dq runs and CARD_DONE stands as soon as its
     processes are gone, since fp16 cannot follow; in 21 fp16 runs, cut at
-    what is left less the kill's graces."""
+    what is left less KILL_RESERVE_MIN."""
+    assert 17.0 < R.PROBE_MIN + R.DQ_BOUND_MIN + R.KILL_RESERVE_MIN < 18.0
     a, parts = pause(tmp_path, windows, pause_min=pause_min)
     assert R.Pause(a, parts).run() == (0 if len(ran) == 2 else 2)
     assert tuple(n for n in ("dq", "fp16") if seen(a, n)) == ran
@@ -410,7 +413,7 @@ def test_a_part_starts_only_with_its_minutes_left(tmp_path, windows, pause_min, 
     if ran == ("dq",):
         assert windows.reads[1] is True, windows.reads      # the read after dq, with CARD_DONE written before it
     if "fp16" in ran:
-        assert 20.0 < r["parts"]["fp16"]["cut_min"] <= 21.0 - R.KILL_RESERVE_MIN
+        assert R.FP16_NEEDS_MIN - R.KILL_RESERVE_MIN < r["parts"]["fp16"]["cut_min"] <= 21.0 - R.KILL_RESERVE_MIN
     assert (a.out / checks.CARD_DONE).is_file()
 
 
@@ -543,8 +546,11 @@ def test_the_bound_holds_on_every_path():
     # in time whether fp16 starts or not. With fewer left, it is written as soon as dq's processes are gone.
     gap_s = R.SETTLE_S + windows_s + windows_s + counters_s
     assert gap_s < 60 * (R.FP16_NEEDS_MIN - R.KILL_RESERVE_MIN)
-    # The relaunch check: the probe, cut and killed, and a margin for the process list.
-    assert checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + 30 <= 60 * R.RELAUNCH_MIN
+    # A part's cut leaves room for run_tool's two git calls of 30 s, made before its cut's clock starts, and for
+    # kill_tree's two graces of 10 s after it.
+    assert 2 * 30 + 2 * 10 <= 60 * R.KILL_RESERVE_MIN
+    # The relaunch check: its wait for ENDED, the probe cut and killed, and 10 s for the process lists.
+    assert checks.ENDED_WAIT_S + checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + 10 <= 60 * R.RELAUNCH_MIN
     # Each part of dq is cut at 8 minutes, dq at 14 (about 5 expected); fp16 needs 20 (about 12 to 13 expected).
     assert (R.DQ_CUT_MIN, R.DQ_BOUND_MIN, R.FP16_NEEDS_MIN) == (8, 14, 20)
     assert R.PROBE_MIN + R.DQ_BOUND_MIN + R.KILL_RESERVE_MIN + R.FP16_NEEDS_MIN <= R.PAUSE_MIN

@@ -39,9 +39,11 @@ but `git`, `preflight` and `relaunch_check`. The differences:
   the wheel, the disk and the latest leg. Its arguments differ
   accordingly;
 - `relaunch_check` takes its list of what is alive from `pause_alive`
-  (pause A's own line, moved), and its texts for a process alive and for
-  OPEN name a part on the card where pause A's named a take whose
-  launches did not wait;
+  (pause A's own line, moved), which counts the runner until ENDED where
+  pause A's counted it until CARD_DONE; it names the runner reading the
+  last part's end after CARD_DONE, gives OPEN only while no runner lives,
+  and its texts name a part on the card where pause A's named a take
+  whose launches did not wait;
 - REFUSED_FILES, the files a refused start may hold, include the
   relaunch's probe log;
 - `probe_env`, `probe_line`, `run_probe` and `relaunch_status` are new.
@@ -78,6 +80,9 @@ WHEEL_TIMEOUT_S = 60.0
 PROBE = Path(__file__).resolve().parent / "card_probe.py"
 PROBE_TIMEOUT_S = 120.0
 PROBE_GRACE_S = 5.0
+# --check-relaunch waits this long for ENDED when CARD_DONE stands and the runner still lives: its reads of the
+# last part's end (a settle of 10 s and four queries of Windows of about 2 s each) come after CARD_DONE.
+ENDED_WAIT_S = 30.0
 # Files in --out (README.md, "Outputs").
 OPEN = "OPEN"                            # stands while a part of the pause runs on the card
 NOT_ORDINARY = "NOT_ORDINARY"            # an end of a part on the card that was not an ordinary one
@@ -294,9 +299,10 @@ def set_priority(idle: bool = False) -> None:
 
 def pause_alive(out: Path) -> List[str]:
     """The processes of the run or of the pause alive (tools_alive), the
-    pause's runner among them only until it writes CARD_DONE: after it, it
-    reads files on the CPU."""
-    return tools_alive() if (out / CARD_DONE).is_file() else tools_alive(RUN_TOOLS + (RUNNER,))
+    pause's runner among them until it writes ENDED: after CARD_DONE it is
+    on the CPU, but it still reads the last part's end (display resets,
+    starts of the driver, HIP errors in its logs), which may be a fault."""
+    return tools_alive() if (out / ENDED).is_file() else tools_alive(RUN_TOOLS + (RUNNER,))
 
 
 def relaunch_check(out: Path, run: Path) -> List[str]:
@@ -305,18 +311,25 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
     file may be removed and the chain started (once the card probe of
     `relaunch_status` has read right).
     - A process of the run or of the pause alive (`pause_alive`).
-    - OPEN in --out: a part on the card whose end no runner read (the
-      runner was killed, or the machine went down).
+    - OPEN in --out with no runner alive: a part on the card whose end no
+      runner read (the runner was killed, or the machine went down). While
+      the runner lives, OPEN is the part it runs or whose end it reads.
     - NOT_ORDINARY or FAULT in --out.
     The last two stand until LAUNCH_WAIT is in the run's folder: whoever
     runs the pause writes it there (the pause never writes in that
     folder), after checking the card for a FAULT."""
     blockers = []
-    for line in pause_alive(out):
-        blockers.append(f"alive: {line}. The teaching starts again only once no process of the run or of the pause "
-                        f"lives (a part of the pause killed on the card leaves OPEN)")
+    alive = pause_alive(out)
+    for line in alive:
+        if RUNNER in line and (out / CARD_DONE).is_file():
+            blockers.append(f"alive: {line}. The runner is reading the end of the pause's last part (CARD_DONE "
+                            f"stands: nothing of the pause is on the card). Run --check-relaunch again once ENDED "
+                            f"stands in {out}")
+        else:
+            blockers.append(f"alive: {line}. The teaching starts again only once no process of the run or of the "
+                            f"pause lives (a part of the pause killed on the card leaves OPEN)")
     waited = (run / "LAUNCH_WAIT").is_file()
-    if (out / OPEN).is_file() and not waited:
+    if (out / OPEN).is_file() and not waited and not any(RUNNER in line for line in alive):
         text = (out / OPEN).read_text(encoding="utf-8", errors="replace").strip().replace("\n", ", ")
         blockers.append(f"{OPEN} stands in {out} ({text}): a part on the card ended without the runner reading its "
                         f"end. Write LAUNCH_WAIT in {run} with that text before the teaching starts again; it then "
@@ -390,11 +403,17 @@ def run_probe(python: Path, log: Path, device: str = "cuda", timeout_s: float = 
 
 def relaunch_status(out: Path, run: Path, python: Path, timeout_s: float = PROBE_TIMEOUT_S) -> Tuple[int, List[str]]:
     """--check-relaunch (README.md, "Running it"): its exit status and its
-    lines. With a process of the run or of the pause alive, the probe is not
-    run: 4. Otherwise a fresh card probe (`run_probe`, its log
-    RELAUNCH_PROBE_LOG in `out`): 6 when it did not read right or did not
-    finish, whatever else stands (the card is not shown to compute); else 4
-    when `relaunch_check` names something, and 0 when it names nothing."""
+    lines. With CARD_DONE standing, no ENDED and the runner alive, it waits
+    up to ENDED_WAIT_S for ENDED. With a process of the run or of the pause
+    alive (the runner until ENDED), the probe is not run: 4. Otherwise a
+    fresh card probe (`run_probe`, its log RELAUNCH_PROBE_LOG in `out`): 6
+    when it did not read right or did not finish, whatever else stands (the
+    card is not shown to compute); else 4 when `relaunch_check` names
+    something, and 0 when it names nothing."""
+    deadline = time.monotonic() + ENDED_WAIT_S
+    while ((out / CARD_DONE).is_file() and not (out / ENDED).is_file() and time.monotonic() < deadline
+           and tools_alive((RUNNER,))):
+        time.sleep(1.0)
     blockers = relaunch_check(out, run)
     if pause_alive(out):
         return 4, blockers + ["the card probe was not run: a process of the run or of the pause is alive (above). "
