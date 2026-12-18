@@ -2,10 +2,10 @@
 
 Registered on `main` before anything here runs:
 `docs/large_network_prereg_20261204.md`, the entry of 2026-12-18 "pause
-C, two card checks in departure 12's stop". This file is that entry's detail, written
-on the branch `test/pause-c-20261219` before anything runs. Where the two
-differ, the entry on `main` stands. The result lands in this file and in
-that entry whatever it says.
+C, two card checks in departure 12's stop". This file is that entry's
+detail, written on the branch `test/pause-c-20261219` before anything
+runs. Where the two differ, the entry on `main` stands. The result lands
+in this file and in that entry whatever it says.
 
 It reads items R5 (`fix/dq-bins-padding`) and R8
 (`feature/fp16-trunk-weights`) of the audit of 2026-12-18. Neither change
@@ -378,12 +378,14 @@ branch merged and departure 13 written first, with the reading.
 4. **Wait** for `ENDED` in the output folder (its first word is the exit
    status), following `runner.log`. `CARD_DONE` comes first; its latest
    time is in `runner.log`'s line "the checks passed".
-   - If neither `runner.log` nor `ENDED` is in the output folder a
-     minute after the launch, read
-     `C:\Users\momom2\wesnoth_runs\pause_c_20261219.console.log`: the
-     runner refused its arguments before anything ran (exit 2), for
-     example an output folder left from an earlier start that is neither
-     empty nor a refused start. Nothing was on the card.
+   - A minute after the launch, read the console log,
+     `C:\Users\momom2\wesnoth_runs\pause_c_20261219.console.log`. A line
+     `run_pause_c.py: error:` there means the runner refused its
+     arguments before anything ran (exit 2): no `ENDED` comes, and
+     nothing was on the card. It refuses an output folder that is neither
+     empty nor a refused start's (one left from an earlier pause keeps
+     that pause's `runner.log` and `ENDED`), and one inside a folder the
+     pause reads only.
 5. **Before removing the STOP file,** once `CARD_DONE` or `ENDED`
    stands:
 
