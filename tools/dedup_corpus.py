@@ -16,10 +16,10 @@ Usage:
 import argparse
 import gzip
 import json
+import multiprocessing
 import os
 import sys
 import time
-from multiprocessing import Pool
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,7 +50,7 @@ def dedup_corpus(dataset: Path, workers: int = 4, log=print):
     rows = read_jsonl(manifest_path)
     t0 = time.time()
     keys = {}
-    with Pool(workers) as pool:
+    with multiprocessing.get_context("spawn").Pool(workers) as pool:
         for i, (name, key) in enumerate(pool.imap_unordered(
                 _key_of, [str(dataset / r["file"]) for r in rows], chunksize=50), 1):
             keys[name] = key

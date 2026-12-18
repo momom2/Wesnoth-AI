@@ -25,10 +25,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import multiprocessing
 import pickle
 import random
 import sys
-from multiprocessing import Pool
 from pathlib import Path
 from typing import List, Optional
 
@@ -173,9 +173,10 @@ def main(argv: List[str]) -> int:
              f"(stride {args.stride}, {args.workers} workers)")
 
     out: List = []
-    with Pool(args.workers, initializer=_init,
-              initargs=(args.dataset_dir, t2i, f2i, args.stride,
-                        args.fog_hides_enemy_villages, args.terrain_multi_hot)) as p:
+    with multiprocessing.get_context("spawn").Pool(
+            args.workers, initializer=_init,
+            initargs=(args.dataset_dir, t2i, f2i, args.stride,
+                      args.fog_hides_enemy_villages, args.terrain_multi_hot)) as p:
         for i, recs in enumerate(p.imap_unordered(_one, rows, 8), 1):
             out.extend(recs)
             if i % 250 == 0:

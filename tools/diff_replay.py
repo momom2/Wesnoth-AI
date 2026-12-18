@@ -659,7 +659,7 @@ def main(argv: List[str]) -> int:
     all_divs: List[Divergence] = []
     n_clean = 0
     work = [(str(p), not args.all_divergences) for p in files]
-    pool = multiprocessing.Pool(args.jobs) if args.jobs > 1 else None
+    pool = multiprocessing.get_context("spawn").Pool(args.jobs) if args.jobs > 1 else None
     try:
         # imap keeps the files' order, so the report is the serial one.
         results = pool.imap(_diff_one, work, chunksize=16) if pool else map(_diff_one, work)
