@@ -158,12 +158,12 @@ the folder:
    `guard_timing/refused.json`) if the runtime's static shared bytes of
    one are under what the arrays its source declares take
    (`dq_bins.lds_short`). Then it runs the checked-out backward's
-   self-test against the closed form. Then, at head size 64 with 16 heads (the teaching's shape) and at
-   32 with 12 (the simple loop's), it runs every time step. The inputs are
-   seeded random q, k, v and dO, after the unchanged forward with the
-   term. The three kernels' dq, D and table gradient are compared bit for
-   bit with the old kernel's, and each kernel is timed 5 times, the order
-   turned at each. Each dq launch, the self-test's included, is checked on
+   self-test against the closed form. Then, at head size 64 with 16
+   heads (the teaching's shape) and at 32 with 12 (the simple loop's), it
+   runs every time step. The inputs are seeded random q, k, v and dO,
+   after the unchanged forward with the term. The three kernels' dq, D
+   and table gradient are compared bit for bit with the old kernel's, and
+   each kernel is timed 5 times, the order turned at each. Each dq launch, the self-test's included, is checked on
    its own arguments before it is made, and each of the timing's must be
    the launch the bounds check read on the host.
 
