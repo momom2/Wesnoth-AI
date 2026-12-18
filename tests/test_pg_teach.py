@@ -567,6 +567,46 @@ def test_the_desktops_guard_names_a_display_reset_and_the_runner_needs_the_gpu_p
         main(["--keep-awake", "--", "--start", "x"])
 
 
+def test_the_guard_reads_the_resets_in_this_process_with_the_runners_answers(monkeypatch):
+    """`display_resets`, the guard's reading unless it is given another,
+    asks the System log for event 4101 since the guard began, to the second
+    in UTC. Its answers are display_resets_since's when not strict: the
+    count; none for a query that gives no count; a query that hangs asked
+    again once, and RESET_CHECK_TIMED_OUT after two."""
+    import scripts.teach_local as tl
+    from scripts.local_machine import RESET_CHECK_TIMED_OUT
+    asked, answers = [], []
+
+    def count(channel, query, timeout_s):
+        asked.append((channel, query, timeout_s))
+        answer = answers.pop(0)
+        if answer == "hang":
+            raise TimeoutError("no answer")
+        return answer
+    monkeypatch.setattr(tl, "event_count", count)
+    t0 = 1_800_000_000.7
+    answers[:] = [3]
+    assert tl.display_resets(t0) == 3
+    assert asked == [("System", "*[System[(EventID=4101) and TimeCreated[@SystemTime>='2027-01-15T08:00:00.000Z']]]",
+                      120.0)]
+    for given, read in (([None], 0), (["hang", 2], 2), (["hang", "hang"], RESET_CHECK_TIMED_OUT)):
+        answers[:] = given
+        assert tl.display_resets(t0) == read and not answers
+    assert tl.ResetGuard()._resets is tl.display_resets
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' System log")
+def test_the_guards_reading_counts_what_get_winevent_counts():
+    """On the desktop: the display resets of the last year, read in this
+    process and through PowerShell, are the same count."""
+    import time
+
+    from scripts.local_machine import display_resets_since
+    from scripts.teach_local import display_resets
+    t0 = time.time() - 365 * 86400
+    assert display_resets(t0) == display_resets_since(t0)
+
+
 def test_the_desktops_runner_sets_the_waits_before_the_tool_loads(monkeypatch):
     """Each launch waits for the card (SERIALIZE_ENV), or under
     --wait-copies-only each copy does and a launch does not; a setting of
@@ -597,8 +637,9 @@ def test_a_teaching_ended_from_outside_goes_on_from_its_last_save(tmp_path):
     """--until-step ends a start at a count of steps in all, and a start
     already there teaches nothing. A teaching ended from outside after its
     last save has a step in its log that no state holds, and a last line
-    cut short: the next start drops both, teaches the lost step again, and
-    leaves the network of a teaching never ended."""
+    cut short: the next start takes both out of the log, keeps the step's
+    line apart, teaches the step again, and leaves the network of a
+    teaching never ended."""
     games, run = _run_dir(tmp_path, 3)
     start = _fresh(tmp_path, games)
     whole = _teaching(tmp_path / "whole", start, run, 3, streams=2)
@@ -611,6 +652,8 @@ def test_a_teaching_ended_from_outside_goes_on_from_its_last_save(tmp_path):
         f.write(json.dumps({"step": 3, "decisions": 1}) + "\n" + '{"step": 4, "deci')
     again = _teaching(tmp_path / "cut", start, run, 3, streams=2)
     assert again.step == 2 and [r["step"] for r in _log(tmp_path / "cut")] == [1, 2]
+    [kept] = _log(tmp_path / "cut", "log.retaken.jsonl")
+    assert kept["step"] == 3 and kept["decisions"] == 1 and kept["retaken"]["from_step"] == 2
     assert again.run(until_step=3) == 0 and again.step == 3
     rows = _log(tmp_path / "cut")
     assert [r["step"] for r in rows] == [1, 2, 3] and rows[-1]["decisions"] > 1
@@ -620,3 +663,112 @@ def test_a_teaching_ended_from_outside_goes_on_from_its_last_save(tmp_path):
     for part in ("model_state", "encoder_state"):
         for k in a[part]:
             assert torch.allclose(a[part][k], b[part][k], rtol=0, atol=1e-7), k
+
+
+@needs_core
+def test_the_lines_of_steps_taken_again_are_kept_apart_and_read_as_the_first_ones(tmp_path, caplog):
+    """A teaching ended from outside after its save at step 2 had taken
+    steps 3 and 4 and probed at both. The next start keeps their lines
+    apart (log.retaken.jsonl, probe.retaken.jsonl), each marked with step
+    2, and leaves the two logs as a teaching never ended has them: the
+    runner's reading of the log is the state's. Taken again, the steps
+    read the same groups and the probes the same games: on the CPU, the
+    same numbers. A start ended between keeping the lines and writing the
+    log again does not keep them twice. Each chunk's replay is counted in
+    teach.log, with nothing that disagrees with the logs."""
+    import logging
+
+    from scripts.teach_legs_local import taught
+    games, run = _run_dir(tmp_path, 3)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    probe = {"streams": 2, "probe_games": 2, "probe_every": 3}
+    assert _teaching(out, start, run, 3, **probe).run(until_step=2) == 0
+    shutil.copy(out / "state.pt", tmp_path / "state_at_2.pt")
+    assert _teaching(out, start, run, 3, **probe).run(until_step=4) == 0
+    first, first_probes = _log(out), _log(out, "probe.jsonl")
+    assert [r["step"] for r in first] == [1, 2, 3, 4] and [p["step"] for p in first_probes] == [0, 2, 3, 4]
+    whole = (out / "log.jsonl").read_text(encoding="utf-8")
+    shutil.copy(tmp_path / "state_at_2.pt", out / "state.pt")          # ended after the save at step 2
+
+    again = _teaching(out, start, run, 3, **probe)
+    assert again.step == 2 and _log(out) == first[:2] and _log(out, "probe.jsonl") == first_probes[:2]
+    assert taught(out) == (2, sum(r["decisions"] for r in first[:2]))
+    kept, kept_probes = _log(out, "log.retaken.jsonl"), _log(out, "probe.retaken.jsonl")
+
+    def bare(rows, drop=("retaken",)):
+        return [{k: v for k, v in r.items() if k not in drop} for r in rows]
+    assert bare(kept) == first[2:] and bare(kept_probes) == first_probes[2:]
+    assert {r["retaken"]["from_step"] for r in kept + kept_probes} == {2}
+    (out / "log.jsonl").write_text(whole, encoding="utf-8")            # as if that start ended before writing it
+    _teaching(out, start, run, 3, **probe)
+    assert _log(out, "log.retaken.jsonl") == kept and _log(out) == first[:2]
+
+    with caplog.at_level(logging.INFO, logger="pg_teach"):
+        assert _teaching(out, start, run, 3, **probe).run(until_step=4) == 0
+    clock = ("time", "seconds", "apply_seconds")
+    assert bare(_log(out), clock) == bare(first, clock)
+    assert bare(_log(out, "probe.jsonl"), clock) == bare(first_probes, clock)
+    replayed = [r for r in caplog.records if "replayed in this process" in r.getMessage()]
+    assert replayed and all(r.levelno == logging.INFO and '"decisions"' in r.getMessage() for r in replayed)
+
+
+def test_a_replay_that_disagrees_with_its_log_is_a_warning(caplog):
+    """The chunk's line names a count that should read 0; the tallies alone
+    make an ordinary line."""
+    import logging
+    from collections import Counter
+    from types import SimpleNamespace
+
+    from tools.pg_teach import Teaching
+    t = Teaching.__new__(Teaching)
+    t.chunk = 7
+    chunk = SimpleNamespace(loader=SimpleNamespace(counts=Counter(decisions=40, shadow=1, side1=20, side2=20),
+                                                   wait_seconds=1.25))
+    with caplog.at_level(logging.INFO, logger="pg_teach"):
+        t._replayed(chunk)
+        chunk.loader.counts.update(legal_count_mismatch=2, v_nonfinite=1)
+        t._replayed(chunk)
+    plain, off = caplog.records[-2:]
+    assert plain.levelno == logging.INFO and "chunk 7" in plain.getMessage() and "1.2 s waiting" in plain.getMessage()
+    assert off.levelno == logging.WARNING and off.getMessage().endswith("(not 0: legal_count_mismatch, v_nonfinite)")
+
+
+@needs_core
+def test_a_step_is_torchs_adam_and_its_readings_the_float64_forms_to_the_bit(tmp_path):
+    """`_apply` on a saved gradient, twice: the weights of record, Adam's
+    moments and step are torch.optim.Adam's stepped by hand on copies, and
+    the step's readings (the gradient's norm, the update's, each group's)
+    are the float64 forms the tool read before `squares`, bit for bit. The
+    network the pass reads holds the weights of record. One parameter has
+    no gradient and keeps its weight."""
+    import copy
+
+    from test_pg_adam_step import _old_group_norms, _old_norm
+    from tools.pg_adam_step import BETA1, BETA2, EPS
+    games, run = _run_dir(tmp_path, 1)
+    t = _teaching(tmp_path / "teach", _fresh(tmp_path, games), run, 1)
+    torch.manual_seed(4)
+    for k, decisions in enumerate((37, 11)):
+        grad = {n: torch.randn_like(m) * 10.0 ** -k for n, m in zip(t.names[1:], t.master[1:])}
+        master = [torch.nn.Parameter(m.detach().clone()) for m in t.master]
+        opt = torch.optim.Adam(master, lr=1.0, betas=(BETA1, BETA2), eps=EPS, maximize=True)
+        opt.load_state_dict(copy.deepcopy(t.opt.state_dict()))
+        opt.param_groups[0]["lr"] = t.learning_rate(t.step + 1)
+        mean = {}
+        for n, m in zip(t.names, master):
+            m.grad = None if n not in grad else (grad[n] / decisions).to("cpu", torch.float32)
+            if m.grad is not None:
+                mean[n] = m.grad
+        before = [m.detach().clone() for m in master]
+        opt.step()
+        update = {n: m.detach() - b for n, m, b in zip(t.names, master, before)}
+
+        read = t._apply(grad, decisions)
+        assert all(torch.equal(m, ref) for m, ref in zip(t.master, master))
+        assert torch.equal(t.master[0], before[0])
+        state, ref_state = t.opt.state_dict()["state"], opt.state_dict()["state"]
+        assert state.keys() == ref_state.keys() and len(state) == len(t.names) - 1
+        assert all(torch.equal(state[i][key], ref_state[i][key]) for i in state for key in state[i])
+        assert (read["grad_norm"], read["update_norm"]) == (_old_norm(mean), _old_norm(update))
+        assert read["update_norms"] == _old_group_norms(update)
+        assert all(torch.equal(p.detach(), m.detach()) for (_, p), m in zip(t.named, t.master))

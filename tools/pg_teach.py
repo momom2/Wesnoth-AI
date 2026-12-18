@@ -83,13 +83,19 @@ In --out: config.json (a later start with another configuration is
 refused); state.pt, written whole and renamed (the network, the optimizer,
 where the sample stands); log.jsonl, one line a step; probe.jsonl, one
 line a probe; pi.pt, the network as a checkpoint the players load, written
-when the tool ends.
+when the tool ends. At each chunk's end, and when the tool leaves inside
+one, teach.log has a line of what the replay of its games counted
+(tools/pg_positions.py) and of the seconds the steps waited for them.
 
 **Ended from outside** (scripts/teach_legs_local.py, when the machine's
 user takes the GPU; a restart of the machine), the tool goes on from
 state.pt, saved every --save-minutes: the steps taken since are taught
-again, and their lines, with a last line cut short, leave the two logs at
-the next start.
+again. Their lines leave the two logs at the next start for
+log.retaken.jsonl and probe.retaken.jsonl, each with `retaken`: the step
+that start went on from, and when. A step's line there and its line in
+the log read the same group, at the same weights for the first step taken
+again: what a start changes, read for nothing. A last line cut short is
+dropped.
 
     python tools/pg_teach.py --start fresh.pt --run <simple_loop> --rounds 609 1027 --out DIR \\
         --lr 1e-4 --warmup 100 --seed 20261204 --device cuda --fp16 --packed-trunk --minutes 120
@@ -113,7 +119,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms  # noqa: E402
+from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms, norm, squares  # noqa: E402
 from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
@@ -141,10 +147,8 @@ def card_memory() -> Optional[Tuple[float, float]]:
     return others_memory_mb(memory, {pid}), own
 
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
-
-
-def _norm(tensors: Dict[str, torch.Tensor]) -> float:
-    return float(torch.sqrt(sum((t.double() ** 2).sum() for t in tensors.values()))) if tensors else 0.0
+# The replay's counts that tally what it read (tools/pg_positions.py, `positions_of`); any other is a disagreement.
+REPLAY_TALLIES = ("decisions", "shadow", "side1", "side2")
 
 
 def atomic_save(obj, path: Path) -> None:
@@ -168,6 +172,13 @@ def _rows(path: Path) -> List[Dict]:
             if i != len(lines) - 1:
                 raise
     return rows
+
+
+def retaken_name(name: str) -> str:
+    """The file that keeps the rows a log of the run drops at a start
+    (`Teaching._trim`): log.jsonl's go to log.retaken.jsonl."""
+    stem, _, suffix = name.rpartition(".")
+    return f"{stem}.retaken.{suffix}"
 
 
 def round_games(run: Path, first: int, last: int) -> Tuple[Dict[str, Path], Dict[str, str]]:
@@ -349,20 +360,37 @@ class Teaching:
             path.write_text(json.dumps(mine, indent=1) + "\n", encoding="utf-8")
 
     def _trim(self, name: str) -> List[Dict]:
-        """The rows of a log of the run, without those of steps after the
-        state's (they were taken after the last save and are lost) and
-        without a last line cut short."""
+        """The rows of a log of the run up to the state's step, the log
+        written again with them alone. The rows of steps after it were
+        taken after the last save, and the steps are taken again: those
+        rows move to the log's `retaken_name` (module docstring). A last
+        line cut short is dropped."""
         path = self.out / name
         rows = _rows(path)
         kept = [r for r in rows if int(r["step"]) <= self.step]
         text = "".join(json.dumps(r) + "\n" for r in kept)
         if path.is_file() and path.read_text(encoding="utf-8") != text:
-            log.info("%s: written again without %d rows of steps after the last save and without a line cut "
-                     "short", name, len(rows) - len(kept))
+            self._keep_retaken(name, [r for r in rows if int(r["step"]) > self.step])
+            log.info("%s: written again without a line cut short, %d rows of steps after the last save moved to %s",
+                     name, len(rows) - len(kept), retaken_name(name))
             tmp = path.with_name(path.name + ".tmp")
             tmp.write_text(text, encoding="utf-8")
             os.replace(tmp, path)
         return kept
+
+    def _keep_retaken(self, name: str, rows: List[Dict]) -> None:
+        """`rows` added to the log's `retaken_name`, each marked with the
+        step this start goes on from; a row already there (a start ended
+        before it wrote the log again) is not added twice."""
+        path = self.out / retaken_name(name)
+        held = _rows(path)
+        seen = {json.dumps({k: v for k, v in r.items() if k != "retaken"}, sort_keys=True) for r in held}
+        mark = {"from_step": self.step, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+        new = [{**r, "retaken": mark} for r in rows if json.dumps(r, sort_keys=True) not in seen]
+        if new:
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text("".join(json.dumps(r) + "\n" for r in held + new), encoding="utf-8")
+            os.replace(tmp, path)
 
     def _append(self, name: str, row: Dict) -> None:
         with open(self.out / name, "a", encoding="utf-8") as f:
@@ -429,6 +457,19 @@ class Teaching:
         chunk_pass.keep_layers_together(together)
         return {"layers_together": together, "others_mb": held, "own_mb": own}
 
+    def _replayed(self, chunk_pass: TeachPass) -> None:
+        """teach.log's line of what the chunk's replay counted in this
+        process (tools/pg_positions.py, `positions_of`) and of the seconds
+        its steps waited for positions, which their `seconds` include. A
+        count other than the tallies (a replayed position that disagrees
+        with its log, a logged estimate that is not finite) makes it a
+        warning: each should read 0."""
+        counts = dict(sorted(chunk_pass.loader.counts.items()))
+        off = sorted(k for k, n in counts.items() if n and k not in REPLAY_TALLIES)
+        (log.warning if off else log.info)(
+            "chunk %d replayed in this process: %s; %.1f s waiting for positions%s", self.chunk, json.dumps(counts),
+            chunk_pass.loader.wait_seconds, f" (not 0: {', '.join(off)})" if off else "")
+
     def _leave_for_room(self) -> int:
         """Ends at a step's edge for a fresh process to take the layers
         in turn: the state alone, since the teaching goes on at once."""
@@ -464,8 +505,9 @@ class Teaching:
             m.grad = None
         self.step += 1
         self.decisions += decisions
-        return {"lr": lr, "grad_norm": _norm(mean), "update_norm": _norm(update),
-                "update_norms": group_norms(update)}
+        update_sums = squares(update)              # read once for the norm and the groups' norms
+        return {"lr": lr, "grad_norm": norm(squares(mean)), "update_norm": norm(update_sums),
+                "update_norms": group_norms(update_sums)}
 
     def probe(self) -> Optional[str]:
         """Read the held-out games at the present step, once a step
@@ -577,6 +619,7 @@ class Teaching:
                         self.save()
                         saved = now
             finally:
+                self._replayed(chunk_pass)
                 chunk_pass.loader.close()
             self.chunk += 1
             self.group = 0

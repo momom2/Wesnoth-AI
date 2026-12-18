@@ -60,12 +60,37 @@ def _atomic_save(obj, path: Path) -> None:
     os.replace(tmp, path)
 
 
-def group_norms(tensors: Dict[str, torch.Tensor]) -> Dict[str, float]:
-    """The norm of `tensors` per parameter group, in the logs' order."""
-    squares: Dict[str, float] = {}
+def squares(tensors: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
+    """Each tensor's sum of squares in float64 (a 0-dim tensor), equal bit
+    for bit to `(t.double() ** 2).sum()`: the same conversion, square and
+    sum on a float64 copy of the same shape, made in one buffer the size of
+    the largest tensor where that form makes two copies of each tensor."""
+    largest = max((t.numel() for t in tensors.values() if t.is_contiguous()), default=0)
+    buffer = torch.empty(largest, dtype=torch.float64, device=next(iter(tensors.values())).device) if largest else None
+    out = {}
     for n, t in tensors.items():
-        squares[group_of(n)] = squares.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
-    return {g: squares[g] ** 0.5 for g in GROUP_ORDER if g in squares}
+        if buffer is None or not t.is_contiguous() or t.device != buffer.device:
+            out[n] = (t.double() ** 2).sum()
+        else:
+            copy = buffer[:t.numel()].view(t.shape)
+            copy.copy_(t)
+            out[n] = copy.pow_(2).sum()
+    return out
+
+
+def norm(sums: Dict[str, torch.Tensor]) -> float:
+    """The norm of tensors whose `squares` are `sums`: the square root of
+    their total, summed in their order."""
+    return float(torch.sqrt(sum(sums.values()))) if sums else 0.0
+
+
+def group_norms(sums: Dict[str, torch.Tensor]) -> Dict[str, float]:
+    """The norm per parameter group of tensors whose `squares` are `sums`,
+    in the logs' order."""
+    by_group: Dict[str, float] = {}
+    for n, s in sums.items():
+        by_group[group_of(n)] = by_group.get(group_of(n), 0.0) + float(s)
+    return {g: by_group[g] ** 0.5 for g in GROUP_ORDER if g in by_group}
 
 
 def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr: float, out: Path,
@@ -111,6 +136,7 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
     optimizer.step()
     step += 1
     update = {n: p.detach() - before[n] for n, p in named}
+    total_sums, update_sums = squares(total), squares(update)
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
     ck["model_state"] = {k: v.detach().cpu() for k, v in model.state_dict().items()}
     ck["encoder_state"] = {k: v.detach().cpu() for k, v in encoder.state_dict().items()}
@@ -122,9 +148,8 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
                  state_out)
     record = {"step": step, "lr": float(lr), "betas": [float(beta1), float(beta2)], "eps": float(eps),
               "base_sha256": sha, "checkpoint_sha256": out_sha,
-              "grad_norm": float(torch.sqrt(sum((t.double() ** 2).sum() for t in total.values()))),
-              "update_norm": float(torch.sqrt(sum((t.double() ** 2).sum() for t in update.values()))),
-              "grad_norms": group_norms(total), "update_norms": group_norms(update),
+              "grad_norm": norm(total_sums), "update_norm": norm(update_sums),
+              "grad_norms": group_norms(total_sums), "update_norms": group_norms(update_sums),
               "parameters": int(sum(p.numel() for _, p in named))}
     summary = out.with_name(out.stem + ".step.json")
     tmp = summary.with_name(summary.name + ".tmp")
