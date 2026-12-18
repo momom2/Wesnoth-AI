@@ -49,6 +49,16 @@ user's programs use the GPU or hold its memory (scripts/gpu_yield.py): a
 tool does not start then, a running one is stopped, and it runs again
 once they have been quiet. A STOP file ends such a wait.
 
+**A start of the display driver.** A driver update ends every job on the
+card (scripts/local_machine.py, DriverRideout). A GPU tool that fails with
+such a start logged in its last DRIVER_WINDOW_MIN minutes and no display
+reset runs again as it was once no start has been logged for
+DRIVER_QUIET_MIN minutes, with the waits it had (the pass serialized,
+scripts/local_machine.py `tool_env`): a pass from its start, a play or a
+match from its games on disk. A tool's ordinary ends and its own stops
+(the pass's refusal; the match's STOP and display reset) are never the
+driver's. DRIVER_ENDS_MAX such ends of one tool in a row stop the run.
+
 In --out: config.json (a later start with another configuration is
 refused; --lr, --lam and --max-rounds may change), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
@@ -72,15 +82,16 @@ import statistics
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    MATCH_SHORT, Steps, Stopped, ToolStopped, WatchedRunner, below_normal_priority, default_tools_python,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner, below_normal_priority,
+    default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
+    reset_reason, run_match, run_tool,
 )
 from scripts.match_local import POOL  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
@@ -111,6 +122,7 @@ GAME_TIMEOUT_MIN = 60
 TIMED_OUT = "timeout_kill"  # tools/run_elo_batch.py's outcome_a for a game it killed: it leaves no record to train on
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
+PLAY_ENDS = (0, 4)          # tools/run_elo_batch.py's ends with every slot played: complete, replacements spent
 
 
 class RunFailed(Exception):
@@ -223,18 +235,23 @@ def _write_json(path: Path, obj) -> None:
 
 class Loop:
     """The run in `args.out` (module docstring). `runner` stands in for
-    run_tool, `resets` for display_resets_since and `gpu_yield` for the
-    policy the arguments ask for (the tests replace them)."""
+    run_tool, `resets` for display_resets_since, `driver_starts` for
+    display_driver_starts_since and `gpu_yield` for the policy the
+    arguments ask for (the tests replace them)."""
 
     poll_s = 60.0                     # seconds between two readings of the GPU's use
+    driver_quiet_s = DRIVER_QUIET_MIN * 60
 
-    def __init__(self, args, runner=None, resets=None, gpu_yield=None):
+    def __init__(self, args, runner=None, resets=None, gpu_yield=None, driver_starts=None):
         self.a = args
         self.out: Path = args.out
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         self.steps = Steps(self.out, args.python, args.tools_python, runner=self.runner, resets=self.resets)
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
+        # A stand-in for the resets (the tests) reads no start of the driver unless one is given too.
+        self.driver = DriverRideout(self.out, driver_starts or (
+            display_driver_starts_since if resets is None else (lambda t0: 0)))
 
     # ---- the run's records --------------------------------------------------
     def pool(self) -> List[dict]:
@@ -260,27 +277,41 @@ class Loop:
         log(self.out, text, name="warnings.log")
 
     # ---- tools ----------------------------------------------------------------
-    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float) -> int:
+    def stop_asked(self) -> Optional[str]:
+        return "a STOP file" if (self.out / "STOP").exists() else None
+
+    def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, own: Tuple[int, ...] = (0,)) -> int:
         """A GPU tool to its end or its cut, waiting and stepping aside for
         the user's programs under --yield-gpu and --yield-gpu-mb (it is then
         run again); a STOP file ends such a wait, and a display reset while
         the tool runs writes STOP and ends the run. A reset while the tool
-        waits for the card is not the tool's."""
-        self.steps.check_stop(name)
-        watched, stopped = WatchedRunner(self.runner, self.resets), None
-        try:
-            rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
-                           runner=watched, poll_s=self.poll_s,
-                           while_waiting=lambda: "a STOP file" if (self.out / "STOP").exists() else None)
-        except ToolStopped as e:
-            stopped = e
-        if watched.n:                           # read before a stop is passed on: a reset is not lost behind one
-            why = reset_reason(watched.n, name)
-            (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
-            raise Stopped(why)
-        if stopped is not None:
-            raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
-        return rc
+        waits for the card is not the tool's. A status outside `own` (the
+        tool's ordinary ends and its own stops) with a start of the display
+        driver logged as it ended is the driver's: the tool runs again as it
+        was, once the driver has settled (module docstring)."""
+        while True:
+            self.steps.check_stop(name)
+            watched, stopped, t0 = WatchedRunner(self.runner, self.resets), None, time.time()
+            try:
+                rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
+                               runner=watched, poll_s=self.poll_s, while_waiting=self.stop_asked)
+            except ToolStopped as e:
+                stopped = e
+            if watched.n:                       # read before a stop is passed on: a reset is not lost behind one
+                why = reset_reason(watched.n, name)
+                (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+                raise Stopped(why)
+            if stopped is not None:
+                raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
+            started = self.driver.started(t0) if rc not in own else 0
+            if started <= 0:
+                return rc
+            halt = self.driver.ended(f"{name} ended rc={rc} as Windows configured or started the display driver "
+                                     f"({started} such event(s))", name, "other part")
+            if halt:
+                self.fail(halt)
+            if self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked):
+                raise Stopped(f"STOP found while the display driver settled after {name}")
 
     def fail(self, why: str) -> None:
         (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
@@ -295,10 +326,10 @@ class Loop:
                         self.a.worker_games, self.a.max_batch) + ["--time-budget-min",
                                                                  str(self.a.play_cut_min - 10)]
         tag = f"round {k} games ({name})"
-        rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min)
+        rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS)
         if rc in MATCH_SHORT and count_results(d) < games:
             log(self.out, f"{tag}: ended rc={rc}, short: played again once from the games on disk")
-            rc = self.gpu_tool(f"{tag} again", cmd, f"round_{k:04d}.log", self.a.play_cut_min)
+            rc = self.gpu_tool(f"{tag} again", cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS)
         missing = games - count_results(d)
         if missing > LOST_MAX:
             self.fail(f"{tag}: rc={rc} with {missing} of {games} games missing, past {LOST_MAX}")
@@ -331,7 +362,8 @@ class Loop:
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
                     "--lam", str(self.a.lam)])
-            rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min)
+            rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
+                               own=(0, PASS_REFUSED))
             if rc != 0:
                 self.fail(f"round {k}'s pass ended rc={rc}"
                           + (": an exact check failed (round log)" if rc == PASS_REFUSED else ""))
@@ -408,7 +440,8 @@ class Loop:
                + (["--games-per-h", str(self.a.match_games_per_h)] if self.a.match_games_per_h > 0 else []))
         # The loop waits and steps aside for the match as for its other
         # tools, so the match's cut counts only the time it runs.
-        rc = self.gpu_tool(f"match at step {k}", cmd, "matches.log", self.a.match_cut_min)
+        # Its own stops: 2 on a STOP file in its directory, 5 on a display reset.
+        rc = self.gpu_tool(f"match at step {k}", cmd, "matches.log", self.a.match_cut_min, own=(0, 2, 5))
         if rc == 5:
             why = f"the match at step {k} stopped itself (rc 5)"
             (self.out / "STOP").write_text(why + "\n", encoding="utf-8")

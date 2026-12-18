@@ -346,6 +346,101 @@ def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
     assert sl.count_results(d) == 2
 
 
+def _driven(tmp_path, fake, answers, *extra, then=None):
+    """The loop on `fake`, display_driver_starts_since's stand-in giving
+    `answers` in the order they are asked for (then none), `then(k)` called
+    at the k-th asking; it settles at once."""
+    asked = []
+
+    def starts(t0):
+        asked.append(t0)
+        if then is not None:
+            then(len(asked))
+        return answers.pop(0) if answers else 0
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    loop = sl.Loop(_args(tmp_path, "--max-rounds", "1", *extra), runner=fake, resets=lambda t0: 0,
+                   driver_starts=starts)
+    loop.poll_s, loop.driver_quiet_s = 0.01, 0.0
+    return loop
+
+
+class FailsTimes(FakeTools):
+    """The step `name` ends rc=1 its first `n` times."""
+
+    def __init__(self, name, n, **kw):
+        super().__init__(**kw)
+        self.name, self.left = name, n
+
+    def __call__(self, out, name, cmd, *rest, **kw):
+        if name == self.name and self.left:
+            self.left -= 1
+            self.calls.append((name, list(cmd)))
+            return 1
+        return super().__call__(out, name, cmd, *rest, **kw)
+
+
+@pytest.mark.parametrize("part", ["round 1 pass", "round 1 games (self)", "match at step 0"])
+def test_a_tool_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path, part):
+    """A driver update ends every job on the card. A tool that fails with a
+    start logged runs again as it was once no start is logged any more
+    (here at the second asking): no STOP file, the end in warnings.log.
+    The pass runs again serialized, as it ran."""
+    fake = FailsTimes(part, 1)
+    answers = [4, 2, 0]                     # at the failed end, then twice while the driver settles
+    loop = _driven(tmp_path, fake, answers)
+    assert loop.run() == 0 and answers == []
+    names = [n for n, _ in fake.calls]
+    assert names.count(part) == 2 and not (loop.out / "STOP").exists()
+    said = f"{part} ended rc=1 as Windows configured or started the display driver (4 such event(s))"
+    assert said in (loop.out / "runner.log").read_text(encoding="utf-8")
+    assert said in (loop.out / "warnings.log").read_text(encoding="utf-8")
+    first, again = [cmd for n, cmd in fake.calls if n == part]
+    assert first == again
+    assert lm.tool_env(again).get("AMD_SERIALIZE_KERNEL") == ("3" if "pass" in part else None)
+
+
+def test_a_tools_own_ends_are_never_the_drivers(tmp_path):
+    """The pass's refusal stops the run whatever the driver did, the
+    match's own stop on a display reset too, and a play with every slot
+    played is not run again: the starts are not even asked for. A failure
+    with no start logged, or a reading that gives no count, stops the run
+    as before."""
+    from scripts.local_machine import DRIVER_CHECK_FAILED
+    answers = [5]
+    with pytest.raises(sl.RunFailed, match="exact check"):
+        _driven(tmp_path / "refused", FakeTools(fail={"round 1 pass": sl.PASS_REFUSED}), answers).run()
+    with pytest.raises(sl.Stopped, match="stopped itself"):
+        _driven(tmp_path / "reset", FakeTools(fail={"match at step 0": 5}), answers).run()
+    assert answers == [5]
+    for k, answer in enumerate((0, DRIVER_CHECK_FAILED)):
+        fake = FailsTimes("round 1 pass", 1)
+        with pytest.raises(sl.RunFailed, match="pass ended rc=1"):
+            _driven(tmp_path / str(k), fake, [answer]).run()
+        assert [n for n, _ in fake.calls].count("round 1 pass") == 1
+
+
+def test_three_ends_in_a_row_at_a_start_of_the_driver_stop_the_run(tmp_path):
+    """A card that does not come back: the third end of one tool in a row
+    at a start of the driver writes STOP and ends the run. Two, then an
+    end of the tool's own, do not. A STOP file while the driver settles
+    ends the run as a STOP file does."""
+    fake = FailsTimes("round 1 pass", 3)
+    loop = _driven(tmp_path / "three", fake, [1, 0, 1, 0, 1])
+    with pytest.raises(sl.RunFailed, match="come back"):
+        loop.run()
+    assert "3 parts in a row failed at a start of the display driver with no other part between them" in (
+        loop.out / "STOP").read_text(encoding="utf-8")
+    assert [n for n, _ in fake.calls].count("round 1 pass") == 3
+    assert _driven(tmp_path / "two", FailsTimes("round 1 pass", 2), [1, 0, 1, 0]).run() == 0
+
+    def stop_at_the_second(k):
+        if k == 2:
+            (tmp_path / "stopped" / "run" / "STOP").write_text("asked\n", encoding="utf-8")
+    stopped = _driven(tmp_path / "stopped", FailsTimes("round 1 pass", 1), [1, 1], then=stop_at_the_second)
+    with pytest.raises(sl.Stopped, match="STOP found while the display driver settled after round 1 pass"):
+        stopped.run()
+
+
 def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_change(tmp_path, monkeypatch):
     monkeypatch.setenv("HIP_VISIBLE_DEVICES", "1")
     monkeypatch.setattr(sl, "below_normal_priority", lambda: None)

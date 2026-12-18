@@ -101,8 +101,9 @@ procedure in one command:
 - then the PURE fit, the reference at 0, in `<out>/result.json`.
 
 A re-run of the same command resumes, and a display-driver reset stops
-the match. `--per-game-timeout-min` sets how long a game may run before
-it is killed (run_elo_batch's own 20 minutes by default).
+the match. An attempt that a driver update ends is played again once the
+driver has settled. `--per-game-timeout-min` sets how long a game may run
+before it is killed (run_elo_batch's own 20 minutes by default).
 `--yield-gpu PCT` steps aside while another program uses the GPU and
 resumes after quiet minutes (docs/local_machine_use_20261029.md).
 The games record their fp16 serving (`infer_fp16`), so they never pool

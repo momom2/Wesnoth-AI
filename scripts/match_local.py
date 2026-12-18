@@ -57,14 +57,24 @@ confirmation.
 The process: below-normal priority (--normal-priority opts out),
 --keep-awake holds the machine awake, and a display-driver reset (Windows
 System event 4101) during the match kills it and writes --out/STOP, which
-must be deleted before a new start. A re-run of the same command resumes:
+must be deleted before a new start. A start of the display driver (a
+driver update ends every job on the card: scripts/local_machine.py,
+DriverRideout) is not the match's: an attempt that ends short with one
+logged in its last DRIVER_WINDOW_MIN minutes is played again once no
+start has been logged for DRIVER_QUIET_MIN minutes, beside the one
+replay of a short match. DRIVER_ENDS_MAX of them in a row with no game
+played between them, or a STOP file while the driver settles, end the
+match short. Each such end is in warnings.log and in result.json's
+`driver_ends`, which the teaching's legs read
+(scripts/teach_legs_local.py). A re-run of the same command resumes:
 run_elo_batch plays only the slots missing from --out/games, a complete
 match is only fitted again, and a configuration other than the one in
 --out/match.json is refused.
 
 Records in --out: games/ (every game whole), match.json, matches.txt (one
 line an attempt), match.log, fit.log, fit.json (tools/elo_collect.py's),
-result.json (the candidate's PURE Elo and standard error), runner.log.
+result.json (the candidate's PURE Elo and standard error), runner.log,
+warnings.log (the attempts that ended at a start of the display driver).
 Exit 0 for a complete match and its fit, 1 for a short or failed one, 2 when
 STOP is there, 5 on a display-driver reset.
 """
@@ -85,8 +95,9 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    ToolStopped, below_normal_priority, default_tools_python, display_resets_since, keep_awake, log,
-    reference_flags, require_visible_gpu, reset_reason, run_match, run_tool,
+    DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, ToolStopped, below_normal_priority, default_tools_python,
+    display_driver_starts_since, display_resets_since, keep_awake, log, reference_flags, require_visible_gpu,
+    reset_reason, run_match, run_tool,
 )
 from tools.eval_provenance import effective_memory, file_sha256  # noqa: E402
 
@@ -344,12 +355,26 @@ class DisplayReset(Exception):
 
 
 class Match:
+    poll_s = 60.0                     # seconds between two readings of the driver's starts while it settles
+    driver_quiet_s = DRIVER_QUIET_MIN * 60
+
     def __init__(self, args, cand: Candidate, ref: Reference):
         self.a, self.cand, self.ref = args, cand, ref
         self.out: Path = args.out
         self.games_dir = self.out / "games"
         self.decode = decode_of(args)
         self.gpu_yield = GpuYield.from_args(args)
+        self.driver = DriverRideout(self.out, display_driver_starts_since)
+
+    def stop_asked(self) -> Optional[str]:
+        return "a STOP file" if (self.out / "STOP").exists() else None
+
+    def driver_ends(self) -> List[str]:
+        """The attempts that ended at a start of the display driver, over
+        every start of this script in --out: DriverRideout's lines in
+        warnings.log, which holds nothing else."""
+        path = self.out / "warnings.log"
+        return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
 
     def note(self, line: str) -> None:
         with open(self.out / "matches.txt", "a", encoding="utf-8") as f:
@@ -383,8 +408,10 @@ class Match:
 
     def play(self) -> Optional[int]:
         """The match to its decisive games, played again once when short (a
-        failed game or server, the time budget, the cut); the last exit
-        status, None when nothing was left to play."""
+        failed game or server, the time budget, the cut: MATCH_SHORT), and
+        again after each short attempt that ended at a start of the display
+        driver, once the driver has settled (module docstring); the last
+        exit status, None when nothing was left to play."""
         if tally(self.games_dir).decisive >= self.a.games:
             log(self.out, f"the match holds its {self.a.games} decisive games: only the fit")
             return None
@@ -392,10 +419,25 @@ class Match:
         if run_tool(self.out, "reference", ["tools/reference_player.py", "--ensure"], "match.log", 20,
                     self.a.tools_python) != 0:
             raise SystemExit("REFERENCE_MISSING: tools/reference_player.py --ensure failed (match.log)")
-        rc = self.attempt(1)
-        if tally(self.games_dir).decisive < self.a.games and rc in (1, 3, 124):
-            rc = self.attempt(2)
-        return rc
+        k, again = 0, True
+        while True:
+            k, t0 = k + 1, time.time()
+            rc = self.attempt(k)
+            if tally(self.games_dir).decisive >= self.a.games or rc not in MATCH_SHORT:
+                return rc
+            started = self.driver.started(t0)
+            if started > 0:
+                halt = self.driver.ended(f"match attempt {k} ended rc={rc} as Windows configured or started the "
+                                         f"display driver ({started} such event(s))",
+                                         tally(self.games_dir).results, "game played")
+                stop = halt or self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked)
+                if stop is None:
+                    continue
+                log(self.out, f"{stop}: the match is not played again")
+                return rc
+            if not again:
+                return rc
+            again = False
 
     def fit(self) -> dict:
         """The fit of the games on disk, and the candidate's line of it."""
@@ -410,7 +452,7 @@ class Match:
                   "end_turn_offset_a": self.cand.end_turn_offset, "end_turn_offset_b": self.ref.end_turn_offset,
                   "decode_differs": self.cand.diffs, "decode": self.decode, "infer_fp16": True,
                   "checkpoint": self.cand.spec, "checkpoint_sha256": self.cand.sha256,
-                  "fit": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+                  "driver_ends": self.driver_ends(), "fit": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         if self.ref.sha256:                                # --against: side B is not the reference
             result.update({"against": self.ref.spec, "against_sha256": self.ref.sha256})
         if t.decisive:
