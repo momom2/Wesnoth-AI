@@ -3449,3 +3449,36 @@ they raise it.
     file before the next part and ended. No `LAUNCH_WAIT` stands, and
     no program of the run was alive at 18:27. The card is the pause's
     from 18:28.
+- **2026-12-18, 18:50, registered before it runs: the in-process
+  readings of Windows beside the card, before departure 12.**
+  - **Why.** Departure 12 moves the teaching onto code that reads the
+    card's memory (PDH) and counts the display resets (the event log's
+    API) in its own process, where two PowerShell children read them
+    before. The lane that built them had no card, and pause A did not
+    run them: its part (b) ran the match and the pass, which take
+    neither reading. So they have not run in a process that holds a
+    ROCm context.
+  - **What runs:** `training/metrics/pdh_beside_hip_20261218/pdh_beside_hip.py`
+    from `fix/teach-followups` at 62120b1f, right after pause A and
+    before the run's STOP is removed, with `HIP_VISIBLE_DEVICES=1` and
+    `AMD_SERIALIZE_COPY=3` (the teaching's setting). It holds a context
+    and 1,024 MB on the card, takes 2,000 readings of the memory, every
+    other one with eight 2048x2048 fp16 matmuls queued and not waited
+    for, and a reading of the resets every 50th. About two minutes of
+    the card. It makes no copy from the host and pins no memory. It
+    reads first whether the user's programs hold the card (an engine at
+    25%, or 5,100 MB) and does not run while they do.
+  - **The branch's readings against b4717c21's.** On a reading that
+    answers, the branch makes the same calls in the same order as main
+    at b4717c21 (its review checked this); it differs on failure paths
+    only (a cap on hung calls, a partial count of events). So a pass
+    here stands for the code departure 12 moves to.
+  - **What decides.** Exit 0: every memory reading answers, none takes
+    1 s (the teaching gives one 30 s), each finds the process's own
+    memory on the card, and no reset is counted. Then departure 12
+    stands as written. Exit 1: the in-process readings do not go into
+    the run until the cause is found, and departure 12 waits. Exit 2:
+    not run (the card was the user's, or torch saw no card), and the
+    check runs in the next stop before the move. A display reset or a
+    driver start in it: `LAUNCH_WAIT` in the run's folder before the
+    teaching goes on, as for pause A.
