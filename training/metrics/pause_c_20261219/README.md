@@ -1,8 +1,8 @@
 # Pause C, 2026-12-19: the dq kernel's padded bins and the trunk's float16 copy, read on the card
 
 Registered on `main` before anything here runs:
-`docs/large_network_prereg_20261204.md`, the entry of 2026-12-18 "pause
-C, two card checks in departure 12's stop". This file is that entry's
+`docs/large_network_prereg_20261204.md`, the entry of 2026-12-19 "pause
+C, two card checks in departure 12's stop" (drafted on 2026-12-18). This file is that entry's
 detail, written on the branch `test/pause-c-20261219` before anything
 runs. Where the two differ, the entry on `main` stands. The result lands
 in this file and in that entry whatever it says.
