@@ -1,5 +1,17 @@
 # Rust hot-path port — plan (ruling 2026-08-30)
 
+**Status (2026-12-18): the port is done, and this plan is its history.**
+The Python state is retired (`docs/archive/rust_core_port_20260928.md`):
+`GameCore` is the state of record for play and replay reconstruction
+(CLAUDE.md, Principle 4), and no Python code reads `WESNOTH_RUST_CORE`
+any more (only box scripts of past runs set it). The source declares
+`__phase__` 44, and the comment beside it in
+`rust/wesnoth_core/src/lib.rs` says what most phases after 14 changed
+(30 and 31 have no line there).
+The text below is as of 2026-09-26; its "Build/dev" notes on the laptop
+are out of date, and `docs/new_machine.md`, step 5, builds the wheel on
+the desktop.
+
 **Status (2026-09-26).** Phases 1 to 4 are done. The kernels for reach
 and enumeration, the encoding, the observation, the relevant set and
 combat run by default when the installed wheel carries them; the

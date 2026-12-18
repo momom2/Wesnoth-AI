@@ -40,10 +40,10 @@ import gzip
 import hashlib
 import json
 import logging
+import multiprocessing
 import sys
 import time
 from collections import Counter
-from multiprocessing import Pool
 from pathlib import Path, PurePosixPath
 from typing import Dict, List, Tuple
 
@@ -205,7 +205,7 @@ def _results(jobs: list, workers: int):
     if workers <= 1:
         yield from map(build_one, jobs)
         return
-    with Pool(workers) as pool:
+    with multiprocessing.get_context("spawn").Pool(workers) as pool:
         yield from pool.imap_unordered(build_one, jobs, chunksize=8)
 
 

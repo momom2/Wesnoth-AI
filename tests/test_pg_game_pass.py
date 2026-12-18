@@ -203,6 +203,172 @@ def test_a_recomputed_step_keeps_neither_its_staging_nor_the_memories_it_read(tm
 
 
 @needs_core
+def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_path, monkeypatch, caplog):
+    """The pass's total is the one the device summed before 2026-12-18,
+    bit for bit: float32, group by group in the groups' order, divided by
+    the game-sides where the network is. It waits in main memory wherever
+    the network is (parameters on the meta device stand for a card's), and
+    no group's gradient is alive while the next group's is computed, so the
+    device holds one gradient at a time. The log has what the replay
+    counted, every count that should read 0 at 0."""
+    import gc as collector
+    import logging
+    import weakref
+
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_partial import start_state
+    games, records, _ = _games_with_results(tmp_path)
+    config = GamePassConfig(streams=2, group_decisions=40)
+    old = GamePass(games.checkpoint, records, CPU, config)
+    try:                                    # run()'s summing before 2026-12-18, on the pass's device
+        total = {n: torch.zeros_like(q, dtype=torch.float32) for n, q in old.named}
+        norms = []
+        for _, group, grad, _, _ in old.group_gradients():
+            square = torch.zeros((), dtype=torch.float64, device=old.device)
+            for n, g in grad.items():
+                total[n] += g
+                square += (g.double() ** 2).sum()
+            norms.append(float(square.sqrt()) / len(group))
+    finally:
+        old.loader.close()
+    sides = sum(len(g) for g in old.groups)
+    before = {n: (t / sides).cpu() for n, t in total.items()}
+
+    p = GamePass(games.checkpoint, records, CPU, config)
+    compute, held, alive = p._group_gradient, [], []
+
+    def computing(group):
+        collector.collect()
+        alive.append(sum(ref() is not None for ref in held))
+        grad, r = compute(group)
+        held.extend(weakref.ref(g) for g in grad.values())
+        return grad, r
+
+    monkeypatch.setattr(p, "_group_gradient", computing)
+    with caplog.at_level(logging.INFO, logger="pg_game_pass"):
+        result = p.run()
+    [counted] = [r for r in caplog.records if r.getMessage().startswith("the replay of this start's games counted")]
+    assert counted.levelno == logging.INFO and f'"decisions": {result["decisions"]}' in counted.getMessage()
+    assert len(p.groups) > 2 and alive == [0] * len(p.groups)
+    assert sorted(result["total"]) == sorted(before) and result["norm"] > 0
+    assert all(torch.equal(result["total"][n], before[n]) for n in before)
+    assert [g["norm_per_side"] for g in result["groups"]] == norms
+
+    p.named = [(n, torch.nn.Parameter(torch.empty_like(q, device="meta"))) for n, q in p.named]
+    start = start_state(p.named)["total"]
+    assert {t.device.type for t in start.values()} == {"cpu"}
+    assert all(start[n].shape == q.shape and start[n].dtype == torch.float32 for n, q in p.named)
+
+
+@needs_core
+def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_path, monkeypatch):
+    """A pass stopped after two groups, its partial save written after
+    each, then run again from the command line: the second run computes
+    only the groups left and writes the grad.pt of a pass run straight
+    through, bit for bit, the times aside, its loss scale (moving every
+    two groups here) taken up where it stood. It removes the partial save.
+    A save is refused, its differing entry named, by a pass of another
+    config or set of groups, and when it was made from another checkpoint,
+    on another kind of device, by other code or by another torch."""
+    import wesnoth_ai
+    from tools.pg_game_pass import GamePass, GamePassConfig, main
+    from tools.pg_loss_scale import LossScale
+    from tools.pg_partial import partial_of
+    games, records, _ = _games_with_results(tmp_path)
+    out = tmp_path / "grad.pt"
+    partial = partial_of(out)
+
+    def made(lam=1.0, games_of=records):
+        p = GamePass(games.checkpoint, games_of, CPU, GamePassConfig(streams=2, group_decisions=40, fp16=True,
+                                                                     lam=lam))
+        p.loss_scale = LossScale(growth_interval=2)
+        return p
+
+    straight = made().run()
+    assert len(straight["groups"]) > 2 and len({g["scale"] for g in straight["groups"]}) > 1
+
+    class Stop(Exception):
+        pass
+
+    stopped = made()
+    compute, calls = stopped._group_gradient, []
+
+    def stopping(group):
+        if len(calls) == 2:
+            raise Stop
+        calls.append(group)
+        return compute(group)
+
+    monkeypatch.setattr(stopped, "_group_gradient", stopping)
+    try:
+        with pytest.raises(Stop):
+            stopped.run(partial, save_every_s=0.0)
+    finally:
+        stopped.loader.close()
+    saved = torch.load(partial, weights_only=True)
+    assert saved["done"] == 2 and not partial.with_name(partial.name + ".tmp").exists()
+    assert saved["loss_scale"]["scale"] == straight["groups"][2]["scale"]
+    assert saved["identity"]["code_version"] == wesnoth_ai.__version__ and saved["identity"]["device"] == "cpu"
+    assert saved["identity"]["torch"] == torch.__version__
+
+    for changed, differs in (({"lam": 0.9}, "config.lam"),
+                             ({"games_of": dict(list(records.items())[1:])}, "groups_sha256")):
+        other = made(**changed)
+        try:
+            with pytest.raises(ValueError, match=rf"\({differs} differ\)"):
+                other.run(partial)
+        finally:
+            other.loader.close()
+    other = made()
+    try:
+        for key in ("checkpoint_sha256", "device", "code_version", "torch"):
+            torch.save({**saved, "identity": {**saved["identity"], key: "another"}}, tmp_path / "other.partial.pt")
+            with pytest.raises(ValueError, match=rf"\({key} differ\)"):
+                other.run(tmp_path / "other.partial.pt")
+    finally:
+        other.loader.close()
+
+    counted = []
+    group_gradient = GamePass._group_gradient
+    monkeypatch.setattr(GamePass, "_group_gradient", lambda self, group: counted.append(group) or
+                        group_gradient(self, group))
+    assert main(["--checkpoint", str(games.checkpoint), "--games", str(tmp_path / "games"), "--out", str(out),
+                 "--device", "cpu", "--streams", "2", "--group-decisions", "40", "--fp16"]) == 0
+    assert len(counted) == len(straight["groups"]) - 2 and not partial.exists()
+    again = torch.load(out, weights_only=True)
+    assert all(torch.equal(again["total"][n], straight["total"][n]) for n in straight["names"])
+    for key in ("names", "norm", "norm_by_group", "finite", "game_sides", "games", "decisions", "shadow",
+                "skipped_sides", "replay", "value", "weight", "loss_scale", "checkpoint_sha256", "config"):
+        assert again[key] == straight[key], key
+
+    def timeless(groups):
+        return [{k: v for k, v in g.items() if k != "seconds"} for g in groups]
+    assert timeless(again["groups"]) == timeless(straight["groups"])
+
+
+def test_a_partial_save_is_tied_to_the_kind_of_device_and_to_the_groups_as_dealt(tmp_path):
+    """A save made on a card is refused on the CPU, and taken up on
+    another card; the groups' digest, and it alone, differs when a
+    game-side moves to another group, the groups come in another order, or
+    a game-side's decisions or result differ."""
+    from tools.pg_partial import load_partial, pass_identity, save_partial
+    a, b, c = GameSide("g0", 1), GameSide("g0", 2), GameSide("g1", 1)
+    lengths, z = {a: 5, b: 4, c: 3}, {a: 1.0, b: -1.0, c: 0.0}
+
+    def identity(device="cuda:0", groups=((a, b), (c,)), lengths=lengths, z=z):
+        return pass_identity("f" * 64, torch.device(device), {"streams": 2, "lam": 1.0}, groups, lengths, z)
+    partial = tmp_path / "grad.partial.pt"
+    save_partial(partial, {"identity": identity(), "done": 1})
+    assert load_partial(partial, identity("cuda:1")) == {"done": 1}
+    for mine, differs in ((identity("cpu"), "device"), (identity(groups=((a,), (b, c))), "groups_sha256"),
+                          (identity(groups=((c,), (a, b))), "groups_sha256"),
+                          (identity(lengths={**lengths, c: 4}), "groups_sha256"),
+                          (identity(z={**z, c: 1.0}), "groups_sha256")):
+        with pytest.raises(ValueError, match=rf"\({differs} differ\)"):
+            load_partial(partial, mine)
+
+
+@needs_core
 def test_under_lambda_each_game_side_is_weighted_by_its_own_later_estimates(tmp_path):
     """At lambda 0.9, in small groups: the pass is the uncut gradient of
     sum a_t log pi, a_t the blend of the game-side's own later logged

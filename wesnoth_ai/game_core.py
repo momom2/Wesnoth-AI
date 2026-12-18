@@ -729,8 +729,9 @@ class CoreState:
     def apply_command(self, cmd: list) -> str:
         """One replay or simulator command (the compact form
         tools/replay_extract.py writes). Returns "rust" when the core
-        applied it, "python" for the recall bookkeeping and the kinds no
-        state change follows."""
+        applied it, "python" for the recall bookkeeping. A kind it does
+        not know raises ValueError, the state unchanged: skipped, it
+        would leave the position silently short of a command."""
         path = self._apply(cmd)
         _log_core_warnings()
         return path
@@ -780,7 +781,8 @@ class CoreState:
             return "rust"
         if kind == "recall":
             self._recall(cmd)
-        return "python"
+            return "python"
+        raise ValueError(f"unknown command kind {kind!r}: {cmd!r}")
 
     def apply_drawn(self, cmd: list, draws: List[int]) -> Optional[int]:
         """An attack or a recruit with the numbers the engine drew for it

@@ -10,7 +10,9 @@ masked joint law (`own_loss.legal_log_probs`), and the pass's loss is
 
 with w the row's signed weight R. The weight is applied here, outside
 `own_loss.own_policy_loss`, whose `prob > 0` filter would drop every
-negative weight and turn the update into imitation of the winners.
+negative weight and turn the update into imitation of the winners. The
+whole-game pass (tools/pg_game_pass.py) takes w from `lambda_weights` and
+adds the value head's loss, `value_cross_entropy`.
 
 The joint law factors as actor, then for a unit its action type, then the
 target hex, then for an attack its weapon, each a softmax masked to the
@@ -32,12 +34,13 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 
 from wesnoth_ai.host_copy import to_device
+from wesnoth_ai.model_output import VALUE_V_MAX, VALUE_V_MIN
 from wesnoth_ai.own_loss import OwnBatch, _log_softmax_masked, legal_log_probs, stage_own_batch
 from wesnoth_ai.sequence_records import OwnTarget
 from wesnoth_ai.server_priors import (_SLOT_END, _SLOT_RECRUIT, _SLOT_UNIT, KIND_ATTACK, KIND_END_TURN,
@@ -76,6 +79,47 @@ def pg_loss(padded, batch: OwnBatch, w: torch.Tensor) -> torch.Tensor:
     """- sum_rows w * log pi(a | h): the signed weights applied outside
     the imitation loss's `prob > 0` filter."""
     return -(w * action_log_probs(padded, batch)).sum()
+
+
+def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+    """[B]: the cross-entropy of the value head's categorical law (logits
+    [B, K] over K atoms evenly spaced on [VALUE_V_MIN, VALUE_V_MAX]) against
+    each row's result z projected on the atoms: the two atoms around z share
+    its mass in proportion (the categorical projection of Bellemare et al.
+    2017), so z on an atom puts all of it there."""
+    K = logits.size(-1)
+    b = (z.clamp(VALUE_V_MIN, VALUE_V_MAX) - VALUE_V_MIN) * (K - 1) / (VALUE_V_MAX - VALUE_V_MIN)
+    lo = b.floor().long().clamp(0, K - 2)
+    upper = b - lo.to(b.dtype)
+    logp = torch.log_softmax(logits, dim=-1)
+    at_lo = logp.gather(1, lo.unsqueeze(1)).squeeze(1)
+    at_hi = logp.gather(1, (lo + 1).unsqueeze(1)).squeeze(1)
+    return -((1.0 - upper) * at_lo + upper * at_hi)
+
+
+def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
+    """One game-side's weights in play order: generalised advantage
+    estimation (Schulman et al. 2016) with no discount and the result as
+    the only reward,
+
+        a_t = sum_{k>=0} lam^k (v_{t+k+1} - v_{t+k}),
+
+    v_t the estimate logged at decision t, and the one after the last
+    decision the result z. Each later change of the estimate counts for lam
+    times the one before it: lam = 1 sums them all to z - v_t, and lam = 0
+    keeps the first alone. Written as a comparison, a_t is a blend of the
+    later estimates and the result, less the present estimate (T the last
+    decision):
+
+        a_t = (1 - lam) sum_{k>=1} lam^(k-1) v_{t+k}  +  lam^(T-t) z  -  v_t
+    """
+    out = [0.0] * len(v)
+    after, later = float(z), 0.0
+    for t in range(len(v) - 1, -1, -1):
+        later = (after - v[t]) + lam * later
+        out[t] = later
+        after = v[t]
+    return out
 
 
 # ---------------------------------------------------------------------------

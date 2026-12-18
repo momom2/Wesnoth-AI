@@ -36,13 +36,13 @@ import bz2
 import json
 import logging
 import math
+import multiprocessing
 import os
 import shutil
 import sys
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass
-from multiprocessing import Pool
 from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -180,7 +180,7 @@ def build_player_index(rows: Sequence[dict], raw_root: Path, out_path: Path,
     t0 = time.time()
     with out_path.open("w", encoding="utf-8") as f:
         if workers > 1:
-            pool = Pool(workers)
+            pool = multiprocessing.get_context("spawn").Pool(workers)
             results = pool.imap(index_one, jobs, chunksize=50)
         else:
             pool = None

@@ -326,3 +326,18 @@ def test_a_unit_that_leaves_the_board_takes_its_uncovered_state_with_it():
         assert old.to_state().global_info._uncovered_units == {gone, kept}
         checked += 1
     assert checked >= 1
+
+
+def test_a_command_of_unknown_kind_raises_and_changes_nothing():
+    """A kind `apply_command` does not know raises (Principle 5): skipped,
+    a misspelt or new kind would leave the simulator's position and every
+    rebuilt one silently short of a command. The state is untouched."""
+    import random
+    from wesnoth_ai.rules import scenario_pool as sp
+    cs = gc.CoreState.from_state(sp.build_scenario_gamestate(sp.random_setup(random.Random(1))))
+    assert cs.apply_command(["init_side", 1]) == "rust"
+    before = cs.state_key()
+    for cmd in (["no_such_kind", 1], ["end_turns"], []):
+        with pytest.raises(ValueError, match="unknown command kind"):
+            cs.apply_command(cmd)
+        assert cs.state_key() == before, cmd
