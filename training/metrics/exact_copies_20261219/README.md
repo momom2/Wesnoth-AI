@@ -167,10 +167,13 @@ check, and a card-to-card copy does not: its wait comes from
 removed were among the cheap commands, and the new way adds three
 launches a time step, each now waited for (the table above). The study's
 gain is a gain of the run's mode, and this check is not expected to show
-it. One group's takes in one process, with every launch waited for,
-spread over 99.27 to 99.55 s, 0.3% (`same_group_again`, takes 2 to 4),
-more than a few commands a time step out of about 2,100 can move them.
-So the expected reading is exact, with the speed not resolved: OPEN. Read so, the check has done its part:
+it. Three takes of one group in one process, with every launch waited
+for, spread over 99.27 to 99.55 s, 0.3% (`same_group_again.py` on
+2026-12-16, takes 2 to 4, kept outside the repository in
+`wesnoth_runs\wait_cause_20261216\same_group_again\takes.jsonl`). That is
+more than three launches a time step added to about 2,123 (`DESIGN.md`,
+"launches") are likely to move a take. So the expected reading is exact,
+with the speed not resolved: OPEN. Read so, the check has done its part:
 - exact on the card, and not measurably slower with every launch
   waited for;
 - the speed in the run's mode is then read after the pin move from the
