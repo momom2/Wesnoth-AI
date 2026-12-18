@@ -1,0 +1,11 @@
+pause A, 2026-12-18 18:27:49 to 2026-12-18 18:45:19: read
+(a) take 1: 60.4 s for 178 time steps (0.340 s a step), the card busy 88% (20 readings); to_device 13.0 calls a step, 1.3% of the wall inside them (2026-12-15 at state 2,300: 66.18 s, busy 83%)
+(a) take 2: 57.8 s for 178 time steps (0.325 s a step), the card busy 92% (19 readings); to_device 13.0 calls a step, 1.5% of the wall inside them (2026-12-15 at state 2,300: 66.18 s, busy 83%)
+(a) the read take against the run's own 188 copies-only steps of its size: -0.2% a time step
+(a) counts a time step (median, forward and backward): h2d 13, d2h 1, d2d 18, memset 48, not_staged 66, copy_and_fill 80, sync 26, launch 2123; complete log: True
+(b) pass: 12 game-sides, 4467 decisions, 3 groups (the largest 2294 decisions, 646 time steps; heaviest step 2305 tokens); replay half mean square 1.01e-06; peak 3,088 MB (Windows), 2,462 MB (torch)
+(b) play: 16 games in 242 s, peak 1,986 MB (Windows), forwards of at most 8 positions
+rule replay: within the limit: step 7's replay check clears at this leg
+rule memory: not exceeded by the parts read (play 1,986 MB, pass 3,088 MB, limit 4,376); not read: the past-self form (two 160M servers on the card at once: 26 of step 7's 128 games a round); forwards of 32 positions (the play's largest was 8); step 7's heaviest step: the pass's heaviest held 2,305 tokens; at 3,542 (departure 9's count) its peak would be about 3,630 MB by departure 9's 0.44 MB a token, under 4,376
+rule copies (R9 design): 66 not-staged copies and fills a time step (card-to-card, host-to-host, fills and copies of unread kind; >= 3): R9 must take them in (named in a_counts/counts.json, top_names; their host times in host_us) or it cannot reach 2-3 drains a step
+rule copies (R9 ceiling): the card idles 8.4% of a step: R9's gain is at most that
