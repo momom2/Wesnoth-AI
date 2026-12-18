@@ -95,7 +95,7 @@ def _declared(tool: str) -> set:
         ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, []), _ref(), tmp, 800, 900000, 1500, 96, 8, 38)),
     ("tools/run_elo_batch.py", lambda tmp: ml.match_argv(
         ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, []), _ref(), tmp, 800, 900000, 1500, 64, 8, 38,
-        ml.DECODE_SAMPLED, 32)),
+        ml.DECODE_SAMPLED, 32, 40)),
     ("tools/elo_collect.py", lambda tmp: ml.fit_argv(tmp, REF_LABEL, tmp / "fit.json")),
 ])
 def test_every_flag_the_script_passes_is_one_its_tool_declares(tool, argv, tmp_path):
@@ -224,6 +224,7 @@ def match_env(tmp_path, monkeypatch):
     monkeypatch.setattr(ml, "below_normal_priority", lambda: None)
     monkeypatch.setattr(ml, "keep_awake", lambda: None)
     monkeypatch.setattr(ml, "display_resets_since", lambda t0: 0)
+    monkeypatch.setattr(ml, "display_driver_starts_since", lambda t0: 0)
     monkeypatch.setattr(ml, "memory_slots_of", lambda spec, python: REF_SLOTS)
     monkeypatch.setattr(ml, "reference_flags", lambda side, python: batch_flags(side))
     out = tmp_path / "match"
@@ -407,6 +408,113 @@ def test_a_stop_file_stops_the_start(match_env):
     (out / "STOP").write_text("by hand\n", encoding="utf-8")
     rc, fake = run([(8, 0)])
     assert rc == 2 and fake.calls == []
+
+
+def test_a_games_time_limit_reaches_run_elo_batch_only_when_asked(match_env):
+    """--per-game-timeout-min is passed on as run_elo_batch's own flag;
+    without it the tool keeps its limit. It is not part of the match's
+    configuration: a resume may change it."""
+    out, run = match_env
+    rc, fake = run([(3, 3), (5, 0)], "--per-game-timeout-min", "40")
+    assert rc == 0 and len(fake.matches()) == 2
+    assert all(m[m.index("--per-game-timeout-min") + 1] == "40" for m in fake.matches())
+    assert "per_game_timeout_min" not in json.dumps(json.loads((out / "match.json").read_text(encoding="utf-8")))
+    cand = ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, [])
+    assert "--per-game-timeout-min" not in ml.match_argv(cand, _ref(), out, 800, 900000, 1500, 96, 8, 38)
+    with pytest.raises(SystemExit):
+        ml.parse_args(["--label", "c", "--checkpoint", "c.pt", "--out", str(out), "--per-game-timeout-min", "-1"])
+
+
+def _starts(answers, then=None):
+    """display_driver_starts_since's stand-in: `answers` in the order they
+    are asked for, then none; `then(k)` is called at the k-th asking."""
+    asked = []
+
+    def starts(t0):
+        asked.append(t0)
+        if then is not None:
+            then(len(asked))
+        return answers.pop(0) if answers else 0
+    return starts
+
+
+def _quick_settle(monkeypatch):
+    monkeypatch.setattr(ml.Match, "poll_s", 0.01)
+    monkeypatch.setattr(ml.Match, "driver_quiet_s", 0.0)
+
+
+def test_an_attempt_that_fails_at_a_start_of_the_display_driver_is_played_again(match_env, monkeypatch):
+    """A driver update ends the match's servers: the attempt ends short.
+    It is played again once the driver has settled (here at the second
+    reading), and that does not use up the one replay of a short match:
+    a third attempt follows a second that ended short with no start. The
+    end is in warnings.log and in result.json."""
+    out, run = match_env
+    _quick_settle(monkeypatch)
+    answers = [2, 1, 0, 0]                  # at attempt 1's end, twice while settling, at attempt 2's end
+    monkeypatch.setattr(ml, "display_driver_starts_since", _starts(answers))
+    rc, fake = run([(2, 1), (2, 3), (4, 0)])
+    assert rc == 0 and len(fake.matches()) == 3 and answers == []
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    assert result["complete"] and result["decisive"] == 8
+    (end,) = result["driver_ends"]
+    assert "match attempt 1 ended rc=1 as Windows configured or started the display driver (2 such event(s))" in end
+    assert (out / "warnings.log").read_text(encoding="utf-8").splitlines() == [end]
+    assert not (out / "STOP").exists()
+
+    answers[:] = [3]                        # every slot played (the replacements spent): no start is asked about
+    fake = FakeTools([(3, 4)])
+    monkeypatch.setattr(ml, "run_tool", fake)
+    assert ml.main(["--label", "cand", "--checkpoint", str(out.parent / "cand.pt"), "--out", str(out.parent / "spent"),
+                    "--games", "8", "--seed-base", "874000", "--tools-python", sys.executable, "--normal-priority"]) == 1
+    assert len(fake.matches()) == 1 and answers == [3]
+
+
+def test_a_match_whose_attempts_keep_failing_at_starts_of_the_driver_stops_as_at_a_reset(match_env, monkeypatch):
+    """The third attempt in a row to fail at a start of the driver, with
+    no game played between them, is not played again: the card does not
+    come back by itself, so the match stops itself as at a display reset
+    (EXIT_HALTED, its reason in STOP, nothing fitted), one of the stops a
+    runner around it never rides out (OWN_STOPS). The log says the last
+    end is not played again, and the next start waits for the STOP file
+    to go."""
+    out, run = match_env
+    _quick_settle(monkeypatch)
+    monkeypatch.setattr(ml, "display_driver_starts_since", _starts([1, 0, 1, 0, 1]))
+    rc, fake = run([(0, 1), (0, 1), (0, 1)])
+    assert rc == ml.EXIT_HALTED and ml.EXIT_HALTED in ml.OWN_STOPS and len(fake.matches()) == 3
+    why = "3 parts in a row failed at a start of the display driver with no game played between them"
+    assert why in (out / "STOP").read_text(encoding="utf-8") and not (out / "result.json").exists()
+    said = (out / "runner.log").read_text(encoding="utf-8").splitlines()
+    assert sum("and the part runs again" in line for line in said) == 2
+    assert "end number 3 in a row with no game played between them: the part does not run again" in said[-2]
+    assert f"STOPPED: {why}" in said[-1] and len(ml.driver_ends(out)) == 3
+    assert run([(8, 0)])[0] == ml.EXIT_STOP
+
+
+def test_a_stop_file_found_while_the_driver_settles_stops_the_match_as_a_stop_file_does(match_env, monkeypatch):
+    """A STOP file found while the driver settles after an attempt that
+    ended at one of its starts: nothing more is played or fitted, and the
+    exit is EXIT_STOP, as at a start that finds the file, not a short
+    match's 1 (a runner around the match would take that for the driver's
+    end and run the match again). The file stands for the next start."""
+    out, _run = match_env
+    _quick_settle(monkeypatch)
+
+    def stop_at_the_second(k):
+        if k == 2:
+            (out / "STOP").write_text("asked\n", encoding="utf-8")
+    monkeypatch.setattr(ml, "display_driver_starts_since", _starts([1, 1], then=stop_at_the_second))
+    fake = FakeTools([(3, 1)])
+    monkeypatch.setattr(ml, "run_tool", fake)
+    args = ["--label", "cand", "--checkpoint", str(out.parent / "cand.pt"), "--out", str(out), "--games", "8",
+            "--seed-base", "874000", "--tools-python", sys.executable, "--python", sys.executable, "--normal-priority"]
+    assert ml.main(args) == ml.EXIT_STOP and ml.EXIT_STOP in ml.OWN_STOPS and len(fake.matches()) == 1
+    said = (out / "runner.log").read_text(encoding="utf-8")
+    assert ("a STOP file found while the display driver settled after match attempt 1: the match is not played "
+            "again") in said
+    assert not (out / "result.json").exists() and len(ml.driver_ends(out)) == 1
+    assert ml.main(args) == ml.EXIT_STOP and len(fake.matches()) == 1
 
 
 @pytest.mark.parametrize("how", ["after", "during"])

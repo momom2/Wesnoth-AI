@@ -22,7 +22,8 @@ else.
 **The match** of that network is the loop's (scripts/match_local.py
 --sampled-candidate: it samples at temperature 1 against the reference at
 its pinned decode, --match-games decisive games), with a forward capped at
---match-max-batch positions. It plays in <out>/matches/step_000000/, and
+--match-max-batch positions and a game killed past MATCH_GAME_TIMEOUT_MIN
+minutes. It plays in <out>/matches/step_000000/, and
 its reading joins <out>/legs.json. A match that ends without all its games
 is recorded as it is, with a warning, and decides nothing.
 
@@ -71,14 +72,24 @@ every later one; no runner removes it.
 display adapter's driver again (a driver update), every job on the card
 loses its context and fails. A leg or a match that fails with such a
 start logged in its last DRIVER_WINDOW_MIN minutes
-(scripts/local_machine.py, display_driver_starts_since) and no display
-reset does not stop the run: no STOP file is written, and the part runs
-again once no start has been logged for DRIVER_QUIET_MIN minutes.
+(scripts/local_machine.py, DriverRideout) and no display reset does not
+stop the run: no STOP file is written, and the part runs again once no
+start has been logged for DRIVER_QUIET_MIN minutes.
 - Under --wait-copies-only it writes LAUNCH_WAIT like every end that is
   not ordinary, with the driver named in it. The failure is not the
   launches' doing, but what lets them not wait was read on the driver
   before: the order test (training/metrics/wait_cause_20261216) is run
   on the new one before the file is removed.
+- The match plays an attempt again by itself after such a start
+  (scripts/match_local.py), and lists it in its warnings.log
+  (`driver_ends`): one listed writes LAUNCH_WAIT as well, however the
+  match ended; the reason of a stop at the match goes in the file first.
+  This runner does not play a match again after its own stops
+  (OWN_STOPS: 2, a STOP file in its directory, after which it is
+  recorded as it is; 5, a display reset or its own DRIVER_ENDS_MAX-th
+  end at a start, which stops the run, and the run's STOP names the
+  match's), nor after an end that followed a start the match rode out
+  itself: no start is ridden out twice.
 - DRIVER_ENDS_MAX such ends in a row with no step between them stop the
   run: the card does not come back by itself.
 - The tool's own stops (5, 6) stand whatever the driver did.
@@ -112,10 +123,11 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    WAIT_COPIES_ONLY, ToolStopped, WatchedRunner, below_normal_priority, default_tools_python,
-    display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu, reset_reason,
-    run_match, run_tool,
+    DRIVER_QUIET_MIN, WAIT_COPIES_ONLY, DriverRideout, ToolStopped, WatchedRunner, below_normal_priority,
+    default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
+    reset_reason, run_match, run_tool,
 )
+from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
@@ -127,14 +139,15 @@ LEG_OPEN = "LEG_OPEN"             # a file in --out while a tool's launches do n
 # steps: 30 min at the default, twice the longest gap between two steps of
 # the first 2,393 (15 min).
 SUSPECT_SHARE = 0.5
-# A part's failed end is the display driver's when Windows logged a start of
-# the driver in the part's last DRIVER_WINDOW_MIN minutes: a job dies with
-# its context, at the start and not hours after it (on 2026-12-17 the tool
-# had ended 40 s after the first of the update's events).
-DRIVER_WINDOW_MIN = 10.0
-DRIVER_QUIET_MIN = 2.0            # no start for this long before the part runs again: that update's events spanned 40 s
-DRIVER_ENDS_MAX = 3               # such ends in a row, with no step between them, stop the run
 MATCH = "scripts/match_local.py"
+# A match's game is killed past this many minutes: run_elo_batch's own
+# limit, under which legs 1 to 4 were played, so the legs' series stays one
+# estimand. It killed 15 games in each of the matches at steps 2,000 and
+# 3,000, starved by the server's service order (fixed apart, in
+# tools/serve_loop.py); their finished games took 9.1 and 10.3 min at the
+# 99th percentile (the longest 19.4 and 17.7). Raising it is a numbered
+# departure, and only for games that still reach it on their own length.
+MATCH_GAME_TIMEOUT_MIN = 20
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
 
@@ -173,7 +186,9 @@ class Legs:
     display_driver_starts_since and `gpu_yield` for the policy the
     arguments ask for (the tests replace them)."""
 
-    poll_s = 60.0                     # seconds between two readings of the GPU's use
+    # Seconds between two readings of the GPU's use and of the tool's steps,
+    # or of the display driver's starts while it settles.
+    poll_s = 60.0
     driver_quiet_s = DRIVER_QUIET_MIN * 60
     # Before the resets of a tool whose launches did not wait are read: a
     # reset is logged once the card has not answered for 2 s, so one that
@@ -190,9 +205,9 @@ class Legs:
         self.sure_resets = resets or (lambda t0: display_resets_since(t0, strict=True))
         self.leg_halt: Optional[str] = None        # why this runner ended the last leg (a display reset, a stall)
         # A stand-in for the resets (the tests) reads no start of the driver unless one is given too.
-        self.driver_starts = driver_starts or (display_driver_starts_since if resets is None else (lambda t0: 0))
+        self.driver = DriverRideout(self.out, driver_starts or (
+            display_driver_starts_since if resets is None else (lambda t0: 0)))
         self.leg_driver: Optional[str] = None      # the last leg failed at a start of the display driver: how
-        self.driver_ends, self.driver_step = 0, -1  # parts ended so in a row, and the step the last was at
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -230,11 +245,6 @@ class Legs:
             (self.out / LAUNCH_WAIT).write_text(why + "\n", encoding="utf-8")
             log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
 
-    def driver_started(self, t0: float) -> int:
-        """Starts of the display driver logged since `t0`, or since
-        DRIVER_WINDOW_MIN minutes ago when that is later."""
-        return self.driver_starts(max(t0, time.time() - DRIVER_WINDOW_MIN * 60))
-
     def after_driver(self, why: str) -> Optional[int]:
         """After a part that failed at a start of the display driver
         (`why`): None once the part can run again, or the exit status when
@@ -242,19 +252,12 @@ class Legs:
         driver"). A reading of the starts that gives no count is not
         waited on."""
         step, _ = taught(self.out)
-        self.driver_ends = self.driver_ends + 1 if step == self.driver_step else 1
-        self.driver_step = step
-        log(self.out, f"{why}: such a start ends every job on the card, so this end is not the tool's, and the "
-                      f"part runs again")
-        log(self.out, why, name="warnings.log")
-        if self.driver_ends >= DRIVER_ENDS_MAX:
-            return self.halt(f"{self.driver_ends} parts in a row failed at a start of the display driver with no "
-                             f"step between them (the last: {why}): the card does not come back by itself")
-        while self.driver_starts(time.time() - self.driver_quiet_s) > 0:
-            if self.stop_asked():
-                log(self.out, "STOP found while the display driver settles: not running the part again")
-                return EXIT_STOP
-            time.sleep(self.poll_s)
+        halt = self.driver.ended(why, step, "step")
+        if halt:
+            return self.halt(halt)
+        if self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked):
+            log(self.out, "STOP found while the display driver settles: not running the part again")
+            return EXIT_STOP
         return None
 
     def close_open_leg(self) -> None:
@@ -346,7 +349,7 @@ class Legs:
                 bad = f"the {name} was stopped ({stopped}) after {idle_min:.0f} min of its running without a step"
             elif stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
                 # The tool's own stops (5, 6) wrote their STOP and stand; any other failure may be the driver's.
-                started = self.driver_started(t0) if rc not in (EXIT_FAILED, EXIT_BARRIER) else 0
+                started = self.driver.started(t0) if rc not in (EXIT_FAILED, EXIT_BARRIER) else 0
                 if started > 0:
                     self.leg_driver = (f"the {name} ended rc={rc} as Windows configured or started the display "
                                        f"driver ({started} such event(s))")
@@ -394,24 +397,40 @@ class Legs:
         os.replace(tmp, d / "pi.pt")
         return d / "pi.pt"
 
+    def note_driver_ends(self, step: int, d: Path) -> None:
+        """The attempts the match in `d` played again by itself after a
+        start of the display driver (scripts/match_local.py), however it
+        ended: in warnings.log, and the next leg runs serialized all the
+        same."""
+        ends = driver_ends(d)
+        if ends:
+            why = (f"the match at step {step} had {len(ends)} attempt(s) end at a start of the display driver "
+                   f"(the last: {ends[-1]})")
+            log(self.out, why, name="warnings.log")
+            self.wait_back(f"{why}: the order test is owed on this driver")
+
     def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
         """The match of the network after `step` steps: its line in
         legs.json, or None when the run stops (a STOP file while waiting, a
-        display reset while its tool ran: `self.status`)."""
+        display reset while its tool ran, the match stopping itself:
+        `self.status`)."""
         d = self.out / "matches" / f"step_{step:06d}"
         cmd = [MATCH, "--label", f"t{step:06d}", "--checkpoint", str(spec), "--out", str(d),
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
-               "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
+               "--games-per-h", str(self.a.match_games_per_h), "--normal-priority",
+               "--per-game-timeout-min", str(MATCH_GAME_TIMEOUT_MIN)]
         # The resets are the match's while its tool runs, not while it waits for the card.
         watched = WatchedRunner(self.runner, self.resets)
         while True:
-            t0 = time.time()
+            t0, logged = time.time(), len(driver_ends(d))
             rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
                                runner=watched)
             n = watched.n                   # read before a stop is passed on: a reset is not lost behind one
-            if n or rc in (None, 0) or self.driver_started(t0) <= 0:
+            # The match's own stops, and an end after it rode out a start itself, are not the driver's.
+            if (n or rc in (None, 0, *OWN_STOPS) or len(driver_ends(d)) > logged
+                    or self.driver.started(t0) <= 0):
                 break
             # The match failed at a start of the display driver: it is played on from its games on disk.
             why = f"the match at step {step} ended rc={rc} as Windows configured or started the display driver"
@@ -420,12 +439,20 @@ class Legs:
             if status is not None:
                 self.status = status
                 return None
-        if n or rc == 5:
+        if n or rc == EXIT_HALTED:
+            own = d / "STOP"
+            said = own.read_text(encoding="utf-8").strip() if own.is_file() else ""
             why = (reset_reason(n, f"the match at step {step}") if n
-                   else f"the match at step {step} stopped itself (rc 5)")
-            self.wait_back(why)
+                   else f"the match at step {step} stopped itself (rc {EXIT_HALTED})" + (f": {said}" if said else ""))
+            self.wait_back(why)                 # first: LAUNCH_WAIT names what stopped the run
+            self.note_driver_ends(step, d)
+            if own.is_file():
+                # Left there, the match's own STOP ends it at the next start (exit 2): its reading recorded short.
+                why += (f"; the match's own STOP file {own} stands too" + (f" ({said})" if n and said else "")
+                        + ": delete both to resume")
             self.status = self.halt(why)
             return None
+        self.note_driver_ends(step, d)
         if rc is None:
             self.status = EXIT_STOP
             return None
@@ -520,7 +547,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "1,150 (today's 3,450 over 3: half its positions cost 5 times today's); the "
                          "default is half that, so that a match slower than the estimate is not cut short")
     ap.add_argument("--match-cut-min", type=float, default=480.0,
-                    help="this runner's cut of a match, above the match's own two attempts")
+                    help="this runner's cut of a match, above the match's own two attempts; one that plays "
+                         "attempts again after starts of the display driver may reach it")
     ap.add_argument("--python", default=sys.executable, help="the interpreter of the GPU tools (the ROCm venv)")
     ap.add_argument("--tools-python", default=None, help="the interpreter of the CPU tools (default: .venv)")
     ap.add_argument("--normal-priority", action="store_true")

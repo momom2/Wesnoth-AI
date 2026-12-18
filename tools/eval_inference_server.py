@@ -24,7 +24,8 @@ Windows path written by hand. Requests and replies are raw bytes
 
 Batching and the connections (tools/serve_loop.py): one serve thread
 reads every connection, takes every ready request and what arrives
-within `--window-ms` up to `--max-batch` leaves, and runs one forward.
+within `--window-ms` up to `--max-batch` leaves (the connections read
+least recently first, when more are ready), and runs one forward.
 Every worker game has exactly one decision in flight (the game loop is
 sequential: the next state depends on the step's outcome), so a batch
 never exceeds the games in flight; the achieved sizes are recorded in

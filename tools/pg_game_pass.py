@@ -12,9 +12,10 @@ a game without a winner), log pi the masked joint law the player sampled
 from (wesnoth_ai/pg_loss.py), refused decisions included as shadow rows
 (tools/pg_positions.py).
 
-The weight w_t is generalised advantage estimation's (`lambda_weights`),
-with no discount and the result as the only reward, over the value head's
-readings v_t logged when each decision was taken:
+The weight w_t is generalised advantage estimation's (`lambda_weights`,
+wesnoth_ai/pg_loss.py), with no discount and the result as the only
+reward, over the value head's readings v_t logged when each decision was
+taken:
 
     w_t = sum_{k>=0} lam^k (v_{t+k+1} - v_{t+k}),
 
@@ -33,7 +34,9 @@ step's two forwards nothing of it waits on the device: its inputs are
 staged again from the positions, which the loader holds in main memory,
 and the memory states it read wait there too (`_HeldMemories`). So the
 device holds the weights, the gradient and one step's activations, however
-long the group. With `recompute_layers_from` each layer of the trunk is
+long the group. The pass's total waits in main memory, and a group's
+gradient is let go before the next group's is computed. With
+`recompute_layers_from` each layer of the trunk is
 recomputed in turn as well, in the steps of at least that many tokens
 (WesnothModel.recompute_layers_from): the device then holds one layer's
 activations of such a step, for one forward more of its trunk. The two
@@ -68,6 +71,24 @@ as `<out stem>.refused.pt`:
   reported as `kl` and not held to it: over one round's decisions its
   sampling error is of the limit's order (it read 1.1e-4 on those 7,878).
 
+The log has a line of what the replay of a start's games counted
+(tools/pg_positions.py): a warning when a count that should read 0 does not.
+
+A pass that is stopped (the loop's runner stops it while the user's
+programs hold the card and runs the same command again; a restart of the
+machine) goes on from its last partial save, `<out stem>.partial.pt`:
+tools/pg_partial.py says when a save is made, what a stop loses and which
+saves are refused. On the CPU the result is then the same bit for bit,
+its times aside (tests/test_pg_game_pass.py). On the card it is only as
+exact as the card's backward is from one run to the next. The one reading
+of that is of the teaching's pass: a group's gradient taken four times in
+one process, with the wait at each launch, was the same to the bit but for
+about 30 of encoder.end_turn_token's 1,024 elements, moved by up to 32
+float32 spacings, since the card adds that row's gradients in no fixed
+order (training/metrics/wait_cause_20261216/README.md,
+`same_group_again.py`). No reading of the loop's own pass taken twice on
+the card is recorded.
+
 grad.pt holds:
 
     names, total     the ascent direction per parameter (float32)
@@ -82,7 +103,9 @@ grad.pt holds:
     value            the mean cross-entropy and the mean squared error of
                      the head's expectation against z, before the step
     weight           lam, the weights' mean square and what it is at lam = 1
-    loss_scale, seconds, rate, peak_memory_mb, checkpoint_sha256, config
+    loss_scale, rate, checkpoint_sha256, config
+    seconds, peak_memory_mb   this start's, and each stopped start's up to
+                     its last save (what it did after that is done again)
 
 and grad.json its scalars.
 
@@ -108,15 +131,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_loss_scale import LossScale  # noqa: E402
+from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
+                              save_progress)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
-                                foreign_sides, record_facts)
+                                disagreements, foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from wesnoth_ai.host_copy import to_device  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.model_output import VALUE_V_MAX, VALUE_V_MIN  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
-from wesnoth_ai.pg_loss import action_log_probs  # noqa: E402
+from wesnoth_ai.pg_loss import action_log_probs, lambda_weights, value_cross_entropy  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
 log = logging.getLogger("pg_game_pass")
@@ -148,47 +172,6 @@ class GamePassConfig:
     replay_kl_limit: float = REPLAY_KL_LIMIT
     value_loss: bool = True                 # train the value head on z (module docstring)
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
-
-
-def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
-    """[B]: the cross-entropy of the value head's categorical law (logits
-    [B, K] over K atoms evenly spaced on [VALUE_V_MIN, VALUE_V_MAX]) against
-    each row's result z projected on the atoms: the two atoms around z share
-    its mass in proportion (the categorical projection of Bellemare et al.
-    2017), so z on an atom puts all of it there."""
-    K = logits.size(-1)
-    b = (z.clamp(VALUE_V_MIN, VALUE_V_MAX) - VALUE_V_MIN) * (K - 1) / (VALUE_V_MAX - VALUE_V_MIN)
-    lo = b.floor().long().clamp(0, K - 2)
-    upper = b - lo.to(b.dtype)
-    logp = torch.log_softmax(logits, dim=-1)
-    at_lo = logp.gather(1, lo.unsqueeze(1)).squeeze(1)
-    at_hi = logp.gather(1, (lo + 1).unsqueeze(1)).squeeze(1)
-    return -((1.0 - upper) * at_lo + upper * at_hi)
-
-
-def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
-    """One game-side's weights in play order: generalised advantage
-    estimation (Schulman et al. 2016) with no discount and the result as
-    the only reward,
-
-        a_t = sum_{k>=0} lam^k (v_{t+k+1} - v_{t+k}),
-
-    v_t the estimate logged at decision t, and the one after the last
-    decision the result z. Each later change of the estimate counts for lam
-    times the one before it: lam = 1 sums them all to z - v_t, and lam = 0
-    keeps the first alone. Written as a comparison, a_t is a blend of the
-    later estimates and the result, less the present estimate (T the last
-    decision):
-
-        a_t = (1 - lam) sum_{k>=1} lam^(k-1) v_{t+k}  +  lam^(T-t) z  -  v_t
-    """
-    out = [0.0] * len(v)
-    after, later = float(z), 0.0
-    for t in range(len(v) - 1, -1, -1):
-        later = (after - v[t]) + lam * later
-        out[t] = later
-        after = v[t]
-    return out
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -438,37 +421,64 @@ class GamePass:
             del grad, r                                   # the caller's to keep: the next group has the room
             self.loader.keep_only({g.file for g in following})
 
-    def run(self) -> Dict:
+    # ---- the pass ----------------------------------------------------------
+    def _add(self, total: Dict[str, torch.Tensor], grad: Dict[str, torch.Tensor]) -> float:
+        """Adds a group's gradient into `total`, in main memory: float32
+        additions in the groups' order, as the device made them before
+        2026-12-18. The gradient's norm, read where it stands."""
+        square = torch.zeros((), dtype=torch.float64, device=self.device)
+        for n, g in grad.items():
+            total[n] += g.cpu()
+            square += (g.double() ** 2).sum()
+        return float(square.sqrt())
+
+    def run(self, partial: Optional[Path] = None, save_every_s: float = 60.0 * SAVE_MINUTES) -> Dict:
         """The pass; the grad.pt dict (module docstring). Raises
         `GamePassRefused`, which carries the dict, when an exact check
-        fails."""
+        fails. With `partial`, the pass goes on from the save there and
+        saves there every `save_every_s` seconds (module docstring)."""
         t0 = time.time()
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
-        total = {n: torch.zeros_like(p, dtype=torch.float32) for n, p in self.named}
-        sums = torch.zeros(6, dtype=torch.float64, device=self.device)
-        decisions = shadow = 0
-        squares = [0.0, 0.0]                     # the weights' squares: at the pass's lambda, at 1
-        groups = []
-        for k, group, grad, r, seconds in self.group_gradients():
-            square = torch.zeros((), dtype=torch.float64, device=self.device)
-            for n, g in grad.items():
-                total[n] += g
-                square += (g.double() ** 2).sum()
+        identity = pass_identity(self.checkpoint_sha256, self.device, asdict(self.config), self.groups,
+                                 self.lengths, self.z)
+        s = pass_state(partial, identity, self.named, len(self.groups))       # a save another pass made is refused
+        if s["loss_scale"] is not None:
+            self.loss_scale = LossScale(**s["loss_scale"])
+        total, groups = s["total"], s["groups"]
+        sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
+        saved = time.monotonic()
+        for k, group, grad, r, seconds in self.group_gradients(s["done"]):
+            norm = self._add(total, grad)
+            del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
-            decisions += r["decisions"]
-            shadow += r["shadow"]
-            squares = [a + b for a, b in zip(squares, r["squares"])]
+            s["decisions"] += r["decisions"]
+            s["shadow"] += r["shadow"]
+            # The weights' squares: at the pass's lambda, at 1.
+            s["squares"] = [a + b for a, b in zip(s["squares"], r["squares"])]
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
-                           "norm_per_side": float(square.sqrt()) / len(group)})
+                           "norm_per_side": norm / len(group)})
+            s["done"] = k + 1
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
                      r["decisions"] / max(seconds, 1e-9))
+            if partial is not None and s["done"] < len(self.groups) and time.monotonic() - saved >= save_every_s:
+                save_progress(partial, s, identity, sums, self.loss_scale, t0, self.device, len(self.groups))
+                saved = time.monotonic()
         self.loader.close()
+        off = disagreements(self.loader.counts)            # each should read 0 (tools/pg_positions.py)
+        (log.warning if off else log.info)("the replay of this start's games counted %s%s",
+                                           json.dumps(dict(sorted(self.loader.counts.items()))),
+                                           f" (not 0: {', '.join(off)})" if off else "")
+        decisions, shadow, squares = s["decisions"], s["shadow"], s["squares"]
         n_sides = sum(len(g) for g in self.groups)
-        total = {n: (t / n_sides).cpu() for n, t in total.items()}
+        # Divided on the device, a parameter at a time, as before: a CUDA or
+        # ROCm build divides by a number as a product by its reciprocal
+        # (aten/src/ATen/native/cuda/BinaryDivTrueKernel.cu), the CPU by a
+        # division, so a division in main memory could move last bits.
+        total = {n: (to_device(t, self.device, pin=False) / n_sides).cpu() for n, t in total.items()}
         by_group: Dict[str, float] = {}
         for n, t in total.items():
             by_group[group_of(n)] = by_group.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
@@ -489,10 +499,9 @@ class GamePass:
             "weight": {"lam": float(self.config.lam), "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
-            "seconds": time.time() - t0,
+            "seconds": s["seconds"] + time.time() - t0,
             "rate": {"decisions_per_second": decisions / max(spent, 1e-9), "seconds": spent},
-            "peak_memory_mb": (torch.cuda.max_memory_allocated(self.device) / 2 ** 20
-                               if self.device.type == "cuda" else None),
+            "peak_memory_mb": peak_mb(self.device, s),
             "checkpoint_sha256": self.checkpoint_sha256, "config": asdict(self.config),
         }
         expected = sum(self.lengths.values())
@@ -575,14 +584,17 @@ def main(argv: Optional[List[str]] = None) -> int:
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam,
                             recompute_layers_from=args.recompute_layers_from)
+    partial = partial_of(args.out)
     try:
-        result = GamePass(args.checkpoint, records, torch.device(args.device), config).run()
+        result = GamePass(args.checkpoint, records, torch.device(args.device), config).run(partial)
     except GamePassRefused as e:
         refused = args.out.with_name(f"{args.out.stem}.refused.pt")
         save_grad(e.result, refused)
+        drop_partial(partial)
         log.error("PG_GAME_PASS_REFUSED %s; the sums are in %s", e, refused)
         return EXIT_REFUSED
     save_grad(result, args.out)
+    drop_partial(partial)
     log.info("PG_GAME_PASS_DONE %d game-sides (%d skipped), %d decisions, %d groups in %.0f s; norm %.4g; "
              "replay %s; value %s; weight %s; peak %s MB",
              result["game_sides"], result["skipped_sides"], result["decisions"], len(result["groups"]),

@@ -17,6 +17,9 @@ and `docs/plan_20260904.md`.
 | status_one_paragraph_20261216.md | `docs/status.md`'s section "In one paragraph" as of 2026-12-16: the policy-iteration rounds' summary and the simple loop's record from 2026-11-17 to its stop on 2026-12-04 (every match, check and ruling), verbatim; `docs/status.md` keeps a short account |
 | backlog_next_20261009.md | BACKLOG.md's section "NEXT (2026-10-09)" as of 2026-12-16: the running record of October 2026 (the memory's cost in play and its remedy, the speed rounds, the training design group, the removal of the hand-set pieces, the Rust core's takeover), verbatim; what it left open stays in BACKLOG.md |
 | backlog_closed_20261008.md | BACKLOG.md's historical sections as of 2026-10-08 (value head study, phase 2's prerequisite, training-signal panel, corpus census, the 2026-09-13 audits, the hide-cover review), verbatim |
+| status_one_branch_20261120.md | `docs/status.md`'s items of 2026-11-19 and 2026-11-20 as of 2026-12-18: the desktop's wheel and the run on `main`'s code, the push of 2026-11-19, the repository as one branch and one folder (with the five `archive/*` tags), verbatim; `docs/status.md` says the run is pinned in its own worktree since the simple loop's departure 13 |
+| status_next_step_20261111.md | `docs/status.md`'s items "The next training step" and "What else to take out of training" as of 2026-12-18: the options after the policy-iteration rounds, the audit of 2026-11-11 and the user's rulings, which the simple loop answered, verbatim; `docs/status.md` keeps the round's size, the user's number to revise |
+| backlog_closed_20261218.md | BACKLOG.md's items closed as of 2026-12-18: the crawl's observation gaps (closed by the parity observation, the relevant set's reach in part), village gold, the recruit options' alignment and the Python applier's structure, verbatim, each with what closed it |
 
 ## Plans that were followed and superseded
 

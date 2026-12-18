@@ -20,7 +20,7 @@ Claude's state and the local data: see
 [docs/new_machine.md](docs/new_machine.md).
 
 ```powershell
-# 1. Environment: Python 3.11 or later (the laptop and CI run 3.13).
+# 1. Environment: Python 3.11 or later (the desktop and CI run 3.13).
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install torch --index-url https://download.pytorch.org/whl/cpu
@@ -101,8 +101,13 @@ procedure in one command:
 - then the PURE fit, the reference at 0, in `<out>/result.json`.
 
 A re-run of the same command resumes, and a display-driver reset stops
-the match. `--yield-gpu PCT` steps aside while another program uses the
-GPU and resumes after quiet minutes (docs/local_machine_use_20261029.md).
+the match. An attempt that a driver update ends is played again once the
+driver has settled; three such ends in a row with no game played between
+them stop it as a reset does (exit 5, a STOP file).
+`--per-game-timeout-min` sets how long a game may run
+before it is killed (run_elo_batch's own 20 minutes by default).
+`--yield-gpu PCT` steps aside while another program uses the GPU and
+resumes after quiet minutes (docs/local_machine_use_20261029.md).
 The games record their fp16 serving (`infer_fp16`), so they never pool
 with a box's bf16 games.
 
@@ -206,8 +211,10 @@ add-ons/wesnoth_ai/   Lua side of the eval bridge.
   and the environment variables the code reads.
 - **[docs/wesnoth_rules.md](docs/wesnoth_rules.md)** — catalog of
   Wesnoth-engine rules with verbatim source citations.
-- **[docs/training_design_20261019/current_design.md](docs/training_design_20261019/current_design.md)**
-  — the training design the self-play rounds follow;
+- **[docs/simple_loop_prereg_20261117.md](docs/simple_loop_prereg_20261117.md)**
+  and **[docs/large_network_prereg_20261204.md](docs/large_network_prereg_20261204.md)**
+  — the training that runs: the simple loop, and the larger network's
+  teaching and own games;
   **[docs/plan_20260904.md](docs/plan_20260904.md)** — the standing
   rules of the 2026-09-04 plan;
   **[docs/box_specs.md](docs/box_specs.md)** — box shapes and measured

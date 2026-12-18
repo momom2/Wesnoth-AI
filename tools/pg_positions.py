@@ -75,6 +75,9 @@ KIND_COMMANDS = {KIND_ATTACK: ("attack",), 1: ("move",), KIND_RECRUIT: ("recruit
 # The first game record format played with a unit attacking only an enemy
 # on a hex that touches its own (tools/game_record.py, "Formats").
 ADJACENT_ATTACK_FORMAT = 6
+# The counts with which `positions_of` tallies what it read (its last `counts.update`). Each other count it
+# keeps is a disagreement with the record, and reads 0 in a sound replay.
+REPLAY_TALLIES = ("decisions", "shadow", "side1", "side2")
 
 
 class PositionError(ValueError):
@@ -273,6 +276,13 @@ def finite_v(v, counts: Counter) -> float:
         return x
     counts["v_nonfinite"] += 1
     return 0.0
+
+
+def disagreements(counts: Dict[str, int]) -> List[str]:
+    """The names of a replay's counts (`positions_of`) other than its
+    tallies that do not read 0, sorted: each is a disagreement with the
+    record."""
+    return sorted(k for k, n in counts.items() if n and k not in REPLAY_TALLIES)
 
 
 # ---------------------------------------------------------------------------

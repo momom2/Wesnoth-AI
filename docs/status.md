@@ -7,9 +7,9 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-16.
+Last updated 2026-12-18.
 
-## Now (2026-12-16)
+## Now (2026-12-18)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -20,9 +20,19 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 3,114 steps on 2026-12-17 at 14:59. Against the
+  - It had taken 4,000 steps on 2026-12-18 at 17:17 (4,143,471
+    decisions, at chunk 136 of the stored games' 838). Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
-    -258.6 ± 15.8 after 2,000 and **-97.9 ± 12.8 after 3,000**.
+    -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000 and **-31.3 ±
+    12.3 after 4,000** (364 of 800 decisive games). A forecast written
+    before that match said about -25, one standard deviation about 25.
+    The small network's matches of the same form average +195.6.
+  - **It stood from 18:26 to 18:46 on 2026-12-18 for a registered
+    pause on the card** and goes on from step 4,000 on the same code,
+    waiting at each copy only (`docs/large_network_prereg_20261204.md`,
+    the entries of 2026-12-18, 16:05 and 18:26). Departure 12 of that
+    document moves its code to 0.53.3 (b4717c21) at a stop on
+    2026-12-19.
   - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
     was updated under it.** The tool lost its context on the card and
     failed; the runner took it for a failed leg, stopped and put the
@@ -71,7 +81,8 @@ where things stand.
   Windows' device-configuration log shows it (the driver configured and
   started again), which a fault of the card does not leave. The legs'
   runner reads that log at a failed part and runs the part again
-  (0.52.7); the other runners stop and are started again by hand.
+  (0.52.7). Since 0.53.3 the simple loop's runner and a match do too
+  (`scripts/local_machine.py`, `DriverRideout`).
 - **The card's fault of October is reproduced, its cause is shown on the
   card, and the fix is in the code** (0.47.15). A copy between the host
   and the card that nothing waits for can land before operations queued
@@ -536,9 +547,10 @@ both sides, 3,200 decisive games on the same seeds:
     `plan_tournament.py`, `turn_search.py`, `wesnoth_ai/trainer.py`).
     Removing the earlier self-play means cutting those imports first.
   - **Not done:** eight functions the Rust core exports and no Python
-    calls (BACKLOG, "What the October program left open", schedules six); two Rust comments that cite the
-    removed swap detector. Both wait for a wheel rebuild, which is not
-    installed beside a live run.
+    calls (BACKLOG, "What the October program left open", names them);
+    three Rust comments that cite the removed swap detector
+    (`combat.rs`, `core_attack.rs`, `outcomes.rs`). Both wait for a wheel
+    rebuild, which is not installed beside a live run.
   - **The history is 133 MB and removals do not shrink it.** That
     takes a rewrite and a force-push, on the user's word only.
 
@@ -569,10 +581,15 @@ both sides, 3,200 decisive games on the same seeds:
     round 740, and has not since.** The mean log probability it gave the
     action it sampled went from −1.19 to −0.66 and reads −0.77 to
     −0.66 since. The matches play it as it samples, and they have been
-    level since round 624. Whether its choices improved is not read: the
-    one match at the reference's decode is round 208's. A second, of
-    round 1040's network, is registered and waits for the card
-    (`docs/loop_pure_match_prereg_20261120.md`).
+    level since round 624. Over the whole run its choices improved too,
+    by the match at the reference's decode of 2026-12-16: round 1040's
+    network reads +231.1 ± 15.1 Elo over `own2` there, and its gain over
+    the start network (the one the loop started from) is 3.7 standard
+    errors once the rules' change of round 609 is allowed for. With the
+    same allowance its gain since round 208's match reads 2.0 standard
+    errors, under the registered 3, and no match at that decode reads
+    rounds 624 to 1040 alone ("How it got here";
+    `docs/loop_pure_match_prereg_20261120.md`, "A second match").
   - **The trunk's moves over separate sixteen-round spans share one
     direction through the whole run,** small: a cosine of 0.0125 ±
     0.0012 between two of them. Derived: about 29% of the trunk's
@@ -595,7 +612,8 @@ both sides, 3,200 decisive games on the same seeds:
   user's rulings on the diagnosis" in
   `docs/archive/status_one_paragraph_20261216.md`) is built and in `main`
   (0.39.0 to 0.44.0, merged on 2026-12-07 on their "Always merge. Stop
-  waiting for me."); the larger network itself is still to be taught:
+  waiting for me."), and the larger network is taught since 2026-12-08
+  (below). The rulings:
   - an advancement option is to be shown as the unit it would become,
     with the advancing unit's traits and those the new type adds, and
     marked as not being a unit on the board;
@@ -1039,12 +1057,72 @@ both sides, 3,200 decisive games on the same seeds:
           took 97.2 ms a decision, against 126.1 for the 22 serialized
           steps on the new driver. The pause for it lasted six
           minutes.
+      - **Read on 2026-12-18 at 18:30: the fourth leg's match.**
+        - **The match at step 4,000 reads -31.3 ± 12.3 Elo** (364 of
+          800 decisive games), from -97.9 (290 of 800) at step 3,000.
+          The forecast written two hours before it said about -25,
+          with one standard deviation of about 25
+          (`docs/large_network_prereg_20261204.md`, the entry of
+          2026-12-18, 16:00). The small network's matches of the same
+          form average +195.6.
+        - Progress is read from the loss on each step's own games
+          before they are taught, in 200-step means (the same entry).
+          The KL from the players reads 0.912, 0.849, 0.820, 0.814,
+          0.800 and 0.796 over steps 2,801 to 4,000.
+        - The held-out policy cross-entropy reads 1.571 at step 4,000,
+          from 1.724 at step 3,000: 81% of the way to the players. The
+          value's squared error on the held-out games reads 0.58 to
+          0.82 over steps 3,100 to 4,000 (the players' 0.43).
+        - 810 steps a day from step 3,112 to step 4,000, with the wait
+          at each copy only on the new driver: 97.3 ms a decision, no
+          display reset, and one yield of the card to a game of the
+          user's (55 minutes).
+        - The match ended 15 games at their 20-minute limit and played
+          105 again, as the two before it did (15 and 103, 15 and
+          105). The server of 0.52.12, which serves the games in turn,
+          is read against these counts once the run's code holds it.
+        - **The run stood from 18:26 to 18:46 for a registered pause**
+          on the card (the same document, the entry of 16:05): a
+          profile of one step in the run's own mode, and a first
+          reading of the loop's play and pass on this network. It goes
+          on from step 4,000 on the same code, waiting at each copy
+          only: its first five steps took 85.2 ms a decision, with no
+          display reset.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
-- **The advancement choice is not being learned** (a uniform pick after
-  419 rounds; `training/metrics/play_diagnosis_20261204/`). The user's
-  ruling on the fifth weakness is the answer to try.
+- **The advancement choice is still a uniform pick with the options
+  shown as the units they would become** (read 2026-12-18; the details
+  are in `training/metrics/play_diagnosis_20261204/README.md`, "A later
+  reading" and "The order of the options").
+  - **Rounds 1028 to 1040** (1,326 self games, played by the networks
+    of round 1027, widened, to round 1039;
+    `advancement_choices_rounds_1028_1040.txt`): over 765 choices
+    between two types the network's law averages 0.68 nats (a uniform
+    pick: 0.69); over 266 among three, 1.09 (1.10). Round by round the
+    same (`advancement_choices_by_round_1028_1040.txt`): round 1028,
+    before any step on the new rows, and round 1040, after 12, read
+    alike. Rounds 1026 and 1027, on the old rows, read 0.68 and 1.10.
+  - **What it shows:** neither the new rows (the user's ruling on the
+    fifth weakness, 0.39.0) nor the loop's 12 steps on them made the
+    network prefer a type. **What it does not show:** whether the loop
+    is slowly learning a preference (at 1e-5 a step the new column's
+    weights moved at most about 4e-4 in 13 steps;
+    `docs/simple_loop_prereg_20261117.md`, departure 13), nor whether
+    one type would win more games.
+  - **The few sure choices favour a type, not a place in the list**
+    (`advancement_order_test.py` and `.txt`). The 12 choices of rounds
+    1026 to 1040 under 0.35 nats all favour the type listed last, but
+    with the list reversed at the source every type keeps its
+    probability to within 8e-7, and nothing in the network reads an
+    option's place: its law is a function of the set of options. The
+    preference rides on the type's embedding, was already there at
+    round 0, and grew surer mostly in rounds 0 to 608, before the
+    choice was trained, through the training on other decisions. There
+    is no encoding or mask bug; why those five types is not found.
+  - **The larger network** is taught the players' picks of rounds 609
+    to 1027, a uniform law as far as rounds 1026 and 1027 show, and its
+    own games (step 7) start from it.
 - **`tools/live_vs_rca.py` predates the rules of 2026-11-25** ("How it
   got here", the four fixes since round 609): a
   live series is not the network's play under its training rules until
@@ -1105,100 +1183,59 @@ both sides, 3,200 decisive games on the same seeds:
   commits, the code the line ran, at 21862a0a) and
   `archive/feature/local-gpu-stage1` (ca21aaa1). The suite passed on the
   desktop at 21862a0a (2,258 passed, 139 skipped); CI has not run on it.
-- **The next training step.** The options, each a single factor:
-  - more games per step, against the falling signal-to-noise;
-  - training the trunk. The match of 2026-11-11 says a full-network step
-    sized 8 times larger gains and adds to the heads' step, so a reworked
-    memory is not a precondition. The user then asked for the KL rule to
-    go entirely (2026-11-11), and it is built, not launched:
-    - `feature/fixed-step-rounds` (27cea50a; the desktop suite passed at
-      f34d8766, 2,263 passed and 139 skipped): from round 23 the pass is
-      the full one and the step has two fixed lengths in weight space,
-      0.5 for the head maps and 0.019 for the rest, with no KL read
-      (departure 50);
-    - a full pass is about 8 h for a round's games at stage C's rate,
-      against 2.5 h heads-only. Whether the trunk pays for that per
-      GPU-hour, and whether its gain repeats over rounds, is not read;
-    - departure 49 reads round 22 at the reference's decode first, and
-      the line starts only on the user's word;
-  - a step that budgets its KL by decision class. Per decision, recruits
-    return about 3.4 times what moves do, while moves take 69-90% of the
-    step.
-- **What else to take out of training** (`docs/training_dynamics_audit_20261111.md`,
-  the audit the user asked for on 2026-11-11). It lists every mechanism
-  between "learn from who won" and the training that runs. Apart from the
-  match test, none has a reading in games.
-  `docs/training_dynamics_theory_20261111.md` judges each on theory, at
-  the user's request, and names the loop theory would keep: every game
-  trained on, one form of weight, Adam with momentum and a learning rate,
-  rounds of about 1,000 games, exact checks only, one periodic match. The
-  ones the audit singles out:
-  - downstream of the KL rule, so now unsupported: the arm chosen once at
-    equal KL, and the 5,000-game round;
-  - never measured and now live: the 16-decision window and the
-    per-weight normalisation of the direction;
-  - something other than the network decides play: the end-of-turn
-    offset at the reference's decode (fitted on `relset`), the attack's
-    hex, the advancement, and rejected recruit hexes that the mask reads
-    and the network cannot see (against CLAUDE.md's Principle 6).
-
-  The user ruled on ten of these on 2026-11-12 (the theory document's
-  last section). Nothing is built from the rulings yet:
-  - out: the 8-round average, the held-out games, the entry switch, the
-    fixed step lengths and the end-of-turn offset;
-  - the step is the optimiser's own update with one learning rate for the
-    whole network, not a rate for each of two groups;
-  - out too: every correction to the signal but the value estimate (the
-    map baseline and both dice-luck terms), with the value head to be
-    trained on each round's results. The estimate enters as it is, with
-    no fitted coefficient (2026-11-17): the weight is `z − v_t`;
-  - smaller: a round is 128 games and one step (2026-11-17), a number
-    the user wants revised later. The desktop gives about 525 games an
-    hour with a whole-network pass;
-  - no statistical check runs in a round; the exact checks stay;
-  - the gradient through the memory runs over the whole game-side, not
-    16 decisions (2026-11-17). It is not clipped: the pass logs a warning
-    on a blow-up, and the choice is revisited then. Whether it fits the
-    card, and its rate, are not measured;
-  - 80% of a round's games are against the current self and 20% against
-    past selves (2026-11-17);
-  - all ten are ruled on, and the loop built from them was launched on
-    2026-11-17 (`docs/simple_loop_prereg_20261117.md`):
-    - the code was `feature/simple-loop` (23e4dff8) and is in `main`
-      since 0.34.0 (2026-11-20, on the user's word);
-    - the whole-game pass fits the card (2.8 GB at its peak) and runs at
-      60 decisions a second, so a round takes about 23 minutes: about 62
-      rounds and 8,000 games a day;
-    - the run is `C:\Users\momom2\wesnoth_runs\simple_loop`; a STOP file
-      there ends it, and the same command resumes it;
-    - its verdict after round 160 is "the loop trains" (above). What
-      follows is the user's: a PURE match of one of its networks at the
-      reference's decode, the learning rate, the round's size, or leaving
-      it to run.
-- **The desktop's wheel is `main`'s again** (2026-11-20): both venvs hold
-  the phase-39 wheel, installed when the simple loop moved to the main
-  checkout (its departure 8). The run now plays from
-  `...\projects\wesnoth_ai` on `main`'s code, so a change to the working
-  tree's files there reaches the run at its next tool. Work on a branch
-  goes in a worktree of its own.
+- **The loop's round size** stays 128 games, the user's number to revise
+  (2026-11-17, `docs/simple_loop_prereg_20261117.md`). The options for
+  the next training step after the policy-iteration rounds, the audit of
+  2026-11-11 of what to take out of training and the user's rulings on
+  it, which the simple loop answered, are in
+  `docs/archive/status_next_step_20261111.md`, verbatim.
+- **The run's code is pinned, and `main` does not reach it** (read
+  2026-12-18). The chain (the teaching now, the larger network's own
+  games after it) runs from the worktree
+  `wesnoth_runs\worktrees\run-20261207`, detached at 698442d7 (0.52.7).
+  Its launcher (`wesnoth_runs\tools\launch_chain_20261207.ps1`), which
+  the restart task runs too, starts it there. A change merged into
+  `main` reaches the run only when the run is stopped, the worktree is
+  moved to the new commit and the chain is started again, and each such
+  move is a numbered departure of `docs/large_network_prereg_20261204.md`,
+  written before it. The run shares two things with the main checkout:
+  its `.venv` (the chain's CPU tools) and the ROCm venv. A wheel
+  installed in either reaches the run, so none is installed while it
+  runs (CLAUDE.md, "Testing").
+  - **Departure 12 (written 2026-12-18) moves it to b4717c21 (0.53.3)**
+    at a stop between steps on 2026-12-19, before the fifth leg's match:
+    less time between steps, the legs' matches served in turn, and one
+    ride-out of a driver update for every runner. What the teaching
+    computes does not change. The run's session makes the move.
+- **The Rust wheel:** both venvs hold the same phase-44 wheel (one
+  binary, dated 2026-12-07), built from the source that `main` and the
+  run's worktree both hold (the same source hash).
 - **An outside yardstick past the default AI.** At 96.8% the default AI
   cannot track further progress. A stronger opponent or a handicap is the
   user's to choose.
-- `main` was pushed on 2026-11-19, on the user's word.
-- **The repository is one branch and one folder since 2026-11-20,** on the
-  user's word ("So the repo is clean."). `main` is the only branch, here
-  and on GitHub, and `...\projects\wesnoth_ai` the only worktree.
-  - Every branch `main` holds was deleted.
-  - The five branches `main` does not hold were tagged and the tags
-    pushed before they were deleted: `archive/feature/lean-rounds`,
-    `archive/feature/fixed-step-rounds`,
+- **`main` is pushed as work lands** (the user's ruling of 2026-12-07: a
+  branch that is ready is merged and `main` pushed without asking). On
+  2026-12-18 `main` and `origin/main` are the same commit.
+- **Branches and worktrees.** `main` is the only lasting branch, here and
+  on GitHub. Topic branches live in worktrees of their own while their
+  work lasts, and the run has its own (above).
+  - On 2026-11-20, on the user's word ("So the repo is clean."), every
+    branch `main` held was deleted, and the five branches `main` did not
+    hold were tagged and the tags pushed before they were deleted:
+    `archive/feature/lean-rounds`, `archive/feature/fixed-step-rounds`,
     `archive/feature/local-gpu-stage1`, `archive/feature/int8-linear` (6
     commits) and `archive/feature/async-replies` (4). Where this file
     names one of those branches, the tag of that name holds it;
     `git worktree add <folder> archive/<name>` brings its files back.
+    There are 28 `archive/*` tags in all on 2026-12-18
+    (`git tag -l 'archive/*'`).
   - The log files the removed folders held untracked are in
     `C:\Users\momom2\wesnoth_runs\worktree_leftovers`.
-  - The run's own worktree went last, after the run had moved.
+  - This item, "`main` is pushed as work lands", "The run's code is
+    pinned" and "The Rust wheel" replace three items of 2026-11-19 and
+    2026-11-20 (the desktop's wheel and the run on `main`'s code, the
+    push of 2026-11-19, one branch and one folder). Those are in
+    `docs/archive/status_one_branch_20261120.md`, verbatim.
 
 ## Standing measured facts (from before the rounds)
 

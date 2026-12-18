@@ -1,0 +1,443 @@
+{
+ "attempt": "1",
+ "time_steps": 178,
+ "time_steps_with_backward": 178,
+ "complete": true,
+ "markers": 359,
+ "expected_markers": 359,
+ "lines": 8398580,
+ "cut_at_line": null,
+ "unpaired_returns": 0,
+ "per_step": {
+  "h2d": {
+   "mean": 13.112359550561798,
+   "median": 13.0,
+   "least": 9,
+   "p90": 13,
+   "most": 37,
+   "n": 178
+  },
+  "d2h": {
+   "mean": 1.0842696629213484,
+   "median": 1.0,
+   "least": 1,
+   "p90": 1,
+   "most": 16,
+   "n": 178
+  },
+  "d2d": {
+   "mean": 18.084269662921347,
+   "median": 18.0,
+   "least": 17,
+   "p90": 20,
+   "most": 27,
+   "n": 178
+  },
+  "h2h": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memcpy_default": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memcpy_unknown": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memset": {
+   "mean": 44.28651685393258,
+   "median": 48.0,
+   "least": 0,
+   "p90": 48,
+   "most": 59,
+   "n": 178
+  },
+  "launch": {
+   "mean": 2114.2191011235955,
+   "median": 2123.0,
+   "least": 1857,
+   "p90": 2125,
+   "most": 4580,
+   "n": 178
+  },
+  "sync": {
+   "mean": 25.96067415730337,
+   "median": 26.0,
+   "least": 18,
+   "p90": 26,
+   "most": 27,
+   "n": 178
+  },
+  "event": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "other": {
+   "mean": 22560.865168539327,
+   "median": 22664.0,
+   "least": 20533,
+   "p90": 22678,
+   "most": 47044,
+   "n": 178
+  },
+  "copy_and_fill": {
+   "mean": 76.56741573033707,
+   "median": 80.0,
+   "least": 31,
+   "p90": 82,
+   "most": 134,
+   "n": 178
+  },
+  "not_staged": {
+   "mean": 62.37078651685393,
+   "median": 66.0,
+   "least": 17,
+   "p90": 68,
+   "most": 81,
+   "n": 178
+  }
+ },
+ "forward": {
+  "h2d": {
+   "mean": 8.112359550561798,
+   "median": 8.0,
+   "least": 4,
+   "p90": 8,
+   "most": 32,
+   "n": 178
+  },
+  "d2h": {
+   "mean": 1.0786516853932584,
+   "median": 1.0,
+   "least": 1,
+   "p90": 1,
+   "most": 15,
+   "n": 178
+  },
+  "d2d": {
+   "mean": 5.241573033707865,
+   "median": 5.0,
+   "least": 5,
+   "p90": 6,
+   "most": 10,
+   "n": 178
+  },
+  "h2h": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memcpy_default": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memcpy_unknown": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memset": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "launch": {
+   "mean": 617.8202247191011,
+   "median": 618.0,
+   "least": 596,
+   "p90": 619,
+   "most": 1801,
+   "n": 178
+  },
+  "sync": {
+   "mean": 15.955056179775282,
+   "median": 16.0,
+   "least": 8,
+   "p90": 16,
+   "most": 16,
+   "n": 178
+  },
+  "event": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "other": {
+   "mean": 6350.505617977528,
+   "median": 6351.0,
+   "least": 6095,
+   "p90": 6357,
+   "most": 18631,
+   "n": 178
+  },
+  "copy_and_fill": {
+   "mean": 14.432584269662922,
+   "median": 14.0,
+   "least": 14,
+   "p90": 15,
+   "most": 52,
+   "n": 178
+  },
+  "not_staged": {
+   "mean": 5.241573033707865,
+   "median": 5.0,
+   "least": 5,
+   "p90": 6,
+   "most": 10,
+   "n": 178
+  }
+ },
+ "backward": {
+  "h2d": {
+   "mean": 5.0,
+   "median": 5.0,
+   "least": 5,
+   "p90": 5,
+   "most": 5,
+   "n": 178
+  },
+  "d2h": {
+   "mean": 0.0056179775280898875,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 1,
+   "n": 178
+  },
+  "d2d": {
+   "mean": 12.842696629213483,
+   "median": 13.0,
+   "least": 12,
+   "p90": 14,
+   "most": 17,
+   "n": 178
+  },
+  "h2h": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memcpy_default": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memcpy_unknown": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "memset": {
+   "mean": 44.28651685393258,
+   "median": 48.0,
+   "least": 0,
+   "p90": 48,
+   "most": 59,
+   "n": 178
+  },
+  "launch": {
+   "mean": 1496.3988764044943,
+   "median": 1505.0,
+   "least": 1260,
+   "p90": 1506,
+   "most": 2779,
+   "n": 178
+  },
+  "sync": {
+   "mean": 10.00561797752809,
+   "median": 10.0,
+   "least": 10,
+   "p90": 10,
+   "most": 11,
+   "n": 178
+  },
+  "event": {
+   "mean": 0.0,
+   "median": 0.0,
+   "least": 0,
+   "p90": 0,
+   "most": 0,
+   "n": 178
+  },
+  "other": {
+   "mean": 16210.359550561798,
+   "median": 16313.0,
+   "least": 14438,
+   "p90": 16319,
+   "most": 28413,
+   "n": 178
+  },
+  "copy_and_fill": {
+   "mean": 62.13483146067416,
+   "median": 66.0,
+   "least": 17,
+   "p90": 67,
+   "most": 82,
+   "n": 178
+  },
+  "not_staged": {
+   "mean": 57.12921348314607,
+   "median": 61.0,
+   "least": 12,
+   "p90": 62,
+   "most": 76,
+   "n": 178
+  }
+ },
+ "window_totals": {
+  "other": 4016052,
+  "sync": 4630,
+  "launch": 376336,
+  "h2d": 2338,
+  "d2d": 3223,
+  "d2h": 194,
+  "memset": 7883
+ },
+ "window_per_step": {
+  "other": 22562.08988764045,
+  "sync": 26.01123595505618,
+  "launch": 2114.247191011236,
+  "h2d": 13.134831460674157,
+  "d2d": 18.10674157303371,
+  "d2h": 1.0898876404494382,
+  "memset": 44.28651685393258
+ },
+ "window_copy_and_fill_per_step": 76.61797752808988,
+ "window_not_staged_per_step": 62.39325842696629,
+ "window_copy_sizes": {
+  "h2d_small": 555,
+  "d2d_large": 364,
+  "h2d_mid": 1247,
+  "d2h_large": 178,
+  "h2d_large": 536,
+  "d2h_small": 16,
+  "d2d_small": 1971,
+  "d2d_mid": 888
+ },
+ "window_copy_bytes": {
+  "h2d": 278799128,
+  "d2d": 1012611617,
+  "d2h": 184025149
+ },
+ "window_host_us": {},
+ "top_names": [
+  [
+   "hipGetDevice",
+   3510624
+  ],
+  [
+   "hipGetLastError",
+   447788
+  ],
+  [
+   "hipLaunchKernel",
+   319319
+  ],
+  [
+   "hipGetDevicePropertiesR0600",
+   50450
+  ],
+  [
+   "hipExtModuleLaunchKernel",
+   49024
+  ],
+  [
+   "hipModuleLaunchKernel",
+   8554
+  ],
+  [
+   "hipMemsetAsync",
+   7942
+  ],
+  [
+   "hipDevicePrimaryCtxGetState",
+   5724
+  ],
+  [
+   "hipDeviceSynchronize",
+   4630
+  ],
+  [
+   "hipMemcpyAsync",
+   3223
+  ],
+  [
+   "hipStreamGetCaptureInfo_v2",
+   3204
+  ],
+  [
+   "hipStreamIsCapturing",
+   2628
+  ],
+  [
+   "hipMemcpyWithStream",
+   2533
+  ],
+  [
+   "hipDeviceGetAttribute",
+   1424
+  ],
+  [
+   "hipModuleGetFunction",
+   512
+  ],
+  [
+   "hipMalloc",
+   111
+  ],
+  [
+   "hipStreamGetDevice",
+   42
+  ],
+  [
+   "hipModuleLoadData",
+   6
+  ],
+  [
+   "hipHostMalloc",
+   2
+  ]
+ ]
+}
