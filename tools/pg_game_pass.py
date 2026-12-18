@@ -70,6 +70,16 @@ as `<out stem>.refused.pt`:
   reported as `kl` and not held to it: over one round's decisions its
   sampling error is of the limit's order (it read 1.1e-4 on those 7,878).
 
+A pass that is stopped (the loop's runner stops it while the user's
+programs hold the card and runs the same command again; a restart of the
+machine) goes on from its last partial save, `<out stem>.partial.pt`
+(tools/pg_partial.py), written between two groups every SAVE_MINUTES:
+the total and the sums so far, the groups done and the loss scale. The
+groups after those are computed as they would have been, so the result is
+the same bit for bit, its times aside. A save that another checkpoint,
+config, kind of device or set of groups made is refused. It is removed
+once the result is written.
+
 grad.pt holds:
 
     names, total     the ascent direction per parameter (float32)
@@ -84,7 +94,8 @@ grad.pt holds:
     value            the mean cross-entropy and the mean squared error of
                      the head's expectation against z, before the step
     weight           lam, the weights' mean square and what it is at lam = 1
-    loss_scale, seconds, rate, peak_memory_mb, checkpoint_sha256, config
+    loss_scale, rate, checkpoint_sha256, config
+    seconds, peak_memory_mb   over every start of a pass that was stopped
 
 and grad.json its scalars.
 
@@ -110,6 +121,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_loss_scale import LossScale  # noqa: E402
+from tools.pg_partial import (SAVE_MINUTES, drop_partial, load_partial, partial_of, pass_identity,  # noqa: E402
+                              save_partial)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 foreign_sides, record_facts)
@@ -440,14 +453,31 @@ class GamePass:
             del grad, r                                   # the caller's to keep: the next group has the room
             self.loader.keep_only({g.file for g in following})
 
-    # ---- the pass -------------------------------------------------------------
+    # ---- the pass and its partial saves -------------------------------------
     def _start(self) -> Dict:
         """The pass's state before its first group. The total is kept in
         main memory, wherever the network is: on a card it would take as
         much of it as the network's float32 weights."""
-        return {"total": {n: torch.zeros_like(p, dtype=torch.float32, device="cpu") for n, p in self.named},
+        return {"done": 0, "total": {n: torch.zeros_like(p, dtype=torch.float32, device="cpu") for n, p in self.named},
                 "sums": torch.zeros(6, dtype=torch.float64), "decisions": 0, "shadow": 0,
-                "squares": [0.0, 0.0], "groups": []}
+                "squares": [0.0, 0.0], "groups": [], "loss_scale": None, "seconds": 0.0, "peak_memory_mb": None}
+
+    def _identity(self) -> Dict:
+        return pass_identity(self.checkpoint_sha256, self.device, asdict(self.config),
+                             [[[g.file, g.side, self.lengths[g], self.z[g]] for g in group] for group in self.groups])
+
+    def _peak_mb(self, s: Dict) -> Optional[float]:
+        if self.device.type != "cuda":
+            return None
+        return max(s["peak_memory_mb"] or 0.0, torch.cuda.max_memory_allocated(self.device) / 2 ** 20)
+
+    def _save(self, partial: Path, s: Dict, sums: torch.Tensor, t0: float) -> None:
+        began = time.monotonic()
+        save_partial(partial, {**s, "identity": self._identity(), "sums": sums.cpu(),
+                               "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
+                               "seconds": s["seconds"] + time.time() - t0, "peak_memory_mb": self._peak_mb(s)})
+        log.info("the pass saved at %s after %d of %d groups (%.1f s)", partial, s["done"], len(self.groups),
+                 time.monotonic() - began)
 
     def _add(self, total: Dict[str, torch.Tensor], grad: Dict[str, torch.Tensor]) -> float:
         """Adds a group's gradient into `total`, in main memory: float32
@@ -459,17 +489,24 @@ class GamePass:
             square += (g.double() ** 2).sum()
         return float(square.sqrt())
 
-    def run(self) -> Dict:
+    def run(self, partial: Optional[Path] = None, save_every_s: float = 60.0 * SAVE_MINUTES) -> Dict:
         """The pass; the grad.pt dict (module docstring). Raises
         `GamePassRefused`, which carries the dict, when an exact check
-        fails."""
+        fails. With `partial`, the pass goes on from the save there and
+        saves there every `save_every_s` seconds (module docstring)."""
         t0 = time.time()
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
-        s = self._start()
+        s = load_partial(partial, self._identity()) if partial is not None else None   # another pass's is refused
+        if s is not None:
+            if s["loss_scale"] is not None:
+                self.loss_scale = LossScale(**s["loss_scale"])
+            log.info("going on from %s: %d of %d groups done", partial, s["done"], len(self.groups))
+        s = s or self._start()
         total, groups = s["total"], s["groups"]
         sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
-        for k, group, grad, r, seconds in self.group_gradients():
+        saved = time.monotonic()
+        for k, group, grad, r, seconds in self.group_gradients(s["done"]):
             norm = self._add(total, grad)
             del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
@@ -481,9 +518,13 @@ class GamePass:
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
                            "norm_per_side": norm / len(group)})
+            s["done"] = k + 1
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
                      r["decisions"] / max(seconds, 1e-9))
+            if partial is not None and s["done"] < len(self.groups) and time.monotonic() - saved >= save_every_s:
+                self._save(partial, s, sums, t0)
+                saved = time.monotonic()
         self.loader.close()
         decisions, shadow, squares = s["decisions"], s["shadow"], s["squares"]
         n_sides = sum(len(g) for g in self.groups)
@@ -512,10 +553,9 @@ class GamePass:
             "weight": {"lam": float(self.config.lam), "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
-            "seconds": time.time() - t0,
+            "seconds": s["seconds"] + time.time() - t0,
             "rate": {"decisions_per_second": decisions / max(spent, 1e-9), "seconds": spent},
-            "peak_memory_mb": (torch.cuda.max_memory_allocated(self.device) / 2 ** 20
-                               if self.device.type == "cuda" else None),
+            "peak_memory_mb": self._peak_mb(s),
             "checkpoint_sha256": self.checkpoint_sha256, "config": asdict(self.config),
         }
         expected = sum(self.lengths.values())
@@ -598,14 +638,17 @@ def main(argv: Optional[List[str]] = None) -> int:
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam,
                             recompute_layers_from=args.recompute_layers_from)
+    partial = partial_of(args.out)
     try:
-        result = GamePass(args.checkpoint, records, torch.device(args.device), config).run()
+        result = GamePass(args.checkpoint, records, torch.device(args.device), config).run(partial)
     except GamePassRefused as e:
         refused = args.out.with_name(f"{args.out.stem}.refused.pt")
         save_grad(e.result, refused)
+        drop_partial(partial)
         log.error("PG_GAME_PASS_REFUSED %s; the sums are in %s", e, refused)
         return EXIT_REFUSED
     save_grad(result, args.out)
+    drop_partial(partial)
     log.info("PG_GAME_PASS_DONE %d game-sides (%d skipped), %d decisions, %d groups in %.0f s; norm %.4g; "
              "replay %s; value %s; weight %s; peak %s MB",
              result["game_sides"], result["skipped_sides"], result["decisions"], len(result["groups"]),

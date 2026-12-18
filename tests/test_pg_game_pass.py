@@ -255,6 +255,86 @@ def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_
 
 
 @needs_core
+def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_path, monkeypatch):
+    """A pass stopped after two groups, its partial save written after
+    each, then run again from the command line: the second run computes
+    only the groups left and writes the grad.pt of a pass run straight
+    through, bit for bit, the times aside, its loss scale (moving every
+    two groups here) taken up where it stood. It removes the partial save.
+    A save another config made, or one of another checkpoint, is
+    refused."""
+    from tools.pg_game_pass import GamePass, GamePassConfig, main
+    from tools.pg_loss_scale import LossScale
+    from tools.pg_partial import partial_of
+    games, records, _ = _games_with_results(tmp_path)
+    out = tmp_path / "grad.pt"
+    partial = partial_of(out)
+
+    def made(lam=1.0):
+        p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=2, group_decisions=40, fp16=True,
+                                                                    lam=lam))
+        p.loss_scale = LossScale(growth_interval=2)
+        return p
+
+    straight = made().run()
+    assert len(straight["groups"]) > 2 and len({g["scale"] for g in straight["groups"]}) > 1
+
+    class Stop(Exception):
+        pass
+
+    stopped = made()
+    compute, calls = stopped._group_gradient, []
+
+    def stopping(group):
+        if len(calls) == 2:
+            raise Stop
+        calls.append(group)
+        return compute(group)
+
+    monkeypatch.setattr(stopped, "_group_gradient", stopping)
+    try:
+        with pytest.raises(Stop):
+            stopped.run(partial, save_every_s=0.0)
+    finally:
+        stopped.loader.close()
+    saved = torch.load(partial, weights_only=True)
+    assert saved["done"] == 2 and not partial.with_name(partial.name + ".tmp").exists()
+    assert saved["loss_scale"]["scale"] == straight["groups"][2]["scale"]
+
+    other = made(lam=0.9)
+    try:
+        with pytest.raises(ValueError, match="config.lam"):
+            other.run(partial)
+    finally:
+        other.loader.close()
+    saved["identity"]["checkpoint_sha256"] = "0" * 64
+    torch.save(saved, tmp_path / "other.partial.pt")
+    other = made()
+    try:
+        with pytest.raises(ValueError, match="checkpoint_sha256"):
+            other.run(tmp_path / "other.partial.pt")
+    finally:
+        other.loader.close()
+
+    counted = []
+    group_gradient = GamePass._group_gradient
+    monkeypatch.setattr(GamePass, "_group_gradient", lambda self, group: counted.append(group) or
+                        group_gradient(self, group))
+    assert main(["--checkpoint", str(games.checkpoint), "--games", str(tmp_path / "games"), "--out", str(out),
+                 "--device", "cpu", "--streams", "2", "--group-decisions", "40", "--fp16"]) == 0
+    assert len(counted) == len(straight["groups"]) - 2 and not partial.exists()
+    again = torch.load(out, weights_only=True)
+    assert all(torch.equal(again["total"][n], straight["total"][n]) for n in straight["names"])
+    for key in ("names", "norm", "norm_by_group", "finite", "game_sides", "games", "decisions", "shadow",
+                "skipped_sides", "replay", "value", "weight", "loss_scale", "checkpoint_sha256", "config"):
+        assert again[key] == straight[key], key
+
+    def timeless(groups):
+        return [{k: v for k, v in g.items() if k != "seconds"} for g in groups]
+    assert timeless(again["groups"]) == timeless(straight["groups"])
+
+
+@needs_core
 def test_under_lambda_each_game_side_is_weighted_by_its_own_later_estimates(tmp_path):
     """At lambda 0.9, in small groups: the pass is the uncut gradient of
     sum a_t log pi, a_t the blend of the game-side's own later logged
