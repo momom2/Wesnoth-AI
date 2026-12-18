@@ -483,7 +483,8 @@ The user's, with dates. Ask before acting against one.
 - **Never weaken a test without the user's confirmation.** A failing test
   is a signal: find the root cause.
 - **The Rust core:**
-  - CI tests every Rust change.
+  - CI tests every Rust change: the suite on a wheel built from the
+    pushed commit, and the source's own unit tests with `cargo test`.
   - A local run tests whatever wheel is installed, so check `python
     tools/kernel_status.py` before believing one.
   - To rebuild, from `rust/wesnoth_core` (`docs/new_machine.md`, step 5):

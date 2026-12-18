@@ -1,20 +1,16 @@
 //! Phase 2b (docs/rust_port_plan.md): `encoder.encode_raw`'s per-encode
-//! stream loops. Python keeps the slot orderings, the vocab lookups,
-//! the fog / ownership predicates (dict and set lookups on Python
-//! objects) and RawEncoded's Python-object fields; it hands the
-//! gathered facts over as flat arrays and this kernel composes every
-//! numpy array of RawEncoded in one call.
+//! stream loops. The core's encoder (core_encode.rs) gathers the facts
+//! as flat arrays, and `compose_streams` composes every array of
+//! RawEncoded from them. Until 2026-10-09 (8a94d94f) Python gathered
+//! them and called this through `encode_raw_streams`.
 //!
-//! BIT-EXACT contract with encoder.py: each feature is the f64
-//! expression Python evaluates (Python float arithmetic, same operand
-//! order), cast once to f32 -- the cast numpy applies when a list of
-//! Python floats lands in a float32 array. Integer inputs arrive as
-//! f64 (exact below 2^53), so an int or float attribute on the Python
-//! side yields the same value here.
+//! BIT-EXACT contract with encoder.py's Python builders, as they stood
+//! then: each feature is the f64 expression Python evaluated (Python
+//! float arithmetic, same operand order), cast once to f32 -- the cast
+//! numpy applies when a list of Python floats lands in a float32 array.
+//! Integer inputs arrive as f64 (exact below 2^53), so an int or float
+//! attribute yields the same value here.
 
-use numpy::ndarray::Array2;
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2};
-use numpy::PyUntypedArrayMethods;
 use pyo3::exceptions::{PyIndexError, PyValueError};
 use pyo3::prelude::*;
 
@@ -190,33 +186,12 @@ fn global_feature_row(g: &[f64; GLOBAL_FEAT_DIM], norms: &Norms) -> Vec<f32> {
     ]
 }
 
-fn to_array2<'py>(
-    py: Python<'py>,
-    rows: usize,
-    cols: usize,
-    data: Vec<f32>,
-) -> Bound<'py, PyArray2<f32>> {
-    Array2::from_shape_vec((rows, cols), data)
-        .expect("row-major buffer sized rows*cols")
-        .into_pyarray(py)
-}
-
 fn bad_len(what: &str) -> PyErr {
     PyValueError::new_err(format!("inconsistent array length: {what}"))
 }
 
-type HexArrays<'py> = (Bound<'py, PyArray2<f32>>, Bound<'py, PyArray2<f32>>);
-type StreamArrays<'py> = (
-    Bound<'py, PyArray1<f32>>,
-    Bound<'py, PyArray1<i64>>,
-    Bound<'py, PyArray1<i64>>,
-    Bound<'py, PyArray1<i64>>,
-    Bound<'py, PyArray1<i64>>,
-    Bound<'py, PyArray2<f32>>,
-);
-
-/// The arrays of `encode_raw_streams` before they become numpy
-/// (the core's encoder builds them from its own state, core_encode.rs).
+/// The arrays of RawEncoded before they become numpy (the core's
+/// encoder builds them from its own state, core_encode.rs).
 pub(crate) struct Composed {
     pub u: usize,
     pub r: usize,
@@ -364,84 +339,6 @@ pub(crate) fn compose_streams(
         u, r, feat_dim, modifier_flags, dynamic_flags, is_ours, type_ids, side_ids, xs, ys, feats,
         r_ids: recruit_type_ids.to_vec(), lx, ly, r_feats, global_feats,
     })
-}
-
-/// Every numpy array of RawEncoded from the facts Python gathered
-/// (`compose_streams` over numpy inputs; the argument doc is there).
-///
-/// Returns ((hex_modifier_flags, hex_dynamic_flags),
-///          (unit_is_ours, unit_type_ids, unit_side_ids, unit_xs,
-///           unit_ys, unit_feats),
-///          (recruit_is_ours, recruit_type_ids, recruit_side_ids,
-///           recruit_xs, recruit_ys, recruit_feats),
-///          global_feats).
-///
-/// `observation_parity` is refused: the parity observation is built by
-/// `GameCore.encode_streams` only (docs/parity_memory_design_20260929.md).
-#[pyfunction]
-#[pyo3(signature = (static_modifier_flags, village_entries, rejected_slots, unit_ints, unit_stats,
-                    recruit_type_ids, recruit_stats, leader_x, leader_y, globals, norms, map_limit,
-                    num_alignments, observation_parity=false))]
-#[allow(clippy::too_many_arguments)]
-pub fn encode_raw_streams<'py>(
-    py: Python<'py>,
-    static_modifier_flags: PyReadonlyArray2<'py, f32>,
-    village_entries: PyReadonlyArray1<'py, i64>,
-    rejected_slots: PyReadonlyArray1<'py, i64>,
-    unit_ints: PyReadonlyArray1<'py, i64>,
-    unit_stats: PyReadonlyArray1<'py, f64>,
-    recruit_type_ids: PyReadonlyArray1<'py, i64>,
-    recruit_stats: PyReadonlyArray1<'py, f64>,
-    leader_x: i64,
-    leader_y: i64,
-    globals: [f64; GLOBAL_FEAT_DIM],
-    norms: [f64; NUM_NORMS],
-    map_limit: i64,
-    num_alignments: usize,
-    observation_parity: bool,
-) -> PyResult<(
-    HexArrays<'py>,
-    StreamArrays<'py>,
-    StreamArrays<'py>,
-    Bound<'py, PyArray1<f32>>,
-)> {
-    if observation_parity {
-        return Err(PyValueError::new_err(
-            "observation_parity is built by GameCore.encode_streams only; encode_raw_streams composes \
-             obs8's observation"));
-    }
-    let shape = static_modifier_flags.shape();
-    if shape.len() != 2 || shape[1] != NUM_HEX_MODIFIERS {
-        return Err(bad_len("static_modifier_flags"));
-    }
-    let h = shape[0];
-    let c = compose_streams(
-        static_modifier_flags.as_slice()?, h, village_entries.as_slice()?, rejected_slots.as_slice()?,
-        unit_ints.as_slice()?, unit_stats.as_slice()?, recruit_type_ids.as_slice()?,
-        recruit_stats.as_slice()?, leader_x, leader_y, globals, norms, map_limit, num_alignments,
-    )?;
-    let hex_arrays = (
-        to_array2(py, h, NUM_HEX_MODIFIERS, c.modifier_flags),
-        to_array2(py, h, NUM_HEX_DYNAMIC_FLAGS, c.dynamic_flags),
-    );
-    let unit_arrays = (
-        c.is_ours.into_pyarray(py),
-        c.type_ids.into_pyarray(py),
-        c.side_ids.into_pyarray(py),
-        c.xs.into_pyarray(py),
-        c.ys.into_pyarray(py),
-        to_array2(py, c.u, c.feat_dim, c.feats),
-    );
-    let recruit_arrays = (
-        vec![1f32; c.r].into_pyarray(py),
-        c.r_ids.into_pyarray(py),
-        vec![0i64; c.r].into_pyarray(py),
-        vec![c.lx; c.r].into_pyarray(py),
-        vec![c.ly; c.r].into_pyarray(py),
-        to_array2(py, c.r, c.feat_dim, c.r_feats),
-    );
-    let global_feats = c.global_feats.into_pyarray(py);
-    Ok((hex_arrays, unit_arrays, recruit_arrays, global_feats))
 }
 
 #[cfg(test)]

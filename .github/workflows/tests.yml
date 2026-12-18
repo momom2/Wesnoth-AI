@@ -38,6 +38,31 @@ jobs:
           echo "box scripts on the library: $on_library"
           shellcheck -x scripts/box/*.sh $on_library
 
+  rust:
+    # The Rust core's own unit tests (the #[test]s under
+    # rust/wesnoth_core/src). Their binary links this interpreter's
+    # libpython, so Cargo.toml leaves pyo3's extension-module feature off;
+    # maturin turns it on for the wheel the suite job builds
+    # (rust/wesnoth_core/pyproject.toml).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: cargo test
+        # rustup and cargo ship with the runner image. --lib runs the unit
+        # tests only (a cdylib has no doctests); --locked holds the
+        # dependencies to Cargo.lock.
+        run: |
+          cargo --version
+          PYO3_PYTHON="$(command -v python)" cargo test --locked --lib --manifest-path rust/wesnoth_core/Cargo.toml
+
   suite:
     runs-on: ubuntu-latest
     timeout-minutes: 60

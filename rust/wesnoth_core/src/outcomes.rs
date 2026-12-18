@@ -1,19 +1,22 @@
-//! Exact fight outcomes on the core, a transcription of
-//! `tools/combat_outcomes.py`: the strike-by-strike probability DP over
-//! the fight's schedule, the defender's weapon choice (the engine's
+//! Exact fight outcomes on the core: the strike-by-strike probability DP
+//! over the fight's schedule, the defender's weapon choice (the engine's
 //! `battle_context::choose_defender_weapon` with `better_combat`, and the
 //! level-up and debuff predictions of attack_prediction.cpp, 1.18.4) and
-//! the outcome distribution of an attack with its advancement branches
-//! (MCTS chance nodes, the neutral AI, the swap detector).
+//! the outcome distribution of an attack with its advancement branches.
+//! Python asks for them through `tools/combat_outcomes.py` (the MCTS
+//! chance nodes of tools/mcts.py, the neutral AI of tools/neutral_ai.py)
+//! and directly (tools/match_luck.py).
 //!
 //! The fight's parameters come from the attack command's own setup
 //! (`fight_inputs`, `combat::fight_stats`), a survivor's record from its
 //! write-back (`write_back`) and an advanced unit from the live advance
 //! (`advance_to`, `amla`), so an outcome here is the state the command
-//! produces. Every probability is computed with the Python's float
-//! operations in its order, and accumulated in first-reached order (a
-//! Python dict's), so tables, choices and distributions are identical
-//! to the last bit (tests/test_rust_outcomes.py).
+//! produces. Every probability is computed with the float operations of
+//! the Python DP this was transcribed from, in its order, and accumulated
+//! in first-reached order (a Python dict's); that DP left
+//! `tools/combat_outcomes.py` on 2026-10-09 (6dc25692).
+//! tests/test_combat_enumeration.py checks a distribution against the
+//! core's own fight, played once per forced hit/miss sequence.
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};

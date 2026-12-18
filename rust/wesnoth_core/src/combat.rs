@@ -1,11 +1,13 @@
 //! Phase 3a: one attack resolved in Rust (docs/rust_port_plan.md).
-//! A transcription of `wesnoth_ai/combat.py`: std::mt19937 with the
+//! A transcription of `wesnoth_ai/combat.py` as it stood until its
+//! resolver retired on 2026-10-09 (7d67d2fb): std::mt19937 with the
 //! Knuth seeding (Wesnoth's `mt_rng`), `_compute_battle_stats`,
 //! `resolve_attack` and `_perform_hit`, over the two units' snapshots
-//! as flat integers. The Python module stays the diff oracle
-//! (tests/test_rust_combat.py: fuzzed fights and the `[mp_checkup]`
-//! corpus); every rule below cites the Python it mirrors, which cites
-//! the engine.
+//! as flat integers. Every rule below cites the Python it was
+//! transcribed from, which cited the engine. The oracle now is the
+//! engine's own `[mp_checkup]` record of each strike
+//! (tests/test_combat_seed_alignment.py); `combat.MTRng` still checks
+//! the generator (tests/test_rust_combat.py).
 //!
 //! Per unit, `ints` (UNIT_INTS entries): hp, max_hp, level,
 //! experience, max_experience, alignment (0 lawful, 1 neutral,
@@ -18,7 +20,6 @@
 //! swarm, drains, plague, poison, slow, petrifies, firststrike,
 //! berserk.
 
-use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
 
 pub const UNIT_INTS: usize = 12;
@@ -140,8 +141,10 @@ impl StrikeRng for Mt19937 {
 }
 
 /// Draws forced by a prefix, true a hit (0) and false a miss (99), and a
-/// hit past it (`swap_detector._EnumRNG`): a strike at chance 0 still
-/// misses and one at 100 still hits.
+/// hit past it: a strike at chance 0 still misses and one at 100 still
+/// hits. `GameCore.apply_attack_scripted` plays a fight on it; only tests
+/// call that (tests/combat_enumeration_helpers.py enumerates an attack's
+/// outcomes with it).
 pub(crate) struct ScriptedRng {
     prefix: Vec<bool>,
     calls: u64,
@@ -491,67 +494,11 @@ fn perform_hit_body(
     target.hp > 0
 }
 
-/// `combat.resolve_attack`. Returns
-/// (a_hp, d_hp, a_xp, d_xp, a_slowed, a_poisoned, a_petrified,
-///  d_slowed, d_poisoned, d_petrified, plague_spawned,
-///  plague_spawned_attacker_died, rng_calls_used, strikes[n*4])
-/// with strikes as (chance, hits, damage, dies) per strike in the
-/// engine's checkup order.
-#[pyfunction]
-#[allow(clippy::too_many_arguments)]
-pub fn resolve_attack<'py>(
-    py: Python<'py>,
-    a_ints: PyReadonlyArray1<'py, i64>,
-    a_flags: PyReadonlyArray1<'py, u8>,
-    d_ints: PyReadonlyArray1<'py, i64>,
-    d_flags: PyReadonlyArray1<'py, u8>,
-    d_has_weapon: bool,
-    a_lawful_bonus: i64,
-    d_lawful_bonus: i64,
-    a_leadership_bonus: i64,
-    d_leadership_bonus: i64,
-    a_backstab_active: bool,
-    d_backstab_active: bool,
-    seed: u32,
-    call_count: u64,
-) -> PyResult<(Vec<i64>, Bound<'py, PyArray1<i64>>)> {
-    let (a_ints, a_flags, d_ints, d_flags) =
-        (a_ints.as_slice()?, a_flags.as_slice()?, d_ints.as_slice()?, d_flags.as_slice()?);
-    crate::check_lengths(
-        &[
-            ("a_ints", a_ints.len(), UNIT_INTS),
-            ("d_ints", d_ints.len(), UNIT_INTS),
-            ("a_flags", a_flags.len(), UNIT_FLAGS),
-            ("d_flags", d_flags.len(), UNIT_FLAGS),
-        ],
-        || String::from("a combatant's snapshot, the module doc's layout"),
-    )?;
-    let inputs = FightInputs {
-        a_ints: a_ints.try_into().expect("checked length"),
-        a_flags: a_flags.try_into().expect("checked length"),
-        d_ints: d_ints.try_into().expect("checked length"),
-        d_flags: d_flags.try_into().expect("checked length"),
-        d_has_weapon,
-        a_lawful_bonus,
-        d_lawful_bonus,
-        a_leadership_bonus,
-        d_leadership_bonus,
-        a_backstab_active,
-        d_backstab_active,
-    };
-    let (out, record) = resolve_fight(&inputs, seed, call_count);
-    Ok((out, record.into_pyarray(py)))
-}
-
-/// The fight with the engine's generator seeded as the replay's
-/// [random_seed] seeds it, `call_count` draws in.
-pub(crate) fn resolve_fight(inputs: &FightInputs, seed: u32, call_count: u64) -> (Vec<i64>, Vec<i64>) {
-    resolve_fight_with(inputs, &mut Mt19937::new(seed, call_count))
-}
-
-/// The fight: the 13 outputs of `resolve_attack` and the strike record,
-/// four integers per strike (chance, hit, damage, dies). The core's
-/// attack kernel (core_attack.rs) calls this directly.
+/// The fight: 13 outputs (a_hp, d_hp, a_xp, d_xp, a_slowed, a_poisoned,
+/// a_petrified, d_slowed, d_poisoned, d_petrified, plague_spawned,
+/// plague_spawned_attacker_died, the draws taken) and the strike record,
+/// four integers per strike (chance, hit, damage, dies) in the engine's
+/// checkup order. The core's attack kernel (core_attack.rs) calls it.
 pub(crate) fn resolve_fight_with(inputs: &FightInputs, rng: &mut dyn StrikeRng) -> (Vec<i64>, Vec<i64>) {
     let (mut attacker, mut defender, mut a_stats, mut d_stats) = fight_stats(inputs);
     let starting_calls = rng.calls();

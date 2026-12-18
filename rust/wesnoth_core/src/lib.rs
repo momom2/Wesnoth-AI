@@ -1,13 +1,16 @@
-//! wesnoth_core — Rust hot-path kernels (docs/rust_port_plan.md).
+//! wesnoth_core — the simulator's rules (the port's history is
+//! docs/rust_port_plan.md). This file registers the Python module and
+//! holds the reach kernels the core's observation runs on
+//! (core_observe.rs): the single-turn Dijkstra, the landable rows built
+//! from it, and the move and attack rows built from those.
 //!
-//! Phase 1: single-turn reachability Dijkstra, a line-for-line port
-//! of `tools/pathfind_sim.py::unit_reach`'s array loop. BIT-EXACT
-//! contract: identical float composition (f64, same op order),
-//! identical heap semantics (total order on (cost, seq) — seq makes
-//! keys unique, so ANY correct min-heap pops the same sequence),
-//! identical relax condition (strict <). Certified by
-//! tests/test_rust_reach.py differential tests; the Python
-//! implementation remains the permanent diff oracle.
+//! Phase 1's Dijkstra is a line-for-line port of the array loop of
+//! `tools/pathfind_sim.py::unit_reach`, with the same float composition
+//! (f64, same op order), the same heap semantics (total order on (cost,
+//! seq) — seq makes keys unique, so ANY correct min-heap pops the same
+//! sequence) and the same relax condition (strict <). The Python loop
+//! and its differential tests retired on 2026-10-09 (8a94d94f), when
+//! the core began to answer every reach query.
 
 use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
 use pyo3::prelude::*;
@@ -96,8 +99,20 @@ impl Ord for Entry {
     }
 }
 
-/// Shared Dijkstra core: fills mp/cost/prev in MAP space. Exact
-/// contract as documented on `unit_reach_arrays`.
+/// Single-turn reachability: fills mp/cost/prev in MAP space.
+///
+/// Inputs (H = hex count):
+///   nbrs   [H*6]  — neighbor hex index per (hex, direction),
+///                   -1 = off-map; column order IS the Python
+///                   hex_neighbors order (heap tie-break parity
+///                   depends on it).
+///   mcost  [H]    — movement cost per hex for this unit type.
+///   dsub   [H]    — defense-pct subcost per hex.
+///   zoc/enemy/ally [H] — context flags for the acting side.
+///   s_idx, budget, skirmisher — the moving unit.
+///
+/// Outputs [H]: mp (-1 = unreached), cost (inf = unreached), prev
+/// (-1 = none).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn dijkstra_reach(
     nbrs: &[i64],
@@ -166,76 +181,6 @@ pub(crate) fn dijkstra_reach(
             }
         }
     }
-}
-
-/// Single-turn reachability over pre-built per-map arrays.
-///
-/// Inputs (H = hex count):
-///   nbrs   [H*6] i64  — neighbor hex index per (hex, direction),
-///                       -1 = off-map; column order IS the Python
-///                       hex_neighbors order (heap tie-break parity
-///                       depends on it).
-///   mcost  [H]  i64   — movement cost per hex for this unit type.
-///   dsub   [H]  i64   — defense-pct subcost per hex.
-///   zoc/enemy/ally [H] u8 — context flags for the acting side.
-///   s_idx, budget, skirmisher — the moving unit.
-///
-/// Returns (mp [H] i64 (-1 = unreached), cost [H] f64 (inf =
-/// unreached), prev [H] i64 (-1 = none)).
-#[pyfunction]
-#[allow(clippy::too_many_arguments)]
-fn unit_reach_arrays<'py>(
-    py: Python<'py>,
-    nbrs: PyReadonlyArray1<'py, i64>,
-    mcost: PyReadonlyArray1<'py, i64>,
-    dsub: PyReadonlyArray1<'py, i64>,
-    zoc: PyReadonlyArray1<'py, u8>,
-    enemy: PyReadonlyArray1<'py, u8>,
-    ally: PyReadonlyArray1<'py, u8>,
-    s_idx: usize,
-    budget: i64,
-    skirmisher: bool,
-) -> PyResult<(
-    Bound<'py, PyArray1<i64>>,
-    Bound<'py, PyArray1<f64>>,
-    Bound<'py, PyArray1<i64>>,
-)> {
-    let nbrs = nbrs.as_slice()?;
-    let mcost = mcost.as_slice()?;
-    let dsub = dsub.as_slice()?;
-    let zoc = zoc.as_slice()?;
-    let enemy = enemy.as_slice()?;
-    let ally = ally.as_slice()?;
-    let h = mcost.len();
-    check_lengths(
-        &[
-            ("nbrs", nbrs.len(), h * 6),
-            ("dsub", dsub.len(), h),
-            ("zoc", zoc.len(), h),
-            ("enemy", enemy.len(), h),
-            ("ally", ally.len(), h),
-        ],
-        || format!("{h} hexes from mcost"),
-    )?;
-    if s_idx >= h {
-        return Err(pyo3::exceptions::PyValueError::new_err(format!(
-            "s_idx {s_idx} is out of range for {h} hexes"
-        )));
-    }
-
-    let mut mp = vec![0i64; h];
-    let mut cost = vec![0f64; h];
-    let mut prev = vec![0i64; h];
-    dijkstra_reach(
-        nbrs, mcost, dsub, zoc, enemy, ally, s_idx, budget, skirmisher,
-        &mut mp, &mut cost, &mut prev,
-    );
-
-    Ok((
-        mp.into_pyarray(py),
-        cost.into_pyarray(py),
-        prev.into_pyarray(py),
-    ))
 }
 
 /// Landable rows in map space for the units of `unit_hexidx` (-1 =
@@ -415,41 +360,6 @@ fn rows_from_landable(
     Ok((move_rows, attack_rows))
 }
 
-/// `landable_rows` for Python: [UN*H] u8 in map space.
-#[pyfunction]
-#[allow(clippy::too_many_arguments)]
-fn reach_rows<'py>(
-    py: Python<'py>,
-    nbrs: PyReadonlyArray1<'py, i64>,
-    type_mcost: PyReadonlyArray1<'py, i64>,
-    type_dsub: PyReadonlyArray1<'py, i64>,
-    unit_hexidx: PyReadonlyArray1<'py, i64>,
-    unit_type: PyReadonlyArray1<'py, i64>,
-    unit_budget: PyReadonlyArray1<'py, i64>,
-    unit_skirm: PyReadonlyArray1<'py, u8>,
-    unit_can_move: PyReadonlyArray1<'py, u8>,
-    zoc: PyReadonlyArray1<'py, u8>,
-    enemy: PyReadonlyArray1<'py, u8>,
-    ally: PyReadonlyArray1<'py, u8>,
-    occupied: PyReadonlyArray1<'py, u8>,
-) -> PyResult<Bound<'py, PyArray1<u8>>> {
-    let rows = landable_rows(
-        nbrs.as_slice()?,
-        type_mcost.as_slice()?,
-        type_dsub.as_slice()?,
-        unit_hexidx.as_slice()?,
-        unit_type.as_slice()?,
-        unit_budget.as_slice()?,
-        unit_skirm.as_slice()?,
-        unit_can_move.as_slice()?,
-        zoc.as_slice()?,
-        enemy.as_slice()?,
-        ally.as_slice()?,
-        occupied.as_slice()?,
-    )?;
-    Ok(rows.into_pyarray(py))
-}
-
 /// `rows_from_landable` for Python: (move_rows, attack_rows) as
 /// [UN*HT] u8 in token space.
 #[pyfunction]
@@ -478,90 +388,15 @@ fn rows_from_reach<'py>(
     Ok((m.into_pyarray(py), a.into_pyarray(py)))
 }
 
-/// Phase 2: per-STATE move/attack row enumeration in one call, all
-/// acting units at once (the marshaling-amortizing boundary the
-/// phase-1 measurement demanded): `landable_rows` then
-/// `rows_from_landable`. Map space = gs.map.hexes ordering (H hexes);
-/// token space = the encoder's hex-token ordering (HT slots).
-///
-/// Per unit slot u (of UN): unit_hexidx[u] (map hex, -1 = not
-/// acting), unit_type[u] (row into the [T*H] per-type terrain
-/// stacks), unit_budget / unit_skirm / unit_can_move /
-/// unit_can_attack. Semantics mirror _build_legality_masks exactly
-/// (tests/test_rust_enumerate.py).
-#[pyfunction]
-#[allow(clippy::too_many_arguments)]
-fn enumerate_moves<'py>(
-    py: Python<'py>,
-    nbrs: PyReadonlyArray1<'py, i64>,
-    tok_of_hex: PyReadonlyArray1<'py, i64>,
-    type_mcost: PyReadonlyArray1<'py, i64>,
-    type_dsub: PyReadonlyArray1<'py, i64>,
-    unit_hexidx: PyReadonlyArray1<'py, i64>,
-    unit_type: PyReadonlyArray1<'py, i64>,
-    unit_budget: PyReadonlyArray1<'py, i64>,
-    unit_skirm: PyReadonlyArray1<'py, u8>,
-    unit_can_move: PyReadonlyArray1<'py, u8>,
-    unit_can_attack: PyReadonlyArray1<'py, u8>,
-    zoc: PyReadonlyArray1<'py, u8>,
-    enemy: PyReadonlyArray1<'py, u8>,
-    ally: PyReadonlyArray1<'py, u8>,
-    occupied: PyReadonlyArray1<'py, u8>,
-    enemy_hexids: PyReadonlyArray1<'py, i64>,
-    ht: usize,
-) -> PyResult<(Bound<'py, PyArray1<u8>>, Bound<'py, PyArray1<u8>>)> {
-    let nbrs = nbrs.as_slice()?;
-    let tok_of_hex = tok_of_hex.as_slice()?;
-    let unit_hexidx = unit_hexidx.as_slice()?;
-    let unit_can_move = unit_can_move.as_slice()?;
-    let unit_can_attack = unit_can_attack.as_slice()?;
-    let zoc = zoc.as_slice()?;
-    check_lengths(&[("zoc", zoc.len(), tok_of_hex.len())], || {
-        format!("{} hexes from tok_of_hex", tok_of_hex.len())
-    })?;
-    let rows = landable_rows(
-        nbrs,
-        type_mcost.as_slice()?,
-        type_dsub.as_slice()?,
-        unit_hexidx,
-        unit_type.as_slice()?,
-        unit_budget.as_slice()?,
-        unit_skirm.as_slice()?,
-        unit_can_move,
-        zoc,
-        enemy.as_slice()?,
-        ally.as_slice()?,
-        occupied.as_slice()?,
-    )?;
-    let (m, a) = rows_from_landable(
-        &rows,
-        nbrs,
-        tok_of_hex,
-        unit_hexidx,
-        unit_can_move,
-        unit_can_attack,
-        enemy_hexids.as_slice()?,
-        ht,
-    )?;
-    Ok((m.into_pyarray(py), a.into_pyarray(py)))
-}
-
 #[pymodule]
 fn wesnoth_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(unit_reach_arrays, m)?)?;
-    m.add_function(wrap_pyfunction!(enumerate_moves, m)?)?;
-    m.add_function(wrap_pyfunction!(reach_rows, m)?)?;
     m.add_function(wrap_pyfunction!(rows_from_reach, m)?)?;
-    m.add_function(wrap_pyfunction!(encode::encode_raw_streams, m)?)?;
-    m.add_function(wrap_pyfunction!(observe::observe_side, m)?)?;
-    m.add_function(wrap_pyfunction!(combat::resolve_attack, m)?)?;
     m.add_function(wrap_pyfunction!(combat::random_int, m)?)?;
     m.add_class::<core::GameCore>()?;
     m.add_class::<serve_stage::ServeRequests>()?;
     m.add_class::<serve_stage::MemoryTable>()?;
     m.add_class::<core_view::ViewCache>()?;
     m.add_function(wrap_pyfunction!(db::load_databases, m)?)?;
-    m.add_function(wrap_pyfunction!(db::databases_loaded, m)?)?;
     m.add_function(wrap_pyfunction!(db::fallback_type_counts, m)?)?;
     m.add_function(wrap_pyfunction!(core_parity::parity_layout, m)?)?;
     m.add_function(wrap_pyfunction!(terrain::terrain_mvt_cost, m)?)?;
@@ -569,9 +404,7 @@ fn wesnoth_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(terrain::terrain_facts, m)?)?;
     m.add_function(wrap_pyfunction!(units::build_unit_fields, m)?)?;
     m.add_function(wrap_pyfunction!(units::build_recruit_fields, m)?)?;
-    m.add_function(wrap_pyfunction!(units::build_corpse_fields, m)?)?;
     m.add_function(wrap_pyfunction!(units::roll_type_traits, m)?)?;
-    m.add_function(wrap_pyfunction!(units::seed_int, m)?)?;
     m.add_function(wrap_pyfunction!(effects::apply_effect_fields, m)?)?;
     m.add_function(wrap_pyfunction!(effects::drain_warnings, m)?)?;
     m.add_function(wrap_pyfunction!(events::unmodelled_action_counts, m)?)?;
@@ -701,6 +534,11 @@ fn wesnoth_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // option, and while a unit waits for its side's choice its options are
     // rows of the unit as it would become (core_parity.rs
     // `advancement_rows`; parity_layout names the width).
+    // Still 44 (2026-12-18): nine functions that no Python called left the
+    // module (unit_reach_arrays, enumerate_moves, reach_rows,
+    // encode_raw_streams, observe_side, resolve_attack, databases_loaded,
+    // build_corpse_fields, seed_int). No caller changed, so the phase did
+    // not; the source hash tells the two builds apart.
     m.add("__phase__", 44)?;
     m.add("__source_hash__", env!("WESNOTH_CORE_SOURCE_HASH"))?;
     m.add("mask_layout", (core_masks::UNIT_ACTION_TYPES, core_masks::TYPE_ATTACK, core_masks::TYPE_MOVE,

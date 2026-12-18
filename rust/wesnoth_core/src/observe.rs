@@ -14,13 +14,11 @@
 //! Map space throughout: hex index = position in `gs.map.hexes`
 //! (pathfind_sim's ordering); `nbrs` columns follow
 //! `tools.abilities.hex_neighbors` (N, NE, SE, S, SW, NW). Every
-//! rule is a transcription of the Python, which stays the diff
-//! oracle (tests/test_rust_observe.py). `observe_slices` is the
-//! computation over slices; `observe_side` is its numpy entry and
-//! the core (core_observe.rs) calls it over its own arrays.
+//! rule is a transcription of the Python those functions ran until
+//! 2026-10-09 (8a94d94f), when they began to ask the core and the
+//! differential tests retired. `observe_slices` is the computation over
+//! slices; the core (core_observe.rs) calls it over its own arrays.
 
-use numpy::{IntoPyArray, PyArray1, PyReadonlyArray1};
-use pyo3::prelude::*;
 use std::collections::VecDeque;
 
 /// The six neighbours of (x, y), `tools.abilities.hex_neighbors` order.
@@ -200,94 +198,4 @@ pub(crate) fn observe_slices(
     }
 
     SideView { seen, visible, zoc, enemy, ally, occupied, inert, recruit_row, network, leader_on_keep }
-}
-
-/// `observe_slices` over numpy arrays. Returns (seen[H], visible[N],
-/// zoc[H], enemy[H], ally[H], occupied[H], inert[H], recruit_row[H],
-/// network[H], leader_on_keep) as u8 arrays and a bool.
-#[pyfunction]
-#[allow(clippy::too_many_arguments)]
-pub fn observe_side<'py>(
-    py: Python<'py>,
-    nbrs: PyReadonlyArray1<'py, i64>,
-    castle_or_keep: PyReadonlyArray1<'py, u8>,
-    keep: PyReadonlyArray1<'py, u8>,
-    recruit_rej: PyReadonlyArray1<'py, u8>,
-    seen: PyReadonlyArray1<'py, u8>,
-    ux: PyReadonlyArray1<'py, i64>,
-    uy: PyReadonlyArray1<'py, i64>,
-    uhex: PyReadonlyArray1<'py, i64>,
-    uside: PyReadonlyArray1<'py, i64>,
-    uscenery: PyReadonlyArray1<'py, u8>,
-    upetrified: PyReadonlyArray1<'py, u8>,
-    uleader: PyReadonlyArray1<'py, u8>,
-    uhider: PyReadonlyArray1<'py, u8>,
-    uzoc: PyReadonlyArray1<'py, u8>,
-    side: i64,
-    fog_on: bool,
-) -> PyResult<(
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    Bound<'py, PyArray1<u8>>,
-    bool,
-)> {
-    let nbrs = nbrs.as_slice()?;
-    let castle_or_keep = castle_or_keep.as_slice()?;
-    let keep = keep.as_slice()?;
-    let recruit_rej = recruit_rej.as_slice()?;
-    let seen = seen.as_slice()?;
-    let facts = UnitFacts {
-        ux: ux.as_slice()?,
-        uy: uy.as_slice()?,
-        uhex: uhex.as_slice()?,
-        uside: uside.as_slice()?,
-        uscenery: uscenery.as_slice()?,
-        upetrified: upetrified.as_slice()?,
-        uleader: uleader.as_slice()?,
-        uhider: uhider.as_slice()?,
-        uzoc: uzoc.as_slice()?,
-    };
-    let h = seen.len();
-    let n = facts.ux.len();
-    crate::check_lengths(
-        &[
-            ("nbrs", nbrs.len(), h * 6),
-            ("castle_or_keep", castle_or_keep.len(), h),
-            ("keep", keep.len(), h),
-            ("recruit_rej", recruit_rej.len(), h),
-            ("uy", facts.uy.len(), n),
-            ("uhex", facts.uhex.len(), n),
-            ("uside", facts.uside.len(), n),
-            ("uscenery", facts.uscenery.len(), n),
-            ("upetrified", facts.upetrified.len(), n),
-            ("uleader", facts.uleader.len(), n),
-            ("uhider", facts.uhider.len(), n),
-            ("uzoc", facts.uzoc.len(), n),
-        ],
-        || format!("{h} hexes from seen, {n} units from ux"),
-    )?;
-    if let Some(&i) = facts.uhex.iter().find(|&&i| i >= h as i64) {
-        return Err(pyo3::exceptions::PyValueError::new_err(format!(
-            "uhex holds the hex index {i}, out of range for {h} hexes"
-        )));
-    }
-    let v = observe_slices(nbrs, castle_or_keep, keep, recruit_rej, seen.to_vec(), &facts, side, fog_on);
-    Ok((
-        v.seen.into_pyarray(py),
-        v.visible.into_pyarray(py),
-        v.zoc.into_pyarray(py),
-        v.enemy.into_pyarray(py),
-        v.ally.into_pyarray(py),
-        v.occupied.into_pyarray(py),
-        v.inert.into_pyarray(py),
-        v.recruit_row.into_pyarray(py),
-        v.network.into_pyarray(py),
-        v.leader_on_keep,
-    ))
 }

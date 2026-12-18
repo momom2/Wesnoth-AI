@@ -348,12 +348,13 @@ impl GameCore {
         Ok(Some(out))
     }
 
-    /// The attack command with its strike draws scripted
-    /// (`swap_detector._apply_attack_scripted`): `prefix` forces the
-    /// first strikes to hit (true) or miss (false), every later one
-    /// hits. Non-empty `choices` become the advancement queue. Returns
-    /// the number of draws the fight took, or None when a hex holds no
-    /// unit.
+    /// The attack command with its strike draws scripted (`ScriptedRng`):
+    /// `prefix` forces the first strikes to hit (true) or miss (false),
+    /// every later one hits. Non-empty `choices` become the advancement
+    /// queue. Returns the number of draws the fight took, or None when a
+    /// hex holds no unit. Only tests call it: the enumeration of an
+    /// attack's outcomes (tests/combat_enumeration_helpers.py) and tests
+    /// that force a fight's strikes.
     #[allow(clippy::too_many_arguments)]
     fn apply_attack_scripted(&mut self, py: Python<'_>, ax: i64, ay: i64, dx: i64, dy: i64, a_weapon: i64,
                              d_weapon: i64, prefix: Vec<bool>, choices: Vec<i64>) -> PyResult<Option<u64>> {

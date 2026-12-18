@@ -2,8 +2,8 @@
 //! recruit with the trait roll its seed gives (`_build_recruit_unit`),
 //! the Walking Corpse a plague kill raises (`_build_plague_corpse`), and
 //! the traits themselves (`tools/traits.py`: the roll, then the effects
-//! applied in roll order). The Python builders are the oracle
-//! (tests/test_rust_units.py) until the port's certification.
+//! applied in roll order). Those Python builders and their differential
+//! tests retired on 2026-10-09 (7d67d2fb).
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -440,7 +440,8 @@ pub fn numeric_uid(id: &str) -> Option<i64> {
 }
 
 // ---------------------------------------------------------------------
-// Python entry points (the differential tests' handles)
+// Python entry points (`game_core.build_unit` and `build_recruit_unit`;
+// the trait roll for tests)
 // ---------------------------------------------------------------------
 
 fn spec_of(d: &Bound<'_, PyDict>) -> PyResult<UnitSpec> {
@@ -486,23 +487,10 @@ pub fn build_recruit_fields<'py>(py: Python<'py>, unit_type: &str, side: i64, x:
     unit_dict(py, &build_recruit_unit(&db, unit_type, side, x, y, next_uid, game_id, trait_seed_hex, exp_modifier))
 }
 
-#[pyfunction]
-#[allow(clippy::too_many_arguments)]
-pub fn build_corpse_fields<'py>(py: Python<'py>, dead_name: &str, side: i64, x: i64, y: i64, next_uid: i64,
-                                game_id: &str, exp_modifier: i64) -> PyResult<Bound<'py, PyDict>> {
-    let db = unit_db()?;
-    unit_dict(py, &build_plague_corpse(&db, dead_name, side, x, y, next_uid, game_id, exp_modifier))
-}
-
 /// `traits.roll_traits` for a type (its trait info and gender count).
 #[pyfunction]
 #[pyo3(signature = (unit_type, seed_hex="", seed_token="", is_leader=false))]
 pub fn roll_type_traits(unit_type: &str, seed_hex: &str, seed_token: &str, is_leader: bool) -> PyResult<Vec<String>> {
     let db = unit_db()?;
     Ok(roll_traits(&db.get(unit_type), seed_hex, seed_token, is_leader))
-}
-
-#[pyfunction]
-pub fn seed_int(seed_hex: &str) -> u32 {
-    seed_int_of(seed_hex)
 }

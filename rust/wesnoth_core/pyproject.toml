@@ -9,4 +9,6 @@ requires-python = ">=3.11"
 dependencies = ["numpy"]
 
 [tool.maturin]
+# The wheel's only source of pyo3's extension-module feature (Cargo.toml
+# leaves it off so that `cargo test` links).
 features = ["pyo3/extension-module"]

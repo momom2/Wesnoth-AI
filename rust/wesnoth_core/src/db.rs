@@ -348,8 +348,3 @@ pub fn load_databases(unit_stats: &Bound<'_, PyDict>, terrain: &Bound<'_, PyDict
     *TERRAIN_DB.write().unwrap() = Some(Arc::new(tdb));
     Ok(())
 }
-
-#[pyfunction]
-pub fn databases_loaded() -> bool {
-    UNIT_DB.read().unwrap().is_some() && TERRAIN_DB.read().unwrap().is_some()
-}

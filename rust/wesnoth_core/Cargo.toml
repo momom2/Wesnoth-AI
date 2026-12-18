@@ -8,7 +8,10 @@ name = "wesnoth_core"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.23", features = ["extension-module", "abi3-py311", "multiple-pymethods"] }
+# pyo3's extension-module feature is turned on by maturin for the wheel
+# (pyproject.toml, [tool.maturin]), not here: with it pyo3 leaves
+# libpython unlinked on Linux, and `cargo test`'s binary fails to link.
+pyo3 = { version = "0.23", features = ["abi3-py311", "multiple-pymethods"] }
 numpy = "0.23"
 sha2 = "0.10"
 

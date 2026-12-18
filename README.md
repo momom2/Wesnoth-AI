@@ -50,6 +50,7 @@ access to it, logged in with `huggingface-cli login`.
 CI (`.github/workflows/tests.yml`) runs the full suite, `pytest -m ""`,
 on every push: the fast tier, the slow tier (which plays self-play
 games) and the Rust tests against a wheel built from the pushed commit.
+A second job runs the Rust core's own unit tests with `cargo test`.
 
 Matches run in the simulator (no Wesnoth needed), on a rented GPU box
 (docs/box_specs.md) or on the desktop (below). On a box, a match of 40
