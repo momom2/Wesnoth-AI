@@ -116,8 +116,9 @@ launch waited for.
      bit, each timed 5 times. It **waits at copies only**
      (`AMD_SERIALIZE_COPY=3`, the teaching's own mode since departure
      11), so the runner holds `OPEN` in its folder while this check runs.
-     The program itself waits for each launch before the next (an event's
-     synchronize), and stops at its launch bound: no launch whose time,
+     The program waits for each timed launch before the next (an event's
+     synchronize; the launches that set up a time step's inputs queue up to
+     that wait), and stops at its launch bound: no launch whose time,
      extrapolated from the time steps before, would pass 100 ms is made,
      and one that takes longer ends the timing (exit 3).
 - **Its exits:** 0 every condition read (the verdict in its
@@ -364,10 +365,12 @@ All in the output folder:
 
 - `run_pause_c.py`: the runner.
 - `checks.py`: a copy of pause A's `checks.py`
-  (`training/metrics/pause_a_20261218/checks.py` on
-  `test/pause-a-20261218` at 69a9ee73, not on `main`). Its functions are
-  pause A's byte for byte, `preflight` aside, which reads the two
-  worktrees and the wheel. The differences are listed in its docstring.
+  (`training/metrics/pause_a_20261218/checks.py`, on `main` since the
+  merge 6233017f, as at 69a9ee73). Its functions are pause A's byte for
+  byte, `preflight` aside, which reads the two worktrees and the wheel.
+  The differences are listed in its docstring. It is copied rather than
+  imported because pause A's functions read its own constants (the STOP
+  text's prefix, the tools' names, the runner's name).
 - `launch_pause_c.ps1`: pause A's launcher with its names changed; it
   also refuses while a runner of pause A lives.
 - `tests/test_pause_c_20261219.py`: on the CPU, the refusals before the

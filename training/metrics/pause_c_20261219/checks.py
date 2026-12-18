@@ -14,9 +14,12 @@ reads the run's folder and never writes in it.
 - `relaunch_check`: whether the teaching may be started again after the
   pause, and what to do first when not.
 
-A copy of pause A's checks.py (training/metrics/pause_a_20261218/checks.py
-on test/pause-a-20261218 at 69a9ee73). Its functions are byte-identical to
-pause A's, `preflight` aside. The differences:
+A copy of pause A's checks.py (training/metrics/pause_a_20261218/checks.py,
+on main since the merge 6233017f; the file as it stands at 69a9ee73).
+Copied, not imported: pause A's functions read its module's constants
+(PAUSE_STOP_PREFIX, RUN_TOOLS, RUNNER), which pause C's differ from. Its
+functions are byte-identical to pause A's, `preflight` aside. The
+differences:
 - this docstring;
 - the imports: shutil out (pause A's preflight read the disk), Tuple in;
 - PAUSE_STOP_PREFIX is "pause C" and RUNNER run_pause_c.py;
