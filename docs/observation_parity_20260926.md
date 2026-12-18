@@ -2,7 +2,10 @@
 
 **Status (2026-12-18): closed by the parity observation**
 (`docs/parity_memory_design_20260929.md`, "What the network observes"),
-in every reference since `parity2` (2026-10-02). What became of each gap
+in every reference since `parity2` (2026-10-02), the relevant set's
+reach in part: version 2 of the set added the six hexes around each own
+unit, and the user ruled on 2026-11-25 that the enemies' reach is not a
+gap (`docs/blindspot_audit_20261125.md`, gap 5). What became of each gap
 is in `BACKLOG.md`, "What the network observes against what a player
 sees".
 

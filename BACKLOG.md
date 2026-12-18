@@ -273,7 +273,10 @@ the same night:
   should apply and does not know is dropped unseen. The rest of this
   item went with the Python applier (`replay_dataset._apply_command`),
   and the core keeps a game's pick-advance override itself; the item's
-  earlier text is in `docs/archive/backlog_closed_20261218.md`.
+  earlier text is in `docs/archive/backlog_closed_20261218.md`. A fix is
+  on the branch `fix/core-apply-and-pools` (7ea54f40: `_apply` raises
+  `ValueError` on a kind it does not name, the state untouched). Once
+  that commit is in `main`, this item becomes a Done line.
 
 ## Reproducibility (2026-09-26 crawl; fixed in 0.7.14: eval_sim and elo_ladder dice, the pretrain probe's order)
 

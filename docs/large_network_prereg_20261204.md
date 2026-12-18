@@ -1499,9 +1499,10 @@ are the server's `infer` seconds, its time inside the forwards, over the
 positions and over the forwards (`play_*.txt`, the timeline's last
 line). These runs had their launches serialized (`play_guarded.ps1`), and
 there the server's event-timed `gpu_ms` reads within 1.5% of `infer`. In
-the loop's own play, whose launches are not serialized, it does not
-(round 1027: `gpu` 3.7 s against `infer` 116.2 s), so `gpu_ms` is not a
-reading of the card's time on this machine.)
+the loop's own play, whose launches are not serialized, it reads about
+3% of `infer` (round 1027's timeline: `gpu_ms` 3,657, or 3.7 s, against
+`infer_s` 116.2), so there `gpu_ms` is not a reading of the card's
+time.)
 
 - **A position costs about 5 times today's** in play (5.0 to 5.5 by
   the stretch compared), the same at both caps: the card is busy the
@@ -1703,12 +1704,13 @@ settings of step 1; the records are `pass_d1024_s8_dist.txt`,
 | The play: GPU time a forward of 19 positions on average | 293 ms | 315 ms |
 
 (Corrected 2026-12-18: the two "GPU time" rows are the server's
-event-timed `gpu_ms`, which is not a reading of the card's time on this
-machine (step 1, the note under its play table). These runs had their
-launches serialized, and there `gpu_ms` reads within 0.4% of the
-server's `infer` time: 15.35 and 16.40 ms a position by `infer`, so the
-play's 7% is the same either way. Step 1's 15.3 ms is its `infer`
-reading of the same run; its `gpu_ms` reads 15.2.)
+event-timed `gpu_ms`, which in the loop's own play, whose launches are
+not serialized, is not a reading of the card's time (step 1, the note
+under its play table). These runs had their launches serialized, and
+there `gpu_ms` reads within 0.4% of the server's `infer` time: 15.35
+and 16.40 ms a position by `infer`, so the play's 7% is the same either
+way. Step 1's 15.3 ms is its `infer` reading of the same run; its
+`gpu_ms` reads 15.2.)
 
 - **The play costs 7% more.** Its reading without the term is steady
   across its two readings, an hour apart.

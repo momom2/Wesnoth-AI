@@ -570,10 +570,14 @@ both sides, 3,200 decisive games on the same seeds:
     round 740, and has not since.** The mean log probability it gave the
     action it sampled went from −1.19 to −0.66 and reads −0.77 to
     −0.66 since. The matches play it as it samples, and they have been
-    level since round 624. Its choices improved too, by the match at the
-    reference's decode of 2026-12-16: round 1040's network reads +231.1 ±
-    15.1 Elo there, 3.7 standard errors over the start network once the
-    rules' change of round 609 is allowed for ("How it got here";
+    level since round 624. Over the whole run its choices improved too,
+    by the match at the reference's decode of 2026-12-16: round 1040's
+    network reads +231.1 ± 15.1 Elo over `own2` there, and its gain over
+    the start network (the one the loop started from) is 3.7 standard
+    errors once the rules' change of round 609 is allowed for. With the
+    same allowance its gain since round 208's match reads 2.0 standard
+    errors, under the registered 3, and no match at that decode reads
+    rounds 624 to 1040 alone ("How it got here";
     `docs/loop_pure_match_prereg_20261120.md`, "A second match").
   - **The trunk's moves over separate sixteen-round spans share one
     direction through the whole run,** small: a cosine of 0.0125 ±
@@ -1051,9 +1055,17 @@ both sides, 3,200 decisive games on the same seeds:
   The user's ruling on the fifth weakness, an advancement option shown
   as the unit it would become, is built (0.39.0, step 2 of
   `docs/large_network_prereg_20261204.md`), and rounds 1028 to 1040
-  played with it. Whether the choice is learned now is not recorded:
+  played with it. No reading of the choice since is recorded.
   `advancement_choices.py` in that folder, run over those rounds' games,
-  reads it.
+  reads whether it is still a uniform pick, not whether it is learned:
+  over 13 steps at a learning rate of 1e-5, a change would show the new
+  rows' effect on the scores more than learning
+  (`docs/simple_loop_prereg_20261117.md`, departure 13, "The new
+  column's weights at round 1040"). The larger network is taught the
+  players' picks of rounds 609 to 1027 (`tools/pg_teach.py`: the
+  cross-entropy against the action each player sampled). The one reading
+  of those picks, rounds 1026 and 1027, is a uniform pick, so as far as
+  it goes the larger network is taught a uniform law there.
 - **`tools/live_vs_rca.py` predates the rules of 2026-11-25** ("How it
   got here", the four fixes since round 609): a
   live series is not the network's play under its training rules until
@@ -1157,6 +1169,11 @@ both sides, 3,200 decisive games on the same seeds:
     (`git tag -l 'archive/*'`).
   - The log files the removed folders held untracked are in
     `C:\Users\momom2\wesnoth_runs\worktree_leftovers`.
+  - This item, "`main` is pushed as work lands", "The run's code is
+    pinned" and "The Rust wheel" replace three items of 2026-11-19 and
+    2026-11-20 (the desktop's wheel and the run on `main`'s code, the
+    push of 2026-11-19, one branch and one folder). Those are in
+    `docs/archive/status_one_branch_20261120.md`, verbatim.
 
 ## Standing measured facts (from before the rounds)
 
