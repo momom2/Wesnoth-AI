@@ -1,7 +1,7 @@
 """The partial saves of the loop's gradient pass (tools/pg_game_pass.py,
 "A pass that is stopped"): what the pass has summed after some of its
 groups, written atomically, and taken up again only by a pass of the same
-checkpoint, config, kind of device and groups.
+checkpoint, config, kind of device, groups, code version and torch.
 
 The pass's runner stops it while the user's programs hold the card and
 runs the same command again (scripts/local_machine.py, `run_match`); a
@@ -17,7 +17,11 @@ from typing import Dict, List, Optional
 
 import torch
 
-SAVE_MINUTES = 30.0      # between two partial saves: what a stop loses at most, the teaching's legs' interval
+from wesnoth_ai import __version__
+
+# Between two partial saves, the teaching's legs' interval. A save is made at a group's end, so a stop
+# loses at most this and one group.
+SAVE_MINUTES = 30.0
 
 
 def partial_of(out: Path) -> Path:
@@ -32,10 +36,15 @@ def _tmp(partial: Path) -> Path:
 def pass_identity(checkpoint_sha256: Optional[str], device: torch.device, config: Dict,
                   groups: List[List[list]]) -> Dict:
     """What a partial save was made by: the checkpoint, each entry of the
-    config, the kind of device and a digest of the groups (each
-    game-side's [file, side, decisions, result], in the groups' order)."""
+    config, the kind of device, a digest of the groups (each game-side's
+    [file, side, decisions, result], in the groups' order), the code's
+    version and torch's. So a save made before a run's pin moved, or before
+    torch was changed, is refused rather than finished by other code. The
+    version numbers `main`'s states: two commits of one topic branch are
+    not told apart."""
     return {"checkpoint_sha256": checkpoint_sha256, "device": device.type,
             "groups_sha256": hashlib.sha256(json.dumps(groups).encode("utf-8")).hexdigest(),
+            "code_version": __version__, "torch": str(torch.__version__),     # a str subclass torch.load refuses
             **{f"config.{k}": v for k, v in config.items()}}
 
 

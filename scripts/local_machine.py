@@ -345,15 +345,16 @@ def run_match(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: 
               poll_s: float = 60.0, cwd: Path = REPO, runner: Callable[..., int] = None,
               while_waiting: Optional[Callable[[], Optional[str]]] = None) -> int:
     """run_tool for a tool that resumes in its directory when run again (a
-    match, the teaching). With `gpu_yield` (gpu_yield.GpuYield), the GPU
-    use of every process outside this one's tree is read before the tool
-    starts and at each poll. The tool does not start while the GPU is the
-    user's (read twice, a few seconds apart: a tool that has just ended may
-    not have left the counters yet). When their programs take it, the tool
-    is stopped, the run waits until they have been quiet for the policy's
-    minutes, and the same command runs again, losing only what the tool
-    had not saved (a match's games in flight). A stop for `poll`'s reason
-    raises ToolStopped as run_tool does. `while_waiting` is asked at each
+    match, the teaching, the loop's pass). With `gpu_yield`
+    (gpu_yield.GpuYield), the GPU use of every process outside this one's
+    tree is read before the tool starts and at each poll. The tool does
+    not start while the GPU is the user's (read twice, a few seconds apart:
+    a tool that has just ended may not have left the counters yet). When
+    their programs take it, the tool is stopped, the run waits until they
+    have been quiet for the policy's minutes, and the same command runs
+    again, losing only what the tool had not saved (a match's games in
+    flight, a pass's groups since its partial save). A stop for `poll`'s
+    reason raises ToolStopped as run_tool does. `while_waiting` is asked at each
     sample of a wait (`poll` when it is not given): a reason it returns
     ends the wait with ToolStopped. `runner` stands in for run_tool (the
     scripts pass their own name for it, which their tests replace)."""

@@ -261,8 +261,10 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     only the groups left and writes the grad.pt of a pass run straight
     through, bit for bit, the times aside, its loss scale (moving every
     two groups here) taken up where it stood. It removes the partial save.
-    A save another config made, or one of another checkpoint, is
-    refused."""
+    A save is refused, its differing entry named, by a pass of another
+    config or set of groups, and when it was made from another checkpoint,
+    on another kind of device, by other code or by another torch."""
+    import wesnoth_ai
     from tools.pg_game_pass import GamePass, GamePassConfig, main
     from tools.pg_loss_scale import LossScale
     from tools.pg_partial import partial_of
@@ -270,9 +272,9 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     out = tmp_path / "grad.pt"
     partial = partial_of(out)
 
-    def made(lam=1.0):
-        p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=2, group_decisions=40, fp16=True,
-                                                                    lam=lam))
+    def made(lam=1.0, games_of=records):
+        p = GamePass(games.checkpoint, games_of, CPU, GamePassConfig(streams=2, group_decisions=40, fp16=True,
+                                                                     lam=lam))
         p.loss_scale = LossScale(growth_interval=2)
         return p
 
@@ -300,19 +302,23 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     saved = torch.load(partial, weights_only=True)
     assert saved["done"] == 2 and not partial.with_name(partial.name + ".tmp").exists()
     assert saved["loss_scale"]["scale"] == straight["groups"][2]["scale"]
+    assert saved["identity"]["code_version"] == wesnoth_ai.__version__
+    assert saved["identity"]["torch"] == torch.__version__
 
-    other = made(lam=0.9)
-    try:
-        with pytest.raises(ValueError, match="config.lam"):
-            other.run(partial)
-    finally:
-        other.loader.close()
-    saved["identity"]["checkpoint_sha256"] = "0" * 64
-    torch.save(saved, tmp_path / "other.partial.pt")
+    for changed, differs in (({"lam": 0.9}, "config.lam"),
+                             ({"games_of": dict(list(records.items())[1:])}, "groups_sha256")):
+        other = made(**changed)
+        try:
+            with pytest.raises(ValueError, match=rf"\({differs} differ\)"):
+                other.run(partial)
+        finally:
+            other.loader.close()
     other = made()
     try:
-        with pytest.raises(ValueError, match="checkpoint_sha256"):
-            other.run(tmp_path / "other.partial.pt")
+        for key in ("checkpoint_sha256", "device", "code_version", "torch"):
+            torch.save({**saved, "identity": {**saved["identity"], key: "another"}}, tmp_path / "other.partial.pt")
+            with pytest.raises(ValueError, match=rf"\({key} differ\)"):
+                other.run(tmp_path / "other.partial.pt")
     finally:
         other.loader.close()
 

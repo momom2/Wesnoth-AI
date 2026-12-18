@@ -73,12 +73,19 @@ as `<out stem>.refused.pt`:
 A pass that is stopped (the loop's runner stops it while the user's
 programs hold the card and runs the same command again; a restart of the
 machine) goes on from its last partial save, `<out stem>.partial.pt`
-(tools/pg_partial.py), written between two groups every SAVE_MINUTES:
-the total and the sums so far, the groups done and the loss scale. The
-groups after those are computed as they would have been, so the result is
-the same bit for bit, its times aside. A save that another checkpoint,
-config, kind of device or set of groups made is refused. It is removed
-once the result is written.
+(tools/pg_partial.py): the total and the sums so far, the groups done and
+the loss scale, written at the end of the first group that ends
+SAVE_MINUTES or more after this start or its last save, so a stop loses at
+most SAVE_MINUTES and one group. The groups after the save are computed as
+they would have been. On the CPU the result is then the same bit for bit,
+its times aside. On the card it is as close to a pass run straight
+through as two such passes are to each other: the card adds several
+gradients into encoder.end_turn_token in an order that is not fixed (one
+of the teaching's groups taken four times:
+training/metrics/wait_cause_20261216/README.md, `same_group_again.py`). A
+save that another checkpoint, config, kind of device, set of groups, code
+version or torch made is refused. It is removed once the result is
+written.
 
 grad.pt holds:
 
@@ -95,7 +102,8 @@ grad.pt holds:
                      the head's expectation against z, before the step
     weight           lam, the weights' mean square and what it is at lam = 1
     loss_scale, rate, checkpoint_sha256, config
-    seconds, peak_memory_mb   over every start of a pass that was stopped
+    seconds, peak_memory_mb   this start's, and each stopped start's up to
+                     its last save (what it did after that is done again)
 
 and grad.json its scalars.
 
