@@ -1,9 +1,9 @@
-# The merge gate the laptop cannot run (CLAUDE.md "Branches, versions, pushing").
+# The merge gate (CLAUDE.md "Branches, versions, pushing").
 #
-# The local fast tier certifies the Python paths only. The laptop may not
-# run the slow tier, which generates self-play games, and cannot build
-# the Rust wheel, so every Rust test skips there. This job runs both, on
-# a bare clone of the pushed commit.
+# The desktop runs the fast tier, and beside a training run only the test
+# files a change touches (CLAUDE.md "Testing"); its tests read whatever
+# Rust wheel is installed there. This job runs the whole suite, both
+# tiers, against a wheel built from the pushed commit, on a bare clone.
 name: tests
 
 on:
@@ -53,7 +53,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          # The laptop's version, so a red run points at Linux, the slow
+          # The desktop's version, so a red run points at Linux, the slow
           # tier or the Rust build rather than at the interpreter.
           python-version: "3.13"
           cache: pip
@@ -65,7 +65,7 @@ jobs:
         # the code imports (requirements.txt names torch-directml, which
         # is Windows-only). requests is the box stop helper's transport and
         # raises the SDK errors the rent_box leak tests replay. ruff is
-        # pinned to the version the laptop runs; schedulefree to the version
+        # pinned to the version the desktop runs; schedulefree to the version
         # the trainer's schedule-free AdamW was written against.
         run: |
           python -m pip install --upgrade pip
@@ -79,7 +79,7 @@ jobs:
 
       - name: The wheel is the phase the source declares, built from this source
         # Same regex as tests/conftest.py. A mismatch would make the Rust
-        # tests skip quietly, which is the laptop's situation, not a gate.
+        # tests skip quietly, which the gate must not allow.
         # The source hash the wheel carries (rust/wesnoth_core/build.rs)
         # must be the one wesnoth_ai/core_source.py computes.
         run: |

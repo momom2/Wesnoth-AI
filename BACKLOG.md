@@ -171,10 +171,13 @@ core's takeover). It is archived verbatim at
 `docs/status.md`, and its rulings are in `CLAUDE.md`, "Rulings in force".
 What it left open, none of it blocking the run:
 
-- **Six Rust functions that Python no longer calls** go with the next
+- **Eight Rust functions that Python no longer calls** go with the next
   phase bump: `encode_raw_streams`, `unit_reach_arrays`,
-  `enumerate_moves`, `observe_side`, `reach_rows` and the combat
-  `resolve_attack`.
+  `enumerate_moves`, `observe_side`, `reach_rows`, the combat
+  `resolve_attack`, `databases_loaded` and `build_corpse_fields` (counted
+  2026-12-18: no tracked Python file names them). Three Rust comments
+  that cite the removed swap detector go with it (`combat.rs`,
+  `core_attack.rs`, `outcomes.rs`).
 - **The optimizer bench is built, not run** (0.28.0,
   `scripts/optimizer_bench_box.sh`: 16 arms over the same 1,000,000
   positions, about 6 hours and $2.50 on a box). Its reading criterion is
@@ -264,12 +267,13 @@ the same night:
   `scripts/observation_retrain_box.sh`'s stop could have written the
   instance key to `stop.log` on a network error (a record of a past run;
   the unit-vocab script's stop does not).
-- **Structure:** `replay_dataset._apply_command` (783 lines) wants one
-  function per command, named like the Rust core's methods, dispatched
-  through a table that raises on an unknown kind (an unknown kind falls
-  through silently today); the advancement carriers want one explicit
-  context (the replay-side carrier ignores a game's pick-advance
-  override). Refactor step 9 (docs/refactor_plan_20260925.md).
+- **Structure: an unknown command kind passes silently.**
+  `CoreState._apply` (`wesnoth_ai/game_core.py`) takes any kind it does
+  not name for one that changes no state, with no warning, so a kind it
+  should apply and does not know is dropped unseen. The rest of this
+  item went with the Python applier (`replay_dataset._apply_command`),
+  and the core keeps a game's pick-advance override itself; the item's
+  earlier text is in `docs/archive/backlog_closed_20261218.md`.
 
 ## Reproducibility (2026-09-26 crawl; fixed in 0.7.14: eval_sim and elo_ladder dice, the pretrain probe's order)
 
@@ -360,11 +364,9 @@ no commit.
 - **Reloaded games escape the dedup:** 9 clusters (19 games) share their
   first 30 or more commands and then diverge (the key hashes 200); none
   straddles the holdout. Cluster on a 30-command prefix, keep the longest.
-- **Model input:** village gold is never observed (other than 2 in
-  3,210 of 17,019 games by the crawl's count; the host's `mp_village_gold`
-  alone is 3, 4, 5 or 8 in 167, training/metrics/corpus_census.json, and
-  map settings such as 2p_mini_edited's village_gold=3 carry the rest);
-  global feature 3, "income", holds `base_income`.
+- Done (the parity observation, 2026-09-29): village gold is a column of
+  the global row (`wesnoth_ai/encoder.py`, `VILLAGE_GOLD_NORM`). The
+  item's text is in `docs/archive/backlog_closed_20261218.md`.
 
 
 ## Hidden information in the search (2026-09-26 crawl)
@@ -390,35 +392,20 @@ playouts and the turn-value playout reads run on the true state. Open:
 
 ## What the network observes against what a player sees (2026-09-26 crawl)
 
-docs/observation_parity_20260926.md compares `obs8`'s observation with
-the 1.18.4 interface and counts each difference over 70 Ladder corpus
-games (26,789 decisions). Every item changes the network's input: a
-checkpoint flag, a retrain and a match each. Which of them ride with the
-unit-vocabulary retrain, and which get their own arm, is the user's call.
-In the order the counts suggest:
-- **A unit's own weapons, resistances and traits** (161,919 of 455,569
-  unit observations have weapons other than their type's; 3,254 of 5,331
-  attacks involve one): about 79 unit columns, or 4 (damage and strikes
-  per range) plus trait bits as a minimal form.
-- **Poisoned and slowed** (4,812 decisions): 2 unit columns.
-- **The fog overlay** (a "seen" hex flag) and **memory of enemies seen**
-  (at 6,975 of 25,667 fog decisions an enemy seen this turn or last is
-  hidden now): the flag is small; the memory is a per-side sighting record
-  through the simulator, reconstruction, the Rust core and game records.
-- **The relevant set's reach**: 30,648 of 142,848 hexes from which a
-  visible enemy could hit an own unit next turn have no token; adding own
-  units' neighbours costs 4% more hexes, the enemies' reach 52% (a
-  separate, unrecorded count; the doc's Provenance section).
-- **Mushroom grove and reef** have no class of their own (cave, shallow
-  water): two terrain classes.
-- **The time of day at a unit's hex** (668 of 1,488 decisions on
-  Elensefar Courtyard in an unrecorded 4-game count; in the recorded
-  census, 146 of 26,789 decisions over all maps): one per-hex column.
-- **The enemy's economy with fog off** and **water villages under fog**:
-  small, batch with village gold.
-- **Information a player lacks:** the enemy's faction from turn 1 when the
-  opponent chose Random (96 of 188 sampled player sides, unrecorded; eval unaffected);
-  scenery shown on fogged hexes (recorded, not changed).
+Closed by the parity observation (`docs/parity_memory_design_20260929.md`,
+"What the network observes"), in every reference since `parity2`
+(2026-10-02): a unit's weapons, resistances, traits and statuses; the fog
+overlay, and the enemy's last turn as sightings with a learned memory for
+anything older; mushroom grove and reef; the time of day at each hex; the
+village gold and support, and the enemy's economy with fog off; the village
+bit under fog; the enemy's faction as a posterior. Scenery on fogged hexes
+stays shown, by the user's ruling of 2026-09-29 (that design's ruling 4).
+The section's text is in `docs/archive/backlog_closed_20261218.md`,
+verbatim. Of its relevant-set item, version 2 of the set added the six
+hexes around each own unit, and the user ruled on 2026-11-25 that the
+enemies' reach is not a gap (`docs/blindspot_audit_20261125.md`, gap 5).
+What stays open beside it is that audit's gap 1, the hexes with no token
+(`docs/status.md`, "Open").
 
 ## Open after the 2026-09-25 audits
 
@@ -456,9 +443,11 @@ and hygiene) and not fixed in 0.6.1-0.6.7.
   attacker is not next to, the simulator picks the hex by route cost
   (`wesnoth_sim.py:1016`), in effect the nearest; ranking by the
   attacker's defense there is a decode change, measured by a match.
-- **Model input:** recruit options code lawful and neutral the other way
-  round from units on the board (`encoder._alignment_value`); fixing it
-  changes the observation, so it waits for a retrain behind a flag.
+- Done (the parity observation, 2026-09-29): recruit options code their
+  alignment as board units do; the core reads the recruits' types itself
+  (`core_parity.rs`, `recruit_base_stats`). Only the encoding without
+  the parity flag (`encoder._alignment_value`, `obs8`'s) keeps the swap.
+  The item's text is in `docs/archive/backlog_closed_20261218.md`.
 - **Engine rules, latent or rare:** exact counter-weapon ties (the
   engine's summation order) and the berserk prediction's 99% cutoff;
   teleport in reach and vision (0 of 207,184 corpus moves); scenario
@@ -492,12 +481,12 @@ and hygiene) and not fixed in 0.6.1-0.6.7.
   public and the corpus is other players' games, so which games (if
   any) may be committed is the user's call; the AI-vs-AI fixture
   `tests/fixtures/strict_sync_hamlets_t9.bz2` is the precedent.
-- **`rust/wesnoth_core/src/encode.rs` holds six `#[test]` functions
-  that nothing runs.** CI builds the wheel but does not run `cargo
-  test`. With pyo3's `extension-module` feature unconditional in
-  Cargo.toml the test binary probably fails to link against libpython
-  (not verified; nothing here builds the crate). A `cargo test` step
-  on CI settles it.
+- **Seven Rust `#[test]` functions run nowhere:** six in
+  `rust/wesnoth_core/src/encode.rs` and one in `core_parity.rs`. CI
+  builds the wheel but does not run `cargo test`. With pyo3's
+  `extension-module` feature unconditional in Cargo.toml the test binary
+  probably fails to link against libpython (not verified: no record
+  shows a `cargo test` run). A `cargo test` step on CI settles it.
 
 ## Closed sections
 

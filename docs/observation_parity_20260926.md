@@ -1,5 +1,11 @@
 # What the network observes against what a player sees (2026-09-26)
 
+**Status (2026-12-18): closed by the parity observation**
+(`docs/parity_memory_design_20260929.md`, "What the network observes"),
+in every reference since `parity2` (2026-10-02). What became of each gap
+is in `BACKLOG.md`, "What the network observes against what a player
+sees".
+
 A read-only crawl compared `obs8`'s observation with what the Wesnoth 1.18.4
 interface shows a player, then counted how often each difference occurs in
 corpus games. Every gap below changes the network's input, so each fix is a

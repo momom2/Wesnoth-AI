@@ -1488,11 +1488,20 @@ throughout (Windows' count).
 weights. Random play does not end its games, so each run was cut after a
 few minutes and read from the server's own counters.
 
-| Shape | Games in flight, positions a forward at most | Positions served | Forwards (mean size) | GPU time a position | GPU time a forward |
+| Shape | Games in flight, positions a forward at most | Positions served | Forwards (mean size) | Forward time a position | Forward time a forward |
 |---|---|---|---|---|---|
 | today's | 96, 96 | 123,152 in 390 s | 4,060 (30.3) | 3.0 ms | 92 ms |
 | registered | 96, 16 | 9,336 in 150 s | 620 (15.1) | 15.7 ms | 237 ms |
 | registered | 64, 32 | 9,588 in 150 s | 497 (19.3) | 15.3 ms | 295 ms |
+
+(Corrected 2026-12-18: these two columns were headed "GPU time". They
+are the server's `infer` seconds, its time inside the forwards, over the
+positions and over the forwards (`play_*.txt`, the timeline's last
+line). These runs had their launches serialized (`play_guarded.ps1`), and
+there the server's event-timed `gpu_ms` reads within 1.5% of `infer`. In
+the loop's own play, whose launches are not serialized, it does not
+(round 1027: `gpu` 3.7 s against `infer` 116.2 s), so `gpu_ms` is not a
+reading of the card's time on this machine.)
 
 - **A position costs about 5 times today's** in play (5.0 to 5.5 by
   the stretch compared), the same at both caps: the card is busy the
@@ -1502,8 +1511,11 @@ few minutes and read from the server's own counters.
   would take about 1.5 s, past the 1.0 s that decides. So the play runs
   with `--inference-max-batch 32`. No display reset in any run.
 - The loop's own play today, with its trained network, costs 2.15 ms a
-  position (round 1027: 54,168 positions, 116 s of GPU time); the random
-  network's games cost more a position at either shape.
+  position (round 1027: 54,168 positions, 116 s of the server's `infer`
+  time, its launches not serialized; corrected 2026-12-18 from "116 s of
+  GPU time"); the random network's games cost more a position at either
+  shape. (Added 2026-12-18: step 1's runs had their launches serialized,
+  so that comparison is not like for like.)
 
 **What a round would take at the registered shape:**
 
@@ -1690,6 +1702,14 @@ settings of step 1; the records are `pass_d1024_s8_dist.txt`,
 | The play: GPU time a position | 15.3 ms (15.2 ms in step 1) | 16.3 ms |
 | The play: GPU time a forward of 19 positions on average | 293 ms | 315 ms |
 
+(Corrected 2026-12-18: the two "GPU time" rows are the server's
+event-timed `gpu_ms`, which is not a reading of the card's time on this
+machine (step 1, the note under its play table). These runs had their
+launches serialized, and there `gpu_ms` reads within 0.4% of the
+server's `infer` time: 15.35 and 16.40 ms a position by `infer`, so the
+play's 7% is the same either way. Step 1's 15.3 ms is its `infer`
+reading of the same run; its `gpu_ms` reads 15.2.)
+
 - **The play costs 7% more.** Its reading without the term is steady
   across its two readings, an hour apart.
 - **The pass costs 6.5% more against the reading taken minutes apart,
@@ -1835,6 +1855,37 @@ on the branch.
 ### Step 5: the teaching (launched 2026-12-08)
 
 Written as it goes.
+
+Two standing notes (written 2026-12-18; neither changes the run):
+
+- **The belief head's update is exactly 0.0 at every step, by design.**
+  The teaching's loss is the action's log probability and the value's
+  cross-entropy (`tools/pg_game_pass.py`, `_step`), and neither reads the
+  belief head, so it gets no gradient. `_group_gradient` keeps only the
+  parameters that have one, `_apply` (`tools/pg_teach.py`) gives the rest
+  none, and Adam leaves a parameter without a gradient where it is. So
+  `belief_head` reads 0.0 in all 3,950 rows of `log.jsonl` to step 3,950,
+  where every other group moves at every step, and it keeps its initial
+  weights in every `pi.pt`. Nothing is lost: no player and no server
+  reads its output. The loop's pass has the same loss, so in step 7 its
+  gradient is zero and Adam's update of it is zero too. If imitation
+  ever starts from this network, its belief head starts untrained.
+- **Considered and not taken: one fixed divisor for every group's
+  gradient.** Each step divides its group's summed gradient by the
+  group's own decisions (step 4: "along the group's gradient divided by
+  its decisions"), and Adam's update hardly depends on the group's size
+  (the update's norm reads 0.240, 0.225, 0.223 and 0.221 over the
+  quartiles of group size, steps 1,001 to 3,950). So a decision weighs
+  about one over its group's decisions: groups of 1,300 decisions or more
+  hold 40.9% of the decisions taught to step 3,950 and take 24.6% of the
+  steps. The groups hold game-sides of near lengths (`deal_groups`
+  deals them longest first), so this is close to equal weight for each
+  game-side, where the loop's pass weighs every decision alike (it
+  divides a round's sum by its game-sides). A fixed divisor would change
+  what is taught, not how efficiently, and in the middle of the teaching
+  the legs' matches could not tell its effect from the teaching's own
+  progress (one factor at a time). Step 7 uses the loop's own weighting
+  anyway.
 
 - **Launched on 2026-12-08 at 17:27:14** by the chain, from the worktree
   at 8198ecc5, after the simple loop's 13 rounds and their match

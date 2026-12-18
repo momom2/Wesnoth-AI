@@ -1,5 +1,14 @@
 # Current design (after round 11)
 
+**Status (2026-12-18): superseded by the simple loop (2026-11-17).** This
+is the design the policy-iteration rounds followed (2026-10-29 to
+2026-11-10; `docs/stage_c_rounds_local_prereg_20261030.md`). The user's
+rulings of 2026-11-12 and 2026-11-17 on its mechanisms
+(`docs/training_dynamics_theory_20261111.md`, its last section) replaced
+it with the simple loop (`docs/simple_loop_prereg_20261117.md`), which the
+larger network's teaching and own games follow
+(`docs/large_network_prereg_20261204.md`).
+
 Supersedes the round-10 design. The user's rulings of 2026-10-21 (seed §8) withdrew its core: the near-tie coins are not a training mechanism, nothing beside the network decides play, and the player samples at temperature 1. What carries over is the outcome label with the dice's luck subtracted, the census of decisions, the prices, the claim machinery and the planted-signal discipline. The new core is on-policy policy gradient on the player's own sampled games, applied as one certified step per round.
 
 Tags: **[M]** measured (record or script named), **[D]** derived (inputs named), **[U]** unknown (measured before anything relies on it, or nothing relies on it), **[C]** a choice whose consequences are derived. Scripts are in `analysis/`; *plan* is `round11_synthesis_plan.py` and its `.out`, § for its sections. Prices are at $0.577 an hour and at the argmax game length. The temperature-1 game length is [U] and scales every price; stage 1 reads it.
