@@ -1049,23 +1049,46 @@ both sides, 3,200 decisive games on the same seeds:
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
-- **The advancement choice: the fix is built, its effect not yet read.**
-  In rounds 1026 and 1027 the choice was still a uniform pick, after 419
-  rounds with it (609 to 1027; `training/metrics/play_diagnosis_20261204/`).
-  The user's ruling on the fifth weakness, an advancement option shown
-  as the unit it would become, is built (0.39.0, step 2 of
-  `docs/large_network_prereg_20261204.md`), and rounds 1028 to 1040
-  played with it. No reading of the choice since is recorded.
-  `advancement_choices.py` in that folder, run over those rounds' games,
-  reads whether it is still a uniform pick, not whether it is learned:
-  over 13 steps at a learning rate of 1e-5, a change would show the new
-  rows' effect on the scores more than learning
-  (`docs/simple_loop_prereg_20261117.md`, departure 13, "The new
-  column's weights at round 1040"). The larger network is taught the
-  players' picks of rounds 609 to 1027 (`tools/pg_teach.py`: the
-  cross-entropy against the action each player sampled). The one reading
-  of those picks, rounds 1026 and 1027, is a uniform pick, so as far as
-  it goes the larger network is taught a uniform law there.
+- **The advancement choice is still a uniform pick with the options
+  shown as the units they would become** (read 2026-12-18,
+  `training/metrics/play_diagnosis_20261204/advancement_choices_rounds_1028_1040.txt`).
+  - **What was read.** The simple loop's self games of rounds 1028 to
+    1040: 1,326 games, played by the networks of round 1027 (widened)
+    to round 1039. In them a side chose a unit's advancement 1,031
+    times; each is a unit that levelled up on its own side's turn
+    with two or three types to become (one that levels up on the
+    enemy's turn takes the first type listed, and nobody chooses).
+    - Over the 765 choices between two types, the entropy of the
+      network's law averages 0.68 nats, against 0.69 for a uniform
+      pick, and the type taken had a probability of 0.51 on average
+      (a uniform pick: 0.50).
+    - Over the 266 choices among three types: 1.09 nats against 1.10,
+      and 0.34 (a uniform pick: 0.33).
+    - Only 10 of the 1,031 choices had an entropy under 0.35 nats, so
+      the averages are not sure picks that balance out.
+    - Rounds 1026 and 1027, on the old rows, read 0.68 over 128
+      two-type choices and 1.10 over 55 three-type choices
+      (`advancement_choices_rounds_1026_1027.txt`, the same folder),
+      after 419 rounds with the choice (609 to 1027).
+  - **What it shows.** The network's scores of the options stayed
+    nearly equal. Neither the new rows themselves (the user's ruling on
+    the fifth weakness, built at 0.39.0, step 2 of
+    `docs/large_network_prereg_20261204.md`) nor the loop's 12 steps on
+    them before round 1040's games made the network prefer one type.
+  - **What it does not show.** Whether the choice is learned, or would
+    be. The registration said 13 rounds cannot show that: at 1e-5 a
+    step the new column's weights move at most about 4e-4 in 13 steps,
+    and its largest weight was 3.2e-4 at round 1040
+    (`docs/simple_loop_prereg_20261117.md`, departure 13). Nor does a
+    uniform pick say whether one type would win more games: it reads
+    the same whether the game's result has not taught the choice yet
+    or the types are worth the same to the result.
+  - **What the larger network starts from.** It is taught the players'
+    picks of rounds 609 to 1027 (`tools/pg_teach.py`: the cross-entropy
+    against the action each player sampled). The one reading of those
+    picks, rounds 1026 and 1027, is a uniform pick, so as far as it
+    goes the larger network is taught a uniform law there, and its own
+    games (step 7) start from it.
 - **`tools/live_vs_rca.py` predates the rules of 2026-11-25** ("How it
   got here", the four fixes since round 609): a
   live series is not the network's play under its training rules until
