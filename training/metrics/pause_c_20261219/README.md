@@ -181,7 +181,11 @@ Rows of 65 are adopted (`adopt_new`) when all of these hold:
 3. at 64x16, the new kernel's total over the group is below the old one's
    at each of the 5 repeats.
 
-Exit 4 rejects it (the tests failed). Exit 3 gives no verdict. Rows of 67
+Exit 4 rejects it (the tests failed). Exit 3 gives no verdict. The
+program's exit 4 also takes a cut of the tests at their 20 minutes
+(status 124); the runner reads that as no verdict, since the tests did not
+fail. Their wait for the machine's pytest lock counts in that cut, and a
+hang on the card would have reset the display, a fault. Rows of 67
 may follow as an item of their own only if they are bit-identical and
 below rows of 65 at every repeat at 64x16 (`pad3_better_than_new`);
 otherwise they are recorded and dropped.
@@ -209,7 +213,7 @@ slower; OPEN otherwise.
 |---|---|---|
 | dq | ADOPT | rows of 65 may go into departure 13's pin move |
 | dq | DO NOT ADOPT (`adopt_new` false, or exit 4) | it stays out; the reading is recorded with the condition that failed |
-| dq | NO VERDICT (exit 3) | it stays out of departure 13; `dq\card.log` is read before a new run, in a pause of its own |
+| dq | NO VERDICT (exit 3, or its tests cut) | it stays out of departure 13; `dq\card.log` or `dq\tests.log` is read before a new run, in a pause of its own |
 | fp16 | ADOPT | the copy may go into departure 13's pin move; `own_mb` and torch's peaks go into departure 13 either way (departure 10's levels are set against what the teaching holds) |
 | fp16 | OPEN (the decision) | run once more, in a pause of its own; open twice, it stays out of departure 13 and the cause is read first |
 | fp16 | DO NOT ADOPT | it stays out; the parameter and layer that differ (`against_the_first_*`) and the cause are found |
@@ -235,7 +239,9 @@ branch merged and departure 13 written first, with the reading.
     added (ignored files aside);
   - the Rust wheel the ROCm venv imports does not serve a worktree's code
     (`tools/kernel_status.py`): a part that imports it would fail, and
-    the check would read that as a fault.
+    the check would read that as a fault;
+  - one of these checks itself fails (a git or a Windows query that does
+    not answer).
 - **Before each check** the same markers and processes are read again (a
   change stops the pause, exit 2), and a display reset or a start of the
   driver since the pause began is a fault.

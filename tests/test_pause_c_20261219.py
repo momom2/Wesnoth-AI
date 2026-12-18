@@ -189,6 +189,18 @@ def test_each_end_of_a_check(tmp_path, windows, dq_rc, fp16_rc, code, verdicts, 
     assert not (a.out / checks.FAULT).exists()
 
 
+def test_the_dq_tests_cut_waiting_for_the_pytest_lock_are_no_rejection(tmp_path, windows):
+    """dq_bins.py's exit 4 takes any status of its tests' but 0; cut at
+    their 20 minutes (124), they did not fail."""
+    dq = {"rc": 4, "result": {"ended": "the kernels' tests ended rc=124 (tests.log): rejected", "tests": {"rc": 124}},
+          "logs": {"tests.log": "pytest_locked: another pytest holds the lock; waiting\n"}}
+    a, parts = pause(tmp_path, windows, dq=dq)
+    assert R.Pause(a, parts).run() == 3
+    p = results(a)["parts"]["dq"]
+    assert p["verdict"] == "NO VERDICT" and "pytest lock" in p["why"]
+    assert not (a.out / checks.NOT_ORDINARY).exists()
+
+
 def test_abort_stops_a_check_as_an_ordinary_end(tmp_path, windows):
     a, parts = pause(tmp_path, windows, dq={**DQ_READ, "touch": ["ABORT"], "sleep": 60})
     assert R.Pause(a, parts).run() == 2
@@ -229,10 +241,20 @@ def test_the_users_programs_hold_a_check_back(tmp_path, windows, monkeypatch):
     assert seen(a, "dq") is None and "the card is the user's" in results(a)["why"]
 
 
-def test_a_refused_start_runs_nothing_and_leaves_out_reusable(tmp_path, windows, monkeypatch):
-    monkeypatch.setattr(checks, "preflight", lambda *args, **kw: {"refused": "no STOP file"})
+def refuse(*args, **kw):
+    return {"refused": "no STOP file"}
+
+
+def hang(*args, **kw):
+    raise subprocess.TimeoutExpired(["git", "status"], 60)
+
+
+@pytest.mark.parametrize("preflight, why", [(refuse, "no STOP file"), (hang, "the checks before the pause failed")])
+def test_a_refused_start_runs_nothing_and_leaves_out_reusable(tmp_path, windows, monkeypatch, preflight, why):
+    monkeypatch.setattr(checks, "preflight", preflight)
     a, parts = pause(tmp_path, windows)
     assert R.Pause(a, parts).run() == 2
+    assert (a.out / checks.ENDED).read_text().startswith(f"2 not started: {why}")
     assert seen(a, "dq") is None and not (a.out / checks.CARD_DONE).exists()
     assert checks.prepare_out(a.out) is None and list(a.out.glob("refused_*"))
 

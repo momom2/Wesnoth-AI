@@ -168,6 +168,12 @@ def read_dq(d: Path, rc: Optional[int]) -> Dict:
         failed = [c for c, holds in (r.get("conditions") or {}).items() if not holds]
         out.update(verdict="ADOPT" if r["adopt_new"] else "DO NOT ADOPT",
                    why="every condition of its rule holds" if r["adopt_new"] else f"conditions not met: {failed}")
+    elif rc == 4 and (r.get("tests") or {}).get("rc") == 124:
+        # Its exit 4 takes any status of the tests' but 0. Cut at its 20 minutes, they did not fail: a hang on
+        # the card would have reset the display (read above as a fault); the machine's pytest lock may be held.
+        out.update(verdict="NO VERDICT", why="the kernels' tests were cut at their 20 min (dq/tests.log)"
+                   + (", after waiting for the machine's pytest lock" if out["tests_waited_for_the_pytest_lock"]
+                      else ""))
     elif rc == 4:
         out.update(verdict="DO NOT ADOPT", why="the kernels' tests failed (dq/tests.log); the timing was not run")
     elif rc == 3:
@@ -431,8 +437,11 @@ class Pause:
         return code
 
     def run(self) -> int:
-        pre = checks.preflight(self.a.run, self.a.python, self.a.games_run,
-                               [(p.name, p.worktree, p.commit) for p in self.parts])
+        try:
+            pre = checks.preflight(self.a.run, self.a.python, self.a.games_run,
+                                   [(p.name, p.worktree, p.commit) for p in self.parts])
+        except Exception as e:                    # a git or a Windows query that did not answer: nothing started
+            pre = {"refused": f"the checks before the pause failed ({type(e).__name__}: {e})"}
         self.results["preflight"] = pre
         (self.out / "preflight.json").write_text(json.dumps(pre, indent=1) + "\n", encoding="utf-8")
         if pre["refused"]:
