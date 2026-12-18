@@ -21,9 +21,16 @@ there (no bytecode). Nothing is applied between two takes.
     --mode counts   --takes 1, under the runtime's API log (the runner sets
                     AMD_LOG_*): the same, and a marker call into the HIP
                     runtime at each of those points, so that amd_api_log.py
-                    can cut the log into time steps (markers.json). A small
-                    probe of torch.profiler's device activity after the
-                    take.
+                    can cut the log into time steps: markers.json names the
+                    marker before the take, and markers.txt gets each
+                    point's label as the take reaches it, before its marker
+                    call, so a take cut short keeps what it reached.
+
+Before each take the loader keeps the group's games alone, so that the
+take replays the next group's beside it, as every step of the run does
+(tools/pg_game_pass.py, group_gradients: the next group is prefetched;
+the generator closed after one group does not drop it, and a second take
+would find it replayed already).
 
 Each take writes a row to <out>/takes.jsonl: the group, its decisions and
 time steps, its seconds (the pass's own clock, which waits for the card
@@ -66,11 +73,13 @@ def warm_products(device) -> None:
 class Stamps:
     """Where the take stands (`label`), the stamps of the points it passed
     and the host copies made in each segment. `marker` is called at each
-    point (the counting take's call into the runtime); None in the timing
-    take, which adds no call."""
+    point (the counting take's call into the runtime), after the point's
+    label is written to `labels_file`; both None in the timing take, which
+    adds no call."""
 
-    def __init__(self, marker: Optional[Callable[[], None]] = None):
+    def __init__(self, marker: Optional[Callable[[], None]] = None, labels_file=None):
         self.marker = marker
+        self.labels_file = labels_file
         self.label = "before"
         self.labels: List[str] = []                   # every point passed, in order
         self.stamps: List[Tuple[str, int]] = []       # (label, perf_counter_ns)
@@ -80,6 +89,9 @@ class Stamps:
         self.forward = self.recomputed = 0
 
     def mark(self, label: str) -> None:
+        if self.labels_file is not None:
+            self.labels_file.write(label + "\n")
+            self.labels_file.flush()
         if self.marker is not None:
             self.marker()
         self.label = label
@@ -113,21 +125,38 @@ class Stamps:
                 "copies": {k: v for k, v in self.copies.items()}}
 
 
-def hip_marker() -> Tuple[str, Optional[int], Callable[[], None]]:
-    """A call into the HIP runtime torch has loaded (hipRuntimeGetVersion),
-    with a pointer of its own that the log prints, so that rocBLAS's or
-    torch's own calls of it are told apart: its name, that pointer and the
-    call. torch's hipMemGetInfo, with no pointer of its own, where the
-    runtime cannot be reached through ctypes."""
+def hip_marker() -> Tuple[str, Optional[int], Callable[[], None], Optional[str]]:
+    """A call into the HIP runtime torch has already loaded
+    (hipRuntimeGetVersion), with a pointer of its own that the log prints,
+    so that rocBLAS's or torch's own calls of it are told apart: its name,
+    that pointer, the call and the module's path. Only a module of this
+    venv's runtime (sys.prefix/Lib/site-packages/_rocm_sdk_core/bin) that
+    is loaded already is bound (GetModuleHandleW loads nothing), so no
+    second HIP runtime can come into the process. torch's hipMemGetInfo,
+    with no pointer of its own, where there is none."""
     import torch
-    names = ["amdhip64_7.dll", "amdhip64_6.dll", "amdhip64.dll"]
-    names += sorted(glob.glob(os.path.join(sys.prefix, "Lib", "site-packages", "_rocm_sdk_core", "bin",
-                                           "amdhip64*.dll")))
-    for name in names:
+    device = torch.device("cuda")
+    fallback = ("hipMemGetInfo", None, lambda: torch.cuda.mem_get_info(device), None)
+    if sys.platform != "win32":
+        return fallback
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+    k32.GetModuleHandleW.restype = wintypes.HMODULE
+    k32.GetModuleFileNameW.argtypes = [wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
+    k32.GetModuleFileNameW.restype = wintypes.DWORD
+    venv_bin = os.path.join(sys.prefix, "Lib", "site-packages", "_rocm_sdk_core", "bin")
+    for path in sorted(glob.glob(os.path.join(venv_bin, "amdhip64*.dll"))):
+        handle = k32.GetModuleHandleW(os.path.basename(path))
+        if not handle:
+            continue
+        buf = ctypes.create_unicode_buffer(1024)
+        k32.GetModuleFileNameW(handle, buf, len(buf))
+        if os.path.normcase(os.path.abspath(buf.value)) != os.path.normcase(os.path.abspath(path)):
+            continue                                  # a module of that name from elsewhere: not bound
         try:
-            lib = ctypes.CDLL(name)          # a module already loaded is handed back, not loaded twice
-            fn = lib.hipRuntimeGetVersion
-        except (OSError, AttributeError):
+            fn = ctypes.CDLL(buf.value, handle=handle).hipRuntimeGetVersion
+        except AttributeError:
             continue
         fn.argtypes = [ctypes.POINTER(ctypes.c_int)]
         fn.restype = ctypes.c_int
@@ -135,9 +164,8 @@ def hip_marker() -> Tuple[str, Optional[int], Callable[[], None]]:
 
         def call(fn=fn, version=version) -> None:
             fn(ctypes.byref(version))
-        return "hipRuntimeGetVersion", ctypes.addressof(version), call
-    device = torch.device("cuda")
-    return "hipMemGetInfo", None, lambda: torch.cuda.mem_get_info(device)
+        return "hipRuntimeGetVersion", ctypes.addressof(version), call, buf.value
+    return fallback
 
 
 def instrument(stamps: Stamps) -> None:
@@ -174,35 +202,6 @@ def instrument(stamps: Stamps) -> None:
         if (name.startswith("wesnoth_ai") or name.startswith("tools")) and module is not None \
                 and module.__dict__.get("to_device") is real_copy:
             module.to_device = to_device
-
-
-def profiler_probe() -> Dict:
-    """Whether torch.profiler sees the card's work on this build: a fill, a
-    copy each way and a product under it, and the events it records on
-    the device (the build's own text says "roctracer isn't available on
-    Windows")."""
-    import torch
-    from torch.profiler import ProfilerActivity, profile
-
-    from wesnoth_ai.host_copy import to_device
-    out: Dict = {"supported": [str(a) for a in torch.profiler.supported_activities()]}
-    device = torch.device("cuda")
-    try:
-        acts = [ProfilerActivity.CPU] + ([ProfilerActivity.CUDA]
-                                         if ProfilerActivity.CUDA in torch.profiler.supported_activities() else [])
-        with profile(activities=acts) as prof:
-            x = torch.ones(4096, device=device)
-            y = to_device(torch.arange(4096, dtype=torch.float32), device)
-            z = (x[:64, None] * y[None, :64]).sum()
-            float(z.cpu())
-            torch.cuda.synchronize(device)
-        events = prof.events()
-        device_events = [e for e in events if str(getattr(e, "device_type", "")).endswith("CUDA")]
-        out.update({"events": len(events), "device_events": len(device_events),
-                    "device_names": sorted({e.name for e in device_events})[:20]})
-    except Exception as e:  # noqa: BLE001 - a probe: what failed is the reading
-        out["error"] = repr(e)
-    return out
 
 
 def worker(a: argparse.Namespace) -> int:
@@ -271,9 +270,15 @@ def worker(a: argparse.Namespace) -> int:
     for g in group:                                   # replayed before the take: its clock reads the card's work
         p.loader.side(g.file, g.side)
     head["replay_seconds"] = time.perf_counter() - t
-    marker_name, marker_arg, marker = hip_marker() if a.mode == "counts" else (None, None, None)
-    head.update({"marker": marker_name, "marker_arg": marker_arg})
-    stamps = Stamps(marker)
+    marker_name, marker_arg, marker, module = hip_marker() if a.mode == "counts" else (None, None, None, None)
+    head.update({"marker": marker_name, "marker_arg": marker_arg, "marker_module": module})
+    labels_file = None
+    if marker is not None:
+        (a.out / "markers.json").write_text(json.dumps({"marker": marker_name, "marker_arg": marker_arg,
+                                                        "module": module, "labels": "markers.txt"}) + "\n",
+                                            encoding="utf-8")
+        labels_file = open(a.out / "markers.txt", "w", encoding="utf-8")
+    stamps = Stamps(marker, labels_file)
     instrument(stamps)
     if marker is not None:
         stamps.mark("init")                           # the first marker: the runtime answers through ctypes
@@ -281,6 +286,8 @@ def worker(a: argparse.Namespace) -> int:
     print(json.dumps(head), flush=True)
     try:
         for take in range(1, a.takes + 1):
+            # The next group is replayed again beside this take, as in the run (module docstring).
+            p.loader.keep_only({g.file for g in group})
             p.loss_scale.scale = p.loss_scale.smallest = scale       # the same scale at each take
             p.loss_scale.finite_run = 0
             gradients = p.group_gradients(a.group)
@@ -302,16 +309,10 @@ def worker(a: argparse.Namespace) -> int:
             with open(a.out / "takes.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
             print(json.dumps({k: v for k, v in row.items() if k not in ("stamps", "copies")}), flush=True)
-            if marker is not None:
-                (a.out / "markers.json").write_text(json.dumps({"marker": marker_name, "marker_arg": marker_arg,
-                                                                "labels": stamps.labels}) + "\n",
-                                                    encoding="utf-8")
     finally:
         p.loader.close()
-    if a.mode == "counts":
-        probe = profiler_probe()
-        (a.out / "profiler_probe.json").write_text(json.dumps(probe, indent=1) + "\n", encoding="utf-8")
-        print(json.dumps(probe), flush=True)
+        if labels_file is not None:
+            labels_file.close()
     return 0
 
 
