@@ -107,7 +107,9 @@ returns when no command awaits completion (`commandqueue.cpp:159-226`).
 - In the backward, 3 a step wait (1.6 ms).
 - That waiting is the card's own work, not idle time.
 
-**The host-to-card copies** all go through `host_copy.to_device`. In this
+**The host-to-card copies** of a time step all go through
+`host_copy.to_device`. Only the group's first step has more (32 in its
+forward), and its last has 4. In this
 mode each is a synchronization, torch's blocking copy (`Copy.cu:488`,
 `memcpy_and_sync`, which on ROCm is `hipMemcpyWithStream`:
 `CUDAFunctions.h:93-111`), then a synchronization. Each copy is made from
