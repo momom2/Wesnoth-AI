@@ -1091,23 +1091,38 @@ both sides, 3,200 decisive games on the same seeds:
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
-- **The advancement choice: the fix is built, its effect not yet read.**
-  In rounds 1026 and 1027 the choice was still a uniform pick, after 419
-  rounds with it (609 to 1027; `training/metrics/play_diagnosis_20261204/`).
-  The user's ruling on the fifth weakness, an advancement option shown
-  as the unit it would become, is built (0.39.0, step 2 of
-  `docs/large_network_prereg_20261204.md`), and rounds 1028 to 1040
-  played with it. No reading of the choice since is recorded.
-  `advancement_choices.py` in that folder, run over those rounds' games,
-  reads whether it is still a uniform pick, not whether it is learned:
-  over 13 steps at a learning rate of 1e-5, a change would show the new
-  rows' effect on the scores more than learning
-  (`docs/simple_loop_prereg_20261117.md`, departure 13, "The new
-  column's weights at round 1040"). The larger network is taught the
-  players' picks of rounds 609 to 1027 (`tools/pg_teach.py`: the
-  cross-entropy against the action each player sampled). The one reading
-  of those picks, rounds 1026 and 1027, is a uniform pick, so as far as
-  it goes the larger network is taught a uniform law there.
+- **The advancement choice is still a uniform pick with the options
+  shown as the units they would become** (read 2026-12-18; the details
+  are in `training/metrics/play_diagnosis_20261204/README.md`, "A later
+  reading" and "The order of the options").
+  - **Rounds 1028 to 1040** (1,326 self games, played by the networks
+    of round 1027, widened, to round 1039;
+    `advancement_choices_rounds_1028_1040.txt`): over 765 choices
+    between two types the network's law averages 0.68 nats (a uniform
+    pick: 0.69); over 266 among three, 1.09 (1.10). Round by round the
+    same (`advancement_choices_by_round_1028_1040.txt`): round 1028,
+    before any step on the new rows, and round 1040, after 12, read
+    alike. Rounds 1026 and 1027, on the old rows, read 0.68 and 1.10.
+  - **What it shows:** neither the new rows (the user's ruling on the
+    fifth weakness, 0.39.0) nor the loop's 12 steps on them made the
+    network prefer a type. **What it does not show:** whether the loop
+    is slowly learning a preference (at 1e-5 a step the new column's
+    weights moved at most about 4e-4 in 13 steps;
+    `docs/simple_loop_prereg_20261117.md`, departure 13), nor whether
+    one type would win more games.
+  - **The few sure choices favour a type, not a place in the list**
+    (`advancement_order_test.py` and `.txt`). The 12 choices of rounds
+    1026 to 1040 under 0.35 nats all favour the type listed last, but
+    with the list reversed at the source every type keeps its
+    probability to within 8e-7, and nothing in the network reads an
+    option's place: its law is a function of the set of options. The
+    preference rides on the type's embedding, was already there at
+    round 0, and grew surer mostly in rounds 0 to 608, before the
+    choice was trained, through the training on other decisions. There
+    is no encoding or mask bug; why those five types is not found.
+  - **The larger network** is taught the players' picks of rounds 609
+    to 1027, a uniform law as far as rounds 1026 and 1027 show, and its
+    own games (step 7) start from it.
 - **`tools/live_vs_rca.py` predates the rules of 2026-11-25** ("How it
   got here", the four fixes since round 609): a
   live series is not the network's play under its training rules until

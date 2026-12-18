@@ -1,0 +1,465 @@
+Read 2026-12-18 on the CPU at Idle priority with 4 threads, <simple_loop> = the simple loop's run folder (C:\Users\momom2\wesnoth_runs\simple_loop).
+
+$ python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only near
+
+== The near-certain choices' game-sides, each read by the saved network nearest its player
+ round 1026: game_s1025_s1025b_s1_101026028 side 2 (played by the network after step 1025; read by round 1027 (rows 2))
+  command 757, a Skeleton, took Deathblade (index 1):
+    logged     p(taken) 0.980, entropy 0.098
+    replay     Revenant 0.020  Deathblade 0.980  (entropy 0.097)
+    reversed   Deathblade 0.980  Revenant 0.020  -> by type Revenant 0.020  Deathblade 0.980
+    types swapped  Revenant 0.978  Deathblade 0.022  (row order as replayed)
+    no memory  Revenant 0.051  Deathblade 0.949
+    the options' logits [-4.996, -1.092]; Deathblade less Revenant: +3.905
+    the 22 unit tokens taken out one at a time; the six that move the gap most:
+      -0.990  Skeleton           ours (side 2)    at (19, 21), 0 hexes away, moves left 0.00, has attacked 1
+      +0.735  Dark Adept         ours (side 2)    at (9, 10), 16 hexes away, moves left 1.00, has attacked 0
+      -0.589  Dark Adept         ours (side 2)    at (22, 20), 3 hexes away, moves left 1.00, has attacked 0
+      -0.576  Dark Adept         ours (side 2)    at (21, 20), 2 hexes away, moves left 1.00, has attacked 0
+      -0.459  Walking Corpse     ours (side 2)    at (20, 19), 3 hexes away, moves left 1.00, has attacked 0
+      +0.366  Troll Rocklobber   theirs (side 1)  at (20, 22), 1 hexes away, moves left 0.00, has attacked 1
+    no Revenant on the board
+    the 1 Deathblade units taken out: gap +3.934
+  replay identity over the side's 419 decisions: mean |d| 0.0077, largest 0.0724 nats
+ round 1027: game_s1026_s1026b_s1_101027086 side 1 (played by the network after step 1026; read by round 1027 (rows 2))
+  command 223, a Elvish Fighter, took Elvish Captain (index 0):
+    logged     p(taken) 0.484, entropy 0.693
+    replay     Elvish Captain 0.483  Elvish Hero 0.517  (entropy 0.693)
+    reversed   Elvish Hero 0.517  Elvish Captain 0.483  -> by type Elvish Captain 0.483  Elvish Hero 0.517
+    types swapped  Elvish Captain 0.512  Elvish Hero 0.488  (row order as replayed)
+    no memory  Elvish Captain 0.486  Elvish Hero 0.514
+  command 632, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.553, entropy 0.688
+    replay     Elvish Captain 0.448  Elvish Hero 0.552  (entropy 0.688)
+    reversed   Elvish Hero 0.552  Elvish Captain 0.448  -> by type Elvish Captain 0.448  Elvish Hero 0.552
+    types swapped  Elvish Captain 0.540  Elvish Hero 0.460  (row order as replayed)
+    no memory  Elvish Captain 0.470  Elvish Hero 0.530
+  command 725, a Elvish Fighter, took Elvish Captain (index 0):
+    logged     p(taken) 0.052, entropy 0.204
+    replay     Elvish Captain 0.051  Elvish Hero 0.949  (entropy 0.203)
+    reversed   Elvish Hero 0.949  Elvish Captain 0.051  -> by type Elvish Captain 0.051  Elvish Hero 0.949
+    types swapped  Elvish Captain 0.964  Elvish Hero 0.036  (row order as replayed)
+    no memory  Elvish Captain 0.007  Elvish Hero 0.993
+    the options' logits [-13.676, -10.761]; Elvish Hero less Elvish Captain: +2.915
+    the 19 unit tokens taken out one at a time; the six that move the gap most:
+      +4.497  Elvish Fighter     ours (side 1)    at (6, 8), 0 hexes away, moves left 0.00, has attacked 1
+      +4.271  Dark Adept         theirs (side 2)  at (7, 7), 1 hexes away, moves left 0.00, has attacked 1
+      +3.506  Elvish Fighter     ours (side 1)    at (10, 6), 4 hexes away, moves left 0.00, has attacked 1
+      +3.416  Dark Adept         theirs (side 2)  at (9, 6), 3 hexes away, moves left 0.00, has attacked 1
+      +2.333  Elvish Fighter     ours (side 1)    at (10, 7), 4 hexes away, moves left 0.00, has attacked 1
+      +2.290  Elvish Fighter     ours (side 1)    at (8, 14), 7 hexes away, moves left 0.00, has attacked 0
+    no Elvish Captain on the board
+    the 1 Elvish Hero units taken out: gap +3.720
+  replay identity over the side's 419 decisions: mean |d| 0.0039, largest 0.0572 nats
+ round 1029: game_s1028_s1028b_s1_101029000 side 2 (played by the network after step 1028; read by round 1027, widened)
+  command 408, a Elvish Fighter, took Elvish Captain (index 0):
+    logged     p(taken) 0.496, entropy 0.693
+    replay     Elvish Captain 0.495  Elvish Hero 0.505  (entropy 0.693)
+    reversed   Elvish Hero 0.505  Elvish Captain 0.495  -> by type Elvish Captain 0.495  Elvish Hero 0.505
+    types swapped  Elvish Captain 0.505  Elvish Hero 0.495  (row order as replayed)
+    no memory  Elvish Captain 0.492  Elvish Hero 0.508
+  command 579, a Elvish Fighter, took Elvish Captain (index 0):
+    logged     p(taken) 0.482, entropy 0.693
+    replay     Elvish Captain 0.482  Elvish Hero 0.518  (entropy 0.692)
+    reversed   Elvish Hero 0.518  Elvish Captain 0.482  -> by type Elvish Captain 0.482  Elvish Hero 0.518
+    types swapped  Elvish Captain 0.515  Elvish Hero 0.485  (row order as replayed)
+    no memory  Elvish Captain 0.479  Elvish Hero 0.521
+    the options' logits [-10.263, -10.19]; Elvish Hero less Elvish Captain: +0.073
+    the 17 unit tokens taken out one at a time; the six that move the gap most:
+      -0.122  Saurian Skirmisher theirs (side 1)  at (24, 14), 2 hexes away, moves left 0.00, has attacked 1
+      -0.044  Elvish Fighter     ours (side 2)    at (26, 13), 0 hexes away, moves left 0.00, has attacked 1
+      -0.035  Fire Drake         theirs (side 1)  at (33, 18), 9 hexes away, moves left 0.00, has attacked 0
+      +0.029  Elvish Fighter     ours (side 2)    at (28, 17), 5 hexes away, moves left 0.00, has attacked 1
+      -0.029  Elvish Fighter     ours (side 2)    at (24, 13), 2 hexes away, moves left 1.00, has attacked 0
+      +0.027  Elvish Archer      ours (side 2)    at (26, 12), 1 hexes away, moves left 1.00, has attacked 0
+    no Elvish Captain on the board
+    no Elvish Hero on the board
+  command 633, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.999, entropy 0.008
+    replay     Elvish Captain 0.001  Elvish Hero 0.999  (entropy 0.008)
+    reversed   Elvish Hero 0.999  Elvish Captain 0.001  -> by type Elvish Captain 0.001  Elvish Hero 0.999
+    types swapped  Elvish Captain 1.000  Elvish Hero 0.000  (row order as replayed)
+    no memory  Elvish Captain 0.003  Elvish Hero 0.997
+    the options' logits [-2.893, 3.995]; Elvish Hero less Elvish Captain: +6.889
+    the 18 unit tokens taken out one at a time; the six that move the gap most:
+      -2.534  Elvish Fighter     ours (side 2)    at (33, 18), 0 hexes away, moves left 0.00, has attacked 1
+      -2.092  Elvish Fighter     ours (side 2)    at (35, 22), 5 hexes away, moves left 1.00, has attacked 0
+      -0.928  Elvish Fighter     ours (side 2)    at (37, 16), 4 hexes away, moves left 0.00, has attacked 0
+      -0.690  Elvish Archer      ours (side 2)    at (35, 17), 2 hexes away, moves left 0.00, has attacked 1
+      -0.519  Elvish Fighter     ours (side 2)    at (26, 14), 8 hexes away, moves left 1.00, has attacked 0
+      -0.456  Drake Fighter      theirs (side 1)  at (22, 28), 15 hexes away, moves left 0.00, has attacked 0
+    the 1 Elvish Captain units taken out: gap +6.790
+    no Elvish Hero on the board
+  replay identity over the side's 334 decisions: mean |d| 0.0035, largest 0.0420 nats
+ The option rows of commands (579, 633):
+  command 579: options ['Elvish Captain', 'Elvish Hero'], type ids [np.int64(48), np.int64(53)], replayed law [0.482, 0.518]; tokens placed at (26, 13); 6 columns differ between the options:
+      0 obs8 numeric and alignment [0]                     +0.5875  +0.6375
+      4 obs8 numeric and alignment [4]                     +0.3200  +0.3000
+      6 obs8 numeric and alignment [6]                     +0.3500  +0.3250
+     14 weapons [1]                                        +0.1750  +0.2000
+     34 weapons [21]                                       +0.1500  +0.1750
+     92 abilities, statuses, time of day, leadership [0]   +1.0000  +0.0000
+  command 633: options ['Elvish Captain', 'Elvish Hero'], type ids [np.int64(48), np.int64(53)], replayed law [0.001, 0.999]; tokens placed at (33, 18); 7 columns differ between the options:
+      0 obs8 numeric and alignment [0]                     +0.6625  +0.7125
+      4 obs8 numeric and alignment [4]                     +0.4000  +0.3733
+      5 obs8 numeric and alignment [5]                     +0.0167  +0.0179
+      6 obs8 numeric and alignment [6]                     +0.3500  +0.3250
+     14 weapons [1]                                        +0.1750  +0.2000
+     34 weapons [21]                                       +0.1500  +0.1750
+     92 abilities, statuses, time of day, leadership [0]   +1.0000  +0.0000
+  Elvish Captain's row, command 579 against 633: 6 columns differ
+      0 obs8 numeric and alignment [0]                     +0.5875 +0.6625
+      4 obs8 numeric and alignment [4]                     +0.3200 +0.4000
+      5 obs8 numeric and alignment [5]                     +0.0000 +0.0167
+     81 traits [2]                                         +1.0000 +0.0000
+     82 traits [3]                                         +0.0000 +1.0000
+    110 level, chance to be hit where it stands [1]        +0.6000 +0.4000
+  Elvish Hero's row, command 579 against 633: 6 columns differ
+      0 obs8 numeric and alignment [0]                     +0.6375 +0.7125
+      4 obs8 numeric and alignment [4]                     +0.3000 +0.3733
+      5 obs8 numeric and alignment [5]                     +0.0000 +0.0179
+     81 traits [2]                                         +1.0000 +0.0000
+     82 traits [3]                                         +0.0000 +1.0000
+    110 level, chance to be hit where it stands [1]        +0.6000 +0.4000
+ round 1030: game_s1029_s1029b_s1_101030050 side 2 (played by the network after step 1029; read by round 1027, widened)
+  command 444, a Skeleton, took Deathblade (index 1):
+    logged     p(taken) 0.913, entropy 0.295
+    replay     Revenant 0.086  Deathblade 0.914  (entropy 0.292)
+    reversed   Deathblade 0.914  Revenant 0.086  -> by type Revenant 0.086  Deathblade 0.914
+    types swapped  Revenant 0.919  Deathblade 0.081  (row order as replayed)
+    no memory  Revenant 0.172  Deathblade 0.828
+    the options' logits [-1.105, 1.263]; Deathblade less Revenant: +2.367
+    the 23 unit tokens taken out one at a time; the six that move the gap most:
+      -0.805  Skeleton           ours (side 2)    at (15, 3), 0 hexes away, moves left 0.00, has attacked 1
+      -0.656  Lieutenant         theirs (side 1)  at (13, 2), 2 hexes away, moves left 0.33, has attacked 0
+      +0.471  Mage               theirs (side 1)  at (16, 4), 1 hexes away, moves left 0.00, has attacked 1
+      +0.429  Cavalryman         theirs (side 1)  at (17, 3), 2 hexes away, moves left 0.00, has attacked 0
+      +0.274  Mage               theirs (side 1)  at (15, 2), 1 hexes away, moves left 0.17, has attacked 0
+      -0.269  Skeleton           ours (side 2)    at (9, 8), 8 hexes away, moves left 1.00, has attacked 0
+    no Revenant on the board
+    the 1 Deathblade units taken out: gap +2.357
+  replay identity over the side's 270 decisions: mean |d| 0.0067, largest 0.0795 nats
+ round 1030: game_s1029_s1029b_s2_101030061 side 1 (played by the network after step 1029; read by round 1027, widened)
+  command 390, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.498, entropy 0.693
+    replay     Elvish Captain 0.501  Elvish Hero 0.499  (entropy 0.693)
+    reversed   Elvish Hero 0.499  Elvish Captain 0.501  -> by type Elvish Captain 0.501  Elvish Hero 0.499
+    types swapped  Elvish Captain 0.490  Elvish Hero 0.510  (row order as replayed)
+    no memory  Elvish Captain 0.500  Elvish Hero 0.500
+  command 613, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.957, entropy 0.179
+    replay     Elvish Captain 0.044  Elvish Hero 0.956  (entropy 0.180)
+    reversed   Elvish Hero 0.956  Elvish Captain 0.044  -> by type Elvish Captain 0.044  Elvish Hero 0.956
+    types swapped  Elvish Captain 0.977  Elvish Hero 0.023  (row order as replayed)
+    no memory  Elvish Captain 0.061  Elvish Hero 0.939
+    the options' logits [-1.877, 1.209]; Elvish Hero less Elvish Captain: +3.086
+    the 20 unit tokens taken out one at a time; the six that move the gap most:
+      +1.325  Elvish Fighter     ours (side 1)    at (6, 24), 0 hexes away, moves left 0.00, has attacked 1
+      -1.137  Elvish Fighter     ours (side 1)    at (12, 20), 7 hexes away, moves left 1.00, has attacked 0
+      -0.934  Elvish Fighter     ours (side 1)    at (6, 22), 2 hexes away, moves left 0.00, has attacked 1
+      -0.536  Elvish Fighter     ours (side 1)    at (4, 22), 3 hexes away, moves left 0.00, has attacked 0
+      -0.534  Elvish Fighter     ours (side 1)    at (11, 25), 5 hexes away, moves left 0.00, has attacked 0
+      +0.361  Orcish Warrior     theirs (side 2)  at (10, 23), 4 hexes away, moves left 0.00, has attacked 1
+    no Elvish Captain on the board
+    no Elvish Hero on the board
+  command 798, a Elvish Fighter, took Elvish Captain (index 0):
+    logged     p(taken) 0.488, entropy 0.693
+    replay     Elvish Captain 0.488  Elvish Hero 0.512  (entropy 0.693)
+    reversed   Elvish Hero 0.512  Elvish Captain 0.488  -> by type Elvish Captain 0.488  Elvish Hero 0.512
+    types swapped  Elvish Captain 0.511  Elvish Hero 0.489  (row order as replayed)
+    no memory  Elvish Captain 0.465  Elvish Hero 0.535
+  replay identity over the side's 468 decisions: mean |d| 0.0064, largest 0.1285 nats
+ round 1031: game_s1030_s1030b_s1_101031004 side 2 (played by the network after step 1030; read by round 1027, widened)
+  command 669, a Spearman, took Javelineer (index 2):
+    logged     p(taken) 0.973, entropy 0.126
+    replay     Swordsman 0.029  Pikeman 0.000  Javelineer 0.971  (entropy 0.132)
+    reversed   Javelineer 0.971  Pikeman 0.000  Swordsman 0.029  -> by type Swordsman 0.029  Pikeman 0.000  Javelineer 0.971
+    types swapped  Swordsman 0.175  Pikeman 0.000  Javelineer 0.825  (row order as replayed)
+    no memory  Swordsman 0.214  Pikeman 0.001  Javelineer 0.785
+    the options' logits [-3.896, -10.758, -0.386]; Javelineer less Swordsman: +3.510
+    the 96 unit tokens taken out one at a time; the six that move the gap most:
+      -3.352  Swordsman          ours (side 2)    at (7, 18), 1 hexes away, moves left 1.00, has attacked 0
+      -1.417  Spearman           ours (side 2)    at (5, 18), 2 hexes away, moves left 0.00, has attacked 1
+      -1.133  Orcish Grunt       theirs (side 1)  at (6, 21), 4 hexes away, moves left 1.00, has attacked 0
+      +0.913  Goblin Spearman    theirs (side 1)  at (8, 20), 3 hexes away, moves left 0.00, has attacked 0
+      -0.889  Spearman           ours (side 2)    at (9, 17), 2 hexes away, moves left 1.00, has attacked 0
+      -0.860  Spearman           ours (side 2)    at (13, 22), 8 hexes away, moves left 1.00, has attacked 0
+    the 1 Swordsman units taken out: gap +0.158
+    no Pikeman on the board
+    no Javelineer on the board
+  replay identity over the side's 403 decisions: mean |d| 0.0161, largest 0.1378 nats
+ round 1032: game_s1031_s1031b_s1_101032052 side 1 (played by the network after step 1031; read by round 1027, widened)
+  command 380, a Spearman, took Javelineer (index 2):
+    logged     p(taken) 0.960, entropy 0.193
+    replay     Swordsman 0.027  Pikeman 0.012  Javelineer 0.961  (entropy 0.190)
+    reversed   Javelineer 0.961  Pikeman 0.012  Swordsman 0.027  -> by type Swordsman 0.027  Pikeman 0.012  Javelineer 0.961
+    types swapped  Swordsman 0.861  Pikeman 0.022  Javelineer 0.118  (row order as replayed)
+    no memory  Swordsman 0.031  Pikeman 0.014  Javelineer 0.955
+    the options' logits [-9.649, -10.475, -6.088]; Javelineer less Swordsman: +3.561
+    the 18 unit tokens taken out one at a time; the six that move the gap most:
+      -3.353  Spearman           ours (side 1)    at (10, 5), 1 hexes away, moves left 0.00, has attacked 1
+      -2.203  Revenant           theirs (side 2)  at (16, 4), 6 hexes away, moves left 0.00, has attacked 1
+      -0.935  Spearman           ours (side 1)    at (10, 6), 0 hexes away, moves left 0.00, has attacked 1
+      -0.488  Spearman           ours (side 1)    at (15, 3), 5 hexes away, moves left 1.00, has attacked 0
+      +0.457  Spearman           ours (side 1)    at (10, 3), 3 hexes away, moves left 1.00, has attacked 0
+      -0.389  Spearman           ours (side 1)    at (14, 21), 17 hexes away, moves left 1.00, has attacked 0
+    no Swordsman on the board
+    no Pikeman on the board
+    no Javelineer on the board
+  replay identity over the side's 236 decisions: mean |d| 0.0120, largest 0.2348 nats
+ round 1033: game_s1032_s1032b_s1_101033046 side 2 (played by the network after step 1032; read by round 1027, widened)
+  command 556, a Skeleton, took Deathblade (index 1):
+    logged     p(taken) 0.901, entropy 0.322
+    replay     Revenant 0.107  Deathblade 0.893  (entropy 0.340)
+    reversed   Deathblade 0.893  Revenant 0.107  -> by type Revenant 0.107  Deathblade 0.893
+    types swapped  Revenant 0.866  Deathblade 0.134  (row order as replayed)
+    no memory  Revenant 0.035  Deathblade 0.965
+    the options' logits [-13.409, -11.288]; Deathblade less Revenant: +2.121
+    the 78 unit tokens taken out one at a time; the six that move the gap most:
+      +2.894  Giant Scorpion     scenery (side 3) at (27, 18), 13 hexes away, moves left 0.00, has attacked 1
+      +2.545  Walking Corpse     ours (side 2)    at (26, 1), 6 hexes away, moves left 1.00, has attacked 0
+      -1.668  Drake Burner       theirs (side 1)  at (23, 6), 2 hexes away, moves left 0.00, has attacked 1
+      +1.559  Skeleton           ours (side 2)    at (25, 6), 0 hexes away, moves left 0.00, has attacked 1
+      -1.469  Drake Burner       theirs (side 1)  at (18, 10), 7 hexes away, moves left 0.00, has attacked 0
+      -1.452  Saurian Augur      theirs (side 1)  at (21, 7), 4 hexes away, moves left 0.00, has attacked 0
+    the 1 Revenant units taken out: gap +3.291
+    no Deathblade on the board
+  replay identity over the side's 226 decisions: mean |d| 0.0154, largest 0.2318 nats
+ round 1033: game_s1032_s1032b_s2_101033051 side 1 (played by the network after step 1032; read by round 1027, widened)
+  command 291, a Saurian Augur, took Saurian Soothsayer (index 1):
+    logged     p(taken) 0.997, entropy 0.021
+    replay     Saurian Oracle 0.003  Saurian Soothsayer 0.997  (entropy 0.023)
+    reversed   Saurian Soothsayer 0.997  Saurian Oracle 0.003  -> by type Saurian Oracle 0.003  Saurian Soothsayer 0.997
+    types swapped  Saurian Oracle 0.999  Saurian Soothsayer 0.001  (row order as replayed)
+    no memory  Saurian Oracle 0.000  Saurian Soothsayer 1.000
+    the options' logits [-13.397, -7.708]; Saurian Soothsayer less Saurian Oracle: +5.689
+    the 83 unit tokens taken out one at a time; the six that move the gap most:
+      -4.689  Giant Scorpion     scenery (side 3) at (27, 18), 28 hexes away, moves left 0.00, has attacked 1
+      +4.468  Saurian Augur      ours (side 1)    at (5, 7), 6 hexes away, moves left 0.00, has attacked 0
+      +2.393  Drake Glider       ours (side 1)    at (15, 2), 13 hexes away, moves left 1.00, has attacked 0
+      -1.889  Saurian Skirmisher ours (side 1)    at (3, 1), 2 hexes away, moves left 0.00, has attacked 1
+      -1.711  Drake Clasher      theirs (side 2)  at (19, 18), 24 hexes away, moves left 0.00, has attacked 1
+      -1.507  Drake Clasher      theirs (side 2)  at (20, 20), 26 hexes away, moves left 0.00, has attacked 1
+    no Saurian Oracle on the board
+    the 1 Saurian Soothsayer units taken out: gap +5.231
+  replay identity over the side's 301 decisions: mean |d| 0.0146, largest 0.1190 nats
+ round 1034: game_s1033_s1033b_s1_101034100 side 2 (played by the network after step 1033; read by round 1039)
+  command 640, a Elvish Archer, took Elvish Marksman (index 1):
+    logged     p(taken) 0.498, entropy 0.693
+    replay     Elvish Ranger 0.501  Elvish Marksman 0.499  (entropy 0.693)
+    reversed   Elvish Marksman 0.499  Elvish Ranger 0.501  -> by type Elvish Ranger 0.501  Elvish Marksman 0.499
+    types swapped  Elvish Ranger 0.483  Elvish Marksman 0.517  (row order as replayed)
+    no memory  Elvish Ranger 0.496  Elvish Marksman 0.504
+  command 1086, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 1.000, entropy 0.002
+    replay     Elvish Captain 0.000  Elvish Hero 1.000  (entropy 0.002)
+    reversed   Elvish Hero 1.000  Elvish Captain 0.000  -> by type Elvish Captain 0.000  Elvish Hero 1.000
+    types swapped  Elvish Captain 1.000  Elvish Hero 0.000  (row order as replayed)
+    no memory  Elvish Captain 0.025  Elvish Hero 0.975
+    the options' logits [-7.301, 1.315]; Elvish Hero less Elvish Captain: +8.616
+    the 33 unit tokens taken out one at a time; the six that move the gap most:
+      +2.002  Elvish Archer      ours (side 2)    at (38, 22), 1 hexes away, moves left 0.00, has attacked 1
+      -1.597  Elvish Fighter     ours (side 2)    at (42, 24), 5 hexes away, moves left 0.00, has attacked 0
+      -1.178  Troll Rocklobber   theirs (side 1)  at (34, 27), 6 hexes away, moves left 0.00, has attacked 0
+      -1.155  Elvish Archer      ours (side 2)    at (32, 23), 5 hexes away, moves left 1.00, has attacked 0
+      -0.895  Elvish Fighter     ours (side 2)    at (29, 20), 8 hexes away, moves left 1.00, has attacked 0
+      -0.785  Elvish Archer      ours (side 2)    at (16, 24), 21 hexes away, moves left 1.00, has attacked 0
+    no Elvish Captain on the board
+    no Elvish Hero on the board
+  replay identity over the side's 687 decisions: mean |d| 0.0199, largest 0.3696 nats
+ round 1036: game_s1035_s1035b_s2_101036041 side 1 (played by the network after step 1035; read by round 1039)
+  command 699, a Spearman, took Pikeman (index 1):
+    logged     p(taken) 0.339, entropy 1.099
+    replay     Swordsman 0.328  Pikeman 0.338  Javelineer 0.333  (entropy 1.099)
+    reversed   Javelineer 0.333  Pikeman 0.338  Swordsman 0.328  -> by type Swordsman 0.328  Pikeman 0.338  Javelineer 0.333
+    types swapped  Swordsman 0.336  Pikeman 0.338  Javelineer 0.326  (row order as replayed)
+    no memory  Swordsman 0.332  Pikeman 0.332  Javelineer 0.336
+  command 825, a Red Mage, took Silver Mage (index 1):
+    logged     p(taken) 0.949, entropy 0.202
+    replay     Arch Mage 0.054  Silver Mage 0.946  (entropy 0.209)
+    reversed   Silver Mage 0.946  Arch Mage 0.054  -> by type Arch Mage 0.054  Silver Mage 0.946
+    types swapped  Arch Mage 0.962  Silver Mage 0.038  (row order as replayed)
+    no memory  Arch Mage 0.049  Silver Mage 0.951
+    the options' logits [-15.507, -12.638]; Silver Mage less Arch Mage: +2.869
+    the 18 unit tokens taken out one at a time; the six that move the gap most:
+      +4.098  Spearman           ours (side 1)    at (15, 2), 2 hexes away, moves left 1.00, has attacked 0
+      -2.115  Red Mage           ours (side 1)    at (17, 2), 0 hexes away, moves left 0.00, has attacked 1
+      -1.703  Dwarvish Fighter   theirs (side 2)  at (8, 4), 9 hexes away, moves left 0.00, has attacked 1
+      +1.399  Dwarvish Fighter   theirs (side 2)  at (28, 4), 11 hexes away, moves left 0.00, has attacked 0
+      +1.115  Spearman           ours (side 1)    at (15, 4), 3 hexes away, moves left 1.00, has attacked 0
+      +1.044  Spearman           ours (side 1)    at (7, 5), 10 hexes away, moves left 1.00, has attacked 0
+    no Arch Mage on the board
+    no Silver Mage on the board
+  command 841, a Spearman, took Swordsman (index 0):
+    logged     p(taken) 0.330, entropy 1.099
+    replay     Swordsman 0.330  Pikeman 0.332  Javelineer 0.338  (entropy 1.099)
+    reversed   Javelineer 0.338  Pikeman 0.332  Swordsman 0.330  -> by type Swordsman 0.330  Pikeman 0.332  Javelineer 0.338
+    types swapped  Swordsman 0.339  Pikeman 0.331  Javelineer 0.330  (row order as replayed)
+    no memory  Swordsman 0.329  Pikeman 0.331  Javelineer 0.340
+  command 1066, a Spearman, took Swordsman (index 0):
+    logged     p(taken) 0.344, entropy 1.098
+    replay     Swordsman 0.344  Pikeman 0.335  Javelineer 0.321  (entropy 1.098)
+    reversed   Javelineer 0.321  Pikeman 0.335  Swordsman 0.344  -> by type Swordsman 0.344  Pikeman 0.335  Javelineer 0.321
+    types swapped  Swordsman 0.333  Pikeman 0.339  Javelineer 0.328  (row order as replayed)
+    no memory  Swordsman 0.339  Pikeman 0.334  Javelineer 0.326
+  replay identity over the side's 546 decisions: mean |d| 0.0148, largest 0.2311 nats
+ round 1037: game_s1036_s1036b_s2_101037093 side 1 (played by the network after step 1036; read by round 1039)
+  command 634, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 1.000, entropy 0.000
+    replay     Elvish Captain 0.000  Elvish Hero 1.000  (entropy 0.000)
+    reversed   Elvish Hero 1.000  Elvish Captain 0.000  -> by type Elvish Captain 0.000  Elvish Hero 1.000
+    types swapped  Elvish Captain 1.000  Elvish Hero 0.000  (row order as replayed)
+    no memory  Elvish Captain 0.000  Elvish Hero 1.000
+    the options' logits [-12.276, 3.257]; Elvish Hero less Elvish Captain: +15.533
+    the 19 unit tokens taken out one at a time; the six that move the gap most:
+      -3.090  Elvish Fighter     ours (side 1)    at (15, 20), 0 hexes away, moves left 0.00, has attacked 1
+      -1.544  Elvish Fighter     ours (side 1)    at (13, 20), 2 hexes away, moves left 0.00, has attacked 1
+      -1.349  Elvish Fighter     ours (side 1)    at (13, 21), 2 hexes away, moves left 0.00, has attacked 1
+      -0.907  Deathblade         theirs (side 2)  at (16, 16), 5 hexes away, moves left 0.00, has attacked 0
+      -0.869  Elvish Fighter     ours (side 1)    at (20, 22), 5 hexes away, moves left 1.00, has attacked 0
+      -0.804  Skeleton           theirs (side 2)  at (5, 22), 10 hexes away, moves left 0.00, has attacked 0
+    no Elvish Captain on the board
+    no Elvish Hero on the board
+  replay identity over the side's 349 decisions: mean |d| 0.0076, largest 0.2357 nats
+
+== Summary: the largest |p(type) as replayed - p(type) with the options reversed|, by set
+  (at every choice the options reversed at the source gave the original encoding and masks with the option rows reversed, field by field, and nothing else changed)
+  near: 22 choices, largest 7.58e-07; 12 with entropy under 0.35 as replayed, 12 of them on the last-listed type
+
+$ python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only history
+
+
+== The near-certain choices' positions read from the initial memory by networks across the loop: the probability of the last-listed type
+  the position (round, game, command, unit)        last-listed type       r0   r128   r256   r384   r528   r544   r560   r608   r624   r704   r800   r912  r1008  r1024  r1027 r1027w  r1039
+  1026 101026028  757 Skeleton                     Deathblade           0.84   0.89   0.90   0.91   0.91   0.92   0.92   0.93   0.94   0.96   0.96   0.95   0.94   0.95   0.95   0.95   0.95
+  1027 101027086  223 Elvish Fighter               Elvish Hero          0.50   0.50   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.52   0.52   0.51   0.51   0.51   0.51   0.51   0.51
+  1027 101027086  632 Elvish Fighter               Elvish Hero          0.51   0.52   0.52   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53   0.53
+  1027 101027086  725 Elvish Fighter               Elvish Hero          0.95   0.98   0.98   0.99   0.99   0.99   0.99   0.99   0.99   0.99   0.99   0.99   0.99   0.99   0.99   1.00   1.00
+  1029 101029000  408 Elvish Fighter               Elvish Hero          0.50   0.50   0.50   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51
+  1029 101029000  579 Elvish Fighter               Elvish Hero          0.51   0.51   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52   0.52
+  1029 101029000  633 Elvish Fighter               Elvish Hero          0.99   0.99   0.99   0.99   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+  1030 101030050  444 Skeleton                     Deathblade           0.73   0.77   0.77   0.79   0.80   0.81   0.81   0.83   0.83   0.85   0.84   0.83   0.82   0.83   0.83   0.83   0.83
+  1030 101030061  390 Elvish Fighter               Elvish Hero          0.50   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.51   0.50   0.51   0.50   0.50   0.50   0.50   0.50
+  1030 101030061  613 Elvish Fighter               Elvish Hero          0.87   0.90   0.90   0.92   0.93   0.93   0.93   0.93   0.94   0.94   0.95   0.94   0.93   0.93   0.93   0.94   0.94
+  1030 101030061  798 Elvish Fighter               Elvish Hero          0.51   0.53   0.53   0.53   0.54   0.54   0.54   0.54   0.54   0.53   0.54   0.55   0.55   0.54   0.54   0.54   0.54
+  1031 101031004  669 Spearman                     Javelineer           0.53   0.56   0.55   0.53   0.58   0.58   0.58   0.63   0.63   0.73   0.85   0.79   0.81   0.84   0.85   0.78   0.81
+  1032 101032052  380 Spearman                     Javelineer           0.71   0.81   0.90   0.93   0.95   0.95   0.96   0.96   0.97   0.97   0.97   0.96   0.97   0.98   0.98   0.95   0.95
+  1033 101033046  556 Skeleton                     Deathblade           0.98   0.97   0.98   0.98   0.98   0.98   0.99   0.99   0.99   0.98   0.98   0.98   0.98   0.97   0.97   0.97   0.96
+  1033 101033051  291 Saurian Augur                Saurian Soothsayer   0.67   0.67   0.70   0.70   0.68   0.68   0.69   0.70   0.69   0.68   0.63   0.71   0.77   0.78   0.77   1.00   1.00
+  1034 101034100  640 Elvish Archer                Elvish Marksman      0.49   0.49   0.49   0.49   0.50   0.50   0.50   0.50   0.50   0.50   0.50   0.50   0.50   0.50   0.50   0.50   0.50
+  1034 101034100 1086 Elvish Fighter               Elvish Hero          0.87   0.91   0.93   0.93   0.96   0.96   0.96   0.96   0.97   0.97   0.98   0.98   0.98   0.98   0.98   0.97   0.97
+  1036 101036041  699 Spearman                     Javelineer           0.33   0.34   0.33   0.33   0.33   0.33   0.33   0.33   0.33   0.33   0.32   0.33   0.33   0.33   0.33   0.34   0.34
+  1036 101036041  825 Red Mage                     Silver Mage          0.93   0.99   0.99   0.99   0.97   0.96   0.96   0.94   0.93   0.89   0.82   0.81   0.93   0.93   0.93   0.96   0.95
+  1036 101036041  841 Spearman                     Javelineer           0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34   0.34
+  1036 101036041 1066 Spearman                     Javelineer           0.33   0.32   0.33   0.32   0.33   0.33   0.33   0.32   0.32   0.32   0.32   0.33   0.33   0.33   0.33   0.33   0.33
+  1037 101037093  634 Elvish Fighter               Elvish Hero          1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00   1.00
+
+$ python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only lines
+
+
+== Rounds 1026-1040's advancement choices by unit line, from the decision logs
+  unit (options)                                              choices  mean p(last-listed)  near-certain
+  Saurian Augur (Saurian Oracle, Saurian Soothsayer)               331  0.482 +- 0.003       Saurian Soothsayer
+  Spearman (Swordsman, Pikeman, Javelineer)                        321                       Javelineer, Javelineer
+  Elvish Fighter (Elvish Captain, Elvish Hero)                     320  0.529 +- 0.004       not Elvish Captain, Elvish Hero, Elvish Hero, Elvish Hero, Elvish Hero
+  Skeleton (Revenant, Deathblade)                                   58  0.500 +- 0.014       Deathblade, Deathblade, Deathblade
+  Elvish Archer (Elvish Ranger, Elvish Marksman)                    38  0.471 +- 0.010
+  Ghost (Wraith, Shadow)                                            34  0.529 +- 0.005
+  Wolf Rider (Goblin Knight, Goblin Pillager)                       32  0.504 +- 0.003
+  Goblin Spearman (Goblin Impaler, Goblin Rouser)                   26  0.505 +- 0.005
+  Drake Clasher (Drake Thrasher, Drake Arbiter)                     23  0.507 +- 0.003
+  Mage (White Mage, Red Mage)                                       11  0.535 +- 0.006
+  Drake Burner (Fire Drake, Drake Flare)                            11  0.496 +- 0.003
+  Troll Whelp (Troll, Troll Rocklobber)                              3  0.634 +- 0.068
+  Trapper (Huntsman, Ranger)                                         3  0.420 +- 0.019
+  Red Mage (Arch Mage, Silver Mage)                                  1  0.949 +- nan         Silver Mage
+  Merman Hunter (Merman Spearman, Merman Netcaster)                  1  0.516 +- nan
+  Elvish Shaman (Elvish Druid, Elvish Sorceress)                     1  0.500 +- nan
+
+$ python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only exact --exact-sides 4
+
+
+== Round 1028's self games, read by the network that played them (round 1027, widened)
+ game_s1027_s1027b_s1_101028000 side 2
+  command 525, a Spearman, took Swordsman (index 0):
+    logged     p(taken) 0.327, entropy 1.099
+    replay     Swordsman 0.328  Pikeman 0.335  Javelineer 0.338  (entropy 1.099)
+    reversed   Javelineer 0.338  Pikeman 0.335  Swordsman 0.328  -> by type Swordsman 0.328  Pikeman 0.335  Javelineer 0.338
+    types swapped  Swordsman 0.344  Pikeman 0.335  Javelineer 0.320  (row order as replayed)
+    no memory  Swordsman 0.332  Pikeman 0.337  Javelineer 0.331
+  replay identity over the side's 284 decisions: mean |d| 0.0017, largest 0.0236 nats
+ game_s1027_s1027b_s1_101028004 side 1
+  command 240, a Saurian Augur, took Saurian Oracle (index 0):
+    logged     p(taken) 0.622, entropy 0.663
+    replay     Saurian Oracle 0.621  Saurian Soothsayer 0.379  (entropy 0.663)
+    reversed   Saurian Soothsayer 0.379  Saurian Oracle 0.621  -> by type Saurian Oracle 0.621  Saurian Soothsayer 0.379
+    types swapped  Saurian Oracle 0.356  Saurian Soothsayer 0.644  (row order as replayed)
+    no memory  Saurian Oracle 0.592  Saurian Soothsayer 0.408
+  replay identity over the side's 182 decisions: mean |d| 0.0014, largest 0.0207 nats
+ game_s1027_s1027b_s1_101028004 side 2
+  command 271, a Saurian Augur, took Saurian Oracle (index 0):
+    logged     p(taken) 0.663, entropy 0.639
+    replay     Saurian Oracle 0.663  Saurian Soothsayer 0.337  (entropy 0.639)
+    reversed   Saurian Soothsayer 0.337  Saurian Oracle 0.663  -> by type Saurian Oracle 0.663  Saurian Soothsayer 0.337
+    types swapped  Saurian Oracle 0.401  Saurian Soothsayer 0.599  (row order as replayed)
+    no memory  Saurian Oracle 0.635  Saurian Soothsayer 0.365
+  replay identity over the side's 259 decisions: mean |d| 0.0010, largest 0.0078 nats
+ game_s1027_s1027b_s1_101028006 side 1
+  command 691, a Elvish Archer, took Elvish Marksman (index 1):
+    logged     p(taken) 0.484, entropy 0.693
+    replay     Elvish Ranger 0.515  Elvish Marksman 0.485  (entropy 0.693)
+    reversed   Elvish Marksman 0.485  Elvish Ranger 0.515  -> by type Elvish Ranger 0.515  Elvish Marksman 0.485
+    types swapped  Elvish Ranger 0.463  Elvish Marksman 0.537  (row order as replayed)
+    no memory  Elvish Ranger 0.528  Elvish Marksman 0.472
+  command 949, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.518, entropy 0.693
+    replay     Elvish Captain 0.482  Elvish Hero 0.518  (entropy 0.693)
+    reversed   Elvish Hero 0.518  Elvish Captain 0.482  -> by type Elvish Captain 0.482  Elvish Hero 0.518
+    types swapped  Elvish Captain 0.508  Elvish Hero 0.492  (row order as replayed)
+    no memory  Elvish Captain 0.498  Elvish Hero 0.502
+  replay identity over the side's 580 decisions: mean |d| 0.0025, largest 0.0292 nats
+
+== Round 1040's self games, read by the network that played them (round 1039)
+ game_s1039_s1039b_s1_101040004 side 1
+  command 594, a Spearman, took Swordsman (index 0):
+    logged     p(taken) 0.334, entropy 1.097
+    replay     Swordsman 0.334  Pikeman 0.352  Javelineer 0.314  (entropy 1.097)
+    reversed   Javelineer 0.314  Pikeman 0.352  Swordsman 0.334  -> by type Swordsman 0.334  Pikeman 0.352  Javelineer 0.314
+    types swapped  Swordsman 0.329  Pikeman 0.354  Javelineer 0.317  (row order as replayed)
+    no memory  Swordsman 0.332  Pikeman 0.347  Javelineer 0.321
+  replay identity over the side's 236 decisions: mean |d| 0.0014, largest 0.0186 nats
+ game_s1039_s1039b_s1_101040012 side 2
+  command 544, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.527, entropy 0.692
+    replay     Elvish Captain 0.473  Elvish Hero 0.527  (entropy 0.692)
+    reversed   Elvish Hero 0.527  Elvish Captain 0.473  -> by type Elvish Captain 0.473  Elvish Hero 0.527
+    types swapped  Elvish Captain 0.511  Elvish Hero 0.489  (row order as replayed)
+    no memory  Elvish Captain 0.466  Elvish Hero 0.534
+  command 585, a Elvish Fighter, took Elvish Hero (index 1):
+    logged     p(taken) 0.523, entropy 0.692
+    replay     Elvish Captain 0.477  Elvish Hero 0.523  (entropy 0.692)
+    reversed   Elvish Hero 0.523  Elvish Captain 0.477  -> by type Elvish Captain 0.477  Elvish Hero 0.523
+    types swapped  Elvish Captain 0.517  Elvish Hero 0.483  (row order as replayed)
+    no memory  Elvish Captain 0.474  Elvish Hero 0.526
+  replay identity over the side's 440 decisions: mean |d| 0.0024, largest 0.0412 nats
+ game_s1039_s1039b_s1_101040016 side 1
+  command 510, a Skeleton, took Deathblade (index 1):
+    logged     p(taken) 0.449, entropy 0.688
+    replay     Revenant 0.552  Deathblade 0.448  (entropy 0.688)
+    reversed   Deathblade 0.448  Revenant 0.552  -> by type Revenant 0.552  Deathblade 0.448
+    types swapped  Revenant 0.449  Deathblade 0.551  (row order as replayed)
+    no memory  Revenant 0.553  Deathblade 0.447
+  replay identity over the side's 255 decisions: mean |d| 0.0014, largest 0.0123 nats
+ game_s1039_s1039b_s1_101040018 side 1
+  command 408, a Spearman, took Pikeman (index 1):
+    logged     p(taken) 0.334, entropy 1.098
+    replay     Swordsman 0.324  Pikeman 0.335  Javelineer 0.341  (entropy 1.098)
+    reversed   Javelineer 0.341  Pikeman 0.335  Swordsman 0.324  -> by type Swordsman 0.324  Pikeman 0.335  Javelineer 0.341
+    types swapped  Swordsman 0.346  Pikeman 0.334  Javelineer 0.320  (row order as replayed)
+    no memory  Swordsman 0.327  Pikeman 0.341  Javelineer 0.333
+  replay identity over the side's 304 decisions: mean |d| 0.0019, largest 0.0321 nats
+
+== Summary: the largest |p(type) as replayed - p(type) with the options reversed|, by set
+  (at every choice the options reversed at the source gave the original encoding and masks with the option rows reversed, field by field, and nothing else changed)
+  exact, round 1028: 5 choices, largest 5.17e-07; 0 with entropy under 0.35 as replayed, 0 of them on the last-listed type
+  exact, round 1040: 5 choices, largest 5.46e-07; 0 with entropy under 0.35 as replayed, 0 of them on the last-listed type
