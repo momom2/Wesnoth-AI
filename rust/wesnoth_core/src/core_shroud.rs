@@ -11,7 +11,9 @@
 //! final: the first move of each side turn (the `moveto` handler calls
 //! `wesnoth.allow_undo(false)`, data/modifications/pick_advance/main.lua)
 //! and each Plan Advancement menu event (a WML command, which runs with
-//! undo disabled). `wesnoth_ai.delayed_shroud` is the oracle.
+//! undo disabled). `wesnoth_ai.delayed_shroud` was the oracle until its
+//! rules retired on 2026-10-09 (7d67d2fb); it keeps the state a view
+//! carries. tests/test_delayed_shroud.py checks the rule on the core.
 
 use pyo3::prelude::*;
 

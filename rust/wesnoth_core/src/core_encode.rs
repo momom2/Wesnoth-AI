@@ -6,8 +6,12 @@
 //! (encode.rs) for every RawEncoded array. Python keeps the vocab
 //! (unit-type ids per registered type, faction ids), the recruit
 //! options' ids and stats, and the Position objects. Byte-identity
-//! with `encode_raw` on the Python state is the certificate
-//! (tests/test_game_core.py).
+//! with `encode_raw` on the Python state was the certificate until that
+//! body and its builders retired on 2026-10-09 (8a94d94f); `encode_raw`
+//! is this encoding since. The feature tests run on it, among them
+//! tests/test_parity_observation.py (the parity columns),
+//! tests/test_unit_rows2.py and tests/test_unit_rows3.py (the unit rows)
+//! and tests/test_village_ownership.py (the village flags under fog).
 //!
 //! Under `observation_parity` the rows widen with the parity columns
 //! (core_parity.rs) and a sighting stream is added; `relevant_set_version`

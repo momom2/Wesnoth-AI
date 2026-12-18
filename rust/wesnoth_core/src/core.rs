@@ -642,8 +642,9 @@ impl GameCore {
         self.classes.read().unwrap().len()
     }
 
-    /// One movement class's (mcost, dsub, defense_pct) arrays: the
-    /// differential tests' handle on `class_for`.
+    /// One movement class's (mcost, dsub, defense_pct) arrays, as
+    /// `class_for` built them: tools/diff_replay.py's move-cost precheck
+    /// and tests/test_terrain_overlay_resolution.py read them.
     fn class_arrays(&self, id: usize) -> (Vec<i64>, Vec<i64>, Vec<i64>) {
         let c = &self.classes.read().unwrap()[id];
         (c.mcost.clone(), c.dsub.clone(), c.defense_pct.clone())

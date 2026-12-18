@@ -1,11 +1,17 @@
-//! The scenario-event interpreter (`tools/scenario_events.py`): a
-//! scenario's [event]s fired by name at the engine's moments, each action
-//! tag applied to the core, WML variables, stored locations, terrain
-//! changes and time areas included. Python reads and preprocesses the
-//! scenario's WML and hands the parsed tree over (`setup_scenario`, or
-//! `load_events` for a state whose events Python set up); everything
-//! from there runs here. The Python interpreter is the oracle
-//! (tests/test_rust_events.py) until the port's certification.
+//! The scenario-event interpreter: a scenario's [event]s fired by name at
+//! the engine's moments, each action tag applied to the core, WML
+//! variables, stored locations, terrain changes and time areas included.
+//! Python reads and preprocesses the scenario's WML and hands the parsed
+//! tree over (`setup_scenario`, or `load_events` for a state whose events
+//! Python set up); everything from there runs here. The Python
+//! interpreter, `tools/scenario_events.py`'s handlers, was the oracle
+//! until it retired on 2026-10-09 (7d67d2fb); that module keeps the
+//! events as data and the map a [terrain] event leaves. The rule tests
+//! run on the core now, among them tests/test_turn_events.py (which
+//! events fire around a turn, and in what order),
+//! tests/test_addon_events.py (the add-on scenarios' events) and
+//! tests/test_action_classification.py (every action tag in the pool
+//! has a handler or is a recorded no-op).
 
 use pyo3::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -1101,8 +1107,9 @@ impl GameCore {
         self.scenario_vars = scenario_vars.into_iter().map(|(k, v)| (k, v.into_iter().collect())).collect();
     }
 
-    /// Fire the events on `names`, in order (the differential tests'
-    /// handle on `fire_events`).
+    /// Fire the events on `names`, in order. Only tests call it, to fire
+    /// an event by hand (tests/test_addon_events.py,
+    /// test_action_classification.py and others).
     fn fire_events(&mut self, names: Vec<String>) -> PyResult<()> {
         self.fire_all(&names)
     }

@@ -1,8 +1,11 @@
 //! Fog of war over the core (docs/wesnoth_rules.md "Vision and fog:
 //! what a side sees"): a unit's vision area, each side's cleared hexes
 //! as the engine keeps them, and the hooks the commands call.
-//! `wesnoth_ai.visibility` is the oracle (tests/test_game_core.py
-//! compares the two after every command).
+//! `wesnoth_ai.visibility` was the oracle until 2026-10-09, when its
+//! vision rules (8a94d94f) and its fog hooks (7d67d2fb) retired. The
+//! rule tests run on the core now, among them tests/test_vision.py
+//! (what a side sees, the fog a move, a recruit or a death changes) and
+//! tests/test_visibility.py (the fog-of-war contract).
 //!
 //! A side's cleared hexes are tracked once the side has been refogged
 //! or has cleared something; until then the side sees its units'

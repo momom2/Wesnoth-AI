@@ -216,8 +216,8 @@ pub fn apply_effect(u: &mut UnitRec, eff: &Wml) {
     }
 }
 
-/// `_apply_effect_to_unit` on a unit field dict (the differential
-/// tests' handle): the fields after the effect.
+/// `apply_effect` on a unit field dict: the fields after the effect.
+/// tests/test_effect_ids.py calls it, on single effects.
 #[pyfunction]
 pub fn apply_effect_fields<'py>(py: Python<'py>, fields: &Bound<'py, PyDict>, effect: Wml)
     -> PyResult<Bound<'py, PyDict>> {

@@ -396,8 +396,6 @@ impl GameCore {
         }
     }
 
-    /// `_maybe_advance_unit` on a unit of this core (the differential
-    /// tests' handle). Returns whether it advanced.
     /// `_apply_command(["advance", choice])`: the advancement that waits
     /// on its side's choice (`advance_options`), made with the type at
     /// index `choice` of its options; then what each side sees is
@@ -420,6 +418,11 @@ impl GameCore {
         })
     }
 
+    /// `advance_unit` on the unit with this id (a KeyError when there is
+    /// none). Only tests call it, to advance a unit directly:
+    /// tests/test_combat_rules.py, test_addon_events.py,
+    /// test_delayed_shroud.py and test_sim_advance.py. Returns whether it
+    /// advanced.
     fn advance_unit_id(&mut self, id: &str) -> PyResult<bool> {
         let i = self.unit_pos(id).ok_or_else(|| pyo3::exceptions::PyKeyError::new_err(id.to_string()))?;
         Ok(self.advance_unit(i))

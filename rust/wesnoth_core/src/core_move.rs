@@ -4,8 +4,15 @@
 //! capture), with the visibility rules they consume from
 //! `wesnoth_ai/visibility.py`: the hide cover, discovery by adjacency
 //! and the units a side can see, and the fog the mover clears along its
-//! path (core_fog.rs). tools/diff_core.py replays the corpus through
-//! both and is the oracle.
+//! path (core_fog.rs). Those Python functions retired on 2026-10-09
+//! (the walk, the applier and the fog hooks in 7d67d2fb, the other
+//! visibility rules in 8a94d94f), and tools/diff_core.py, which replayed
+//! the corpus through both, in fbdbb937. The rule tests run on the core
+//! now, among them tests/test_zone_of_control.py (each planned move is
+//! walked to its end, and the walk stops in a zone of control),
+//! tests/test_sighting_stop.py (a move under fog stops where it sights
+//! an enemy), tests/test_hide_cover.py (the hide cover) and
+//! tests/test_vision.py (the fog a move clears).
 
 use pyo3::prelude::*;
 

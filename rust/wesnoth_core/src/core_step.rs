@@ -1,9 +1,14 @@
 //! Phase 4: commands applied on the Rust-owned state (docs/
 //! rust_port_plan.md). Each method transcribes the branch of
-//! `tools/replay_dataset._apply_command` it replaces, which stays the
-//! oracle (tools/diff_core.py replays the corpus through both and
-//! compares after every command). Rules cite the Python, which cites
-//! the engine.
+//! `tools/replay_dataset._apply_command` it replaced. Rules cite the
+//! Python, which cites the engine. That applier was the oracle until it
+//! retired on 2026-10-09 (7d67d2fb); tools/diff_core.py, which replayed
+//! the corpus through both, went in fbdbb937. The rule tests run on the
+//! core now, among them tests/test_turn_events.py (the turn events),
+//! tests/test_first_turn_resting.py (resting) and
+//! tests/test_engagement_stats.py (healing at a side's turn start), and
+//! tools/diff_replay.py checks real replays' commands against the
+//! core's state.
 //!
 //! The scenario's turn events fire at the engine's moments (events.rs;
 //! docs/wesnoth_rules.md "Turn events"): at side 1's init_side the end
@@ -344,8 +349,9 @@ impl GameCore {
         self.last_heal_events.clone()
     }
 
-    /// The lawful bonus of a hex (x, y) for a turn: the test oracle
-    /// against `_lawful_bonus_at`.
+    /// The lawful bonus of a hex (x, y) for a turn (`lawful_bonus_at`),
+    /// which tools/scenario_init_oracle.py compares with the engine's and
+    /// the time-of-day tests read (tests/test_time_areas.py among them).
     fn lawful_bonus(&self, x: i64, y: i64, turn: i64) -> i64 {
         let hex = self.map.pos_index.get(&(x, y)).map(|&i| i as i64).unwrap_or(-1);
         self.lawful_bonus_at(hex, turn)
