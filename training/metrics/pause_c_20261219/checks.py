@@ -11,25 +11,40 @@ reads the run's folder and never writes in it.
   or added in it, and a Rust wheel that serves each worktree's code.
 - `run_problems` and `tools_alive`: the same markers and processes, read
   again before each part.
-- `relaunch_check`: whether the teaching may be started again after the
-  pause, and what to do first when not.
+- `run_probe`: the card probe (card_probe.py), in a fresh process, under
+  a hard timeout.
+- `relaunch_check` and `relaunch_status`: whether the teaching may be
+  started again after the pause, and what to do first when not, after a
+  card probe of its own.
 
 A copy of pause A's checks.py (training/metrics/pause_a_20261218/checks.py,
 on main since the merge 6233017f; the file as it stands at 69a9ee73).
 Copied, not imported: pause A's functions read its module's constants
-(PAUSE_STOP_PREFIX, RUN_TOOLS, RUNNER), which pause C's differ from. Its
-functions are byte-identical to pause A's, `preflight` aside. The
-differences:
+(PAUSE_STOP_PREFIX, RUN_TOOLS, RUNNER), which pause C's differ from. The
+functions it shares with pause A's file are byte-identical to pause A's,
+but `git`, `preflight` and `relaunch_check`. The differences:
 - this docstring;
-- the imports: shutil out (pause A's preflight read the disk), Tuple in;
+- the imports: shutil out (pause A's preflight read the disk), tempfile,
+  Tuple and kill_tree in;
 - PAUSE_STOP_PREFIX is "pause C" and RUNNER run_pause_c.py;
-- RUN_TOOLS also names pause A's runner, the two checks and the
-  in-process readings' check of 2026-12-18;
+- RUN_TOOLS also names pause A's runner, the two checks, the card probe
+  and the in-process readings' check of 2026-12-18;
+- OPEN and NOT_ORDINARY stand for every part on the card, not only for a
+  take whose launches do not wait (README.md, "Stops");
+- `git` gives a call 20 s, not 60 (GIT_TIMEOUT_S), so that the checks fit
+  the pause's bound;
 - `preflight` reads the two checks' worktrees and the wheel each would
   import, through two new functions, `worktree_problem` and
   `wheel_status`, where pause A's read the pinned worktree, main's code,
   the wheel, the disk and the latest leg. Its arguments differ
-  accordingly.
+  accordingly;
+- `relaunch_check` takes its list of what is alive from `pause_alive`
+  (pause A's own line, moved), and its texts for a process alive and for
+  OPEN name a part on the card where pause A's named a take whose
+  launches did not wait;
+- REFUSED_FILES, the files a refused start may hold, include the
+  relaunch's probe log;
+- `probe_env`, `probe_line`, `run_probe` and `relaunch_status` are new.
 """
 from __future__ import annotations
 
@@ -37,12 +52,13 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from scripts.gpu_yield import tree_pids
-from scripts.local_machine import display_driver_starts_since, display_resets_since
+from scripts.local_machine import display_driver_starts_since, display_resets_since, kill_tree
 
 PAUSE_STOP_PREFIX = "pause C"            # how the orchestrator's STOP file begins (README.md, "Running it")
 HISTORY_S = 3600.0                       # the card's history read before the pause: the last hour
@@ -50,20 +66,33 @@ HISTORY_S = 3600.0                       # the card's history read before the pa
 RUN_TOOLS = ("pg_teach", "teach_local", "teach_legs_local", "chain_20261207", "match_local", "simple_loop_local",
              "run_elo_batch", "pg_game_pass", "eval_inference_server", "elo_eval_game", "same_group_again",
              "two_steps_both_ways", "order_test", "async_hazard", "fault_stages", "profile_group", "pass_tokens",
-             "run_pause_a", "dq_bins", "one_group_both_ways", "pdh_beside_hip")
+             "run_pause_a", "dq_bins", "one_group_both_ways", "pdh_beside_hip", "card_probe")
 RUNNER = "run_pause_c.py"
+# Each git call and each run of kernel_status.py in the checks before the pause, at most: they answer in under
+# a second here, and the pause's bound counts from the runner's start (README.md, "The bound").
+GIT_TIMEOUT_S = 20.0
+WHEEL_TIMEOUT_S = 60.0
+# The card probe (card_probe.py): a card that computes answers in about 20 s (torch's import and the card's
+# first use); past PROBE_TIMEOUT_S its process tree is killed, with PROBE_GRACE_S between the terminate and the
+# kill and again after it.
+PROBE = Path(__file__).resolve().parent / "card_probe.py"
+PROBE_TIMEOUT_S = 120.0
+PROBE_GRACE_S = 5.0
 # Files in --out (README.md, "Outputs").
-OPEN = "OPEN"                            # stands while a take runs with its launches not waited for
-NOT_ORDINARY = "NOT_ORDINARY"            # an end of such a take that was not an ordinary one
+OPEN = "OPEN"                            # stands while a part of the pause runs on the card
+NOT_ORDINARY = "NOT_ORDINARY"            # an end of a part on the card that was not an ordinary one
 FAULT = "FAULT"
 CARD_DONE = "CARD_DONE"                  # nothing of the pause is on the card from here on
 ENDED = "ENDED"                          # the runner's exit status and why
-REFUSED_FILES = {"runner.log", "preflight.json", "results.json", "summary.txt", ENDED}
+BASELINE_PROBE_LOG = "card_probe.log"    # the runner's probe, before the first check
+RELAUNCH_PROBE_LOG = "relaunch_probe.log"    # --check-relaunch's probe
+REFUSED_FILES = {"runner.log", "preflight.json", "results.json", "summary.txt", ENDED, RELAUNCH_PROBE_LOG}
 
 
 def git(args: List[str], cwd: Path) -> str:
     """A git command that writes nothing (--no-optional-locks: no index refresh)."""
-    r = subprocess.run(["git", "--no-optional-locks", *args], cwd=cwd, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["git", "--no-optional-locks", *args], cwd=cwd, capture_output=True, text=True,
+                       timeout=GIT_TIMEOUT_S)
     return r.stdout.strip() if r.returncode == 0 else f"(git failed: {r.stderr.strip()[:200]})"
 
 
@@ -165,7 +194,7 @@ def wheel_status(python: Path, worktree: Path) -> Dict:
     when it gave no answer."""
     try:
         r = subprocess.run([str(python), "tools/kernel_status.py", "--json"], cwd=worktree, capture_output=True,
-                           text=True, timeout=300, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                           text=True, timeout=WHEEL_TIMEOUT_S, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         return json.loads(r.stdout)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as e:
         return {"error": f"{type(e).__name__}: {e}"[:500]}
@@ -263,29 +292,35 @@ def set_priority(idle: bool = False) -> None:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def pause_alive(out: Path) -> List[str]:
+    """The processes of the run or of the pause alive (tools_alive), the
+    pause's runner among them only until it writes CARD_DONE: after it, it
+    reads files on the CPU."""
+    return tools_alive() if (out / CARD_DONE).is_file() else tools_alive(RUN_TOOLS + (RUNNER,))
+
+
 def relaunch_check(out: Path, run: Path) -> List[str]:
     """What stands between the pause's end and the teaching's start again
     (README.md, "Running it"), each with what to do; empty when the STOP
-    file may be removed and the chain started.
-    - A process of the run or of the pause alive (the runner itself only
-      until it writes CARD_DONE: after it, it reads files on the CPU).
-    - OPEN in --out: a take whose launches were not waited for, whose end
-      no runner read (the runner was killed, or the machine went down).
+    file may be removed and the chain started (once the card probe of
+    `relaunch_status` has read right).
+    - A process of the run or of the pause alive (`pause_alive`).
+    - OPEN in --out: a part on the card whose end no runner read (the
+      runner was killed, or the machine went down).
     - NOT_ORDINARY or FAULT in --out.
     The last two stand until LAUNCH_WAIT is in the run's folder: whoever
     runs the pause writes it there (the pause never writes in that
     folder), after checking the card for a FAULT."""
     blockers = []
-    alive = tools_alive() if (out / CARD_DONE).is_file() else tools_alive(RUN_TOOLS + (RUNNER,))
-    for line in alive:
+    for line in pause_alive(out):
         blockers.append(f"alive: {line}. The teaching starts again only once no process of the run or of the pause "
-                        f"lives (a take of the pause killed while its launches were not waited for leaves OPEN)")
+                        f"lives (a part of the pause killed on the card leaves OPEN)")
     waited = (run / "LAUNCH_WAIT").is_file()
     if (out / OPEN).is_file() and not waited:
         text = (out / OPEN).read_text(encoding="utf-8", errors="replace").strip().replace("\n", ", ")
-        blockers.append(f"{OPEN} stands in {out} ({text}): a take whose launches were not waited for ended without "
-                        f"the runner reading its end. Write LAUNCH_WAIT in {run} with that text before the teaching "
-                        f"starts again; it then runs serialized until the cause is found and recorded")
+        blockers.append(f"{OPEN} stands in {out} ({text}): a part on the card ended without the runner reading its "
+                        f"end. Write LAUNCH_WAIT in {run} with that text before the teaching starts again; it then "
+                        f"runs serialized until the cause is found and recorded")
     for name in (FAULT, NOT_ORDINARY):
         if (out / name).is_file() and not waited:
             text = (out / name).read_text(encoding="utf-8", errors="replace").strip()
@@ -294,3 +329,84 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
                                "machine with the STOP file in place. Then " if name == FAULT else "")
                             + f"write LAUNCH_WAIT in {run} with this text (CLAUDE.md, 'The desktop's GPU')")
     return blockers
+
+
+def probe_env() -> Dict[str, str]:
+    """The probe's environment: this process's, every launch waited for
+    (AMD_SERIALIZE_KERNEL=3, no AMD_SERIALIZE_COPY), nothing of the
+    runtime's log, and the RX 6600 picked (device 1 here; 0 is the
+    integrated GPU)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("AMD_SERIALIZE_", "AMD_LOG"))}
+    env.update(HIP_VISIBLE_DEVICES="1", AMD_SERIALIZE_KERNEL="3")
+    return env
+
+
+def probe_line(log: Path) -> Dict:
+    """The probe's JSON line in its last run's part of `log`, or {}."""
+    text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+    for line in reversed(text.rsplit("\n==== ", 1)[-1].splitlines()[1:]):
+        try:
+            reading = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(reading, dict) and "ok" in reading:
+            return reading
+    return {}
+
+
+def run_probe(python: Path, log: Path, device: str = "cuda", timeout_s: float = PROBE_TIMEOUT_S,
+              script: Path = PROBE) -> Dict:
+    """The card probe (card_probe.py) in a fresh process: `python -I`, from
+    an empty temporary folder, so that nothing of any checkout is on its
+    path, in `probe_env`. Its output is appended to `log`. Past
+    `timeout_s` its process tree is killed (kill_tree). "ok" only when it
+    ended 0 and its line says every value read right; "why" otherwise."""
+    cmd = [str(python), "-I", str(script), "--device", device]
+    log.parent.mkdir(parents=True, exist_ok=True)
+    t0, rc = time.monotonic(), None
+    with tempfile.TemporaryDirectory(prefix="pause_c_probe_", ignore_cleanup_errors=True) as cwd:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(cmd)} (in {cwd})\n")
+            f.flush()
+            p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=probe_env())
+            try:
+                rc = p.wait(timeout=timeout_s)
+            except subprocess.TimeoutExpired:
+                pass
+            finally:
+                if p.poll() is None or rc is None:
+                    kill_tree(p, grace_s=PROBE_GRACE_S)
+    reading = probe_line(log)
+    ok = rc == 0 and reading.get("ok") is True
+    if ok:
+        why = None
+    elif rc is None:
+        why = f"did not finish in {timeout_s:g} s: its process tree was killed"
+    else:
+        why = f"ended rc={rc}: {reading.get('why') or 'with no line of its reading'}"
+    return {"ok": ok, "rc": rc, "seconds": round(time.monotonic() - t0, 1), "why": why, "reading": reading,
+            "log": str(log)}
+
+
+def relaunch_status(out: Path, run: Path, python: Path, timeout_s: float = PROBE_TIMEOUT_S) -> Tuple[int, List[str]]:
+    """--check-relaunch (README.md, "Running it"): its exit status and its
+    lines. With a process of the run or of the pause alive, the probe is not
+    run: 4. Otherwise a fresh card probe (`run_probe`, its log
+    RELAUNCH_PROBE_LOG in `out`): 6 when it did not read right or did not
+    finish, whatever else stands (the card is not shown to compute); else 4
+    when `relaunch_check` names something, and 0 when it names nothing."""
+    blockers = relaunch_check(out, run)
+    if pause_alive(out):
+        return 4, blockers + ["the card probe was not run: a process of the run or of the pause is alive (above). "
+                              "Run --check-relaunch again once none is"]
+    probe = run_probe(python, out / RELAUNCH_PROBE_LOG, timeout_s=timeout_s)
+    if not probe["ok"]:
+        lines = [f"the card is not shown to compute: the card probe {probe['why']} ({probe['log']}). Relaunch "
+                 f"nothing: the card's compute side may be down, and the restart of the machine is the run's "
+                 f"session's to order. After it, run --check-relaunch again"]
+        return 6, lines + [f"also standing: {b}" for b in blockers]
+    read = f"the card probe read right in {probe['seconds']} s ({probe['log']})"
+    if blockers:
+        return 4, blockers + [read]
+    return 0, ["clear: nothing of pause C stands before the teaching starts again (its relaunch on departure 12's "
+               "pin is the run's session's)", read]

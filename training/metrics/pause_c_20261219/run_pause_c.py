@@ -2,57 +2,69 @@
 registration's detail): two card checks, one after the other, each from
 its own branch's worktree, run once the teaching has stopped at a step's
 edge for departure 12's move, on a STOP file of the pause's own, and
-before it is started again on its new pin. It never writes in the run's
-folder, nor in either check's worktree. Start it detached
-(launch_pause_c.ps1) and wait for ENDED in --out: a runner killed
-mid-part leaves its check running unwatched.
+before it is started again on its new pin. Every part on the card waits
+for every launch (AMD_SERIALIZE_KERNEL=3). It never writes in the run's
+folder, nor in either check's worktree, and reads nothing of the run's
+pinned worktree. Start it detached (launch_pause_c.ps1) and wait for
+CARD_DONE, then ENDED, in --out: a runner killed mid-part leaves its check
+running unwatched.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/pause_c_20261219/run_pause_c.py --out C:/Users/<you>/wesnoth_runs/pause_c_20261219
     <.venv>/python training/metrics/pause_c_20261219/run_pause_c.py --check-relaunch --out <the same>
 
-In order, each part only if the one before it neither faulted nor ended
-in a way none of its own (readings.py, NOT READ):
+The bound (README.md, "The bound"): CARD_DONE stands within --pause-min
+(38) minutes of the runner's start, its checks included, with no program
+of the pause on the card; runner.log's first line names the time. In
+order, each step only if the one before it neither faulted nor ended in a
+way none of its own (readings.py, NOT READ):
 1. the checks (checks.py, preflight): the pause's own STOP file in the
    run's folder, no LAUNCH_WAIT nor LEG_OPEN there, no tool of the run
    alive, no display reset nor start of the display driver in the last
-   hour, each check's worktree at its commit and clean, the wheel. Once
-   they pass, runner.log says that the pause's --pause-min start, and by
-   when CARD_DONE must stand;
-2. dq: the dq kernel's padded bins (dq_bins.py card, fix/dq-bins-padding
-   at bf8a1577), whose timing waits at copies only;
-3. fp16: the trunk's float16 copy (one_group_both_ways.py,
-   feature/fp16-trunk-weights at 1b213ef2), every launch waited for;
-4. CARD_DONE in --out once the last check's processes are gone: nothing
-   of the pause is on the card from here on. Then the reads of Windows
-   after it, results.json, summary.txt and ENDED.
+   hour, each check's worktree at its commit and clean, the wheel;
+2. the card free of the user's programs: if they work on it, the pause
+   ends at once (exit 2, nothing ran) and departure 12's move goes alone;
+3. the card probe (card_probe.py, checks.run_probe): a fresh process
+   computes something small on the card and reads it back right, else the
+   pause ends (exit 2) before any check;
+4. dq: the dq kernel's padded bins (dq_bins.py card, fix/dq-serialized
+   at 79c2da0e), bounded at 14 minutes;
+5. fp16: the trunk's float16 copy (one_group_both_ways.py,
+   feature/fp16-trunk-weights at 1b213ef2), started only with 20 minutes
+   of the pause left and the card free of the user's programs, and
+   bounded by what is left;
+6. CARD_DONE in --out once the last part's processes are gone: nothing of
+   the pause is on the card from here on. Then the reads of Windows after
+   it, results.json, summary.txt and ENDED.
 
 Each check runs as it would by hand, in its own worktree with the ROCm
-venv, with its own guards, cuts and decision rule. This runner waits for
-the card before each (the checks' own level), bounds each (its tools'
-cuts, and its own reads of Windows and git at their timeouts:
-`Part.overhead_min`), reads Windows for display resets and starts of the
-display driver before, after and between them, reads each check's end
-(readings.py), and records. The machine is kept awake while it lives (the
-chain's request ends with the chain).
+venv, with its own guards, cuts and decision rule. This runner reads the
+run's folder, its processes, Windows' display resets and starts of the
+display driver, and the card's counters before each part, cuts each part
+at its bound, reads each part's end (readings.py), and records. The
+machine is kept awake while it lives (the chain's request ends with the
+chain).
 
-A fault ends the pause at once: a check's exit 5; a display reset or a
-start of the display driver since the part began, or since the pause
-began when read between parts or after the last; a HIP error in a part's
-logs; a check ended by a crash (a status over 255), cut at the runner's
-bound (its own cuts should have ended it first), or whose end readings.py
-reads as a fault (its tests', or its worker's, crash or hang). FAULT in
---out says what happened. A part whose launches are not all waited for
-(dq) leaves OPEN in --out while it runs; an end of it that is not
-ordinary is recorded in NOT_ORDINARY. Either means LAUNCH_WAIT in the
-run's folder before the teaching goes on: `--check-relaunch` says so. A
-file ABORT in --out stops the pause.
+OPEN stands in --out while any part runs on the card (the probe, dq,
+fp16): left standing, a runner killed mid-part or a machine that went
+down. An end of a part that is not read as ordinary goes to NOT_ORDINARY.
+A fault ends the pause at once (FAULT, exit 5): a check's exit 5; a
+display reset or a start of the display driver since the part began, or
+since the pause began when read between parts or after the last; a HIP
+error in a part's logs; a check ended by a crash (a status over 255), cut
+at its bound (it may have hung), or whose end readings.py reads as a
+fault. Any of OPEN, NOT_ORDINARY or FAULT means LAUNCH_WAIT in the run's
+folder before the teaching goes on: `--check-relaunch` says so, after a
+fresh card probe of its own. A file ABORT in --out stops the pause.
 
 Exit status: 0 each part asked gave its decision (ADOPT, OPEN or DO NOT
-ADOPT); 2 not started, or stopped by ABORT, the user's programs, the
-pause's length or a change in the run's folder; 3 a part gave no decision
-(summary.txt says why); 5 a fault. --check-relaunch: 0 the teaching may
-start again, 4 not yet (it prints why and what to do).
+ADOPT); 2 not started (a check failed, or the card was the user's), the
+probe before the checks did not read right, or stopped (ABORT, the
+user's programs, the pause's length, a change in the run's folder or its
+processes); 3 a part gave no decision (summary.txt says why); 5 a fault.
+--check-relaunch: 0 the teaching may start again, 4 not yet (it prints
+why and what to do), 6 the card is not shown to compute (its probe did
+not read right or did not finish): relaunch nothing.
 """
 from __future__ import annotations
 
@@ -86,28 +98,16 @@ ROUNDS = ("609", "1027")                 # the teaching's games (its command: --
 # The card is the user's while another program uses 25% of an engine or holds 3,600 MB: the checks' own
 # level (training/metrics/wait_cause_20261216/two_steps_both_ways.py, OTHERS_MB), which each reads again.
 ENGINE_PCT, LEVEL_MB = 25.0, 3600.0
-DQ_CUT_MIN = 20.0                        # dq_bins.py card's --cut-min (its default), for each of its 3 parts
-FP16_CUTS_MIN = (15.0, 6.0, 6.0)         # one_group_both_ways.py's CUT_MIN: paired, old, new
-# A check's time beyond its tools' cuts, at most: every query of Windows and of git it makes runs to its
-# timeout (scripts/local_machine.py and scripts/gpu_yield.py, as both checks' worktrees hold them). Before its
-# first part: its loading and torch's (2 min), its process list (a query of 120 s) and the card's counters (two
-# of 60 s).
-START_MIN = 6.0
-# Each of its parts: run_tool's two git calls (30 s each) and, at a cut, the kill's two graces of 10 s.
-PART_MIN = 1.5
-# A part on the card besides: the last poll of the card's counters, which may pass the cut (two queries of
-# 60 s), and the reads of the display resets after it (two queries of 120 s).
-CARD_PART_MIN = PART_MIN + 2.0 + 4.0
-DRIVER_READ_MIN = 2.0                    # the read of the driver's starts after a part (one query of 120 s)
-# dq: same_code.py (no card), then the tests and the timing; fp16: three parts on the card, each read for both.
-DQ_OVERHEAD_MIN = START_MIN + PART_MIN + 2 * CARD_PART_MIN                    # 22.5
-FP16_OVERHEAD_MIN = START_MIN + 3 * (CARD_PART_MIN + DRIVER_READ_MIN)         # 34.5
-PAUSE_MIN = 150.0                        # the whole pause from the checks' end: both checks' bounds (144 min)
-# CARD_DONE stands by --pause-min and this after the checks' end: a check starts only with its bound left and is
-# killed at it (the kill's graces: 20 s), and the last one's end writes CARD_DONE at once; an earlier one's end
-# is read in at most 6.5 min (SETTLE_S, a strict read of the resets, two queries of 120 s, and one of the
-# driver's starts) before the pause stops on a fault and writes it.
-LATE_MIN = 10.0
+# The bound (README.md, "The bound"). The run's session relaunches at most 45 minutes after its "stopped"
+# (condition 5): the pause launched within 4 of it, CARD_DONE within PAUSE_MIN of the launch, then the relaunch
+# check, its probe included, within RELAUNCH_MIN.
+PAUSE_MIN = 38.0
+RELAUNCH_MIN = 3.0                       # checks.PROBE_TIMEOUT_S, its kill's two graces and the process list
+KILL_RESERVE_MIN = 0.5                   # a part is cut this early in what is left: kill_tree's two graces of 10 s
+PROBE_MIN = (checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S) / 60.0      # the probe, cut and killed
+DQ_CUT_MIN = 8.0                         # dq_bins.py card's --cut-min, for each of its 3 parts (1 min, 20 s, 2 to 3)
+DQ_BOUND_MIN = 14.0                      # dq in all: about 5 minutes expected (its README, "Time on the card")
+FP16_NEEDS_MIN = 20.0                    # fp16 starts with this much left: about 12 to 13 minutes expected
 SETTLE_S = 10.0                          # after a part, before the resets are read
 POLL_S = 15.0                            # how often a part's run is asked about ABORT
 # A HIP error's text: torch's, the runtime's names of its statuses, the project's own kernels' (check_hip in
@@ -120,8 +120,10 @@ NEXT = {"ADOPT": "may go into departure 13's pin move",
         "OPEN": "run once more, in a pause of its own; open twice, it stays out of departure 13",
         "DO NOT ADOPT": "stays out of departure 13; the reading is recorded with its cause",
         "NO VERDICT": "stays out of departure 13 until a check gives one; its log is read before a new run",
-        "NOT RUN": "run in a later pause", "NOT STARTED": "run in a later pause",
-        "STOPPED": "run in a later pause", "NOT READ": "stays out of departure 13; its end is read first",
+        "NOT RUN": "stays out of departure 13 (no verdict); its end (result.json, refused.json, its console) is "
+                   "read before a later pause runs it",
+        "NOT STARTED": "run in a later pause", "STOPPED": "run in a later pause",
+        "NOT READ": "stays out of departure 13; its end is read first",
         "FAULT": "LAUNCH_WAIT in the run's folder, then the card checked and the cause found"}
 
 
@@ -131,14 +133,15 @@ class Fault(Exception):
 
 class Halted(Exception):
     """The pause stops without a fault: ABORT, the user's programs, the
-    pause's length, or the run's folder changed."""
+    pause's length, the run's folder or processes changed, or the probe
+    before the checks did not read right."""
 
 
 @dataclass(frozen=True)
 class Part:
     """One check: its branch's worktree at its commit, its program, its
-    arguments before --run and after --out, its tools' cuts, its time
-    beyond them at most, and how its end is read (readings.py)."""
+    arguments before --run and after --out, its bound, the least of the
+    pause left for it to start, and how its end is read (readings.py)."""
     name: str                            # its folder in --out (the check's own --out) and its log, <name>.log
     branch: str
     commit: str
@@ -146,14 +149,9 @@ class Part:
     script: str                          # in the worktree
     head: Tuple[str, ...]
     tail: Tuple[str, ...]
-    cuts_min: Tuple[float, ...]
-    overhead_min: float
-    copies_only: bool                    # some of its launches wait at copies only: OPEN while it runs
+    bound_min: Optional[float]           # its cut; None: what is left of the pause (less KILL_RESERVE_MIN)
+    needs_min: float
     read: Callable[[Path, int, Dict], Dict]
-
-    @property
-    def bound_min(self) -> float:
-        return sum(self.cuts_min) + self.overhead_min
 
     def argv(self, run: Path, out: Path) -> List[str]:
         return [self.script, *self.head, "--run", str(run), "--out", str(out / self.name), *self.tail]
@@ -164,14 +162,14 @@ def registered_parts(dq: Path, fp16: Path, games_run: Path) -> Dict[str, Part]:
     runs")."""
     group = dq / "training" / "metrics" / "dq_bins_20261218" / "step3880"      # its build's output, committed
     return {
-        "dq": Part(name="dq", branch="fix/dq-bins-padding", commit="bf8a1577", worktree=dq,
+        "dq": Part(name="dq", branch="fix/dq-serialized", commit="79c2da0e", worktree=dq,
                    script="training/metrics/dq_bins_20261218/dq_bins.py", head=("card",),
-                   tail=("--group-dir", str(group), "--cut-min", f"{DQ_CUT_MIN:g}"), cuts_min=(DQ_CUT_MIN,) * 3,
-                   overhead_min=DQ_OVERHEAD_MIN, copies_only=True, read=read_dq),
+                   tail=("--group-dir", str(group), "--cut-min", f"{DQ_CUT_MIN:g}"), bound_min=DQ_BOUND_MIN,
+                   needs_min=DQ_BOUND_MIN + KILL_RESERVE_MIN, read=read_dq),
         "fp16": Part(name="fp16", branch="feature/fp16-trunk-weights", commit="1b213ef2", worktree=fp16,
                      script="training/metrics/fp16_weights_20261218/one_group_both_ways.py", head=(),
-                     tail=("--games-run", str(games_run), "--rounds", *ROUNDS), cuts_min=FP16_CUTS_MIN,
-                     overhead_min=FP16_OVERHEAD_MIN, copies_only=False, read=read_fp16)}
+                     tail=("--games-run", str(games_run), "--rounds", *ROUNDS), bound_min=None,
+                     needs_min=FP16_NEEDS_MIN, read=read_fp16)}
 
 
 def pytest_running() -> bool:
@@ -189,16 +187,25 @@ def pytest_running() -> bool:
     return False
 
 
+def clock(t: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t))
+
+
 class Pause:
-    def __init__(self, a: argparse.Namespace, parts: List[Part]):
+    def __init__(self, a: argparse.Namespace, parts: List[Part], begun: Optional[Tuple[float, float]] = None):
+        """`begun`: the runner's start (monotonic, epoch seconds), from
+        which the pause's bound counts; now when not given."""
         self.a, self.out, self.parts = a, a.out, parts
+        self.begun, self.begun_epoch = begun or (time.monotonic(), time.time())
+        done_by = self.begun_epoch + 60 * a.pause_min
         self.results: Dict = {"registration": "training/metrics/pause_c_20261219/README.md",
-                              "started": time.strftime("%Y-%m-%d %H:%M:%S"), "pause_min": a.pause_min,
+                              "started": clock(self.begun_epoch), "pause_min": a.pause_min,
+                              "card_done_by": clock(done_by), "relaunch_checked_by": clock(done_by + 60 * RELAUNCH_MIN),
+                              "probe_before": None,
                               "parts": {p.name: {"branch": p.branch, "commit": p.commit, "worktree": str(p.worktree),
-                                                 "bound_min": p.bound_min, "verdict": "NOT STARTED", "why": None}
-                                        for p in parts},
+                                                 "bound_min": p.bound_min, "needs_min": p.needs_min,
+                                                 "verdict": "NOT STARTED", "why": None} for p in parts},
                               "not_ordinary": []}
-        self.begun, self.begun_epoch = time.monotonic(), time.time()
         self.running: Optional[Dict] = None       # the record of the part whose check runs
 
     def note(self, msg: str) -> None:
@@ -214,7 +221,7 @@ class Pause:
         return why
 
     def left_min(self) -> float:
-        """Minutes left of the pause (--pause-min from the checks' end)."""
+        """Minutes left of the pause (--pause-min from the runner's start)."""
         return self.a.pause_min - (time.monotonic() - self.begun) / 60.0
 
     def recheck(self, what: str) -> None:
@@ -230,26 +237,26 @@ class Pause:
         if history["why"]:                        # a count that could not be read: nothing more is started
             raise Halted(f"{what}: {history['why']}")
 
-    def wait_for_card(self, part: Part) -> None:
-        """Returns once the run's folder and processes are as the checks
-        found them, the card is free of the user's programs and the pause
-        has the part's bound left after that reading; else Halted."""
+    def may_start(self, part: Part) -> None:
+        """Returns when the part may start: the run's folder and processes as
+        the checks found them, no ABORT, the card free of the user's programs
+        (read once, with no wait), and the part's minutes left; else Halted
+        (or Fault, for a reset since the pause began)."""
         self.recheck(f"{part.name}: not started")
-        begun = time.monotonic()
-        while True:
-            why = self.theirs()
-            if (self.out / "ABORT").exists():
-                raise Halted(f"{part.name}: not started, an ABORT file")
-            if self.left_min() < part.bound_min:
-                raise Halted(f"{part.name}: not started, {self.left_min():.0f} min left of the pause where its "
-                             f"bound needs {part.bound_min:g}")
-            if not why:
-                return
-            if time.monotonic() - begun >= 60 * self.a.card_wait_min:
-                raise Halted(f"{part.name}: not started, the card is the user's after {self.a.card_wait_min:g} "
-                             f"min ({why})")
-            self.note(f"{part.name}: waiting, the card is the user's ({why})")
-            time.sleep(30)
+        if (self.out / "ABORT").exists():
+            raise Halted(f"{part.name}: not started, an ABORT file")
+        why = self.theirs()
+        if why:
+            raise Halted(f"{part.name}: not started, the card is the user's ({why})")
+        if self.left_min() < part.needs_min:
+            raise Halted(f"{part.name}: not started, {self.left_min():.1f} min left of the pause's "
+                         f"{self.a.pause_min:g} where it needs {part.needs_min:g}")
+
+    def more_after(self, i: int) -> bool:
+        """Whether a part may still follow part i: one is asked, and its
+        minutes are left. When none may, CARD_DONE is written as soon as
+        part i's processes are gone."""
+        return i + 1 < len(self.parts) and self.left_min() >= self.parts[i + 1].needs_min
 
     def poll(self) -> Optional[str]:
         """During a part: ABORT, and the first sight of a pytest under the
@@ -261,44 +268,80 @@ class Pause:
             self.note(f"a pytest of the check's runs (from {self.running['pytest_seen']})")
         return "an ABORT file" if (self.out / "ABORT").exists() else None
 
+    def hold_open(self, what: str) -> None:
+        tmp = self.out / (checks.OPEN + ".tmp")
+        tmp.write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n{what}, on the card\n", encoding="utf-8")
+        os.replace(tmp, self.out / checks.OPEN)
+
     def not_ordinary(self, why: str) -> None:
         self.results["not_ordinary"].append(why)
         with open(self.out / checks.NOT_ORDINARY, "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {why}\n")
         self.note(f"NOT ORDINARY: {why}")
 
-    def tool(self, part: Part, last: bool) -> Dict:
-        """One check (run_tool, in its worktree, with the ROCm venv), then
-        CARD_DONE if it is the `last`, then the fault checks over its console
-        and its own logs once it has ended, whatever ended it, then its
-        reading (`Part.read`). A check whose launches are not all waited for
-        has OPEN in --out while it runs; it is removed once its end is read,
-        and an end not read as ordinary is recorded (`not_ordinary`):
-        ordinary is one of the check's own ends (a verdict but FAULT or NOT
-        READ), or a stop of this runner's (ABORT), with no display reset, no
-        start of the driver and no HIP error."""
+    def probe_before(self) -> None:
+        """The card probe, once, before the first check (README.md, "The card
+        probe"): a fresh process. OPEN stands while it runs; an end other
+        than its reading right goes to NOT_ORDINARY and stops the pause
+        (Halted): the card did not compute, or the probe is broken."""
+        first = self.parts[0]
+        if self.left_min() < PROBE_MIN + first.needs_min:
+            why = (f"not started: {self.left_min():.1f} min left of the pause's {self.a.pause_min:g} where the probe "
+                   f"and {first.name} need {PROBE_MIN + first.needs_min:.1f}")
+            self.results["parts"][first.name]["why"] = why
+            raise Halted(why)
+        self.hold_open("the card probe before the checks")
+        bad: Optional[str] = "the card probe before the checks ended in a way the runner did not read"
+        try:
+            probe = checks.run_probe(self.a.python, self.out / checks.BASELINE_PROBE_LOG)
+            self.results["probe_before"] = probe
+            if probe["ok"]:
+                bad = None
+                self.note(f"the card probe read right in {probe['seconds']} s ({checks.BASELINE_PROBE_LOG})")
+                return
+            bad = f"the card probe before the checks: {probe['why']}"
+            raise Halted(f"the card probe before the checks did not read right ({probe['why']}): the card did not "
+                         f"compute, or the probe is broken. No check ran")
+        except Halted:
+            raise
+        except BaseException as e:
+            bad = f"the card probe before the checks: the runner's own error ({type(e).__name__}: {e})"
+            raise
+        finally:
+            if bad:
+                self.not_ordinary(bad)
+            (self.out / checks.OPEN).unlink(missing_ok=True)
+
+    def tool(self, part: Part, i: int) -> Dict:
+        """One check (run_tool, in its worktree, with the ROCm venv), cut at
+        its bound or at what is left of the pause, whichever is first; then
+        CARD_DONE if no part may follow it, then the fault checks over its
+        console and its own logs once it has ended, whatever ended it, then
+        its reading (`Part.read`). OPEN stands in --out while it runs; it is
+        removed once its end is read, and an end not read as ordinary is
+        recorded (`not_ordinary`): ordinary is one of the check's own ends (a
+        verdict but FAULT or NOT READ), or a stop of this runner's (ABORT),
+        with no display reset, no start of the driver and no HIP error."""
         t0 = time.time()
         res = self.results["parts"][part.name]
-        res["started"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0))
-        if part.copies_only:
-            tmp = self.out / (checks.OPEN + ".tmp")
-            tmp.write_text(f"{res['started']}\n{part.name}: {part.branch} at {part.commit}, its timing waiting at "
-                           f"copies only\n", encoding="utf-8")
-            os.replace(tmp, self.out / checks.OPEN)
+        res["started"] = clock(t0)
+        left = self.left_min() - KILL_RESERVE_MIN
+        cut = left if part.bound_min is None else min(part.bound_min, left)
+        res["cut_min"] = round(cut, 2)
+        self.hold_open(f"{part.name}: {part.branch} at {part.commit}")
         bad: Optional[str] = f"{part.name} ended in a way the runner did not read"
         try:
             rc, stopped = None, None
             self.running = res
             try:
-                rc = run_tool(self.out, part.name, part.argv(self.a.run, self.out), f"{part.name}.log",
-                              part.bound_min, str(self.a.python), poll=self.poll, poll_s=POLL_S, cwd=part.worktree,
-                              serialize=True)
+                rc = run_tool(self.out, part.name, part.argv(self.a.run, self.out), f"{part.name}.log", cut,
+                              str(self.a.python), poll=self.poll, poll_s=POLL_S, cwd=part.worktree, serialize=True)
             except ToolStopped as e:
                 stopped = e
             finally:
                 self.running = None
             res["rc"], res["seconds"] = rc, time.time() - t0
-            if last:
+            if not self.more_after(i):
                 self.card_done()                  # its processes are gone: the reads below are of Windows and files
             time.sleep(SETTLE_S)
             resets = display_resets_since(t0, strict=True)
@@ -322,8 +365,9 @@ class Pause:
                 bad = f"{part.name}: the check ended with status {rc} (a crash)"
                 raise Fault(bad)
             if rc == 124:
-                bad = (f"{part.name}: past the runner's bound of {part.bound_min:g} min, which the check's own cuts "
-                       f"should have ended first: it may have hung")
+                bound = f"its bound of {part.bound_min:g} min" if cut == part.bound_min else \
+                    f"what was left of the pause's {self.a.pause_min:g} min"
+                bad = f"{part.name}: still alive at its cut of {cut:.1f} min ({bound}): killed, it may have hung"
                 raise Fault(bad)
             if rc == 5:
                 bad = f"{part.name}: the check's own fault (exit 5): {last_lines(self.out / f'{part.name}.log')}"
@@ -342,20 +386,20 @@ class Pause:
             bad = f"{part.name}: the runner's own error while the check ran ({type(e).__name__}: {e})"
             raise
         finally:
-            if part.copies_only:
-                if bad:
-                    self.not_ordinary(bad)
-                (self.out / checks.OPEN).unlink(missing_ok=True)
+            if bad:
+                self.not_ordinary(bad)
+            (self.out / checks.OPEN).unlink(missing_ok=True)
 
-    def run_part(self, part: Part, last: bool) -> None:
+    def run_part(self, i: int) -> None:
+        part = self.parts[i]
         res = self.results["parts"][part.name]
         try:
-            self.wait_for_card(part)
+            self.may_start(part)
         except (Fault, Halted) as e:
             res["why"] = str(e)
             raise
         try:
-            reading = self.tool(part, last)
+            reading = self.tool(part, i)
         except Fault as e:
             res.update(verdict="FAULT", why=str(e))
             raise
@@ -364,11 +408,13 @@ class Pause:
             raise
         res.update(reading)
         self.note(f"{part.name}: {res['verdict']} ({res['why']})")
+        if res["verdict"] == "STOPPED":           # the check's own stop for the user's programs: the pause ends
+            raise Halted(f"{part.name}: {res['why']}")
 
     def after_parts(self) -> None:
-        """The whole pause read once more after the last part, its waits and
-        the gaps between parts included. A count that cannot be read is
-        recorded: each part's own reading was strict."""
+        """The whole pause read once more after the last part, its gaps
+        between parts included. A count that cannot be read is recorded:
+        each part's own reading was strict."""
         history = checks.card_history(self.begun_epoch)
         self.results["card_since_the_pause_began"] = history
         if history["display_resets"] > 0 or history["driver_starts"] > 0:
@@ -391,6 +437,10 @@ class Pause:
     def summary_lines(self) -> List[str]:
         r = self.results
         lines = [f"pause C, {r['started']} to {r['ended']}: exit {r['exit']} ({r['why']})"]
+        probe = r.get("probe_before")
+        if probe:
+            lines.append("the card probe before the checks: " + (f"read right in {probe['seconds']} s" if probe["ok"]
+                                                                 else f"did not read right: {probe['why']}"))
         for name, p in r["parts"].items():
             took = f", rc={p.get('rc')} in {p['seconds']:.0f} s" if p.get("seconds") is not None else ""
             lines.append(f"{name} ({p['branch']} at {p['commit']}{took}): {p['verdict']}: {p['why']}. "
@@ -398,7 +448,7 @@ class Pause:
             if name == "dq" and p.get("new_over_old_by_repeat"):
                 lines.append(f"  dq: rows of 65 over rows of 64, by repeat: {p['new_over_old_by_repeat']}; "
                              f"rows of 67 better still: {p.get('rows_of_67_better_still')}; "
-                             f"tests: {p.get('tests_summary')}")
+                             f"tests: {p.get('tests_summary')}; bounds: {p.get('bounds')}")
             if name == "fp16" and p.get("seconds_old") is not None:
                 lines.append(f"  fp16: seconds a take old {p['seconds_old']:.2f}, new {p['seconds_new']:.2f} "
                              f"({100 * p['time_saved']:+.1f}% saved; takes of one way within "
@@ -407,7 +457,8 @@ class Pause:
         marks = [m for m in (checks.FAULT, checks.NOT_ORDINARY, checks.OPEN) if (self.out / m).is_file()]
         lines.append(f"LAUNCH_WAIT before the teaching goes on: {', '.join(marks)} in {self.out} "
                      f"(--check-relaunch prints its text)" if marks else
-                     "Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch before the STOP file goes)")
+                     "Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch, with its probe, before the STOP "
+                     "file goes)")
         return lines
 
     def finish(self, code: int, why: str) -> int:
@@ -425,23 +476,33 @@ class Pause:
         return code
 
     def run(self) -> int:
+        r = self.results
+        self.note(f"pause C started at {r['started']}: CARD_DONE must stand by {r['card_done_by']} "
+                  f"({self.a.pause_min:g} min from the start, its checks included), with no program of the pause on "
+                  f"the card, and --check-relaunch end by {r['relaunch_checked_by']}. No CARD_DONE by then: treat "
+                  f"the pause as faulted (README.md, 'The bound')")
         try:
             pre = checks.preflight(self.a.run, self.a.python, self.a.games_run,
                                    [(p.name, p.worktree, p.commit) for p in self.parts])
         except Exception as e:                    # a git or a Windows query that did not answer: nothing started
             pre = {"refused": f"the checks before the pause failed ({type(e).__name__}: {e})"}
-        self.results["preflight"] = pre
+        r["preflight"] = pre
         (self.out / "preflight.json").write_text(json.dumps(pre, indent=1) + "\n", encoding="utf-8")
         if pre["refused"]:
             return self.finish(2, f"not started: {pre['refused']}")
-        self.begun, self.begun_epoch = time.monotonic(), time.time()
-        late = time.strftime("%Y-%m-%d %H:%M", time.localtime(self.begun_epoch + 60 * (self.a.pause_min + LATE_MIN)))
-        self.note(f"the checks passed: the pause's {self.a.pause_min:g} minutes start now. No CARD_DONE by {late}: "
-                  f"treat the pause as faulted (README.md, 'The bound')")
+        try:
+            theirs = self.theirs()
+        except Exception as e:                    # a reading that failed: nothing is started on an unread card
+            theirs = f"its counters could not be read ({type(e).__name__}: {e})"
+        if theirs:
+            return self.finish(2, f"not started: the card is the user's ({theirs}). Nothing ran: departure 12's "
+                                  f"move goes alone, and pause C waits for a later stop")
+        self.note(f"the checks passed and the card is free: {self.left_min():.1f} min of the pause left")
         code, why = None, "read"
         try:
+            self.probe_before()
             for i, part in enumerate(self.parts):
-                self.run_part(part, last=i == len(self.parts) - 1)
+                self.run_part(i)
                 if self.results["parts"][part.name]["verdict"] == "NOT READ":
                     # An end none of the check's own: nothing more runs on the card (README.md, "Stops").
                     for later in self.parts[i + 1:]:
@@ -470,31 +531,35 @@ class Pause:
         return self.finish(code, why)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=HOME / "wesnoth_runs" / "pause_c_20261219")
     ap.add_argument("--run", type=Path, default=RUN, help="the teaching's folder (read only)")
     ap.add_argument("--games-run", type=Path, default=GAMES_RUN, help="the simple loop's folder (read only)")
-    ap.add_argument("--python", type=Path, default=ROCM, help="the ROCm venv's interpreter, which runs the checks")
-    ap.add_argument("--dq-worktree", type=Path, default=HOME / "wt" / "dq")
+    ap.add_argument("--python", type=Path, default=ROCM,
+                    help="the ROCm venv's interpreter, which runs the checks and the card probe")
+    ap.add_argument("--dq-worktree", type=Path, default=HOME / "wt" / "dq2")
     ap.add_argument("--fp16-worktree", type=Path, default=HOME / "wt" / "fp16")
     ap.add_argument("--parts", nargs="+", choices=("dq", "fp16"), default=["dq", "fp16"],
                     help="which checks (always run in the registered order: dq, then fp16)")
-    ap.add_argument("--card-wait-min", type=float, default=10.0,
-                    help="how long a part waits for the user's programs to leave the card")
     ap.add_argument("--pause-min", type=float, default=PAUSE_MIN,
-                    help="the pause's length from the checks' end: a part whose bound does not fit in what is "
-                         "left does not start")
+                    help="the pause's bound from the runner's start to CARD_DONE: a part whose minutes are not left "
+                         "does not start, and a part still alive at it is killed")
     ap.add_argument("--check-relaunch", action="store_true",
-                    help="say whether the teaching may start again after the pause in --out (exit 0), or what "
-                         "stands first (exit 4); runs nothing")
+                    help="say whether the teaching may start again after the pause in --out (exit 0), what stands "
+                         "first (exit 4), or that the card is not shown to compute (exit 6); runs the card probe only")
+    return ap
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    begun = (time.monotonic(), time.time())       # the pause's bound counts from here
+    ap = parser()
     a = ap.parse_args(argv)
     if a.check_relaunch:
-        blockers = checks.relaunch_check(a.out, a.run)
-        for line in blockers or ["clear: nothing of pause C stands before the teaching starts again (its "
-                                 "relaunch on departure 12's pin is the run's session's)"]:
+        code, lines = checks.relaunch_status(a.out, a.run, a.python)
+        for line in lines:
             print(line, flush=True)
-        return 4 if blockers else 0
+        return code
     parts = registered_parts(a.dq_worktree, a.fp16_worktree, a.games_run)
     for where in (a.run, a.dq_worktree, a.fp16_worktree):
         if a.out.resolve().is_relative_to(where.resolve()):
@@ -508,7 +573,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"   # the checks write no bytecode in their worktrees
     checks.set_priority()                         # below normal, as the run's runner: the checks inherit the class
     keep_awake()                                  # the chain's request ended with the chain
-    return Pause(a, [parts[n] for n in parts if n in a.parts]).run()
+    return Pause(a, [parts[n] for n in parts if n in a.parts], begun).run()
 
 
 if __name__ == "__main__":

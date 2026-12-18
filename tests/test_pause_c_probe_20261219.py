@@ -1,0 +1,223 @@
+"""Pause C's card probe (training/metrics/pause_c_20261219/card_probe.py,
+checks.run_probe) and its relaunch check (checks.relaunch_status,
+run_pause_c.py --check-relaunch) on the CPU: the probe's computation with
+--device cpu in a fresh isolated process, a wrong value, its refusal of
+the card without the waits, a probe that hangs or ends with no reading,
+--check-relaunch's exits 0, 4 and 6, and what the process list matches
+while the pause runs. Nothing runs on a card."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "training" / "metrics" / "pause_c_20261219"))
+
+import card_probe as P  # noqa: E402
+import checks  # noqa: E402
+import run_pause_c as R  # noqa: E402
+
+torch = pytest.importorskip("torch")
+NAMES = {f"{op}_{t}" for op in ("matmul", "elementwise", "row_sums") for t in ("float32", "float16")}
+
+
+def test_the_probe_reads_right_on_the_cpu_isolated_and_serialized(tmp_path, monkeypatch):
+    """A fresh process, `-I`, from an empty temporary folder, with every
+    launch waited for whatever the caller's environment holds."""
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    monkeypatch.setenv("AMD_LOG_LEVEL", "4")
+    monkeypatch.delenv("AMD_SERIALIZE_KERNEL", raising=False)
+    env = checks.probe_env()
+    assert env["AMD_SERIALIZE_KERNEL"] == "3" and env["HIP_VISIBLE_DEVICES"] == "1"
+    assert "AMD_SERIALIZE_COPY" not in env and "AMD_LOG_LEVEL" not in env
+    r = checks.run_probe(Path(sys.executable), tmp_path / "probe.log", device="cpu")
+    assert r["ok"] and r["rc"] == 0 and r["why"] is None, r
+    line = r["reading"]
+    assert line["isolated"] and line["device"] == "cpu"
+    assert line["waits"] == {"AMD_SERIALIZE_KERNEL": "3", "AMD_SERIALIZE_COPY": None, "HIP_VISIBLE_DEVICES": "1"}
+    cwd = Path(line["cwd"])
+    assert cwd.name.startswith("pause_c_probe_") and ROOT not in cwd.parents and not cwd.exists()
+    assert set(line["checks"]) == NAMES and all(c["equal"] and c["differ"] == 0 for c in line["checks"].values())
+
+
+def test_every_value_is_an_exact_nonzero_integer():
+    """So any order of summation and any width of accumulation gives the
+    same bits, in float16 as in float32, and no -0.0 arises."""
+    want = P.expected(torch)
+    assert set(want) == NAMES
+    for name, v in want.items():
+        x = v.to(torch.float64)
+        assert bool((x == x.round()).all() and (x >= 1).all() and (x < 2048).all()), name
+    for op in ("matmul", "elementwise", "row_sums"):
+        assert torch.equal(want[f"{op}_float16"].double(), want[f"{op}_float32"].double())
+
+
+def test_the_probe_names_a_wrong_value(monkeypatch, capsys):
+    real = P.compute
+
+    def wrong(torch_, device):
+        got = real(torch_, device)
+        got["matmul_float16"][3, 5] += 1
+        return got
+
+    monkeypatch.setattr(P, "compute", wrong)
+    assert P.main(["--device", "cpu"]) == 1
+    line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert not line["ok"] and line["why"] == "differ: matmul_float16"
+    assert line["checks"]["matmul_float16"]["differ"] == 1 and line["checks"]["matmul_float32"]["equal"]
+
+
+def test_compare_reads_bits_dtypes_and_shapes():
+    want = P.expected(torch)
+    got = {k: v.clone() for k, v in want.items()}
+    got["row_sums_float32"] = got["row_sums_float32"].to(torch.float64)
+    del got["elementwise_float16"]
+    c = P.compare(torch, got, want)
+    assert not c["row_sums_float32"]["equal"] and not c["elementwise_float16"]["equal"]
+    assert c["matmul_float16"]["equal"]
+    zero = P.compare(torch, {"x": torch.tensor([-0.0])}, {"x": torch.tensor([0.0])})
+    assert zero["x"] == {"equal": False, "elements": 1, "differ": 1}
+
+
+@pytest.mark.parametrize("env, refused", [({}, True), ({"AMD_SERIALIZE_KERNEL": "3"}, False),
+                                          ({"AMD_SERIALIZE_KERNEL": "3", "AMD_SERIALIZE_COPY": "3"}, True),
+                                          ({"AMD_SERIALIZE_COPY": "3"}, True)])
+def test_the_probe_refuses_the_card_unless_every_launch_waits(monkeypatch, capsys, env, refused):
+    for k in ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert bool(P.waits_refused("cuda")) == refused and P.waits_refused("cpu") is None
+    if refused:
+        assert P.main(["--device", "cuda"]) == 2
+        line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert line["why"].startswith("not run: AMD_SERIALIZE_KERNEL") and "torch" not in line
+
+
+HANG = "import os, time\nprint(os.getpid(), flush=True)\ntime.sleep(120)\n"
+SILENT = "import sys\nsys.exit(3)\n"
+
+
+@pytest.mark.parametrize("body, why", [(HANG, "did not finish in 3 s: its process tree was killed"),
+                                       (SILENT, "ended rc=3: with no line of its reading")])
+def test_a_probe_that_hangs_or_ends_without_its_reading_does_not_read_right(tmp_path, body, why):
+    psutil = pytest.importorskip("psutil")
+    script = tmp_path / "fake_probe.py"
+    script.write_text(body, encoding="utf-8")
+    t0 = time.monotonic()
+    r = checks.run_probe(Path(sys.executable), tmp_path / "probe.log", device="cpu", timeout_s=3, script=script)
+    assert not r["ok"] and r["why"] == why, r
+    assert time.monotonic() - t0 < 3 + 2 * checks.PROBE_GRACE_S + 10
+    if body == HANG:
+        pid = int(next(x for x in (tmp_path / "probe.log").read_text().splitlines() if x.strip().isdigit()))
+        assert not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+
+
+@pytest.fixture
+def relaunch(tmp_path, monkeypatch):
+    """--check-relaunch with the probe stood in for (it reads right unless
+    `s.ok` is False; `s.probes` counts its runs) and the process list
+    (`s.alive`, matched by the names asked)."""
+    s = SimpleNamespace(ok=True, alive=[], probes=0, out=tmp_path / "out", run=tmp_path / "run")
+    s.out.mkdir()
+    s.run.mkdir()
+
+    def probe(python, log, device="cuda", timeout_s=checks.PROBE_TIMEOUT_S, script=checks.PROBE):
+        s.probes += 1
+        return {"ok": s.ok, "rc": 0 if s.ok else None, "seconds": 0.1, "reading": {}, "log": str(log),
+                "why": None if s.ok else f"did not finish in {timeout_s:g} s: its process tree was killed"}
+
+    monkeypatch.setattr(checks, "run_probe", probe)
+    monkeypatch.setattr(checks, "tools_alive",
+                        lambda names=checks.RUN_TOOLS: [x for x in s.alive if any(t in x for t in names)])
+    return s
+
+
+def check(s, capsys):
+    code = R.main(["--check-relaunch", "--out", str(s.out), "--run", str(s.run)])
+    return code, capsys.readouterr().out
+
+
+def test_check_relaunch_clear_and_launch_wait(relaunch, capsys):
+    assert check(relaunch, capsys)[0] == 0 and relaunch.probes == 1
+    (relaunch.out / checks.OPEN).write_text("2026-12-19 10:00:00\ndq: fix/dq-serialized at 79c2da0e, on the card\n")
+    code, text = check(relaunch, capsys)
+    assert code == 4 and "Write LAUNCH_WAIT" in text and "the card probe read right" in text
+    (relaunch.run / "LAUNCH_WAIT").write_text("pause C: OPEN stood\n")
+    assert check(relaunch, capsys)[0] == 0
+
+
+def test_check_relaunch_is_6_when_the_probe_does_not_read_right_whatever_else_stands(relaunch, capsys):
+    relaunch.ok = False
+    code, text = check(relaunch, capsys)
+    assert code == 6 and text.startswith("the card is not shown to compute: the card probe did not finish in 120 s")
+    assert "the restart of the machine is the run's session's to order" in text
+    (relaunch.out / checks.FAULT).write_text("2026-12-19 10:05:00 dq: the check's own fault (exit 5)\n")
+    code, text = check(relaunch, capsys)
+    lines = text.splitlines()
+    assert code == 6 and lines[0].startswith("the card is not shown to compute")
+    assert any(x.startswith("also standing: FAULT") and "LAUNCH_WAIT" in x for x in lines[1:])
+
+
+@pytest.mark.parametrize("alive", ["pid 9: python -u training/metrics/pause_c_20261219/run_pause_c.py --out x",
+                                   "pid 11: python -I training/metrics/pause_c_20261219/card_probe.py --device cuda"])
+def test_check_relaunch_does_not_probe_beside_a_program_of_the_pause(relaunch, capsys, alive):
+    """The runner counts until CARD_DONE (it reads files on the CPU after
+    it); a probe left alive counts always."""
+    relaunch.alive = [alive]
+    code, text = check(relaunch, capsys)
+    assert code == 4 and relaunch.probes == 0 and "the card probe was not run" in text
+    (relaunch.out / checks.CARD_DONE).write_text("2026-12-19 10:30:00 the pause has let the card go\n")
+    code, text = check(relaunch, capsys)
+    assert (code, relaunch.probes) == ((0, 1) if "run_pause_c" in alive else (4, 0))
+
+
+# Its child holds none of the parent's pipes, so that the parent's output ends when the parent does.
+ORPHAN = ("import subprocess, sys; d = subprocess.DEVNULL; p = subprocess.Popen([sys.executable, '-c', "
+          "'import time; time.sleep(60)', *sys.argv[1:]], stdin=d, stdout=d, stderr=d); print(p.pid)")
+
+
+def orphan(*args: str) -> int:
+    """A python process that sleeps with `args` in its command line, outside
+    this process's tree (its parent has exited)."""
+    out = subprocess.run([sys.executable, "-c", ORPHAN, *args], capture_output=True, text=True, timeout=60).stdout
+    return int(out.split()[-1])
+
+
+def family(pid: int) -> set:
+    psutil = pytest.importorskip("psutil")
+    try:
+        return {pid} | {c.pid for c in psutil.Process(pid).children(recursive=True)}
+    except psutil.NoSuchProcess:
+        return set()
+
+
+def test_commands_in_the_pinned_worktree_do_not_stop_the_pause():
+    """checks.tools_alive, which the runner reads before each part, takes
+    python processes only (git is never one), outside the asking process's
+    tree, by the names in their command line: a CPU command that names the
+    pinned worktree, kernel_status.py or git names none; the teaching's
+    runner does."""
+    psutil = pytest.importorskip("psutil")
+    pinned = r"C:\Users\momom2\wesnoth_runs\worktrees\run-20261207"
+    quiet = orphan(pinned + r"\tools\kernel_status.py", "--json", "git", "-C", pinned, "status")
+    named = orphan("scripts/teach_legs_local.py", "--run", "x")
+    try:
+        time.sleep(1.0)                             # a venv's launcher starts the interpreter as its child
+        mine_quiet, mine_named = family(quiet), family(named)
+        listed = {int(line.split(":")[0].split()[1]) for line in checks.tools_alive()}
+        assert mine_quiet and not listed & mine_quiet
+        assert listed & mine_named
+    finally:
+        for pid in family(quiet) | family(named):
+            try:
+                psutil.Process(pid).kill()
+            except psutil.NoSuchProcess:
+                pass
