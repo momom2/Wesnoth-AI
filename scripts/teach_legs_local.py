@@ -132,11 +132,14 @@ LEG_OPEN = "LEG_OPEN"             # a file in --out while a tool's launches do n
 # the first 2,393 (15 min).
 SUSPECT_SHARE = 0.5
 MATCH = "scripts/match_local.py"
-# A match's game is killed past this many minutes. run_elo_batch's own
-# limit, 20, killed 15 games in each of the matches at steps 2,000 and
-# 3,000, whose finished games took 9.1 and 10.3 min at the 99th percentile
-# (the longest 19.4 and 17.7).
-MATCH_GAME_TIMEOUT_MIN = 40
+# A match's game is killed past this many minutes: run_elo_batch's own
+# limit, under which legs 1 to 4 were played, so the legs' series stays one
+# estimand. It killed 15 games in each of the matches at steps 2,000 and
+# 3,000, starved by the server's service order (fixed apart, in
+# tools/serve_loop.py); their finished games took 9.1 and 10.3 min at the
+# 99th percentile (the longest 19.4 and 17.7). Raising it is a numbered
+# departure, and only for games that still reach it on their own length.
+MATCH_GAME_TIMEOUT_MIN = 20
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
 
