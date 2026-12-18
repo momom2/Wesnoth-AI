@@ -13,18 +13,27 @@ At every advancement the side chose it reads:
   order at the source. The waiting unit's pick-advance list is set to its
   options reversed (core_units.rs `advance_targets` offers them in that
   list's order), so the core builds the option rows, the masks and the
-  choice's index in the new order (game_core.py `_encode`). A law that
-  follows the type gives each type the same probability in both orders;
+  choice's index in the new order (game_core.py `_encode`). The script
+  stops unless that encoding and its masks are, field by field, the
+  original's with the option rows reversed and nothing else changed
+  (`options_reversed`). A law that follows the type gives each type the
+  same probability in both orders;
 - `types swapped`: the original rows with the options' type ids reversed,
-  the rest of each row left in place; `rows swapped`: the reverse, the type
-  ids left in place and the rest of the rows reversed. They say which part
-  of an option's input carries a preference;
+  the rest of each row left in place: whether a preference rides on the
+  type's embedding or on the rest of the row. (Reversing the rest of the
+  rows instead makes the same tokens in the other order, so it would print
+  this law mirrored and add nothing.)
 - `no memory`: the position read from the network's initial memory.
 
 At a near-certain choice (its replayed law's entropy under 0.35 nats) it
 also reads what on the board carries the gap between the options' scores:
-each unit token taken out of the position in turn, and the units of each
-option's type taken out at once (`context_probe`).
+each unit's token taken out of the position in turn, and the tokens of the
+units of each option's type taken out at once (`context_probe`). Only the
+token goes: the other units' rows still carry what the unit does to them
+(the lines of their attack windows that face it, for one). Each unit is
+shown with its side code as the network reads it (ours, theirs, or
+scenery: a petrified unit, or a unit with no attack of a side other than
+1 and 2) and its side in the game.
 
 Each game-side's line `replay identity` holds the mean and the largest
 |logged log p - replayed log p| over all its decisions: about 0.002 nats
@@ -119,6 +128,12 @@ EXACT = ((1028, "round 1027, widened"), (1040, "round 1039"))
 # (before it a unit took the first type listed), rows 3 at round 1028.
 HISTORY = (0, 128, 256, 384, 528, 544, 560, 608, 624, 704, 800, 912, 1008, 1024,
            "round 1027 (rows 2)", "round 1027, widened", "round 1039")
+# The encoding's fields that hold one row per option, and the masks' (each
+# mask holds one row per actor: the units, the options, the end of the turn).
+OPTION_FIELDS = ("recruit_types", "recruit_is_ours", "recruit_type_ids", "recruit_side_ids", "recruit_xs",
+                 "recruit_ys", "recruit_feats")
+MASK_FIELDS = ("actor_mask", "type_valid", "attack_valid", "move_valid", "union_valid", "n_attacks")
+SIDE_CODES = ("ours", "theirs", "scenery")   # encoder.NUM_SIDE_CODES' meanings
 
 
 def load(path: Path, widen: bool):
@@ -162,12 +177,24 @@ def encoded(cs, encoder):
     return bare(raw), core_packed_masks(raw)
 
 
-def same_encoding(a, b) -> bool:
-    for f in dataclasses.fields(a):
-        x, y = getattr(a, f.name), getattr(b, f.name)
-        if isinstance(x, np.ndarray) and not np.array_equal(x, y):
-            return False
-    return list(a.recruit_types) == list(b.recruit_types)
+def equal(x, y) -> bool:
+    if isinstance(x, np.ndarray) or isinstance(y, np.ndarray):
+        return (isinstance(x, np.ndarray) and isinstance(y, np.ndarray) and x.dtype == y.dtype
+                and np.array_equal(x, y))
+    return x == y
+
+
+def same(a, b) -> bool:
+    """Whether two encodings, or two sets of masks, are field for field the same."""
+    return all(equal(getattr(a, f.name), getattr(b, f.name)) for f in dataclasses.fields(a))
+
+
+def options_reversed(raw, masks):
+    """(raw, masks) with the option rows in the reverse order, nothing else changed."""
+    u, r = masks.n_units, masks.n_recruits
+    rows = list(range(u)) + list(range(u + r - 1, u - 1, -1)) + [u + r]
+    return (dataclasses.replace(raw, **{f: getattr(raw, f)[::-1] for f in OPTION_FIELDS}),
+            dataclasses.replace(masks, **{f: getattr(masks, f)[rows] for f in MASK_FIELDS}))
 
 
 def reversed_at_source(cs, side, encoder):
@@ -196,8 +223,8 @@ def entropy(p) -> float:
 
 
 def board(cs):
-    """{unit id: unit type} of the core's position."""
-    return {u.id: u.name for u in cs.to_state().map.units}
+    """{unit id: (unit type, side)} of the core's position."""
+    return {u.id: (u.name, u.side) for u in cs.to_state().map.units}
 
 
 def option_logits(encoder, model, raw, mems):
@@ -218,10 +245,10 @@ def without_units(raw, drop):
         unit_feats=raw.unit_feats[keep])
 
 
-def context_probe(encoder, model, raw, mems, names, opts):
+def context_probe(encoder, model, raw, mems, units, opts):
     """What on the board carries the gap between the last option's logit
-    and the first's: each unit token taken out of the position in turn,
-    then the units of each option's type at once."""
+    and the first's: each unit's token taken out of the position in turn,
+    then the tokens of the units of each option's type at once."""
     base = option_logits(encoder, model, raw, mems)
     gap = float(base[-1] - base[0])
     x0, y0 = int(raw.recruit_xs[0]), int(raw.recruit_ys[0])
@@ -233,11 +260,12 @@ def context_probe(encoder, model, raw, mems, names, opts):
     print(f"    the {len(moved)} unit tokens taken out one at a time; the six that move the gap most:")
     for change, i in sorted(moved, key=lambda m: -abs(m[0]))[:6]:
         x, y, f = int(raw.unit_xs[i]), int(raw.unit_ys[i]), raw.unit_feats[i]
-        print(f"      {change:+.3f}  {names.get(raw.unit_ids[i], '?'):18s} {'ours' if raw.unit_is_ours[i] else 'theirs'}"
-              f" at ({x}, {y}), {hex_distance(x, y, x0, y0)} hexes away, moves left {f[3]:.2f},"
-              f" has attacked {int(f[8])}")
+        name, side_no = units.get(raw.unit_ids[i], ("?", "?"))
+        who = f"{SIDE_CODES[int(raw.unit_side_ids[i])]} (side {side_no})"
+        print(f"      {change:+.3f}  {name:18s} {who:16s} at ({x}, {y}), {hex_distance(x, y, x0, y0)} hexes away,"
+              f" moves left {f[3]:.2f}, has attacked {int(f[8])}")
     for name in dict.fromkeys(opts):
-        drop = {i for i, uid in enumerate(raw.unit_ids) if names.get(uid) == name}
+        drop = {i for i, uid in enumerate(raw.unit_ids) if units.get(uid, ("?",))[0] == name}
         if drop:
             lg = option_logits(encoder, model, without_units(raw, drop), mems)
             print(f"    the {len(drop)} {name} units taken out: gap {float(lg[-1] - lg[0]):+.3f}")
@@ -272,12 +300,16 @@ def game_side(run: Path, rnd: int, game: str, side: int, encoder, model, rows_at
         diffs.append(abs(p.logp - float(log_probs(model, out, staged, p.masks, [p.action])[0])))
         d = decisions[p.index]
         if not p.shadow and d.cmd in adv:
-            cs, names = cores[d.cmd]
-            name = names.get(cs.core.advance_options(side)[0], "?")
+            cs, units = cores[d.cmd]
+            name = units.get(cs.core.advance_options(side)[0], ("?",))[0]
             opts, (raw_r, masks_r) = reversed_at_source(cs, side, encoder)
-            raw_o, _m = encoded(cs, encoder)
-            if not same_encoding(raw_o, p.raw) or list(p.raw.recruit_types) != opts:
+            raw_o, masks_o = encoded(cs, encoder)
+            if not (same(raw_o, p.raw) and same(masks_o, p.masks)) or list(p.raw.recruit_types) != opts:
                 raise RuntimeError(f"{game} command {d.cmd}: the fork's encoding is not the replayed position's")
+            raw_x, masks_x = options_reversed(raw_o, masks_o)
+            if not (same(raw_x, raw_r) and same(masks_x, masks_r)):
+                raise RuntimeError(f"{game} command {d.cmd}: the options reversed at the source are not the "
+                                   "encoding with its option rows reversed")
             j, taken = p.action[2], int(commands[d.cmd][1])
             if p.action[0] - staged.sizes[0][0] != taken:
                 raise RuntimeError(f"{game} command {d.cmd}: the logged actor is not the option taken")
@@ -286,11 +318,9 @@ def game_side(run: Path, rnd: int, game: str, side: int, encoder, model, rows_at
             p_r = law(model, out_r, staged_r, masks_r, j)
             by_type = dict(zip(raw_r.recruit_types, p_r))
             p_r_in_o = torch.stack([by_type[n] for n in opts])
-            swaps = {}
-            for label, field in (("types swapped", "recruit_type_ids"), ("rows swapped", "recruit_feats")):
-                raw_s = dataclasses.replace(p.raw, **{field: getattr(p.raw, field)[::-1].copy()})
-                out_s, staged_s = read(encoder, model, raw_s, mems)
-                swaps[label] = law(model, out_s, staged_s, p.masks, j)
+            raw_s = dataclasses.replace(p.raw, recruit_type_ids=p.raw.recruit_type_ids[::-1].copy())
+            out_s, staged_s = read(encoder, model, raw_s, mems)
+            p_s = law(model, out_s, staged_s, p.masks, j)
             fresh = PGMemoryRouter(model, CPU, {}).batch([Step(slot=0, game_side=gs, offset=0, k=SLOTS,
                                                                starts=True)])
             out_f, staged_f = read(encoder, model, p.raw, fresh)
@@ -299,12 +329,11 @@ def game_side(run: Path, rnd: int, game: str, side: int, encoder, model, rows_at
             print(f"    logged     p(taken) {math.exp(d.logp):.3f}, entropy {d.H:.3f}")
             print(f"    replay     {fmt(opts, p_o)}  (entropy {entropy(p_o):.3f})")
             print(f"    reversed   {fmt(raw_r.recruit_types, p_r)}  -> by type {fmt(opts, p_r_in_o)}")
-            for label, ps in swaps.items():
-                print(f"    {label:13s}{fmt(opts, ps)}  (row order as replayed)")
+            print(f"    types swapped  {fmt(opts, p_s)}  (row order as replayed)")
             print(f"    no memory  {fmt(opts, p_f)}")
             found.append((float((p_o - p_r_in_o).abs().max()), entropy(p_o), opts, [float(x) for x in p_o]))
             if d.cmd in rows_at or entropy(p_o) < SURE:
-                context_probe(encoder, model, p.raw, mems, names, opts)
+                context_probe(encoder, model, p.raw, mems, units, opts)
             if d.cmd in rows_at:
                 kept[d.cmd] = (opts, p.raw, [float(x) for x in p_o])
     print(f"  replay identity over the side's {len(diffs)} decisions: mean |d| {np.mean(diffs):.4f}, "
@@ -360,7 +389,7 @@ def history(run: Path) -> None:
         for k, cs, _cmd in walk_core(rec, verify=False):
             if k in adv:
                 uid, _x, _y, opts = cs.core.advance_options(side)
-                forks.append((f"{rnd} {game[-9:]} {k:4d} {board(cs)[uid]}", cs.fork(), list(opts)))
+                forks.append((f"{rnd} {game[-9:]} {k:4d} {board(cs)[uid][0]}", cs.fork(), list(opts)))
             if k >= adv[-1]:
                 break
     columns = {}
@@ -395,7 +424,7 @@ def lines(run: Path) -> None:
                 if k in adv:
                     d = adv[k]
                     uid, _x, _y, opts = cs.core.advance_options(d.side)
-                    per[(board(cs)[uid], tuple(opts))].append((int(cmd[1]), math.exp(d.logp), d.H))
+                    per[(board(cs)[uid][0], tuple(opts))].append((int(cmd[1]), math.exp(d.logp), d.H))
                 if k >= max(adv):
                     break
     print("  unit (options)                                              choices  mean p(last-listed)  near-certain")
@@ -464,6 +493,8 @@ def main() -> int:
     if not summary:
         return 0
     print("\n== Summary: the largest |p(type) as replayed - p(type) with the options reversed|, by set")
+    print("  (at every choice the options reversed at the source gave the original encoding and masks with the "
+          "option rows reversed, field by field, and nothing else changed)")
     for label in dict.fromkeys(s[0] for s in summary):
         rows = [s for s in summary if s[0] == label]
         sure = [s for s in rows if s[2] < SURE]

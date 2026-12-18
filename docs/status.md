@@ -1101,31 +1101,58 @@ both sides, 3,200 decisive games on the same seeds:
       the rows, the masks and the index in that order), every type
       keeps its probability to within 8e-7 at 22 choices, and to within
       6e-7 at 10 choices of rounds 1028 and 1040 read by the networks
-      that played them. Nothing in the input carries an option's place:
-      an option is a recruit-stream token, the sum of its type's,
-      side's, hex's and row's embeddings (`wesnoth_ai/encoder.py:1102`),
-      joined to the other streams with no index term
-      (`wesnoth_ai/model.py:433`).
+      that played them. The encoding so built is, field by field, the
+      original with its option rows reversed, masks included (the
+      script checks it at every choice).
+    - Nothing in the network reads an option's place. An option is a
+      recruit-stream token, the sum of its type's, side's, hex's and
+      row's embeddings (`wesnoth_ai/encoder.py:1246-1252`, the staged
+      path the replay and the play take). Every option token gets the
+      same kind vector, in the padded trunk
+      (`wesnoth_ai/model.py:646-652`) as in the packed one (`:852`),
+      and the layers are a plain `nn.TransformerEncoder` (`:161-174`)
+      with no position term. So the law is a function of the set of
+      options whatever the weights: no training could make the network
+      prefer a place in the list.
     - The preference rides on the option's type embedding: with the
       type ids swapped between the options it follows the id in 11 of
       the 12. The board sets its size: side 2's Elvish Fighters in one
       game of round 1029 give the Hero 0.52 at one choice and 0.999 at
       a later one, with option rows that differ only in the unit's own
       traits, hit points, experience and defence. What on the board
-      sets the gap differs from choice to choice: taking the units out
-      one at a time, at five of the 12 one unit holds 74% of it or more,
-      at six none holds more than 37%.
-    - It predates the loop: read from the initial memory, the loop's
-      starting network already favours the same type at all 12
-      positions (at 0.67 to 1.00 at eleven, at 0.53 among three types
-      at the twelfth), and every saved network since keeps it.
+      sets the gap differs from choice to choice. Taking each unit's
+      token out of the position in turn (the other units' rows left as
+      they were), at five of the 12 one token holds 74% of the gap or
+      more; at six none holds more than 37%; at the twelfth (round
+      1027's Fighter) the six largest changes all widen it. At three of
+      the 12 one token, taken out, widens the gap by more than the
+      whole gap (round 1027's Fighter by 4.5 nats on 2.9, round 1033's
+      Skeleton by 2.9 on 2.1, round 1036's Red Mage by 4.1 on 2.9):
+      there the board pulls both ways, each pull larger than the gap
+      left.
+    - The favoured type is already favoured at round 0: read from the
+      initial memory, the loop's starting network favours the same
+      type at all 12 positions (at 0.67 to 1.00 at eleven, at 0.53
+      among three types at the twelfth). The loop made it surer at most
+      of the 12, mostly in rounds 0 to 608, when a unit that levelled
+      up took the first type listed and the choice itself was not
+      trained, so through its training on other decisions (the option
+      tokens share the type embedding, the row projection and the
+      trunk with the units and the recruits). For example the round-1032
+      Spearman's went from 0.71 to 0.96 by round 608 and the round-1026
+      Skeleton's from 0.84 to 0.93. The round-1031 Spearman's rose
+      mostly after the choice came in (0.63 at round 608, 0.85 at round
+      800), and the new rows alone took round 1033's Saurian Augur from
+      0.77 to 1.00.
     - And the network does not favour the last-listed type in general:
       over each unit line's choices the mean probability of the second
       type is 0.482 for the Saurian Augur (331 choices), 0.529 for the
       Elvish Fighter (320), and 0.47 to 0.54 for the other lines with
-      more than ten. That all five lines' favourites are the last-listed
-      type is about a 1-in-48 chance, not the 1e-4 of twelve
-      independent choices.
+      more than ten. That all twelve sure choices favour the
+      last-listed type is about a 1-in-48 chance counted by unit line,
+      about 1e-4 counted by choice. Either way the order is not the
+      cause (the law is a function of the set of options); the pattern
+      is chance, or some property of those types.
 
     So there is no encoding or mask bug to fix. Why the network favours
     those five types at those positions is not found.
