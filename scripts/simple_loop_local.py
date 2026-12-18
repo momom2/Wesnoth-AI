@@ -40,15 +40,19 @@ rounds before it (from BLOWUP_MIN_ROUNDS on).
 
 The run resumes from its own markers (`r0007_play.done`, `r0007_pass.done`,
 `r0007_step.done`, `m0024_match.done`): the same command again goes on
-where it stopped, a match from the games on disk. A STOP file in --out
-ends it before the next tool; a display-driver reset during a GPU tool
+where it stopped, a match from the games on disk, a pass from its partial
+save (round_0007/grad.partial.pt, tools/pg_game_pass.py). A start with
+another --lam, or on other code (a moved pin), refuses that save and the
+run stops: remove the save to run the pass from its start. A STOP file in
+--out ends it before the next tool; a display-driver reset during a GPU tool
 writes one. --yield-gpu and --yield-gpu-mb step aside while the machine's
 user's programs use the GPU or hold its memory (scripts/gpu_yield.py): a
 tool does not start then, a running one is stopped, and it runs again
 once they have been quiet. A STOP file ends such a wait.
 
 In --out: config.json (a later start with another configuration is
-refused; --lr, --lam and --max-rounds may change), round_0007/ (games_self/,
+refused; --lr, --lam and --max-rounds may change, --lam not under a pass's
+partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
