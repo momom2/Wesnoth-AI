@@ -3063,3 +3063,50 @@ they raise it.
     same steps, from 1.009.
   - **The stop** (12:24 to 13:59), its cause and what follows are in
     departure 11's entry of 2026-12-17.
+- **2026-12-18, 16:00: a forecast of the fourth leg's match and of the
+  ones after, written before the fourth plays** (step 3,949 at 15:52;
+  the leg ends at step 4,000 about 17:15). It is information, not a
+  stopping rule: nothing ends the teaching (departure 3).
+  - **How progress is read from here on.** Each step logs, before it
+    is taken, the KL estimate and the cross-entropy on its own games,
+    which were never taught (`tools/pg_teach.py:43-46`). Their means
+    over 200 steps, weighted by decisions, scatter 0.019 around a
+    smooth curve; a single held-out probe scatters 0.040, because it
+    reads the same 15 game-sides through weights that move. So the
+    curve is read from `log.jsonl` in 200-step means, and the probe
+    stays the registered crash barrier. On the probe, steps 2,700 to
+    3,000 looked flat (the entry above: "within 0.03 of each other");
+    the 100-step means of the KL fell 0.929, 0.919, 0.918, 0.906, then
+    0.854 and 0.845 over steps 3,001 to 3,200.
+  - **The map from the KL to the match.** The KL's means over steps
+    900 to 1,100, 1,900 to 2,100 and 2,900 to 3,100 read 1.703, 1.096
+    and 0.881, against matches of -750.7, -258.6 and -97.9. Between the
+    second and third legs that is 747 Elo a nat, ± 94 from the two
+    matches' standard errors (813 between the first two).
+  - **The prediction for step 4,000: about -25 Elo, one standard
+    deviation about 25.** The KL's means to step 3,949 read 0.786 to
+    0.794, so about 0.785 at step 4,000: -97.9 + 747 × (0.881 - 0.785).
+    The deviation adds the third match's 12.8, this match's own 13 and
+    the map's slope (± 9 here). **A reading above +25 or below -75 says
+    the straight map of legs 2 to 3 does not hold.**
+  - **The target is +195.6**, the series of the networks that played
+    the stored games (rounds 609 to 1027), not the +204.8 of rounds
+    1028 to 1040. On the straight map that is a KL of about 0.49, and
+    the map must bend before the KL reaches 0 (it would read +560
+    there), so 0.49 is an optimistic target.
+  - **Two ways the curve can go, which the matches at steps 5,000 and
+    6,000 tell apart:**
+    - **A power law** fitted to the 100-step means from step 1,001
+      reaches 0.48 at about step 8,300 with its floor at 0, or about
+      11,300 with a free floor (0.27). It puts the step-5,000 match at
+      about +50 to +70.
+    - **The slope's own decay** over legs 2 to 4 points to a floor of
+      about 0.55 ± 0.07, above the target: the network would end the
+      stored games (about step 24,600, 25,503,807 decisions at 1,036 a
+      step) at most about +128, below its teachers. It puts the
+      step-5,000 match at about +20.
+  - **When, at the rates seen.** The run took 804 steps a day since
+    step 3,112 and 397 to 427 a day over whole legs, with its pauses.
+    Level with the teachers, if the power law holds: no earlier than
+    about 6 to 11 days from now (4,350 steps to step 8,300). The stored
+    games end about 26 to 52 days from now (20,650 steps).
