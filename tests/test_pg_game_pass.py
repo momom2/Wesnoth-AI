@@ -203,6 +203,58 @@ def test_a_recomputed_step_keeps_neither_its_staging_nor_the_memories_it_read(tm
 
 
 @needs_core
+def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_path, monkeypatch):
+    """The pass's total is the one the device summed before 2026-12-18,
+    bit for bit: float32, group by group in the groups' order, divided by
+    the game-sides where the network is. It waits in main memory wherever
+    the network is (parameters on the meta device stand for a card's), and
+    no group's gradient is alive while the next group's is computed, so the
+    device holds one gradient at a time."""
+    import gc as collector
+    import weakref
+
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    games, records, _ = _games_with_results(tmp_path)
+    config = GamePassConfig(streams=2, group_decisions=40)
+    old = GamePass(games.checkpoint, records, CPU, config)
+    try:                                    # run()'s summing before 2026-12-18, on the pass's device
+        total = {n: torch.zeros_like(q, dtype=torch.float32) for n, q in old.named}
+        norms = []
+        for _, group, grad, _, _ in old.group_gradients():
+            square = torch.zeros((), dtype=torch.float64, device=old.device)
+            for n, g in grad.items():
+                total[n] += g
+                square += (g.double() ** 2).sum()
+            norms.append(float(square.sqrt()) / len(group))
+    finally:
+        old.loader.close()
+    sides = sum(len(g) for g in old.groups)
+    before = {n: (t / sides).cpu() for n, t in total.items()}
+
+    p = GamePass(games.checkpoint, records, CPU, config)
+    compute, held, alive = p._group_gradient, [], []
+
+    def computing(group):
+        collector.collect()
+        alive.append(sum(ref() is not None for ref in held))
+        grad, r = compute(group)
+        held.extend(weakref.ref(g) for g in grad.values())
+        return grad, r
+
+    monkeypatch.setattr(p, "_group_gradient", computing)
+    result = p.run()
+    assert len(p.groups) > 2 and alive == [0] * len(p.groups)
+    assert sorted(result["total"]) == sorted(before) and result["norm"] > 0
+    assert all(torch.equal(result["total"][n], before[n]) for n in before)
+    assert [g["norm_per_side"] for g in result["groups"]] == norms
+
+    p.named = [(n, torch.nn.Parameter(torch.empty_like(q, device="meta"))) for n, q in p.named]
+    start = p._start()["total"]
+    assert {t.device.type for t in start.values()} == {"cpu"}
+    assert all(start[n].shape == q.shape and start[n].dtype == torch.float32 for n, q in p.named)
+
+
+@needs_core
 def test_under_lambda_each_game_side_is_weighted_by_its_own_later_estimates(tmp_path):
     """At lambda 0.9, in small groups: the pass is the uncut gradient of
     sum a_t log pi, a_t the blend of the game-side's own later logged

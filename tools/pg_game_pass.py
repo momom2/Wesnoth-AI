@@ -33,7 +33,9 @@ step's two forwards nothing of it waits on the device: its inputs are
 staged again from the positions, which the loader holds in main memory,
 and the memory states it read wait there too (`_HeldMemories`). So the
 device holds the weights, the gradient and one step's activations, however
-long the group. With `recompute_layers_from` each layer of the trunk is
+long the group. The pass's total waits in main memory, and a group's
+gradient is let go before the next group's is computed. With
+`recompute_layers_from` each layer of the trunk is
 recomputed in turn as well, in the steps of at least that many tokens
 (WesnothModel.recompute_layers_from): the device then holds one layer's
 activations of such a step, for one forward more of its trunk. The two
@@ -438,6 +440,25 @@ class GamePass:
             del grad, r                                   # the caller's to keep: the next group has the room
             self.loader.keep_only({g.file for g in following})
 
+    # ---- the pass -------------------------------------------------------------
+    def _start(self) -> Dict:
+        """The pass's state before its first group. The total is kept in
+        main memory, wherever the network is: on a card it would take as
+        much of it as the network's float32 weights."""
+        return {"total": {n: torch.zeros_like(p, dtype=torch.float32, device="cpu") for n, p in self.named},
+                "sums": torch.zeros(6, dtype=torch.float64), "decisions": 0, "shadow": 0,
+                "squares": [0.0, 0.0], "groups": []}
+
+    def _add(self, total: Dict[str, torch.Tensor], grad: Dict[str, torch.Tensor]) -> float:
+        """Adds a group's gradient into `total`, in main memory: float32
+        additions in the groups' order, as the device made them before
+        2026-12-18. The gradient's norm, read where it stands."""
+        square = torch.zeros((), dtype=torch.float64, device=self.device)
+        for n, g in grad.items():
+            total[n] += g.cpu()
+            square += (g.double() ** 2).sum()
+        return float(square.sqrt())
+
     def run(self) -> Dict:
         """The pass; the grad.pt dict (module docstring). Raises
         `GamePassRefused`, which carries the dict, when an exact check
@@ -445,30 +466,32 @@ class GamePass:
         t0 = time.time()
         if self.device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(self.device)
-        total = {n: torch.zeros_like(p, dtype=torch.float32) for n, p in self.named}
-        sums = torch.zeros(6, dtype=torch.float64, device=self.device)
-        decisions = shadow = 0
-        squares = [0.0, 0.0]                     # the weights' squares: at the pass's lambda, at 1
-        groups = []
+        s = self._start()
+        total, groups = s["total"], s["groups"]
+        sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
         for k, group, grad, r, seconds in self.group_gradients():
-            square = torch.zeros((), dtype=torch.float64, device=self.device)
-            for n, g in grad.items():
-                total[n] += g
-                square += (g.double() ** 2).sum()
+            norm = self._add(total, grad)
+            del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
-            decisions += r["decisions"]
-            shadow += r["shadow"]
-            squares = [a + b for a, b in zip(squares, r["squares"])]
+            s["decisions"] += r["decisions"]
+            s["shadow"] += r["shadow"]
+            # The weights' squares: at the pass's lambda, at 1.
+            s["squares"] = [a + b for a, b in zip(s["squares"], r["squares"])]
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
-                           "norm_per_side": float(square.sqrt()) / len(group)})
+                           "norm_per_side": norm / len(group)})
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
                      r["decisions"] / max(seconds, 1e-9))
         self.loader.close()
+        decisions, shadow, squares = s["decisions"], s["shadow"], s["squares"]
         n_sides = sum(len(g) for g in self.groups)
-        total = {n: (t / n_sides).cpu() for n, t in total.items()}
+        # Divided on the device, a parameter at a time, as before: a CUDA or
+        # ROCm build divides by a number as a product by its reciprocal
+        # (aten/src/ATen/native/cuda/BinaryDivTrueKernel.cu), the CPU by a
+        # division, so a division in main memory could move last bits.
+        total = {n: (to_device(t, self.device, pin=False) / n_sides).cpu() for n, t in total.items()}
         by_group: Dict[str, float] = {}
         for n, t in total.items():
             by_group[group_of(n)] = by_group.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
