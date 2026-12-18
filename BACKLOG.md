@@ -4,6 +4,42 @@ Live backlog for `docs/plan_20260904.md`. The pre-restart backlog
 (1,055 lines of rulings and open items, 2026-05 to 2026-09-04) is
 archived verbatim at `docs/archive/backlog_20260904.md`.
 
+## Open after the teaching's speed audit (2026-12-18)
+
+The audit of 2026-12-18 ranked what could speed the larger network's
+teaching without changing what it computes. Departure 12
+(`docs/large_network_prereg_20261204.md`) carries its first changes;
+pause C reads two more for a departure 13. Left open:
+
+- **Fewer drains in the teaching's step** (the one-copy staging study,
+  `training/metrics/one_copy_staging_20261218/DESIGN.md`). One staged
+  copy a time step, the audit's R9, gains about 1% of a step and is not
+  built. In the run's mode on Windows every copy and every fill drains
+  the queue, and the runtime hands kernels to the card only at such a
+  drain or past 256 commands, so the drains cause most of the card's
+  8.4% idle. Two levers, each to read on the card before a departure:
+  - **Note 1:** remove 14 of a time step's 18 card-to-card copies with
+    exact forms (`torch.where` in `wesnoth_ai/own_loss.py`'s
+    `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:75`,
+    `torch.maximum(..., out=)` at `tools/pg_game_pass.py:353`): 1.9 to
+    4.2% of a step by the study's model. Its
+    test must run the pass's own functions on the suite's games.
+  - **Note 3:** a mode in which fills and card-to-card copies do not
+    drain: about 4.7%. It changes departure 11's mode, so it needs its
+    own departure, an audit of the pass's host copies, and the order
+    test.
+- **The attention kernel at head size 64, retiled** (the audit's R15):
+  3 to 9% by estimate, several days of HIP work, not bit-exact. Not
+  started.
+- **An EMA of the weights as a reading only** (R11): whether the
+  constant learning rate's noise limits the teaching. Not started; low
+  confidence.
+- **`fix/rust-dead-exports`** is ready (CI green) and waits for the pin
+  move after departure 13, so that no pin carries a source the
+  installed wheel was not built from.
+- **Test files past 600 lines:** `tests/test_match_local.py` (837) and
+  `tests/test_teach_legs_local.py` (764).
+
 ## Open after the input change (2026-11-25)
 
 The branch `feature/input-facts` (the unit row of version 2 and the end of
