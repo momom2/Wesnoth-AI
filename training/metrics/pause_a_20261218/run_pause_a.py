@@ -84,7 +84,7 @@ RUN = HOME / "wesnoth_runs" / "large_network" / "teaching"
 PINNED = HOME / "wesnoth_runs" / "worktrees" / "run-20261207"
 GAMES_RUN = HOME / "wesnoth_runs" / "simple_loop"
 ROCM = HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe"
-PINNED_COMMIT, MAIN_COMMIT = "698442d7", "1b4a86c5"
+PINNED_COMMIT, MAIN_COMMIT = "698442d7", "d14dfc12"
 CODE_DIRS = ("tools", "wesnoth_ai", "scripts", "rust")
 NOT_CODE = ":(exclude)wesnoth_ai/__init__.py"     # the version alone, bumped by records landing on main
 ROUNDS = (609, 1027)                     # the teaching's games (its command: --rounds 609 1027)
@@ -101,7 +101,9 @@ SETTLE_S = 10.0                          # after a take whose launches did not w
 # The runtime's log: LOG_API (0x1) alone (clr's rocclr/utils/debug.hpp); every line carries its stamp and thread.
 AMD_LOG = {"AMD_LOG_LEVEL": "3", "AMD_LOG_MASK": "1"}
 # Part (b): the loop's play and pass at the larger network's settings (chain_20261207.py, step 7).
-B_GAMES, B_JOBS, B_WORKER_GAMES, B_MAX_BATCH = 16, 64, 8, 32
+# Forwards of at most 8 positions, the legs' matches' cap (--match-max-batch 8, departure 7): the run's
+# session's condition for the pause, so that no call is longer than the matches have shown on this card.
+B_GAMES, B_JOBS, B_WORKER_GAMES, B_MAX_BATCH = 16, 64, 8, 8
 B_PLAY_BUDGET_MIN, B_PLAY_CUT_MIN, B_PASS_CUT_MIN = 16.0, 20.0, 15.0
 B_PASS_GAMES, B_PASS_GAMES_LEAST = 6, 4            # 12 game-sides; at least 8 (2 groups of 4 at most)
 B_SEED_BASE = 960_000_000                          # clear of the loop's (100M + 1,000 a round) and the matches'

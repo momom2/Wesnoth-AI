@@ -82,8 +82,9 @@ Three questions, which nothing on record answers:
 
 - **Code:** the run's own, the pinned worktree at 698442d7, imported
   through `--code`. Only the worker, `profile_group.py`, comes from this
-  folder. `git diff 698442d7 1b4a86c5` over `tools/`, `wesnoth_ai/`,
-  `scripts/` and `rust/` holds only the version.
+  folder; the runner, which sets the worker's environment and reads the
+  card, runs from this checkout (`scripts/local_machine.py`'s `tool_env`
+  is the same code at 698442d7 and here).
 - **Mode:** `AMD_SERIALIZE_COPY=3` and no `AMD_SERIALIZE_KERNEL`, set by
   `scripts/local_machine.py`'s `tool_env` from `--wait-copies-only`, as
   `teach_legs_local.py` sets it for the run. The worker refuses any other
@@ -148,8 +149,11 @@ Three questions, which nothing on record answers:
 
 ### Part (b): step 7 in small, at 160M (about 35 minutes)
 
-- **Code:** main's at 1b4a86c5, which is this branch's. Its code folders
-  equal 698442d7's except the version. Nothing is modified.
+- **Code:** main's at d14dfc12 (0.53.1), merged into this branch, which
+  step 7 will run. Beside 698442d7 it holds the loop pass's total kept on
+  the host and its resumable save (0.53.0) and the server's fair order
+  (0.52.12): this part is their first run on the card. Nothing is
+  modified.
 - **Every kernel serialized** (`AMD_SERIALIZE_KERNEL=3`), the play
   included, as the entry on `main` registers. The wait changes no number
   the play computes; it only slows it.
@@ -160,7 +164,10 @@ Three questions, which nothing on record answers:
   - the network on both sides, at temperature 1, with memory 64 and
     `--log-decisions`;
   - 16 games, seeds from 960,000,000, with `--jobs 64 --worker-games 8
-    --inference-max-batch 32` (step 7's), fp16 serving;
+    --inference-max-batch 8`, fp16 serving. The cap is the legs'
+    matches' (departure 7), not step 7's 32: the run's session asked that
+    no forward of the pause be larger than the matches have run on this
+    card (its condition 3, 2026-12-18);
   - a time budget of 16 minutes, cut at 20.
 - **The pass:** `tools/pg_game_pass.py`'s own `main`, with step 7's
   arguments (`--device cuda --fp16 --packed-trunk --workers 6 --streams 4
@@ -216,7 +223,7 @@ Three questions, which nothing on record answers:
      that the level holds. It names what step 7 runs that was not read:
      the past-self form (26 of a round's 128 games against a past self,
      so two 160M servers on the card at once), forwards of 32 positions
-     (16 games in flight make forwards of at most 16), and step 7's
+     (the play's are capped at 8), and step 7's
      heaviest step. For the last, the pass's peak is carried to the
      heaviest step counted on 2026-12-14 (3,542 tokens) at departure 9's
      0.37 MB a token of torch's count, times the 1.185 torch reserves
@@ -317,8 +324,8 @@ Three questions, which nothing on record answers:
 - **One group at one state.** Other groups differ in size and in their
   shares.
 - **The play's peak is a floor for step 7's play.** It had 16 games in
-  flight, not 64, since `play_argv` caps the jobs at the games, so its
-  forwards held at most 16 positions, not 32. The cap of 32 is still
+  flight, not 64, since `play_argv` caps the jobs at the games, and its
+  forwards are capped at 8 positions, not 32. The cap of 32 is still
   unread, and so are two servers at once (the past-self games: R6's
   optional item c, not run here).
 - **The pass's peak is read on 12 game-sides,** whose heaviest step is
