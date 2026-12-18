@@ -595,6 +595,39 @@ def test_the_guard_reads_the_resets_in_this_process_with_the_runners_answers(mon
     assert tl.ResetGuard()._resets is tl.display_resets
 
 
+def test_a_reset_query_refused_while_two_hang_reads_as_hung_and_stops_the_teaching(monkeypatch):
+    """Through windows_api's bound on hung calls: a query that hangs once
+    is asked again and counts. A later check whose query hangs too, the
+    first not having ended, has its second asking refused without being
+    made: RESET_CHECK_TIMED_OUT, a reason for the guard, after two hangs
+    in the process's life where display_resets_since needs two in one
+    check. Once the hung queries end, the check counts again."""
+    import threading
+
+    import scripts.teach_local as tl
+    from scripts import windows_api
+    from scripts.local_machine import RESET_CHECK_TIMED_OUT
+    kind, release, answers, made = "test-reset-query", threading.Event(), [], []
+
+    def query():
+        made.append(answer := answers.pop(0))
+        return release.wait(30.0) if answer == "hang" else answer
+    monkeypatch.setattr(tl, "event_count", lambda channel, xpath, timeout_s: windows_api.answer_within(query, 0.1, kind))
+    try:
+        answers[:] = ["hang", 0]
+        assert tl.display_resets(0.0) == 0 and made == ["hang", 0]
+        answers[:], made[:] = ["hang", 1], []
+        assert tl.display_resets(0.0) == RESET_CHECK_TIMED_OUT and made == ["hang"] and answers == [1]
+        assert tl.ResetGuard()() == "the display-reset check gave no count twice after the teaching"
+        assert made == ["hang"]                     # refused twice, neither made
+    finally:
+        release.set()
+        for t in [t for t in threading.enumerate() if t.name == kind]:
+            t.join(5.0)
+    answers[:] = [1]
+    assert windows_api.stuck_calls(kind) == 0 and tl.display_resets(0.0) == 1
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows' System log")
 def test_the_guards_reading_counts_what_get_winevent_counts():
     """On the desktop: the display resets of the last year, read in this
@@ -710,27 +743,96 @@ def test_the_lines_of_steps_taken_again_are_kept_apart_and_read_as_the_first_one
     assert bare(_log(out, "probe.jsonl"), clock) == bare(first_probes, clock)
     replayed = [r for r in caplog.records if "replayed in this process" in r.getMessage()]
     assert replayed and all(r.levelno == logging.INFO and '"decisions"' in r.getMessage() for r in replayed)
+    assert sum(r.getMessage().startswith("the probe's games ") for r in replayed) == 1       # its first probe
 
 
 def test_a_replay_that_disagrees_with_its_log_is_a_warning(caplog):
     """The chunk's line names a count that should read 0; the tallies alone
-    make an ordinary line."""
+    (tools/pg_positions.py, `REPLAY_TALLIES`) make an ordinary line."""
     import logging
     from collections import Counter
     from types import SimpleNamespace
 
+    from tools.pg_positions import REPLAY_TALLIES
     from tools.pg_teach import Teaching
     t = Teaching.__new__(Teaching)
-    t.chunk = 7
-    chunk = SimpleNamespace(loader=SimpleNamespace(counts=Counter(decisions=40, shadow=1, side1=20, side2=20),
-                                                   wait_seconds=1.25))
+    loader = SimpleNamespace(counts=Counter(dict.fromkeys(REPLAY_TALLIES, 20)), wait_seconds=1.25)
     with caplog.at_level(logging.INFO, logger="pg_teach"):
-        t._replayed(chunk)
-        chunk.loader.counts.update(legal_count_mismatch=2, v_nonfinite=1)
-        t._replayed(chunk)
+        t._replayed("chunk 7", loader)
+        loader.counts.update(legal_count_mismatch=2, v_nonfinite=1)
+        t._replayed("chunk 7", loader)
     plain, off = caplog.records[-2:]
-    assert plain.levelno == logging.INFO and "chunk 7" in plain.getMessage() and "1.2 s waiting" in plain.getMessage()
+    assert plain.levelno == logging.INFO and plain.getMessage().startswith("chunk 7 replayed in this process: ")
+    assert "1.2 s waiting" in plain.getMessage()
     assert off.levelno == logging.WARNING and off.getMessage().endswith("(not 0: legal_count_mismatch, v_nonfinite)")
+
+
+@needs_core
+def test_a_chunks_replay_workers_end_before_its_line_is_written(tmp_path, monkeypatch):
+    """The chunk's loader is closed before its replay's line is written: a
+    line that fails leaves no replay process behind, and its error is the
+    one raised."""
+    from tools.pg_positions import PositionLoader
+    from tools.pg_teach import Teaching
+    games, run = _run_dir(tmp_path, 1)
+    t = _teaching(tmp_path / "teach", _fresh(tmp_path, games), run, 1, streams=2)
+    events, close = [], PositionLoader.close
+    monkeypatch.setattr(PositionLoader, "close", lambda self: events.append("closed") or close(self))
+
+    def failing(self, what, loader):
+        events.append(what)
+        raise RuntimeError("the line")
+    monkeypatch.setattr(Teaching, "_replayed", failing)
+    with pytest.raises(RuntimeError, match="the line"):
+        t.run(steps=1)
+    assert events == ["closed", "chunk 0"] and t.step == 1
+
+
+def test_a_probes_row_is_kept_before_its_replay_line_is_written(tmp_path, monkeypatch):
+    """The first probe's row is in probe.jsonl and in the run's probes
+    before the line of what its replay counted is written: a line that
+    fails loses no row, and its error is the one raised."""
+    from tools.pg_teach import Teaching, TeachPass
+    games, run = _run_dir(tmp_path, 1)
+    monkeypatch.setattr(TeachPass, "read", lambda self: {
+        "game_sides": 1, "decisions": 1, "policy_ce": 3.0, "teacher_kl": 0.0, "value_ce": 0.0,
+        "value_se": 0.0, "teacher_value_se": 0.0})
+    t = _teaching(tmp_path / "teach", _fresh(tmp_path, games), run, 1, streams=2, probe_games=2, probe_every=1)
+    lines = []
+
+    def failing(self, what, loader):
+        lines.append((what, _log(tmp_path / "teach", "probe.jsonl"), sorted(self.probes)))
+        raise RuntimeError("the line")
+    monkeypatch.setattr(Teaching, "_replayed", failing)
+    with pytest.raises(RuntimeError, match="the line"):
+        t.probe()
+    [(what, rows, probes)] = lines
+    assert what == "the probe's games" and [r["step"] for r in rows] == [0] and probes == [0]
+
+
+def test_a_logs_rewriting_says_what_it_moved_and_what_it_dropped(tmp_path, caplog):
+    """At a start, a log of the run holding rows of steps after the state's,
+    a last line cut short, both, or neither but another layout, is written
+    again and the line says which; a log as the tool wrote it is left."""
+    import logging
+
+    from tools.pg_teach import Teaching
+    t = Teaching.__new__(Teaching)
+    t.out, t.step = tmp_path, 2
+    rows = "".join(json.dumps({"step": k}) + "\n" for k in (1, 2))
+    for held, said in ((rows + json.dumps({"step": 3}) + "\n", "1 of its rows, of steps after the last save, moved "
+                        "to log.retaken.jsonl"),
+                       (rows + '{"step": 3, "deci', "a last line cut short dropped"),
+                       (rows + json.dumps({"step": 3}) + "\n" + '{"st', "1 of its rows, of steps after the last "
+                        "save, moved to log.retaken.jsonl; a last line cut short dropped"),
+                       (rows.replace("\n", "\n\n"), "the same rows, laid out as the tool writes them"),
+                       (rows, None)):
+        (tmp_path / "log.jsonl").write_text(held, encoding="utf-8")
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="pg_teach"):
+            assert [r["step"] for r in t._trim("log.jsonl")] == [1, 2]
+        assert (tmp_path / "log.jsonl").read_text(encoding="utf-8") == rows
+        assert [r.getMessage() for r in caplog.records] == ([] if said is None else [f"log.jsonl written again: {said}"])
 
 
 @needs_core

@@ -85,7 +85,8 @@ where the sample stands); log.jsonl, one line a step; probe.jsonl, one
 line a probe; pi.pt, the network as a checkpoint the players load, written
 when the tool ends. At each chunk's end, and when the tool leaves inside
 one, teach.log has a line of what the replay of its games counted
-(tools/pg_positions.py) and of the seconds the steps waited for them.
+(tools/pg_positions.py) and of the seconds the steps waited for them; the
+probe's games have theirs at a process's first probe.
 
 **Ended from outside** (scripts/teach_legs_local.py, when the machine's
 user takes the GPU; a restart of the machine), the tool goes on from
@@ -123,6 +124,7 @@ from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms, norm, squares  # 
 from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
+from tools.pg_positions import disagreements  # noqa: E402
 from tools.sequence_setup import ARCH  # noqa: E402
 from wesnoth_ai.checkpoint_structure import checkpoint_structure  # noqa: E402
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
@@ -147,8 +149,6 @@ def card_memory() -> Optional[Tuple[float, float]]:
     return others_memory_mb(memory, {pid}), own
 
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
-# The replay's counts that tally what it read (tools/pg_positions.py, `positions_of`); any other is a disagreement.
-REPLAY_TALLIES = ("decisions", "shadow", "side1", "side2")
 
 
 def atomic_save(obj, path: Path) -> None:
@@ -369,10 +369,16 @@ class Teaching:
         rows = _rows(path)
         kept = [r for r in rows if int(r["step"]) <= self.step]
         text = "".join(json.dumps(r) + "\n" for r in kept)
-        if path.is_file() and path.read_text(encoding="utf-8") != text:
-            self._keep_retaken(name, [r for r in rows if int(r["step"]) > self.step])
-            log.info("%s: written again without a line cut short, %d rows of steps after the last save moved to %s",
-                     name, len(rows) - len(kept), retaken_name(name))
+        held = path.read_text(encoding="utf-8") if path.is_file() else text
+        if held != text:
+            later = [r for r in rows if int(r["step"]) > self.step]
+            self._keep_retaken(name, later)
+            done = []
+            if later:
+                done.append(f"{len(later)} of its rows, of steps after the last save, moved to {retaken_name(name)}")
+            if sum(1 for line in held.splitlines() if line.strip()) > len(rows):
+                done.append("a last line cut short dropped")
+            log.info("%s written again: %s", name, "; ".join(done) or "the same rows, laid out as the tool writes them")
             tmp = path.with_name(path.name + ".tmp")
             tmp.write_text(text, encoding="utf-8")
             os.replace(tmp, path)
@@ -457,18 +463,20 @@ class Teaching:
         chunk_pass.keep_layers_together(together)
         return {"layers_together": together, "others_mb": held, "own_mb": own}
 
-    def _replayed(self, chunk_pass: TeachPass) -> None:
-        """teach.log's line of what the chunk's replay counted in this
-        process (tools/pg_positions.py, `positions_of`) and of the seconds
-        its steps waited for positions, which their `seconds` include. A
-        count other than the tallies (a replayed position that disagrees
-        with its log, a logged estimate that is not finite) makes it a
-        warning: each should read 0."""
-        counts = dict(sorted(chunk_pass.loader.counts.items()))
-        off = sorted(k for k, n in counts.items() if n and k not in REPLAY_TALLIES)
+    def _replayed(self, what: str, loader) -> None:
+        """teach.log's line of what the replay of `what`'s games counted in
+        this process (`loader`'s counts: tools/pg_positions.py,
+        `positions_of`) and of the seconds the steps waited for positions,
+        which their `seconds` include (none for the probe's, replayed on
+        this thread within its first reading). A count other than the
+        tallies (a replayed position that disagrees with its log, a logged
+        estimate that is not finite) makes it a warning: each should read
+        0."""
+        counts = dict(sorted(loader.counts.items()))
+        off = disagreements(counts)
         (log.warning if off else log.info)(
-            "chunk %d replayed in this process: %s; %.1f s waiting for positions%s", self.chunk, json.dumps(counts),
-            chunk_pass.loader.wait_seconds, f" (not 0: {', '.join(off)})" if off else "")
+            "%s replayed in this process: %s; %.1f s waiting for positions%s", what, json.dumps(counts),
+            loader.wait_seconds, f" (not 0: {', '.join(off)})" if off else "")
 
     def _leave_for_room(self) -> int:
         """Ends at a step's edge for a fresh process to take the layers
@@ -515,13 +523,16 @@ class Teaching:
         first probe's."""
         if not self.config.probe_every or not self.probe_games or self.step in self.probes:
             return None
-        if self._probe_pass is None:
+        first = self._probe_pass is None
+        if first:
             self._probe_pass = self._pass(self.probe_games, "probe", 0)
         t0 = time.perf_counter()
         row = {"step": self.step, **self._probe_pass.read(), "seconds": time.perf_counter() - t0,
                "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._append("probe.jsonl", row)
         self.probes[self.step] = row
+        if first:                                   # after the row is kept; later readings count nothing
+            self._replayed("the probe's games", self._probe_pass.loader)
         log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
                  "%.4f, value CE %.4f (squared error %.3f, the players' %.3f)", self.step, row["game_sides"],
                  row["decisions"], row["seconds"], row["policy_ce"], row["teacher_kl"], row["value_ce"],
@@ -619,8 +630,8 @@ class Teaching:
                         self.save()
                         saved = now
             finally:
-                self._replayed(chunk_pass)
-                chunk_pass.loader.close()
+                chunk_pass.loader.close()                # first: the replay's workers end whatever the line does
+                self._replayed(f"chunk {self.chunk}", chunk_pass.loader)
             self.chunk += 1
             self.group = 0
         return self._end("DONE", 0)
