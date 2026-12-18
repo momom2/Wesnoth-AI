@@ -1,0 +1,88 @@
+"""The simple loop's play (scripts/simple_loop_local.py, step 1 of a
+round): a round's seeds and its past self, run_elo_batch's command line
+for a set of games and its time limits, and the games of a set the pass
+can train on."""
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+from scripts.match_local import POOL
+
+SLOTS = 64                  # the memory both players play at (configs/reference_player.json's)
+SEED_BASE = 100_000_000     # clear of the earlier rounds' seeds (10M + k * 1M, 39 rounds planned: under 50M)
+ROUND_SEEDS = 1000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +500
+PAST_SEED_OFFSET = 500
+LOST_MAX = 2                # games a round may lack (a failed slot, a game killed past its time)
+# A game of the play is killed past this many minutes, which bounds a hung
+# one. run_elo_batch's own limit, 20, would cut the larger shape's longest
+# games for their length. At 64 games in flight on one server of that shape
+# (63.9 positions a second in step 1, docs/large_network_prereg_20261204.md)
+# a game takes about 1 s a decision; the 1,664 games of rounds 1028-1040
+# took 1,415 decisions at the 99th percentile and 2,230 at most: about 24
+# and 37 min there. A shorter play budget lowers it (`play_limits`).
+GAME_TIMEOUT_MIN = 60
+# The play's time budget is its cut less this: run_elo_batch starts no game
+# past the budget and lets the games in flight run on, for this long before the cut.
+PLAY_DRAIN_MIN = 10
+TIMED_OUT = "timeout_kill"  # tools/run_elo_batch.py's outcome_a for a game it killed: it leaves no record to train on
+PLAY_ENDS = (0, 4)          # tools/run_elo_batch.py's ends with every slot played: complete, replacements spent
+
+
+def round_seeds(k: int) -> Dict[str, int]:
+    """Round k's seed bases: its self-play games' and its past-self games'."""
+    base = SEED_BASE + k * ROUND_SEEDS
+    return {"self": base, "past": base + PAST_SEED_OFFSET}
+
+
+def draw_past(pool: List[dict], seed: int, k: int) -> dict:
+    """Round k's past self: a uniform draw from the pool, a pure function
+    of the run's seed and the round, so a resumed round draws the same."""
+    if not pool:
+        raise ValueError("the pool is empty")
+    return random.Random(f"{seed}|past|{k}").choice(sorted(pool, key=lambda m: m["step"]))
+
+
+def play_limits(cut_min: float) -> Tuple[float, float]:
+    """(the time budget, a game's time limit), in minutes, of a play cut at
+    cut_min. The limit is GAME_TIMEOUT_MIN, or the budget when that is
+    shorter: a game hung from the play's start is then killed before the
+    cut, with PLAY_DRAIN_MIN to spare, and leaves its set short of one
+    game rather than cut whole."""
+    budget = cut_min - PLAY_DRAIN_MIN
+    return budget, min(float(GAME_TIMEOUT_MIN), budget)
+
+
+def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
+              jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0) -> List[str]:
+    """run_elo_batch's command line for a round's games: both players
+    sampling at temperature 1 with no offset at SLOTS memory slots, their
+    decisions logged, every slot played once (no replacement: a game
+    without a winner is kept, and trains at z = 0), a game killed past
+    game_timeout_min minutes (`play_limits`). `max_batch` caps the
+    positions of one forward (0: the games in flight, the tool's
+    default)."""
+    return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
+             "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
+             "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
+             "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
+             "--per-game-timeout-min", f"{game_timeout_min:g}", "--seed-base", str(seed_base)] + POOL
+            + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
+            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
+
+
+def count_results(d: Path) -> int:
+    """The games of a set the pass can train on: the result files in `d`
+    whose outcome reads and is not TIMED_OUT. A game killed past its time
+    is a missing game, and so is a result that does not read
+    (run_elo_batch plays its slot again)."""
+    n = 0
+    for p in d.glob("game_*.json"):
+        try:
+            outcome = json.loads(p.read_text(encoding="utf-8")).get("outcome_a")
+        except (OSError, ValueError):
+            continue
+        n += outcome != TIMED_OUT
+    return n

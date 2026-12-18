@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.local_machine as lm  # noqa: E402
 import scripts.simple_loop_local as sl  # noqa: E402
+import scripts.simple_loop_play as slp  # noqa: E402
 
 GAMES, PAST = 16, 4
 
@@ -311,7 +312,7 @@ class TimedOut(FakeTools):
         rc = super().__call__(out, name, cmd, *rest, **kw)
         if cmd[0] == "tools/run_elo_batch.py" and "(self)" in name:
             for p in sorted(Path(cmd[cmd.index("--outdir") + 1]).glob("game_*.json"))[:self.n]:
-                p.write_text(json.dumps({"outcome_a": sl.TIMED_OUT, "timeout_min": sl.GAME_TIMEOUT_MIN}),
+                p.write_text(json.dumps({"outcome_a": slp.TIMED_OUT, "timeout_min": sl.GAME_TIMEOUT_MIN}),
                              encoding="utf-8")
         return rc
 
@@ -341,7 +342,7 @@ def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
     d = tmp_path / "count"
     d.mkdir()
     for name, text in (("game_a.json", "{}"), ("game_b.json", json.dumps({"outcome_a": "win"})),
-                       ("game_c.json", json.dumps({"outcome_a": sl.TIMED_OUT})), ("game_d.json", '{"outc'),
+                       ("game_c.json", json.dumps({"outcome_a": slp.TIMED_OUT})), ("game_d.json", '{"outc'),
                        ("failed_e.json", "{}")):
         (d / name).write_text(text, encoding="utf-8")
     assert sl.count_results(d) == 2

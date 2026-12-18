@@ -16,7 +16,8 @@ One round is one optimizer step:
    game killed past its time limit (`play_limits`: GAME_TIMEOUT_MIN
    minutes, or the play's time budget when that is shorter) leaves no
    record and is missing: a set short of more than LOST_MAX games ends
-   the run.
+   the run. The play's seeds, command line and limits are in
+   scripts/simple_loop_play.py.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -86,13 +87,12 @@ import argparse
 import json
 import math
 import os
-import random
 import shutil
 import statistics
 import sys
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
@@ -103,39 +103,25 @@ from scripts.local_machine import (  # noqa: E402
     default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
     reset_reason, run_match, run_tool,
 )
-from scripts.match_local import EXIT_HALTED, OWN_STOPS, POOL, driver_ends  # noqa: E402
+from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
+from scripts.simple_loop_play import (  # noqa: E402
+    GAME_TIMEOUT_MIN, LOST_MAX, PAST_SEED_OFFSET, PLAY_DRAIN_MIN, PLAY_ENDS, ROUND_SEEDS, SEED_BASE, SLOTS,
+    count_results, draw_past, play_argv, play_limits, round_seeds,
+)
 from tools.eval_provenance import file_sha256  # noqa: E402
 
 GAMES = 128                 # a round's games (user ruling 2026-11-17, a number to revise)
 PAST_GAMES = 26             # 20% of them against a past self (user ruling 2026-11-17)
-SLOTS = 64                  # the memory both players play at (configs/reference_player.json's)
-SEED_BASE = 100_000_000     # clear of the earlier rounds' seeds (10M + k * 1M, 39 rounds planned: under 50M)
-ROUND_SEEDS = 1000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +500
-PAST_SEED_OFFSET = 500
 MATCH_EVERY = 16            # rounds between matches: about four a day at the measured 23 min a round
 MATCH_GAMES = 800           # decisive games a match (CLAUDE.md, "Strength claims")
 KILL_SE = 3.0               # the kill criterion's standard errors
 BLOWUP_FACTOR = 10.0        # the blow-up warning's factor over the median norm
 BLOWUP_MIN_ROUNDS = 5       # rounds of norms before the warning reads
-LOST_MAX = 2                # games a round may lack (a failed slot, a game killed past its time)
 KEEP_LATEST = 2             # rounds whose checkpoints are kept beside the pool's
 JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
-# A game of the play is killed past this many minutes, which bounds a hung
-# one. run_elo_batch's own limit, 20, would cut the larger shape's longest
-# games for their length. At 64 games in flight on one server of that shape
-# (63.9 positions a second in step 1, docs/large_network_prereg_20261204.md)
-# a game takes about 1 s a decision; the 1,664 games of rounds 1028-1040
-# took 1,415 decisions at the 99th percentile and 2,230 at most: about 24
-# and 37 min there. A shorter play budget lowers it (`play_limits`).
-GAME_TIMEOUT_MIN = 60
-# The play's time budget is its cut less this: run_elo_batch starts no game
-# past the budget and lets the games in flight run on, for this long before the cut.
-PLAY_DRAIN_MIN = 10
-TIMED_OUT = "timeout_kill"  # tools/run_elo_batch.py's outcome_a for a game it killed: it leaves no record to train on
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
-PLAY_ENDS = (0, 4)          # tools/run_elo_batch.py's ends with every slot played: complete, replacements spent
 
 
 class RunFailed(Exception):
@@ -149,48 +135,6 @@ def round_dir(out: Path, k: int) -> Path:
 def checkpoint_of(out: Path, k: int) -> Path:
     """The network after round k (round 0: the start network's copy)."""
     return round_dir(out, k) / "pi.pt"
-
-
-def round_seeds(k: int) -> Dict[str, int]:
-    """Round k's seed bases: its self-play games' and its past-self games'."""
-    base = SEED_BASE + k * ROUND_SEEDS
-    return {"self": base, "past": base + PAST_SEED_OFFSET}
-
-
-def draw_past(pool: List[dict], seed: int, k: int) -> dict:
-    """Round k's past self: a uniform draw from the pool, a pure function
-    of the run's seed and the round, so a resumed round draws the same."""
-    if not pool:
-        raise ValueError("the pool is empty")
-    return random.Random(f"{seed}|past|{k}").choice(sorted(pool, key=lambda m: m["step"]))
-
-
-def play_limits(cut_min: float) -> Tuple[float, float]:
-    """(the time budget, a game's time limit), in minutes, of a play cut at
-    cut_min. The limit is GAME_TIMEOUT_MIN, or the budget when that is
-    shorter: a game hung from the play's start is then killed before the
-    cut, with PLAY_DRAIN_MIN to spare, and leaves its set short of one
-    game rather than cut whole."""
-    budget = cut_min - PLAY_DRAIN_MIN
-    return budget, min(float(GAME_TIMEOUT_MIN), budget)
-
-
-def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
-              jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0) -> List[str]:
-    """run_elo_batch's command line for a round's games: both players
-    sampling at temperature 1 with no offset at SLOTS memory slots, their
-    decisions logged, every slot played once (no replacement: a game
-    without a winner is kept, and trains at z = 0), a game killed past
-    game_timeout_min minutes (`play_limits`). `max_batch` caps the
-    positions of one forward (0: the games in flight, the tool's
-    default)."""
-    return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
-             "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
-             "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
-             "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
-             "--per-game-timeout-min", f"{game_timeout_min:g}", "--seed-base", str(seed_base)] + POOL
-            + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
-            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
 
 
 def blowup(norm: float, previous: List[float]) -> Optional[str]:
@@ -230,21 +174,6 @@ def prunable(done: int, pool_steps: List[int]) -> List[int]:
     but the pool's and the latest KEEP_LATEST."""
     keep = set(pool_steps) | set(range(done - KEEP_LATEST + 1, done + 1))
     return [k for k in range(done + 1) if k not in keep]
-
-
-def count_results(d: Path) -> int:
-    """The games of a set the pass can train on: the result files in `d`
-    whose outcome reads and is not TIMED_OUT. A game killed past its time
-    is a missing game, and so is a result that does not read
-    (run_elo_batch plays its slot again)."""
-    n = 0
-    for p in d.glob("game_*.json"):
-        try:
-            outcome = json.loads(p.read_text(encoding="utf-8")).get("outcome_a")
-        except (OSError, ValueError):
-            continue
-        n += outcome != TIMED_OUT
-    return n
 
 
 def _read_json(path: Path, default):
