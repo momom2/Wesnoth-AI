@@ -83,11 +83,13 @@ start has been logged for DRIVER_QUIET_MIN minutes.
 - The match plays an attempt again by itself after such a start
   (scripts/match_local.py), and lists it in its warnings.log
   (`driver_ends`): one listed writes LAUNCH_WAIT as well, however the
-  match ended. This runner does not play a match again after its own
-  stops (OWN_STOPS: 2, a STOP file in its directory, after which it is
+  match ended; the reason of a stop at the match goes in the file first.
+  This runner does not play a match again after its own stops
+  (OWN_STOPS: 2, a STOP file in its directory, after which it is
   recorded as it is; 5, a display reset or its own DRIVER_ENDS_MAX-th
-  end at a start, which stops the run), nor after an end that followed
-  a start the match rode out itself: no start is ridden out twice.
+  end at a start, which stops the run, and the run's STOP names the
+  match's), nor after an end that followed a start the match rode out
+  itself: no start is ridden out twice.
 - DRIVER_ENDS_MAX such ends in a row with no step between them stop the
   run: the card does not come back by itself.
 - The tool's own stops (5, 6) stand whatever the driver did.
@@ -395,6 +397,18 @@ class Legs:
         os.replace(tmp, d / "pi.pt")
         return d / "pi.pt"
 
+    def note_driver_ends(self, step: int, d: Path) -> None:
+        """The attempts the match in `d` played again by itself after a
+        start of the display driver (scripts/match_local.py), however it
+        ended: in warnings.log, and the next leg runs serialized all the
+        same."""
+        ends = driver_ends(d)
+        if ends:
+            why = (f"the match at step {step} had {len(ends)} attempt(s) end at a start of the display driver "
+                   f"(the last: {ends[-1]})")
+            log(self.out, why, name="warnings.log")
+            self.wait_back(f"{why}: the order test is owed on this driver")
+
     def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
         """The match of the network after `step` steps: its line in
         legs.json, or None when the run stops (a STOP file while waiting, a
@@ -425,20 +439,20 @@ class Legs:
             if status is not None:
                 self.status = status
                 return None
-        ends = driver_ends(d)
-        if ends:
-            # The match played an attempt again by itself after a start of the display driver
-            # (scripts/match_local.py), however it ended: the next leg runs serialized all the same.
-            why = (f"the match at step {step} had {len(ends)} attempt(s) end at a start of the display driver "
-                   f"(the last: {ends[-1]})")
-            log(self.out, why, name="warnings.log")
-            self.wait_back(f"{why}: the order test is owed on this driver")
         if n or rc == EXIT_HALTED:
+            own = d / "STOP"
+            said = own.read_text(encoding="utf-8").strip() if own.is_file() else ""
             why = (reset_reason(n, f"the match at step {step}") if n
-                   else f"the match at step {step} stopped itself (rc {EXIT_HALTED})")
-            self.wait_back(why)
+                   else f"the match at step {step} stopped itself (rc {EXIT_HALTED})" + (f": {said}" if said else ""))
+            self.wait_back(why)                 # first: LAUNCH_WAIT names what stopped the run
+            self.note_driver_ends(step, d)
+            if own.is_file():
+                # Left there, the match's own STOP ends it at the next start (exit 2): its reading recorded short.
+                why += (f"; the match's own STOP file {own} stands too" + (f" ({said})" if n and said else "")
+                        + ": delete both to resume")
             self.status = self.halt(why)
             return None
+        self.note_driver_ends(step, d)
         if rc is None:
             self.status = EXIT_STOP
             return None

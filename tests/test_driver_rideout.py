@@ -143,11 +143,16 @@ def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(t
             assert why in text and "the order test is owed on this driver" in text
 
 
+# What match_local's STOP says when a reset stops it (EXIT_HALTED).
+MATCH_STOP = "1 display-driver reset(s) (System event 4101) during the match"
+
+
 class MatchEnds(Tools):
     """Tools whose first match ends `rc` with no result, after adding
     `logged` lines to its warnings.log as match_local adds one for each
     attempt it played again after a start of the driver (`rc` None: it is
-    stopped, as for the user's programs); the next reads 0 Elo whole."""
+    stopped, as for the user's programs; EXIT_HALTED: it writes its STOP
+    first, as match_local does); the next reads 0 Elo whole."""
 
     def __init__(self, rc, logged=0):
         super().__init__([])
@@ -163,16 +168,18 @@ class MatchEnds(Tools):
         with open(d / "warnings.log", "a", encoding="utf-8") as f:
             f.writelines(f"match attempt {k + 1} ended rc=1 as Windows configured or started the display driver "
                          f"(1 such event(s))\n" for k in range(self.logged))
+        if self.rc == ml.EXIT_HALTED:
+            (d / "STOP").write_text(MATCH_STOP + "\n", encoding="utf-8")
         if self.rc is None:
             raise ToolStopped("a STOP file")
         return self.rc
 
 
-def _legs(tmp_path, tools, starts, *flag):
+def _legs(tmp_path, tools, starts, *flag, resets=lambda t0: 0):
     args = tl.parse_args(["--out", str(tmp_path), "--leg-steps", "10", "--python", "gpu-python",
                           "--tools-python", "cpu-python", *flag])
     args.out.mkdir(parents=True, exist_ok=True)
-    legs = tl.Legs(args, ["--start", "fresh.pt"], runner=tools, resets=lambda t0: 0, driver_starts=starts)
+    legs = tl.Legs(args, ["--start", "fresh.pt"], runner=tools, resets=resets, driver_starts=starts)
     legs.poll_s, legs.settle_s, legs.driver_quiet_s = 0.01, 0.0, 0.0
     return legs
 
@@ -184,7 +191,8 @@ def test_the_legs_do_not_play_again_a_match_that_stopped_itself_or_rode_out_a_st
     DRIVER_ENDS_MAX-th end at a start, 5, which stop the run), nor after
     an end that followed an attempt it played again itself (its
     warnings.log grew). The starts are not even asked for. A match that
-    rode one out writes LAUNCH_WAIT under --wait-copies-only."""
+    rode one out writes LAUNCH_WAIT under --wait-copies-only. The run's
+    STOP names the match's own, which a resumed run must find gone too."""
     flag = (tl.WAIT_COPIES_ONLY,)
     answers = [3]
     halted = _legs(tmp_path / "halted", MatchEnds(ml.EXIT_HALTED), lambda t0: answers.pop(0), *flag)
@@ -192,6 +200,10 @@ def test_the_legs_do_not_play_again_a_match_that_stopped_itself_or_rode_out_a_st
         "leg to step 10", "match at step 10"]
     assert "the match at step 10 stopped itself (rc 5)" in (halted.out / "STOP").read_text(encoding="utf-8")
     assert answers == [3] and (halted.out / tl.LAUNCH_WAIT).exists()
+    own = halted.out / "matches" / "step_000010" / "STOP"
+    assert (halted.out / "STOP").read_text(encoding="utf-8") == (
+        f"the match at step 10 stopped itself (rc 5): {MATCH_STOP}; the match's own STOP file {own} stands too: "
+        f"delete both to resume\n")
 
     stopped = _legs(tmp_path / "stopped", MatchEnds(ml.EXIT_STOP), lambda t0: answers.pop(0), *flag)
     assert stopped.run() == 0 and [n for n, _ in stopped.runner.calls] == [
@@ -206,6 +218,31 @@ def test_the_legs_do_not_play_again_a_match_that_stopped_itself_or_rode_out_a_st
     why = "the match at step 10 had 1 attempt(s) end at a start of the display driver (the last: match attempt 1"
     assert why in (rode.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
     assert why in (rode.out / "warnings.log").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("cause", ["reset", "halted", "both"])
+def test_launch_wait_names_the_stop_at_a_match_before_the_starts_it_rode_out(tmp_path, cause):
+    """The match played an attempt again after a start of the driver, then
+    the run stopped at it: for a display reset while it ran (it ended
+    rc=1), for its own stop (rc 5, its STOP written), or for both, as when
+    the match saw the reset too. LAUNCH_WAIT names that stop, the first
+    cause; the match's end at the start is in warnings.log all the same,
+    and the run's STOP names the match's own when it stands."""
+    tools = MatchEnds(1 if cause == "reset" else ml.EXIT_HALTED, logged=1)
+    asked = []
+    legs = _legs(tmp_path, tools, asked.append, tl.WAIT_COPIES_ONLY,
+                 resets=lambda t0: int(cause != "halted" and tools.calls[-1][0].startswith("match")))
+    assert legs.run() == tl.EXIT_FAILED and [n for n, _ in tools.calls] == ["leg to step 10", "match at step 10"]
+    first = ("1 display-driver reset(s) (System event 4101) during the match at step 10" if cause != "halted"
+             else f"the match at step 10 stopped itself (rc 5): {MATCH_STOP}")
+    assert (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8") == first + "\n" and asked == []
+    assert "the match at step 10 had 1 attempt(s) end at a start of the display driver (the last: match attempt 1" in (
+        legs.out / "warnings.log").read_text(encoding="utf-8")
+    own = legs.out / "matches" / "step_000010" / "STOP"
+    stop = {"reset": first,
+            "halted": f"{first}; the match's own STOP file {own} stands too: delete both to resume",
+            "both": f"{first}; the match's own STOP file {own} stands too ({MATCH_STOP}): delete both to resume"}
+    assert (legs.out / "STOP").read_text(encoding="utf-8") == stop[cause] + "\n"
 
 
 @pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
