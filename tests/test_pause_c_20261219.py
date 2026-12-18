@@ -428,6 +428,20 @@ def test_a_part_whose_processes_outlive_it_leaves_no_card_done(tmp_path, windows
         end_naming(a.out)
 
 
+def test_a_process_under_the_runner_from_before_a_part_is_not_the_parts(tmp_path, windows):
+    """Only the processes a part started are counted after its end: one
+    the runner had under it before the part began (on Linux, a
+    multiprocessing resource tracker of the process) is not the part's."""
+    before = sleeper()
+    try:
+        time.sleep(0.5)
+        a, parts = pause(tmp_path, windows, dq={**DQ_READ, "sleep": 1})      # polled while it runs
+        assert R.Pause(a, parts).run() == 0
+        assert (a.out / checks.CARD_DONE).is_file() and not (a.out / checks.FAULT).exists()
+    finally:
+        kill_tree(before, grace_s=2.0)
+
+
 def test_the_reading_after_card_done_is_bounded(tmp_path, windows, monkeypatch):
     """ENDED stands within AFTER_MIN of CARD_DONE: Windows' reading after
     it is given up past AFTER_READ_S, and a count of the resets not read is

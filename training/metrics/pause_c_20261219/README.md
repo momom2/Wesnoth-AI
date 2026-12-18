@@ -152,7 +152,8 @@ runner's.
   - the user's programs;
   - the minutes left, again.
 - **During each part,** every 2 s (`Pause.poll`):
-  - the processes under the runner, each recorded with its start time;
+  - the processes under the runner that were not there as the part
+    began (the part's), each recorded with its start time;
   - whether the check's tests have started their pytest;
   - what the part's logs have gained (its console, `dq.log` or
     `fp16.log`, and the `.log` files in its folder): a HIP error's text
@@ -161,8 +162,8 @@ runner's.
   - an `ABORT` file.
 - **After each part,** whatever ended it:
   - its processes are given 8 s to be gone. One still alive is a fault,
-    and `CARD_DONE` is not written. They are each process recorded
-    during the part that still lives with the same start time, and any
+    and `CARD_DONE` is not written. They are each process of the part
+    recorded during it that still lives with the same start time, and any
     python process whose command line names the output folder (every
     process of a check carries it there). The second finds a process
     whose parent died, such as an interpreter left behind when its venv's

@@ -162,7 +162,8 @@ class Pause:
                               "not_ordinary": []}
         self.running: Optional[Dict] = None       # the record of the part whose check runs
         self.running_part: Optional[Part] = None
-        self.seen: Dict[int, float] = {}          # each process seen under the runner during a part: its start time
+        self.seen: Dict[int, float] = {}          # each process a part started, seen under the runner: its start time
+        self.before: Dict[int, float] = {}        # the processes under the runner as the part began: not the part's
         self.scanned: Dict[Path, int] = {}        # how far the poll has read each part's log
         self.folder = (str(self.out), self.out.as_posix())    # every process of a part names it
         self.windows_read = False
@@ -230,14 +231,16 @@ class Pause:
         return [self.out / f"{part.name}.log"] + sorted((self.out / part.name).glob("*.log"))
 
     def poll(self) -> Optional[str]:
-        """During a part, every POLL_S: the processes under the runner,
-        recorded (`survivors`); the first sight of a pytest under the runner
+        """During a part, every POLL_S: the processes under the runner that
+        were not there as it began, recorded (`survivors`); the first sight
+        of a pytest under the runner
         (a check's tests running, past the machine's lock: readings.read_dq);
         a HIP error's text in what the part's logs gained, which ends the
         part at once (tool() reads it as a fault); and ABORT. The user's
         programs are the check's own to read (each stops itself, exit 2)."""
         if self.running is not None and self.running_part is not None:
-            self.seen.update(watch.processes_under(os.getpid()))
+            now = watch.processes_under(os.getpid())
+            self.seen.update({q: t for q, t in now.items() if self.before.get(q) != t})
             if "pytest_seen" not in self.running and pytest_running():
                 self.running["pytest_seen"] = time.strftime("%Y-%m-%d %H:%M:%S")
                 self.note(f"a pytest of the check's runs (from {self.running['pytest_seen']})")
@@ -341,6 +344,7 @@ class Pause:
         bad: Optional[str] = f"{part.name} ended in a way the runner did not read"
         try:
             rc, stopped = None, None
+            self.before = watch.processes_under(os.getpid())
             self.running, self.running_part = res, part
             try:
                 rc = run_tool(self.out, part.name, part.argv(self.a.run, self.out), f"{part.name}.log", cut,
