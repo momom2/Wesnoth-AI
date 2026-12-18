@@ -1051,7 +1051,8 @@ both sides, 3,200 decisive games on the same seeds:
   word.
 - **The advancement choice is still a uniform pick with the options
   shown as the units they would become** (read 2026-12-18,
-  `training/metrics/play_diagnosis_20261204/advancement_choices_rounds_1028_1040.txt`).
+  `training/metrics/play_diagnosis_20261204/advancement_choices_rounds_1028_1040.txt`,
+  and round by round `advancement_choices_by_round_1028_1040.txt`).
   - **What was read.** The simple loop's self games of rounds 1028 to
     1040: 1,326 games, played by the networks of round 1027 (widened)
     to round 1039. In them a side chose a unit's advancement 1,031
@@ -1064,8 +1065,11 @@ both sides, 3,200 decisive games on the same seeds:
       (a uniform pick: 0.50).
     - Over the 266 choices among three types: 1.09 nats against 1.10,
       and 0.34 (a uniform pick: 0.33).
-    - Only 10 of the 1,031 choices had an entropy under 0.35 nats, so
-      the averages are not sure picks that balance out.
+    - Round by round the same: 0.67 to 0.69 nats over each round's 38
+      to 79 two-type choices, 1.04 to 1.10 over its 15 to 35
+      three-type ones. Round 1028's games, played before any step on
+      the new rows, read 0.69 and 1.10; round 1040's, after 12 steps,
+      0.69 and 1.07.
     - Rounds 1026 and 1027, on the old rows, read 0.68 over 128
       two-type choices and 1.10 over 55 three-type choices
       (`advancement_choices_rounds_1026_1027.txt`, the same folder),
@@ -1075,14 +1079,56 @@ both sides, 3,200 decisive games on the same seeds:
     the fifth weakness, built at 0.39.0, step 2 of
     `docs/large_network_prereg_20261204.md`) nor the loop's 12 steps on
     them before round 1040's games made the network prefer one type.
-  - **What it does not show.** Whether the choice is learned, or would
-    be. The registration said 13 rounds cannot show that: at 1e-5 a
-    step the new column's weights move at most about 4e-4 in 13 steps,
-    and its largest weight was 3.2e-4 at round 1040
-    (`docs/simple_loop_prereg_20261117.md`, departure 13). Nor does a
-    uniform pick say whether one type would win more games: it reads
-    the same whether the game's result has not taught the choice yet
-    or the types are worth the same to the result.
+  - **What it does not show.** Whether the loop is slowly learning a
+    preference: at 1e-5 a step the new column's weights move at most
+    about 4e-4 in 13 steps, and its largest weight was 3.2e-4 at round
+    1040 (`docs/simple_loop_prereg_20261117.md`, departure 13). Nor
+    whether one type would win more games: a uniform pick reads the
+    same whether the game's result has not taught the choice yet or
+    the types are worth the same to the result. It does show that none
+    has been learned yet.
+  - **The few sure choices favour a type, not a place in the list**
+    (`advancement_order_test.py` and `.txt`, the same folder; the
+    folder's README, "The order of the options"). Of the 1,214 choices
+    of rounds 1026 to 1040, 12 have an entropy under 0.35 nats, and all
+    12 favour the type listed last, in five unit lines (five Elvish
+    Fighters for the Hero, three Skeletons for the Deathblade, two
+    Spearmen for the Javelineer, a Saurian Augur for the Soothsayer, a
+    Red Mage for the Silver Mage). The order of the list plays no part:
+    - Replayed with the memory through the saved networks nearest the
+      players, with the options listed the other way round at the
+      source (the unit's pick-advance list reversed, so the core builds
+      the rows, the masks and the index in that order), every type
+      keeps its probability to within 8e-7 at 22 choices, and to within
+      6e-7 at 10 choices of rounds 1028 and 1040 read by the networks
+      that played them. Nothing in the input carries an option's place:
+      an option is a recruit-stream token, the sum of its type's,
+      side's, hex's and row's embeddings (`wesnoth_ai/encoder.py:1102`),
+      joined to the other streams with no index term
+      (`wesnoth_ai/model.py:433`).
+    - The preference rides on the option's type embedding: with the
+      type ids swapped between the options it follows the id in 11 of
+      the 12. The board sets its size: side 2's Elvish Fighters in one
+      game of round 1029 give the Hero 0.52 at one choice and 0.999 at
+      a later one, with option rows that differ only in the unit's own
+      traits, hit points, experience and defence. What on the board
+      sets the gap differs from choice to choice: taking the units out
+      one at a time, at five of the 12 one unit holds 74% of it or more,
+      at six none holds more than 37%.
+    - It predates the loop: read from the initial memory, the loop's
+      starting network already favours the same type at all 12
+      positions (at 0.67 to 1.00 at eleven, at 0.53 among three types
+      at the twelfth), and every saved network since keeps it.
+    - And the network does not favour the last-listed type in general:
+      over each unit line's choices the mean probability of the second
+      type is 0.482 for the Saurian Augur (331 choices), 0.529 for the
+      Elvish Fighter (320), and 0.47 to 0.54 for the other lines with
+      more than ten. That all five lines' favourites are the last-listed
+      type is about a 1-in-48 chance, not the 1e-4 of twelve
+      independent choices.
+
+    So there is no encoding or mask bug to fix. Why the network favours
+    those five types at those positions is not found.
   - **What the larger network starts from.** It is taught the players'
     picks of rounds 609 to 1027 (`tools/pg_teach.py`: the cross-entropy
     against the action each player sampled). The one reading of those

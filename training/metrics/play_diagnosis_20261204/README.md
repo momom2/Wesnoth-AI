@@ -5,15 +5,18 @@ The user watched a self-play game of the simple loop's network after round
 `docs/status.md` until 2026-12-16 and since in
 `docs/archive/status_one_paragraph_20261216.md`). These readings were taken to check, for each, whether a
 training incentive or a missing input may be behind it. They read the
-stored games of rounds 1026 and 1027 and the checkpoint of round 1024;
-nothing was trained and nothing was changed. All on the CPU, after the run
-had stopped.
+stored games of rounds 1026 and 1027 and the checkpoint of round 1024,
+after the run had stopped; and, read on 2026-12-18, the self games of
+rounds 1028 to 1040 and the networks saved at rounds 0 to 1039 ("A later
+reading", "The order of the options"). Nothing was trained and nothing was
+changed. All on the CPU.
 
 | File | What it holds |
 |---|---|
 | `sampled_play_and_weights.py`, `..._round_1027.json`, `.txt` | Round 1027's 102 self games (204 game-sides, 54,168 decisions): the law's entropy, the probability of the action sampled and the shares under 10% and 2%, by kind of action; the training weight at λ = 0.99 and the result less the estimate, by kind; the estimate against the result by the difference in villages. Errors here treat decisions as independent |
 | `weights_by_part_and_calibration.py`, `..._round_1027.json`, `.txt` | The same games with errors clustered by game: the weights by kind and part of the game (turns 1 to 3, 4 to 8, 9 on), the estimate's change to the side's next decision, the estimate against the result by its own size, and by the village lead inside each band |
-| `advancement_choices.py`, `..._rounds_1026_1027.txt`, `..._rounds_1028_1040.txt` | The 183 advancement choices of the 204 self games of rounds 1026 and 1027, and (read 2026-12-18) the 1,031 of the 1,326 self games of rounds 1028 to 1040, the first rounds played with the options shown as the units they would become: the law's entropy against a uniform pick |
+| `advancement_choices.py`, `..._rounds_1026_1027.txt`, `..._rounds_1028_1040.txt`, `advancement_choices_by_round_1028_1040.txt` | The 183 advancement choices of the 204 self games of rounds 1026 and 1027, and (read 2026-12-18) the 1,031 of the 1,326 self games of rounds 1028 to 1040, the first rounds played with the options shown as the units they would become, pooled and round by round: the law's entropy against a uniform pick |
+| `advancement_order_test.py`, `.txt` | (2026-12-18) The twelve near-certain advancement choices of rounds 1026 to 1040 and the other choices of their game-sides, replayed with the memory through the saved network nearest each player: the law with the options listed the other way round at the source, with the options' type ids or the rest of their rows swapped, from the initial memory, and with the board's units taken out one at a time; the same positions read by networks saved from round 0 to round 1039; every choice of rounds 1026 to 1040 by unit line; four game-sides each of rounds 1028 and 1040 read by the networks that played them |
 | `advancement_scores.py`, `..._round_1024.txt` | Round 1024's network on eight stored positions where a unit waits to advance: each option's type row, actor logit and probability, and how far apart the options' input tokens are (the memory starts empty here, unlike in the game) |
 
 ## What they read
@@ -50,7 +53,9 @@ had stopped.
 - **The options are told apart in the input and not in the score.** Each
   option has its own type row and its tokens differ by 26 to 31 (their
   norms are about 40), while the actor logits of the options are −10.0 to
-  −11.7 and differ by 0.01 to 0.21 within a choice.
+  −11.7 and differ by 0.01 to 0.21 within a choice. (These eight positions
+  are near-uniform choices; at a few others the scores are far apart,
+  "The order of the options" below.)
 
 ## A later reading (2026-12-18)
 
@@ -59,15 +64,115 @@ had stopped.
   would become (unit rows of version 3, 0.39.0), by the networks of round
   1027 (widened) to round 1039. Over their 765 choices between two types
   the law's entropy is 0.68 (a uniform pick: 0.69), over 266 among three
-  1.09 (1.10); the types taken split 359 and 406, and 95, 82 and 89. It
-  reads whether the options' scores moved apart, not whether the choice
-  is learned: at 1e-5 a step the new column's weights move by at most
-  about 4e-4 in 13 steps, and 12 steps are behind these games
-  (`docs/simple_loop_prereg_20261117.md`, departure 13). Read with
+  1.09 (1.10); the types taken split 359 and 406, and 95, 82 and 89.
+- **Round by round it reads the same**
+  (`advancement_choices_by_round_1028_1040.txt`). In each round's games
+  the mean entropy is 0.67 to 0.69 over the choices between two types (38
+  to 79 a round) and 1.04 to 1.10 over those among three (15 to 35):
+  0.69 and 1.10 in round 1028's games, played before any step on the new
+  rows, and 0.69 and 1.07 in round 1040's, after 12.
+- **What it does not show: whether the loop is slowly learning a
+  preference** (at 1e-5 a step the new column's weights move by at most
+  about 4e-4 in 13 steps, `docs/simple_loop_prereg_20261117.md`,
+  departure 13), or whether one type would win more games. It does show
+  that none has been learned yet: the choice is near uniform after 419
+  rounds with it on the old rows (rounds 1026 and 1027 above) and after
+  0 to 12 steps on the new, and its few sure choices were in the network
+  before the loop began (next section).
+- **Twelve choices are near-certain, and all twelve favour the type listed
+  last.** Of the 1,214 choices of rounds 1026 to 1040, 12 have an entropy
+  under 0.35 nats (2 in rounds 1026 and 1027, 10 after). They are not an
+  effect of the order (next section).
 
-      python training/metrics/play_diagnosis_20261204/advancement_choices.py \
-          <simple_loop>/round_1028/games_self ... <simple_loop>/round_1040/games_self
+Read with
 
-  (the thirteen folders in order), on the CPU at Idle priority, a few
-  seconds. Run over rounds 1026 and 1027's folders it reproduces
-  `advancement_choices_rounds_1026_1027.txt` exactly.
+    python training/metrics/play_diagnosis_20261204/advancement_choices.py \
+        <simple_loop>/round_1028/games_self ... <simple_loop>/round_1040/games_self
+
+(the thirteen folders in order; one folder for one round's line), on the
+CPU at Idle priority, a few seconds. Run over rounds 1026 and 1027's
+folders it reproduces `advancement_choices_rounds_1026_1027.txt` exactly.
+
+## The order of the options (2026-12-18)
+
+- **A choice follows the option's type, never its place in the list.**
+  The twelve near-certain choices and the ten others of their game-sides
+  were replayed, the memory carried as the player carried it, through the
+  saved network nearest each player (1 to 6 steps from it; none of the
+  players' own networks is saved). The replayed laws match the logged ones
+  (the near-certain entropies within 0.02 nats; 0.0035 to 0.020 nats a
+  decision between the logged and replayed log probabilities, against
+  0.0010 to 0.0025 for the networks that played rounds 1028 and 1040).
+  Then each position was rebuilt with the options listed the other way
+  round at the source: the waiting unit's pick-advance list reversed, so
+  the core builds the option rows, the masks and the choice's index in
+  that order. Every type kept its probability, to 8e-7 at most over the
+  22 choices (and 6e-7 over the ten choices of four game-sides each of
+  rounds 1028 and 1040, read by their own networks). Nothing carries an
+  option's place: an option is a recruit-stream token, the sum of its
+  type's, its side's, its hex's and its row's embeddings
+  (`wesnoth_ai/encoder.py:1102-1108`), the streams are joined with no
+  index term (`wesnoth_ai/model.py:433-449`), and each option's row is
+  built from its own copy of the position
+  (`rust/wesnoth_core/src/core_parity.rs:362-388`).
+- **The type's embedding carries the preference.** With the type ids
+  swapped between the options and the rest of the rows left in place, the
+  preference moves with the type id in 11 of the 12 (in the twelfth, a
+  Spearman's at round 1031, it stays mostly with the rest of the
+  Javelineer's row). The memory does not make it: from the initial memory
+  the same type is favoured in all 12, at 0.785 to 1.000.
+- **The board sets how large it is.** One unit line in one game reads
+  near-uniform at one choice and near-certain at another: side 2's Elvish
+  Fighters in `game_s1028_s1028b_s1_101029000` give the Hero 0.52 at
+  command 579 and 0.999 at 633. The two Fighters' option rows differ only
+  in the unit's own traits, hit points and experience and its hex's
+  defence, and they stand elsewhere on a later board; the options' scores
+  go from −10.26 and −10.19 to −2.89 and +4.00. There no single unit
+  makes the gap: taking the board's units out one at a time moves it by
+  2.5 nats at most of its 6.9 (the waiting Fighter's own token). What on
+  the board sets the gap differs from choice to choice. At five of the 12
+  one unit holds 74% of it or more: an own Swordsman next to the
+  round-1031 Spearman (without it the gap is 0.2 nats, not 3.5), an own
+  Spearman next to the round-1032 one (0.2, not 3.6), a Giant Scorpion of
+  the other side 28 hexes from the round-1033 Saurian Augur (1.0, not
+  5.7), an enemy Drake Burner two hexes from the round-1033 Skeleton,
+  and the round-1036 Red Mage's own token. At six no one unit holds more
+  than 37% of it, and at the twelfth (round 1027's Fighter) the six
+  largest changes all widen it. Units of an option's own type move it by
+  1.2 nats at most, but for that Swordsman.
+- **It predates the loop.** Read from the initial memory, the loop's start
+  (round 0, the network `config.json`'s `start_sha256` names) already
+  favours the same type at all 12 positions: the last-listed type at 0.67
+  to 1.00 at eleven, and at 0.53 among three types at the twelfth (the
+  round-1031 Spearman's, 0.85 by round 800). The networks of rounds 128 to
+  1039 keep it. So neither the loop's first 608 rounds, in which a unit
+  that levelled up took the first type listed, nor the rows of version 3
+  made it; the new rows sharpened one (round 1033's Saurian Augur: 0.77
+  to 1.00).
+- **And the network does not favour the last-listed type in general.** By
+  unit line over the 1,214 choices, the mean probability of the second of
+  two types is 0.482 for the Saurian Augur (331 choices), 0.529 for the
+  Elvish Fighter (320), 0.471 for the Elvish Archer (38), 0.529 for the
+  Ghost (34), 0.535 for the Mage (11), and 0.496 to 0.507 for the
+  Skeleton, the Wolf Rider, the Goblin Spearman, the Drake Clasher and the
+  Drake Burner (11 to 58 each). The twelve near-certain choices fall in
+  five unit lines, each line's for one type: five Elvish Fighters for the
+  Hero, three Skeletons for the Deathblade, two Spearmen for the
+  Javelineer, a Saurian Augur for the Soothsayer and a Red Mage for the
+  Silver Mage. If a line's favoured type were any of its types with equal
+  chance, all five would be the last-listed about once in 48, not the
+  1e-4 of twelve independent choices.
+
+Why the network favours those five types where it does is not found. It
+is a property of its scores, present at the loop's start, and not of the
+encoding or the masks; nothing here calls for a change to either. Read
+with
+
+    python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only near
+    python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only history
+    python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only lines
+    python training/metrics/play_diagnosis_20261204/advancement_order_test.py <simple_loop> --only exact
+
+(`advancement_order_test.txt` holds the four outputs in that order), on the
+CPU at Idle priority with 4 threads, a few minutes each beside the larger
+network's teaching.
