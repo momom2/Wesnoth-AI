@@ -1,0 +1,98 @@
+{
+ "game_sides": 12,
+ "games": 6,
+ "decisions": 4467,
+ "shadow": 0,
+ "skipped_sides": 0,
+ "norm": 439.22960299748496,
+ "norm_by_group": {
+  "encoder": 10.266714026853839,
+  "trunk": 126.78225286552393,
+  "actor_head": 7.555002874570911,
+  "type_head": 5.301589852083889,
+  "target_proj": 5.620009419860749,
+  "weapon_head": 5.239303459926125,
+  "value_head": 420.19028087037725,
+  "belief_head": 0.0,
+  "memory_initial": 0.0782844713934098,
+  "memory_slots": 0.20325181077985832,
+  "memory_write": 6.273737566939937
+ },
+ "finite": true,
+ "groups": [
+  {
+   "game_sides": 4,
+   "decisions": 2294,
+   "steps": 646,
+   "seconds": 283.17110490001505,
+   "scale": 1024.0,
+   "finite": true,
+   "norm_per_side": 1015.8209116662428
+  },
+  {
+   "game_sides": 4,
+   "decisions": 1293,
+   "steps": 419,
+   "seconds": 156.24977919997764,
+   "scale": 1024.0,
+   "finite": true,
+   "norm_per_side": 1197.7857389490698
+  },
+  {
+   "game_sides": 4,
+   "decisions": 880,
+   "steps": 226,
+   "seconds": 89.0031416999991,
+   "scale": 1024.0,
+   "finite": true,
+   "norm_per_side": 716.8734994628647
+  }
+ ],
+ "replay": {
+  "kl": 2.440359130428859e-05,
+  "half_mean_square": 1.0144433235033801e-06,
+  "mean_abs": 0.0007901562501152006,
+  "max_abs": 0.010983056332235286,
+  "limit": 0.0001
+ },
+ "value": {
+  "cross_entropy": 0.6257353046833032,
+  "squared_error": 0.8651662179810435
+ },
+ "weight": {
+  "lam": 0.99,
+  "mean_square": 0.19639412204789192,
+  "mean_square_at_1": 0.8651734044541745
+ },
+ "loss_scale": {
+  "scale": 1024.0,
+  "growth_interval": 200,
+  "min_scale": 0.00390625,
+  "finite_run": 3,
+  "overflows": 0,
+  "growths": 0,
+  "smallest": 1024.0
+ },
+ "seconds": 530.2871704101562,
+ "rate": {
+  "decisions_per_second": 8.45343849238747,
+  "seconds": 528.4240257999918
+ },
+ "peak_memory_mb": 2462.11376953125,
+ "checkpoint_sha256": "e873016e998882afad296025227f19e24e44d395f3c5669346e0e4a946f0e7bc",
+ "config": {
+  "streams": 4,
+  "group_decisions": 2600,
+  "slots": 64,
+  "workers": 6,
+  "fp16": true,
+  "packed": true,
+  "recompute": null,
+  "recompute_layers_from": null,
+  "verify": true,
+  "procedure": "raw:t1",
+  "replay_kl_limit": 0.0001,
+  "value_loss": true,
+  "lam": 0.99
+ }
+}

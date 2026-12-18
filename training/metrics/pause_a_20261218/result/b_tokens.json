@@ -1,0 +1,23 @@
+{
+ "groups": [
+  {
+   "game_sides": 4,
+   "decisions": 2294,
+   "most_tokens": 2305,
+   "trunk_calls": 646
+  },
+  {
+   "game_sides": 4,
+   "decisions": 1293,
+   "most_tokens": 2168,
+   "trunk_calls": 419
+  },
+  {
+   "game_sides": 4,
+   "decisions": 880,
+   "most_tokens": 2002,
+   "trunk_calls": 226
+  }
+ ],
+ "most_tokens": 2305
+}

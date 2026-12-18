@@ -27,10 +27,12 @@ where things stand.
     12.3 after 4,000** (364 of 800 decisive games). A forecast written
     before that match said about -25, one standard deviation about 25.
     The small network's matches of the same form average +195.6.
-  - **It is stopped since 18:26 on 2026-12-18 for a registered pause**
-    of about an hour on the card, and goes on from step 4,000 after it
-    (`docs/large_network_prereg_20261204.md`, the entry of 2026-12-18,
-    16:05).
+  - **It stood from 18:26 to 18:46 on 2026-12-18 for a registered
+    pause on the card** and goes on from step 4,000 on the same code,
+    waiting at each copy only (`docs/large_network_prereg_20261204.md`,
+    the entries of 2026-12-18, 16:05 and 18:26). Departure 12 of that
+    document moves its code to 0.53.3 (b4717c21) at a stop on
+    2026-12-19.
   - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
     was updated under it.** The tool lost its context on the card and
     failed; the runner took it for a failed leg, stopped and put the
@@ -1079,11 +1081,13 @@ both sides, 3,200 decisive games on the same seeds:
           105 again, as the two before it did (15 and 103, 15 and
           105). The server of 0.52.12, which serves the games in turn,
           is read against these counts once the run's code holds it.
-        - **The run is stopped since 18:26 for a registered pause** of
-          about an hour on the card (the same document, the entry of
-          16:05): a profile of one step in the run's own mode, and a
-          first reading of the loop's play and pass on this network.
-          It goes on from step 4,000 after it.
+        - **The run stood from 18:26 to 18:46 for a registered pause**
+          on the card (the same document, the entry of 16:05): a
+          profile of one step in the run's own mode, and a first
+          reading of the loop's play and pass on this network. It goes
+          on from step 4,000 on the same code, waiting at each copy
+          only: its first five steps took 85.2 ms a decision, with no
+          display reset.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

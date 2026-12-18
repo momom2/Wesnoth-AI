@@ -1,0 +1,790 @@
+{
+ "registration": "training/metrics/pause_a_20261218/README.md",
+ "started": "2026-12-18 18:27:49",
+ "a": {
+  "state_sha256": "aa7a414ac9c36de34f05b8bcd8ae1b7259629d9105f1b9e546d20d53533b8cd4",
+  "timing": {
+   "head": {
+    "mode": "timing",
+    "code": "C:\\Users\\momom2\\wesnoth_runs\\worktrees\\run-20261207",
+    "torch": "2.14.0+rocm10.1.0",
+    "hip": "7.16.26385",
+    "env": {
+     "AMD_SERIALIZE_COPY": "3",
+     "HIP_VISIBLE_DEVICES": "1"
+    },
+    "log_settings": {},
+    "state_step": 4000,
+    "loss_scale": 2048.0,
+    "chunk": 75,
+    "group": 2,
+    "groups_in_chunk": 28,
+    "game_sides": 4,
+    "decisions": 702,
+    "the_2026_12_15_group": true,
+    "load_seconds": 4.377367000008235,
+    "replay_seconds": 1.9258505000034347,
+    "marker": null,
+    "marker_arg": null,
+    "marker_module": null
+   },
+   "takes": [
+    {
+     "take": 1,
+     "seconds": 60.438382200023625,
+     "decisions": 702,
+     "time_steps": 178,
+     "loss": 1260.4580078125,
+     "grad_sum_abs": 9091150.943659296,
+     "scale": 2048.0,
+     "finite": true,
+     "attempts": 1,
+     "seconds_per_step": 0.3395414730338406,
+     "seconds_per_decision": 0.08609456153849519,
+     "stamps": {
+      "wall_s": 60.438608,
+      "time_steps": 178,
+      "per_step_s": {
+       "mean": 0.33236036292134835,
+       "median": 0.3347639499999959,
+       "least": 0.1426014000000011,
+       "most": 1.2994053000000003,
+       "n": 178
+      },
+      "head_share": 0.021153091414679834,
+      "forward_share": 0.26331369676813204,
+      "backward_share": 0.7155332118171882
+     },
+     "host_copies": {
+      "calls_per_step": 13.0,
+      "forward_calls_per_step": 7.977528089887641,
+      "backward_calls_per_step": 5.0,
+      "bytes_per_step": 1553824.1797752809,
+      "share_of_wall_inside": 0.013197190113974829
+     },
+     "card": {
+      "readings": 20,
+      "errors": 0,
+      "busy_share": 0.880892971909515,
+      "own_mb_peak": 3081.53125,
+      "own_shared_mb_peak": 121.0078125,
+      "own_shared_rise_mb": 0.0,
+      "others_mb_max": 1072.0390625,
+      "card_mb_max": 4153.5625,
+      "others_busy_pct_max": 4.86007135680146
+     },
+     "peak_reserved_mb": 2718.0,
+     "peak_allocated_mb": 2385.48291015625
+    },
+    {
+     "take": 2,
+     "seconds": 57.77624849998392,
+     "decisions": 702,
+     "time_steps": 178,
+     "loss": 1260.4580078125,
+     "grad_sum_abs": 9091150.943659281,
+     "scale": 2048.0,
+     "finite": true,
+     "attempts": 1,
+     "seconds_per_step": 0.3245856657302468,
+     "seconds_per_decision": 0.08230234829057538,
+     "stamps": {
+      "wall_s": 57.7764203,
+      "time_steps": 178,
+      "per_step_s": {
+       "mean": 0.3245732449438202,
+       "median": 0.33330459999999973,
+       "least": 0.14419040000000116,
+       "most": 0.5273815999999965,
+       "n": 178
+      },
+      "head_share": 4.124000738758127e-05,
+      "forward_share": 0.25542402286906657,
+      "backward_share": 0.7445347371235458
+     },
+     "host_copies": {
+      "calls_per_step": 13.0,
+      "forward_calls_per_step": 7.977528089887641,
+      "backward_calls_per_step": 5.0,
+      "bytes_per_step": 1553824.1797752809,
+      "share_of_wall_inside": 0.01521323916289774
+     },
+     "card": {
+      "readings": 19,
+      "errors": 0,
+      "busy_share": 0.9164346353218973,
+      "own_mb_peak": 3081.53125,
+      "own_shared_mb_peak": 121.0078125,
+      "own_shared_rise_mb": 0.0,
+      "others_mb_max": 1072.03125,
+      "card_mb_max": 4153.5625,
+      "others_busy_pct_max": 0.279700443661395
+     },
+     "peak_reserved_mb": 2718.0,
+     "peak_allocated_mb": 2385.48291015625
+    }
+   ],
+   "read_take": 2,
+   "same_loss": true,
+   "grad_sum_abs_relative_difference": 1.6390841254528508e-15,
+   "run_steps_like": {
+    "steps": 188,
+    "take_s_per_time_step": 0.3245856657302468,
+    "run_s_per_time_step": {
+     "mean": 0.330273532187113,
+     "median": 0.3253176742864239,
+     "least": 0.2560169721520329,
+     "most": 0.5519452812499367,
+     "n": 188
+    },
+    "relative_difference": -0.0022501346039152104
+   }
+  },
+  "counts": {
+   "rc": 0,
+   "source": "C:\\Users\\momom2\\wesnoth_runs\\pause_a_20261218\\a_counts\\amd_api.log_27736",
+   "log_lines": 8398580,
+   "complete": true,
+   "markers": 359,
+   "expected_markers": 359,
+   "cut_at_line": null,
+   "unpaired_returns": 0,
+   "time_steps": 178,
+   "time_steps_with_backward": 178,
+   "per_step": {
+    "h2d": {
+     "mean": 13.112359550561798,
+     "median": 13.0,
+     "least": 9,
+     "p90": 13,
+     "most": 37,
+     "n": 178
+    },
+    "d2h": {
+     "mean": 1.0842696629213484,
+     "median": 1.0,
+     "least": 1,
+     "p90": 1,
+     "most": 16,
+     "n": 178
+    },
+    "d2d": {
+     "mean": 18.084269662921347,
+     "median": 18.0,
+     "least": 17,
+     "p90": 20,
+     "most": 27,
+     "n": 178
+    },
+    "h2h": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memcpy_default": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memcpy_unknown": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memset": {
+     "mean": 44.28651685393258,
+     "median": 48.0,
+     "least": 0,
+     "p90": 48,
+     "most": 59,
+     "n": 178
+    },
+    "launch": {
+     "mean": 2114.2191011235955,
+     "median": 2123.0,
+     "least": 1857,
+     "p90": 2125,
+     "most": 4580,
+     "n": 178
+    },
+    "sync": {
+     "mean": 25.96067415730337,
+     "median": 26.0,
+     "least": 18,
+     "p90": 26,
+     "most": 27,
+     "n": 178
+    },
+    "event": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "other": {
+     "mean": 22560.865168539327,
+     "median": 22664.0,
+     "least": 20533,
+     "p90": 22678,
+     "most": 47044,
+     "n": 178
+    },
+    "copy_and_fill": {
+     "mean": 76.56741573033707,
+     "median": 80.0,
+     "least": 31,
+     "p90": 82,
+     "most": 134,
+     "n": 178
+    },
+    "not_staged": {
+     "mean": 62.37078651685393,
+     "median": 66.0,
+     "least": 17,
+     "p90": 68,
+     "most": 81,
+     "n": 178
+    }
+   },
+   "forward": {
+    "h2d": {
+     "mean": 8.112359550561798,
+     "median": 8.0,
+     "least": 4,
+     "p90": 8,
+     "most": 32,
+     "n": 178
+    },
+    "d2h": {
+     "mean": 1.0786516853932584,
+     "median": 1.0,
+     "least": 1,
+     "p90": 1,
+     "most": 15,
+     "n": 178
+    },
+    "d2d": {
+     "mean": 5.241573033707865,
+     "median": 5.0,
+     "least": 5,
+     "p90": 6,
+     "most": 10,
+     "n": 178
+    },
+    "h2h": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memcpy_default": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memcpy_unknown": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memset": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "launch": {
+     "mean": 617.8202247191011,
+     "median": 618.0,
+     "least": 596,
+     "p90": 619,
+     "most": 1801,
+     "n": 178
+    },
+    "sync": {
+     "mean": 15.955056179775282,
+     "median": 16.0,
+     "least": 8,
+     "p90": 16,
+     "most": 16,
+     "n": 178
+    },
+    "event": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "other": {
+     "mean": 6350.505617977528,
+     "median": 6351.0,
+     "least": 6095,
+     "p90": 6357,
+     "most": 18631,
+     "n": 178
+    },
+    "copy_and_fill": {
+     "mean": 14.432584269662922,
+     "median": 14.0,
+     "least": 14,
+     "p90": 15,
+     "most": 52,
+     "n": 178
+    },
+    "not_staged": {
+     "mean": 5.241573033707865,
+     "median": 5.0,
+     "least": 5,
+     "p90": 6,
+     "most": 10,
+     "n": 178
+    }
+   },
+   "backward": {
+    "h2d": {
+     "mean": 5.0,
+     "median": 5.0,
+     "least": 5,
+     "p90": 5,
+     "most": 5,
+     "n": 178
+    },
+    "d2h": {
+     "mean": 0.0056179775280898875,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 1,
+     "n": 178
+    },
+    "d2d": {
+     "mean": 12.842696629213483,
+     "median": 13.0,
+     "least": 12,
+     "p90": 14,
+     "most": 17,
+     "n": 178
+    },
+    "h2h": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memcpy_default": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memcpy_unknown": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "memset": {
+     "mean": 44.28651685393258,
+     "median": 48.0,
+     "least": 0,
+     "p90": 48,
+     "most": 59,
+     "n": 178
+    },
+    "launch": {
+     "mean": 1496.3988764044943,
+     "median": 1505.0,
+     "least": 1260,
+     "p90": 1506,
+     "most": 2779,
+     "n": 178
+    },
+    "sync": {
+     "mean": 10.00561797752809,
+     "median": 10.0,
+     "least": 10,
+     "p90": 10,
+     "most": 11,
+     "n": 178
+    },
+    "event": {
+     "mean": 0.0,
+     "median": 0.0,
+     "least": 0,
+     "p90": 0,
+     "most": 0,
+     "n": 178
+    },
+    "other": {
+     "mean": 16210.359550561798,
+     "median": 16313.0,
+     "least": 14438,
+     "p90": 16319,
+     "most": 28413,
+     "n": 178
+    },
+    "copy_and_fill": {
+     "mean": 62.13483146067416,
+     "median": 66.0,
+     "least": 17,
+     "p90": 67,
+     "most": 82,
+     "n": 178
+    },
+    "not_staged": {
+     "mean": 57.12921348314607,
+     "median": 61.0,
+     "least": 12,
+     "p90": 62,
+     "most": 76,
+     "n": 178
+    }
+   },
+   "window_per_step": {
+    "other": 22562.08988764045,
+    "sync": 26.01123595505618,
+    "launch": 2114.247191011236,
+    "h2d": 13.134831460674157,
+    "d2d": 18.10674157303371,
+    "d2h": 1.0898876404494382,
+    "memset": 44.28651685393258
+   },
+   "window_copy_and_fill_per_step": 76.61797752808988,
+   "window_not_staged_per_step": 62.39325842696629,
+   "window_copy_sizes": {
+    "h2d_small": 555,
+    "d2d_large": 364,
+    "h2d_mid": 1247,
+    "d2h_large": 178,
+    "h2d_large": 536,
+    "d2h_small": 16,
+    "d2d_small": 1971,
+    "d2d_mid": 888
+   },
+   "window_copy_bytes": {
+    "h2d": 278799128,
+    "d2d": 1012611617,
+    "d2h": 184025149
+   },
+   "window_host_us": {},
+   "top_names": [
+    [
+     "hipGetDevice",
+     3510624
+    ],
+    [
+     "hipGetLastError",
+     447788
+    ],
+    [
+     "hipLaunchKernel",
+     319319
+    ],
+    [
+     "hipGetDevicePropertiesR0600",
+     50450
+    ],
+    [
+     "hipExtModuleLaunchKernel",
+     49024
+    ],
+    [
+     "hipModuleLaunchKernel",
+     8554
+    ],
+    [
+     "hipMemsetAsync",
+     7942
+    ],
+    [
+     "hipDevicePrimaryCtxGetState",
+     5724
+    ],
+    [
+     "hipDeviceSynchronize",
+     4630
+    ],
+    [
+     "hipMemcpyAsync",
+     3223
+    ],
+    [
+     "hipStreamGetCaptureInfo_v2",
+     3204
+    ],
+    [
+     "hipStreamIsCapturing",
+     2628
+    ],
+    [
+     "hipMemcpyWithStream",
+     2533
+    ],
+    [
+     "hipDeviceGetAttribute",
+     1424
+    ],
+    [
+     "hipModuleGetFunction",
+     512
+    ],
+    [
+     "hipMalloc",
+     111
+    ],
+    [
+     "hipStreamGetDevice",
+     42
+    ],
+    [
+     "hipModuleLoadData",
+     6
+    ],
+    [
+     "hipHostMalloc",
+     2
+    ]
+   ],
+   "take_seconds_under_log": 64.68700199999148,
+   "loss": 1260.4580078125,
+   "grad_sum_abs": 9091150.94365931,
+   "host_copy_calls_per_step": 13.0,
+   "h2d_outside_host_copy_per_step": 0.11235955056179847
+  },
+  "profiler": {
+   "dll": "C:\\Users\\momom2\\venvs\\wesnoth_rocm\\Lib\\site-packages\\torch\\lib\\torch_hip.dll",
+   "roctracer_text": true
+  }
+ },
+ "b": {
+  "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\legs\\step_004000\\pi.pt",
+  "checkpoint_sha256": "e873016e998882afad296025227f19e24e44d395f3c5669346e0e4a946f0e7bc",
+  "play": {
+   "rc": 0,
+   "seconds": 241.5948042869568,
+   "results": 16,
+   "records": 16,
+   "servers": 1,
+   "batches": 2613,
+   "mean_batch": 2.6701109835438195,
+   "largest_batch": 8,
+   "batch_hist": {
+    "1": 1034,
+    "2": 754,
+    "3": 179,
+    "4": 92,
+    "5": 128,
+    "6": 245,
+    "7": 28,
+    "8": 153
+   },
+   "infer_s_per_batch": 0.08744661308840412,
+   "readings": 24,
+   "errors": 0,
+   "busy_share": 0.7747067539182045,
+   "own_mb_peak": 1985.73828125,
+   "own_shared_mb_peak": 116.66796875,
+   "own_shared_rise_mb": 116.66796875,
+   "others_mb_max": 1072.03125,
+   "card_mb_max": 3057.76953125,
+   "others_busy_pct_max": 0.0
+  },
+  "pass": {
+   "rc": 0,
+   "seconds": 535.920702457428,
+   "games": 6,
+   "game_names": [
+    "game_t4000a_t4000b_s1_960000002",
+    "game_t4000a_t4000b_s1_960000006",
+    "game_t4000a_t4000b_s1_960000010",
+    "game_t4000a_t4000b_s2_960000003",
+    "game_t4000a_t4000b_s2_960000005",
+    "game_t4000a_t4000b_s2_960000013"
+   ],
+   "refusal": null,
+   "most_tokens": 2305,
+   "tokens_by_group": [
+    {
+     "game_sides": 4,
+     "decisions": 2294,
+     "most_tokens": 2305,
+     "trunk_calls": 646
+    },
+    {
+     "game_sides": 4,
+     "decisions": 1293,
+     "most_tokens": 2168,
+     "trunk_calls": 419
+    },
+    {
+     "game_sides": 4,
+     "decisions": 880,
+     "most_tokens": 2002,
+     "trunk_calls": 226
+    }
+   ],
+   "readings": 54,
+   "errors": 0,
+   "busy_share": 0.7880640489067693,
+   "own_mb_peak": 3087.5234375,
+   "own_shared_mb_peak": 114.7734375,
+   "own_shared_rise_mb": 106.6171875,
+   "others_mb_max": 1072.03125,
+   "card_mb_max": 4159.5546875,
+   "others_busy_pct_max": 3.41135368251832,
+   "refused": false,
+   "replay": {
+    "kl": 2.440359130428859e-05,
+    "half_mean_square": 1.0144433235033801e-06,
+    "mean_abs": 0.0007901562501152006,
+    "max_abs": 0.010983056332235286,
+    "limit": 0.0001
+   },
+   "game_sides": 12,
+   "decisions": 4467,
+   "groups": 3,
+   "largest_group": {
+    "game_sides": 4,
+    "decisions": 2294,
+    "steps": 646,
+    "seconds": 283.17110490001505,
+    "scale": 1024.0,
+    "finite": true,
+    "norm_per_side": 1015.8209116662428
+   },
+   "torch_peak_allocated_mb": 2462.11376953125,
+   "rate": {
+    "decisions_per_second": 8.45343849238747,
+    "seconds": 528.4240257999918
+   },
+   "value": {
+    "cross_entropy": 0.6257353046833032,
+    "squared_error": 0.8651662179810435
+   },
+   "finite": true
+  }
+ },
+ "not_ordinary": [],
+ "preflight": {
+  "time": "2026-12-18 18:27:49",
+  "refused": null,
+  "stop_file": "pause A, 2026-12-18: the registered pause after the fourth leg's match. Paused by the run's session at 17:19; that session removes this file.",
+  "tools_alive": [],
+  "teaching_last_step": {
+   "step": 4000,
+   "chunk": 136,
+   "group": 12,
+   "seconds": 55.37859279999975,
+   "layers_together": true,
+   "others_mb": 1044.296875,
+   "own_mb": 3987.21484375,
+   "time": "2026-12-18 17:17:05"
+  },
+  "leg": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\legs\\step_004000\\pi.pt",
+  "code": {
+   "pinned": "C:\\Users\\momom2\\wesnoth_runs\\worktrees\\run-20261207",
+   "pinned_head": "698442d7bdd4fee743a8c279d4f8ea6b4f80d672",
+   "pinned_changed_files": "",
+   "here_head": "bb225826c96d6437862160daec26f2a49a0574bc",
+   "here_against_main": "",
+   "here_against_the_run": "scripts/gpu_yield.py\nscripts/local_machine.py\nscripts/simple_loop_local.py\nscripts/teach_local.py\nscripts/windows_api.py\ntools/build_human_anchor.py\ntools/build_imitation_dataset.py\ntools/dedup_corpus.py\ntools/diff_replay.py\ntools/eval_inference_server.py\ntools/pg_adam_step.py\ntools/pg_game_pass.py\ntools/pg_partial.py\ntools/pg_teach.py\ntools/player_ratings.py\ntools/serve_loop.py\nwesnoth_ai/game_core.py",
+   "here_changed_files": "",
+   "pinned_is_registered": true
+  },
+  "wheel": "{\n  \"checks\": {\n    \"GameCore\": true,\n    \"wheel_current\": true\n  },\n  \"wheel_phase\": 44,\n  \"source_phase\": 44,\n  \"adapter_phase\": 44,\n  \"wheel_source_hash\": \"68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec\",\n  \"source_hash\": \"68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec\"\n}",
+  "disk_free_gb": 1500.6551704406738,
+  "card_last_hour": {
+   "display_resets": 0,
+   "driver_starts": 0,
+   "why": null
+  }
+ },
+ "ended": "2026-12-18 18:45:19",
+ "exit": 0,
+ "why": "read",
+ "decisions": {
+  "replay": {
+   "half_mean_square": 1.0144433235033801e-06,
+   "limit": 0.0001,
+   "refusal": null,
+   "verdict": "within the limit: step 7's replay check clears at this leg"
+  },
+  "memory": {
+   "limit_mb": 4376.0,
+   "peaks": {
+    "play": {
+     "own_mb_peak": 1985.73828125,
+     "card_mb_max": 3057.76953125,
+     "full_card": false
+    },
+    "pass": {
+     "own_mb_peak": 3087.5234375,
+     "card_mb_max": 4159.5546875,
+     "full_card": false
+    }
+   },
+   "unread": [
+    "the past-self form (two 160M servers on the card at once: 26 of step 7's 128 games a round)",
+    "forwards of 32 positions (the play's largest was 8)",
+    "step 7's heaviest step: the pass's heaviest held 2,305 tokens; at 3,542 (departure 9's count) its peak would be about 3,630 MB by departure 9's 0.44 MB a token, under 4,376"
+   ],
+   "pass_at_heaviest_step_mb": 3629.8860875,
+   "largest_group": {
+    "game_sides": 4,
+    "decisions": 2294,
+    "steps": 646,
+    "seconds": 283.17110490001505,
+    "scale": 1024.0,
+    "finite": true,
+    "norm_per_side": 1015.8209116662428
+   },
+   "most_tokens": 2305,
+   "verdict": "not exceeded by the parts read (play 1,986 MB, pass 3,088 MB, limit 4,376); not read: the past-self form (two 160M servers on the card at once: 26 of step 7's 128 games a round); forwards of 32 positions (the play's largest was 8); step 7's heaviest step: the pass's heaviest held 2,305 tokens; at 3,542 (departure 9's count) its peak would be about 3,630 MB by departure 9's 0.44 MB a token, under 4,376"
+  },
+  "copies": {
+   "not_staged_per_step": 66.0,
+   "busy_share": 0.9164346353218973,
+   "idle_share": 0.08356536467810272,
+   "host_us": {
+    "h2d": null,
+    "d2h": null,
+    "d2d": null,
+    "h2h": null,
+    "memset": null,
+    "memcpy_default": null,
+    "memcpy_unknown": null
+   },
+   "design": "66 not-staged copies and fills a time step (card-to-card, host-to-host, fills and copies of unread kind; >= 3): R9 must take them in (named in a_counts/counts.json, top_names; their host times in host_us) or it cannot reach 2-3 drains a step",
+   "ceiling": "the card idles 8.4% of a step: R9's gain is at most that"
+  }
+ }
+}

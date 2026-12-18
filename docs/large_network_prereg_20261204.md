@@ -3449,6 +3449,18 @@ they raise it.
     file before the next part and ended. No `LAUNCH_WAIT` stands, and
     no program of the run was alive at 18:27. The card is the pause's
     from 18:28.
+  - **18:46: the run goes on, on the same code.** The pause's session
+    sent its word at 18:46: the pause ran from 18:27:49 to 18:45:19,
+    and a registered check of the in-process readings after it (their
+    results are that session's entries).
+    - Read by the run's session before it removed its STOP: no program
+      of the pause alive; `ENDED` in the pause's folder and no `OPEN`,
+      `NOT_ORDINARY` or `FAULT`; no `LAUNCH_WAIT`; no display reset
+      and no start of the display driver since the match began.
+    - The runner started the fifth leg at 18:46:27 on 698442d7,
+      waiting at each copy only. The run stood 20 minutes.
+    - Steps 4,001 to 4,005 (18:48 to 18:53): 85.2 ms a decision, a
+      step's layers kept together on all five, no display reset.
 - **2026-12-18, 18:50, registered before it runs: the in-process
   readings of Windows beside the card, before departure 12.**
   - **Why.** Departure 12 moves the teaching onto code that reads the
@@ -3482,3 +3494,41 @@ they raise it.
     check runs in the next stop before the move. A display reset or a
     driver start in it: `LAUNCH_WAIT` in the run's folder before the
     teaching goes on, as for pause A.
+- **2026-12-18, 18:45: pause A read, and the in-process readings
+  passed beside the card.** The pause ran from 18:27:49 to 18:45:19
+  (`test/pause-a-20261218`, its README's "Result" and `result/`), on
+  the run's STOP of 17:19:45, after the match. The run went on from
+  step 4,000 at 18:46.
+  - **No part faulted or ended out of the ordinary,** and no display
+    reset or driver start fell in it. The relaunch check read "clear".
+  - **(a) The run's own step, waiting at each copy only (698442d7):**
+    the fixed group (178 time steps) took 60.4 s and 57.8 s in its two
+    read takes, 0.340 and 0.325 s a time step, the card busy 88% and
+    92%. Against the run's own 188 copies-only steps of that size:
+    -0.2% a time step. A time step's medians, forward and backward: 13
+    copies from the host, 1 to it, 18 on the card, 48 fills (all in
+    the backward), 26 waits for the whole card and 2,123 launches.
+    - **For the one-copy staging, by the 17:15 rules:** the card idles
+      8.4% of a step, above the 4% under which it is not built, so the
+      staging's whole gain is at most 8.4% of a step. The 66
+      card-to-card copies and fills a time step are 3 or more, so it
+      must take them in to bring a step down to 2 or 3 drains.
+  - **(b) Main at d14dfc12, every kernel serialized, the network at
+    step 4,000:** 16 games against itself at temperature 1 in 242 s,
+    all with a result, forwards of at most 8 positions, through the
+    server that serves its games in turn; then the loop's pass over 12
+    of their game-sides in 3 groups (the largest 2,294 decisions and
+    646 time steps, its heaviest step 2,305 tokens), no refusal.
+    - **Replay:** a half mean square of 1.01e-6, under 1e-4: step 7's
+      check clears at this leg.
+    - **Memory:** peaks of 1,986 MB (the play) and 3,088 MB (the pass)
+      in Windows' count, 2,462 MB in torch's for the pass, under 4,376:
+      nothing resets step 7's level. Not read, as registered: the
+      past-self form, forwards of 32 positions, step 7's heaviest step
+      (about 3,630 MB at 3,542 tokens by departure 9's 0.44 MB a
+      token).
+  - **The readings check (the entry of 18:50) passed,** run at 18:45:33
+    for 12 s before the run went on: 2,000 memory readings in process
+    beside a ROCm context, every one answered (0.8 ms at most) and each
+    seeing the process's own memory, 40 readings of the resets, none
+    counted. Departure 12 stands as written.
