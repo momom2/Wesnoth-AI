@@ -14,46 +14,61 @@ exists only here (README, "What changed" and "The banks on a real group").
          offsets of every time step's tokens as the packed trunk lays them out
          (WesnothModel._forward_embedded_packed): <out>/group.npz. From the
          places alone, the banks of the bins' read-modify-writes under each
-         layout: <out>/banks.json.
+         layout: <out>/banks.json (dq_group.py). Then `bounds` on that group.
+
+  bounds On the CPU (Idle priority, torch on 4 threads): the bounds check
+         (dq_bounds.host_check) over --group-dir's group at every shape, for
+         every dq kernel the card launches: <group-dir>/bounds.json. Exit 2
+         if any index is out of bounds.
 
   card   On the RX 6600, in a registered pause: the run stopped (a STOP
-         file in --run and its programs gone). Every condition of the
-         README's decision rule, in order: same_code.py (no GPU); the
-         kernels' tests, every launch waited for (a failure ends the check
-         there); then the dq kernel with the term compiled at each layout
-         (--old-ref's template, the checked-out one, and the checked-out one
-         with rows of 67), its resources, the checked-out backward's
-         self-test, and over the group's time steps dq, D and the table's
-         gradient compared bit for bit with the old kernel's and each kernel
-         timed --repeats times (`measure`). Nothing is written in --run.
-         <out>/result.json holds every condition and the verdict,
-         `adopt_new`.
+         file in --run and its programs gone). First the bounds check, as
+         `bounds` runs it, before anything is compiled or launched: any
+         index out of bounds and nothing runs (exit 2, the index in
+         result.json's `bounds`). Then every condition of the README's
+         decision rule, in order: same_code.py (no GPU); the kernels' tests
+         (a failure ends the check there); then the dq kernel with the term
+         compiled at each layout (--old-ref's template, the checked-out one,
+         and the checked-out one with rows of 67), its resources, the
+         checked-out backward's self-test, and over the group's time steps
+         dq, D and the table's gradient compared bit for bit with the old
+         kernel's and each kernel timed --repeats times (`measure`). Nothing
+         is written in --run. <out>/result.json holds every condition and
+         the verdict, `adopt_new`.
 
     .venv/Scripts/python dq_bins.py build --run <the teaching's folder> \
         --games-run <the simple loop's folder> --rounds 609 1027 --network <a checkpoint of the network> \
         --step 3880 --out <a folder>
+    .venv/Scripts/python dq_bins.py bounds --group-dir <build's folder>
     set HIP_VISIBLE_DEVICES=1
     <the ROCm venv>/python dq_bins.py card --run <the teaching's folder> --group-dir <build's folder> \
         --out <a new folder>
 
-The timing's launches wait for nothing but the copies, as the teaching's
-do (AMD_SERIALIZE_COPY=3, departure 11), unless LAUNCH_WAIT stands in
---run: then every launch waits, and the times carry the waits.
+Every part of card runs with every launch waited for: run_tool gives each
+AMD_SERIALIZE_KERNEL=3 (scripts/local_machine.py, tool_env, with no
+--wait-copies-only), card refuses before the first part unless that is so
+for all three, and the timing's process and the tests' plugin refuse to
+run in any other mode. On the card, each launch of a dq kernel is checked
+again on its own arguments just before it is made (dq_bounds.Guard): in
+the kernels' tests through dq_guard_plugin.py, in the timing's process
+through the library (dq_bounds.install: the backward's self-test) and in
+`measure`.
 
 Exit status of card: 0 every condition read (the verdict in result.json,
-either way); 2 not run, or stopped for the user's programs; 3 the launch
-bound stopped the timing (not a fault: no verdict); 4 the kernels' tests
-failed (rejected, the timing not run); 5 a part failed or a display reset
-happened.
+either way); 2 not run (refused before the card, a launch refused by the
+bounds check, a part not in the serialized mode) or stopped for the user's
+programs; 3 the launch bound stopped the timing (not a fault: no verdict);
+4 the kernels' tests failed (rejected, the timing not run); 5 a part
+failed or a display reset happened.
 """
 from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import json
 import math
 import os
-import random
 import subprocess
 import sys
 import sysconfig
@@ -64,185 +79,48 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+import dq_bounds
+import dq_group
+import dq_mirror
+from dq_group import NT, ROWS
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO))
 
 TOOL = "training/metrics/dq_bins_20261218/dq_bins.py"
 OLD_REF = "1b4a86c5"            # the commit fix/dq-bins-padding was cut from: rows of DIST_ENTRIES floats
-# The bins' row length (floats) of each layout: thread t's bin e is word
-# ROW * t + e. "new" is the checked-out kernel's. Below, each layout's
-# declaration of the bins in the kernel's source.
-ROWS = {"old": 64, "new": 65, "pad3": 67}
+# Each layout's declaration of the bins in the kernel's source (dq_group.ROWS: their rows' floats).
 OLD_DECLARATION = "Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES : 1]"
 NEW_DECLARATION = "Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES + 1 : 1]"
 PAD3_DECLARATION = "Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES + 3 : 1]"
-NT = 32                         # threads a block, one wave32 (the kernels' _NT)
-BANKS = 32                      # the LDS's banks of 4 bytes on RDNA2
 SHARED_SIZE_BYTES = 1           # hipFunction_attribute's HIP_FUNC_ATTRIBUTE_SHARED_SIZE_BYTES (hip/driver_types.h)
-LAUNCH_WAIT = "LAUNCH_WAIT"     # scripts/teach_legs_local.py: while it stands, the run's launches wait
 SEED = 20261218
 BOUND_EXIT = 3                  # the timing stopped at --bound-ms (the module docstring's exit statuses)
 SAME_CODE = "training/metrics/large_network_20261204/same_code.py"
 HIP_TESTS = ("tests/test_hip_kernels.py", "tests/test_hip_distance.py")
 PYTEST_LOCKED = Path.home() / "wesnoth_runs" / "tools" / "pytest_locked.py"     # the machine's one pytest lock
+GUARD_PLUGIN = "training.metrics.dq_bins_20261218.dq_guard_plugin"   # the tests' pytest loads it (-p)
+# Where each part on the card writes a refusal (refused.json).
+GUARD_DIRS = {"tests": "guard_tests", "timing": "guard_timing"}
 # The teaching's head size and heads (1024 wide, 16 heads), and the simple
 # loop's (384 wide, 12 heads).
 SHAPES = ("64x16", "32x12")
 
 
-# ---------------------------------------------------------------------------
-# build: a group's places, and the bins' banks on them
-# ---------------------------------------------------------------------------
-
-def teaching_group(a: argparse.Namespace):
-    """(the step's line of log.jsonl, the teaching's config, its group's
-    game-sides' positions in play order, the encoder)."""
-    import torch
-
-    from tools.pg_game_pass import GamePassConfig
-    from tools.pg_pass import load_network
-    from tools.pg_teach import TeachPass, _rows, games_digest, round_games
-
-    c = json.loads((a.run / "config.json").read_text(encoding="utf-8"))
-    rows = _rows(a.run / "log.jsonl")
-    step = int(rows[-1]["step"]) if a.step is None else a.step
-    row = next((r for r in rows if int(r["step"]) == step), None)
-    if row is None:
-        raise SystemExit(f"step {step} is not in {a.run / 'log.jsonl'}")
-    records, players = round_games(a.games_run, *a.rounds)
-    if len(records) != c["games"] or games_digest(players) != c["games_digest"]:
-        raise SystemExit("these rounds' games are not the teaching's (config.json's count and digest)")
-    order = sorted(records)
-    random.Random(c["seed"]).shuffle(order)
-    order = order[c["probe_games"]:]
-    chunk = int(row["chunk"])
-    games = order[chunk * c["chunk_games"]:(chunk + 1) * c["chunk_games"]]
-    cpu = torch.device("cpu")
-    encoder, model = load_network(a.network, cpu)
-    if not model.attention_distance:
-        raise SystemExit(f"{a.network}: a network without the distance term")
-    config = GamePassConfig(streams=c["streams"], group_decisions=c["group_decisions"], slots=c["slots"],
-                            workers=0, packed=True)
-    p = TeachPass((encoder, model), {g: records[g] for g in games}, {g: players[g] for g in games}, cpu, config,
-                  f"{c['seed']}:{chunk}")
-    try:
-        sides = [p.loader.side(g.file, g.side) for g in p.groups[int(row["group"])]]
-    finally:
-        p.loader.close()
-    lengths = [len(s) for s in sides]
-    if sum(lengths) != int(row["decisions"]) or max(lengths) != int(row["time_steps"]):
-        raise SystemExit(f"step {step}'s group rebuilt with {sum(lengths)} decisions over {max(lengths)} time "
-                         f"steps; log.jsonl has {row['decisions']} over {row['time_steps']}")
-    return row, c, sides, encoder
-
-
-def time_step_places(encoder, raws: Sequence, slots: int) -> Tuple[np.ndarray, np.ndarray]:
-    """(the packed tokens' places, int32 [total]; the segments' lengths) of
-    one time step, as WesnothModel._forward_embedded_packed builds them:
-    each row's hexes, units, recruit rows and sightings, then its `slots`
-    memory tokens, its global token and the end_turn token, which stand
-    nowhere."""
-    import torch
-
-    from wesnoth_ai.attention_distance import NO_PLACE_CODE, stream_places
-    from wesnoth_ai.model_output import ActorKind, TokenKind
-    from wesnoth_ai.packed_trunk import build_packed_layout
-    from wesnoth_ai.padded_streams import stream_widths
-
-    staged = encoder.stage_raws(list(raws), device=torch.device("cpu"))
-    sizes, sightings = staged.sizes, staged.sighting_counts
-    B = len(sizes)
-    H_max, U_max, R_max, S_max, _ = stream_widths(sizes, sightings)
-    n_rows = sum(u + r + h for u, r, h in sizes) + sum(sightings or ()) + B * slots + B + 1
-    codes = stream_places(staged.views, sizes, sightings, n_rows).numpy()
-    layout = build_packed_layout(sizes, H_max, U_max, R_max, TokenKind, ActorKind, source="streams",
-                                 sightings=sightings, memory=[slots] * B, S_max=S_max, K_max=slots)
-    places = np.ascontiguousarray(codes[layout.src], dtype=np.int32)
-    cu = layout.cu_seqlens
-    for b in range(B):
-        if not (places[cu[b + 1] - slots - 2:cu[b + 1]] == NO_PLACE_CODE).all():
-            raise RuntimeError(f"a segment's last {slots + 2} tokens are not its memory, global and end_turn")
-    return places, np.diff(cu).astype(np.int32)
-
-
-def wave_entries(codes: np.ndarray) -> np.ndarray:
-    """The entries the lanes of a wave bin into at each read-modify-write of
-    one segment's dq blocks: [accesses, NT]. A wave's lanes hold NT
-    consecutive query rows (head size 64: a block's rows; 32: each half of
-    them), and at each key of each tile of _DQ_BK keys every lane bins one
-    pair; a row or a key past the segment bins into the nowhere entry, as
-    the kernel computes it."""
-    import torch
-
-    from wesnoth_ai.attention_distance import NO_PLACE, pair_entries
-    from wesnoth_ai.hip_attention_grad import _DQ_BK
-
-    n = len(codes)
-    rows, keys = -(-n // NT) * NT, -(-n // _DQ_BK) * _DQ_BK
-    full = np.full((rows, keys), NO_PLACE, dtype=np.int64)
-    full[:n, :n] = pair_entries(torch.from_numpy(codes)).numpy()
-    return full.reshape(rows // NT, NT, keys).transpose(0, 2, 1).reshape(-1, NT)
-
-
-def most_on_one_bank(entries: np.ndarray, row: int) -> np.ndarray:
-    """[accesses]: the most lanes of an access in one bank, with rows of
-    `row` floats: the access's cycles in the LDS (no two lanes share a
-    word)."""
-    n = entries.shape[0]
-    banks = (np.arange(NT)[None, :] * row + entries) % BANKS
-    counts = np.bincount((np.arange(n)[:, None] * BANKS + banks).ravel(), minlength=n * BANKS)
-    return counts.reshape(n, BANKS).max(axis=1)
-
-
-def bank_readings(places: np.ndarray, lengths: np.ndarray) -> Dict:
-    """Over every segment's accesses, per layout: the mean of
-    `most_on_one_bank` and the shares of accesses at 1 lane and at NT lanes
-    in one bank; and the share of lanes in the nowhere entry."""
-    from wesnoth_ai.attention_distance import NO_PLACE
-
-    sums = {name: np.zeros(3) for name in ROWS}
-    accesses = nowhere = 0
-    starts = np.concatenate([[0], np.cumsum(lengths)])
-    for lo, hi in zip(starts[:-1], starts[1:]):
-        e = wave_entries(places[lo:hi])
-        accesses += e.shape[0]
-        nowhere += int((e == NO_PLACE).sum())
-        for name, row in ROWS.items():
-            m = most_on_one_bank(e, row)
-            sums[name] += (m.sum(), (m == 1).sum(), (m == NT).sum())
-    out = {f"{name} (rows of {ROWS[name]})": {"mean_lanes_in_one_bank": s[0] / accesses,
-                                              "share_conflict_free": s[1] / accesses,
-                                              f"share_all_{NT}_in_one_bank": s[2] / accesses}
-           for name, s in sums.items()}
-    return {"accesses": accesses, "share_of_lanes_in_the_nowhere_entry": nowhere / (accesses * NT), **out}
-
-
-def build(a: argparse.Namespace) -> int:
+def idle() -> None:
+    """Beside the run: Idle priority, torch on 4 threads (CLAUDE.md, "The desktop's GPU")."""
     import psutil
     import torch
 
-    # Beside the run: Idle priority, torch on 4 threads (CLAUDE.md, "The desktop's GPU").
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
     torch.set_num_threads(4)
-    row, c, sides, encoder = teaching_group(a)
-    places, lengths, segments = [], [], []
-    for t in range(max(len(s) for s in sides)):
-        p, n = time_step_places(encoder, [s[t].raw for s in sides if t < len(s)], int(c["slots"]))
-        places.append(p)
-        lengths.append(n)
-        segments.append(len(n))
-    places, lengths = np.concatenate(places), np.concatenate(lengths)
-    a.out.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(a.out / "group.npz", places=places, lengths=lengths,
-                        segments=np.array(segments, dtype=np.int32))
-    readings = {"step": int(row["step"]), "chunk": int(row["chunk"]), "group": int(row["group"]),
-                "decisions": int(row["decisions"]), "time_steps": len(segments), "segments": int(len(lengths)),
-                "tokens": int(lengths.sum()), "longest_segment": int(lengths.max()),
-                "banks": bank_readings(places, lengths)}
-    (a.out / "banks.json").write_text(json.dumps(readings, indent=1) + "\n", encoding="utf-8")
-    print(json.dumps(readings, indent=1))
-    return 0
+
+
+def build(a: argparse.Namespace) -> int:
+    idle()
+    dq_group.write_group(a)
+    return write_bounds(a.out, list(SHAPES), OLD_REF, a.out / "bounds.json")
 
 
 # ---------------------------------------------------------------------------
@@ -262,13 +140,6 @@ class NotTheLayouts(Exception):
     """The checked-out backward, or --old-ref's, is not what this program compares."""
 
 
-def code_lines(src: str) -> List[str]:
-    """A kernel source's lines without their // comments and trailing blanks,
-    the lines left empty dropped (the templates hold no string literals)."""
-    lines = (ln.split("//")[0].rstrip() for ln in src.splitlines())
-    return [ln for ln in lines if ln.strip()]
-
-
 def layout_sources(old_ref: str) -> Dict[str, str]:
     """The source of hip_distance's backward module with each layout's
     template: --old-ref's, the checked-out one, and the checked-out one
@@ -285,7 +156,7 @@ def layout_sources(old_ref: str) -> Dict[str, str]:
     old = old_template(old_ref)
     if old.count(OLD_DECLARATION) != 1:
         raise NotTheLayouts(f"{old_ref}'s backward does not declare the bins once as rows of DIST_ENTRIES floats")
-    if code_lines(old.replace(OLD_DECLARATION, NEW_DECLARATION)) != code_lines(new_template):
+    if dq_mirror.code_lines(old.replace(OLD_DECLARATION, NEW_DECLARATION)) != dq_mirror.code_lines(new_template):
         raise NotTheLayouts(f"{old_ref}'s backward differs from the checked-out one in more than the bins' "
                             f"declaration and comments: the card would credit that to the padding")
     pad3 = new_template.replace(NEW_DECLARATION, PAD3_DECLARATION).replace("dS, padded by one", "dS, padded by three")
@@ -315,16 +186,37 @@ def same_bits(x, y) -> bool:
     return torch.equal(x.view(view), y.view(view))
 
 
-def group_steps(group_dir: Path) -> List[Tuple[np.ndarray, np.ndarray]]:
-    """Each time step's (places, segment lengths), from build's group.npz."""
-    z = np.load(group_dir / "group.npz")
-    places, lengths, segments = z["places"], z["lengths"], z["segments"]
-    steps, p, s = [], 0, 0
-    for b in segments:
-        n = lengths[s:s + b]
-        steps.append((places[p:p + int(n.sum())], n))
-        p, s = p + int(n.sum()), s + int(b)
-    return steps
+def host_bounds(group_dir: Path, shapes: Sequence[str], old_ref: str) -> Dict:
+    """The bounds check over the group at `shapes` (dq_bounds.host_check):
+    every layout's dq kernel with the term, and the kernel without it, on
+    each time step and on the backward's self-test. Raises
+    dq_mirror.NotMirrored for a source the mirror was not written against."""
+    import wesnoth_ai.hip_attention_grad as hga
+
+    report = dq_bounds.host_check(dq_bounds.group_steps(group_dir), shapes, layout_sources(old_ref), hga._source())
+    digest = hashlib.sha256((group_dir / "group.npz").read_bytes()).hexdigest()
+    return {"group_npz_sha256": digest, "shapes": list(shapes), "old_ref": old_ref, **report}
+
+
+def write_bounds(group_dir: Path, shapes: Sequence[str], old_ref: str, out: Path) -> int:
+    """host_bounds to `out`: 0 when every index is in bounds, else 2."""
+    report = host_bounds(group_dir, shapes, old_ref)
+    out.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    print(f"bounds: {report['launches']} launches, {report['checks']} checks over {len(report['kernels'])} kernels, "
+          f"{report['violations']} indices out of bounds: {out}")
+    for v in report["first_violations"]:
+        print("  " + dq_bounds.describe(v))
+    return 2 if report["violations"] else 0
+
+
+def bounds(a: argparse.Namespace) -> int:
+    idle()
+    return write_bounds(a.group_dir, a.shapes, a.old_ref, a.out or a.group_dir / "bounds.json")
+
+
+def objdump_path() -> Path:
+    """The ROCm SDK's llvm-objdump in this venv (same_code.py's disassembler)."""
+    return Path(sysconfig.get_paths()["purelib"]) / "_rocm_sdk_core" / "lib" / "llvm" / "bin" / "llvm-objdump.exe"
 
 
 class LaunchBound(RuntimeError):
@@ -332,14 +224,17 @@ class LaunchBound(RuntimeError):
     that took longer (a display reset is read apart, by the first process)."""
 
 
-def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_ms: float) -> Dict:
+def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_ms: float,
+            guard: dq_bounds.Guard, specs: Dict[str, dq_mirror.Kernel]) -> Dict:
     """The dq kernels at head size `d` with `heads` heads over every time
     step (module docstring): the time steps where a kernel's outputs differ
     from the old one's, and each kernel's milliseconds over the group at
     each repeat. The time steps run from the fewest pairs to the most, each
     kernel launched once untimed first, and every launch is waited for:
     none starts whose time, extrapolated from the time steps before it,
-    would pass `bound_ms` (LaunchBound)."""
+    would pass `bound_ms` (LaunchBound). Before each launch, `guard` checks
+    it as `specs[name]` on its own arguments, and that they are the launch
+    the bounds check read on the host (dq_bounds.group_launch)."""
     import torch
 
     import wesnoth_ai.hip_distance as hd
@@ -373,7 +268,10 @@ def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_m
         outs = {name: (torch.zeros_like(q), torch.zeros_like(lse),
                        torch.zeros((segments, heads, blocks, DISTANCE_ENTRIES), dtype=torch.float32, device=device))
                 for name in names}
-        return {"inputs": (q, k, v, out, g, lse, cu, pos, tab), "grid": (blocks, heads, segments), "outs": outs}
+        expected = dq_bounds.group_launch(f"time step {i} at {d}x{heads}", places, lengths, d, heads, hd._NT,
+                                          hd._DQ_QPT[d])
+        return {"inputs": (q, k, v, out, g, lse, cu, pos, tab), "grid": (blocks, heads, segments), "outs": outs,
+                "expected": expected, "host": {"cu": cu_host, "pos": np.ascontiguousarray(places)}}
 
     def run(name: str, x: Dict, i: int) -> float:
         """One launch of kernel `name` on time step i's problem x, waited
@@ -385,6 +283,7 @@ def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_m
         kern = kernels[name]
         args = [q, k, v, out, g, lse, delta, dq, cu, q.stride(0), k.stride(0), v.stride(0), out.stride(0),
                 g.stride(0), dq.stride(0), lse.stride(0), hd._LOG2E * scale, scale, pos, tab, dtab]
+        guard.before(specs[name], x["grid"], hd._NT, args, x["expected"].what, expected=x["expected"], host=x["host"])
         start.record()
         launch(kern.hip, kern.functions["dq"][d], x["grid"], hd._NT, args, device)
         end.record()
@@ -422,7 +321,9 @@ def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_m
     totals = {name: ms[name].sum(axis=0) for name in names}
     out = {"time_steps": len(steps), "repeats": repeats, "differ": differ[:16],
            "ms_by_repeat": {name: t.tolist() for name, t in totals.items()},
-           "longest_launch_ms": float(max(ms[name].max() for name in names))}
+           "longest_launch_ms": float(max(ms[name].max() for name in names)),
+           # What a serialized launch's events can carry beside the kernel is under the shortest (README).
+           "shortest_launch_ms": {name: float(ms[name].min()) for name in names}}
     for name in names[1:]:
         out[name] = {"time_steps_that_differ_from_old": sum(1 for x in differ if x["layout"] == name),
                      "over_old_by_repeat": (totals[name] / totals["old"]).tolist(),
@@ -432,13 +333,39 @@ def measure(kernels: Dict, fwd, steps, d: int, heads: int, repeats: int, bound_m
 
 
 def card_worker(a: argparse.Namespace) -> int:
+    """card's third part, in its own process. Refused (exit 2, with
+    <out>/guard_timing/refused.json) before anything else unless every
+    launch waits (AMD_SERIALIZE_KERNEL=3, as run_tool sets it). Every dq
+    launch it makes is checked first (dq_bounds.Guard): the self-test's
+    through the library (dq_bounds.install), the timing's in `measure`."""
+    guard = dq_bounds.Guard(a.out / GUARD_DIRS["timing"], "the timing")
+    mode = os.environ.get("AMD_SERIALIZE_KERNEL")
+    if mode != "3":
+        why = f"not run: AMD_SERIALIZE_KERNEL is {mode!r}, not '3': every launch of pause C waits"
+        guard.record(why)
+        print(why, flush=True)
+        return 2
+    undo = dq_bounds.install(guard)
+    try:
+        return timing(a, guard)
+    except dq_bounds.Refused as e:
+        print(e, flush=True)
+        return 2
+    finally:
+        undo()
+
+
+def timing(a: argparse.Namespace, guard: dq_bounds.Guard) -> int:
     import torch
 
     import wesnoth_ai.hip_distance as hd
 
     device = torch.device("cuda")
+    sources = layout_sources(a.old_ref)
+    # Each layout's instances as the mirror reads them, before anything is compiled.
+    specs = {name: {k.d: k for k in dq_mirror.kernels(src, name)} for name, src in sources.items()}
     kernels = {name: hd._Kernels(device, src, "wesnoth_dist_bwd.hip", {"dq": "dist_attn_bwd_dq_f16"})
-               for name, src in layout_sources(a.old_ref).items()}
+               for name, src in sources.items()}
     result = {"rows": ROWS, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
               "waits": {k: os.environ.get(k) for k in ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY")},
               "resources": {name: {f"d{d}": kernel_resources(kern.hip, kern.functions["dq"][d]) for d in hd.HEAD_DIMS}
@@ -450,11 +377,12 @@ def card_worker(a: argparse.Namespace) -> int:
     fwd = hd._forward_for(device)
     if fwd is None:
         raise SystemExit("the forward with the term is not served on this device")
-    steps = group_steps(a.group_dir)
+    steps = dq_bounds.group_steps(a.group_dir)
     try:
         for shape in a.shapes:
             d, heads = (int(x) for x in shape.split("x"))
-            result["shapes"][shape] = measure(kernels, fwd, steps, d, heads, a.repeats, a.bound_ms)
+            result["shapes"][shape] = measure(kernels, fwd, steps, d, heads, a.repeats, a.bound_ms, guard,
+                                              {name: by_d[d] for name, by_d in specs.items()})
             print(shape, json.dumps(result["shapes"][shape]), flush=True)
     except LaunchBound as e:
         print(f"stopped at the launch bound: {e}", flush=True)
@@ -465,19 +393,20 @@ def card_worker(a: argparse.Namespace) -> int:
         result[f"{name}_bit_identical"] = all(s[name]["time_steps_that_differ_from_old"] == 0 for s in shapes)
     result["pad3_better_than_new"] = bool(result["pad3_bit_identical"] and teaching
                                           and teaching["pad3_faster_than_new_at_every_repeat"])
+    result["bounds_on_the_card"] = {"checks": guard.bounds.checks, "violations": len(guard.bounds.violations)}
     (a.out / "measured.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     return 0
 
 
 def card(a: argparse.Namespace) -> int:
     from scripts.gpu_yield import GpuYield, tree_pids
-    from scripts.local_machine import (WAIT_COPIES_ONLY, ToolStopped, display_resets_since, require_visible_gpu,
-                                       reset_reason, run_tool)
+    from scripts.local_machine import (ToolStopped, display_resets_since, require_visible_gpu, reset_reason,
+                                       run_tool, tool_env, tool_waits)
 
     sys.path.insert(0, str(HERE.parent / "wait_cause_20261216"))
     from two_steps_both_ways import OTHERS_MB, tools_alive
 
-    objdump = Path(sysconfig.get_paths()["purelib"]) / "_rocm_sdk_core" / "lib" / "llvm" / "bin" / "llvm-objdump.exe"
+    objdump = objdump_path()
     if not (a.run / "STOP").exists() or tools_alive():
         print("the run is not stopped: a STOP file in its directory first, and its programs gone")
         return 2
@@ -494,6 +423,38 @@ def card(a: argparse.Namespace) -> int:
     except (NotTheLayouts, subprocess.CalledProcessError) as e:
         print(f"not run: {e}")
         return 2
+    # The three parts, each with every launch waited for (run_tool's tool_env, serialize=True).
+    parts = {
+        "same_code": [SAME_CODE, "--root", str(REPO), "--objdump", str(objdump), "--old-ref", a.old_ref,
+                      "--out", str(a.out / "same_code.json")],
+        "tests": [str(PYTEST_LOCKED), *HIP_TESTS, "-q", "-rfEs", "-p", "no:cacheprovider", "-p", GUARD_PLUGIN,
+                  "--dq-bounds-out", str(a.out / GUARD_DIRS["tests"])],
+        "timing": [TOOL, "card", "--worker", "--run", str(a.run), "--group-dir", str(a.group_dir), "--out",
+                   str(a.out), "--old-ref", a.old_ref, "--repeats", str(a.repeats), "--bound-ms", str(a.bound_ms),
+                   "--shapes", *a.shapes]}
+    waits = {name: tool_waits(tool_env(cmd, serialize=True)) for name, cmd in parts.items()}
+    if set(waits.values()) != {"serialized"}:
+        print(f"not run: every part waits for every launch, and these would not: {waits}")
+        return 2
+    # The bounds check, before anything is compiled or launched (README, "The bounds check").
+    try:
+        checked = host_bounds(a.group_dir, a.shapes, a.old_ref)
+    except dq_mirror.NotMirrored as e:
+        checked = {"refused": str(e)}
+    record: Dict = {"ended": None, "old_ref": a.old_ref, "waits": waits, "bounds": checked}
+
+    def finish(status: int, ended: str) -> int:
+        a.out.mkdir(parents=True, exist_ok=True)
+        record["ended"] = ended
+        (a.out / "result.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+        print(ended)
+        return status
+
+    if "refused" in checked:
+        return finish(2, f"not run: bounds: {checked['refused']}")
+    if checked["violations"]:
+        return finish(2, f"not run: bounds: {dq_bounds.describe(checked['first_violations'][0])} "
+                         f"({checked['violations']} in all, result.json's bounds)")
     require_visible_gpu()
     policy = GpuYield(threshold=25.0, memory_mb=OTHERS_MB)
 
@@ -505,20 +466,19 @@ def card(a: argparse.Namespace) -> int:
         print(f"not started, the card is the user's ({why})")
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
-    record: Dict = {"ended": None, "old_ref": a.old_ref}
+    (a.out / "bounds.json").write_text(json.dumps(checked, indent=1) + "\n", encoding="utf-8")
 
-    def finish(status: int, ended: str) -> int:
-        record["ended"] = ended
-        (a.out / "result.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
-        print(ended)
-        return status
+    def refused(part: str) -> Optional[str]:
+        """Why a part's guard refused (its refused.json), if it did."""
+        path = a.out / GUARD_DIRS[part] / "refused.json"
+        return json.loads(path.read_text(encoding="utf-8"))["why"] if path.is_file() else None
 
-    def on_the_card(name: str, cmd: List[str], log_name: str) -> Tuple[Optional[int], int]:
+    def on_the_card(name: str, log_name: str) -> Tuple[Optional[int], int]:
         """A part on the card: run_tool's status (None when stopped for the user's programs), and the
         display resets logged while it ran."""
         t0 = time.time()
         try:
-            rc = run_tool(a.out, name, cmd, log_name, a.cut_min, sys.executable, poll=theirs, poll_s=30.0,
+            rc = run_tool(a.out, name, parts[name], log_name, a.cut_min, sys.executable, poll=theirs, poll_s=30.0,
                           cwd=REPO, serialize=True)
         except ToolStopped as e:
             print(f"{name}: stopped, the card is the user's ({e})")
@@ -526,31 +486,30 @@ def card(a: argparse.Namespace) -> int:
         return rc, display_resets_since(t0)
 
     # 1. The kernels without the term (no card).
-    rc = run_tool(a.out, "same_code", [SAME_CODE, "--root", str(REPO), "--objdump", str(objdump), "--old-ref",
-                                       a.old_ref, "--out", str(a.out / "same_code.json")],
-                  "same_code.log", a.cut_min, sys.executable, cwd=REPO, serialize=False)
+    rc = run_tool(a.out, "same_code", parts["same_code"], "same_code.log", a.cut_min, sys.executable, cwd=REPO,
+                  serialize=True)
     if not (a.out / "same_code.json").is_file():
         return finish(2, f"not run: same_code.py ended rc={rc} with no reading (same_code.log)")
     same = json.loads((a.out / "same_code.json").read_text(encoding="utf-8"))
     record["same_code"] = {"rc": rc, "kernels": len(same["kernels"]), "all_identical": bool(same["all_identical"])}
-    # 2. The kernels' tests, every launch waited for: no WAIT_COPIES_ONLY, so AMD_SERIALIZE_KERNEL=3.
-    rc, resets = on_the_card("tests", [str(PYTEST_LOCKED), *HIP_TESTS, "-q", "-rfEs", "-p", "no:cacheprovider"],
-                             "tests.log")
-    record["tests"] = {"rc": rc, "display_resets": resets, "waits": "AMD_SERIALIZE_KERNEL=3"}
+    # 2. The kernels' tests, each dq launch checked first (dq_guard_plugin.py).
+    rc, resets = on_the_card("tests", "tests.log")
+    record["tests"] = {"rc": rc, "display_resets": resets, "refused": refused("tests")}
     if resets:
         return finish(5, reset_reason(resets, "the kernels' tests") + " (tests.log)")
+    if record["tests"]["refused"]:
+        return finish(2, f"{record['tests']['refused']} (the kernels' tests; tests.log)")
     if rc is None:
         return finish(2, "stopped during the kernels' tests: the card is the user's")
     if rc != 0:
         return finish(4, f"the kernels' tests ended rc={rc} (tests.log): rejected, the timing not run")
-    # 3. The layouts on the group, the launches waiting as the teaching's do.
-    cmd = [TOOL, "card", "--worker", "--run", str(a.run), "--group-dir", str(a.group_dir), "--out", str(a.out),
-           "--old-ref", a.old_ref, "--repeats", str(a.repeats), "--bound-ms", str(a.bound_ms),
-           "--shapes", *a.shapes] + ([] if (a.run / LAUNCH_WAIT).exists() else [WAIT_COPIES_ONLY])
-    rc, resets = on_the_card("dq_bins", cmd, "card.log")
-    record["timing"] = {"rc": rc, "display_resets": resets}
+    # 3. The layouts on the group.
+    rc, resets = on_the_card("timing", "card.log")
+    record["timing"] = {"rc": rc, "display_resets": resets, "refused": refused("timing")}
     if resets:
         return finish(5, reset_reason(resets, "the timing") + " (card.log)")
+    if record["timing"]["refused"]:
+        return finish(2, f"{record['timing']['refused']} (the timing; card.log)")
     if rc is None:
         return finish(2, "stopped during the timing: the card is the user's")
     if rc == BOUND_EXIT:
@@ -580,8 +539,6 @@ def card(a: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    from scripts.local_machine import WAIT_COPIES_ONLY
-
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="part", required=True)
     b = sub.add_parser("build", help="the group's places and the bins' banks (CPU)")
@@ -591,6 +548,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     b.add_argument("--network", type=Path, required=True, help="a checkpoint of the teaching's network (its encoder)")
     b.add_argument("--step", type=int, default=None, help="the step whose group is read (default: the last)")
     b.add_argument("--out", type=Path, required=True)
+    h = sub.add_parser("bounds", help="the bounds check over a group (CPU)")
+    h.add_argument("--group-dir", type=Path, required=True, help="build's --out")
+    h.add_argument("--old-ref", default=OLD_REF)
+    h.add_argument("--shapes", nargs="+", default=list(SHAPES))
+    h.add_argument("--out", type=Path, default=None, help="default <group-dir>/bounds.json")
     c = sub.add_parser("card", help="the kernels on the card (a registered pause)")
     c.add_argument("--run", type=Path, required=True, help="the teaching's folder (read only)")
     c.add_argument("--group-dir", type=Path, required=True, help="build's --out")
@@ -601,10 +563,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     c.add_argument("--bound-ms", type=float, default=100.0, help="the longest launch allowed (the display resets at 2 s)")
     c.add_argument("--cut-min", type=float, default=20.0)
     c.add_argument("--worker", action="store_true", help="(the program's own second process)")
-    c.add_argument(WAIT_COPIES_ONLY, action="store_true", help="(set by the first process: see the docstring)")
     a = ap.parse_args(argv)
     if a.part == "build":
         return build(a)
+    if a.part == "bounds":
+        return bounds(a)
     return card_worker(a) if a.worker else card(a)
 
 
