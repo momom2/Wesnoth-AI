@@ -29,7 +29,9 @@ largest over the adapters. The processes' own figures are not summed: they
 count shared surfaces more than once and add up to more than the adapter
 holds. A game left open holds its memory while it takes almost no time, and
 a run that needs most of the card then spills out of it, so time alone does
-not say that the card is free.
+not say that the card is free. The memory counters are read in this
+process (scripts/windows_api.py), the time through PowerShell's
+Get-Counter.
 
 The policy:
 - the GPU is the user's when some process outside the run uses at least
@@ -67,8 +69,10 @@ Memory = Tuple[Dict[str, float], Dict[Tuple[str, int], float]]
 
 
 def _counter_lines(counters: Iterable[str], timeout_s: float) -> Optional[str]:
-    """One sample of `counters` as `instance=value` lines; None off Windows
-    or when they cannot be read (no GPU counters, a timeout)."""
+    """One sample of `counters` as `instance=value` lines, from
+    Get-Counter, which collects twice a second apart: what a counter of a
+    rate (an engine's time) needs. None off Windows or when they cannot be
+    read (no GPU counters, a timeout)."""
     if sys.platform != "win32":
         return None
     paths = ", ".join(f"'{c}'" for c in counters)
@@ -147,9 +151,12 @@ def parse_memory(text: str) -> Memory:
 
 
 def gpu_memory(timeout_s: float = 60.0) -> Memory:
-    """One reading of the memory counters; ({}, {}) off Windows or when
-    they cannot be read: the caller then sees no memory held."""
-    text = _counter_lines(_MEMORY_COUNTERS, timeout_s)
+    """One reading of the memory counters, made in this process
+    (scripts/windows_api.py: they are amounts, read from one collection,
+    where Get-Counter took 1.2 s); ({}, {}) off Windows or when they
+    cannot be read: the caller then sees no memory held."""
+    from scripts.windows_api import counter_lines
+    text = counter_lines(_MEMORY_COUNTERS, timeout_s)
     return parse_memory(text) if text is not None else ({}, {})
 
 

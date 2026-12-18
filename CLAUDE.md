@@ -303,8 +303,10 @@ The user's, with dates. Ask before acting against one.
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds), `teach_legs_local.py` and `teach_local.py` (the larger
     network's teaching), `match_local.py`, `local_machine.py`,
-    `gpu_yield.py`, `restart_desktop.ps1` (a restart that comes back
-    with nobody at the keyboard);
+    `gpu_yield.py`, `windows_api.py` (the card's memory counters and the
+    event logs read in process, before every step of the teaching),
+    `restart_desktop.ps1` (a restart that comes back with nobody at the
+    keyboard);
   - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,
     `stage_c_local.py`, `p_local.py`, `rounds_local.py`, `chain_local.py`;
   - the box's: `rent_box.py`, `scripts/box/`, `*_box.sh`;
