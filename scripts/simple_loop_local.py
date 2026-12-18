@@ -13,8 +13,10 @@ One round is one optimizer step:
    local pool of scripts/match_local.py): --past-games of them against one
    past self, drawn uniformly from the pool, the rest against itself. The
    pool is the start network and every checkpoint a match has read. A
-   game killed past GAME_TIMEOUT_MIN minutes leaves no record and is
-   missing: a set short of more than LOST_MAX games ends the run.
+   game killed past its time limit (`play_limits`: GAME_TIMEOUT_MIN
+   minutes, or the play's time budget when that is shorter) leaves no
+   record and is missing: a set short of more than LOST_MAX games ends
+   the run.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -117,8 +119,11 @@ WORKER_GAMES = 8
 # (63.9 positions a second in step 1, docs/large_network_prereg_20261204.md)
 # a game takes about 1 s a decision; the 1,664 games of rounds 1028-1040
 # took 1,415 decisions at the 99th percentile and 2,230 at most: about 24
-# and 37 min there.
+# and 37 min there. A shorter play budget lowers it (`play_limits`).
 GAME_TIMEOUT_MIN = 60
+# The play's time budget is its cut less this: run_elo_batch starts no game
+# past the budget and lets the games in flight run on, for this long before the cut.
+PLAY_DRAIN_MIN = 10
 TIMED_OUT = "timeout_kill"  # tools/run_elo_batch.py's outcome_a for a game it killed: it leaves no record to train on
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
@@ -152,19 +157,30 @@ def draw_past(pool: List[dict], seed: int, k: int) -> dict:
     return random.Random(f"{seed}|past|{k}").choice(sorted(pool, key=lambda m: m["step"]))
 
 
+def play_limits(cut_min: float) -> Tuple[float, float]:
+    """(the time budget, a game's time limit), in minutes, of a play cut at
+    cut_min. The limit is GAME_TIMEOUT_MIN, or the budget when that is
+    shorter: a game hung from the play's start is then killed before the
+    cut, with PLAY_DRAIN_MIN to spare, and leaves its set short of one
+    game rather than cut whole."""
+    budget = cut_min - PLAY_DRAIN_MIN
+    return budget, min(float(GAME_TIMEOUT_MIN), budget)
+
+
 def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
-              jobs: int, worker_games: int, max_batch: int = 0) -> List[str]:
+              jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0) -> List[str]:
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
     without a winner is kept, and trains at z = 0), a game killed past
-    GAME_TIMEOUT_MIN minutes. `max_batch` caps the positions of one
-    forward (0: the games in flight, the tool's default)."""
+    game_timeout_min minutes (`play_limits`). `max_batch` caps the
+    positions of one forward (0: the games in flight, the tool's
+    default)."""
     return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
              "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
-             "--per-game-timeout-min", str(GAME_TIMEOUT_MIN), "--seed-base", str(seed_base)] + POOL
+             "--per-game-timeout-min", f"{game_timeout_min:g}", "--seed-base", str(seed_base)] + POOL
             + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
             + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
 
@@ -322,9 +338,9 @@ class Loop:
         """One of round k's two sets of games, played again once when short."""
         theta = checkpoint_of(self.out, k - 1)
         d = round_dir(self.out, k) / f"games_{name}"
+        budget, limit = play_limits(self.a.play_cut_min)
         cmd = play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, d, games, seed_base, self.a.jobs,
-                        self.a.worker_games, self.a.max_batch) + ["--time-budget-min",
-                                                                 str(self.a.play_cut_min - 10)]
+                        self.a.worker_games, limit, self.a.max_batch) + ["--time-budget-min", str(budget)]
         tag = f"round {k} games ({name})"
         rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS)
         if rc in MATCH_SHORT and count_results(d) < games:
@@ -536,7 +552,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--match-games-per-h", type=float, default=0.0,
                     help="the match's rate, for its own time limits (0: scripts/match_local.py's, which is "
                          "today's shape's)")
-    ap.add_argument("--play-cut-min", type=float, default=45.0)
+    ap.add_argument("--play-cut-min", type=float, default=45.0,
+                    help=f"a set of games' cut; its time budget is this less {PLAY_DRAIN_MIN}, and a game's time "
+                         f"limit {GAME_TIMEOUT_MIN} min or that budget when it is shorter")
     ap.add_argument("--pass-cut-min", type=float, default=90.0)
     ap.add_argument("--match-cut-min", type=float, default=120.0)
     ap.add_argument("--python", default=sys.executable, help="the interpreter of the GPU tools (the ROCm venv)")
@@ -561,6 +579,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lam must lie in 0..1")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
+    if not args.play_cut_min > PLAY_DRAIN_MIN:
+        ap.error(f"--play-cut-min must exceed {PLAY_DRAIN_MIN}: the play's time budget is the cut less that")
     return args
 
 

@@ -317,18 +317,19 @@ class TimedOut(FakeTools):
 
 
 def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
-    """The play kills a game past GAME_TIMEOUT_MIN minutes, not
-    run_elo_batch's own 20. Such a game leaves no record for the pass, so
-    it counts as missing: up to LOST_MAX the set is accepted and says so,
-    past it the run ends. Every slot was played (status 4), so nothing is
-    played again."""
+    """The play kills a game past its own limit (`play_limits`), not
+    run_elo_batch's 20 minutes. Such a game leaves no record for the pass,
+    so it counts as missing: up to LOST_MAX the set is accepted and says
+    so, past it the run ends. Every slot was played (status 4), so nothing
+    is played again."""
     for name in ("few", "many"):
         (tmp_path / name).mkdir()
     fake = TimedOut(sl.LOST_MAX)
     loop = _loop(tmp_path / "few", fake, "--max-rounds", "1")
     assert loop.run() == 0
     own = dict(fake.calls)["round 1 games (self)"]
-    assert _flag(own, "--per-game-timeout-min") == str(sl.GAME_TIMEOUT_MIN)
+    budget, limit = sl.play_limits(loop.a.play_cut_min)
+    assert (_flag(own, "--per-game-timeout-min"), _flag(own, "--time-budget-min")) == (f"{limit:g}", str(budget))
     assert (f"round 1 games (self): accepted with {sl.LOST_MAX} of {GAMES - PAST} games missing"
             in (loop.out / "runner.log").read_text(encoding="utf-8"))
 
@@ -344,6 +345,28 @@ def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
                        ("failed_e.json", "{}")):
         (d / name).write_text(text, encoding="utf-8")
     assert sl.count_results(d) == 2
+
+
+def test_a_games_time_limit_sits_within_the_plays_budget(tmp_path):
+    """At the default cut (45 min) the play's budget is 35 min, and a
+    game's limit is that budget, not GAME_TIMEOUT_MIN, which could never
+    fire there: a hung game ends before the cut, its set one game short.
+    At the larger shape's cut (120 min, step 7) the limit is
+    GAME_TIMEOUT_MIN and the command is the one played before
+    (`--per-game-timeout-min 60`, `--time-budget-min 110.0`). A cut that
+    leaves no budget is refused."""
+    assert sl.parse_args(["--out", "o", "--start", "s.pt", "--lr", "1e-5"]).play_cut_min == 45.0
+    assert sl.play_limits(45.0) == (45.0 - sl.PLAY_DRAIN_MIN, 45.0 - sl.PLAY_DRAIN_MIN)
+    assert sl.play_limits(45.0)[1] < sl.GAME_TIMEOUT_MIN
+    assert sl.play_limits(120.0) == (110.0, float(sl.GAME_TIMEOUT_MIN)) and sl.GAME_TIMEOUT_MIN == 60
+    fake = FakeTools()
+    loop = _loop(tmp_path, fake, "--max-rounds", "1", "--play-cut-min", "120")
+    assert loop.run() == 0
+    line = " ".join(dict(fake.calls)["round 1 games (past)"])
+    assert "--per-game-timeout-min 60 --seed-base" in line and line.endswith("--time-budget-min 110.0")
+    for cut in ("10", "5"):
+        with pytest.raises(SystemExit):
+            sl.parse_args(["--out", "o", "--start", "s.pt", "--lr", "1e-5", "--play-cut-min", cut])
 
 
 def _driven(tmp_path, fake, answers, *extra, then=None):
