@@ -15,9 +15,9 @@ running unwatched.
 
 The bound (README.md, "The bound"): CARD_DONE stands within --pause-min
 (38) minutes of the runner's start, its checks included, with no program
-of the pause on the card; runner.log's first line names the time. In
-order, each step only if the one before it neither faulted nor ended in a
-way none of its own (readings.py, NOT READ):
+of the pause on the card; runner.log's line "pause C started at" names
+the time. In order, each step only if the one before it neither faulted
+nor ended in a way none of its own (readings.py, NOT READ):
 1. the checks (checks.py, preflight): the pause's own STOP file in the
    run's folder, no LAUNCH_WAIT nor LEG_OPEN there, no tool of the run
    alive, no display reset nor start of the display driver in the last

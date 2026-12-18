@@ -13,8 +13,8 @@ library and torch only. On the card it refuses (exit 2) unless every launch
 waits (AMD_SERIALIZE_KERNEL=3, and no AMD_SERIALIZE_COPY).
 
 - Its inputs are made on the device (torch.arange and elementwise kernels):
-  no copy from the host and no pinned memory. Its results are read back
-  once, after torch.cuda.synchronize().
+  its own code makes no copy from the host and pins no memory. Its results
+  are read back once, after torch.cuda.synchronize().
 - Every input is a small positive integer, and every product and partial sum
   is an integer under 2,048, so float16 and float32 hold each one exactly,
   in any order of summation and at any width of accumulation. The card's

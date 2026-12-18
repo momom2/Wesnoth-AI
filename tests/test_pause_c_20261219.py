@@ -539,8 +539,11 @@ def test_the_bound_holds_on_every_path():
     assert 4 + R.PAUSE_MIN + R.RELAUNCH_MIN <= 45 and R.PAUSE_MIN == 38 and R.RELAUNCH_MIN == 3
     windows_s, counters_s = 2 * 120 + 120, 2 * (60 + 60) + 10
     preflight_s = 6 * checks.GIT_TIMEOUT_S + 2 * checks.WHEEL_TIMEOUT_S + windows_s
-    # Even with every query run to its timeout, the probe and dq have their minutes after the checks.
-    assert preflight_s + counters_s + 60 * R.PROBE_MIN <= 60 * (R.PAUSE_MIN - R.DQ_BOUND_MIN - R.KILL_RESERVE_MIN)
+    # With every query at its timeout, the reads before dq (the checks, the counters, the probe, then the reads
+    # again before dq) end inside the bound: dq then starts only if its 15.5 minutes are left, and CARD_DONE
+    # follows at once if not (when Windows answers, about 2 s a query, it has them by far).
+    before_dq_s = preflight_s + counters_s + 60 * R.PROBE_MIN + windows_s + counters_s
+    assert 60 * (R.PAUSE_MIN - R.DQ_BOUND_MIN - R.KILL_RESERVE_MIN) < before_dq_s < 60 * R.PAUSE_MIN
     # After dq, with fp16's minutes left, the reads before it (the settle, the part's strict resets and the
     # driver's starts, the recheck's history, the counters) end before the pause's bound: CARD_DONE then stands
     # in time whether fp16 starts or not. With fewer left, it is written as soon as dq's processes are gone.
