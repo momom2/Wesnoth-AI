@@ -470,35 +470,51 @@ def test_an_attempt_that_fails_at_a_start_of_the_display_driver_is_played_again(
     assert len(fake.matches()) == 1 and answers == [3]
 
 
-def test_a_match_whose_attempts_keep_failing_at_starts_of_the_driver_ends_short(match_env, monkeypatch):
+def test_a_match_whose_attempts_keep_failing_at_starts_of_the_driver_stops_as_at_a_reset(match_env, monkeypatch):
     """The third attempt in a row to fail at a start of the driver, with
-    no game played between them, is not played again: the match is
-    fitted as it is (exit 1) and says why. A STOP file while the driver
-    settles ends it short too, and stands for the next start."""
+    no game played between them, is not played again: the card does not
+    come back by itself, so the match stops itself as at a display reset
+    (EXIT_HALTED, its reason in STOP, nothing fitted), one of the stops a
+    runner around it never rides out (OWN_STOPS). The log says the last
+    end is not played again, and the next start waits for the STOP file
+    to go."""
     out, run = match_env
     _quick_settle(monkeypatch)
     monkeypatch.setattr(ml, "display_driver_starts_since", _starts([1, 0, 1, 0, 1]))
     rc, fake = run([(0, 1), (0, 1), (0, 1)])
-    assert rc == 1 and len(fake.matches()) == 3
-    said = (out / "runner.log").read_text(encoding="utf-8")
-    assert "3 parts in a row failed at a start of the display driver with no game played between them" in said
-    assert "the match is not played again" in said
-    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
-    assert not result["complete"] and len(result["driver_ends"]) == 3 and not (out / "STOP").exists()
+    assert rc == ml.EXIT_HALTED and ml.EXIT_HALTED in ml.OWN_STOPS and len(fake.matches()) == 3
+    why = "3 parts in a row failed at a start of the display driver with no game played between them"
+    assert why in (out / "STOP").read_text(encoding="utf-8") and not (out / "result.json").exists()
+    said = (out / "runner.log").read_text(encoding="utf-8").splitlines()
+    assert sum("and the part runs again" in line for line in said) == 2
+    assert "end number 3 in a row with no game played between them: the part does not run again" in said[-2]
+    assert f"STOPPED: {why}" in said[-1] and len(ml.driver_ends(out)) == 3
+    assert run([(8, 0)])[0] == ml.EXIT_STOP
 
-    other = out.parent / "stopped"
+
+def test_a_stop_file_found_while_the_driver_settles_stops_the_match_as_a_stop_file_does(match_env, monkeypatch):
+    """A STOP file found while the driver settles after an attempt that
+    ended at one of its starts: nothing more is played or fitted, and the
+    exit is EXIT_STOP, as at a start that finds the file, not a short
+    match's 1 (a runner around the match would take that for the driver's
+    end and run the match again). The file stands for the next start."""
+    out, _run = match_env
+    _quick_settle(monkeypatch)
 
     def stop_at_the_second(k):
         if k == 2:
-            (other / "STOP").write_text("asked\n", encoding="utf-8")
+            (out / "STOP").write_text("asked\n", encoding="utf-8")
     monkeypatch.setattr(ml, "display_driver_starts_since", _starts([1, 1], then=stop_at_the_second))
     fake = FakeTools([(3, 1)])
     monkeypatch.setattr(ml, "run_tool", fake)
-    args = ["--label", "cand", "--checkpoint", str(out.parent / "cand.pt"), "--out", str(other), "--games", "8",
+    args = ["--label", "cand", "--checkpoint", str(out.parent / "cand.pt"), "--out", str(out), "--games", "8",
             "--seed-base", "874000", "--tools-python", sys.executable, "--python", sys.executable, "--normal-priority"]
-    assert ml.main(args) == 1 and len(fake.matches()) == 1
-    assert "a STOP file: the match is not played again" in (other / "runner.log").read_text(encoding="utf-8")
-    assert ml.main(args) == 2
+    assert ml.main(args) == ml.EXIT_STOP and ml.EXIT_STOP in ml.OWN_STOPS and len(fake.matches()) == 1
+    said = (out / "runner.log").read_text(encoding="utf-8")
+    assert ("a STOP file found while the display driver settled after match attempt 1: the match is not played "
+            "again") in said
+    assert not (out / "result.json").exists() and len(ml.driver_ends(out)) == 1
+    assert ml.main(args) == ml.EXIT_STOP and len(fake.matches()) == 1
 
 
 @pytest.mark.parametrize("how", ["after", "during"])

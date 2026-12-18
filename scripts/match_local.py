@@ -59,14 +59,19 @@ The process: below-normal priority (--normal-priority opts out),
 System event 4101) during the match kills it and writes --out/STOP, which
 must be deleted before a new start. A start of the display driver (a
 driver update ends every job on the card: scripts/local_machine.py,
-DriverRideout) is not the match's: an attempt that ends short with one
-logged in its last DRIVER_WINDOW_MIN minutes is played again once no
-start has been logged for DRIVER_QUIET_MIN minutes, beside the one
-replay of a short match. DRIVER_ENDS_MAX of them in a row with no game
-played between them, or a STOP file while the driver settles, end the
-match short. Each such end is in warnings.log and in result.json's
-`driver_ends`, which the teaching's legs read
-(scripts/teach_legs_local.py). A re-run of the same command resumes:
+DriverRideout) is not the match's: after each attempt that ends short,
+Windows is asked for the driver's starts (one query), and an attempt
+with one logged in its last DRIVER_WINDOW_MIN minutes is played again
+once no start has been logged for DRIVER_QUIET_MIN minutes, beside the
+one replay of a short match. The DRIVER_ENDS_MAX-th of them in a row with
+no game played between them stops the match as a reset does: the card
+does not come back by itself. A STOP file found while the driver settles
+ends it as a STOP file does. Each such end is in warnings.log
+(`driver_ends`), which the teaching's legs read
+(scripts/teach_legs_local.py), and in result.json. A runner around the
+match (the legs, the simple loop) does not play it again for a start it
+rode out itself, nor after its own stops (OWN_STOPS). A re-run of the
+same command resumes:
 run_elo_batch plays only the slots missing from --out/games, a complete
 match is only fitted again, and a configuration other than the one in
 --out/match.json is refused.
@@ -76,7 +81,10 @@ line an attempt), match.log, fit.log, fit.json (tools/elo_collect.py's),
 result.json (the candidate's PURE Elo and standard error), runner.log,
 warnings.log (the attempts that ended at a start of the display driver).
 Exit 0 for a complete match and its fit, 1 for a short or failed one, 2 when
-STOP is there, 5 on a display-driver reset.
+a STOP file is there (at the start, or found while the driver settles:
+nothing more is played or fitted), 5 when the match stops itself and
+writes STOP (a display-driver reset; DRIVER_ENDS_MAX attempts in a row
+ended at starts of the driver).
 """
 from __future__ import annotations
 
@@ -101,6 +109,8 @@ from scripts.local_machine import (  # noqa: E402
 )
 from tools.eval_provenance import effective_memory, file_sha256  # noqa: E402
 
+EXIT_STOP, EXIT_HALTED = 2, 5     # a STOP file is there; the match stopped itself and wrote one
+OWN_STOPS = (EXIT_STOP, EXIT_HALTED)
 GAMES = 800
 SEED_BASE = 900000
 MAX_EXTRA = 1500                 # the box's 800-game matches (scripts/own_confirm_box.sh `play`)
@@ -350,8 +360,22 @@ def procedures(games_dir: Path) -> List[str]:
     return sorted(seen)
 
 
-class DisplayReset(Exception):
-    """A display-driver reset was logged during the match."""
+def driver_ends(out: Path) -> List[str]:
+    """The attempts of the match in `out` that ended at a start of the
+    display driver, over every start of this script there: DriverRideout's
+    lines in warnings.log, which holds nothing else."""
+    path = out / "warnings.log"
+    return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+
+
+class Halted(Exception):
+    """The match stops itself (EXIT_HALTED, its reason in STOP): a
+    display-driver reset was logged during it, or DRIVER_ENDS_MAX attempts
+    in a row ended at starts of the display driver."""
+
+
+class StopFound(Exception):
+    """A STOP file was found while the display driver settled (EXIT_STOP)."""
 
 
 class Match:
@@ -369,20 +393,13 @@ class Match:
     def stop_asked(self) -> Optional[str]:
         return "a STOP file" if (self.out / "STOP").exists() else None
 
-    def driver_ends(self) -> List[str]:
-        """The attempts that ended at a start of the display driver, over
-        every start of this script in --out: DriverRideout's lines in
-        warnings.log, which holds nothing else."""
-        path = self.out / "warnings.log"
-        return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
-
     def note(self, line: str) -> None:
         with open(self.out / "matches.txt", "a", encoding="utf-8") as f:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
 
     def attempt(self, k: int) -> int:
         """One run of run_elo_batch, resumed in games/; its exit status.
-        Raises DisplayReset when a reset is logged while it runs."""
+        Raises Halted when a reset is logged while it runs."""
         est = estimate_min(self.a.games, self.a.games_per_h)
         argv = match_argv(self.cand, self.ref, self.games_dir, self.a.games, self.a.seed_base,
                           self.a.max_extra_games, self.a.jobs, self.a.worker_games, int(3 * est / 2 + 10),
@@ -397,10 +414,10 @@ class Match:
             rc = run_match(self.out, f"match attempt {k}", argv, "match.log", 2 * est + 15, self.a.python,
                            poll=resets, gpu_yield=self.gpu_yield, runner=run_tool)
         except ToolStopped as e:
-            raise DisplayReset(str(e)) from e
+            raise Halted(str(e)) from e
         why = resets()
         if why:
-            raise DisplayReset(why)
+            raise Halted(why)
         t = tally(self.games_dir)
         self.note(f"attempt {k}: {self.a.games} decisive games wanted from seed {self.a.seed_base}, rc={rc}, "
                   f"{time.time() - t0:.0f} s, results {t.results}, decisive {t.decisive}")
@@ -411,7 +428,9 @@ class Match:
         failed game or server, the time budget, the cut: MATCH_SHORT), and
         again after each short attempt that ended at a start of the display
         driver, once the driver has settled (module docstring); the last
-        exit status, None when nothing was left to play."""
+        exit status, None when nothing was left to play. Raises Halted at
+        the DRIVER_ENDS_MAX-th such end in a row, and StopFound for a STOP
+        file found while the driver settles."""
         if tally(self.games_dir).decisive >= self.a.games:
             log(self.out, f"the match holds its {self.a.games} decisive games: only the fit")
             return None
@@ -430,11 +449,12 @@ class Match:
                 halt = self.driver.ended(f"match attempt {k} ended rc={rc} as Windows configured or started the "
                                          f"display driver ({started} such event(s))",
                                          tally(self.games_dir).results, "game played")
-                stop = halt or self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked)
-                if stop is None:
-                    continue
-                log(self.out, f"{stop}: the match is not played again")
-                return rc
+                if halt:
+                    raise Halted(halt)
+                stop = self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked)
+                if stop:
+                    raise StopFound(f"{stop} found while the display driver settled after match attempt {k}")
+                continue
             if not again:
                 return rc
             again = False
@@ -452,7 +472,7 @@ class Match:
                   "end_turn_offset_a": self.cand.end_turn_offset, "end_turn_offset_b": self.ref.end_turn_offset,
                   "decode_differs": self.cand.diffs, "decode": self.decode, "infer_fp16": True,
                   "checkpoint": self.cand.spec, "checkpoint_sha256": self.cand.sha256,
-                  "driver_ends": self.driver_ends(), "fit": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+                  "driver_ends": driver_ends(self.out), "fit": None, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         if self.ref.sha256:                                # --against: side B is not the reference
             result.update({"against": self.ref.spec, "against_sha256": self.ref.sha256})
         if t.decisive:
@@ -556,7 +576,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if (args.out / "STOP").exists():
         why = (args.out / "STOP").read_text(encoding="utf-8").strip()
         log(args.out, f"STOP found ({why}): not starting; delete it to resume")
-        return 2
+        return EXIT_STOP
     if not args.normal_priority:
         below_normal_priority()
     if args.keep_awake:
@@ -592,11 +612,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     m = Match(args, cand, ref)
     try:
         rc = m.play()
-    except DisplayReset as e:
+    except Halted as e:
         (args.out / "STOP").write_text(f"{e}\n", encoding="utf-8")
         m.note(f"STOPPED: {e}")
         log(args.out, f"STOPPED: {e}; the STOP file is written, delete it to resume")
-        return 5
+        return EXIT_HALTED
+    except StopFound as e:
+        log(args.out, f"{e}: the match is not played again; delete it to resume")
+        return EXIT_STOP
     result = m.fit()
     line = summary(result)
     log(args.out, line)

@@ -424,16 +424,19 @@ def test_a_tool_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path,
 
 def test_a_tools_own_ends_are_never_the_drivers(tmp_path):
     """The pass's refusal stops the run whatever the driver did, the
-    match's own stop on a display reset too, and a play with every slot
-    played is not run again: the starts are not even asked for. A failure
-    with no start logged, or a reading that gives no count, stops the run
-    as before."""
+    match's own stops too (a display reset or its own last end at a start
+    of the driver, 5; a STOP file in its directory, 2), and a play with
+    every slot played is not run again: the starts are not even asked for.
+    A failure with no start logged, or a reading that gives no count,
+    stops the run as before."""
     from scripts.local_machine import DRIVER_CHECK_FAILED
     answers = [5]
     with pytest.raises(sl.RunFailed, match="exact check"):
         _driven(tmp_path / "refused", FakeTools(fail={"round 1 pass": sl.PASS_REFUSED}), answers).run()
     with pytest.raises(sl.Stopped, match="stopped itself"):
         _driven(tmp_path / "reset", FakeTools(fail={"match at step 0": 5}), answers).run()
+    with pytest.raises(sl.RunFailed, match="ended rc=2 without a complete fit"):
+        _driven(tmp_path / "stop", FakeTools(fail={"match at step 0": 2}), answers).run()
     assert answers == [5]
     for k, answer in enumerate((0, DRIVER_CHECK_FAILED)):
         fake = FailsTimes("round 1 pass", 1)
@@ -462,6 +465,29 @@ def test_three_ends_in_a_row_at_a_start_of_the_driver_stop_the_run(tmp_path):
     stopped = _driven(tmp_path / "stopped", FailsTimes("round 1 pass", 1), [1, 1], then=stop_at_the_second)
     with pytest.raises(sl.Stopped, match="STOP found while the display driver settled after round 1 pass"):
         stopped.run()
+
+
+def test_a_set_of_games_played_again_counts_its_ends_at_the_driver_as_one_part(tmp_path):
+    """A set's first call ends twice at a start of the driver, then short
+    for its own reason (no start), and is played again once: that call's
+    end at a start is the third of the same set in a row, so the run
+    stops. Counted by the call's name, the replay would have started from
+    one again."""
+    class Again(FailsTimes):
+        def __call__(self, out, name, cmd, *rest, **kw):
+            if name == "round 1 games (self) again":
+                self.calls.append((name, list(cmd)))
+                return 1
+            return super().__call__(out, name, cmd, *rest, **kw)
+    fake = Again("round 1 games (self)", 3)
+    # At the first end, settling; the second end, settling; the third (none); the replay's end.
+    loop = _driven(tmp_path, fake, [1, 0, 1, 0, 0, 1])
+    with pytest.raises(sl.RunFailed, match="come back"):
+        loop.run()
+    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)"] * 3 + ["round 1 games (self) again"]
+    stop = (loop.out / "STOP").read_text(encoding="utf-8")
+    assert "3 parts in a row failed at a start of the display driver" in stop
+    assert "(the last: round 1 games (self) again ended rc=1" in stop
 
 
 def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_change(tmp_path, monkeypatch):

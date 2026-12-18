@@ -80,9 +80,14 @@ start has been logged for DRIVER_QUIET_MIN minutes.
   launches' doing, but what lets them not wait was read on the driver
   before: the order test (training/metrics/wait_cause_20261216) is run
   on the new one before the file is removed.
-- The match plays an attempt again by itself after such a start, and its
-  result.json lists them (`driver_ends`): one listed writes LAUNCH_WAIT
-  as well, however the match ended.
+- The match plays an attempt again by itself after such a start
+  (scripts/match_local.py), and lists it in its warnings.log
+  (`driver_ends`): one listed writes LAUNCH_WAIT as well, however the
+  match ended. This runner does not play a match again after its own
+  stops (OWN_STOPS: 2, a STOP file in its directory, after which it is
+  recorded as it is; 5, a display reset or its own DRIVER_ENDS_MAX-th
+  end at a start, which stops the run), nor after an end that followed
+  a start the match rode out itself: no start is ridden out twice.
 - DRIVER_ENDS_MAX such ends in a row with no step between them stop the
   run: the card does not come back by itself.
 - The tool's own stops (5, 6) stand whatever the driver did.
@@ -120,6 +125,7 @@ from scripts.local_machine import (  # noqa: E402
     default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
     reset_reason, run_match, run_tool,
 )
+from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
@@ -178,7 +184,9 @@ class Legs:
     display_driver_starts_since and `gpu_yield` for the policy the
     arguments ask for (the tests replace them)."""
 
-    poll_s = 60.0                     # seconds between two readings of the GPU's use
+    # Seconds between two readings of the GPU's use and of the tool's steps,
+    # or of the display driver's starts while it settles.
+    poll_s = 60.0
     driver_quiet_s = DRIVER_QUIET_MIN * 60
     # Before the resets of a tool whose launches did not wait are read: a
     # reset is logged once the card has not answered for 2 s, so one that
@@ -390,7 +398,8 @@ class Legs:
     def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
         """The match of the network after `step` steps: its line in
         legs.json, or None when the run stops (a STOP file while waiting, a
-        display reset while its tool ran: `self.status`)."""
+        display reset while its tool ran, the match stopping itself:
+        `self.status`)."""
         d = self.out / "matches" / f"step_{step:06d}"
         cmd = [MATCH, "--label", f"t{step:06d}", "--checkpoint", str(spec), "--out", str(d),
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
@@ -401,11 +410,13 @@ class Legs:
         # The resets are the match's while its tool runs, not while it waits for the card.
         watched = WatchedRunner(self.runner, self.resets)
         while True:
-            t0 = time.time()
+            t0, logged = time.time(), len(driver_ends(d))
             rc = self.gpu_tool(f"match at step {step}", cmd, "matches.log", self.a.match_cut_min, self.match_yield,
                                runner=watched)
             n = watched.n                   # read before a stop is passed on: a reset is not lost behind one
-            if n or rc in (None, 0) or self.driver.started(t0) <= 0:
+            # The match's own stops, and an end after it rode out a start itself, are not the driver's.
+            if (n or rc in (None, 0, *OWN_STOPS) or len(driver_ends(d)) > logged
+                    or self.driver.started(t0) <= 0):
                 break
             # The match failed at a start of the display driver: it is played on from its games on disk.
             why = f"the match at step {step} ended rc={rc} as Windows configured or started the display driver"
@@ -414,9 +425,17 @@ class Legs:
             if status is not None:
                 self.status = status
                 return None
-        if n or rc == 5:
+        ends = driver_ends(d)
+        if ends:
+            # The match played an attempt again by itself after a start of the display driver
+            # (scripts/match_local.py), however it ended: the next leg runs serialized all the same.
+            why = (f"the match at step {step} had {len(ends)} attempt(s) end at a start of the display driver "
+                   f"(the last: {ends[-1]})")
+            log(self.out, why, name="warnings.log")
+            self.wait_back(f"{why}: the order test is owed on this driver")
+        if n or rc == EXIT_HALTED:
             why = (reset_reason(n, f"the match at step {step}") if n
-                   else f"the match at step {step} stopped itself (rc 5)")
+                   else f"the match at step {step} stopped itself (rc {EXIT_HALTED})")
             self.wait_back(why)
             self.status = self.halt(why)
             return None
@@ -424,13 +443,6 @@ class Legs:
             self.status = EXIT_STOP
             return None
         result = _read_json(d / "result.json", None) or {}
-        if result.get("driver_ends"):
-            # The match played an attempt again by itself after a start of the display driver
-            # (scripts/match_local.py), and may have ended well: the next leg runs serialized all the same.
-            why = (f"the match at step {step} had {len(result['driver_ends'])} attempt(s) end at a start of the "
-                   f"display driver (the last: {result['driver_ends'][-1]})")
-            log(self.out, why, name="warnings.log")
-            self.wait_back(f"{why}: the order test is owed on this driver")
         complete = rc == 0 and result.get("elo") is not None and bool(result.get("complete"))
         line = {"step": step, "decisions": decisions, "checkpoint": str(spec),
                 "elo": result.get("elo"), "se": result.get("se"), "decisive": result.get("decisive"),
@@ -521,7 +533,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "1,150 (today's 3,450 over 3: half its positions cost 5 times today's); the "
                          "default is half that, so that a match slower than the estimate is not cut short")
     ap.add_argument("--match-cut-min", type=float, default=480.0,
-                    help="this runner's cut of a match, above the match's own two attempts")
+                    help="this runner's cut of a match, above the match's own two attempts; one that plays "
+                         "attempts again after starts of the display driver may reach it")
     ap.add_argument("--python", default=sys.executable, help="the interpreter of the GPU tools (the ROCm venv)")
     ap.add_argument("--tools-python", default=None, help="the interpreter of the CPU tools (default: .venv)")
     ap.add_argument("--normal-priority", action="store_true")

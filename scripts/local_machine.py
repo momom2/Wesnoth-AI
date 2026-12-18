@@ -182,9 +182,13 @@ class DriverRideout:
     with no progress of the run between them (the card does not come back
     by itself). The runner says which of a tool's ends may be the
     driver's (never the tool's own stops, never a display reset), and
-    what stopping means for it. `starts` stands in for
-    display_driver_starts_since (the tests replace it). The ends are
-    logged in out/runner.log and out/warnings.log."""
+    what stopping means for it. A tool that rides the starts out itself
+    (scripts/match_local.py) is not ridden out again by its runner after
+    an end that followed one of its own ride-outs, nor after its own
+    stops, so no start is ridden out twice and the two counts do not
+    multiply. `starts` stands in for display_driver_starts_since (the
+    tests replace it). The ends are logged in out/runner.log and
+    out/warnings.log."""
 
     def __init__(self, out: Path, starts: Optional[Callable[[float], int]] = None):
         self.out = out
@@ -199,15 +203,18 @@ class DriverRideout:
 
     def ended(self, why: str, at, between: str) -> Optional[str]:
         """One more part failed at a start of the driver (`why`), with the
-        run at `at` (the step it has taught, the part's name): logged. The
-        STOP text when it is the DRIVER_ENDS_MAX-th in a row at the same
-        `at` (`between`: the progress there was none of), else None."""
+        run at `at` (the step it has taught, the part's name, the games a
+        match has played): logged. The STOP text when it is the
+        DRIVER_ENDS_MAX-th in a row at the same `at` (`between`: the
+        progress there was none of), else None."""
         self.ends = self.ends + 1 if at == self.at else 1
         self.at = at
-        log(self.out, f"{why}: such a start ends every job on the card, so this end is not the tool's, and the "
-                      f"part runs again")
+        halt = self.ends >= DRIVER_ENDS_MAX
+        log(self.out, f"{why}: such a start ends every job on the card, so this end is not the tool's, "
+                      + (f"but it is the end number {self.ends} in a row with no {between} between them: the part "
+                         f"does not run again" if halt else "and the part runs again"))
         log(self.out, why, name="warnings.log")
-        if self.ends >= DRIVER_ENDS_MAX:
+        if halt:
             return (f"{self.ends} parts in a row failed at a start of the display driver with no {between} between "
                     f"them (the last: {why}): the card does not come back by itself")
         return None
