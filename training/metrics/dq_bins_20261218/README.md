@@ -10,8 +10,8 @@ that decides whether it is adopted.
 The dq kernel with the distance term (`attn_bwd_dq`, instantiated with
 the term by `wesnoth_ai/hip_distance.py`) sums the table's gradient in
 shared memory. Each thread adds each of its pairs' dS to its own bin of
-the pair's entry; after the key loop, lane l of the block sums entry l's
-bins over the threads.
+the pair's entry; after the key loop, lane l of the block sums the bins
+of entries l and l + 32 over the threads (64 entries, 32 lanes).
 
 - The bins were a row of 64 floats a thread. Thread t's bin e was word
   64t + e, in bank e mod 32 of the 32 banks of 4 bytes. So the lanes that
@@ -23,9 +23,9 @@ bins over the threads.
   pair it is in. A key that stands nowhere puts all 32 lanes in one entry,
   and so does every key for a block of rows that stand nowhere.
 - The rows are now 65 floats. Thread t's bin e is word 65t + e, in bank
-  (t + e) mod 32: the lanes of one entry are in 32 banks. The final sum
-  reads bank (u + l) mod 32 when lane l reads thread u's bin, so it stays
-  free of conflicts, as it was.
+  (t + e) mod 32: the lanes of one entry are in 32 banks. In the final
+  sum, lane l reads thread u's bin of entry l, then of entry l + 32: bank
+  (u + l) mod 32 both times, so it stays free of conflicts, as it was.
 
 ## What is exact
 
@@ -105,60 +105,85 @@ against 256) and change no index: the edit is one declaration.
 
 Run it in a pause of the teaching (a STOP file in its folder, and its
 programs gone), in the ROCm venv with `HIP_VISIBLE_DEVICES=1`, from a
-checkout of this change:
+checkout of this change. One command reads every condition of the
+decision rule (below):
 
-1. The kernels' tests:
+    python training/metrics/dq_bins_20261218/dq_bins.py card --run <the teaching's folder> \
+        --group-dir training/metrics/dq_bins_20261218/step3880 --out <a new folder>
 
-       AMD_SERIALIZE_KERNEL=3 python -m pytest tests/test_hip_kernels.py tests/test_hip_distance.py -q -rfEs
+Before anything runs, it refuses (exit 2) unless 1b4a86c5's template is
+the checked-out one but for the bins' declaration and comments, so that
+what it reads between the two is the padding alone. Then it runs three
+parts, in this order, each with its log in the folder:
 
-2. The kernels without the term are the same code. This uses no GPU:
-
-       python training/metrics/large_network_20261204/same_code.py --root . \
-           --objdump <ROCm venv>/Lib/site-packages/_rocm_sdk_core/lib/llvm/bin/llvm-objdump.exe \
-           --old-ref 1b4a86c5 --out <a folder>/same_code.json
-
-3. The three layouts on the group:
-
-       python training/metrics/dq_bins_20261218/dq_bins.py card --run <the teaching's folder> \
-           --group-dir training/metrics/dq_bins_20261218/step3880 --out <a new folder>
-
-   The kernels compile from 1b4a86c5's `hip_attention_grad.py` (rows of
-   64), from the checked-out one (65), and from the checked-out one with
-   the declaration's `+ 1` made `+ 3` (67). Rows of 67 exist only in this
+1. `same_code.py` (`training/metrics/large_network_20261204/`), with
+   `--old-ref 1b4a86c5` and the ROCm venv's own `llvm-objdump`: whether
+   the ten kernels without the term compile to the instructions they had
+   before. It uses no GPU. `same_code.log`, `same_code.json`.
+2. `tests/test_hip_kernels.py` and `tests/test_hip_distance.py`, through
+   the machine's pytest lock (`wesnoth_runs/tools/pytest_locked.py`),
+   with `AMD_SERIALIZE_KERNEL=3`: every launch waited for. `tests.log`.
+   If they fail, the check ends here, and the timing is not run.
+3. The three layouts on the group (`card.log`, `measured.json`). The
+   kernels compile from 1b4a86c5's `hip_attention_grad.py` (rows of 64),
+   from the checked-out one (65), and from the checked-out one with the
+   declaration's `+ 1` made `+ 3` (67). Rows of 67 exist only in this
    program.
 
-   At head size 64 with 16 heads (the teaching's shape) and at 32 with 12
-   (the simple loop's), it runs every time step. The inputs are seeded
-   random q, k, v and dO, after the unchanged forward with the term. The
-   three kernels' dq, D and table gradient are compared bit for bit with
-   the old kernel's, and each kernel is timed 5 times, the order turned
-   at each.
+   It reads each kernel's registers, scratch, shared bytes and resident
+   blocks, and the checked-out backward's self-test against the closed
+   form. Then, at head size 64 with 16 heads (the teaching's shape) and at
+   32 with 12 (the simple loop's), it runs every time step. The inputs are
+   seeded random q, k, v and dO, after the unchanged forward with the
+   term. The three kernels' dq, D and table gradient are compared bit for
+   bit with the old kernel's, and each kernel is timed 5 times, the order
+   turned at each.
 
-   It writes `result.json` and exits 0 when measured, 2 when not run, and
-   5 on a failed tool or a display reset.
+`result.json` holds every part's reading, each condition of the rule
+(`conditions`) and the verdict (`adopt_new`). The program exits:
 
-Cost: three compilations and the self-tests (about a minute), then per
-shape 236 time steps × 3 kernels × 5 repeats, 3,540 launches of a few
-milliseconds each (not yet measured), each with the forward of its time
-step. Under 5 card-minutes in all; the program is cut at 20 minutes.
+- 0: every condition was read. The verdict is in `result.json`, either
+  way.
+- 2: not run, or stopped because the user's programs took the card.
+- 3: the launch bound stopped the timing (below). That is not a fault of
+  the card, and there is no verdict. Read `card.log` before a new run.
+- 4: the kernels' tests failed: the change is rejected, and the timing
+  was not run. If a failure in `tests.log` names a HIP error, handle it
+  as 5.
+- 5: a part failed, or a display reset was logged during a part on the
+  card.
+
+Cost: the four compilations of `same_code.py` and the tests (43 tests in
+20 s on 2026-12-07); then the three layouts' compilations, and the
+checked-out backward and the forward with the term with their
+self-tests; then per shape 236 time steps × 3 kernels × 5 repeats: 3,540
+launches of a few milliseconds each (not yet measured), each time step
+with its forward. Under 10 minutes in all, by estimate; each part is cut
+at 20 minutes.
 
 Safety:
 
 - Every launch is waited for before the next.
-- The time steps run from the fewest pairs to the most. A launch whose
-  time, extrapolated from those before it, would pass 100 ms is not made
-  (the display resets at 2 s), and a launch past 100 ms ends the check.
-- The launches wait at each copy only (`AMD_SERIALIZE_COPY=3`), the
-  teaching's own form since departure 11. Every launch waits instead
-  while `LAUNCH_WAIT` stands in the teaching's folder.
+- The time steps run from the fewest pairs to the most. Each kernel is
+  first launched once, untimed, on the fewest pairs, so that a module's
+  first launch and the card's clocks after the pause do not weigh on the
+  bound or on the first repeat. A launch whose time, extrapolated from
+  the time steps before it, would pass 100 ms is not made (the display
+  resets at 2 s). A launch that takes longer than 100 ms ends the timing.
+  Both end with exit 3.
+- The timing's launches wait at each copy only (`AMD_SERIALIZE_COPY=3`),
+  the teaching's own form since departure 11. Every launch waits instead
+  while `LAUNCH_WAIT` stands in the teaching's folder. The tests always
+  wait at every launch.
 - It does not start while the user's programs hold the card, and it stops
   if they take it.
 - On exit 5, write `LAUNCH_WAIT` in the teaching's folder, with the
   reason, before the teaching starts again, and find the cause (the
   ruling of 2026-12-16).
 
-The group can be rebuilt on the CPU, beside the run at Idle priority, in
-about 10 seconds:
+The group can be rebuilt on the CPU in about 10 seconds. The program
+sets itself at Idle priority, with torch on 4 threads, so it can run
+beside the teaching:
 
     .venv/Scripts/python training/metrics/dq_bins_20261218/dq_bins.py build --run <the teaching's folder> \
         --games-run <the simple loop's folder> --rounds 609 1027 \
@@ -168,17 +193,20 @@ about 10 seconds:
 
 Rows of 65 are adopted when all of these hold:
 
-1. step 1's tests pass, and step 2 reads all ten kernels identical;
-2. in `result.json`, `new_bit_identical`: the new kernel's dq, D and table
-   gradient equal the old kernel's to the bit at every time step of the
-   group, at both head sizes. `checked_out_backward_self_test` is true;
+1. the kernels' tests pass, and `same_code.py` reads all ten kernels
+   identical;
+2. `new_bit_identical`: the new kernel's dq, D and table gradient equal
+   the old kernel's to the bit at every time step of the group, at both
+   head sizes. `checked_out_backward_self_test` is true;
 3. at 64x16, the new kernel's total over the group is below the old one's
-   at each of the 5 repeats (`adopt_new`).
+   at each of the 5 repeats.
 
-Otherwise the change is rejected, and the reading is recorded with the
-reason. The gain is the ratio of the totals (`over_old_by_repeat`). What
-that is worth in a step depends on the dq kernel's share of a step, which
-this check does not read.
+`card` reads all of them and writes each in `result.json`'s
+`conditions`; `adopt_new` is true when every one holds. Otherwise the
+change is rejected, and the reading is recorded with the reason. The gain
+is the ratio of the totals (`over_old_by_repeat`). What that is worth in
+a step depends on the dq kernel's share of a step, which this check does
+not read.
 
 Rows of 67 may then follow, as an item of their own. That needs
 `pad3_better_than_new`: bit-identical, and below rows of 65 at every
@@ -188,6 +216,7 @@ are recorded and dropped.
 
 ## Files
 
-- `dq_bins.py`: `build` (CPU) and `card` (the card), above.
+- `dq_bins.py`: `build` (CPU) and `card` (the card), above. `card`
+  writes `result.json` and the parts' readings and logs in its folder.
 - `step3880/group.npz`: step 3,880's places and segment lengths by time
   step. `step3880/banks.json`: the bank reading above.

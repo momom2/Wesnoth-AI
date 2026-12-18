@@ -142,8 +142,9 @@ __device__ __forceinline__ void store_row(_Float16* dst, const float* acc, float
 // segment s is (s * heads + h) * query blocks + x). No atomics. A row is
 // DIST_ENTRIES + 1 floats, so thread t's bin e is in bank (t + e) mod 32:
 // lanes that bin into one entry (every lane, at a token that stands
-// nowhere) are in 32 banks, and so are the final sum's, one entry a lane.
-// In rows of DIST_ENTRIES floats the first were all in one bank
+// nowhere) are in 32 banks. In rows of DIST_ENTRIES floats they were all
+// in one bank. The final sum (lane l sums entries l and l + 32 over the
+// threads) is free of conflicts either way
 // (training/metrics/dq_bins_20261218/README.md).
 template <int NT, int QPT, int BK, int D, bool DIST>
 __device__ __forceinline__ void attn_bwd_dq(
