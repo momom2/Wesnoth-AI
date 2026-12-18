@@ -11,8 +11,8 @@ A save is written at the end of the first group that ends SAVE_MINUTES or
 more after the pass's start or its last save, and not after the last
 group: a stop loses at most SAVE_MINUTES and one group. It holds the total
 and the sums so far, the groups done, the loss scale, and the seconds and
-the peak memory of the starts before (`save_progress`). The groups after
-it are computed as they would have been. A save that another pass made is
+the peak memory up to it (`save_progress`). The groups after it are
+computed as they would have been. A save that another pass made is
 refused (`pass_identity`), and the pass removes its save once its result
 is written.
 """
