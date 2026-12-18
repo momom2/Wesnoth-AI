@@ -95,7 +95,7 @@ def _declared(tool: str) -> set:
         ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, []), _ref(), tmp, 800, 900000, 1500, 96, 8, 38)),
     ("tools/run_elo_batch.py", lambda tmp: ml.match_argv(
         ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, []), _ref(), tmp, 800, 900000, 1500, 64, 8, 38,
-        ml.DECODE_SAMPLED, 32)),
+        ml.DECODE_SAMPLED, 32, 40)),
     ("tools/elo_collect.py", lambda tmp: ml.fit_argv(tmp, REF_LABEL, tmp / "fit.json")),
 ])
 def test_every_flag_the_script_passes_is_one_its_tool_declares(tool, argv, tmp_path):
@@ -407,6 +407,21 @@ def test_a_stop_file_stops_the_start(match_env):
     (out / "STOP").write_text("by hand\n", encoding="utf-8")
     rc, fake = run([(8, 0)])
     assert rc == 2 and fake.calls == []
+
+
+def test_a_games_time_limit_reaches_run_elo_batch_only_when_asked(match_env):
+    """--per-game-timeout-min is passed on as run_elo_batch's own flag;
+    without it the tool keeps its limit. It is not part of the match's
+    configuration: a resume may change it."""
+    out, run = match_env
+    rc, fake = run([(3, 3), (5, 0)], "--per-game-timeout-min", "40")
+    assert rc == 0 and len(fake.matches()) == 2
+    assert all(m[m.index("--per-game-timeout-min") + 1] == "40" for m in fake.matches())
+    assert "per_game_timeout_min" not in json.dumps(json.loads((out / "match.json").read_text(encoding="utf-8")))
+    cand = ml.Candidate("cand", "c.pt", "0" * 64, 64, 64, -1.5, [])
+    assert "--per-game-timeout-min" not in ml.match_argv(cand, _ref(), out, 800, 900000, 1500, 96, 8, 38)
+    with pytest.raises(SystemExit):
+        ml.parse_args(["--label", "c", "--checkpoint", "c.pt", "--out", str(out), "--per-game-timeout-min", "-1"])
 
 
 @pytest.mark.parametrize("how", ["after", "during"])

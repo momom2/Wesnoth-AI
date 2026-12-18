@@ -246,14 +246,17 @@ def memory_slots_of(spec: Path, python: str) -> int:
 
 def match_argv(cand: Candidate, ref: Reference, games_dir: Path, games: int, seed_base: int, max_extra: int,
                jobs: int, worker_games: int, budget_min: int, decode: List[str] = DECODE,
-               max_batch: int = 0) -> List[str]:
+               max_batch: int = 0, game_timeout_min: float = 0.0) -> List[str]:
     """run_elo_batch's command line for one attempt. `max_batch` caps the
-    positions of a forward (0: the tool's own cap, the games in flight)."""
+    positions of a forward (0: the tool's own cap, the games in flight);
+    `game_timeout_min` is the minutes a game may run before it is killed
+    (0: the tool's own limit, 20)."""
     return (["tools/run_elo_batch.py"] + cand.flags() + ref.flags
             + ["--outdir", str(games_dir), "--games", str(games), "--max-extra-games", str(max_extra),
                "--seed-base", str(seed_base)] + decode + POOL
             + ["--jobs", str(jobs), "--worker-games", str(worker_games), "--time-budget-min", str(budget_min)]
-            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
+            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else [])
+            + (["--per-game-timeout-min", f"{game_timeout_min:g}"] if game_timeout_min > 0 else []))
 
 
 def fit_argv(games_dir: Path, ref_label: str, fit_json: Path) -> List[str]:
@@ -358,7 +361,7 @@ class Match:
         est = estimate_min(self.a.games, self.a.games_per_h)
         argv = match_argv(self.cand, self.ref, self.games_dir, self.a.games, self.a.seed_base,
                           self.a.max_extra_games, self.a.jobs, self.a.worker_games, int(3 * est / 2 + 10),
-                          self.decode, getattr(self.a, "max_batch", 0))
+                          self.decode, self.a.max_batch, self.a.per_game_timeout_min)
         t0 = time.time()
 
         def resets() -> Optional[str]:
@@ -481,13 +484,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                     help="positions a forward holds at most (0: the games in flight). A network of the "
                          "larger shape is served 32 at most: 96 would take about 1.5 s a forward on the "
                          "RX 6600 (docs/large_network_prereg_20261204.md, step 1)")
+    ap.add_argument("--per-game-timeout-min", type=float, default=0.0,
+                    help="minutes a game may run before run_elo_batch kills it and records it as no result "
+                         "(0: run_elo_batch's own limit, 20)")
     ap.add_argument("--keep-awake", action="store_true",
                     help="ask Windows not to sleep while the match runs; the machine's user decides when a "
                          "run may hold the machine up")
     args = ap.parse_args(argv)
-    if args.games < 1 or args.max_extra_games < 0 or args.jobs < 1 or args.worker_games < 1 or args.max_batch < 0:
-        ap.error("--games, --jobs and --worker-games must be positive, --max-extra-games and --max-batch "
-                 "not negative")
+    if (args.games < 1 or args.max_extra_games < 0 or args.jobs < 1 or args.worker_games < 1 or args.max_batch < 0
+            or args.per_game_timeout_min < 0):
+        ap.error("--games, --jobs and --worker-games must be positive, --max-extra-games, --max-batch and "
+                 "--per-game-timeout-min not negative")
     if args.sampled_candidate and (args.t1 or args.end_turn_offset is not None):
         ap.error("--sampled-candidate sets the candidate's decode: it goes with neither --t1 nor "
                  "--end-turn-offset")

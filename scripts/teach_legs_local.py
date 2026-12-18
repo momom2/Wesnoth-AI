@@ -22,7 +22,8 @@ else.
 **The match** of that network is the loop's (scripts/match_local.py
 --sampled-candidate: it samples at temperature 1 against the reference at
 its pinned decode, --match-games decisive games), with a forward capped at
---match-max-batch positions. It plays in <out>/matches/step_000000/, and
+--match-max-batch positions and a game killed past MATCH_GAME_TIMEOUT_MIN
+minutes. It plays in <out>/matches/step_000000/, and
 its reading joins <out>/legs.json. A match that ends without all its games
 is recorded as it is, with a warning, and decides nothing.
 
@@ -135,6 +136,11 @@ DRIVER_WINDOW_MIN = 10.0
 DRIVER_QUIET_MIN = 2.0            # no start for this long before the part runs again: that update's events spanned 40 s
 DRIVER_ENDS_MAX = 3               # such ends in a row, with no step between them, stop the run
 MATCH = "scripts/match_local.py"
+# A match's game is killed past this many minutes. run_elo_batch's own
+# limit, 20, killed 15 games in each of the matches at steps 2,000 and
+# 3,000, whose finished games took 9.1 and 10.3 min at the 99th percentile
+# (the longest 19.4 and 17.7).
+MATCH_GAME_TIMEOUT_MIN = 40
 # The tool's flags this runner sets, or that would end a leg early.
 RESERVED = ("--out", "--until-step", "--save-minutes", "--steps", "--minutes")
 
@@ -403,7 +409,8 @@ class Legs:
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
-               "--games-per-h", str(self.a.match_games_per_h), "--normal-priority"]
+               "--games-per-h", str(self.a.match_games_per_h), "--normal-priority",
+               "--per-game-timeout-min", str(MATCH_GAME_TIMEOUT_MIN)]
         # The resets are the match's while its tool runs, not while it waits for the card.
         watched = WatchedRunner(self.runner, self.resets)
         while True:
