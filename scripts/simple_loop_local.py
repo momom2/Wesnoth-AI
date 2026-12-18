@@ -12,7 +12,9 @@ One round is one optimizer step:
    no end_turn offset, its decisions logged (tools/run_elo_batch.py, the
    local pool of scripts/match_local.py): --past-games of them against one
    past self, drawn uniformly from the pool, the rest against itself. The
-   pool is the start network and every checkpoint a match has read.
+   pool is the start network and every checkpoint a match has read. A
+   game killed past GAME_TIMEOUT_MIN minutes leaves no record and is
+   missing: a set short of more than LOST_MAX games ends the run.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -94,10 +96,19 @@ MATCH_GAMES = 800           # decisive games a match (CLAUDE.md, "Strength claim
 KILL_SE = 3.0               # the kill criterion's standard errors
 BLOWUP_FACTOR = 10.0        # the blow-up warning's factor over the median norm
 BLOWUP_MIN_ROUNDS = 5       # rounds of norms before the warning reads
-LOST_MAX = 2                # games a round may lack (a failed slot), each named in the log
+LOST_MAX = 2                # games a round may lack (a failed slot, a game killed past its time)
 KEEP_LATEST = 2             # rounds whose checkpoints are kept beside the pool's
 JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
+# A game of the play is killed past this many minutes, which bounds a hung
+# one. run_elo_batch's own limit, 20, would cut the larger shape's longest
+# games for their length. At 64 games in flight on one server of that shape
+# (63.9 positions a second in step 1, docs/large_network_prereg_20261204.md)
+# a game takes about 1 s a decision; the 1,664 games of rounds 1028-1040
+# took 1,415 decisions at the 99th percentile and 2,230 at most: about 24
+# and 37 min there.
+GAME_TIMEOUT_MIN = 60
+TIMED_OUT = "timeout_kill"  # tools/run_elo_batch.py's outcome_a for a game it killed: it leaves no record to train on
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
 
@@ -134,13 +145,14 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
-    without a winner is kept, and trains at z = 0). `max_batch` caps the
-    positions of one forward (0: the games in flight, the tool's default)."""
+    without a winner is kept, and trains at z = 0), a game killed past
+    GAME_TIMEOUT_MIN minutes. `max_batch` caps the positions of one
+    forward (0: the games in flight, the tool's default)."""
     return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
              "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
-             "--seed-base", str(seed_base)] + POOL
+             "--per-game-timeout-min", str(GAME_TIMEOUT_MIN), "--seed-base", str(seed_base)] + POOL
             + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
             + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
 
@@ -185,7 +197,18 @@ def prunable(done: int, pool_steps: List[int]) -> List[int]:
 
 
 def count_results(d: Path) -> int:
-    return len(list(d.glob("game_*.json")))
+    """The games of a set the pass can train on: the result files in `d`
+    whose outcome reads and is not TIMED_OUT. A game killed past its time
+    is a missing game, and so is a result that does not read
+    (run_elo_batch plays its slot again)."""
+    n = 0
+    for p in d.glob("game_*.json"):
+        try:
+            outcome = json.loads(p.read_text(encoding="utf-8")).get("outcome_a")
+        except (OSError, ValueError):
+            continue
+        n += outcome != TIMED_OUT
+    return n
 
 
 def _read_json(path: Path, default):

@@ -299,6 +299,53 @@ def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)", "round 1 games (self) again"]
 
 
+class TimedOut(FakeTools):
+    """Its self-play sets have their first `n` games killed past their time,
+    as run_elo_batch records them: a result file and no record."""
+
+    def __init__(self, n, **kw):
+        super().__init__(**kw)
+        self.n = n
+
+    def __call__(self, out, name, cmd, *rest, **kw):
+        rc = super().__call__(out, name, cmd, *rest, **kw)
+        if cmd[0] == "tools/run_elo_batch.py" and "(self)" in name:
+            for p in sorted(Path(cmd[cmd.index("--outdir") + 1]).glob("game_*.json"))[:self.n]:
+                p.write_text(json.dumps({"outcome_a": sl.TIMED_OUT, "timeout_min": sl.GAME_TIMEOUT_MIN}),
+                             encoding="utf-8")
+        return rc
+
+
+def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
+    """The play kills a game past GAME_TIMEOUT_MIN minutes, not
+    run_elo_batch's own 20. Such a game leaves no record for the pass, so
+    it counts as missing: up to LOST_MAX the set is accepted and says so,
+    past it the run ends. Every slot was played (status 4), so nothing is
+    played again."""
+    for name in ("few", "many"):
+        (tmp_path / name).mkdir()
+    fake = TimedOut(sl.LOST_MAX)
+    loop = _loop(tmp_path / "few", fake, "--max-rounds", "1")
+    assert loop.run() == 0
+    own = dict(fake.calls)["round 1 games (self)"]
+    assert _flag(own, "--per-game-timeout-min") == str(sl.GAME_TIMEOUT_MIN)
+    assert (f"round 1 games (self): accepted with {sl.LOST_MAX} of {GAMES - PAST} games missing"
+            in (loop.out / "runner.log").read_text(encoding="utf-8"))
+
+    fake = TimedOut(sl.LOST_MAX + 1)
+    with pytest.raises(sl.RunFailed, match=f"{sl.LOST_MAX + 1} of {GAMES - PAST} games missing"):
+        _loop(tmp_path / "many", fake, "--max-rounds", "1").run()
+    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)"]
+
+    d = tmp_path / "count"
+    d.mkdir()
+    for name, text in (("game_a.json", "{}"), ("game_b.json", json.dumps({"outcome_a": "win"})),
+                       ("game_c.json", json.dumps({"outcome_a": sl.TIMED_OUT})), ("game_d.json", '{"outc'),
+                       ("failed_e.json", "{}")):
+        (d / name).write_text(text, encoding="utf-8")
+    assert sl.count_results(d) == 2
+
+
 def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_change(tmp_path, monkeypatch):
     monkeypatch.setenv("HIP_VISIBLE_DEVICES", "1")
     monkeypatch.setattr(sl, "below_normal_priority", lambda: None)
