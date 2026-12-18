@@ -1,0 +1,361 @@
+"""The speed check of the copies-in-queue mode
+(training/metrics/no_drain_20261219), on the CPU: the engines' reading, its
+decision rule on made-up takes, its refusals and ends, and its takes on the
+suite's games."""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import pytest
+import torch
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from helpers.no_drain import listing, load, quiet, refusals  # noqa: E402
+from helpers.no_drain import stopped_run as make_stopped_run  # noqa: E402
+from wesnoth_ai import game_core as gc  # noqa: E402
+
+needs_core = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
+TOKEN = "encoder.end_turn_token"
+
+
+@pytest.fixture(scope="module")
+def rule():
+    return load("speed_rule")
+
+
+@pytest.fixture(scope="module")
+def engines():
+    return load("engine_share")
+
+
+@pytest.fixture(scope="module")
+def check():
+    return load("speed_check")
+
+
+@pytest.fixture
+def stopped_run(tmp_path):
+    return make_stopped_run(tmp_path)
+
+
+# ---- the engines' reading
+
+def _counters(copy_own=12.5, copy_other=50.0):
+    card, other = "luid_0x00000000_0x0000aaaa_phys_0", "luid_0x00000000_0x0000bbbb_phys_0"
+    rows = [(r"\\pc\gpu adapter memory({a})\dedicated usage", card, 8 << 30),
+            (r"\\pc\gpu adapter memory({a})\dedicated usage", other, 100 << 20),
+            (r"\\pc\gpu process memory({a})\dedicated usage", f"pid_10_{card}", 1 << 30),
+            (r"\\pc\gpu process memory({a})\shared usage", f"pid_10_{card}", 64 << 20),
+            (r"\\pc\gpu engine({a})\utilization percentage", f"pid_10_{card}_eng_1_engtype_copy", copy_own),
+            (r"\\pc\gpu engine({a})\utilization percentage", f"pid_10_{card}_eng_0_engtype_3d", 80.0),
+            (r"\\pc\gpu engine({a})\utilization percentage", f"pid_10_{card}_eng_2_engtype_compute 0", 0.0),
+            (r"\\pc\gpu engine({a})\utilization percentage", f"pid_20_{card}_eng_1_engtype_copy", copy_other),
+            (r"\\pc\gpu engine({a})\utilization percentage", f"pid_10_{other}_eng_1_engtype_copy", 99.0)]
+    return "\n".join(f"{p.format(a=i)}|{i}={v}" for p, i, v in rows)
+
+
+def test_the_engines_are_read_by_kind_for_the_checks_own_processes(tmp_path, engines):
+    """The busiest engine of each kind the check's processes keep busy on
+    the card: another process's use, and another adapter's, are not the
+    check's. A window's readings give each kind's most and the rise of
+    the shared memory; readings outside it, or with no figures, do not
+    count."""
+    assert engines.engine_kinds(_counters(), {10}) == {"copy": 12.5, "3d": 80.0, "compute 0": 0.0}
+    assert engines.engine_kinds(_counters(), {30}) == {"copy": 0.0, "3d": 0.0, "compute 0": 0.0}
+    assert engines.engine_kinds("nothing", {10}) is None
+    texts = [_counters(copy_own=4.0), None, _counters(copy_own=0.0)]
+    path = tmp_path / "engines.jsonl"
+    sampler = engines.EngineSampler(path, every_s=0.0, own=lambda: {10},
+                                    read=lambda: texts.pop(0) if texts else time.sleep(0.01))
+    sampler.start()
+    deadline = time.monotonic() + 10
+    while len(engines.load(path)) < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    sampler.stop()
+    sampler.join(timeout=10)
+    rows = engines.load(path)[:3]
+    assert [("error" in r) for r in rows] == [False, True, False]
+    assert rows[0]["engines"]["copy"] == 4.0 and rows[0]["own_shared_mb"] == 64.0
+    w = engines.window(rows, rows[0]["t0"], rows[2]["t1"])
+    assert w["readings"] == 2 and w["engines_max"]["copy"] == 4.0 and w["own_shared_rise_mb"] == 0.0
+    assert engines.window(rows, 0.0, 1.0) == {"readings": 0}
+
+
+# ---- the speed check's rule
+
+def _against(differ=None, bits=()):
+    differ = differ or {}
+    return {"parameters": [{"parameter": n, "largest_ulps": u} for n, u in differ.items()],
+            "bits_differ": sorted(set(differ) | set(bits))}
+
+
+def _takes(seconds, sums=None, across=None, within_old=None, copy=(5.0, 0.0), parts=None):
+    """Six takes in the registered order with their seconds; the sums of
+    each (the same unless given); what differs against the first old take
+    in the new takes (`across`) and in the old ones (`within_old`); the
+    copy engine's busiest share in the old and the new takes (None: no
+    reading)."""
+    rows, first_new = [], None
+    for i, (way, s) in enumerate(zip(("old", "new", "new", "old", "old", "new"), seconds)):
+        row = {"take": i + 1, "way": way, "seconds": s, "gradient_s": s - 0.5, "reads_s": 0.3, "writes_s": 0.2,
+               "loss_hex": "00", "sums_hex": list((sums or {}).get(i, ["01"] * 6))}
+        if i >= 1:
+            row["against_the_first_old"] = _against(within_old if way == "old" else across)
+        if first_new is not None:
+            row["against_the_first_new"] = _against()
+        if way == "new" and first_new is None:
+            first_new = i
+        busy = copy[0] if way == "old" else copy[1]
+        row["engines"] = {"readings": 0} if busy is None else {"readings": 3, "engines_max": {"copy": busy}}
+        rows.append(row)
+    return rows
+
+
+def test_the_speed_rule_adopts_only_what_is_exact_acts_and_is_faster_past_the_bar(rule):
+    """ADOPT: the same bits, the copy engine idle in the new takes, and the
+    new mode at least MIN_GAIN faster by more than one way's takes differ.
+    The engines not shown is no bar; a new take on the copy engine is OPEN.
+    Faster under the bar, or not resolved, is OPEN; slower past the spread
+    is DO NOT ADOPT. A sum, or a parameter the old way repeats, that differs
+    is DO NOT ADOPT; the token row past the old way's spread is OPEN. The
+    takes must run in the registered order."""
+    assert rule.MIN_GAIN == 0.02 and rule.ORDER == ("old", "new", "new", "old", "old", "new")
+    fast = [10.0, 9.0, 9.05, 10.05, 10.1, 9.1]
+    d = rule.decide(_takes(fast))
+    assert (d["decision"], d["exact"], d["acts"], d["speed"]) == ("ADOPT", "yes", "yes", "faster")
+    assert d["seconds"] == {"old": [10.0, 10.05, 10.1], "new": [9.0, 9.05, 9.1]}
+    assert d["time_saved"] == pytest.approx(1 - 9.05 / 10.05) and d["parts"]["new_reads_s"] == pytest.approx(0.3)
+    assert rule.decide(_takes(fast, copy=(None, None)))["decision"] == "ADOPT"
+    assert rule.decide(_takes(fast, copy=(0.0, 0.0)))["acts"] == "not shown"
+    on_copy = rule.decide(_takes(fast, copy=(5.0, 1.0)))
+    assert (on_copy["decision"], on_copy["acts"]) == ("OPEN", "no")
+    under = rule.decide(_takes([10.0, 9.9, 9.9, 10.0, 10.0, 9.9]))
+    assert (under["decision"], under["speed"]) == ("OPEN", "faster, under the bar")
+    assert rule.decide(_takes([10.0, 9.0, 10.5, 10.05, 10.1, 9.1]))["speed"] == "not resolved"
+    slower = rule.decide(_takes([10.0, 11.0, 11.05, 10.05, 10.1, 11.1]))
+    assert (slower["decision"], slower["speed"]) == ("DO NOT ADOPT", "slower")
+    assert rule.decide(_takes(fast, sums={5: ["01"] * 5 + ["02"]}))["decision"] == "DO NOT ADOPT"
+    assert rule.decide(_takes(fast, across={"model.actor_head.weight": 1.0}))["decision"] == "DO NOT ADOPT"
+    zero = rule.decide(_takes(fast, across={}, within_old={}))
+    assert zero["decision"] == "ADOPT"
+    as_the_card = rule.decide(_takes(fast, within_old={"model.layer": 2.0, TOKEN: 8.0},
+                                     across={"model.layer": 2.0, TOKEN: 30.0}))
+    assert (as_the_card["decision"], as_the_card["exact"]) == ("ADOPT", "yes")
+    token = rule.decide(_takes(fast, within_old={TOKEN: 8.0}, across={TOKEN: 40.0}))
+    assert (token["decision"], token["exact"], token["past_the_old_ways_spread"]) == ("OPEN", "open", [TOKEN])
+    with pytest.raises(ValueError):
+        rule.decide(_takes(fast)[:5])
+
+
+# ---- the speed check's runner
+
+class _Sampler:
+    """EngineSampler's stand-in: at its stop, a reading inside each take's
+    timed window, the copy engine at `busy[way]`."""
+    busy = {"old": 5.0, "new": 0.0}
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def start(self):
+        pass
+
+    def stop(self):
+        takes = self.path.parent / "takes.jsonl"
+        rows = [json.loads(x) for x in takes.read_text(encoding="utf-8").splitlines()] if takes.exists() else []
+        with open(self.path, "a", encoding="utf-8") as f:
+            for r in rows:
+                mid = (r["gradient_t0"] + r["gradient_t1"]) / 2
+                f.write(json.dumps({"t0": mid, "t1": mid, "engines": {"copy": self.busy[r["way"]]},
+                                    "own_shared_mb": 10.0, "others_mb": 900.0}) + "\n")
+
+    def join(self, timeout=None):
+        pass
+
+
+def _speed_args(tmp_path, run):
+    return ["--run", str(run), "--games-run", str(tmp_path / "loop"), "--rounds", "1", "2", "--order-test",
+            str(tmp_path / "order"), "--pinned-root", str(tmp_path / "worktrees")]
+
+
+def test_the_speed_check_does_not_start_unless_the_run_is_stopped_the_order_test_passed_and_the_card_free(
+        tmp_path, check, monkeypatch, stopped_run):
+    """The refusals the order test's runner has, and: LAUNCH_WAIT standing
+    in the run's folder, an order test that did not read PASS."""
+    ran, events = [], []
+    quiet(check, monkeypatch, events)
+    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "PASS"})
+
+    def call(out, pinned):
+        return check.main(_speed_args(tmp_path, stopped_run)[:-1] + [str(pinned), "--out", str(out)],
+                          runner=lambda *a, **k: ran.append(a) or 0, resets=lambda t0, strict=False: 0,
+                          starts=lambda t0: 0, sampler=_Sampler)
+    refusals(tmp_path, stopped_run, check, monkeypatch, call)
+    (stopped_run / "LAUNCH_WAIT").write_text("a driver update\n", encoding="utf-8")
+    assert call(tmp_path / "waits", tmp_path / "worktrees") == 2
+    (stopped_run / "LAUNCH_WAIT").unlink()
+    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "NOT INFORMATIVE"})
+    assert call(tmp_path / "blind", tmp_path / "worktrees") == 2
+    assert ran == [] and events == []
+
+
+def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, check, monkeypatch, stopped_run):
+    """Six takes in the registered order, each a process of its own run
+    serialized with its mode's flag (so `tool_env` gives it the mode's
+    settings), the group the first names passed to the others; OPEN while
+    they run, the machine held awake first. Ends:
+    - six takes: result.json with the rule's decision, the engines' readings
+      of each take's window in its row, OPEN removed, the saved gradients
+      removed unless --keep-gradients (0);
+    - a fault (5), FAULT naming the take and its end, no take after it: a
+      failed take, a cut (124), a display reset or a reset count that could
+      not be read (asked strictly), a start of the display driver; a driver
+      count that could not be read is no start;
+    - a take that refused (2), or a stop for the user's programs: exit 2,
+      no FAULT.
+    Nothing is written in the run's folder."""
+    from scripts.local_machine import COPIES_IN_QUEUE, RESET_CHECK_TIMED_OUT, WAIT_COPIES_ONLY, ToolStopped
+    events = []
+    quiet(check, monkeypatch, events)
+    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "PASS"})
+    fast = _takes([10.0, 9.0, 9.05, 10.05, 10.1, 9.1])
+
+    def fake(end=None, at=None):
+        def run_tool(out, name, cmd, log_name, timeout_min, python, **kw):
+            take = int(cmd[cmd.index("--take") + 1])
+            events.append((take, cmd, kw, (out / "OPEN").exists()))
+            if take == at and end == "stopped":
+                raise ToolStopped("a game at 80% of a GPU engine")
+            if take == at and end not in (0, None):
+                return end
+            row = {k: v for k, v in fast[take - 1].items() if k != "engines"}
+            row.update({"chunk": 4, "group": 7, "gradient_t0": 1000.0 * take, "gradient_t1": 1000.0 * take + 1})
+            way = "old" if WAIT_COPIES_ONLY in cmd else "new"
+            (out / f"first_{way}.pt").write_bytes(b"g")
+            with open(out / "takes.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(row) + "\n")
+            return 0
+        return run_tool
+    args = _speed_args(tmp_path, stopped_run)
+    before = listing(stopped_run)
+    out = tmp_path / "six"
+    asked = []
+    assert check.main(args + ["--out", str(out)], runner=fake(),
+                      resets=lambda t0, strict=False: asked.append(strict) or 0, starts=lambda t0: 0,
+                      sampler=_Sampler) == 0
+    assert events[0] == "awake" and all(asked) and len(asked) == 6
+    takes = events[1:]
+    assert [WAIT_COPIES_ONLY in cmd for _, cmd, _, _ in takes] == [True, False, False, True, True, False]
+    assert [COPIES_IN_QUEUE in cmd for _, cmd, _, _ in takes] == [False, True, True, False, False, True]
+    assert all(kw["serialize"] is True and kw["cwd"] == check.REPO and opened for _, _, kw, opened in takes)
+    assert "--group" not in takes[0][1] and all(cmd[cmd.index("--group") + 1] == "7" for _, cmd, _, _ in takes[1:])
+    result = json.loads((out / "result.json").read_text(encoding="utf-8"))
+    assert result["decision"]["decision"] == "ADOPT" and result["decision"]["acts"] == "yes"
+    assert result["takes"][0]["engines"]["engines_max"] == {"copy": 5.0}
+    assert not (out / "OPEN").exists() and not list(out.glob("first_*.pt"))
+    del events[:]
+    assert check.main(args + ["--out", str(tmp_path / "kept"), "--keep-gradients"], runner=fake(),
+                      resets=lambda t0, strict=False: 0, starts=lambda t0: -1, sampler=_Sampler) == 0
+    assert len(list((tmp_path / "kept").glob("first_*.pt"))) == 2
+
+    cases = [  # (the end, the take it ends, resets, starts, exit, a fault)
+        (1, 3, 0, 0, 5, True), (124, 1, 0, 0, 5, True), (0, 2, 1, 0, 5, True),
+        (0, 4, RESET_CHECK_TIMED_OUT, 0, 5, True), (0, 5, 0, 1, 5, True),
+        (2, 2, 0, 0, 2, False), ("stopped", 3, 0, 0, 2, False)]
+    for n, (end, at, resets, starts, want, fault) in enumerate(cases):
+        del events[:]
+        out = tmp_path / f"end{n}"
+
+        def reset_reading(t0, strict=False, v=resets, at=at):
+            return v if events[-1][0] == at else 0
+
+        def start_reading(t0, v=starts, at=at):
+            return v if events[-1][0] == at else 0
+        assert check.main(args + ["--out", str(out)], runner=fake(end, at), resets=reset_reading,
+                          starts=start_reading, sampler=_Sampler) == want, n
+        assert events[-1][0] == at and not (out / "OPEN").exists() and (out / "FAULT").exists() == fault, n
+        assert not (out / "result.json").exists()
+        if fault:
+            text = (out / "FAULT").read_text(encoding="utf-8")
+            assert check.TOOL in text and f"take {at}" in text and f"display resets {resets}" in text, n
+
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        check.main(args + ["--out", str(tmp_path / "killed")], runner=interrupted, sampler=_Sampler)
+    assert (tmp_path / "killed" / "OPEN").exists() and not (tmp_path / "killed" / "FAULT").exists()
+    assert listing(stopped_run) == before
+
+
+@pytest.mark.parametrize("way, env, refused", [
+    ("old", {"AMD_SERIALIZE_COPY": "3"}, False), ("new", {"PAL_DISABLE_SDMA": "1"}, False),
+    ("old", {"AMD_SERIALIZE_COPY": "3", "AMD_SERIALIZE_KERNEL": "3"}, True),
+    ("new", {"PAL_DISABLE_SDMA": "1", "AMD_LOG_LEVEL": "3"}, True),
+    ("new", {"PAL_DISABLE_SDMA": "1", "AMD_DIRECT_DISPATCH": "1"}, True),
+    ("new", {"PAL_DISABLE_SDMA": "1", "HIP_LAUNCH_BLOCKING": "1"}, True),
+    ("new", {"AMD_SERIALIZE_COPY": "3"}, True), ("old", {}, True)])
+def test_a_take_runs_under_its_modes_settings_exactly(check, way, env, refused):
+    assert (check.settings_refusal(way, {"PATH": "x", **env}) is not None) is refused
+
+
+def test_a_take_refuses_before_loading_anything_without_its_mode(tmp_path, check, monkeypatch):
+    """Without a mode's flag, or with settings not its mode's, a take
+    refuses (2) and writes nothing; on the card, also when torch was
+    loaded before the settings were read."""
+    from scripts.local_machine import COPIES_IN_QUEUE
+    for k in check.WATCHED:
+        monkeypatch.delenv(k, raising=False)
+    args = ["--part", "take", "--run", str(tmp_path), "--games-run", str(tmp_path), "--rounds", "1", "1",
+            "--order-test", str(tmp_path), "--out", str(tmp_path)]
+    assert check.main(args) == 2
+    assert check.main(args + [COPIES_IN_QUEUE, "--device", "cpu"]) == 2
+    monkeypatch.setenv("PAL_DISABLE_SDMA", "1")
+    assert "torch" in sys.modules and check.main(args + [COPIES_IN_QUEUE]) == 2
+    assert list(tmp_path.iterdir()) == []
+
+
+@needs_core
+def test_the_takes_read_the_teachings_next_group_and_its_gradient_alike_both_ways_on_the_cpu(tmp_path, check,
+                                                                                            monkeypatch):
+    """On the suite's games, from a teaching's state after one step: an old
+    take and a new one, each under its mode's settings, take the group the
+    teaching takes next, time its gradient and the step's reads and writes,
+    and read the same loss, sums and gradient, by value and by bits (the
+    second against the first's saved gradient). The weights written back
+    are the ones read, and nothing is written in the run's folder."""
+    from scripts.local_machine import COPIES_IN_QUEUE, WAIT_COPIES_ONLY
+    from test_pg_teach import _fresh, _run_dir, _teaching
+    games, run = _run_dir(tmp_path, 1)
+    teach = tmp_path / "teach"
+    t = _teaching(teach, _fresh(tmp_path, games), run, 1, streams=2, packed=True)
+    assert t.run(steps=1) == 0
+    state = torch.load(teach / "state.pt", weights_only=True)
+    before = listing(teach)
+    out = tmp_path / "check"
+    out.mkdir()
+    for k in check.WATCHED:
+        monkeypatch.delenv(k, raising=False)
+    base = ["--part", "take", "--run", str(teach), "--games-run", str(run), "--rounds", "1", "1", "--workers", "0",
+            "--order-test", str(tmp_path), "--out", str(out), "--device", "cpu"]
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    assert check.main(base + [WAIT_COPIES_ONLY, "--take", "1"]) == 0
+    monkeypatch.delenv("AMD_SERIALIZE_COPY")
+    monkeypatch.setenv("PAL_DISABLE_SDMA", "1")
+    assert check.main(base + [COPIES_IN_QUEUE, "--take", "2"]) == 0
+    rows = [json.loads(line) for line in (out / "takes.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["way"] for r in rows] == ["old", "new"]
+    assert rows[0]["settings"] == {"AMD_SERIALIZE_COPY": "3"} and rows[1]["settings"] == {"PAL_DISABLE_SDMA": "1"}
+    assert {r["group"] for r in rows} == {int(state["group"])} and {r["chunk"] for r in rows} == {int(state["chunk"])}
+    assert all(r["gradient_s"] > 0 and r["reads_s"] >= 0 and r["writes_s"] >= 0 and r["time_steps"] > 0
+               and r["seconds"] == pytest.approx(r["gradient_s"] + r["reads_s"] + r["writes_s"]) for r in rows)
+    assert rows[0]["parameters"] == rows[1]["parameters"] > 0 and not any(r["reads_wait"] for r in rows)
+    assert (rows[0]["loss_hex"], rows[0]["sums_hex"]) == (rows[1]["loss_hex"], rows[1]["sums_hex"])
+    against = rows[1]["against_the_first_old"]
+    assert against["same"] and against["bits_differ"] == [] and "against_the_first_old" not in rows[0]
+    assert (out / "first_old.pt").is_file() and (out / "first_new.pt").is_file()
+    assert listing(teach) == before

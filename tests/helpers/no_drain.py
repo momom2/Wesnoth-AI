@@ -1,0 +1,88 @@
+"""What the tests of the copies-in-queue mode's card checks share
+(training/metrics/no_drain_20261219): the programs loaded from their
+folder, a stopped run's folder, and the refusals both runners make before
+anything runs."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+FOLDER = REPO / "training" / "metrics" / "no_drain_20261219"
+
+
+def load(name):
+    """The folder's program `name`, as a module of its own."""
+    spec = importlib.util.spec_from_file_location(f"no_drain_{name}", FOLDER / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def listing(folder: Path):
+    return sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in folder.iterdir())
+
+
+class Card:
+    """GpuYield's reading, made up: the user's programs hold the card or not."""
+    busy = None
+
+    def __init__(self, threshold, memory_mb):
+        pass
+
+    def busy_now(self, own):
+        return Card.busy
+
+
+def stopped_run(tmp_path: Path) -> Path:
+    """A teaching's folder with its STOP file; the card free."""
+    run = tmp_path / "teaching"
+    run.mkdir()
+    (run / "STOP").write_text("", encoding="utf-8")
+    (run / "state.pt").write_bytes(b"x")
+    Card.busy = None
+    return run
+
+
+def quiet(module, monkeypatch, events):
+    """Nothing of the run alive, the card free, a GPU picked; the machine's
+    hold awake recorded in `events`."""
+    monkeypatch.setattr(module, "tools_alive", lambda: [])
+    monkeypatch.setattr(module, "GpuYield", Card)
+    monkeypatch.setattr(module, "keep_awake", lambda: events.append("awake"))
+    monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
+
+
+def refusals(tmp_path, run, module, monkeypatch, call):
+    """The refusals both runners share, each before anything runs and with
+    nothing written in the run's folder: the run not stopped or its tool
+    alive, an out folder in the run's folder, under the pinned worktrees
+    or not empty, this checkout under the pinned worktrees, no GPU picked,
+    the card the user's. `call(out, pinned_root)` runs the runner."""
+    out = tmp_path / "out"
+
+    def refused(**kw) -> bool:
+        return call(kw.get("out", out), kw.get("pinned", tmp_path / "worktrees")) == 2 and listing(run) == before
+    (run / "STOP").unlink()
+    before = listing(run)
+    assert refused()
+    (run / "STOP").write_text("", encoding="utf-8")
+    before = listing(run)
+    monkeypatch.setattr(module, "tools_alive", lambda: ["python tools/pg_teach.py ..."])
+    assert refused()
+    monkeypatch.setattr(module, "tools_alive", lambda: [])
+    assert refused(out=run / "check") and refused(out=tmp_path / "worktrees" / "check")
+    assert refused(pinned=REPO.parent)
+    out.mkdir()
+    (out / "left.txt").write_text("", encoding="utf-8")
+    assert refused()
+    fresh = tmp_path / "fresh"
+
+    def no_gpu():
+        raise SystemExit("no GPU picked")
+    monkeypatch.setattr(module, "require_visible_gpu", no_gpu)
+    assert refused(out=fresh)
+    monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
+    Card.busy = "a game at 80% of a GPU engine"
+    assert refused(out=fresh) and not fresh.exists()
+    Card.busy = None

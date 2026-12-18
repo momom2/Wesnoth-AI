@@ -132,8 +132,11 @@ The desktop's runners need `HIP_VISIBLE_DEVICES` (the card's index,
 `scripts/local_machine.py`, `require_visible_gpu`), and set
 `AMD_SERIALIZE_KERNEL=3` themselves for the tools that run serialized,
 or `AMD_SERIALIZE_COPY=3` in its place for a tool whose command carries
-`--wait-copies-only` (`tool_env`), so neither is set by hand for a
-runner.
+`--wait-copies-only`, or `PAL_DISABLE_SDMA=1` in its place for one whose
+command carries `--copies-in-queue` (`tool_env`; the mode is not in
+effect before a departure adopts it,
+`training/metrics/no_drain_20261219/README.md`), so none is set by hand
+for a runner.
 
 The box scripts read the Hugging Face settings (`HF_TOKEN`, `HF_REPO`,
 `HF_PREFIX`, `HF_EXTRA_FILES` and the `HF_UPLOAD_*` limits of

@@ -227,7 +227,9 @@ The user's, with dates. Ask before acting against one.
 - **In the pg tools, host data reaches the card through
   `wesnoth_ai/host_copy.py`,** where a copy waits for the card. A walk
   whose copies did not wait faulted the card once its launches did not
-  wait either (`training/metrics/wait_cause_20261216/README.md`).
+  wait either (`training/metrics/wait_cause_20261216/README.md`). Their
+  reads from the card go through its `to_host`, which waits for the card
+  where the runtime's settings do not.
 - **The teaching's legs may wait at each copy only**
   (`scripts/teach_legs_local.py --wait-copies-only`:
   `AMD_SERIALIZE_COPY=3` in the other setting's place). Any end of the
@@ -239,6 +241,11 @@ The user's, with dates. Ask before acting against one.
   after. Stop such a run with a STOP file:
   a runner that is killed, and a restart of the machine, write the file
   too.
+- **`--copies-in-queue` is a second way for the legs** (`PAL_DISABLE_SDMA=1`
+  alone: no copy engine, no wait at a copy or a launch), under the same
+  `LAUNCH_WAIT` rules. It is used only once a departure adopts it, after
+  its order test and speed check
+  (`training/metrics/no_drain_20261219/README.md`).
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
   logged. The legs' runner, the simple loop's and a match read it from
@@ -275,7 +282,8 @@ The user's, with dates. Ask before acting against one.
   - `trainer.py`: REINFORCE and AlphaZero-style steps.
   - `hip_kernels.py`, `hip_attention_grad.py` and `hip_elementwise.py`: the
     RX 6600's kernels.
-  - `host_copy.py`: the passes' copies of host data to the device.
+  - `host_copy.py`: the passes' copies of host data to the device, and
+    their reads back (`to_host`).
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.
