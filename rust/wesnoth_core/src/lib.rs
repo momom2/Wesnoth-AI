@@ -1,8 +1,10 @@
 //! wesnoth_core — the simulator's rules (the port's history is
 //! docs/rust_port_plan.md). This file registers the Python module and
-//! holds the reach kernels the core's observation runs on
-//! (core_observe.rs): the single-turn Dijkstra, the landable rows built
-//! from it, and the move and attack rows built from those.
+//! holds the reach kernels: the single-turn Dijkstra and the landable
+//! rows built from it, which the core's observation runs on
+//! (core_observe.rs), and the move and attack rows built from those,
+//! which the Python legality masks ask for (`rows_from_reach`,
+//! wesnoth_ai/action_sampler.py).
 //!
 //! Phase 1's Dijkstra is a line-for-line port of the array loop of
 //! `tools/pathfind_sim.py::unit_reach`, with the same float composition

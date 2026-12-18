@@ -3,9 +3,10 @@
 //! `battle_context::choose_defender_weapon` with `better_combat`, and the
 //! level-up and debuff predictions of attack_prediction.cpp, 1.18.4) and
 //! the outcome distribution of an attack with its advancement branches.
-//! Python asks for them through `tools/combat_outcomes.py` (the MCTS
-//! chance nodes of tools/mcts.py, the neutral AI of tools/neutral_ai.py)
-//! and directly (tools/match_luck.py).
+//! Python asks for them through `tools/combat_outcomes.py` (the
+//! simulator's choice of the defender's weapon in tools/wesnoth_sim.py,
+//! the MCTS chance nodes of tools/mcts.py, the neutral AI of
+//! tools/neutral_ai.py) and directly (tools/match_luck.py).
 //!
 //! The fight's parameters come from the attack command's own setup
 //! (`fight_inputs`, `combat::fight_stats`), a survivor's record from its
