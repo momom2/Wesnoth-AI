@@ -3449,6 +3449,18 @@ they raise it.
     file before the next part and ended. No `LAUNCH_WAIT` stands, and
     no program of the run was alive at 18:27. The card is the pause's
     from 18:28.
+  - **18:46: the run goes on, on the same code.** The pause's session
+    sent its word at 18:46: the pause ran from 18:27:49 to 18:45:19,
+    and a registered check of the in-process readings after it (their
+    results are that session's entries).
+    - Read by the run's session before it removed its STOP: no program
+      of the pause alive; `ENDED` in the pause's folder and no `OPEN`,
+      `NOT_ORDINARY` or `FAULT`; no `LAUNCH_WAIT`; no display reset
+      and no start of the display driver since the match began.
+    - The runner started the fifth leg at 18:46:27 on 698442d7,
+      waiting at each copy only. The run stood 20 minutes.
+    - Steps 4,001 to 4,005 (18:48 to 18:53): 85.2 ms a decision, a
+      step's layers kept together on all five, no display reset.
 - **2026-12-18, 18:50, registered before it runs: the in-process
   readings of Windows beside the card, before departure 12.**
   - **Why.** Departure 12 moves the teaching onto code that reads the
