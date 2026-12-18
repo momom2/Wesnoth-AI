@@ -1,24 +1,40 @@
 # One-copy staging (audit R9): the design study of 2026-12-18
 
-**Not built.** One-copy staging can save about 2.6 to 3.6 ms of the
-teaching's 325 ms time step, so 0.8 to 1.1%. Even if staging cost nothing
-at all, the saving would be 1.3%. The bar for building it was about 2%.
+**Not built.** One-copy staging would save about 1% of the teaching's
+325 ms time step. The bar for building it was about 2%. Two readings of
+the log give the figure:
+- 0.6 to 1.4% by the model of how the runtime gets work to the card,
+  which this study now uses ("How the card gets its work");
+- 0.8 to 1.1% by the narrower reading first made here, which counts only
+  the gaps the log shows.
 
 - **The card is idle 8.4% of a time step,** about 27.1 ms (pause A).
-  The drains caused by staging hold only about 3.8 ms of that.
-- **In the run's mode, every fill and every card-to-card copy drains the
-  queue,** both before and after it (the runtime's source, below). A time
-  step has 66 of them, and staging cannot take them in:
+- **In the run's mode, on the desktop's Windows path, every fill and
+  every card-to-card copy drains the queue,** both before and after it
+  (the runtime's source, below). A time step has 66 of them, and staging
+  cannot take them in:
   - 48 are fills made by torch's own reduction: the bias gradients of the
     trunk's 48 linears. They cannot be removed without changing the order
     of the sums.
   - 14 of the 18 card-to-card copies could be removed with bit-identical
-    results. That would save about 0.2 to 0.4% more, and it is a change of
-    its own, not R9's.
-- **Everything reachable in code, taken together,** comes to about 1.0 to
-  1.5% of a time step, and 1.7% at most.
-- **Most of the card's idle time is not at any drain the log shows:**
-  about 16 to 19 ms of the 27.
+    results (note 1). That is a change of its own, not R9's.
+- **The drains cause most of the card's idle time.** On Windows this
+  runtime hands kernels to the card only at a drain or past 256 waiting
+  commands. So after each drain the card waits while the host records
+  the next stretch of launches.
+  - That model predicts 62.4 ms of idle a time step on the take the log
+    comes from, where 59.0 ms was measured.
+  - The first version of this study counted only the gaps the log shows,
+    plus each drain's own cost. That accounts for 8 to 11 ms of the 59.
+- **So the other levers are larger than the first version stated, and no
+  card reading has measured them.** By the model:
+  - note 1, the 14 card-to-card copies (exact): 1.9 to 4.2% of a step;
+  - note 3, a mode in which fills and card-to-card copies do not drain:
+    about half the idle, about 4.7% of a step (at most the whole 8.4%).
+
+  What either gains is unknown until a card reading. The first version
+  bounded everything reachable in code at 1.7%. That bound was wrong and
+  is withdrawn.
 
 This is the study that step 1 of lane R9 asked for. By the lane's rule a
 gain under about 2% is recorded here and not built. No code of the pass
@@ -32,17 +48,21 @@ changed.
   178 time steps. Its record is `training/metrics/pause_a_20261218/`.
 - **The timing take** (take 2) is the one read:
   - 57.8 s for 178 time steps, so 0.325 s a time step;
-  - the card busy 91.6% by Windows' engine counter, so idle 8.4%, about
-    27.1 ms a time step;
+  - the card busy 91.6% by Windows' engine counter, so its work is
+    297.5 ms a time step and it idles 8.4%, about 27.1 ms (take 1:
+    299.1 ms of work, 40.4 ms idle);
   - the forward segment 84.2 ms and the backward segment (recomputation
     and backward) 249.2 ms, both medians.
 - **The counting take** is one gradient of the same group, run under the
   HIP runtime's API log (`wesnoth_runs/pause_a_20261218/a_counts/`,
   `amd_api.log_<pid>`: 835 MB, 8,398,580 lines). All 359 markers were
-  found. The log slows the host, so this take ran 356.4 ms a time step,
-  31 ms more than the timing take.
+  found. The log slows the host, so this take ran 356.4 ms a time step
+  by its segments' means (356.5 from its first marker to its last), 31 ms
+  more than the timing take.
   - Its counts do not depend on speed.
-  - Its host intervals are read below as what they are: a little long.
+  - With the card's work unchanged, it idles about 59.0 ms a time step.
+  - Its host intervals are read below as what they are: longer than the
+    timing take's.
 
 ### How the log was read
 
@@ -71,6 +91,10 @@ time the log shows ("seen").
   copy also idles the card for the part of the call after the queue has
   run dry: its own blit, the wake-up and the return. The log cannot show
   that part, so it is written `o`, in microseconds a call.
+
+`buffer_model.py` applies the runtime's submission path ("How the card
+gets its work") to the same segments: the card's idle a time step today,
+and with classes of drains taken away. Its docstring gives the rules.
 
 `trace_copies_cpu.py` runs one group of the suite's games through the same
 pass on the CPU. It lists the operations that become a card-to-card copy on
@@ -203,11 +227,24 @@ citations are to `projects/clr/` there. Torch is 2.14.0+rocm10.1.0, at
    - `commandqueue.cpp:315-320`, `HostQueue::append`: `finish()` first if
      bit 0x1 is set;
    - `finish()` puts a marker on the queue and waits for it.
-5. **So, in the run's mode, every fill and every card-to-card copy waits
-   for all the work queued before it, then for itself.** Kernel launches
-   do not: their wait bits are `AMD_SERIALIZE_KERNEL | (HIP_LAUNCH_BLOCKING
-   << 1)` (`command.cpp:458`), and the run sets neither.
-6. **That wait is not needed for these commands' order.** On this build
+5. **The wait before a command holds on the desktop's path only.**
+   - `HostQueue::append` is called only when `AMD_DIRECT_DISPATCH` is off
+     (`command.cpp:435`). The direct-dispatch branch (`:394-433`) submits
+     the command itself and never calls it.
+   - Nothing else reads the wait bits: a code search of rocm-systems
+     finds them only in `command.hpp`, `command.cpp` and
+     `commandqueue.cpp`.
+   - The flag defaults to `IS_LINUX` (`flags.hpp:174`).
+   - So on Windows each memory command waits before and after itself.
+     Under ROCm on Linux, the same variable would wait only after each
+     one. No machine of the project runs that: CI has no GPU, and the
+     Vast boxes are NVIDIA cards.
+6. **So, in the run's mode on the desktop, every fill and every
+   card-to-card copy waits for all the work queued before it, then for
+   itself.** Kernel launches do not: their wait bits are
+   `AMD_SERIALIZE_KERNEL | (HIP_LAUNCH_BLOCKING << 1)` (`command.cpp:458`),
+   and the run sets neither.
+7. **That wait is not needed for these commands' order.** On this build
    both run as blit kernels on the compute queue:
    - `rocclr/device/pal/palvirtual.cpp:1447-1520`, `copyMemory`, calls
      `blitMgr().copyBuffer`, and `palblit.cpp:2303-2361` dispatches a
@@ -220,25 +257,77 @@ citations are to `projects/clr/` there. Torch is 2.14.0+rocm10.1.0, at
    only the host copies the run's fault was about
    (`training/metrics/wait_cause_20261216/README.md`).
 
-**How the runtime submits work,** read but not checked on the card. On
-Windows this runtime records a kernel into a command buffer, and hands the
-buffer to the system only when:
-- 256 commands have been recorded since the last submission
-  (`palvirtual.hpp:73`, `MaxCommands`; `:753-762`, `Queue::submit`);
-- or something forces it: a marker or a wait (`commandqueue.cpp:307-310`;
-  `palvirtual.cpp:555-570`, `Queue::isDone`). `GPU_FLUSH_ON_EXECUTION` is
-  off by default (`flags.hpp:53`).
+## How the card gets its work
 
-So a short run of launches between two drains may reach the card only at
-the second drain. The takes' figures show that not all work waits that
-way: the counting take spent 282 ms a time step inside draining calls,
-where the card's work alone is 298 ms (91.6% of 325). So at least 15 ms a
-time step of the card's work ran while the host was outside those calls.
+This is read from the runtime's source and checked against the takes'
+totals. No reading on the card has checked it. On the desktop's path
+(no direct dispatch):
 
-This does not change the verdict. If launches do wait in the buffer,
-removing a drain saves less than estimated below, not more.
+1. **A HIP call only queues its command** (`command.cpp:435-436`).
+   `HostQueue::flush` wakes the queue's worker thread
+   (`commandqueue.hpp:225-228`). The worker submits each command to the
+   virtual device (`commandqueue.cpp:305`).
+2. **A kernel goes into a command buffer.** It ends in `eventEnd`, which
+   calls `Queue::submit(GPU_FLUSH_ON_EXECUTION)` (`palvirtual.hpp:524-535`;
+   `palvirtual.cpp:2895`). That flag is off by default (`flags.hpp:53`).
+3. **The buffer goes to the system only past 256 commands**
+   (`palvirtual.hpp:73`, `MaxCommands`; `:753-762`, `Queue::submit`).
+   - A marker also forces it: the worker flushes the device after a
+     marker (`commandqueue.cpp:309`).
+   - That reaches `Queue::flush` through `flushDMA` and `isDone`
+     (`palvirtual.cpp:3381`, `:3431-3441`, `:555-570`).
+   - Every drain is such a marker (`finish()`, above).
+4. **So once a drain returns, the queue is empty, and the card waits
+   while the host records the next stretch of launches:**
+   - for all of a stretch of up to 256 launches;
+   - for a longer one, only until its 256th launch, after which the card
+     has work again.
+
+`GPU_FLUSH_ON_EXECUTION=1` is no way round this. It submits at every
+command, but `Queue::flush` then waits for that submission's fence
+(`palvirtual.cpp:466-470`, `palvirtual.hpp:140-160`), so the worker would
+send the card one command at a time.
+
+**`buffer_model.py` applies this to the counting take.** It predicts
+62.4 ms of idle a time step, against the 59.0 ms measured there.
+- **The prediction is 3.4 ms high.** One possible cause: commands other
+  than launches also count toward the 256, barriers among them
+  (`addBarrier`, `palvirtual.hpp:488-517`). If the runtime records
+  barriers between these kernels, some buffers go to the card sooner than
+  the model has them.
+- **The same gap shows in the time spent inside the drains.** The take
+  spent 282.4 ms a time step inside draining calls, against the card's
+  297.5 ms of work. So at least 15 ms of that work ran while the host
+  recorded, where the model has 11.7 ms.
+- **Which drain opens each stretch of the predicted idle:**
+
+| drain | ms a time step |
+|---|---:|
+| staging copies (host to card) | 27.2 |
+| card-to-card copies | 16.5 |
+| fills | 16.2 |
+| the `.cpu()` of the memories | 2.4 |
+| synchronizations that waited | 0.2 |
+
+**Step 100 shows the pattern.**
+- **The forward:** after the layout's copy, the trunk's 416 launches
+  take 11.7 ms of host time. The first card-to-card copy then waits
+  65.6 ms. After it come the heads: five stretches, 2.7 ms of host time
+  in all. The first four end in a card-to-card copy, the last in a
+  synchronization.
+- **The backward:** the first fill follows 127 launches (6.8 ms of host
+  time). Each of the other 47 follows 8 to 14 launches that take 0.2 to
+  0.5 ms of host time. Each fill then waits 1.3 to 5.4 ms for the card.
+  - Under the model, the card idles through each stretch between two
+    fills: the first emptied the queue, and the stretch's launches wait
+    in the buffer until the second.
+  - Read the first way, the card would run those launches while the host
+    recorded them, and a fill would cost only its own cost.
 
 ## What a time step's drains cost
+
+Both readings are of the counting take, whose idle is about 59.0 ms a
+time step.
 
 | | forward | backward | a time step |
 |---|---:|---:|---:|
@@ -246,26 +335,46 @@ removing a drain saves less than estimated below, not more.
 | of which staging copies and their synchronizations | 2.26 ms | 1.44 ms | 3.70 ms |
 | card-to-card copies and fills, calls (mean) | 5.2 | 57.1 | 62.4 |
 
-**The unseen part of each fill and card-to-card copy, `o`, is at most
-about 80 to 120 µs.** The shortest such calls take 82 µs (a card-to-card
-copy) and 120 µs (a fill), and each of those still includes some queued
-work.
-- At o = 40 µs, the idle the log accounts for is 8.2 ms a time step.
+**The narrower reading accounts for 8 to 11 ms of the 59.** The unseen
+part of each fill and card-to-card copy, `o`, is at most about 80 to
+120 µs. The shortest such calls take 82 µs (a card-to-card copy) and
+120 µs (a fill), and each of those still includes some queued work.
+- At o = 40 µs, the idle that reading accounts for is 8.2 ms a time step.
 - At o = 80 µs, it is 10.7 ms.
-- That is out of 27.1 ms.
 
-**The other 16 to 19 ms is not at any drain the log shows.** It lies in
-the runs of launches between drains. There, either the host launches the
-small kernels (the heads, the loss, the embeddings and their backward)
-more slowly than the card runs them, or the commands wait to be submitted
-(above). Staging does not touch it.
+The first version set these figures against the timing take's 27.1 ms,
+and so left only 16 to 19 ms unexplained. Set against the 59 ms of their
+own take, they leave about 48 to 51 ms. The model's 62.4 ms covers all of
+it, with 3.4 ms to spare.
+
+**By the model, the idle the narrower reading leaves out is caused by the
+drains.** It is the host's stretches after each drain, which the host
+records while the card waits for the next submission.
+
+**How much removing drains saves depends on what they split:**
+- **One drain between two short stretches** saves only its own cost. The
+  merged stretch still waits for the next submission. The first version
+  said that removing a drain saves less than estimated, not more. That
+  holds in this case only.
+- **A drain, or a class of drains, whose removal joins stretches past 256
+  launches** saves more. The card then works while the host records the
+  rest. The trunk's run of 416 launches followed by the heads' short
+  stretches is such a case.
+
+**The timing take's figures below come in two forms:**
+- **an estimate:** the counting take's saving scaled by the ratio of the
+  two takes' idle (27.1 / 59.0 = 0.46);
+- **the model's upper bound:** the counting take's own saving, capped at
+  the 27.1 ms of idle. The log only lengthens the host's stretches, and
+  a saving grows with them.
 
 ## What R9 can gain
 
 R9 would make one host buffer and one copy a segment, plus its two
 synchronizations, in place of 8 copies and 16 synchronizations in the
-forward and 5 and 10 in the backward. That takes in:
+forward and 5 and 10 in the backward.
 
+**By the narrower reading,** that takes in:
 1. **The seen idle of the staging copies and their synchronizations:**
    1.87 ms in the forward and 1.44 ms in the backward (means, without the
    group's first step).
@@ -287,22 +396,38 @@ a segment and its synchronizations:
 - the forward's 276 KB, about 0.3 to 0.4 ms on an empty queue;
 - the backward's 1.32 MB, about 0.35 to 0.5 ms.
 
-So:
+**By the model,** R9 saves 4.5 ms of the 62.4 predicted in the counting
+take. Most of it comes from joining the embedding's 73 launches, and
+the stretches between the staging copies, to the trunk's run of 416, past
+the 256th launch.
 
-| | ms a time step | share of 325 ms |
+| | narrower reading, ms a time step | model, ms a time step |
 |---|---:|---:|
-| R9 as specified (one copy, built where it is built today) | 2.6 to 3.1 | 0.8 to 0.95% |
-| R9 with the next step's buffer built while the card works | 3.1 to 3.6 | 0.95 to 1.1% |
-| staging that cost nothing at all | 4.0 to 4.2 | 1.2 to 1.3% |
-| the card's idle (pause A) | 27.1 | 8.4% |
+| R9 as specified (one copy, built where it is built today) | 2.6 to 3.1 (0.8 to 0.95%) | 2.1 to 4.5 (0.6 to 1.4%) |
+| R9 with the next step's buffer built while the card works | 3.1 to 3.6 (0.95 to 1.1%) | not modelled |
+| staging that cost nothing at all | 4.0 to 4.2 (1.2 to 1.3%) | 4.6 to 10.1 (1.4 to 3.1%) |
+| R9 on top of note 1 | not read | 2.3 to 4.9 (0.7 to 1.5%) |
+| the card's idle (pause A) | 27.1 (8.4%) | 27.1 (8.4%) |
 
-The log makes the host's intervals a little long, so these figures are if
-anything high.
+- **Shares are of the timing take's 325 ms step.**
+- **The narrower reading's figures** come from the counting take, whose
+  host intervals are long, so they are if anything high.
+- **"Staging that cost nothing"** cannot be built: the host's data must
+  still cross. It is there as a ceiling.
+- **Both readings put R9 under the 2% bar.** By the model it stays under
+  it on top of note 1 too.
 
 ## What else is within reach (notes, not proposals)
 
-1. **14 of the 18 card-to-card copies, with bit-identical results:** about
-   14 × (50 to 90 µs), so 0.7 to 1.3 ms, 0.2 to 0.4%.
+1. **14 of the 18 card-to-card copies, with bit-identical results:** by
+   the model, 6.3 to 13.8 ms, so 1.9 to 4.2% of a step.
+   - The narrower reading gave about 14 × (50 to 90 µs), 0.2 to 0.4%.
+   - **Why the model's figure is larger:** the forward's five copies come
+     right after the trunk's run of 416 launches. Without them, the
+     heads' stretches (2.7 ms of host time at step 100) join a run whose
+     card work, about 66 ms, covers them. In the backward the nine join
+     the recomputed trunk's run in the same way, through the loss's
+     backward up to the first fill (11.7 ms of host time at step 100).
    - **The 12 `masked_fill` clones** go if `own_loss._log_softmax_masked`
      uses `torch.where(valid, logits, _NEG_INF)`: one kernel, no copy.
      - The values are the same element for element.
@@ -314,11 +439,17 @@ anything high.
      backward does not copy.
    - **`sums[1]`** can take `torch.maximum(..., out=...)` into its own
      element.
-   - **`exact_forms_cpu.py` checks the three on the CPU.** Over 200 draws
-     of the four laws' shapes, the forms read the same bits as the pass's,
-     forward and gradient, and so does the maximum. On the card the
-     forward is a selection of the same values, and so is the backward,
-     but that is reasoned and not read there.
+   - **`exact_forms_cpu.py` checks the three forms as expressions on the
+     CPU,** not the pass's own functions
+     (`own_loss._log_softmax_masked`, `pg_loss.action_log_probs`).
+     - It makes 200 random draws of the four laws' shapes. Column 0 is
+       always valid, and the gradient flows through column 0 only.
+     - The new forms read the same bits as the old, forward and gradient,
+       and so does the maximum.
+     - On the card the forward is a selection of the same values, and so
+       is the backward. That is reasoned, not read there.
+     - If note 1 is built, its test runs the pass's own functions on the
+       suite's games, as the lane's step 2 asked for R9.
    - **Not exact without a change of the code's form:** the 3
      `slice_backward` copies. The memory rows are spliced into the token
      stream by slicing (`model.py:840-841`), and the slot embedding is a
@@ -330,14 +461,20 @@ anything high.
      `host_copy.to_device` already waits before and after each staging
      copy, but host copies made elsewhere (the `.cpu()` reads, `.item()`)
      would be left unguarded.
-   - Leaving the variable out would save the 62 to 66 calls' unseen part
-     and their seen gaps: about 3.1 to 5.6 ms, 0.95 to 1.7%.
+   - **By the model, it would take in about half the idle:** 33.2 of the
+     62.4 ms predicted in the counting take. That is about 15 ms, 4.7% of
+     a step, scaled to the timing take; the model's bound is the whole
+     idle.
+   - The narrower reading gave 3.1 to 5.6 ms, 0.95 to 1.7%. It charged
+     each of these drains only its own cost and the gap after it, so that
+     figure is withdrawn.
    - It changes departure 11's registered mode. It would need its own
      departure, an audit of every host copy in the pass, and the order
      test (`training/metrics/wait_cause_20261216/README.md`).
-4. **The 16 to 19 ms not at a visible drain** is the largest share of the
-   idle. Telling the host's launch rate apart from the submission above
-   needs a reading on the card.
+4. **What a card reading would settle:** whether the model holds on the
+   card, and so what notes 1 and 3 gain. A reading of note 1's three
+   forms on one group, old against new in the run's mode, would measure
+   it directly.
 
 ## Reproducing
 
@@ -345,8 +482,9 @@ At Idle priority on at most 4 threads (CLAUDE.md, "The desktop's GPU"):
 
     python training/metrics/one_copy_staging_20261218/api_log_steps.py <a_counts>/amd_api.log_<pid> <a_counts>/markers.txt steps.json <marker_arg of markers.json>
     python training/metrics/one_copy_staging_20261218/read_drains.py steps.json 0 40 80
+    python training/metrics/one_copy_staging_20261218/buffer_model.py steps.json training/metrics/pause_a_20261218/result/results.json
     python training/metrics/one_copy_staging_20261218/trace_copies_cpu.py <worktree> copies_cpu.json
     python training/metrics/one_copy_staging_20261218/exact_forms_cpu.py
 
-Reading the log takes about 12 s. The CPU trace takes about 10 s on the
-suite's tiny network.
+Reading the log takes about 10 s; the model reads its output in a few
+seconds. The CPU trace takes about 10 s on the suite's tiny network.

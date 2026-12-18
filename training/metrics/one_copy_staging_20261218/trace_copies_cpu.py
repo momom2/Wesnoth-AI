@@ -1,5 +1,5 @@
 """The repository's lines behind a time step's card-to-card copies, read on
-the CPU (DESIGN.md, "Where each comes from").
+the CPU (DESIGN.md, "Where each drain comes from").
 
 One group of the suite's games (tests/helpers/pg_games.py, a tiny network)
 goes through the loop's pass with each step recomputed in the backward and
@@ -20,8 +20,8 @@ and is not listed: DESIGN.md attributes those by their sizes and order.
 The attention runs torch's own on the CPU, so its slices are listed here
 and not on the card, where the project's kernels run it.
 
-Usage: trace_copies_cpu.py <worktree> <out.json>. On the CPU, about a
-minute; run it at Idle priority beside a run."""
+Usage: trace_copies_cpu.py <worktree> <out.json>. On the CPU, about 10 s;
+run it at Idle priority beside a run."""
 from __future__ import annotations
 
 import json
