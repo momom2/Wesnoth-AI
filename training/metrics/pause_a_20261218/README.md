@@ -408,4 +408,57 @@ All in the output folder:
 
 ## Result
 
-Not run yet.
+**Read, 2026-12-18, 18:27:49 to 18:45:19** (exit 0, "read"; the relaunch
+check: exit 0, "clear"). The run had stopped after the step-4,000 match
+(its STOP at 17:19:45, its runner gone at 18:26). No part faulted, none
+ended out of the ordinary, and no display reset or driver start fell in
+any part. The figures are in `result/` (`results.json`, `summary.txt`,
+`a_counts.json`, `b_grad.json`, `b_tokens.json`); the API log (836 MB)
+stays in the output folder.
+
+- **(a) The run's own step, waiting at each copy only, on 698442d7:**
+  - **Timing** (one group: 4 game-sides, 702 decisions, 178 time
+    steps): 60.4 s and 57.8 s for the two read takes, 0.340 and 0.325 s
+    a time step; the card busy 88% and 92% (Windows' engine readings).
+    Against the run's own 188 copies-only steps of the group's size:
+    -0.2% a time step, so the pause's take is the run's step.
+    `to_device` was called 13 times a time step and held 1.3 to 1.5% of
+    the wall.
+  - **Counts** (the runtime's API log, 359 of 359 markers, complete),
+    medians a time step, forward and backward: 13 copies from the host,
+    1 to it, 18 on the card, 48 fills (all in the backward), 26 waits
+    for the whole card (16 in the forward, 10 in the backward), and
+    2,123 launches.
+  - **The rules for R9** (one staged copy of the host's data a step):
+    - **Ceiling:** the card idles 8.4% of a step, so R9 gains at most
+      that. It is above the 4% under which R9 is not built.
+    - **Design:** 66 copies and fills a time step are not staged from
+      the host (18 on the card and 48 fills; 3 or more), so R9 must
+      take them in, or it cannot bring a step down to 2 or 3 drains.
+- **(b) Main at d14dfc12 on the card, serialized, the network at step
+  4,000:**
+  - **The play:** 16 games of the network against itself at
+    temperature 1 in 242 s, all with a result, through the server that
+    reads the games it has read least recently first, forwards of at
+    most 8 positions; peak 1,986 MB in Windows' count.
+  - **The pass** (the loop's, with its total on the host): 12
+    game-sides, 4,467 decisions in 3 groups (the largest 2,294
+    decisions and 646 time steps; its heaviest step held 2,305 tokens),
+    no refusal; peak 3,088 MB in Windows' count, 2,462 MB in torch's.
+    The replay's half mean square was 1.01e-06: step 7's replay check
+    clears at this leg.
+  - **Memory, the one-way rule:** neither part reached 4,376 MB, so
+    step 7 does not need a reset of its level from what was read. Not
+    read: the past-self form (two 160M servers on the card at once, 26
+    of step 7's 128 games a round), forwards of 32 positions, and step
+    7's heaviest step (3,542 tokens by departure 9's count, about 3,630
+    MB at 0.44 MB a token, under 4,376).
+- **After the pause, before the run went on:** the in-process readings
+  of Windows that departure 12 brings
+  (`training/metrics/pdh_beside_hip_20261218/pdh_beside_hip.py`, at
+  62120b1f, registered on `main` at 124af4a9) ran beside a ROCm context
+  at 18:45:33 for 12 s and passed (exit 0): 2,000 memory readings, every
+  one answered (0.3 ms at the median, 0.8 ms at most, with and without
+  kernels queued), the process's own memory seen in each (1,203 to
+  1,310 MB), and 40 readings of the resets (10.5 ms at the median), none
+  counted. `result/pdh_beside_hip.json`.
