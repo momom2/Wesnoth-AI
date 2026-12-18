@@ -18,7 +18,8 @@ Everything after `--` is the tool's. What the desktop adds:
 - a display-driver reset (Windows System event 4101) since the run began
   stops it before the next step is taken: the tool saves the state of the
   step before and writes a STOP file (exit 5). The resets are read after
-  each step's gradient, in this process (`display_resets`).
+  each step's gradient, in this process, and a reading that hangs twice
+  stops the run the same way (`display_resets`).
 
 The run stops between steps on a STOP file in the tool's --out (exit 2),
 and the same command goes on from its state.
@@ -50,10 +51,20 @@ def display_resets(t0: float) -> int:
     read in this process through the event log's API
     (scripts/windows_api.py) where that one starts PowerShell: 10 ms a
     reading where Get-WinEvent took 0.15, before every step. The same
-    query (System event 4101 since t0, to the second) and the same
-    answers: a query that does not answer within RESET_QUERY_S is asked
-    again, and hung twice it is RESET_CHECK_TIMED_OUT; one that gives no
-    count reads as none; one that cannot be started raises."""
+    query (System event 4101 since t0, to the second). Its answers:
+    - the count. A query that fails part way counts the events read
+      before its error, with a warning (`event_count`); one that fails
+      before any reads as none, as a query that gives no count did;
+    - a query that does not answer within RESET_QUERY_S is asked again,
+      and hung twice it is RESET_CHECK_TIMED_OUT, which stops the run as
+      a reset does (exit 5);
+    - a query given up is left running, and while two of them still hang
+      the next is refused at once (windows_api's STUCK_CALLS,
+      `answer_within`). A refusal counts as a hang. So a second hang
+      anywhere in this process's life, the first not having ended, is
+      RESET_CHECK_TIMED_OUT, where display_resets_since, whose hung
+      PowerShell was killed, took two in one check;
+    - one that cannot be started raises."""
     start = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(t0))
     query = f"*[System[(EventID=4101) and TimeCreated[@SystemTime>='{start}']]]"
     for _ in range(2):

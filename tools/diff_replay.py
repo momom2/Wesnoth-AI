@@ -37,6 +37,10 @@ PRE-checks (before applying the command):
   - recruit: leader not on a keep / target hex occupied / target not
              on castle network / side gold < cost / unit type not in
              side recruit list
+APPLY (the command itself):
+  - an exception from the core, or a Rust panic, typed
+    apply:exception:<its class>; a command of a kind the core does not
+    name is a ValueError that names the kind (wesnoth_ai/game_core.py)
 POST-checks (after applying):
   - two units on same hex
   - alive unit with hp <= 0 or hp > max_hp
@@ -594,7 +598,9 @@ def main(argv: List[str]) -> int:
                     help="Worker processes. The replays are reported in "
                          "the same order whatever the number.")
     ap.add_argument("--log-level", default="WARNING",
-                    choices=["DEBUG", "INFO", "WARNING"])
+                    choices=["DEBUG", "INFO", "WARNING"],
+                    help="this process's level; the --jobs workers start "
+                         "afresh (spawn) and print their warnings alone")
     args = ap.parse_args(argv[1:])
     if args.jobs < 1:
         ap.error("--jobs must be positive")

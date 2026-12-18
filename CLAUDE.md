@@ -241,11 +241,12 @@ The user's, with dates. Ask before acting against one.
   too.
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
-  logged. The legs' runner reads it from Windows' device events
-  (`scripts/local_machine.py`, `display_driver_starts_since`) and runs
-  the part again by itself, with the wait at each launch: it writes
-  `LAUNCH_WAIT`, whose text names the driver. Run the order test on the
-  new driver before removing the file
+  logged. The legs' runner, the simple loop's and a match read it from
+  Windows' device events (`scripts/local_machine.py`, `DriverRideout`)
+  and run the part again by themselves. The legs run it with the wait at
+  each launch: they write `LAUNCH_WAIT`, whose text names the driver, also
+  when a match played on after one. Run the order test on the new driver
+  before removing the file
   (`training/metrics/wait_cause_20261216/README.md`, "Running them").
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
@@ -294,8 +295,8 @@ The user's, with dates. Ask before acting against one.
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
     `elo_collect.py`, `game_record.py`;
   - the loop that runs today: `pg_game_pass.py` (a group's backward
-    pass), `pg_adam_step.py`, and `pg_teach.py` (the larger network's
-    teaching from stored games);
+    pass; its partial saves in `pg_partial.py`), `pg_adam_step.py`, and
+    `pg_teach.py` (the larger network's teaching from stored games);
   - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
     `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,
@@ -304,10 +305,12 @@ The user's, with dates. Ask before acting against one.
     `sim_self_play.py`, `mcts.py`.
 - **`scripts/`, the runners:**
   - the desktop's, in use: `simple_loop_local.py` (the self-play
-    rounds), `teach_legs_local.py` and `teach_local.py` (the larger
-    network's teaching), `match_local.py`, `local_machine.py`,
-    `gpu_yield.py`, `windows_api.py` (the card's memory counters and the
-    event logs read in process, before every step of the teaching),
+    rounds; `simple_loop_play.py`, a round's games), `teach_legs_local.py`
+    and `teach_local.py` (the larger network's teaching), `match_local.py`
+    (`match_sides.py`, its two sides), `local_machine.py`,
+    `gpu_yield.py`, `windows_api.py` (read in process: the card's memory
+    counters, for every runner's yield check and the teaching's choice of
+    layers, and the event logs, for the teaching's guard),
     `restart_desktop.ps1` (a restart that comes back with nobody at the
     keyboard);
   - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,

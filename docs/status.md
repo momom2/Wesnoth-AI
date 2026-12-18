@@ -9,7 +9,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 
 Last updated 2026-12-18.
 
-## Now (2026-12-16)
+## Now (2026-12-18)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -20,9 +20,19 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 3,114 steps on 2026-12-17 at 14:59. Against the
+  - It had taken 4,000 steps on 2026-12-18 at 17:17 (4,143,471
+    decisions, at chunk 136 of the stored games' 838). Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
-    -258.6 ± 15.8 after 2,000 and **-97.9 ± 12.8 after 3,000**.
+    -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000 and **-31.3 ±
+    12.3 after 4,000** (364 of 800 decisive games). A forecast written
+    before that match said about -25, one standard deviation about 25.
+    The small network's matches of the same form average +195.6.
+  - **It stood from 18:26 to 18:46 on 2026-12-18 for a registered
+    pause on the card** and goes on from step 4,000 on the same code,
+    waiting at each copy only (`docs/large_network_prereg_20261204.md`,
+    the entries of 2026-12-18, 16:05 and 18:26). Departure 12 of that
+    document moves its code to 0.53.3 (b4717c21) at a stop on
+    2026-12-19.
   - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
     was updated under it.** The tool lost its context on the card and
     failed; the runner took it for a failed leg, stopped and put the
@@ -71,7 +81,8 @@ where things stand.
   Windows' device-configuration log shows it (the driver configured and
   started again), which a fault of the card does not leave. The legs'
   runner reads that log at a failed part and runs the part again
-  (0.52.7); the other runners stop and are started again by hand.
+  (0.52.7). Since 0.53.3 the simple loop's runner and a match do too
+  (`scripts/local_machine.py`, `DriverRideout`).
 - **The card's fault of October is reproduced, its cause is shown on the
   card, and the fix is in the code** (0.47.15). A copy between the host
   and the card that nothing waits for can land before operations queued
@@ -1046,26 +1057,72 @@ both sides, 3,200 decisive games on the same seeds:
           took 97.2 ms a decision, against 126.1 for the 22 serialized
           steps on the new driver. The pause for it lasted six
           minutes.
+      - **Read on 2026-12-18 at 18:30: the fourth leg's match.**
+        - **The match at step 4,000 reads -31.3 ± 12.3 Elo** (364 of
+          800 decisive games), from -97.9 (290 of 800) at step 3,000.
+          The forecast written two hours before it said about -25,
+          with one standard deviation of about 25
+          (`docs/large_network_prereg_20261204.md`, the entry of
+          2026-12-18, 16:00). The small network's matches of the same
+          form average +195.6.
+        - Progress is read from the loss on each step's own games
+          before they are taught, in 200-step means (the same entry).
+          The KL from the players reads 0.912, 0.849, 0.820, 0.814,
+          0.800 and 0.796 over steps 2,801 to 4,000.
+        - The held-out policy cross-entropy reads 1.571 at step 4,000,
+          from 1.724 at step 3,000: 81% of the way to the players. The
+          value's squared error on the held-out games reads 0.58 to
+          0.82 over steps 3,100 to 4,000 (the players' 0.43).
+        - 810 steps a day from step 3,112 to step 4,000, with the wait
+          at each copy only on the new driver: 97.3 ms a decision, no
+          display reset, and one yield of the card to a game of the
+          user's (55 minutes).
+        - The match ended 15 games at their 20-minute limit and played
+          105 again, as the two before it did (15 and 103, 15 and
+          105). The server of 0.52.12, which serves the games in turn,
+          is read against these counts once the run's code holds it.
+        - **The run stood from 18:26 to 18:46 for a registered pause**
+          on the card (the same document, the entry of 16:05): a
+          profile of one step in the run's own mode, and a first
+          reading of the loop's play and pass on this network. It goes
+          on from step 4,000 on the same code, waiting at each copy
+          only: its first five steps took 85.2 ms a decision, with no
+          display reset.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
-- **The advancement choice: the fix is built, its effect not yet read.**
-  In rounds 1026 and 1027 the choice was still a uniform pick, after 419
-  rounds with it (609 to 1027; `training/metrics/play_diagnosis_20261204/`).
-  The user's ruling on the fifth weakness, an advancement option shown
-  as the unit it would become, is built (0.39.0, step 2 of
-  `docs/large_network_prereg_20261204.md`), and rounds 1028 to 1040
-  played with it. No reading of the choice since is recorded.
-  `advancement_choices.py` in that folder, run over those rounds' games,
-  reads whether it is still a uniform pick, not whether it is learned:
-  over 13 steps at a learning rate of 1e-5, a change would show the new
-  rows' effect on the scores more than learning
-  (`docs/simple_loop_prereg_20261117.md`, departure 13, "The new
-  column's weights at round 1040"). The larger network is taught the
-  players' picks of rounds 609 to 1027 (`tools/pg_teach.py`: the
-  cross-entropy against the action each player sampled). The one reading
-  of those picks, rounds 1026 and 1027, is a uniform pick, so as far as
-  it goes the larger network is taught a uniform law there.
+- **The advancement choice is still a uniform pick with the options
+  shown as the units they would become** (read 2026-12-18; the details
+  are in `training/metrics/play_diagnosis_20261204/README.md`, "A later
+  reading" and "The order of the options").
+  - **Rounds 1028 to 1040** (1,326 self games, played by the networks
+    of round 1027, widened, to round 1039;
+    `advancement_choices_rounds_1028_1040.txt`): over 765 choices
+    between two types the network's law averages 0.68 nats (a uniform
+    pick: 0.69); over 266 among three, 1.09 (1.10). Round by round the
+    same (`advancement_choices_by_round_1028_1040.txt`): round 1028,
+    before any step on the new rows, and round 1040, after 12, read
+    alike. Rounds 1026 and 1027, on the old rows, read 0.68 and 1.10.
+  - **What it shows:** neither the new rows (the user's ruling on the
+    fifth weakness, 0.39.0) nor the loop's 12 steps on them made the
+    network prefer a type. **What it does not show:** whether the loop
+    is slowly learning a preference (at 1e-5 a step the new column's
+    weights moved at most about 4e-4 in 13 steps;
+    `docs/simple_loop_prereg_20261117.md`, departure 13), nor whether
+    one type would win more games.
+  - **The few sure choices favour a type, not a place in the list**
+    (`advancement_order_test.py` and `.txt`). The 12 choices of rounds
+    1026 to 1040 under 0.35 nats all favour the type listed last, but
+    with the list reversed at the source every type keeps its
+    probability to within 8e-7, and nothing in the network reads an
+    option's place: its law is a function of the set of options. The
+    preference rides on the type's embedding, was already there at
+    round 0, and grew surer mostly in rounds 0 to 608, before the
+    choice was trained, through the training on other decisions. There
+    is no encoding or mask bug; why those five types is not found.
+  - **The larger network** is taught the players' picks of rounds 609
+    to 1027, a uniform law as far as rounds 1026 and 1027 show, and its
+    own games (step 7) start from it.
 - **`tools/live_vs_rca.py` predates the rules of 2026-11-25** ("How it
   got here", the four fixes since round 609): a
   live series is not the network's play under its training rules until
@@ -1145,6 +1202,11 @@ both sides, 3,200 decisive games on the same seeds:
   its `.venv` (the chain's CPU tools) and the ROCm venv. A wheel
   installed in either reaches the run, so none is installed while it
   runs (CLAUDE.md, "Testing").
+  - **Departure 12 (written 2026-12-18) moves it to b4717c21 (0.53.3)**
+    at a stop between steps on 2026-12-19, before the fifth leg's match:
+    less time between steps, the legs' matches served in turn, and one
+    ride-out of a driver update for every runner. What the teaching
+    computes does not change. The run's session makes the move.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).

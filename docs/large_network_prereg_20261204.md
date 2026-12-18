@@ -746,6 +746,14 @@ session to read it.
      the reference keeps its pinned decode, and the seeds are the
      same. The cap only sets how many positions share a forward. The
      match at step 1,000 was played at 32 with both copies.
+     - *Corrected 2026-12-18 (departure 12):* the seeds a match draws
+       from are the same, but at the cap of 8 the server starved the
+       last-admitted games until run_elo_batch's 20-minute game limit
+       killed them, and other seeds took their place: 15 kills in
+       each of the matches at steps 2,000, 3,000 and 4,000. So the
+       decisive games' seeds were not those a cap of 32 gives. A kill
+       fell on a slot by the slot's place in the server's order, not
+       by its game's length or outcome.
    - **The levels,** by departure 5's rule (the card's 8,176 MB, less
      the part's peak, less 500 MB): 5,100 MB for the teaching's pass
      (peak 2,531) and 4,650 MB for a leg's match (peak 2,988). When a
@@ -1443,6 +1451,134 @@ session to read it.
       stopped at step 2,393. The code was on `exp/wait-copies-only`
       and is in `main` since 0.50.0 (the branch's tip 273aaedc, CI run
       49807247753 green).
+12. **2026-12-19 (target). The run moves to `main` at b4717c21 (0.53.3),
+    at a stop between steps, before the fifth leg's match: the teaching
+    spends less between its steps, the legs' matches serve their games in
+    turn, and the runners ride out a driver update with one code.**
+    - **What the teaching computes does not change.** Its step, its
+      groups, its optimizer and its saves are bit for bit those of
+      698442d7. What changes is around the step:
+      - Windows is read in the process, not in two PowerShell processes
+        a step (`scripts/windows_api.py`): the card's memory for the
+        yield check (PDH, Get-Counter's own API) and the guard's count of
+        display resets (the event log's API, Get-WinEvent's). Same
+        queries, same timeouts, same answers (checked against the
+        cmdlets: the memory's adapters and processes, the reset count
+        over 20 queries from an hour to a year). The memory is read at
+        the call, where Get-Counter read it about a second into its
+        process.
+      - The update's norms are read in one pass of float64 sums of
+        squares (`tools/pg_adam_step.py`, `squares`): equal bit for bit
+        to the old norms, checked on the CPU against 698442d7's apply
+        over three steps at the network's shapes (weights, Adam's
+        state, the grad, update and group norms).
+      - Each chunk's end writes the replay's counts in `teach.log`, a
+        warning when a count that should be 0 is not.
+      - A start after an end from outside keeps the lines of the steps
+        it takes again, in `log.retaken.jsonl` and `probe.retaken.jsonl`,
+        each marked with the step that start went on from. `log.jsonl`
+        and `probe.jsonl` keep one line per step of record.
+      - Expected: about 1.7 s less a step (memory 1.23 s to under 1 ms,
+        resets 0.18 s to 11 ms, the apply 0.84 s to 0.58 s, measured
+        apart), about 1.7% of the 102 s from one step to the next over
+        the 889 steps from 3,112 to 4,000 (`log.jsonl`'s `time`).
+    - **The legs' matches: the server serves its games in turn.**
+      - When more positions wait than one forward takes (8 in a leg's
+        match, for 64 games in flight), the server now reads the games
+        it has read least recently first (`tools/serve_loop.py`).
+        Before, it read them in the order their connections came in, so
+        the last-admitted games waited until run_elo_batch's 20-minute
+        limit killed them: 15 games in each of the matches at steps
+        2,000, 3,000 and 4,000, in waves 20 minutes apart, on the same
+        slots in all three (29 or 30, 32, 40, 48, 56 first), where the
+        finished games of the first two took 9.1 and 10.3 minutes at the
+        99th percentile. Each kill also made about 7 other games play
+        again (103, 105 and 105 "plays again"). The match at step 1,000
+        (cap 32) had none.
+      - A forward computes the same for the same positions; only which
+        positions share a forward changes.
+      - The game limit stays at 20 minutes, now passed explicitly
+        (`scripts/teach_legs_local.py`, `MATCH_GAME_TIMEOUT_MIN`). One
+        factor changes; raising the limit would be a departure of its
+        own, only for games that still reach it on their own length.
+      - Why the series' reading is the same: the players, the decode,
+        the seed procedure, the 800 decisive games and the limit are
+        unchanged. A killed game was an absence whose seed another
+        replaced, and it fell on a slot by the slot's place in the
+        server's order, not by its game's length or outcome. Matches
+        from this leg on pool with legs 1 to 4.
+      - What is read: the count of "timed out after 20 min" in the next
+        match's `match.log`, and of "plays again". Expected 0 to 2 kills,
+        the longest games only. 10 or more says the fix did not take,
+        and is recorded as such. The first match on the new server is
+        itself the reading of the change: its entry gives the kills and
+        the "plays again" count beside the Elo.
+    - **The core now refuses a command kind it does not name** (0.52.11),
+      where the run's code skipped it, and the teaching's replay sends it
+      every command of every stored game. Counted before the move over
+      all of rounds 609 to 1027 (53,632 records, all read, none a mid-game
+      start; `training/metrics/large_network_20261204/command_kinds_20261218.py`):
+      30,348,153 commands, every one of a kind it names, none empty.
+    - **Going back** (the first kill criterion) is a checkout of 698442d7
+      in the pinned worktree and a relaunch: nothing saved changes form
+      (`state.pt`, `config.json`), and the old tool leaves the retaken
+      logs alone.
+    - **The runners ride out a driver update with one code.** The legs'
+      handling (the 10-minute window, the 2-minute settle, three ends in
+      a row stop the run) moves into `scripts/local_machine.py`
+      (`DriverRideout`) unchanged: same readings in the same order, same
+      log lines and STOP texts, and `tests/test_teach_legs_local.py`
+      passes unmodified. A match (`scripts/match_local.py`) now plays a
+      short attempt again by itself once a driver start has settled, and
+      lists such ends in its `result.json` (`driver_ends`); under
+      `--wait-copies-only` the legs write `LAUNCH_WAIT` when one is
+      listed, as for a leg. After any short attempt, the match reads
+      Windows' driver starts once (one query, at most 120 s) before it
+      plays again.
+    - **The command line is unchanged.** The chain starts the legs'
+      runner with the same flags (`--out`, `--leg-steps`, `--python`,
+      `--tools-python`, `--match-max-batch`, `--keep-awake`,
+      `--wait-copies-only`, `--yield-gpu`, `--yield-gpu-mb`,
+      `--match-yield-gpu-mb`), all still accepted. The Rust phase stays
+      44 and no wheel is installed.
+    - **Two corrections to the records.** Departure 7 says the cap of 8
+      leaves "the seeds" the same: the seeds a match draws from are the
+      same, but at the cap of 8 the starved games were killed and other
+      seeds took their place, so the decisive games' seeds were not
+      those a cap of 32 gives. The results of steps 2,000, 3,000 and
+      4,000 call their 15 killed games "without a result": they were
+      killed by the 20-minute limit after waiting on the server, not
+      games that ended without a result. Each place carries a note.
+    - **Kill criteria.**
+      - The tool refuses its state at the restart, or any step of the
+        first leg after the move fails in a way it did not before: the
+        pin goes back to 698442d7, and the cause is found before the
+        move is tried again.
+      - The 200-step mean of a step's seconds after the move is more
+        than 3% above the 200 steps before it with the same group sizes
+        (read from `log.jsonl`): the move's cost is found; it is not
+        expected to be slower.
+      - The steps taken again after the restart are read against their
+        first takings in `log.retaken.jsonl`: a difference beyond what
+        the card gives between two takings of one step under the old
+        code (departure 11's like-for-like takings) is a sign that
+        something computes differently, and is root-caused.
+    - **Read before the move: pause A's part (b) ran this server on the
+      card** (2026-12-18, 18:31:42 to 18:35:43, main at d14dfc12, which
+      holds the same `tools/serve_loop.py`), serialized, at the cap of 8:
+      16 games of the network at step 4,000 against itself at
+      temperature 1, 6,977 requests in 2,613 forwards (2.67 positions a
+      forward), 16 results of 16, none killed, none failed, no display
+      reset and no driver start. With 16 games in flight it cannot show
+      the starvation; the fifth leg's match is the reading of the fix.
+    - **Carried but idle until step 7:** the same commit holds step 7's
+      changes (the loop pass's total on the host and its resumable save,
+      the play's 60-minute game limit, a killed game counted as a missing
+      one (it never left a record to train on),
+      the loop's ride-out of a driver update). Nothing of the teaching
+      calls them; step 7 starts under its own departure.
+    - **What stands:** everything else, departure 11's copies-only wait
+      included.
 
 ## Results
 
@@ -2455,6 +2591,10 @@ they raise it.
     decode, fp16, a forward capped at 8 positions). The first leg's
     read -750.7 ± 54.0 (10 of 800). It took 65 minutes (00:15:06 to
     01:19:49).
+    - *Corrected 2026-12-18 (departure 12):* the 15 were killed by
+      run_elo_batch's 20-minute game limit after waiting on the
+      server, which read games in the order their connections came
+      in; they were not games that ended without a result.
   - **The held-out games** (the players read 0.742 and 0.432): the
     policy cross-entropy reads 2.004, 1.937, 1.951, 1.888 and 1.866 at
     steps 1,812, 1,900, 2,000, 2,100 and 2,200, from 5.144 at the
@@ -3107,6 +3247,10 @@ they raise it.
     fp16). The second leg's read -258.6 ± 15.8 (147 of 800), the
     first's -750.7 ± 54.0 (10 of 800). It took 71 minutes (08:28 to
     09:39).
+    - *Corrected 2026-12-18 (departure 12):* the 15 were killed by
+      run_elo_batch's 20-minute game limit after waiting on the
+      server, which read games in the order their connections came
+      in; they were not games that ended without a result.
   - **The held-out games** (the players read 0.742 and 0.432): the
     policy cross-entropy reads 1.792, 1.746, 1.814, 1.761, 1.720, 1.736,
     1.707 and 1.724 at steps 2,300 to 3,000 by hundreds, from 5.144 at
@@ -3212,3 +3356,361 @@ they raise it.
     run goes on serialized until the cause is found. Past 90 minutes,
     the run's session restarts the run if no program of the pause is
     alive.
+  - **17:15, before it runs: two corrections and the rules in detail.**
+    - **Corrections.** (b)'s forwards are capped at 8 positions, the
+      legs' matches' cap (departure 7), not 32: 32 is step 7's, and the
+      run's session asked that no forward of the pause be larger than
+      the matches have run on this card. And (b) runs `main` at
+      d14dfc12 (0.53.1), whose loop pass keeps its total on the host
+      (0.53.0) and whose server serves its games in turn (0.52.12):
+      their first run on the card, serialized. (a) runs the pinned
+      worktree's code, 698442d7, as written.
+    - **The rules, as the scripts apply them**
+      (`training/metrics/pause_a_20261218/README.md` on
+      `test/pause-a-20261218`, bb225826):
+      - The memory rule reads one way only. A peak above 4,376 MB
+        resets step 7's level. A peak under it does not say the level
+        holds: the past-self form (two servers of the larger network at
+        once), forwards of 32 positions and step 7's heaviest step are
+        not read here, and the verdict names them.
+      - A pass that refuses for any reason, not only the replay, is a
+        blocker for step 7.
+      - The one-copy staging must take in card-to-card copies and fills
+        if (a) counts a median of 3 or more of them a time step. If the
+        card is idle under 4% of (a)'s timed step, the staging is not
+        built for the next departure.
+    - **The procedure.** The run's STOP for the pause begins with
+      "pause A"; the scripts refuse any other STOP, and refuse to start
+      if a display reset or a driver start was logged in the last hour,
+      if `LAUNCH_WAIT` stands, or if any tool of the run is alive. They
+      run detached, hold the machine awake, keep the whole pause under
+      58 minutes, and write `OPEN` in their own folder while a take of
+      (a) runs. Before the run's STOP is removed, their relaunch check
+      must find no program of the pause alive and no `OPEN`,
+      `NOT_ORDINARY` or `FAULT`; any of those three means `LAUNCH_WAIT`
+      in the run's folder before the teaching goes on.
+- **2026-12-18, 18:26: the fourth leg's match reads -31.3 ± 12.3 Elo,
+  inside its forecast.**
+  - **The fourth leg ended at 17:17** at step 4,000: 4,143,471
+    decisions, 1,024,080 of them in the leg, at chunk 136 of the
+    stored games' 838.
+  - **Its match reads -31.3 ± 12.3 Elo** against the reference: 364 of
+    800 decisive games won, 15 without a result left out (the network
+    sampling at temperature 1 against the reference's pinned decode,
+    fp16). The third leg's read -97.9 ± 12.8 (290 of 800). It took 67
+    minutes (17:19 to 18:26).
+    - *Corrected 2026-12-18 (departure 12):* the 15 were killed by
+      run_elo_batch's 20-minute game limit after waiting on the
+      server, which read games in the order their connections came
+      in; they were not games that ended without a result.
+  - **Against the forecast** (the entry of 16:00 above: about -25, one
+    standard deviation about 25, a reading above +25 or below -75
+    against the straight map): 6 Elo under it, a quarter of a
+    deviation. The straight map of legs 2 to 3 is not contradicted.
+    - The forecast took a KL of about 0.785 at step 4,000. Its mean
+      over steps 3,801 to 4,000 reads 0.796. With 0.796 the map gives
+      -34 (-97.9 + 747 × (0.881 - 0.796)); the match reads 3 Elo above
+      that.
+    - The window centred on step 4,000, as the map's three are on
+      their steps, is complete at step 4,100.
+  - **The KL on each step's own games, in 200-step means weighted by
+    decisions,** from steps 2,801 to 3,000 on: 0.912, 0.849, 0.820,
+    0.814, 0.800, 0.796. In 100-step means over the leg: 0.854, 0.845,
+    0.827, 0.813, 0.786, 0.843, 0.820, 0.780, 0.794, 0.797.
+  - **The held-out games** (the crash barrier; the players read 0.742
+    and 0.432): the policy cross-entropy reads 1.648, 1.664, 1.657,
+    1.628, 1.722, 1.669, 1.563, 1.644, 1.580 and 1.571 at steps 3,100
+    to 4,000 by hundreds, from 5.144 at the start: 81% of the way to
+    the players. The value's squared error reads 0.635, 0.653, 0.769,
+    0.666, 0.815, 0.750, 0.602, 0.681, 0.674 and 0.582 at the same
+    steps, from 1.009.
+  - **The leg's time:** 27.8 hours of steps in 31.6 of clock
+    (2026-12-17, 09:40, to 2026-12-18, 17:17), 97.7 ms a decision.
+    - In it: the stop of 12:24 to 13:59 that the driver's update
+      caused, 22 steps with every launch waited for (126.1 ms a
+      decision), six minutes for the order test (departure 11's entry
+      of 2026-12-17), and one yield of the card to a game of the
+      user's (23:12 to 00:06, 55 minutes).
+    - The 889 steps from 3,112 on, waiting at each copy only on the
+      new driver: 97.3 ms a decision, 810 steps a day, a step's layers
+      kept together on every one, no display reset and no start of
+      the display driver.
+  - **The match's killed games:** 15 ended at their 20-minute limit,
+    five each at 20, 40 and 60 minutes into the match, and 105 were
+    stopped with their workers and played again. The matches at steps
+    2,000 and 3,000 read 15 and 103, and 15 and 105. These are the
+    counts that the server of 0.52.12 (`tools/serve_loop.py`, which
+    reads the connections read least recently first) is read against
+    once the run's code holds it; the run's is 0.52.7 (698442d7).
+  - **The run is stopped for the pause registered above** (the entry
+    of 16:05). The session wrote its STOP at 17:19:45, once the match
+    had started and with no tool of the teaching alive, so the leg was
+    not cut short. The runner wrote the match at 18:26:06, read the
+    file before the next part and ended. No `LAUNCH_WAIT` stands, and
+    no program of the run was alive at 18:27. The card is the pause's
+    from 18:28.
+  - **18:46: the run goes on, on the same code.** The pause's session
+    sent its word at 18:46: the pause ran from 18:27:49 to 18:45:19,
+    and a registered check of the in-process readings after it (their
+    results are that session's entries).
+    - Read by the run's session before it removed its STOP: no program
+      of the pause alive; `ENDED` in the pause's folder and no `OPEN`,
+      `NOT_ORDINARY` or `FAULT`; no `LAUNCH_WAIT`; no display reset
+      and no start of the display driver since the match began.
+    - The runner started the fifth leg at 18:46:27 on 698442d7,
+      waiting at each copy only. The run stood 20 minutes.
+    - Steps 4,001 to 4,005 (18:48 to 18:53): 85.2 ms a decision, a
+      step's layers kept together on all five, no display reset.
+- **2026-12-18, 18:50, registered before it runs: the in-process
+  readings of Windows beside the card, before departure 12.**
+  - **Why.** Departure 12 moves the teaching onto code that reads the
+    card's memory (PDH) and counts the display resets (the event log's
+    API) in its own process, where two PowerShell children read them
+    before. The lane that built them had no card, and pause A did not
+    run them: its part (b) ran the match and the pass, which take
+    neither reading. So they have not run in a process that holds a
+    ROCm context.
+  - **What runs:** `training/metrics/pdh_beside_hip_20261218/pdh_beside_hip.py`
+    from `fix/teach-followups` at 62120b1f, right after pause A and
+    before the run's STOP is removed, with `HIP_VISIBLE_DEVICES=1` and
+    `AMD_SERIALIZE_COPY=3` (the teaching's setting). It holds a context
+    and 1,024 MB on the card, takes 2,000 readings of the memory, every
+    other one with eight 2048x2048 fp16 matmuls queued and not waited
+    for, and a reading of the resets every 50th. About two minutes of
+    the card. It makes no copy from the host and pins no memory. It
+    reads first whether the user's programs hold the card (an engine at
+    25%, or 5,100 MB) and does not run while they do.
+  - **The branch's readings against b4717c21's.** On a reading that
+    answers, the branch makes the same calls in the same order as main
+    at b4717c21 (its review checked this); it differs on failure paths
+    only (a cap on hung calls, a partial count of events). So a pass
+    here stands for the code departure 12 moves to.
+  - **What decides.** Exit 0: every memory reading answers, none takes
+    1 s (the teaching gives one 30 s), each finds the process's own
+    memory on the card, and no reset is counted. Then departure 12
+    stands as written. Exit 1: the in-process readings do not go into
+    the run until the cause is found, and departure 12 waits. Exit 2:
+    not run (the card was the user's, or torch saw no card), and the
+    check runs in the next stop before the move. A display reset or a
+    driver start in it: `LAUNCH_WAIT` in the run's folder before the
+    teaching goes on, as for pause A.
+- **2026-12-18, 18:45: pause A read, and the in-process readings
+  passed beside the card.** The pause ran from 18:27:49 to 18:45:19
+  (`test/pause-a-20261218`, its README's "Result" and `result/`), on
+  the run's STOP of 17:19:45, after the match. The run went on from
+  step 4,000 at 18:46.
+  - **No part faulted or ended out of the ordinary,** and no display
+    reset or driver start fell in it. The relaunch check read "clear".
+  - **(a) The run's own step, waiting at each copy only (698442d7):**
+    the fixed group (178 time steps) took 60.4 s and 57.8 s in its two
+    read takes, 0.340 and 0.325 s a time step, the card busy 88% and
+    92%. Against the run's own 188 copies-only steps of that size:
+    -0.2% a time step. A time step's medians, forward and backward: 13
+    copies from the host, 1 to it, 18 on the card, 48 fills (all in
+    the backward), 26 waits for the whole card and 2,123 launches.
+    - **For the one-copy staging, by the 17:15 rules:** the card idles
+      8.4% of a step, above the 4% under which it is not built, so the
+      staging's whole gain is at most 8.4% of a step. The 66
+      card-to-card copies and fills a time step are 3 or more, so it
+      must take them in to bring a step down to 2 or 3 drains.
+  - **(b) Main at d14dfc12, every kernel serialized, the network at
+    step 4,000:** 16 games against itself at temperature 1 in 242 s,
+    all with a result, forwards of at most 8 positions, through the
+    server that serves its games in turn; then the loop's pass over 12
+    of their game-sides in 3 groups (the largest 2,294 decisions and
+    646 time steps, its heaviest step 2,305 tokens), no refusal.
+    - **Replay:** a half mean square of 1.01e-6, under 1e-4: step 7's
+      check clears at this leg.
+    - **Memory:** peaks of 1,986 MB (the play) and 3,088 MB (the pass)
+      in Windows' count, 2,462 MB in torch's for the pass, under 4,376:
+      nothing resets step 7's level. Not read, as registered: the
+      past-self form, forwards of 32 positions, step 7's heaviest step
+      (about 3,630 MB at 3,542 tokens by departure 9's 0.44 MB a
+      token).
+  - **The readings check (the entry of 18:50) passed,** run at 18:45:33
+    for 12 s before the run went on: 2,000 memory readings in process
+    beside a ROCm context, every one answered (0.8 ms at most) and each
+    seeing the process's own memory, 40 readings of the resets, none
+    counted. Departure 12 stands as written.
+- **2026-12-19, written at 00:41: pause C, two card checks in departure 12's stop, registered
+  before it runs** (drafted on 2026-12-18).
+  About 20 minutes of the card, in the stop the run makes for departure 12's move, before the
+  fifth leg's match. It is held to 36 minutes from the runner's start to `CARD_DONE`. Its detail is
+  `training/metrics/pause_c_20261219/README.md` on `test/pause-c-20261219` at cd06afed (CI green,
+  run 50410560607). Where the two differ, this entry stands. The result lands here and there,
+  whatever it says.
+  - **Why.** Departure 13 may carry two changes to the teaching's step, each only once a card
+    check reads it exact:
+    - the dq kernel's padded bins (R5 of the audit of 2026-12-18; `fix/dq-serialized` at
+      79c2da0e, which holds `fix/dq-bins-padding`'s bf8a1577);
+    - the trunk's float16 weights read from a copy (R8; `feature/fp16-trunk-weights` at
+      1b213ef2).
+
+    Both need the card with the teaching stopped, so they ride departure 12's stop rather than
+    cost one of their own.
+  - **What runs.** This session launches `run_pause_c.py` detached (`launch_pause_c.ps1`, the
+    repository's CPU venv) within 4 minutes of the run's session's "stopped". In order:
+    - **The checks before the pause:** the pause's own STOP file; no `LAUNCH_WAIT` or
+      `LEG_OPEN`; no tool of the run alive; no display reset or driver start in the last hour;
+      each check's worktree at its commit and clean; and the wheel the ROCm venv imports
+      serving each. Each git call (20 s) and each run of `kernel_status.py` (60 s) is ended
+      with its whole process tree past its timeout.
+    - **The user's programs,** from Windows' counters: the engines' time and the card's memory,
+      each query given up past 20 s.
+      - An engine at 25% or more, or 3,600 MB held by other programs, is the user's.
+      - In the runner's own readings, a counter that cannot be read counts as the user's too.
+        `scripts/gpu_yield.py` reads one that failed as no use and no memory, so a reading
+        with no process on the engines or no adapter is taken as the user's.
+      - A reading that says the user's is taken again 10 s later, and the second reading
+        decides.
+      - If the card is theirs, the pause ends at once with nothing on the card. Departure 12's
+        move then goes alone, and pause C waits for a later stop.
+    - **The card probe** (below).
+    - **dq:** `dq_bins.py card --cut-min 8` from `C:\Users\momom2\wt\dq2`, on step 3,880's
+      committed group. Cut at 14 minutes; about 5 expected. Ended at once if its kernels' tests
+      skip for want of the card (below, "How dq's ends are read").
+    - **fp16:** `one_group_both_ways.py --rounds 609 1027` from `C:\Users\momom2\wt\fp16`, on
+      the group the teaching takes next. It starts only with 20 minutes of the pause left and
+      the card free of the user's programs, and is cut at what is left less 1.5. About 12
+      expected.
+    - **`CARD_DONE`,** once no process of the pause is alive. Then, on the CPU, one reading of
+      Windows since the pause began, and `ENDED` within 2 minutes.
+
+    Before each check, in order: its minutes left (read before any query of Windows); the run's
+    folder and processes as the checks found them; no display reset or driver start since the
+    pause began; no `ABORT`; the user's programs; its minutes again.
+  - **Every launch is waited for; nothing of pause C runs unserialized.**
+    - The probe, both checks and every process they start run with `AMD_SERIALIZE_KERNEL=3` and
+      without `AMD_SERIALIZE_COPY`. That comes from `run_tool`'s `serialize=True`, and from the
+      probe's own environment, which the probe checks and refuses otherwise.
+    - dq refuses (exit 2) unless all three of its parts would wait at every launch. Its
+      timing's process and its tests' pytest each refuse any other mode.
+  - **The dq kernel's indices are checked on the host before it is launched,** in `dq_bins.py
+    card` at 79c2da0e:
+    - `dq_bounds.host_check`, through `host_bounds` (`dq_bins.py` line 474), runs on the exact
+      group, shapes and sources the card will launch (8 kernels on 474 launches), before
+      anything is compiled or launched. Step 3,880's committed reading: 1,896 checks, no index
+      out of bounds.
+    - On the card, `dq_bounds.Guard` checks each dq launch on its own arguments just before it
+      is made: the timing's (line 302), the checked-out backward's self-test (line 368) and the
+      kernels' tests (`dq_guard_plugin.py`).
+    - The timing refuses, before its first dq launch, a compiled kernel whose static shared
+      memory is under what its source declares (line 398).
+    - Any of these refusals is dq's exit 2, read as NOT RUN: no verdict, an ordinary end, and
+      fp16 runs. That holds while the statuses of dq's parts beside the refusal are a
+      refusal's own. A crash's status or a cut beside it is a fault, and any other status is
+      NOT READ.
+  - **No call near 2 s.**
+    - dq's timing makes no launch whose extrapolated time passes 100 ms. One that takes longer
+      ends the timing (exit 3, no verdict).
+    - fp16's calls are the teaching's own, less the casts.
+    - The probe's largest call is a 64 x 48 by 48 x 32 product.
+  - **The card probe** (`card_probe.py`).
+    - **What it does.** A fresh ROCm process (`-I`, an empty temporary folder, every launch
+      waited for) computes, in float32 and float16, a product, an elementwise op and row sums of
+      whole numbers made on the device, all under 2,048. It reads them back once and compares
+      them bit for bit with exact integer arithmetic on the CPU.
+    - **Its cut.** Past 120 s its process tree is ended (terminate, 5 s, kill, 5 s), with no wait
+      past that. A process that would not end is named.
+    - **In the runner,** once, before the first check. Its log is read once it has ended. If it
+      does not read right, no check runs:
+      - a fault (exit 5) when its end may be the card's: a process that would not end, a HIP
+        error's text in its log, no end within 120 s, a status none of its own (0, 1, 2), or a
+        display reset or driver start since the pause began;
+      - otherwise a stop, exit 2, with `NOT_ORDINARY`.
+    - **In `--check-relaunch`,** afresh, after the last part and after the user's programs are
+      read. It never runs on a card that is theirs or whose counters were not read. With it, a
+      step that fails after the relaunch is the new code's and not the pause's.
+  - **What decides.** Each check's own rule, written on its branch before it runs:
+    - **dq:** rows of 65 are adopted when all three hold:
+      - its kernels' tests pass, and `same_code.py` reads the ten kernels without the term
+        identical;
+      - dq, D and the table's gradient equal the old kernel's to the bit at every time step at
+        both head sizes, and the checked-out backward's self-test passes;
+      - the new kernel's total is below the old one's at each of 5 repeats at 64x16.
+    - **fp16:**
+      - ADOPT when it is exact on the card (the loss and the six sums the same in all five
+        paired takes, and each parameter within what the old way repeats) and faster by more
+        than two takes of one way differ;
+      - DO NOT ADOPT when it is not exact, or slower by as much;
+      - OPEN otherwise.
+    - **How dq's ends are read beyond its exits:**
+      - a test of its kernels skipped for want of the card is NOT READ. The kernels' library
+        catches its errors, a HIP error among them, and logs them where pytest's capture hides
+        them. Tests that all skip end 0, and dq would then go on to its timing on the card, so
+        the runner reads the skip lines as pytest prints them at its end and ends dq at once.
+        Before the timing's first launch come dq's reading of the display resets, two git
+        calls, the timing process's start, torch's import and three compiles. The runner looks
+        every 2 s, so it ends dq before that launch in the usual course, without a guarantee.
+        `results.json` records whether the timing's process had been started
+        (`timing_started`);
+      - its tests cut at 8 minutes are a fault once their pytest ran: seen by the runner, which
+        looks every 2 s, or shown by output after the line of the machine's pytest lock;
+      - cut while they waited for that lock, with neither, they are NOT READ.
+    - **What the verdicts do.** ADOPT lets the change go into departure 13's pin move, which needs
+      its branch merged and its own departure. Anything else keeps it out, with the reading
+      recorded. The verdicts do not hold up departure 12's relaunch.
+  - **Kill criteria (pause A's).**
+    - **A fault ends the pause at once** (exit 5, `FAULT`). Nothing more runs on the card, and
+      the run's session is told. A fault is any of:
+      - a display reset or a start of the display driver, during or between the parts, or since
+        the pause began in the one reading after `CARD_DONE`. A count of the resets that cannot
+        be read, or is not read within 100 s, counts as one;
+      - a HIP error's text in a part's console or logs, "returned hipError" included. In dq's and
+        fp16's logs it is read every 2 s while the check runs, and the check is ended on sight.
+        The probe's log is read once the probe has ended (at most 120 s and its kill). In the
+        kernels' tests, which run with `-q` and without `-x`, a failed test's text reaches the
+        log only in pytest's report as it ends, after the other tests have run;
+      - a crash's status, or a check's exit 5;
+      - a part still alive at its cut (it may have hung);
+      - a process of a part still alive 8 s after its end. `CARD_DONE` is then not written;
+      - the probe's end that may be the card's;
+      - an end of dq's read as a fault.
+    - **After a fault.** The run's session relaunches nothing until the card is shown to compute.
+      If its compute side is down, the restart of the machine is the run's session's to order,
+      not this session's.
+    - **An end that is none of the check's own** (NOT READ) stops the pause too: no later part
+      starts on the card (exit 3).
+    - **The user's programs.** At the start, the pause ends at once with nothing on the card
+      (exit 2). Before dq or fp16, that check does not start and the pause ends (exit 2, no
+      fault). In both places the runner's reading takes counters it cannot read for the user's.
+      During a check, the check reads them itself and stops itself when they take the card (its
+      exit 2, read as STOPPED), and the pause ends there. That reading, `scripts/gpu_yield.py`'s
+      own, takes a counter it cannot read for a free card.
+    - **`OPEN` stands while a part runs on the card;** `NOT_ORDINARY` records every end not read
+      as ordinary. Any of `FAULT`, `NOT_ORDINARY` or `OPEN` left standing means `LAUNCH_WAIT` in
+      the run's folder before the teaching goes on. The run then goes on serialized until the
+      cause is found and recorded.
+  - **The relaunch check** (`run_pause_c.py --check-relaunch`, after `ENDED` and before the STOP
+    file goes):
+    - 0: clear, and a fresh card probe read right;
+    - 4: something stands first, each line with what to do. A process of the run or of the
+      pause alive, or a card that is the user's or whose counters were not read, gives 4 with no
+      probe run. `OPEN`, `NOT_ORDINARY` or `FAULT` gives 4 once the probe has read right;
+    - 6: the probe did not read right or did not finish. The card is not shown to compute, and
+      nothing is relaunched. When the probe runs, 6 comes before 4.
+  - **The bound** (condition 5). The pause is launched within 4 minutes of the run's session's
+    "stopped"; `CARD_DONE` stands within 36 minutes of the launch, `ENDED` within 2 more, and
+    `--check-relaunch` has ended within 3 of `ENDED`: 45 minutes. `runner.log`'s line `pause C
+    started at` names the three times.
+    - Every query has its timeout. With every one at its timeout, the checks before the pause
+      take 10.6 minutes and the reads before dq 21.9, so dq does not start (it needs 15.5) and
+      `CARD_DONE` follows at once.
+    - `run_tool`'s own two git calls (`scripts/local_machine.py`, unchanged here) hold their 30 s
+      only while the real git under Git's launcher does not hang. A hang there holds the runner
+      before a part starts, with nothing of the pause on the card.
+    - With no `CARD_DONE` by its time, the pause is treated as faulted. At 75 minutes with no
+      word, the run's session relaunches on b4717c21 if no program of the pause is alive, and
+      otherwise messages this session and waits.
+  - **The pinned worktree** (condition 6). No part of the pause reads it: the runner, dq and
+    fp16 run from their own worktrees, and the probe from an empty temporary folder with `-I`. No
+    code of theirs names it, and nothing on either venv's import path points at it. The run's
+    session may move the pin to b4717c21 while the pause runs.
+  - **The STOP** (condition 7). The run's session writes it between steps, its text beginning
+    "pause C, 2026-12-19:", once told that this entry is on `main` and the branch's CI is green.
+    The runner refuses a STOP whose text does not begin with "pause C" (a STOP the run wrote for
+    a fault is not a pause).
+  - **What it does not show.** Each change is read against the code it was cut from (dq:
+    1b4a86c5; fp16: d14dfc12), with every launch waited for, not the two together nor on
+    departure 12's pin. What each is worth in the run's own mode (waits at copies only) is read
+    from the run's own steps after departure 13.

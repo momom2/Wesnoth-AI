@@ -1,0 +1,38 @@
+{
+ "rounds": [
+  609,
+  1027
+ ],
+ "records": 53632,
+ "records_read": 53632,
+ "read_errors": 0,
+ "midgame_records": 0,
+ "named": [
+  "init_side",
+  "end_turn",
+  "move",
+  "attack",
+  "advance",
+  "recruit",
+  "auto_shroud",
+  "update_shroud",
+  "menu_item",
+  "pickadvance",
+  "recall"
+ ],
+ "own_commands": {
+  "move": 17579870,
+  "attack": 6209324,
+  "recruit": 2489075,
+  "init_side": 2040874,
+  "end_turn": 1987242,
+  "advance": 41768
+ },
+ "midgame_prefix_commands": {},
+ "not_named": {
+  "own": {},
+  "midgame_prefix": {}
+ },
+ "examples_not_named": [],
+ "seconds": 108.6
+}

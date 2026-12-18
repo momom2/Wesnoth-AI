@@ -21,6 +21,9 @@ scripts/match_local.py import it.
   it (scripts/gpu_yield.py), steps aside when they take it, and resumes
   after; `WatchedRunner` counts the display resets of such a part while
   its tool runs, and not while it waits;
+- `DriverRideout`: a part that failed at a start of the display driver
+  runs again once the driver has settled (the teaching's legs, the
+  simple loop, a match);
 - `Steps`: a resumable run's parts (scripts/stage_c_local.py,
   scripts/rounds_local.py): `<part>.done` / `<part>.failed` markers, a STOP
   file between steps, and a display reset during a GPU step writing STOP
@@ -159,6 +162,73 @@ def display_driver_starts_since(t0: float) -> int:
         return DRIVER_CHECK_FAILED
     answer = r.stdout.strip()
     return int(answer) if answer.isdigit() else DRIVER_CHECK_FAILED
+
+
+# A part's failed end is the display driver's when Windows logged a start of
+# the driver in the part's last DRIVER_WINDOW_MIN minutes: a job dies with
+# its context, at the start and not hours after it (on 2026-12-17 the
+# teaching's tool had ended 40 s after the first of the update's events).
+DRIVER_WINDOW_MIN = 10.0
+DRIVER_QUIET_MIN = 2.0            # no start for this long before the part runs again: that update's events spanned 40 s
+DRIVER_ENDS_MAX = 3               # such ends in a row, with no progress of the run between them, stop it
+
+
+class DriverRideout:
+    """A runner's reading of a part that failed as Windows configured or
+    started the display driver (`display_driver_starts_since`: a driver
+    update ends every job on the card). Such an end is not the tool's:
+    the part runs again once no start has been logged for
+    DRIVER_QUIET_MIN minutes, unless it is the DRIVER_ENDS_MAX-th in a row
+    with no progress of the run between them (the card does not come back
+    by itself). The runner says which of a tool's ends may be the
+    driver's (never the tool's own stops, never a display reset), and
+    what stopping means for it. A tool that rides the starts out itself
+    (scripts/match_local.py) is not ridden out again by its runner after
+    an end that followed one of its own ride-outs, nor after its own
+    stops, so no start is ridden out twice and the two counts do not
+    multiply. `starts` stands in for display_driver_starts_since (the
+    tests replace it). The ends are logged in out/runner.log and
+    out/warnings.log."""
+
+    def __init__(self, out: Path, starts: Optional[Callable[[float], int]] = None):
+        self.out = out
+        self.starts = starts or display_driver_starts_since
+        self.ends, self.at = 0, None              # such ends in a row, and where the run was at the last
+
+    def started(self, t0: float) -> int:
+        """Starts logged since t0 (when the part began), or since
+        DRIVER_WINDOW_MIN minutes ago when that is later. A reading that
+        gave no count is DRIVER_CHECK_FAILED, which is no start."""
+        return self.starts(max(t0, time.time() - DRIVER_WINDOW_MIN * 60))
+
+    def ended(self, why: str, at, between: str) -> Optional[str]:
+        """One more part failed at a start of the driver (`why`), with the
+        run at `at` (the step it has taught, the part's name, the games a
+        match has played): logged. The STOP text when it is the
+        DRIVER_ENDS_MAX-th in a row at the same `at` (`between`: the
+        progress there was none of), else None."""
+        self.ends = self.ends + 1 if at == self.at else 1
+        self.at = at
+        halt = self.ends >= DRIVER_ENDS_MAX
+        log(self.out, f"{why}: such a start ends every job on the card, so this end is not the tool's, "
+                      + (f"but it is the end number {self.ends} in a row with no {between} between them: the part "
+                         f"does not run again" if halt else "and the part runs again"))
+        log(self.out, why, name="warnings.log")
+        if halt:
+            return (f"{self.ends} parts in a row failed at a start of the display driver with no {between} between "
+                    f"them (the last: {why}): the card does not come back by itself")
+        return None
+
+    def settle(self, quiet_s: float, poll_s: float, stop_asked: Callable[[], Optional[str]]) -> Optional[str]:
+        """Waits until no start has been logged for quiet_s seconds, reading
+        the starts every poll_s (a reading that gives no count is not
+        waited on): None then, or the reason `stop_asked` names first."""
+        while self.starts(time.time() - quiet_s) > 0:
+            why = stop_asked()
+            if why:
+                return why
+            time.sleep(poll_s)
+        return None
 
 
 def stage_c_unfinished(sc: Path) -> Optional[str]:
