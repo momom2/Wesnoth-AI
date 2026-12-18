@@ -9,7 +9,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 
 Last updated 2026-12-18.
 
-## Now (2026-12-16)
+## Now (2026-12-18)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -20,9 +20,17 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 3,114 steps on 2026-12-17 at 14:59. Against the
+  - It had taken 4,000 steps on 2026-12-18 at 17:17 (4,143,471
+    decisions, at chunk 136 of the stored games' 838). Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
-    -258.6 ± 15.8 after 2,000 and **-97.9 ± 12.8 after 3,000**.
+    -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000 and **-31.3 ±
+    12.3 after 4,000** (364 of 800 decisive games). A forecast written
+    before that match said about -25, one standard deviation about 25.
+    The small network's matches of the same form average +195.6.
+  - **It is stopped since 18:26 on 2026-12-18 for a registered pause**
+    of about an hour on the card, and goes on from step 4,000 after it
+    (`docs/large_network_prereg_20261204.md`, the entry of 2026-12-18,
+    16:05).
   - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
     was updated under it.** The tool lost its context on the card and
     failed; the runner took it for a failed leg, stopped and put the
@@ -71,7 +79,8 @@ where things stand.
   Windows' device-configuration log shows it (the driver configured and
   started again), which a fault of the card does not leave. The legs'
   runner reads that log at a failed part and runs the part again
-  (0.52.7); the other runners stop and are started again by hand.
+  (0.52.7). Since 0.53.3 the simple loop's runner and a match do too
+  (`scripts/local_machine.py`, `DriverRideout`).
 - **The card's fault of October is reproduced, its cause is shown on the
   card, and the fix is in the code** (0.47.15). A copy between the host
   and the card that nothing waits for can land before operations queued
@@ -1046,6 +1055,35 @@ both sides, 3,200 decisive games on the same seeds:
           took 97.2 ms a decision, against 126.1 for the 22 serialized
           steps on the new driver. The pause for it lasted six
           minutes.
+      - **Read on 2026-12-18 at 18:30: the fourth leg's match.**
+        - **The match at step 4,000 reads -31.3 ± 12.3 Elo** (364 of
+          800 decisive games), from -97.9 (290 of 800) at step 3,000.
+          The forecast written two hours before it said about -25,
+          with one standard deviation of about 25
+          (`docs/large_network_prereg_20261204.md`, the entry of
+          2026-12-18, 16:00). The small network's matches of the same
+          form average +195.6.
+        - Progress is read from the loss on each step's own games
+          before they are taught, in 200-step means (the same entry).
+          The KL from the players reads 0.912, 0.849, 0.820, 0.814,
+          0.800 and 0.796 over steps 2,801 to 4,000.
+        - The held-out policy cross-entropy reads 1.571 at step 4,000,
+          from 1.724 at step 3,000: 81% of the way to the players. The
+          value's squared error on the held-out games reads 0.58 to
+          0.82 over steps 3,100 to 4,000 (the players' 0.43).
+        - 810 steps a day from step 3,112 to step 4,000, with the wait
+          at each copy only on the new driver: 97.3 ms a decision, no
+          display reset, and one yield of the card to a game of the
+          user's (55 minutes).
+        - The match ended 15 games at their 20-minute limit and played
+          105 again, as the two before it did (15 and 103, 15 and
+          105). The server of 0.52.12, which serves the games in turn,
+          is read against these counts once the run's code holds it.
+        - **The run is stopped since 18:26 for a registered pause** of
+          about an hour on the card (the same document, the entry of
+          16:05): a profile of one step in the run's own mode, and a
+          first reading of the loop's play and pass on this network.
+          It goes on from step 4,000 after it.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

@@ -3245,3 +3245,59 @@ they raise it.
       must find no program of the pause alive and no `OPEN`,
       `NOT_ORDINARY` or `FAULT`; any of those three means `LAUNCH_WAIT`
       in the run's folder before the teaching goes on.
+- **2026-12-18, 18:26: the fourth leg's match reads -31.3 ± 12.3 Elo,
+  inside its forecast.**
+  - **The fourth leg ended at 17:17** at step 4,000: 4,143,471
+    decisions, 1,024,080 of them in the leg, at chunk 136 of the
+    stored games' 838.
+  - **Its match reads -31.3 ± 12.3 Elo** against the reference: 364 of
+    800 decisive games won, 15 without a result left out (the network
+    sampling at temperature 1 against the reference's pinned decode,
+    fp16). The third leg's read -97.9 ± 12.8 (290 of 800). It took 67
+    minutes (17:19 to 18:26).
+  - **Against the forecast** (the entry of 16:00 above: about -25, one
+    standard deviation about 25, a reading above +25 or below -75
+    against the straight map): 6 Elo under it, a quarter of a
+    deviation. The straight map of legs 2 to 3 is not contradicted.
+    - The forecast took a KL of about 0.785 at step 4,000. Its mean
+      over steps 3,801 to 4,000 reads 0.796. With 0.796 the map gives
+      -34 (-97.9 + 747 × (0.881 - 0.796)); the match reads 3 Elo above
+      that.
+    - The window centred on step 4,000, as the map's three are on
+      their steps, is complete at step 4,100.
+  - **The KL on each step's own games, in 200-step means weighted by
+    decisions,** from steps 2,801 to 3,000 on: 0.912, 0.849, 0.820,
+    0.814, 0.800, 0.796. In 100-step means over the leg: 0.854, 0.845,
+    0.827, 0.813, 0.786, 0.843, 0.820, 0.780, 0.794, 0.797.
+  - **The held-out games** (the crash barrier; the players read 0.742
+    and 0.432): the policy cross-entropy reads 1.648, 1.664, 1.657,
+    1.628, 1.722, 1.669, 1.563, 1.644, 1.580 and 1.571 at steps 3,100
+    to 4,000 by hundreds, from 5.144 at the start: 81% of the way to
+    the players. The value's squared error reads 0.635, 0.653, 0.769,
+    0.666, 0.815, 0.750, 0.602, 0.681, 0.674 and 0.582 at the same
+    steps, from 1.009.
+  - **The leg's time:** 27.8 hours of steps in 31.6 of clock
+    (2026-12-17, 09:40, to 2026-12-18, 17:17), 97.7 ms a decision.
+    - In it: the stop of 12:24 to 13:59 that the driver's update
+      caused, 22 steps with every launch waited for (126.1 ms a
+      decision), six minutes for the order test (departure 11's entry
+      of 2026-12-17), and one yield of the card to a game of the
+      user's (23:12 to 00:06, 55 minutes).
+    - The 889 steps from 3,112 on, waiting at each copy only on the
+      new driver: 97.3 ms a decision, 810 steps a day, a step's layers
+      kept together on every one, no display reset and no start of
+      the display driver.
+  - **The match's killed games:** 15 ended at their 20-minute limit,
+    five each at 20, 40 and 60 minutes into the match, and 105 were
+    stopped with their workers and played again. The matches at steps
+    2,000 and 3,000 read 15 and 103, and 15 and 105. These are the
+    counts that the server of 0.52.12 (`tools/serve_loop.py`, which
+    reads the connections read least recently first) is read against
+    once the run's code holds it; the run's is 0.52.7 (698442d7).
+  - **The run is stopped for the pause registered above** (the entry
+    of 16:05). The session wrote its STOP at 17:19:45, once the match
+    had started and with no tool of the teaching alive, so the leg was
+    not cut short. The runner wrote the match at 18:26:06, read the
+    file before the next part and ended. No `LAUNCH_WAIT` stands, and
+    no program of the run was alive at 18:27. The card is the pause's
+    from 18:28.
