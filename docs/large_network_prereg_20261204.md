@@ -746,6 +746,14 @@ session to read it.
      the reference keeps its pinned decode, and the seeds are the
      same. The cap only sets how many positions share a forward. The
      match at step 1,000 was played at 32 with both copies.
+     - *Corrected 2026-12-18 (departure 12):* the seeds a match draws
+       from are the same, but at the cap of 8 the server starved the
+       last-admitted games until run_elo_batch's 20-minute game limit
+       killed them, and other seeds took their place: 15 kills in
+       each of the matches at steps 2,000, 3,000 and 4,000. So the
+       decisive games' seeds were not those a cap of 32 gives. A kill
+       fell on a slot by the slot's place in the server's order, not
+       by its game's length or outcome.
    - **The levels,** by departure 5's rule (the card's 8,176 MB, less
      the part's peak, less 500 MB): 5,100 MB for the teaching's pass
      (peak 2,531) and 4,650 MB for a leg's match (peak 2,988). When a
@@ -1443,6 +1451,134 @@ session to read it.
       stopped at step 2,393. The code was on `exp/wait-copies-only`
       and is in `main` since 0.50.0 (the branch's tip 273aaedc, CI run
       49807247753 green).
+12. **2026-12-19 (target). The run moves to `main` at b4717c21 (0.53.3),
+    at a stop between steps, before the fifth leg's match: the teaching
+    spends less between its steps, the legs' matches serve their games in
+    turn, and the runners ride out a driver update with one code.**
+    - **What the teaching computes does not change.** Its step, its
+      groups, its optimizer and its saves are bit for bit those of
+      698442d7. What changes is around the step:
+      - Windows is read in the process, not in two PowerShell processes
+        a step (`scripts/windows_api.py`): the card's memory for the
+        yield check (PDH, Get-Counter's own API) and the guard's count of
+        display resets (the event log's API, Get-WinEvent's). Same
+        queries, same timeouts, same answers (checked against the
+        cmdlets: the memory's adapters and processes, the reset count
+        over 20 queries from an hour to a year). The memory is read at
+        the call, where Get-Counter read it about a second into its
+        process.
+      - The update's norms are read in one pass of float64 sums of
+        squares (`tools/pg_adam_step.py`, `squares`): equal bit for bit
+        to the old norms, checked on the CPU against 698442d7's apply
+        over three steps at the network's shapes (weights, Adam's
+        state, the grad, update and group norms).
+      - Each chunk's end writes the replay's counts in `teach.log`, a
+        warning when a count that should be 0 is not.
+      - A start after an end from outside keeps the lines of the steps
+        it takes again, in `log.retaken.jsonl` and `probe.retaken.jsonl`,
+        each marked with the step that start went on from. `log.jsonl`
+        and `probe.jsonl` keep one line per step of record.
+      - Expected: about 1.7 s less a step (memory 1.23 s to under 1 ms,
+        resets 0.18 s to 11 ms, the apply 0.84 s to 0.58 s, measured
+        apart), about 1.7% of the 102 s from one step to the next over
+        the 889 steps from 3,112 to 4,000 (`log.jsonl`'s `time`).
+    - **The legs' matches: the server serves its games in turn.**
+      - When more positions wait than one forward takes (8 in a leg's
+        match, for 64 games in flight), the server now reads the games
+        it has read least recently first (`tools/serve_loop.py`).
+        Before, it read them in the order their connections came in, so
+        the last-admitted games waited until run_elo_batch's 20-minute
+        limit killed them: 15 games in each of the matches at steps
+        2,000, 3,000 and 4,000, in waves 20 minutes apart, on the same
+        slots in all three (29 or 30, 32, 40, 48, 56 first), where the
+        finished games of the first two took 9.1 and 10.3 minutes at the
+        99th percentile. Each kill also made about 7 other games play
+        again (103, 105 and 105 "plays again"). The match at step 1,000
+        (cap 32) had none.
+      - A forward computes the same for the same positions; only which
+        positions share a forward changes.
+      - The game limit stays at 20 minutes, now passed explicitly
+        (`scripts/teach_legs_local.py`, `MATCH_GAME_TIMEOUT_MIN`). One
+        factor changes; raising the limit would be a departure of its
+        own, only for games that still reach it on their own length.
+      - Why the series' reading is the same: the players, the decode,
+        the seed procedure, the 800 decisive games and the limit are
+        unchanged. A killed game was an absence whose seed another
+        replaced, and it fell on a slot by the slot's place in the
+        server's order, not by its game's length or outcome. Matches
+        from this leg on pool with legs 1 to 4.
+      - What is read: the count of "timed out after 20 min" in the next
+        match's `match.log`, and of "plays again". Expected 0 to 2 kills,
+        the longest games only. 10 or more says the fix did not take,
+        and is recorded as such. The first match on the new server is
+        itself the reading of the change: its entry gives the kills and
+        the "plays again" count beside the Elo.
+    - **The core now refuses a command kind it does not name** (0.52.11),
+      where the run's code skipped it, and the teaching's replay sends it
+      every command of every stored game. Counted before the move over
+      all of rounds 609 to 1027 (53,632 records, all read, none a mid-game
+      start; `training/metrics/large_network_20261204/command_kinds_20261218.py`):
+      30,348,153 commands, every one of a kind it names, none empty.
+    - **Going back** (the first kill criterion) is a checkout of 698442d7
+      in the pinned worktree and a relaunch: nothing saved changes form
+      (`state.pt`, `config.json`), and the old tool leaves the retaken
+      logs alone.
+    - **The runners ride out a driver update with one code.** The legs'
+      handling (the 10-minute window, the 2-minute settle, three ends in
+      a row stop the run) moves into `scripts/local_machine.py`
+      (`DriverRideout`) unchanged: same readings in the same order, same
+      log lines and STOP texts, and `tests/test_teach_legs_local.py`
+      passes unmodified. A match (`scripts/match_local.py`) now plays a
+      short attempt again by itself once a driver start has settled, and
+      lists such ends in its `result.json` (`driver_ends`); under
+      `--wait-copies-only` the legs write `LAUNCH_WAIT` when one is
+      listed, as for a leg. After any short attempt, the match reads
+      Windows' driver starts once (one query, at most 120 s) before it
+      plays again.
+    - **The command line is unchanged.** The chain starts the legs'
+      runner with the same flags (`--out`, `--leg-steps`, `--python`,
+      `--tools-python`, `--match-max-batch`, `--keep-awake`,
+      `--wait-copies-only`, `--yield-gpu`, `--yield-gpu-mb`,
+      `--match-yield-gpu-mb`), all still accepted. The Rust phase stays
+      44 and no wheel is installed.
+    - **Two corrections to the records.** Departure 7 says the cap of 8
+      leaves "the seeds" the same: the seeds a match draws from are the
+      same, but at the cap of 8 the starved games were killed and other
+      seeds took their place, so the decisive games' seeds were not
+      those a cap of 32 gives. The results of steps 2,000, 3,000 and
+      4,000 call their 15 killed games "without a result": they were
+      killed by the 20-minute limit after waiting on the server, not
+      games that ended without a result. Each place carries a note.
+    - **Kill criteria.**
+      - The tool refuses its state at the restart, or any step of the
+        first leg after the move fails in a way it did not before: the
+        pin goes back to 698442d7, and the cause is found before the
+        move is tried again.
+      - The 200-step mean of a step's seconds after the move is more
+        than 3% above the 200 steps before it with the same group sizes
+        (read from `log.jsonl`): the move's cost is found; it is not
+        expected to be slower.
+      - The steps taken again after the restart are read against their
+        first takings in `log.retaken.jsonl`: a difference beyond what
+        the card gives between two takings of one step under the old
+        code (departure 11's like-for-like takings) is a sign that
+        something computes differently, and is root-caused.
+    - **Read before the move: pause A's part (b) ran this server on the
+      card** (2026-12-18, 18:31:42 to 18:35:43, main at d14dfc12, which
+      holds the same `tools/serve_loop.py`), serialized, at the cap of 8:
+      16 games of the network at step 4,000 against itself at
+      temperature 1, 6,977 requests in 2,613 forwards (2.67 positions a
+      forward), 16 results of 16, none killed, none failed, no display
+      reset and no driver start. With 16 games in flight it cannot show
+      the starvation; the fifth leg's match is the reading of the fix.
+    - **Carried but idle until step 7:** the same commit holds step 7's
+      changes (the loop pass's total on the host and its resumable save,
+      the play's 60-minute game limit, a killed game counted as a missing
+      one (it never left a record to train on),
+      the loop's ride-out of a driver update). Nothing of the teaching
+      calls them; step 7 starts under its own departure.
+    - **What stands:** everything else, departure 11's copies-only wait
+      included.
 
 ## Results
 
@@ -2455,6 +2591,10 @@ they raise it.
     decode, fp16, a forward capped at 8 positions). The first leg's
     read -750.7 ± 54.0 (10 of 800). It took 65 minutes (00:15:06 to
     01:19:49).
+    - *Corrected 2026-12-18 (departure 12):* the 15 were killed by
+      run_elo_batch's 20-minute game limit after waiting on the
+      server, which read games in the order their connections came
+      in; they were not games that ended without a result.
   - **The held-out games** (the players read 0.742 and 0.432): the
     policy cross-entropy reads 2.004, 1.937, 1.951, 1.888 and 1.866 at
     steps 1,812, 1,900, 2,000, 2,100 and 2,200, from 5.144 at the
@@ -3107,6 +3247,10 @@ they raise it.
     fp16). The second leg's read -258.6 ± 15.8 (147 of 800), the
     first's -750.7 ± 54.0 (10 of 800). It took 71 minutes (08:28 to
     09:39).
+    - *Corrected 2026-12-18 (departure 12):* the 15 were killed by
+      run_elo_batch's 20-minute game limit after waiting on the
+      server, which read games in the order their connections came
+      in; they were not games that ended without a result.
   - **The held-out games** (the players read 0.742 and 0.432): the
     policy cross-entropy reads 1.792, 1.746, 1.814, 1.761, 1.720, 1.736,
     1.707 and 1.724 at steps 2,300 to 3,000 by hundreds, from 5.144 at
@@ -3255,6 +3399,10 @@ they raise it.
     sampling at temperature 1 against the reference's pinned decode,
     fp16). The third leg's read -97.9 ± 12.8 (290 of 800). It took 67
     minutes (17:19 to 18:26).
+    - *Corrected 2026-12-18 (departure 12):* the 15 were killed by
+      run_elo_batch's 20-minute game limit after waiting on the
+      server, which read games in the order their connections came
+      in; they were not games that ended without a result.
   - **Against the forecast** (the entry of 16:00 above: about -25, one
     standard deviation about 25, a reading above +25 or below -75
     against the straight map): 6 Elo under it, a quarter of a

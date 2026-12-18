@@ -1183,6 +1183,11 @@ both sides, 3,200 decisive games on the same seeds:
   its `.venv` (the chain's CPU tools) and the ROCm venv. A wheel
   installed in either reaches the run, so none is installed while it
   runs (CLAUDE.md, "Testing").
+  - **Departure 12 (written 2026-12-18) moves it to b4717c21 (0.53.3)**
+    at a stop between steps on 2026-12-19, before the fifth leg's match:
+    less time between steps, the legs' matches served in turn, and one
+    ride-out of a driver update for every runner. What the teaching
+    computes does not change. The run's session makes the move.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).
