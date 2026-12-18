@@ -205,16 +205,24 @@ def test_the_in_process_reading_names_what_get_counter_names():
     """On the desktop: the memory counters read in this process, then
     through Get-Counter, then in this process again, name the same
     adapters; a process that holds memory in both of this process's
-    readings is in Get-Counter's, and each in Get-Counter's is in one of
-    them. The values move between readings and are not compared."""
+    readings is listed in Get-Counter's, and one that holds memory in
+    Get-Counter's is listed in one of them. Only processes that hold
+    memory are asked for: a listing at 0 MB that comes or goes in the
+    1.3 s the readings take (mostly Get-Counter's PowerShell) says
+    nothing of the names. The values move between readings and are not
+    compared."""
     from scripts.windows_api import counter_lines
     texts = [counter_lines(gpu_yield._MEMORY_COUNTERS, 30.0),
              gpu_yield._counter_lines(gpu_yield._MEMORY_COUNTERS, 60.0),
              counter_lines(gpu_yield._MEMORY_COUNTERS, 30.0)]
     assert all(t is not None for t in texts)
     first, between, last = (parse_memory(t) for t in texts)
+
+    def holding(memory):
+        return {key for key, mb in memory[1].items() if mb > 0}
     assert first[0] and set(first[0]) == set(between[0]) == set(last[0])
-    assert set(first[1]) & set(last[1]) <= set(between[1]) <= set(first[1]) | set(last[1])
+    assert holding(first) & holding(last) and holding(first) & holding(last) <= set(between[1])
+    assert holding(between) <= set(first[1]) | set(last[1])
 
 
 def test_memory_the_others_hold_makes_the_gpu_theirs_without_any_time_used():

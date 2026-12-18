@@ -529,10 +529,10 @@ class Teaching:
         t0 = time.perf_counter()
         row = {"step": self.step, **self._probe_pass.read(), "seconds": time.perf_counter() - t0,
                "time": time.strftime("%Y-%m-%d %H:%M:%S")}
-        if first:                                   # its games stay replayed: the later readings count nothing
-            self._replayed("the probe's games", self._probe_pass.loader)
         self._append("probe.jsonl", row)
         self.probes[self.step] = row
+        if first:                                   # after the row is kept; later readings count nothing
+            self._replayed("the probe's games", self._probe_pass.loader)
         log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
                  "%.4f, value CE %.4f (squared error %.3f, the players' %.3f)", self.step, row["game_sides"],
                  row["decisions"], row["seconds"], row["policy_ce"], row["teacher_kl"], row["value_ce"],

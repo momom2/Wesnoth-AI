@@ -18,7 +18,10 @@ reading of the resets every 50th.
 
 AMD_SERIALIZE_COPY=3 is the teaching's setting (the wait at each copy
 only). The run must be stopped first (a STOP file in its directory, and
-its tool gone): one job is on the card at a time.
+its tool gone): one job is on the card at a time. Before it takes the
+card, the program reads whether the card is the user's by the runners'
+policy (scripts/gpu_yield.py) at the teaching's own levels (YIELD_PCT,
+YIELD_MB), and does not run while it is (exit 2).
 
 The readings read as the teaching needs them when every reading of the
 memory answers, none takes 1 s (the teaching gives one 30 s), each finds
@@ -40,11 +43,16 @@ from typing import List, Optional
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 
+from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import require_visible_gpu  # noqa: E402
 
 RESET_EVERY = 50                    # memory readings between two readings of the resets
 SLOW_S = 1.0                        # a reading this long reads as wrong (the teaching waits 30 s)
 BURST = 8                           # kernels queued before a busy reading, a few ms each
+# The teaching's levels (docs/large_network_prereg_20261204.md, "The card", and departure 7's "The levels";
+# its runner's --yield-gpu 25 --yield-gpu-mb 5100): an engine's time, and the MB the other programs hold.
+# This program holds --mb (1,024 MB) beside its context, less than the teaching's pass (2,531 MB at its peak).
+YIELD_PCT, YIELD_MB = 25.0, 5100.0
 
 
 def summary(values: List[float]) -> dict:
@@ -61,6 +69,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error(f"{args.out} exists: give a new folder")
     require_visible_gpu()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    why = GpuYield(threshold=YIELD_PCT, memory_mb=YIELD_MB).busy_now({os.getpid()})
+    if why:                                 # read before this process takes the card
+        print(f"the card is the user's ({why}): not run", file=sys.stderr)
+        return 2
     import torch
 
     from scripts.teach_local import display_resets

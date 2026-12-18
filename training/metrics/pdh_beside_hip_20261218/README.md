@@ -19,7 +19,9 @@ waited for, and reads the resets every 50th. About a minute of the card.
 
 It runs with the teaching stopped (a STOP file in its directory, its tool
 gone), in the pause before the restart that moves the pin to 0.53.1 or
-later.
+later. Before it takes the card it reads whether the user's programs hold
+it, by the runners' policy at the teaching's levels (25% of an engine,
+5,100 MB), and while they do it exits with 2 and does not run.
 
 **What decides:** every memory reading answers, none takes 1 s (the
 teaching gives one 30 s), each finds this process's own memory on the

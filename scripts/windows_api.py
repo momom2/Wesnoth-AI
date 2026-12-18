@@ -21,6 +21,10 @@ does not hold the process at its end. Where a killed cmdlet took its hung
 call with it, the thread stays, and a hung call may hold what the next
 calls wait for: so while STUCK_CALLS calls of one kind are left so, the
 next of that kind is refused at once, and each call given up is logged.
+A refusal itself is not: the warning of the call that made STUCK_CALLS
+says that no other is made, and a warning says when one has ended. The
+lines go to the logger "windows_api", which reaches standard error alone
+in a process that configures no logging (the runners).
 """
 from __future__ import annotations
 
@@ -46,8 +50,10 @@ _ERROR_NO_MORE_ITEMS = 259
 _INFINITE = 0xFFFFFFFF
 _BATCH = 64                                       # events asked for at a time
 
-# Calls of one kind left running past their time before the next is refused: the reset guard asks twice
-# before it stops the run (scripts/teach_local.py), and a second hang of a reading is no accident.
+# Calls of one kind left running past their time before the next is refused: a second hang of a reading,
+# the first not having ended, is no accident. The count is the process's, not one check's: the teaching's
+# reset guard reads a refusal as a hang and stops the run (scripts/teach_local.py, `display_resets`), and
+# a refused memory reading is no reading (scripts/gpu_yield.py, `gpu_memory`).
 STUCK_CALLS = 2
 _stuck: Dict[str, List[threading.Thread]] = {}
 _stuck_lock = threading.Lock()
