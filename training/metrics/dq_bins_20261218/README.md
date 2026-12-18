@@ -117,7 +117,8 @@ sets that for each (`scripts/local_machine.py`, `tool_env`; no part's
 command carries `--wait-copies-only`, which the program no longer takes,
 and it no longer reads `LAUNCH_WAIT`). Before the first part, `card` reads
 the mode each part's command will get, and refuses (exit 2) unless all
-three wait for every launch (`result.json`'s `waits`). The timing's
+three wait for every launch (the modes are then in `result.json`'s
+`waits`). The timing's
 process refuses to start in any other mode (exit 2,
 `guard_timing/refused.json`), and so does the tests' pytest
 (`dq_guard_plugin.py`, `guard_tests/refused.json`). The first process
@@ -128,8 +129,8 @@ the checked-out one but for the bins' declaration and comments, so that
 what it reads between the two is the padding alone. Then it runs the
 bounds check on the CPU (below), before anything is compiled or launched:
 an index out of bounds, and nothing runs (exit 2; `result.json`'s
-`bounds` names the index, and `bounds.json` in the folder holds the
-reading). Then it runs three parts, in this order, each with its log in
+`bounds` holds the reading and names the index). When it passes, the
+reading is in `bounds.json` in the folder. Then it runs three parts, in this order, each with its log in
 the folder:
 
 1. `same_code.py` (`training/metrics/large_network_20261204/`), with
