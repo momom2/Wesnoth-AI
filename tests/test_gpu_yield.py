@@ -1,5 +1,6 @@
 """scripts/gpu_yield.py: the counter parsing and the step-aside policy on
-synthetic samples (no Windows counter, no GPU)."""
+synthetic samples, and on Windows one reading of the machine's own memory
+counters (no GPU job)."""
 from __future__ import annotations
 
 import os
@@ -169,6 +170,34 @@ def test_the_memory_counters_parse_by_adapter_and_process():
     assert others_memory_mb((adapters, processes), set()) == 4096.0
     assert others_memory_mb(({CARD: 300.0, CHIP: 400.0}, {}), {2796}) == 400.0
     assert others_memory_mb(({}, {}), {2796}) == 0.0
+
+
+def test_the_memory_is_read_in_this_process_and_parsed_as_get_counters_was(monkeypatch):
+    """gpu_memory asks the in-process reader (scripts/windows_api.py) for
+    the two memory counters with its timeout, and parses its lines as it
+    parsed Get-Counter's; no reading is no memory held."""
+    from scripts import windows_api
+    asked = []
+    text = (f"luid_{CARD.upper().replace('X', 'x')}_phys_0=4294967296.0\n"     # PDH gives the adapter in capitals
+            f"pid_2796_luid_{CARD}_phys_0=3221225472.0\n")
+    monkeypatch.setattr(windows_api, "counter_lines", lambda counters, timeout_s: asked.append(
+        (list(counters), timeout_s)) or text)
+    assert gpu_yield.gpu_memory(timeout_s=30.0) == ({CARD: 4096.0}, {(CARD, 2796): 3072.0})
+    assert asked == [([r"\GPU Adapter Memory(*)\Dedicated Usage", r"\GPU Process Memory(*)\Dedicated Usage"], 30.0)]
+    monkeypatch.setattr(windows_api, "counter_lines", lambda counters, timeout_s: None)
+    assert gpu_yield.gpu_memory() == ({}, {})
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' GPU counters")
+def test_the_cards_memory_reads_on_this_machine_in_milliseconds():
+    """On the desktop: adapters and the processes that hold memory on them,
+    read in well under the second that Get-Counter waited."""
+    import time
+    gpu_yield.gpu_memory()                                  # the counters' library loaded
+    t0 = time.perf_counter()
+    adapters, processes = gpu_yield.gpu_memory()
+    assert time.perf_counter() - t0 < 0.5
+    assert card_adapter(adapters) is not None and processes
 
 
 def test_memory_the_others_hold_makes_the_gpu_theirs_without_any_time_used():

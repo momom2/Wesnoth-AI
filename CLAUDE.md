@@ -37,7 +37,7 @@ enough that humans can study its strategies.
 | Open items and older rulings | `BACKLOG.md` |
 | How to set up a machine: credentials, the Rust wheel, the ROCm venv | `docs/new_machine.md` |
 | Commands: install, the match, the local match | `README.md` |
-| The training design the self-play rounds follow | `docs/training_design_20261019/current_design.md` |
+| The training that runs: the simple loop, and the larger network's teaching and own games | `docs/simple_loop_prereg_20261117.md`, `docs/large_network_prereg_20261204.md` |
 | Wesnoth rules, with source quotes | `docs/wesnoth_rules.md` |
 | Derived constants | `docs/design_constants.md` |
 | Superseded plans, logs and runbooks | `docs/archive/` (index in its README) |
@@ -303,8 +303,10 @@ The user's, with dates. Ask before acting against one.
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds), `teach_legs_local.py` and `teach_local.py` (the larger
     network's teaching), `match_local.py`, `local_machine.py`,
-    `gpu_yield.py`, `restart_desktop.ps1` (a restart that comes back
-    with nobody at the keyboard);
+    `gpu_yield.py`, `windows_api.py` (the card's memory counters and the
+    event logs read in process, before every step of the teaching),
+    `restart_desktop.ps1` (a restart that comes back with nobody at the
+    keyboard);
   - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,
     `stage_c_local.py`, `p_local.py`, `rounds_local.py`, `chain_local.py`;
   - the box's: `rent_box.py`, `scripts/box/`, `*_box.sh`;
@@ -314,12 +316,15 @@ The user's, with dates. Ask before acting against one.
   - `wesnoth_ai/wesnoth_interface.py` runs one Wesnoth process per game.
     State arrives via `std_print`, tailed from the log file; actions are
     written atomically as `action.lua` and read with `wesnoth.read_file`.
-  - The Lua side (`lua/`) only serializes state and executes actions:
-    it never decides game logic.
+  - The Lua side (`add-ons/wesnoth_ai/lua/`) only serializes state and
+    executes actions: it never decides game logic.
   - It runs on the project's patched Wesnoth (`tools/wesnoth_build/`).
 - **Also:**
   - `main.py`: the setup CLI (`--check-setup`, `--clean-games`).
   - `configs/`: `reference_player.json`, `imitation.json`.
+  - `signal_profiler/`: the offline tree of the training signal's
+    gradient amplitudes, for the earlier self-play (`tools/az_loop.py`'s
+    deep profile; `tools/signal_telemetry.py` is its in-trainer part).
   - `tests/`: the suite; `tests/conftest.py` bootstraps `sys.path`.
 
 ## Wesnoth data and rules

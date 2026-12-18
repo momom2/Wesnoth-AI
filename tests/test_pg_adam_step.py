@@ -40,6 +40,49 @@ def _grad(tmp_path, checkpoint, seed, name="grad.pt", still=()):
     return path, total
 
 
+def _old_norm(tensors):
+    """The norm as the tools read it before `squares` (0.52.x), the form it
+    must equal bit for bit."""
+    return float(torch.sqrt(sum((t.double() ** 2).sum() for t in tensors.values()))) if tensors else 0.0
+
+
+def _old_group_norms(tensors):
+    from wesnoth_ai.param_groups import GROUP_ORDER, group_of
+    sums = {}
+    for n, t in tensors.items():
+        sums[group_of(n)] = sums.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
+    return {g: sums[g] ** 0.5 for g in GROUP_ORDER if g in sums}
+
+
+@pytest.mark.parametrize("threads", [1, 3])
+def test_the_sums_of_squares_and_the_norms_are_the_float64_forms_to_the_bit(tmp_path, threads):
+    """`squares` equals (t.double() ** 2).sum() bit for bit, and the norms
+    built on it equal the forms they replace: the network's parameters at
+    random, one of them made larger than a thread's share of a sum, one
+    not contiguous and one empty, at two thread counts (a sum's order
+    follows its threads' shares, the same in both forms)."""
+    from tools.pg_adam_step import group_norms, norm, squares
+    params = _parameters(_network(tmp_path))
+    names = list(params)
+    torch.manual_seed(threads)
+    tensors = {n: torch.randn_like(p) * 10.0 ** float(torch.randint(-6, 2, ())) for n, p in params.items()}
+    tensors[names[0]] = torch.randn(300_001)
+    tensors[names[1]] = torch.randn(48, 37).t()
+    tensors[names[2]] = torch.zeros(0)
+    assert not tensors[names[1]].is_contiguous()
+    held = torch.get_num_threads()
+    torch.set_num_threads(threads)
+    try:
+        sums = squares(tensors)
+        assert list(sums) == names
+        for n, t in tensors.items():
+            assert torch.equal(sums[n], (t.double() ** 2).sum()), n
+        assert norm(sums) == _old_norm(tensors) and group_norms(sums) == _old_group_norms(tensors)
+    finally:
+        torch.set_num_threads(held)
+    assert squares({}) == {} and norm({}) == 0.0 and group_norms({}) == {}
+
+
 def test_two_steps_are_adams_and_the_state_carries_the_moments(tmp_path):
     """The first step moves every parameter by the learning rate along its
     gradient's sign (Adam's first step: g over |g| + eps) and leaves a
@@ -61,6 +104,9 @@ def test_two_steps_are_adams_and_the_state_carries_the_moments(tmp_path):
     assert float(moved.abs().median()) == pytest.approx(LR, rel=1e-3)
     record = json.loads((tmp_path / "pi1.step.json").read_text(encoding="utf-8"))
     assert record["step"] == 1 and record["update_norm"] > 0 and sum(record["grad_norms"].values()) > 0
+    update = {n: theta1[n] - p for n, p in theta0.items()}
+    assert (record["grad_norm"], record["update_norm"]) == (_old_norm(g1), _old_norm(update))
+    assert (record["grad_norms"], record["update_norms"]) == (_old_group_norms(g1), _old_group_norms(update))
     ck = torch.load(tmp_path / "pi1.pt", weights_only=True)
     assert ck["pg_step"]["step"] == 1 and ck["pg_step"]["lr"] == LR
 
