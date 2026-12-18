@@ -314,6 +314,11 @@ anything high.
      backward does not copy.
    - **`sums[1]`** can take `torch.maximum(..., out=...)` into its own
      element.
+   - **`exact_forms_cpu.py` checks the three on the CPU.** Over 200 draws
+     of the four laws' shapes, the forms read the same bits as the pass's,
+     forward and gradient, and so does the maximum. On the card the
+     forward is a selection of the same values, and so is the backward,
+     but that is reasoned and not read there.
    - **Not exact without a change of the code's form:** the 3
      `slice_backward` copies. The memory rows are spliced into the token
      stream by slicing (`model.py:840-841`), and the slot embedding is a
@@ -341,6 +346,7 @@ At Idle priority on at most 4 threads (CLAUDE.md, "The desktop's GPU"):
     python training/metrics/one_copy_staging_20261218/api_log_steps.py <a_counts>/amd_api.log_<pid> <a_counts>/markers.txt steps.json <marker_arg of markers.json>
     python training/metrics/one_copy_staging_20261218/read_drains.py steps.json 0 40 80
     python training/metrics/one_copy_staging_20261218/trace_copies_cpu.py <worktree> copies_cpu.json
+    python training/metrics/one_copy_staging_20261218/exact_forms_cpu.py
 
 Reading the log takes about 12 s. The CPU trace takes about 10 s on the
 suite's tiny network.
