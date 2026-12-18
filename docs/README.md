@@ -13,7 +13,6 @@ leg records and runbooks (index in `archive/README.md`).
 | document | what it is |
 |---|---|
 | status.md | the project's state: the reference player and its lineage, the self-play rounds' results, the open questions, compute |
-| training_design_20261019/current_design.md | the design the self-play rounds follow: on-policy policy gradient, one certified step a round |
 | simple_loop_prereg_20261117.md | the simple loop's pre-registration (2026-11-17): what runs, what is measured, the numbers that decide, the kill criteria, and its departures |
 | input_facts_prereg_20261125.md | the new inputs and the end of the attack from a distance, the simple loop's departure 10, switched in at round 545 |
 | audit_fixes_prereg_20261125.md | three fixes from the blind-spot audit, and a fourth: the simple loop's departure 11, switched in at round 609 |
@@ -26,11 +25,9 @@ leg records and runbooks (index in `archive/README.md`).
 | box_specs.md | the current box shape, the worksheet that derives it, and every throughput measurement |
 | checkpoint_naming.md | the checkpoint naming scheme and the lineage of named checkpoints |
 | new_machine.md | setting up a new development machine: credentials, the secret guard, Claude's state, the Rust core, Wesnoth, and the data that lived only on the first laptop |
-| rust_port_plan.md | the Rust kernels: rules of the port, phases and status |
 | techniques.md | catalog of every learning technique the training system implements beyond bare REINFORCE, with its default and a code citation |
 | corpus_v2_20260926.md | the corrected imitation corpus (version 2): what each correction changes, its measured reach, and the rebuild |
 | hidden_information_20260926.md | every search and playout runs on the true state under fog: where, what it means for the turn-gap and turn-value verdicts, and the determinization the fix needs |
-| observation_parity_20260926.md | what the network observes against what a player sees: the parity table, eight input gaps with their frequency in corpus games, two facts a player does not have |
 | refactor_plan_20260925.md | the refactor into one package per system: what is wrong now, the target layout, what a move must not break, the order of steps |
 | refactor_inventory_20260925.md | the inventory the refactor plan rests on: the system map, dead code with evidence, structure problems (commit 90ff321) |
 
@@ -95,6 +92,8 @@ leg records and runbooks (index in `archive/README.md`).
 | data_contamination_20260908.md | the holdout contamination review, and the manifest split every tool now uses |
 | literature_sparse_signal_20260921.md | literature survey: human data densifies the win-loss signal; its notes are in literature_notes/sparse_signal_20260921/ |
 | archive/scenario_build_plan_20260922.md | the scenario builder checked against the game; done 2026-09-23 |
+| rust_port_plan.md | the Rust port's plan (2026-08-30 to 2026-09-26): its rules, phases 1 to 14 and their status then; the port is done and the Rust core is the state of record |
+| observation_parity_20260926.md | what the network observed against what a player sees, for `obs8`: the parity table, eight input gaps with their frequency in corpus games, two facts a player does not have; closed by the parity observation (2026-10-02) |
 | parity_memory_design_20260929.md | the design of the parity-memory retrain: the user's rulings, what the network observes, the 64-slot memory, the belief head, training and serving |
 | parity_memory_audit_20260929.md | the audit before the parity-memory retrain: the reviewers' findings with their dispositions, and the core's certification, clean on 14,376 of 14,376 replays (2026-10-01) |
 | memory_everywhere_20261005.md | the plan that carries a side's memory into every place that runs the network: eight holes, all closed on 2026-10-05 (0.14.0) |
@@ -103,6 +102,7 @@ leg records and runbooks (index in `archive/README.md`).
 | trainer_speed_20261013.md | the sequence trainer's speed, in four rounds: round 1 on a 4090 went from 249.6 to 709.9 positions a second; the options, their measurements and the rejected items |
 | network_size_20261014.md | research on whether to grow the network before self-play: no at about a million games (15.6M parameters is in range) |
 | selfplay_pg_design_20261015.md | a design for self-play policy gradient from game results, written for the user's decision; nothing built or run from it |
+| training_design_20261019/current_design.md | the design the policy-iteration rounds followed (2026-10-29 to 2026-11-10): on-policy policy gradient, one certified step a round; superseded by the simple loop (2026-11-17) |
 | stage1_local_handoff_20261029.md | the plan for handing the local stage 1's games to stage C: what stage C reads, what the local run leaves, the differences and the upload script |
 | training_dynamics_audit_20261111.md | an audit of every mechanism between "learn from who won" and the training that ran |
 | training_dynamics_theory_20261111.md | each training mechanism judged on theory, not measured; it names the loop theory would keep and records the user's rulings of 2026-11-12, which the simple loop follows |
@@ -130,8 +130,10 @@ Each is optional; the default is the behaviour with the variable unset.
 
 The desktop's runners need `HIP_VISIBLE_DEVICES` (the card's index,
 `scripts/local_machine.py`, `require_visible_gpu`), and set
-`AMD_SERIALIZE_KERNEL=3` themselves for the tools that run serialized
-(`tool_env`): it is not set by hand.
+`AMD_SERIALIZE_KERNEL=3` themselves for the tools that run serialized,
+or `AMD_SERIALIZE_COPY=3` in its place for a tool whose command carries
+`--wait-copies-only` (`tool_env`), so neither is set by hand for a
+runner.
 
 The box scripts read the Hugging Face settings (`HF_TOKEN`, `HF_REPO`,
 `HF_PREFIX`, `HF_EXTRA_FILES` and the `HF_UPLOAD_*` limits of
