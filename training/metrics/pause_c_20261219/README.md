@@ -1,8 +1,8 @@
 # Pause C, 2026-12-19: the dq kernel's padded bins and the trunk's float16 copy, read on the card
 
 Registered on `main` before anything here runs:
-`docs/large_network_prereg_20261204.md`, the entry "pause C, two card
-checks at departure 12's stop". This file is that entry's detail, written
+`docs/large_network_prereg_20261204.md`, the entry of 2026-12-18 "pause
+C, two card checks in departure 12's stop". This file is that entry's detail, written
 on the branch `test/pause-c-20261219` before anything runs. Where the two
 differ, the entry on `main` stands. The result lands in this file and in
 that entry whatever it says.
@@ -79,10 +79,12 @@ bound is written from it. The runner itself:
 - reads again before each check the run's folder and processes, and
   Windows' display resets and starts of the display driver since the
   pause began;
-- bounds each check at its tools' cuts plus 10 minutes, and the whole
-  pause at 120 minutes (below);
+- bounds each check at its tools' cuts plus its own reads of Windows and
+  git at their timeouts, and the whole pause at 150 minutes (below);
 - reads Windows after each check, and once more after the last over the
   whole pause, and scans each check's console and logs for a HIP error;
+- reads each check's end (`readings.py`: below, "What decides" and
+  "Stops");
 - writes the markers, `results.json` and `summary.txt`.
 
 The checks' launches wait as each sets them through `run_tool`
@@ -126,6 +128,9 @@ launch waited for.
   programs; 3 the launch bound stopped the timing (no verdict, no fault);
   4 the kernels' tests failed (rejected, the timing not run; a failure
   that names a HIP error is a 5); 5 a part failed or a display reset.
+  Its 3 and its 4 can also come from ends its rule does not name (an
+  abort, or a crash or a hang of its tests): the runner reads what lies
+  under them (below, "How the runner reads dq's ends").
 
 ### 2. fp16: the trunk's float16 copy (about 15 minutes)
 
@@ -150,23 +155,42 @@ launch waited for.
 
 ## The bound
 
-| Check | Its tools' cuts | The runner's bound | Expected |
-|---|---|---|---|
-| dq | 3 × 20 min | 70 min | under 10 min (its README) |
-| fp16 | 15 + 6 + 6 min | 37 min | about 15 min (seven takes of at most 88 s, and three loadings) |
+| Check | Its tools' cuts | Its time beyond them, at most | The runner's bound | Expected |
+|---|---|---|---|---|
+| dq | 3 × 20 min | 22.5 min | 82.5 min | under 10 min (its README) |
+| fp16 | 15 + 6 + 6 min | 34.5 min | 61.5 min | about 15 min (seven takes of at most 88 s, and three loadings) |
 
-- A check's bound is its tools' cuts plus 10 minutes for its loading and
-  its own reads of Windows after its parts (about 2 s each; 2 to 4
-  minutes each when a query hangs). Past it, the runner ends the check's
-  whole process tree, and that is a fault: the check's own cuts should
-  have ended it first.
-- **The whole pause is held to 120 minutes from the end of its checks**
-  (`--pause-min`): a check whose bound does not fit in what is left does
-  not start. So nothing of the pause holds the card past 120 minutes from
-  then. Expected: about 25 to 30 minutes in all.
+- **A check's time beyond its tools' cuts** is counted with every query
+  it makes of Windows and of git run to its timeout
+  (`scripts/local_machine.py` and `scripts/gpu_yield.py`, as both
+  worktrees hold them). Each such query answers in about 2 s when
+  Windows answers.
+  - Before its first part, 6 minutes: its loading and torch's (2), its
+    process list (one query of 120 s) and the card's counters (two of
+    60 s).
+  - Each part, 1.5 minutes: `run_tool`'s two git calls (30 s each), and
+    at a cut its kill's two graces of 10 s.
+  - Each part on the card, 6 minutes more: the last poll of the card's
+    counters, which may pass the cut (two queries of 60 s), and the read
+    of the display resets after it (two of 120 s). fp16 also reads the
+    driver's starts after each part (one of 120 s).
+  - dq: 6 + 1.5 (`same_code.py`, no card) + 2 × 7.5 (the tests and the
+    timing) = 22.5. fp16: 6 + 3 × 9.5 = 34.5.
+- Past its bound, the runner ends the check's whole process tree, and
+  that is a fault: the check's own cuts should have ended it first.
+- **The whole pause is held to 150 minutes from the end of its checks**
+  (`--pause-min`), the two checks' bounds (144 minutes) and a margin. A
+  check whose bound does not fit in what is left, read after the card is
+  free, does not start. So nothing of the pause holds the card past 150
+  minutes from then. Expected: about 25 to 30 minutes in all.
+- **When the checks pass, `runner.log` says so,** with the time by which
+  `CARD_DONE` must stand: 160 minutes later (`--pause-min` and 10). The
+  last check's end writes `CARD_DONE` as soon as its processes are gone,
+  before the reads of Windows after it. A check that stops the pause
+  first has its end read in at most 6.5 minutes before `CARD_DONE`.
 - A process stuck in the driver may not die when it is ended. Then the
-  runner does not reach `CARD_DONE`: past 135 minutes from the launch
-  with no `CARD_DONE`, treat the pause as faulted (below, "Stops").
+  runner does not reach `CARD_DONE`: with no `CARD_DONE` by the time
+  `runner.log` names, treat the pause as faulted (below, "Stops").
 
 ## What decides (each check's own rule, written on its branch before it runs)
 
@@ -182,14 +206,39 @@ Rows of 65 are adopted (`adopt_new`) when all of these hold:
 3. at 64x16, the new kernel's total over the group is below the old one's
    at each of the 5 repeats.
 
-Exit 4 rejects it (the tests failed). Exit 3 gives no verdict. The
-program's exit 4 also takes a cut of the tests at their 20 minutes
-(status 124); the runner reads that as no verdict, since the tests did not
-fail. Their wait for the machine's pytest lock counts in that cut, and a
-hang on the card would have reset the display, a fault. Rows of 67
-may follow as an item of their own only if they are bit-identical and
+Exit 4 rejects it (the tests failed). Exit 3 gives no verdict. Rows of
+67 may follow as an item of their own only if they are bit-identical and
 below rows of 65 at every repeat at 64x16 (`pad3_better_than_new`);
 otherwise they are recorded and dropped.
+
+**How the runner reads dq's ends** (`readings.py`, `read_dq`). The
+program's exits 3 and 4 can also come from ends its rule does not name,
+so the runner reads what lies under them. It counts as a crash, a fault,
+any status a process dies with (over 255) and abort()'s 3, which
+pytest's internal error shares.
+
+- **Exit 0:** its verdict, `adopt_new`. An adoption whose
+  `tests.log` shows a test skipped for want of the card ("needs a ROCm
+  GPU the HIP kernel serves", or "the digests are of gfx1032's code")
+  gives no verdict: its first condition was not read on the card.
+- **Exit 3:** no verdict, when `card.log` holds the program's own line
+  "stopped at the launch bound". Without it, a fault: its timing's
+  worker ended with abort()'s status.
+- **Exit 4,** by the status of its tests that it records in its
+  `result.json`:
+  - 1, with a failure in their summary line: its rejection, DO NOT
+    ADOPT;
+  - 124, their cut at 20 minutes: no verdict only when it fell while
+    they waited for the machine's pytest lock (pytest_locked.py's line
+    in `tests.log`) and the runner never saw their pytest run (it looks
+    every 15 s; pytest_locked.py starts pytest once it holds the lock).
+    Otherwise a fault: the tests take about 20 s, so 20 minutes is a
+    hang on the card. A lock taken in the last seconds before the cut is
+    read as a fault too, since the two cannot be told apart;
+  - a crash's status: a fault;
+  - any other (pytest's 2 for a collection error or an interruption, 4,
+    5), or 1 with no failure in their summary: none of its ends (NOT
+    READ).
 
 ### fp16 (its README, "The decision rule")
 
@@ -213,13 +262,13 @@ slower; OPEN otherwise.
 | Check | Verdict | Then |
 |---|---|---|
 | dq | ADOPT | rows of 65 may go into departure 13's pin move |
-| dq | DO NOT ADOPT (`adopt_new` false, or exit 4) | it stays out; the reading is recorded with the condition that failed |
-| dq | NO VERDICT (exit 3, or its tests cut) | it stays out of departure 13; `dq\card.log` or `dq\tests.log` is read before a new run, in a pause of its own |
+| dq | DO NOT ADOPT (`adopt_new` false, or exit 4 with its tests failed) | it stays out; the reading is recorded with the condition that failed |
+| dq | NO VERDICT (exit 3 by its launch bound, its tests cut while they waited for the lock, or skipped without the card) | it stays out of departure 13; `dq\card.log` or `dq\tests.log` is read before a new run, in a pause of its own |
 | fp16 | ADOPT | the copy may go into departure 13's pin move; `own_mb` and torch's peaks go into departure 13 either way (departure 10's levels are set against what the teaching holds) |
 | fp16 | OPEN (the decision) | run once more, in a pause of its own; open twice, it stays out of departure 13 and the cause is read first |
 | fp16 | DO NOT ADOPT | it stays out; the parameter and layer that differ (`against_the_first_*`) and the cause are found |
 | either | NOT RUN (exit 2), or not started | run in a later pause |
-| either | NOT READ (an end the check did not read) | it stays out of departure 13; its end is read first |
+| either | NOT READ (an end none of the check's own) | it stays out of departure 13; its end is read first. Nothing more ran on the card in the pause |
 | either | a fault, `NOT_ORDINARY`, or the file `OPEN` left standing | `LAUNCH_WAIT` in the run's folder before the teaching goes on (below) |
 
 Departure 12's relaunch does not wait on the verdicts, only on
@@ -251,17 +300,28 @@ branch merged and departure 13 written first, with the reading.
   - a check's exit 5;
   - a display reset since the check began, or a count that could not be
     read; a start of the display driver;
-  - a HIP error in the check's console or in its logs;
-  - a check ended by a crash (a status over 255);
-  - a check past the runner's bound.
+  - a HIP error in the check's console or in its logs: torch's text, a
+    runtime status's name, or the project's kernels' "returned hipError
+    <n>" (`check_hip`);
+  - a check ended by a crash (a status over 255; for fp16, which has no
+    exit 3, abort()'s 3 too);
+  - a check past the runner's bound;
+  - an end of dq's read as a fault (above, "How the runner reads dq's
+    ends"): its tests' or its timing worker's crash, or its tests cut at
+    20 minutes other than while they waited for the lock.
+- **An end that is none of the check's own** (NOT READ: for dq, a status
+  other than 0, 2, 3 and 4, or a 4 whose tests' status is no failure;
+  for fp16, other than 0 and 2) **stops the pause too:** nothing more
+  runs on the card (exit 3).
 - **The dq check leaves `OPEN` in the output folder** while it runs,
   since its timing's launches are not waited for, as the run's legs leave
   `LEG_OPEN`. It is removed once the runner has read the check's end.
-  Ordinary ends are the check's own (exits 0, 2, 3 and 4), or a stop of
-  the runner's (ABORT), with no reset, no driver start and no HIP error.
-  Every other end is written to `NOT_ORDINARY`: another status, an error
-  of the runner's, a fault. The fp16 check waits at every launch, so its
-  ends other than a fault are only recorded (a part with no decision).
+  Ordinary ends are the check's own as the runner reads them (a decision,
+  NO VERDICT or NOT RUN), or a stop of the runner's (ABORT), with no
+  reset, no driver start and no HIP error. Every other end is written to
+  `NOT_ORDINARY`: NOT READ, an error of the runner's, a fault. The fp16
+  check waits at every launch, so its ends other than a fault are only
+  recorded (a part with no decision).
 - **`OPEN` left standing** means a runner killed mid-check, or a machine
   that went down. Any of `FAULT`, `NOT_ORDINARY` or a standing `OPEN`
   means `LAUNCH_WAIT` goes into the run's folder before the teaching goes
@@ -316,7 +376,14 @@ branch merged and departure 13 written first, with the reading.
    Do not run the runner in the foreground of a call that can be cut: a
    runner killed on Windows leaves its check on the card unwatched.
 4. **Wait** for `ENDED` in the output folder (its first word is the exit
-   status), following `runner.log`. `CARD_DONE` comes first.
+   status), following `runner.log`. `CARD_DONE` comes first; its latest
+   time is in `runner.log`'s line "the checks passed".
+   - If neither `runner.log` nor `ENDED` is in the output folder a
+     minute after the launch, read
+     `C:\Users\momom2\wesnoth_runs\pause_c_20261219.console.log`: the
+     runner refused its arguments before anything ran (exit 2), for
+     example an output folder left from an earlier start that is neither
+     empty nor a refused start. Nothing was on the card.
 5. **Before removing the STOP file,** once `CARD_DONE` or `ENDED`
    stands:
 
@@ -364,6 +431,8 @@ All in the output folder:
 ## Files
 
 - `run_pause_c.py`: the runner.
+- `readings.py`: how the runner reads each check's end, its verdict by
+  its own rule and exits.
 - `checks.py`: a copy of pause A's `checks.py`
   (`training/metrics/pause_a_20261218/checks.py`, on `main` since the
   merge 6233017f, as at 69a9ee73). Its functions are pause A's byte for
@@ -374,8 +443,9 @@ All in the output folder:
 - `launch_pause_c.ps1`: pause A's launcher with its names changed; it
   also refuses while a runner of pause A lives.
 - `tests/test_pause_c_20261219.py`: on the CPU, the refusals before the
-  pause, and the order, the markers, the bounds and the records with each
-  check replaced by a fake that exits as told.
+  pause, and the order, the markers, the bounds, the readings of each end
+  and the records with each check replaced by a fake that writes its
+  outputs and exits as told.
 
 ## Result
 
