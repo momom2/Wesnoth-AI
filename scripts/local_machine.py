@@ -331,6 +331,12 @@ WAIT_COPIES_ONLY = "--wait-copies-only"
 COPIES_IN_QUEUE_ENV = {"PAL_DISABLE_SDMA": "1"}
 COPIES_IN_QUEUE = "--copies-in-queue"
 UNWAITED_LAUNCHES = (WAIT_COPIES_ONLY, COPIES_IN_QUEUE)    # a tool given either: its launches do not wait
+# The runtime's settings a tool under COPIES_IN_QUEUE holds exactly the
+# mode's of, as the speed check measured it: the waits, the copy engine,
+# direct dispatch (which changes where a command waits: wesnoth_ai/
+# host_copy.py), and the runtime's own logging, which writes at each call.
+RUNTIME_MODE_SETTINGS = ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY", "PAL_DISABLE_SDMA", "HIP_LAUNCH_BLOCKING",
+                         "AMD_DIRECT_DISPATCH", "AMD_LOG_LEVEL", "AMD_LOG_MASK", "AMD_LOG_LEVEL_FILE")
 
 
 def tool_waits(env: dict) -> str:

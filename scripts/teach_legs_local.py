@@ -77,8 +77,8 @@ start has been logged for DRIVER_QUIET_MIN minutes.
 - Under either option it writes LAUNCH_WAIT like every end that is not
   ordinary, with the driver named in it. The failure is not the
   launches' doing, but what lets them not wait was read on the driver
-  before: the order test (training/metrics/wait_cause_20261216) is run
-  on the new one before the file is removed.
+  before: the option's order test is run on the new one before the file
+  is removed (ORDER_TEST: under --copies-in-queue the extended one).
 - The match plays an attempt again by itself after such a start
   (scripts/match_local.py), and lists it in its warnings.log
   (`driver_ends`): one listed writes LAUNCH_WAIT as well, however the
@@ -138,6 +138,9 @@ LEG_OPEN = "LEG_OPEN"             # a file in --out while a tool's launches do n
 # steps: 30 min at the default, twice the longest gap between two steps of
 # the first 2,393 (15 min).
 SUSPECT_SHARE = 0.5
+# The order test owed on a new driver, by the option (module docstring, "A start of the display driver").
+ORDER_TEST = {WAIT_COPIES_ONLY: "training/metrics/wait_cause_20261216/run_copy_tests.ps1",
+              COPIES_IN_QUEUE: "training/metrics/no_drain_20261219/run_order_tests.py"}
 MATCH = "scripts/match_local.py"
 # A match's game is killed past this many minutes: run_elo_batch's own
 # limit, under which legs 1 to 4 were played, so the legs' series stays one
@@ -199,6 +202,7 @@ class Legs:
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
         self.unwaited = WAIT_COPIES_ONLY if args.wait_copies_only else COPIES_IN_QUEUE if args.copies_in_queue else None
+        self.owed = f"the order test is owed on this driver ({ORDER_TEST[self.unwaited or WAIT_COPIES_ONLY]})"
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         # The reading for a tool whose launches did not wait: no count is not "none".
@@ -352,7 +356,7 @@ class Legs:
                 if started > 0:
                     self.leg_driver = (f"the {name} ended rc={rc} as Windows configured or started the display "
                                        f"driver ({started} such event(s))")
-                    bad = f"{self.leg_driver}: the order test is owed on this driver"
+                    bad = f"{self.leg_driver}: {self.owed}"
                 else:
                     bad = f"the {name} ended rc={rc} while its launches did not wait"
             else:
@@ -406,7 +410,7 @@ class Legs:
             why = (f"the match at step {step} had {len(ends)} attempt(s) end at a start of the display driver "
                    f"(the last: {ends[-1]})")
             log(self.out, why, name="warnings.log")
-            self.wait_back(f"{why}: the order test is owed on this driver")
+            self.wait_back(f"{why}: {self.owed}")
 
     def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
         """The match of the network after `step` steps: its line in
@@ -433,7 +437,7 @@ class Legs:
                 break
             # The match failed at a start of the display driver: it is played on from its games on disk.
             why = f"the match at step {step} ended rc={rc} as Windows configured or started the display driver"
-            self.wait_back(f"{why}: the order test is owed on this driver")
+            self.wait_back(f"{why}: {self.owed}")
             status = self.after_driver(why)
             if status is not None:
                 self.status = status
@@ -534,8 +538,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "of 2026-12-04 took 2.4 a step)")
     ap.add_argument("--step-stall-min", type=float, default=60.0,
                     help="a leg is cut when its tool takes no step for this many minutes of its running (the "
-                         "longest of the first 2,393 steps took 15); under --wait-copies-only a tool stopped "
-                         "after half of it without a step puts the launches' wait back")
+                         "longest of the first 2,393 steps took 15); under either option of the waits a tool "
+                         "stopped after half of it without a step puts the launches' wait back")
     ap.add_argument("--match-games", type=int, default=800)
     ap.add_argument("--match-jobs", type=int, default=64, help="games in flight in a match")
     ap.add_argument("--match-worker-games", type=int, default=8)

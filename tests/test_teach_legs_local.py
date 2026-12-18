@@ -250,9 +250,10 @@ def test_a_leg_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path, 
     ended rc=1 as the vendor's installer replaced the driver, with no
     display reset. Such an end is not the tool's and does not stop the
     run: no STOP file, and the leg runs again once no start is logged any
-    more (here at the second asking). Under --wait-copies-only it runs
-    again serialized: LAUNCH_WAIT is written with the driver named in it,
-    since the order test is owed on the new driver."""
+    more (here at the second asking). Under either option it runs again
+    serialized: LAUNCH_WAIT is written with the driver named in it, since
+    the option's order test is owed on the new driver (under
+    --copies-in-queue the extended one)."""
     fake = FailingLegs(1, elo=lambda step: 0.0, games_end=10)
     answers = [4, 2, 0]                     # at the failed end, then twice while the driver settles
     legs = _legs(tmp_path, fake, *flag, driver_starts=_driver_starts(answers))
@@ -264,6 +265,8 @@ def test_a_leg_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path, 
     if flag:
         why = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
         assert "display driver" in why and "the order test is owed on this driver" in why
+        assert ("training/metrics/no_drain_20261219/run_order_tests.py" in why) == (flag == (tl.COPIES_IN_QUEUE,))
+        assert ("training/metrics/wait_cause_20261216/run_copy_tests.ps1" in why) == (flag == (tl.WAIT_COPIES_ONLY,))
     said = (legs.out / "runner.log").read_text(encoding="utf-8")
     assert "ended rc=1 as Windows configured or started the display driver (4 such event(s))" in said
     assert "display driver" in (legs.out / "warnings.log").read_text(encoding="utf-8")
@@ -434,7 +437,8 @@ def test_a_tool_that_takes_no_step_is_cut_and_one_that_takes_steps_is_not(tmp_pa
     assert legs.run() == 0 and not (legs.out / "STOP").exists() and not (legs.out / tl.LAUNCH_WAIT).exists()
 
 
-def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_runs(tmp_path):
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_runs(tmp_path, flag):
     """LEG_OPEN holds when the tool began and which leg it is, only under
     the flag, only while the tool runs, and not once LAUNCH_WAIT stands."""
     fake = FakeTools(elo=lambda step: 0.0, games_end=10)
@@ -444,7 +448,7 @@ def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_ru
         marker = Path(out) / tl.LEG_OPEN
         seen.append((name, marker.read_text(encoding="utf-8").splitlines() if marker.exists() else None))
         return fake(out, name, cmd, *a, **kw)
-    legs = _legs(tmp_path / "with", spy, tl.WAIT_COPIES_ONLY)
+    legs = _legs(tmp_path / "with", spy, flag)
     t0 = time.time()
     assert legs.run() == 0 and not (legs.out / tl.LEG_OPEN).exists()
     assert [name for name, _ in seen] == ["leg to step 10", "match at step 10", "leg to step 20"]
@@ -455,7 +459,7 @@ def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_ru
     seen.clear()
     assert _legs(tmp_path / "without", spy).run() == 0 and all(marker is None for _, marker in seen)
     seen.clear()
-    back = _legs(tmp_path / "back", spy, tl.WAIT_COPIES_ONLY)
+    back = _legs(tmp_path / "back", spy, flag)
     (back.out / tl.LAUNCH_WAIT).write_text("a person has not removed it\n", encoding="utf-8")
     assert back.run() == 0 and all(marker is None for _, marker in seen) and _waits(fake)[-2:] == [False, False]
 
@@ -485,15 +489,16 @@ def test_a_tool_whose_end_no_runner_saw_puts_the_wait_back(tmp_path, marker, fla
     assert not (legs.out / "warnings.log").exists()
 
 
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
 @pytest.mark.parametrize("error", [OSError("no room left on the disk"), KeyboardInterrupt()])
-def test_an_error_or_an_interruption_of_the_runners_during_a_leg_puts_the_wait_back(tmp_path, error):
+def test_an_error_or_an_interruption_of_the_runners_during_a_leg_puts_the_wait_back(tmp_path, error, flag):
     """An error on the runner's side while the tool's launches do not wait
     (it could not write its log, say), or its interruption, tells nothing
     of how the tool ended: the wait at each launch is back, and the error
     is raised as it was."""
     def broken(out, name, cmd, *a, **kw):
         raise error
-    legs = _legs(tmp_path, broken, tl.WAIT_COPIES_ONLY)
+    legs = _legs(tmp_path, broken, flag)
     with pytest.raises(type(error)):
         legs.run()
     why = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
@@ -611,7 +616,8 @@ def test_a_display_reset_while_a_match_waits_for_the_card_is_not_the_matchs(tmp_
         encoding="utf-8")
 
 
-def test_a_reset_during_a_match_is_not_lost_behind_a_stop(tmp_path):
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_a_reset_during_a_match_is_not_lost_behind_a_stop(tmp_path, flag):
     """A match's tool stopped (a STOP file) after a display reset while it
     ran: the reset is read first, so the run stops for it, with its
     reason, and the launches' wait is back."""
@@ -622,12 +628,12 @@ def test_a_reset_during_a_match_is_not_lost_behind_a_stop(tmp_path):
             fake.calls.append((name, list(cmd), 0))
             raise ToolStopped("a STOP file")
         return fake(out, name, cmd, *a, **kw)
-    legs = _legs(tmp_path / "reset", stopped_match, tl.WAIT_COPIES_ONLY, resets=_reset_during(fake, "match"))
+    legs = _legs(tmp_path / "reset", stopped_match, flag, resets=_reset_during(fake, "match"))
     assert legs.run() == tl.EXIT_FAILED
     for name in ("STOP", tl.LAUNCH_WAIT):
         assert "display-driver reset(s) (System event 4101) during the match at step 10" in (
             legs.out / name).read_text(encoding="utf-8")
-    quiet = _legs(tmp_path / "quiet", stopped_match, tl.WAIT_COPIES_ONLY)
+    quiet = _legs(tmp_path / "quiet", stopped_match, flag)
     assert quiet.run() == tl.EXIT_STOP and not (quiet.out / tl.LAUNCH_WAIT).exists()
     assert not (quiet.out / "STOP").exists()
 

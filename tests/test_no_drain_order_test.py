@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from helpers.no_drain import listing, load, quiet, refusals  # noqa: E402
+from helpers.no_drain import REPO, faults_in_the_run, listing, load, quiet, refusals  # noqa: E402
 from helpers.no_drain import stopped_run as make_stopped_run  # noqa: E402
 
 
@@ -134,6 +135,20 @@ def test_the_verdict_passes_only_on_the_registered_readings(tmp_path, verdict):
     assert event["verdict"] == "FAIL" and "event:big1:1x1024" in event["P1_k0nosdma_wrong"]["order_test"]
 
 
+@pytest.mark.parametrize("record, wrong", [("order_test", 109), ("order_test_driver_20261217", 120)])
+def test_p2_reads_the_case_the_order_test_wrote_on_the_card(tmp_path, verdict, record, wrong):
+    """P2's case is the one order_test.py names: the records of 2026-12-16
+    and -17 under k0 (training/metrics/wait_cause_20261216) read through
+    the verdict give the 109 and 120 wrong readings on record, and P2
+    holds. A rename on either side would read 0, NOT INFORMATIVE for
+    ever."""
+    folder = _records(tmp_path / record, verdict)
+    real = REPO / "training" / "metrics" / "wait_cause_20261216" / record / "k0.json"
+    verdict.record_path(folder, "k0", "order_test").write_text(real.read_text(encoding="utf-8"), encoding="utf-8")
+    v = verdict.verdict(folder)
+    assert (v["verdict"], v["P2_k0_case_wrong"], v["held"]["P2"]) == ("PASS", wrong, True)
+
+
 def test_the_verdict_is_incomplete_unless_every_process_ended_well_under_its_setting(tmp_path, verdict):
     """INCOMPLETE: a program not run or with no record, a status other than
     0, a display reset (in labels.json or in the record), a start of the
@@ -182,17 +197,22 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
     """Each setting's two programs in turn, each in a process of its own
     with the setting's variables and none of the others (the caller's
     AMD_SERIALIZE_COPY and AMD_LOG_LEVEL not inherited); OPEN while they
-    run, the machine held awake. Ends:
-    - all run: the verdict, PASS here (0), OPEN removed;
-    - a fault (5), FAULT naming the program and its end, no later program
-      run: a failed program, a cut, a display reset or a reset count that
-      could not be read (asked strictly), a start of the display driver;
+    run, and LEG_OPEN naming the test in the run's folder, the machine
+    held awake. Ends:
+    - all run: the verdict, PASS here (0), with the test's start and end,
+      OPEN and LEG_OPEN removed;
+    - a fault (5), FAULT naming the program and its end, its text added to
+      the run's LAUNCH_WAIT, no later program run: a failed program, a cut,
+      a display reset or a reset count that could not be read (asked
+      strictly), a start of the display driver, each read after a stop for
+      the user's programs too; a stop past half the program's cut;
     - a driver count that could not be read is no start;
-    - stopped for the user's programs, or a program that could not run
-      (3): exit 2, no FAULT.
+    - stopped for the user's programs with none of those, or a program that
+      could not run (3): exit 2, no FAULT.
     --log-reduce runs the reduction once more under the API log and counts
     its fills."""
     from scripts.local_machine import RESET_CHECK_TIMED_OUT
+    from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN
     events = []
     quiet(tests_runner, monkeypatch, events)
     monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
@@ -203,8 +223,10 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
         def run_one(out, name, cmd, env, poll):
             label = cmd[cmd.index("--label") + 1]
             program = "order_test" if name == label else name.split(".", 1)[1]
+            marker = stopped_run / LEG_OPEN
             events.append((name, cmd, {k: env.get(k) for k in tests_runner.SETTINGS if env.get(k)},
-                           (out / "OPEN").exists()))
+                           (out / "OPEN").exists() and marker.exists()
+                           and f"out {out})" in marker.read_text(encoding="utf-8")))
             if program == "reduce_log":
                 (out / "reduce_api.log_123").write_text(
                     ":3: :0 : 5 us:  \x1b[32m hipMemsetAsync ( 0000000400000000, 0, 32, char array:<null> ) "
@@ -213,12 +235,14 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
                 src = verdict.record_path(good, label, program)
                 Path(cmd[cmd.index("--out") + 1]).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
             if name == at:
-                return {"exit": None if end in ("cut", "stopped") else end, "seconds": 1.0,
-                        "stopped": "a game" if end == "stopped" else None, "cut": end == "cut"}
+                return {"exit": None if end in ("cut", "stopped", "late") else end,
+                        "seconds": tests_runner.CUT_MIN * 30.0 if end == "late" else 1.0,
+                        "stopped": "a game" if end in ("stopped", "late") else None, "cut": end == "cut"}
             return {"exit": 0, "seconds": 1.0, "stopped": None, "cut": False}
         return run_one
     args = ["--run", str(stopped_run), "--pinned-root", str(tmp_path / "worktrees")]
     before = listing(stopped_run)
+    t0 = time.time()
     assert tests_runner.main(args + ["--out", str(tmp_path / "all"), "--log-reduce"], runner=fake(),
                              resets=lambda t0, strict=False: 0, starts=lambda t0: 0) == 0
     assert events[0] == "awake"
@@ -234,11 +258,13 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
     assert not (tmp_path / "all" / "OPEN").exists() and not (tmp_path / "all" / "FAULT").exists()
     done = json.loads((tmp_path / "all" / "verdict.json").read_text(encoding="utf-8"))
     assert done["verdict"] == "PASS" and done["reduce_fills_shown"] == "shown"
+    assert t0 <= done["began"] <= done["ended"] <= time.time() and listing(stopped_run) == before
 
     cases = [  # (the end, the program it ends, resets, starts, exit, a fault)
         (1, "k0c3.more", 0, 0, 5, True), ("cut", "k3", 0, 0, 5, True), (0, "k0", 1, 0, 5, True),
         (0, "k3", RESET_CHECK_TIMED_OUT, 0, 5, True), (0, "k0nosdma", 0, 1, 5, True),
-        ("stopped", "k0c3", 0, 0, 2, False), (3, "k0nosdma.more", 0, 0, 2, False), (0, "k3", 0, -1, 0, False)]
+        ("stopped", "k0c3", 0, 0, 2, False), (3, "k0nosdma.more", 0, 0, 2, False), (0, "k3", 0, -1, 0, False),
+        ("stopped", "k0", 1, 0, 5, True), ("stopped", "k3.more", 0, 1, 5, True), ("late", "k0nosdma", 0, 0, 5, True)]
     for n, (end, at, resets, starts, want, fault) in enumerate(cases):
         del events[:]
         asked = []
@@ -258,6 +284,25 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
         if fault:
             text = (out / "FAULT").read_text(encoding="utf-8")
             assert at in text and str(out) in text and f"display resets {resets}" in text, n
+            assert ("a stop (a game)" in text) == (end in ("stopped", "late")), n
+            assert ("past half its cut" in text) == (end == "late"), n
+            faults_in_the_run(stopped_run, text)
+        assert all(e[3] for e in events[1:]) and listing(stopped_run) == before, n
+    (stopped_run / LAUNCH_WAIT).write_text("a driver update\n", encoding="utf-8")       # the test may run beside it
+    del events[:]
+    assert tests_runner.main(args + ["--out", str(tmp_path / "beside")], runner=fake(1, "k3"),
+                             resets=lambda t0, strict=False: 0, starts=lambda t0: 0) == 5
+    held = (stopped_run / LAUNCH_WAIT).read_text(encoding="utf-8").splitlines()
+    assert held[0] == "a driver update" and held[1] == (tmp_path / "beside" / "FAULT").read_text(
+        encoding="utf-8").strip() and len(held) == 2
+    (stopped_run / LAUNCH_WAIT).unlink()
+
+    def interrupted(*a, **k):
+        raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        tests_runner.main(args + ["--out", str(tmp_path / "killed")], runner=interrupted)
+    assert (tmp_path / "killed" / "OPEN").exists() and (stopped_run / LEG_OPEN).exists()
+    (stopped_run / LEG_OPEN).unlink()
     assert listing(stopped_run) == before
 
 
@@ -277,3 +322,22 @@ def test_the_fills_are_counted_from_the_runtimes_api_log(tmp_path, tests_runner)
              "9 us: [pid:7 tid:0x1a] hipMemsetAsync ( 0x400, 0, 32, stream:<null> )"]
     (tmp_path / "reduce_api.log_77").write_text("\n".join(lines) + "\n", encoding="utf-8")
     assert tests_runner.memsets_by_size(tmp_path, "reduce_api.log") == {"128": 1, "32": 2}
+
+
+def test_the_checks_count_the_runs_programs_and_each_other_as_alive(monkeypatch):
+    """Pause A's list of the run's programs (a match's children and the
+    simple loop among them) and this folder's own card checks: none may be
+    alive when a check starts, so that one job is on the card at a time.
+    The markers in the run's folder are the legs' own, and a stop is read
+    as an ordinary one only before half the process's cut."""
+    from scripts import teach_legs_local as tl
+    marks = load("check_marks")
+    asked = []
+    monkeypatch.setattr(marks._pause_a, "tools_alive", lambda names: asked.append(names) or ["pid 7: speed_check.py"])
+    assert marks.tools_alive() == ["pid 7: speed_check.py"] and len(asked) == 1
+    for name in ("pg_teach", "teach_legs_local", "chain_20261207", "match_local", "run_elo_batch",
+                 "eval_inference_server", "elo_eval_game", "simple_loop_local", "pg_game_pass", "run_pause_a",
+                 "run_order_tests", "order_test_more", "speed_check"):
+        assert name in asked[0], name
+    assert (marks.LEG_OPEN, marks.LAUNCH_WAIT) == (tl.LEG_OPEN, tl.LAUNCH_WAIT)
+    assert marks.suspect_stop(450.0, 15.0) and not marks.suspect_stop(449.0, 15.0)

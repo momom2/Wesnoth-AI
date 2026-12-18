@@ -21,20 +21,27 @@ sums made the fills the pass makes (informative, not a pass rule).
 It refuses to start (exit 2) unless this checkout does not lie under
 --pinned-root, --out lies neither there nor in the run's folder and is
 new or empty, the run is stopped (its STOP file stands and no tool of the
-run is alive), the card is visible and the machine's user's programs do
-not hold it (scripts/gpu_yield.py). LAUNCH_WAIT may stand: after a start
-of the display driver this test is what is run before it is removed. It
-stops (exit 2) if the user's programs take the card, or a program could
-not run (order_test_more.py's 3). It holds the machine awake.
+run, nor another card check, is alive: check_marks.py, RUN_TOOLS), no
+LEG_OPEN stands in the run's folder, the card is visible and the
+machine's user's programs do not hold it (scripts/gpu_yield.py).
+LAUNCH_WAIT may stand: after a start of the display driver this test is
+what is run before it is removed. It stops (exit 2) if the user's
+programs take the card, or a program could not run (order_test_more.py's
+3). It holds the machine awake.
 
-While the programs run, the file OPEN stands in the out folder; an
-ordinary end removes it. A fault replaces it with FAULT (exit 5) and no
-later program is run: a program that failed or was cut (CUT_MIN), a
-health check that failed, a display reset or a reset count that could not
-be read, a start of the display driver. FAULT's text is the one
-LAUNCH_WAIT takes in the run's folder before the teaching goes on
-(README.md, "After a fault"). At the end it prints order_verdict.py's
-verdict (exit 0 when it reads PASS, 1 otherwise).
+While the programs run, OPEN stands in the out folder and LEG_OPEN in the
+run's (check_marks.py); an ordinary end removes both. A fault replaces
+OPEN with FAULT, writes its text in the run's LAUNCH_WAIT, and no later
+program is run (exit 5): a program that failed or was cut (CUT_MIN), a
+health check that failed, a display reset or a reset count that could
+not be read, a start of the display driver, each read after a program
+whatever ended it, a stop for the user's programs included; and a
+program stopped past half its cut (check_marks.SUSPECT_SHARE). A test
+killed, or a machine that went down, leaves LEG_OPEN, which the legs'
+next start turns into LAUNCH_WAIT. At the end it writes order_verdict.py's
+verdict in verdict.json, with the test's start and end (`began`, `ended`,
+epoch seconds: the speed check reads them), and prints it (exit 0 when it
+reads PASS, 1 otherwise).
 """
 from __future__ import annotations
 
@@ -58,10 +65,12 @@ for _p in (REPO, WAIT_CAUSE, PAUSE_A, HERE):
 
 import order_verdict  # noqa: E402
 from amd_api_log import ENTRY, LINE, _args  # noqa: E402
+from check_marks import (SETTLE_S, close_marks, fault_marks, marks_refusal, open_marks,  # noqa: E402
+                         suspect_stop, tools_alive)
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (display_driver_starts_since, display_resets_since, keep_awake,  # noqa: E402
                                    kill_tree, require_visible_gpu)
-from two_steps_both_ways import OTHERS_MB, tools_alive  # noqa: E402
+from two_steps_both_ways import OTHERS_MB  # noqa: E402
 
 LABELS = order_verdict.LABELS
 # Every variable the runtime reads that a setting sets or that changes what the programs read: none is inherited.
@@ -119,6 +128,9 @@ def refusal(a: argparse.Namespace) -> Optional[str]:
         return f"{a.out} lies in the run's folder or under {a.pinned_root}: a folder of its own"
     if not (a.run / "STOP").exists() or tools_alive():
         return "the run is not stopped: a STOP file in its directory first, and its tool gone"
+    why = marks_refusal(a.run)
+    if why:
+        return why
     if a.out.exists() and any(a.out.iterdir()):
         return f"{a.out} is not empty"
     return None
@@ -153,7 +165,8 @@ def run_one(out: Path, name: str, cmd: List[str], env: Dict[str, str], poll: Cal
 def main(argv: Optional[List[str]] = None, runner=run_one, resets=display_resets_since,
          starts=display_driver_starts_since) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--run", type=Path, required=True, help="the teaching's directory (read only)")
+    ap.add_argument("--run", type=Path, required=True,
+                    help="the teaching's directory: read, and LEG_OPEN while the programs run (check_marks.py)")
     ap.add_argument("--out", type=Path, required=True, help="a new folder")
     ap.add_argument("--labels", nargs="+", choices=list(LABELS), default=list(LABELS))
     ap.add_argument("--log-reduce", action="store_true", help="the reduction once more, under the API log")
@@ -180,10 +193,10 @@ def main(argv: Optional[List[str]] = None, runner=run_one, resets=display_resets
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
     keep_awake()
-    opened = a.out / "OPEN"
-    opened.write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')} the order test runs on the card. Left standing with "
-                      f"no test alive: it was killed or the machine went down, a fault (README.md, 'After a "
-                      f"fault')\n", encoding="utf-8")
+    began = time.time()
+    open_marks(a.out, a.run, f"the extended order test (training/metrics/no_drain_20261219/run_order_tests.py, out "
+                             f"{a.out})", "the order test runs on the card. Left standing with no test alive: it was "
+                                          "killed or the machine went down, a fault (README.md, 'After a fault')")
     runs: Dict[str, Dict] = {}
     parts = [(label, program, {}) for label in a.labels for program in PROGRAMS]
     if a.log_reduce:
@@ -196,6 +209,9 @@ def main(argv: Optional[List[str]] = None, runner=run_one, resets=display_resets
         cmd += ["--only", "reduce"] if program == "reduce_log" else []
         t0 = time.time()
         run = runner(a.out, stem, cmd, label_env(label, extra=extra), theirs)
+        if "AMD_SERIALIZE_KERNEL" not in LABELS[label]:
+            time.sleep(SETTLE_S)                  # its launches did not wait
+        # Read after every program, a stop included: a reset is not lost behind one.
         run["resets"], run["starts"] = resets(t0, strict=True), starts(t0)
         if program == "reduce_log":
             run["memsets_by_size"] = memsets_by_size(a.out, "reduce_api.log")
@@ -204,22 +220,28 @@ def main(argv: Optional[List[str]] = None, runner=run_one, resets=display_resets
             runs.setdefault(label, {})[program] = run
         (a.out / "labels.json").write_text(json.dumps(runs, indent=1) + "\n", encoding="utf-8")
         failed = run["exit"] not in (0, EXIT_NOT_RUN) and run["stopped"] is None
-        if run["resets"] or run["starts"] > 0 or failed:
-            end = ("cut" if run["cut"] else f"exit status {run['exit']}") + \
-                f", display resets {run['resets']}, display driver starts {run['starts']}"
-            (a.out / "FAULT").write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')} the extended order test "
-                                         f"({stem}, out {a.out}) ended in a fault: {end}\n", encoding="utf-8")
-            opened.unlink()
-            print(f"FAULT: {stem} ended {end}. Leave the run's STOP file standing, write LAUNCH_WAIT in {a.run} "
-                  f"with the text of {a.out / 'FAULT'} before the teaching goes on, and tell the run's session "
-                  f"(README.md, 'After a fault')")
+        late = run["stopped"] is not None and suspect_stop(run["seconds"], CUT_MIN)
+        if run["resets"] or run["starts"] > 0 or failed or late:
+            if run["cut"]:
+                end = "cut"
+            elif run["stopped"] is not None:
+                end = f"a stop ({run['stopped']}) after {run['seconds'] / 60:.1f} min" + (
+                    f", past half its cut of {CUT_MIN:.0f} min" if late else "")
+            else:
+                end = f"exit status {run['exit']}"
+            end += f", display resets {run['resets']}, display driver starts {run['starts']}"
+            fault_marks(a.out, a.run, f"{time.strftime('%Y-%m-%d %H:%M:%S')} the extended order test ({stem}, out "
+                                      f"{a.out}) ended in a fault: {end}")
+            print(f"FAULT: {stem} ended {end}. LAUNCH_WAIT is written in {a.run} with the text of "
+                  f"{a.out / 'FAULT'}: leave the run's STOP file standing and tell the run's session (README.md, "
+                  f"'After a fault')")
             return 5
         if run["stopped"] is not None or run["exit"] == EXIT_NOT_RUN:
-            opened.unlink()
+            close_marks(a.out, a.run)
             print(f"{stem}: {'stopped (' + run['stopped'] + ')' if run['stopped'] else 'not run'} ({stem}.log)")
             return 2
-    opened.unlink()
-    v = order_verdict.verdict(a.out)
+    close_marks(a.out, a.run)
+    v = {**order_verdict.verdict(a.out), "began": began, "ended": time.time()}
     (a.out / "verdict.json").write_text(json.dumps(v, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(v, indent=1))
     return 0 if v["verdict"] == "PASS" else 1

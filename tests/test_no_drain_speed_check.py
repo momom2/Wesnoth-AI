@@ -15,7 +15,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from helpers.no_drain import listing, load, quiet, refusals  # noqa: E402
+from helpers.no_drain import faults_in_the_run, listing, load, quiet, refusals  # noqa: E402
 from helpers.no_drain import stopped_run as make_stopped_run  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
 
@@ -94,12 +94,13 @@ def _against(differ=None, bits=()):
             "bits_differ": sorted(set(differ) | set(bits))}
 
 
-def _takes(seconds, sums=None, across=None, within_old=None, copy=(5.0, 0.0), parts=None):
+def _takes(seconds, sums=None, across=None, within_old=None, within_new=None, copy=(5.0, 0.0), spill=(0.0, 0.0)):
     """Six takes in the registered order with their seconds; the sums of
     each (the same unless given); what differs against the first old take
-    in the new takes (`across`) and in the old ones (`within_old`); the
-    copy engine's busiest share in the old and the new takes (None: no
-    reading)."""
+    in the new takes (`across`) and in the old ones (`within_old`), and
+    against the first new take in the later new ones (`within_new`); the
+    copy engine's busiest share and the rise of the main memory the card
+    reads through in the old and the new takes (None: no reading)."""
     rows, first_new = [], None
     for i, (way, s) in enumerate(zip(("old", "new", "new", "old", "old", "new"), seconds)):
         row = {"take": i + 1, "way": way, "seconds": s, "gradient_s": s - 0.5, "reads_s": 0.3, "writes_s": 0.2,
@@ -107,23 +108,27 @@ def _takes(seconds, sums=None, across=None, within_old=None, copy=(5.0, 0.0), pa
         if i >= 1:
             row["against_the_first_old"] = _against(within_old if way == "old" else across)
         if first_new is not None:
-            row["against_the_first_new"] = _against()
+            row["against_the_first_new"] = _against(within_new if way == "new" else None)
         if way == "new" and first_new is None:
             first_new = i
-        busy = copy[0] if way == "old" else copy[1]
-        row["engines"] = {"readings": 0} if busy is None else {"readings": 3, "engines_max": {"copy": busy}}
+        busy, rise = (copy[0], spill[0]) if way == "old" else (copy[1], spill[1])
+        row["engines"] = {"readings": 0} if busy is None else {"readings": 3, "engines_max": {"copy": busy},
+                                                                "own_shared_rise_mb": rise}
         rows.append(row)
     return rows
 
 
 def test_the_speed_rule_adopts_only_what_is_exact_acts_and_is_faster_past_the_bar(rule):
-    """ADOPT: the same bits, the copy engine idle in the new takes, and the
-    new mode at least MIN_GAIN faster by more than one way's takes differ.
-    The engines not shown is no bar; a new take on the copy engine is OPEN.
-    Faster under the bar, or not resolved, is OPEN; slower past the spread
-    is DO NOT ADOPT. A sum, or a parameter the old way repeats, that differs
-    is DO NOT ADOPT; the token row past the old way's spread is OPEN. The
-    takes must run in the registered order."""
+    """ADOPT: the same bits, the copy engine idle and no spill out of the
+    card's memory in the new takes, and the new mode at least MIN_GAIN
+    faster by more than one way's takes differ. The engines not shown is no
+    bar; a new take on the copy engine, or one whose memory spilled, is DO
+    NOT ADOPT; an old take whose memory spilled is OPEN. Faster under the
+    bar, or not resolved, is OPEN; slower past the spread is DO NOT ADOPT.
+    A sum, or a parameter the old way repeats, that differs anywhere (a new
+    take against the first new one too) is DO NOT ADOPT; the token row past
+    the old way's spread is OPEN. The takes must run in the registered
+    order."""
     assert rule.MIN_GAIN == 0.02 and rule.ORDER == ("old", "new", "new", "old", "old", "new")
     fast = [10.0, 9.0, 9.05, 10.05, 10.1, 9.1]
     d = rule.decide(_takes(fast))
@@ -133,7 +138,12 @@ def test_the_speed_rule_adopts_only_what_is_exact_acts_and_is_faster_past_the_ba
     assert rule.decide(_takes(fast, copy=(None, None)))["decision"] == "ADOPT"
     assert rule.decide(_takes(fast, copy=(0.0, 0.0)))["acts"] == "not shown"
     on_copy = rule.decide(_takes(fast, copy=(5.0, 1.0)))
-    assert (on_copy["decision"], on_copy["acts"]) == ("OPEN", "no")
+    assert (on_copy["decision"], on_copy["acts"]) == ("DO NOT ADOPT", "no")
+    spilled = rule.decide(_takes(fast, spill=(0.0, 24.5)))
+    assert (spilled["decision"], spilled["acts"]) == ("DO NOT ADOPT", "no")
+    assert spilled["shared_rise_mb"] == {"old": [0.0] * 3, "new": [24.5] * 3}
+    old_spilled = rule.decide(_takes(fast, spill=(24.5, 0.0)))
+    assert (old_spilled["decision"], old_spilled["acts"], old_spilled["old_take_spilled"]) == ("OPEN", "yes", True)
     under = rule.decide(_takes([10.0, 9.9, 9.9, 10.0, 10.0, 9.9]))
     assert (under["decision"], under["speed"]) == ("OPEN", "faster, under the bar")
     assert rule.decide(_takes([10.0, 9.0, 10.5, 10.05, 10.1, 9.1]))["speed"] == "not resolved"
@@ -141,6 +151,9 @@ def test_the_speed_rule_adopts_only_what_is_exact_acts_and_is_faster_past_the_ba
     assert (slower["decision"], slower["speed"]) == ("DO NOT ADOPT", "slower")
     assert rule.decide(_takes(fast, sums={5: ["01"] * 5 + ["02"]}))["decision"] == "DO NOT ADOPT"
     assert rule.decide(_takes(fast, across={"model.actor_head.weight": 1.0}))["decision"] == "DO NOT ADOPT"
+    among_new = rule.decide(_takes(fast, within_new={"model.actor_head.weight": 1.0}))
+    assert (among_new["decision"], among_new["differ_where_the_old_way_repeats"]) == (
+        "DO NOT ADOPT", ["model.actor_head.weight"])
     zero = rule.decide(_takes(fast, across={}, within_old={}))
     assert zero["decision"] == "ADOPT"
     as_the_card = rule.decide(_takes(fast, within_old={"model.layer": 2.0, TOKEN: 8.0},
@@ -183,24 +196,47 @@ def _speed_args(tmp_path, run):
             str(tmp_path / "order"), "--pinned-root", str(tmp_path / "worktrees")]
 
 
+def _order_test_ended(tmp_path, ended=None):
+    """The order test's verdict.json, as run_order_tests.py writes it at its
+    end (now, unless `ended`; "" for none recorded)."""
+    folder = tmp_path / "order"
+    folder.mkdir(exist_ok=True)
+    record = {"verdict": "PASS", "began": time.time() - 600}
+    if ended != "":
+        record["ended"] = time.time() if ended is None else ended
+    (folder / "verdict.json").write_text(json.dumps(record), encoding="utf-8")
+
+
 def test_the_speed_check_does_not_start_unless_the_run_is_stopped_the_order_test_passed_and_the_card_free(
         tmp_path, check, monkeypatch, stopped_run):
     """The refusals the order test's runner has, and: LAUNCH_WAIT standing
-    in the run's folder, an order test that did not read PASS."""
-    ran, events = [], []
+    in the run's folder; an order test that did not read PASS, or not in
+    this pause on this driver: no end recorded, an end before the run's
+    STOP file was written, a start of the display driver logged since its
+    end, or a count of the starts that could not be read."""
+    ran, events, asked = [], [], []
     quiet(check, monkeypatch, events)
     monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "PASS"})
 
-    def call(out, pinned):
+    def call(out, pinned, ended=None, driver=0):
+        _order_test_ended(tmp_path, ended)
         return check.main(_speed_args(tmp_path, stopped_run)[:-1] + [str(pinned), "--out", str(out)],
                           runner=lambda *a, **k: ran.append(a) or 0, resets=lambda t0, strict=False: 0,
-                          starts=lambda t0: 0, sampler=_Sampler)
+                          starts=lambda t0: asked.append(t0) or driver, sampler=_Sampler)
     refusals(tmp_path, stopped_run, check, monkeypatch, call)
     (stopped_run / "LAUNCH_WAIT").write_text("a driver update\n", encoding="utf-8")
     assert call(tmp_path / "waits", tmp_path / "worktrees") == 2
     (stopped_run / "LAUNCH_WAIT").unlink()
+    worktrees = tmp_path / "worktrees"
+    del asked[:]
+    assert call(tmp_path / "no_end", worktrees, ended="") == 2 and asked == []
+    stop = (stopped_run / "STOP").stat().st_mtime
+    assert call(tmp_path / "earlier", worktrees, ended=stop - 60) == 2 and asked == []
+    for driver in (1, -1):
+        assert call(tmp_path / f"driver{driver}", worktrees, ended=stop + 1, driver=driver) == 2
+        assert asked[-1] == stop + 1
     monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "NOT INFORMATIVE"})
-    assert call(tmp_path / "blind", tmp_path / "worktrees") == 2
+    assert call(tmp_path / "blind", worktrees) == 2
     assert ran == [] and events == []
 
 
@@ -212,14 +248,19 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     - six takes: result.json with the rule's decision, the engines' readings
       of each take's window in its row, OPEN removed, the saved gradients
       removed unless --keep-gradients (0);
-    - a fault (5), FAULT naming the take and its end, no take after it: a
-      failed take, a cut (124), a display reset or a reset count that could
-      not be read (asked strictly), a start of the display driver; a driver
-      count that could not be read is no start;
-    - a take that refused (2), or a stop for the user's programs: exit 2,
-      no FAULT.
-    Nothing is written in the run's folder."""
+    - a fault (5), FAULT naming the take and its end, its text in the run's
+      LAUNCH_WAIT, no take after it: a failed take, a cut (124), a display
+      reset or a reset count that could not be read (asked strictly), a
+      start of the display driver, each read after a stop for the user's
+      programs too; a stop past half the take's cut; a driver count that
+      could not be read is no start;
+    - a take that refused (2), or a stop for the user's programs with none
+      of those: exit 2, no FAULT.
+    LEG_OPEN stands in the run's folder while the takes run, naming the
+    check; an ordinary end, or one of exit 2, leaves the run's folder as it
+    was. A check interrupted leaves OPEN and LEG_OPEN standing."""
     from scripts.local_machine import COPIES_IN_QUEUE, RESET_CHECK_TIMED_OUT, WAIT_COPIES_ONLY, ToolStopped
+    from scripts.teach_legs_local import LEG_OPEN
     events = []
     quiet(check, monkeypatch, events)
     monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "PASS"})
@@ -228,7 +269,9 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     def fake(end=None, at=None):
         def run_tool(out, name, cmd, log_name, timeout_min, python, **kw):
             take = int(cmd[cmd.index("--take") + 1])
-            events.append((take, cmd, kw, (out / "OPEN").exists()))
+            marker = stopped_run / LEG_OPEN
+            events.append((take, cmd, kw, (out / "OPEN").exists() and marker.exists()
+                           and f"out {out})" in marker.read_text(encoding="utf-8")))
             if take == at and end == "stopped":
                 raise ToolStopped("a game at 80% of a GPU engine")
             if take == at and end not in (0, None):
@@ -242,6 +285,7 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
             return 0
         return run_tool
     args = _speed_args(tmp_path, stopped_run)
+    _order_test_ended(tmp_path)
     before = listing(stopped_run)
     out = tmp_path / "six"
     asked = []
@@ -252,43 +296,63 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     takes = events[1:]
     assert [WAIT_COPIES_ONLY in cmd for _, cmd, _, _ in takes] == [True, False, False, True, True, False]
     assert [COPIES_IN_QUEUE in cmd for _, cmd, _, _ in takes] == [False, True, True, False, False, True]
-    assert all(kw["serialize"] is True and kw["cwd"] == check.REPO and opened for _, _, kw, opened in takes)
+    assert all(kw["serialize"] is True and kw["cwd"] == check.REPO and marked for _, _, kw, marked in takes)
     assert "--group" not in takes[0][1] and all(cmd[cmd.index("--group") + 1] == "7" for _, cmd, _, _ in takes[1:])
     result = json.loads((out / "result.json").read_text(encoding="utf-8"))
     assert result["decision"]["decision"] == "ADOPT" and result["decision"]["acts"] == "yes"
     assert result["takes"][0]["engines"]["engines_max"] == {"copy": 5.0}
-    assert not (out / "OPEN").exists() and not list(out.glob("first_*.pt"))
+    assert not (out / "OPEN").exists() and not list(out.glob("first_*.pt")) and listing(stopped_run) == before
     del events[:]
+    # A driver count that could not be read after a take is no start (before the check, it refuses: above).
     assert check.main(args + ["--out", str(tmp_path / "kept"), "--keep-gradients"], runner=fake(),
-                      resets=lambda t0, strict=False: 0, starts=lambda t0: -1, sampler=_Sampler) == 0
+                      resets=lambda t0, strict=False: 0, starts=lambda t0: -1 if events else 0,
+                      sampler=_Sampler) == 0
     assert len(list((tmp_path / "kept").glob("first_*.pt"))) == 2
 
     cases = [  # (the end, the take it ends, resets, starts, exit, a fault)
         (1, 3, 0, 0, 5, True), (124, 1, 0, 0, 5, True), (0, 2, 1, 0, 5, True),
         (0, 4, RESET_CHECK_TIMED_OUT, 0, 5, True), (0, 5, 0, 1, 5, True),
-        (2, 2, 0, 0, 2, False), ("stopped", 3, 0, 0, 2, False)]
+        (2, 2, 0, 0, 2, False), ("stopped", 3, 0, 0, 2, False), ("stopped", 2, 0, -1, 2, False),
+        ("stopped", 3, 1, 0, 5, True), ("stopped", 6, RESET_CHECK_TIMED_OUT, 0, 5, True),
+        ("stopped", 4, 0, 1, 5, True)]
     for n, (end, at, resets, starts, want, fault) in enumerate(cases):
         del events[:]
         out = tmp_path / f"end{n}"
+        _order_test_ended(tmp_path)
 
         def reset_reading(t0, strict=False, v=resets, at=at):
             return v if events[-1][0] == at else 0
 
         def start_reading(t0, v=starts, at=at):
-            return v if events[-1][0] == at else 0
+            return v if events and events[-1][0] == at else 0
         assert check.main(args + ["--out", str(out)], runner=fake(end, at), resets=reset_reading,
                           starts=start_reading, sampler=_Sampler) == want, n
         assert events[-1][0] == at and not (out / "OPEN").exists() and (out / "FAULT").exists() == fault, n
-        assert not (out / "result.json").exists()
+        assert not (out / "result.json").exists() and all(e[3] for e in events[1:]), n
         if fault:
             text = (out / "FAULT").read_text(encoding="utf-8")
             assert check.TOOL in text and f"take {at}" in text and f"display resets {resets}" in text, n
+            assert ("a stop (a game at 80% of a GPU engine)" in text) == (end == "stopped"), n
+            faults_in_the_run(stopped_run, text)
+        assert listing(stopped_run) == before, n
+    del events[:]
+    _order_test_ended(tmp_path)
+    monkeypatch.setattr(check, "CUT_MIN", 0.0)                # any stop is past half the take's cut
+    assert check.main(args + ["--out", str(tmp_path / "late")], runner=fake("stopped", 2),
+                      resets=lambda t0, strict=False: 0, starts=lambda t0: 0, sampler=_Sampler) == 5
+    text = (tmp_path / "late" / "FAULT").read_text(encoding="utf-8")
+    assert "take 2" in text and "past half its cut" in text
+    faults_in_the_run(stopped_run, text)
 
     def interrupted(*a, **k):
         raise KeyboardInterrupt
     with pytest.raises(KeyboardInterrupt):
-        check.main(args + ["--out", str(tmp_path / "killed")], runner=interrupted, sampler=_Sampler)
+        check.main(args + ["--out", str(tmp_path / "killed")], runner=interrupted, resets=lambda t0, strict=False: 0,
+                   starts=lambda t0: 0, sampler=_Sampler)
     assert (tmp_path / "killed" / "OPEN").exists() and not (tmp_path / "killed" / "FAULT").exists()
+    marker = (stopped_run / LEG_OPEN).read_text(encoding="utf-8").splitlines()
+    assert marker[1] == f"the copies-in-queue speed check ({check.TOOL}, out {tmp_path / 'killed'})"
+    (stopped_run / LEG_OPEN).unlink()
     assert listing(stopped_run) == before
 
 
@@ -300,6 +364,10 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     ("new", {"PAL_DISABLE_SDMA": "1", "HIP_LAUNCH_BLOCKING": "1"}, True),
     ("new", {"AMD_SERIALIZE_COPY": "3"}, True), ("old", {}, True)])
 def test_a_take_runs_under_its_modes_settings_exactly(check, way, env, refused):
+    """The settings a take is held to are those scripts/teach_local.py holds
+    the mode to in the run."""
+    from scripts.local_machine import RUNTIME_MODE_SETTINGS
+    assert check.WATCHED == RUNTIME_MODE_SETTINGS
     assert (check.settings_refusal(way, {"PATH": "x", **env}) is not None) is refused
 
 

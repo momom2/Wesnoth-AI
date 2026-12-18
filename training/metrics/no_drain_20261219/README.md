@@ -15,6 +15,9 @@ departure can adopt it, and the departure's draft:
    (`speed_check.py`, `speed_rule.py`, `engine_share.py`);
 3. departure 13's draft, at the end.
 
+The two readings share `check_marks.py`: the processes that must not be
+alive when one starts, and the markers each keeps while it runs.
+
 Both readings need the run stopped. Neither has run.
 
 ## The question
@@ -108,9 +111,11 @@ queue first. Every host copy of the teaching's step was audited:
   `runtime_drains_before_reads`): under the copies-in-queue mode and with
   nothing set. Under the runs' two modes it reads as before, the same
   call torch made (`AMD_SERIALIZE_COPY` bit 0x1 off direct dispatch, or
-  the wait after each launch, already drains). So `main` with this branch
-  changes nothing the run computes or waits for until a departure sets
-  the mode. A blocking read from ordinary memory then waits for the copy
+  the wait after each launch, already drains). Each setting is read as the
+  runtime reads it, with C's `atoi` (`rocclr/utils/flags.cpp:174` and
+  `:179`): "0x3" reads 0, and `AMD_DIRECT_DISPATCH=2` reads on. So `main`
+  with this branch changes nothing the run computes or waits for until a
+  departure sets the mode. A blocking read from ordinary memory then waits for the copy
   itself on Windows (`hipamd/src/hip_memory.cpp:766`, "isHostAsync &=
   AMD_DIRECT_DISPATCH ? true : false;", and `:798-799`, "if
   (!isHostAsync) { command->queue()->finishCommand(command);").
@@ -128,7 +133,9 @@ queue first. Every host copy of the teaching's step was audited:
 - **The runner.** `scripts/teach_local.py --copies-in-queue` sets the
   mode before torch loads, and refuses to start (exit 3) unless the
   runtime's settings are exactly the mode's, or if torch's device runtime
-  has already started. `scripts/teach_legs_local.py --copies-in-queue`
+  has already started. The settings it reads are those the speed check
+  holds a take to (`scripts/local_machine.py`, `RUNTIME_MODE_SETTINGS`):
+  the waits, the copy engine, direct dispatch and the runtime's log. `scripts/teach_legs_local.py --copies-in-queue`
   passes the flag to each leg under the `LAUNCH_WAIT` rules of
   `--wait-copies-only`: any end that is not an ordinary one puts the wait
   at each launch back for good. One way of waiting at a time.
@@ -209,37 +216,65 @@ reads which of the card's engines its processes keep busy.
   up to 32 float32 spacings, as read before). `yes`, `open` (past the old
   way's spread only) or `no`.
 - **acts**: `no` when a new take shows the `copy` engine busy (the mode did
-  not take); `yes` when none does and an old take does; `not shown`
-  otherwise (no bar: the order test and the worker's own check of its
-  settings stand).
+  not take, or Windows moved memory for the take), or when the takes'
+  use of the main memory the card reads through rose over a new take's
+  timed gradient (a spill out of the card's memory: where the runtime
+  places a buffer there, it fills it from the host, a path the order test
+  does not read; `speed_rule.py` cites the source); `yes` when neither
+  shows in a new take and an old take shows the copy engine busy; `not
+  shown` otherwise (no bar: the order test and the worker's own check of
+  its settings stand).
 - **faster**: the new mode's mean seconds a take (the timed gradient, the
   reads and the writes) at least 2.0% below the old mode's, and the gap
   larger than the spread of either way's three takes. 2% is the staging
   lane's bar (DESIGN.md).
-- **ADOPT** when exact is `yes`, acts is not `no`, and the new mode is
-  faster: departure 13 below is then written. **DO NOT ADOPT** when exact
-  is `no`, or the new mode is slower by more than the spread. **OPEN**
-  otherwise (recorded; the mode is not used).
+- **ADOPT** when exact is `yes`, acts is not `no`, no old take spilled
+  either, and the new mode is faster: departure 13 below is then written.
+  **DO NOT ADOPT** when exact is `no`, acts is `no` (its cause is read
+  before the mode is tried again), or the new mode is slower by more than
+  the spread. **OPEN** otherwise, a spill in an old take only among them
+  (recorded; the mode is not used).
 
 ## Running them
 
+This document is the two readings' registration: it lands on `main` as a
+record before either runs, whatever the branch's code becomes (CLAUDE.md,
+"`exp/` branches").
+
 Both in one registered pause, the speed check only after the order test
 reads PASS, about 45 minutes of the card in all (the order test about 10
-to 15, the speed check about 30). The run's session stops the run with its
-STOP file and waits for its tool to end. Then, from a checkout of this
-branch (not the pinned worktree), under the ROCm venv:
+to 15, the speed check about 30). Departure 12's own 200-step reading of
+a step's seconds is recorded first, so that no reading of this mode
+overlaps the move (one factor at a time). The run's session stops the run
+with its STOP file and waits for its tool to end. Then, from a checkout of
+this branch (not the pinned worktree), under the ROCm venv:
 
     set HIP_VISIBLE_DEVICES=1
     python training\metrics\no_drain_20261219\run_order_tests.py --run <the teaching's folder> --out <a new folder> --log-reduce
     python training\metrics\no_drain_20261219\speed_check.py --run <the teaching's folder> --games-run <the simple loop's folder> --rounds 609 1027 --order-test <the order test's folder> --out <another new folder>
 
-Each refuses to start unless the run is stopped and its tools gone, the
-out folder is new and lies outside the run's folder and the pinned
-worktrees, the card is visible, and the user's programs do not hold it.
-The speed check also refuses while `LAUNCH_WAIT` stands in the run's
-folder, or unless the order test reads PASS. Each holds the machine
-awake, and each ends (exit 2) if the user's programs take the card.
-Nothing is written in the run's folder.
+Each refuses to start unless the run is stopped and its tools gone (pause
+A's list of the run's programs, and the card checks of this folder:
+`check_marks.py`), no `LEG_OPEN` stands in the run's folder, the out
+folder is new and lies outside the run's folder and the pinned worktrees,
+the card is visible, and the user's programs do not hold it. The speed
+check also refuses while `LAUNCH_WAIT` stands in the run's folder, or
+unless the order test reads PASS in this pause on this driver: its
+`verdict.json` records its end after the run's STOP file was written,
+and no start of the display driver has been logged since. Each holds the
+machine awake, and each ends (exit 2) if the user's programs take the
+card.
+
+While its processes run, each keeps the legs' own `LEG_OPEN` in the run's
+folder (naming the check and its out folder) beside `OPEN` in its out
+folder, and an ordinary end removes both: a check that was killed, or a
+machine that went down under it, leaves `LEG_OPEN`, which the legs' next
+start turns into `LAUNCH_WAIT`. After each process whose launches did not
+wait, it waits 10 s and reads the display resets and the starts of the
+display driver since the process began, whatever ended it: a stop for
+the user's programs is read as one only with neither logged, and only
+before half the process's cut. These two files are all a check writes in
+the run's folder.
 
 **Exits.** The order test: 0 PASS, 1 another verdict, 2 not run or
 stopped, 5 a fault. The speed check: 0 decided (`result.json`), 2 not run
@@ -248,8 +283,11 @@ or stopped, 5 a fault.
 **After a fault** (`FAULT` in the out folder, or `OPEN` left standing with
 no check alive):
 1. Leave the run's STOP file standing.
-2. Write `LAUNCH_WAIT` in the run's folder with `FAULT`'s text, before the
-   teaching goes on. The legs then run with the wait at each launch.
+2. The check has written `FAULT`'s text in the run's `LAUNCH_WAIT` (a line
+   of its own if the file stood already). After a check that was killed,
+   `LEG_OPEN` stands instead: a start of the legs' runner turns it into
+   `LAUNCH_WAIT` (or write it by hand with `OPEN`'s text). The legs then run
+   with the wait at each launch.
 3. Tell the run's session: its cause is theirs to find and record.
 4. Nothing is relaunched on the card until it computes again. After a
    fault the card's compute side may stay down until the machine
@@ -287,28 +325,50 @@ speed check reads ADOPT. Until then nothing below is in effect.
       a few seconds, the card's compute side perhaps down until a restart,
       the run stopped with the wait back.
     - **Before it takes effect.**
-      1. The extended order test reads PASS on the driver in use.
-      2. The speed check reads ADOPT.
-      3. CI green on the branch merged with `main`.
-      4. Whether the user's yes is asked first, as for departure 11, or
+      1. Departure 12's own speed reading (its 200 steps after the move)
+         is recorded, and the move lies wholly before both of D's windows
+         below: no window holds a step of the code before the move, or of
+         any other change to the run.
+      2. The extended order test reads PASS on the driver in use.
+      3. The speed check reads ADOPT.
+      4. CI green on the branch merged with `main`.
+      5. Whether the user's yes is asked first, as for departure 11, or
          the change is made and said after (the ruling of 2026-12-16), is
          the run session's call when it is written.
+      6. Note 1 of the staging study (the card-to-card copies made exact
+         without a copy, `fix/exact-no-copies`) is weighed again only
+         after D is read, so that the two speed readings do not mix.
     - **The deciding number in the run.** D = 1 − (seconds a decision
       after) / (seconds a decision before), where a step's seconds are
       `log.jsonl`'s `seconds` plus `apply_seconds`, divided by its
-      `decisions`, over the 200 steps after the switch and the 200 before
-      it, steps that keep their layers together on both sides. Its
-      standard error is the two windows' standard errors of the mean in
-      quadrature, relative to the mean before.
+      `decisions`. The window before is the 200 steps before the switch,
+      all after departure 12's move; the window after starts at the
+      switch's first step. Both count only steps that keep their layers
+      together. Its standard error is the two windows' standard errors of
+      the mean in quadrature, relative to the mean before.
       - **Kept** when D is above 0 by more than 2 standard errors.
       - **Switched back** (`--wait-copies-only` again, at a stop between
         steps) when D is below 0 by more than 2 standard errors.
-      - Otherwise read again over the next 200 steps by the same rule; if
-        still within 2 standard errors at 600 steps, kept and recorded as
-        not resolved.
-    - **Kill criteria.** Any fault (the runner writes `LAUNCH_WAIT`); the
-      steps taken again after the switch's restart (`log.retaken.jsonl`)
-      differing from their first takings beyond what the card gives
-      between two takings under the old mode (departure 12's third
-      criterion): the mode is switched back and the cause found.
+      - Otherwise read again by the same rule with the window after grown
+        to the first 400 steps after the switch, then to the first 600,
+        against the same 200 before; if still within 2 standard errors at
+        600, kept and recorded as not resolved.
+    - **Kill criteria.** The mode is switched back and the cause found on
+      any of:
+      - a `LAUNCH_WAIT` whose recorded cause is a fault of the card's in
+        this mode (a display reset, a failed leg or launch, a stall). Its
+        other causes (a driver update, a killed runner, a restart of the
+        machine) follow departure 11's rules: the cause is found and
+        recorded, and after a driver update `run_order_tests.py` reads
+        PASS before the file is removed;
+      - a spill out of the card's memory: the tool's use of the main
+        memory the card reads through (Windows' `GPU Process Memory`
+        `Shared Usage`, read as pause A's `card_sampler.py` reads it,
+        beside the run at Idle priority over the first leg after the
+        switch) rising past its first reading after the tool's start. It
+        is read before anything else;
+      - the steps taken again after the switch's restart
+        (`log.retaken.jsonl`) differing from their first takings beyond
+        what the card gives between two takings under the old mode
+        (departure 12's third criterion).
     - **What stands:** everything else.

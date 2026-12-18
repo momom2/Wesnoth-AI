@@ -24,18 +24,28 @@ Three questions, each answered on its own:
   the old way's (the token row also up to UNREPEATED_ULPS, as read before).
   The loss and sums the same to the bit in all six. `no` / `open` (past
   the old way's spread only) / `yes`.
-- acts: did the new mode leave the copy engine idle? `no` when a new take
-  shows the tree busy on a `copy` engine; `yes` when none does and an old
-  take does; `not shown` when no take shows it, or the counters gave no
-  reading over a take (the order test and the worker's own check of its
-  settings stand then).
+- acts: did the new mode leave the copy engine idle, and the card's memory
+  where it was? `no` when a new take shows the tree busy on a `copy`
+  engine (the setting did not take, or Windows moved memory for the take),
+  or when the tree's use of the main memory the card reads through rose
+  over a new take's timed gradient (`own_shared_rise_mb` above 0: memory
+  spilled out of the card. Where the runtime places a buffer there, after
+  the card's own memory refused it (`palmemory.cpp:117-127`), it marks it
+  for the host's direct access (`:151-156`) and fills it from the host
+  (`palblit.cpp:2158-2161`), a path the order test does not read; at
+  rocm-systems 7da43026, projects/clr/rocclr/device/pal); `yes` when neither shows
+  in a new take and an old take shows the copy engine busy; `not shown`
+  when no take shows it, or the counters gave no reading over a take (the
+  order test and the worker's own check of its settings stand then).
 - faster: the new mode's mean seconds at least MIN_GAIN below the old
   mode's, and the gap larger than the spread of either way's three takes.
 
 ADOPT (proposed: departure 13 is written and takes effect on its own
-reading, README.md) when exact is `yes`, acts is not `no` and the new mode
-is faster; DO NOT ADOPT when exact is `no`, or the new mode is slower by
-more than the spread; OPEN otherwise.
+reading, README.md) when exact is `yes`, acts is not `no`, no old take's
+memory spilled either, and the new mode is faster; DO NOT ADOPT when exact
+is `no`, acts is `no` (its cause read before the mode is tried again), or
+the new mode is slower by more than the spread; OPEN otherwise, a spill in
+an old take only among them (the old way's timing is not its own then).
 """
 from __future__ import annotations
 
@@ -90,14 +100,20 @@ def acts(rows: List[Dict]) -> Dict:
         if not e.get("readings"):
             return None
         return float(e.get("engines_max", {}).get(COPY, 0.0))
+
+    def rise(r: Dict):
+        e = r.get("engines") or {}
+        return float(e["own_shared_rise_mb"]) if e.get("readings") and "own_shared_rise_mb" in e else None
     busy = {w: [copy_busy(r) for r in rows if r["way"] == w] for w in ("old", "new")}
-    if any(b is not None and b > 0.0 for b in busy["new"]):
+    spilled = {w: [rise(r) for r in rows if r["way"] == w] for w in ("old", "new")}
+    if any(b is not None and b > 0.0 for b in busy["new"] + spilled["new"]):
         word = "no"
     elif all(b is not None for b in busy["new"]) and any(b is not None and b > 0.0 for b in busy["old"]):
         word = "yes"
     else:
         word = "not shown"
-    return {"acts": word, "copy_engine_busy_pct": busy}
+    return {"acts": word, "copy_engine_busy_pct": busy, "shared_rise_mb": spilled,
+            "old_take_spilled": any(b is not None and b > 0.0 for b in spilled["old"])}
 
 
 def speed(rows: List[Dict]) -> Dict:
@@ -125,9 +141,9 @@ def decide(rows: List[Dict]) -> Dict:
     if [r["way"] for r in rows] != list(ORDER):
         raise ValueError(f"the takes ran {[r['way'] for r in rows]}, not {list(ORDER)}")
     e, a, s = exact(rows), acts(rows), speed(rows)
-    if e["exact"] == "no" or s["speed"] == "slower":
+    if e["exact"] == "no" or a["acts"] == "no" or s["speed"] == "slower":
         decision = "DO NOT ADOPT"
-    elif e["exact"] == "yes" and a["acts"] != "no" and s["speed"] == "faster":
+    elif e["exact"] == "yes" and not a["old_take_spilled"] and s["speed"] == "faster":
         decision = "ADOPT"
     else:
         decision = "OPEN"

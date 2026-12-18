@@ -39,12 +39,34 @@ def copies_wait(device: torch.device) -> bool:
     return device.type == "cuda" and torch.version.hip is not None
 
 
+def _atoi(text: str) -> int:
+    """C's `atoi`, as the runtime reads a number from a setting
+    (`rocclr/utils/flags.cpp:179`, "*(int*)value_ = atoi(value);"): leading
+    white space, a sign, then the decimal digits up to the first other
+    character; 0 when there are none ("0x3" reads 0, "3 waits" reads 3). Out
+    of an int's range it is held at the range's end, as Windows' atoi does."""
+    s = text.lstrip(" \t\n\v\f\r")
+    sign = -1 if s[:1] == "-" else 1
+    s = s[1:] if s[:1] in ("-", "+") else s
+    digits = len(s) - len(s.lstrip("0123456789"))
+    n = sign * int(s[:digits]) if digits else 0
+    return max(-(1 << 31), min((1 << 31) - 1, n))
+
+
 def _flag(env: Mapping[str, str], name: str) -> int:
-    """A runtime setting's number: 0 when unset or not a number."""
-    try:
-        return int(env.get(name) or "0", 0)
-    except ValueError:
-        return 0
+    """A runtime setting's number, read as the runtime reads it (`_atoi`);
+    0 when unset."""
+    value = env.get(name)
+    return 0 if value is None else _atoi(value)
+
+
+def _switch(env: Mapping[str, str], name: str, default: bool) -> bool:
+    """A runtime on/off setting, read as the runtime reads it: "true", or a
+    number that `atoi` reads as other than 0 (`rocclr/utils/flags.cpp:174`,
+    "(strcmp(value, "true") == 0 || atoi(value) != 0)"); `default` when
+    unset. So "yes" and "TRUE" read off, and "2" on."""
+    value = env.get(name)
+    return default if value is None else value == "true" or _atoi(value) != 0
 
 
 def runtime_drains_before_reads(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -63,10 +85,10 @@ def runtime_drains_before_reads(env: Optional[Mapping[str, str]] = None) -> bool
       "AMD_SERIALIZE_KERNEL | (HIP_LAUNCH_BLOCKING << 1)"
       (`command.cpp:457-458`), and bit 0x2 finishes the queue once the
       command is queued (`:439-442`), so no launch is pending when the
-      read is."""
+      read is.
+    Each setting is read as the runtime reads it (`_flag`, `_switch`)."""
     env = os.environ if env is None else env
-    direct = env.get("AMD_DIRECT_DISPATCH")
-    direct = sys.platform.startswith("linux") if not direct else direct.lower() in ("1", "true", "yes")
+    direct = _switch(env, "AMD_DIRECT_DISPATCH", sys.platform.startswith("linux"))
     before_copies = bool(_flag(env, "AMD_SERIALIZE_COPY") & 0x1) and not direct
     after_launches = bool(_flag(env, "AMD_SERIALIZE_KERNEL") & 0x2) or bool(_flag(env, "HIP_LAUNCH_BLOCKING") & 0x1)
     return before_copies or after_launches

@@ -45,20 +45,34 @@ def stopped_run(tmp_path: Path) -> Path:
 
 
 def quiet(module, monkeypatch, events):
-    """Nothing of the run alive, the card free, a GPU picked; the machine's
-    hold awake recorded in `events`."""
+    """Nothing of the run alive, the card free, a GPU picked, no wait
+    before the resets are read; the machine's hold awake recorded in
+    `events`."""
     monkeypatch.setattr(module, "tools_alive", lambda: [])
     monkeypatch.setattr(module, "GpuYield", Card)
     monkeypatch.setattr(module, "keep_awake", lambda: events.append("awake"))
     monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
+    monkeypatch.setattr(module, "SETTLE_S", 0.0)
+
+
+def faults_in_the_run(run: Path, *texts: str) -> None:
+    """The run's LAUNCH_WAIT holds each of `texts` (the checks' FAULT
+    texts) and no LEG_OPEN stands; LAUNCH_WAIT is then taken away, as the
+    run's session would once the cause is recorded."""
+    from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN
+    held = (run / LAUNCH_WAIT).read_text(encoding="utf-8").splitlines()
+    assert held == [t.strip() for t in texts] and not (run / LEG_OPEN).exists()
+    (run / LAUNCH_WAIT).unlink()
 
 
 def refusals(tmp_path, run, module, monkeypatch, call):
     """The refusals both runners share, each before anything runs and with
     nothing written in the run's folder: the run not stopped or its tool
-    alive, an out folder in the run's folder, under the pinned worktrees
-    or not empty, this checkout under the pinned worktrees, no GPU picked,
-    the card the user's. `call(out, pinned_root)` runs the runner."""
+    alive, LEG_OPEN standing in the run's folder, an out folder in the
+    run's folder, under the pinned worktrees or not empty, this checkout
+    under the pinned worktrees, no GPU picked, the card the user's.
+    `call(out, pinned_root)` runs the runner."""
+    from scripts.teach_legs_local import LEG_OPEN
     out = tmp_path / "out"
 
     def refused(**kw) -> bool:
@@ -71,6 +85,11 @@ def refusals(tmp_path, run, module, monkeypatch, call):
     monkeypatch.setattr(module, "tools_alive", lambda: ["python tools/pg_teach.py ..."])
     assert refused()
     monkeypatch.setattr(module, "tools_alive", lambda: [])
+    (run / LEG_OPEN).write_text("2026-12-19 03:00:00\nleg to step 5000\n", encoding="utf-8")
+    before = listing(run)
+    assert refused()
+    (run / LEG_OPEN).unlink()
+    before = listing(run)
     assert refused(out=run / "check") and refused(out=tmp_path / "worktrees" / "check")
     assert refused(pinned=REPO.parent)
     out.mkdir()

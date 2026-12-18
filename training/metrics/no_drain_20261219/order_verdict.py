@@ -44,7 +44,8 @@ LABELS = {"k3": {"AMD_SERIALIZE_KERNEL": "3"}, "k0c3": {"AMD_SERIALIZE_COPY": "3
 PROGRAMS = ("order_test", "more")
 MORE_CASES = ("fill", "copy", "clone", "reduce", "read", "speed")
 P2_CASE = "late:temporary:marker:torch:1 KiB and over"
-# The fills torch's reduction made in the pass: one int for each 32 output columns of the trunk's four widths
+# The fills torch's reduction made in the pass, its semaphores: one 4-byte int for each block of output columns,
+# 32, 128, 32 and 96 B for the trunk's 1,024, 4,096, 1,024 and 3,072 columns, so a block is 128 columns
 # (training/metrics/one_copy_staging_20261218/DESIGN.md, "The fills").
 SEMAPHORE_BYTES = (32, 96, 128)
 

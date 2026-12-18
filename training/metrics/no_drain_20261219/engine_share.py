@@ -12,7 +12,9 @@ card_sampler.py's `counter_text` (PowerShell's Get-Counter), parsed twice:
 
 What it is for: the copies-in-queue mode creates no queue on the copy
 engine (README.md, "The mode"), so a take in it should keep the `Copy`
-engines at 0 while the run's mode, whose copies run there, does not.
+engines at 0 while the run's mode, whose copies run there, does not; and
+neither should spill out of the card's memory over a take's timed part
+(`own_shared_rise_mb`, speed_rule.py's `acts`).
 """
 from __future__ import annotations
 

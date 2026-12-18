@@ -156,19 +156,33 @@ class _OnDevice:
     ({"HIP_LAUNCH_BLOCKING": "1"}, True),
     ({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": "1"}, False),   # direct dispatch skips `append`
     ({"AMD_SERIALIZE_COPY": "not a number"}, False),
+    # As the runtime reads them, with C's atoi (rocclr/utils/flags.cpp:174, :179):
+    ({"AMD_SERIALIZE_COPY": "0x3"}, False),                        # "0x3" reads 0
+    ({"AMD_SERIALIZE_COPY": " 3"}, True), ({"AMD_SERIALIZE_COPY": "+3"}, True),
+    ({"AMD_SERIALIZE_COPY": "3 waits"}, True),                     # the digits up to the first other character
+    ({"AMD_SERIALIZE_COPY": "-1"}, True),                          # every bit
+    ({"AMD_SERIALIZE_COPY": "99999999999"}, True),                 # held at INT_MAX, odd
+    ({"AMD_SERIALIZE_KERNEL": "0x2"}, False), ({"HIP_LAUNCH_BLOCKING": "1x"}, True),
+    ({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": "2"}, False),    # on: a nonzero number
+    ({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": "true"}, False),
+    ({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": "TRUE"}, True),  # off: neither "true" nor a number
+    ({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": "yes"}, True),
 ])
 def test_the_runtime_drains_before_a_read_under_the_runs_modes_only(env, drains):
-    """Read off the runtime's settings: the wait before a memory command
-    (AMD_SERIALIZE_COPY bit 1, off direct dispatch) or the wait after each
-    launch drains the queue before a read; nothing else does."""
+    """Read off the runtime's settings as the runtime reads them: the wait
+    before a memory command (AMD_SERIALIZE_COPY bit 1, off direct dispatch)
+    or the wait after each launch drains the queue before a read; nothing
+    else does."""
     assert host_copy.runtime_drains_before_reads({**WINDOWS, **env}) is drains
 
 
 def test_direct_dispatch_is_the_platforms_default(monkeypatch):
     """Unset, AMD_DIRECT_DISPATCH is on on Linux and off elsewhere, as the
-    runtime's flag defaults (flags.hpp:174, IS_LINUX)."""
+    runtime's flag defaults (flags.hpp:174, IS_LINUX). Set, even to
+    nothing, it is read: empty reads off."""
     monkeypatch.setattr(host_copy.sys, "platform", "linux")
     assert not host_copy.runtime_drains_before_reads({"AMD_SERIALIZE_COPY": "3"})
+    assert host_copy.runtime_drains_before_reads({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": ""})
     monkeypatch.setattr(host_copy.sys, "platform", "win32")
     assert host_copy.runtime_drains_before_reads({"AMD_SERIALIZE_COPY": "3"})
 
