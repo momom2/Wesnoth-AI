@@ -139,7 +139,12 @@ __device__ __forceinline__ void store_row(_Float16* dst, const float* acc, float
 // pair's entry in a row of shared memory of its own, and the block writes
 // the bins' sums over its threads to dtab [blocks, DIST_ENTRIES] (float32,
 // zero where a block has no row; the block of query block x of head h of
-// segment s is (s * heads + h) * query blocks + x). No atomics.
+// segment s is (s * heads + h) * query blocks + x). No atomics. A row is
+// DIST_ENTRIES + 1 floats, so thread t's bin e is in bank (t + e) mod 32:
+// lanes that bin into one entry (every lane, at a token that stands
+// nowhere) are in 32 banks, and so are the final sum's, one entry a lane.
+// In rows of DIST_ENTRIES floats the first were all in one bank
+// (training/metrics/dq_bins_20261218/README.md).
 template <int NT, int QPT, int BK, int D, bool DIST>
 __device__ __forceinline__ void attn_bwd_dq(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
@@ -154,7 +159,7 @@ __device__ __forceinline__ void attn_bwd_dq(
     __shared__ __attribute__((aligned(16))) h2 Kp[BK / 2][D];
     __shared__ int Kn[DIST ? BK : 1];                                   // the tile's keys' places
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];                       // the head's entries
-    __shared__ float Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES : 1];        // a thread's bins of dS
+    __shared__ float Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES + 1 : 1];    // a thread's bins of dS, padded by one
     const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
     const int start = cu[seg], n = cu[seg + 1] - start;
     const int q0 = blockIdx.x * BQ;
