@@ -47,10 +47,12 @@ repository `momom2/wesnoth-model-checkpoints`, which is private:
 `reference_player.py --ensure` and the box scripts need an account with
 access to it, logged in with `huggingface-cli login`.
 
-CI (`.github/workflows/tests.yml`) runs the full suite, `pytest -m ""`,
-on every push: the fast tier, the slow tier (which plays self-play
-games) and the Rust tests against a wheel built from the pushed commit.
-A second job runs the Rust core's own unit tests with `cargo test`.
+CI (`.github/workflows/tests.yml`) runs three jobs on every push. `suite`
+runs the full suite, `pytest -m ""`: the fast tier, the slow tier (which
+plays self-play games) and the Rust tests against a wheel built from the
+pushed commit. `rust` runs the Rust core's own unit tests with `cargo
+test`, and `shell` runs shellcheck over the box library and its
+scripts.
 
 Matches run in the simulator (no Wesnoth needed), on a rented GPU box
 (docs/box_specs.md) or on the desktop (below). On a box, a match of 40

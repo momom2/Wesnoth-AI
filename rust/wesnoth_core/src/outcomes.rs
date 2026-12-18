@@ -139,10 +139,10 @@ impl Cell {
 }
 
 /// The fight's strike events in order (true: the attacker strikes), as
-/// `resolve_fight`'s loop takes them: alternating while either side has
-/// strikes, the defender first only with a firststrike the attacker
-/// lacks, berserk refilling both sides `rounds - 1` times. None past
-/// MAX_SCHEDULE.
+/// `resolve_fight_with`'s loop (combat.rs) takes them: alternating while
+/// either side has strikes, the defender first only with a firststrike
+/// the attacker lacks, berserk refilling both sides `rounds - 1` times.
+/// None past MAX_SCHEDULE.
 fn schedule(a: &Stats, d: Option<&Stats>) -> Option<Vec<bool>> {
     let defender_first_of = || d.is_some_and(|ds| ds.firststrike && !a.firststrike);
     let mut defender_first = defender_first_of();

@@ -7,8 +7,13 @@
 //! answers the move-order planner (`unit_reach`, `side_context`: what
 //! `pathfind_sim.ReachContext.for_side` and `unit_reach` compute) and
 //! the units a side sees (`visible_ids`, `visibility.units_visible_to`).
-//! The Python modules stay the oracle (tests/test_game_core.py,
-//! tests/test_rust_moves.py).
+//! Those Python functions ask the core since 2026-10-09 (8a94d94f), when
+//! their own rules and the differential tests retired. The rule tests
+//! run on the core now, among them tests/test_vision.py and
+//! tests/test_visibility.py (what a side sees),
+//! tests/test_zone_of_control.py, tests/test_rust_moves.py and
+//! tests/test_pathfind_contract.py (the planner's reach) and
+//! tests/test_rust_observe.py (the recruit row).
 
 use numpy::ndarray::Array2;
 use numpy::{IntoPyArray, PyArray1, PyArray2};

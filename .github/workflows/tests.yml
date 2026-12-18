@@ -2,8 +2,10 @@
 #
 # The desktop runs the fast tier, and beside a training run only the test
 # files a change touches (CLAUDE.md "Testing"); its tests read whatever
-# Rust wheel is installed there. This job runs the whole suite, both
-# tiers, against a wheel built from the pushed commit, on a bare clone.
+# Rust wheel is installed there. Three jobs run here, on a bare clone:
+# `suite` runs the whole suite, both tiers, against a wheel built from the
+# pushed commit; `rust` runs the Rust core's own unit tests (`cargo
+# test`); `shell` runs shellcheck over the box library and its scripts.
 name: tests
 
 on:
@@ -16,7 +18,7 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
-# The job reads the repository and needs nothing else of the token.
+# The jobs read the repository and need nothing else of the token.
 permissions:
   contents: read
 

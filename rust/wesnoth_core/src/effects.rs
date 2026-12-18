@@ -2,7 +2,9 @@
 //! effect of an [object] or a custom trait on one unit. The apply_to
 //! forms the ladder and mini scenarios use are modelled; display-only
 //! ones do nothing; any other is reported once (`drain_warnings`) and
-//! dropped. The Python applier is the oracle (tests/test_rust_units.py).
+//! dropped. The Python applier and its differential tests retired on
+//! 2026-10-09 (7d67d2fb). tests/test_effect_ids.py checks this one, on
+//! single effects (`apply_effect_fields`) and on a scenario's [object].
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;

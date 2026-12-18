@@ -1556,14 +1556,15 @@ strike that landed the kill, so the reverse-plague case reads as the
 forward one. And the `attacker_dies` branch looks like a live
 both-die path until you trace the floor 100 lines earlier.
 
-Our mirrors: `wesnoth_ai/combat.py::_perform_hit_body` (`heal =
-max(heal, 1 - striker.hp)`) and `rust/wesnoth_core/src/combat.rs`;
-both fight loops break on the first death, so `resolve_attack` cannot
-return `attacker_alive=False` together with `defender_alive=False`.
-The two appliers (`replay_dataset.py::_apply_command` "attack" and
-`wesnoth_ai/game_core.py::_apply_attack`) therefore agree on the
-corpse's id even though the core erases both combatants up front
-while Python erases them one branch at a time.
+Our mirror is `rust/wesnoth_core/src/combat.rs`: `perform_hit_body`
+floors the drain heal the same way (`heal = heal.max(1 - striker.hp)`),
+and `resolve_fight_with`'s loop breaks on the first death, so a fight
+never ends with both combatants dead. The core's attack command
+(`core_attack.rs`) removes the one that died and only then raises the
+plague corpse on its hex, when the kill makes one (`plague_eligible`).
+The Python mirrors (`wesnoth_ai/combat.py::_perform_hit_body` and the
+"attack" branch of `replay_dataset.py::_apply_command`) retired on
+2026-10-09 (7d67d2fb).
 
 ### Chance-to-hit formula uses `accuracy` and `parry`
 

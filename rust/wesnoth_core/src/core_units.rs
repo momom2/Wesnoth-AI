@@ -4,8 +4,13 @@
 //! (`_maybe_advance_unit` / `_advance_unit_once`: the choice queue, the
 //! pick-advance narrowing, the uniform self-play draw, AMLA, variation
 //! persistence, the feeding bonus, traits and [object] effects re-applied
-//! in their order). The Python applier is the oracle
-//! (tests/test_rust_units.py, tools/diff_core.py).
+//! in their order). The Python applier was the oracle until 2026-10-09:
+//! tools/diff_core.py went in fbdbb937, and the applier with its
+//! differential tests in 7d67d2fb. The rule tests run on the core now,
+//! among them tests/test_sim_advance.py (advancement after a fight, the
+//! uniform draw, the feeding bonus), tests/test_combat_rules.py (the new
+//! type's must-have traits, AMLA) and tests/test_addon_events.py (the
+//! pick-advance narrowing, [object] effects through advancement).
 
 use pyo3::prelude::*;
 use std::sync::Arc;
