@@ -321,13 +321,25 @@ UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_l
 # README, "The runtime's source").
 COPIES_WAIT_ENV = {"AMD_SERIALIZE_COPY": "3"}
 WAIT_COPIES_ONLY = "--wait-copies-only"
+# The copies in the kernels' queue (training/metrics/no_drain_20261219, not in
+# effect before a departure adopts it): with PAL_DISABLE_SDMA=1 the runtime
+# makes no copy engine, so every copy between the host and the card is made in
+# the kernels' own queue between two barriers, and no command waits for the
+# queue; wesnoth_ai/host_copy.py drains it before each read from the card. A
+# serialized tool whose command carries COPIES_IN_QUEUE runs with
+# COPIES_IN_QUEUE_ENV in SERIALIZE_ENV's place.
+COPIES_IN_QUEUE_ENV = {"PAL_DISABLE_SDMA": "1"}
+COPIES_IN_QUEUE = "--copies-in-queue"
+UNWAITED_LAUNCHES = (WAIT_COPIES_ONLY, COPIES_IN_QUEUE)    # a tool given either: its launches do not wait
 
 
 def tool_waits(env: dict) -> str:
     """What the tool run in `env` waits for, in the log's words."""
-    if all(env.get(k) == v for k, v in SERIALIZE_ENV.items()):
-        return "serialized"
-    return "copies waited for" if all(env.get(k) == v for k, v in COPIES_WAIT_ENV.items()) else "unserialized"
+    for words, waits in (("serialized", SERIALIZE_ENV), ("copies waited for", COPIES_WAIT_ENV),
+                         ("copies in the kernels' queue", COPIES_IN_QUEUE_ENV)):
+        if all(env.get(k) == v for k, v in waits.items()):
+            return words
+    return "unserialized"
 
 
 def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
@@ -335,13 +347,18 @@ def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
     tool is to have and no other. `serialize` None: serialized unless
     cmd[0] is in UNSERIALIZED_TOOLS. A serialized tool gets SERIALIZE_ENV,
     or COPIES_WAIT_ENV when its own arguments (before any `--`) carry
-    WAIT_COPIES_ONLY; an unserialized one gets neither."""
+    WAIT_COPIES_ONLY, or COPIES_IN_QUEUE_ENV when they carry
+    COPIES_IN_QUEUE (ValueError for both); an unserialized one gets
+    none."""
     if serialize is None:
         serialize = not cmd or cmd[0] not in UNSERIALIZED_TOOLS
     own = cmd[:cmd.index("--")] if "--" in cmd else cmd
-    waits = {} if not serialize else COPIES_WAIT_ENV if WAIT_COPIES_ONLY in own else SERIALIZE_ENV
+    if all(flag in own for flag in UNWAITED_LAUNCHES):
+        raise ValueError(f"{' and '.join(UNWAITED_LAUNCHES)} are two ways of waiting: one at a time")
+    waits = ({} if not serialize else COPIES_WAIT_ENV if WAIT_COPIES_ONLY in own
+             else COPIES_IN_QUEUE_ENV if COPIES_IN_QUEUE in own else SERIALIZE_ENV)
     env = dict(os.environ)
-    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV, *COPIES_IN_QUEUE_ENV):
         env.pop(k, None)
     env.update(waits)
     return env

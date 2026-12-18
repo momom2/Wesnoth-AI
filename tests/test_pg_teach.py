@@ -665,6 +665,93 @@ def test_the_desktops_runner_sets_the_waits_before_the_tool_loads(monkeypatch):
     assert len(seen) == 2
 
 
+def test_the_copies_in_queue_mode_is_set_whole_before_the_tool_loads_or_refused(monkeypatch, capsys):
+    """Under --copies-in-queue the tool runs with PAL_DISABLE_SDMA=1 and
+    neither the copies' wait nor the launches', whatever the caller set of
+    those. A setting the runtime would read beside it (HIP_LAUNCH_BLOCKING)
+    refuses the start before the tool loads (EXIT_REFUSED, which the legs'
+    runner reads as a failed leg); so does a device runtime started already.
+    One way of waiting at a time."""
+    import os
+
+    import scripts.teach_local as runner
+    import tools.pg_teach as tool
+    from scripts.local_machine import COPIES_IN_QUEUE, WAIT_COPIES_ONLY
+    names = ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY", "PAL_DISABLE_SDMA", "HIP_LAUNCH_BLOCKING")
+    seen = []
+    monkeypatch.setattr(runner, "require_visible_gpu", lambda: None)
+    monkeypatch.setattr(tool, "main", lambda argv, guard=None: seen.append(
+        (argv, {k: os.environ.get(k) for k in names if os.environ.get(k)})) or 0)
+    for k in names:
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    assert runner.main([COPIES_IN_QUEUE, "--", "--start", "x"]) == 0
+    assert seen == [(["--start", "x"], {"PAL_DISABLE_SDMA": "1"})]
+    assert runner.main(["--", "--start", "x"]) == 0                     # the flag gone, the mode with it
+    assert seen[-1] == (["--start", "x"], {"AMD_SERIALIZE_KERNEL": "3"})
+    monkeypatch.setenv("HIP_LAUNCH_BLOCKING", "1")
+    assert runner.main([COPIES_IN_QUEUE, "--", "--start", "x"]) == runner.EXIT_REFUSED
+    assert len(seen) == 2 and "HIP_LAUNCH_BLOCKING" in capsys.readouterr().out
+    monkeypatch.delenv("HIP_LAUNCH_BLOCKING")
+    with pytest.raises(SystemExit):
+        runner.main([COPIES_IN_QUEUE, WAIT_COPIES_ONLY, "--", "--start", "x"])
+    assert len(seen) == 2
+
+    class _Started:
+        class cuda:
+            @staticmethod
+            def is_initialized():
+                return True
+    assert runner.copies_in_queue_refusal({"PAL_DISABLE_SDMA": "1"}) is None
+    assert "started" in runner.copies_in_queue_refusal({"PAL_DISABLE_SDMA": "1"}, _Started)
+    assert runner.copies_in_queue_refusal({"PAL_DISABLE_SDMA": "1", "AMD_SERIALIZE_COPY": "3"})
+    assert runner.copies_in_queue_refusal({})
+
+
+@needs_core
+def test_the_steps_reads_to_the_host_go_through_the_guard(tmp_path, monkeypatch):
+    """Every read of a teaching step from the device to main memory goes
+    through `to_host`, which drains the device's queue first in the
+    copies-in-queue mode and leaves the read to torch under the runs'
+    modes (tests/test_host_copy.py): the memories a recomputed step holds
+    for its second forward, one read a recomputed time step, and each
+    parameter's mean gradient in the step's apply, one read a parameter;
+    and at the start, the weights of record and the state's other entries.
+    Their values are torch's own."""
+    import functools
+
+    import tools.pg_game_pass as game_pass
+    import tools.pg_teach as teach
+    from wesnoth_ai.host_copy import to_host
+    read = []
+
+    def recorded(where):
+        def to_host_(t, dtype=None, copy=False):
+            read.append((where, tuple(t.shape), dtype))
+            return to_host(t, dtype, copy)
+        return to_host_
+    monkeypatch.setattr(game_pass, "to_host", recorded("pass"))
+    monkeypatch.setattr(teach, "to_host", recorded("teaching"))
+    monkeypatch.setattr(teach, "GamePassConfig", functools.partial(game_pass.GamePassConfig, recompute=True))
+    games, run = _run_dir(tmp_path, 1)
+    start = _fresh(tmp_path, games)
+    t = _teaching(tmp_path / "teach", start, run, 1, streams=2)
+    fixed = sum(len(v) for v in t._fixed.values())
+    assert len(read) == fixed + len(t.named) and {w for w, _, _ in read} == {"teaching"}
+    assert [d for _, _, d in read[fixed:]] == [torch.float32] * len(t.named)
+    del read[:]
+    stepped = []
+    apply = t._apply
+    monkeypatch.setattr(t, "_apply", lambda grad, decisions: stepped.append(len(grad)) or apply(grad, decisions))
+    assert t.run(steps=1) == 0 and len(stepped) == 1
+    row = _log(tmp_path / "teach")[0]
+    memories = [s for w, s, _ in read if w == "pass"]
+    assert len(memories) == row["time_steps"] and all(len(s) == 3 for s in memories)
+    means = [(s, d) for w, s, d in read if w == "teaching"]
+    assert len(means) == stepped[0] and {d for _, d in means} == {torch.float32}
+
+
 @needs_core
 def test_a_teaching_ended_from_outside_goes_on_from_its_last_save(tmp_path):
     """--until-step ends a start at a count of steps in all, and a start

@@ -48,10 +48,10 @@ tools/pg_teach.py, "The card's room"): the leg is started again at once.
 **The wait for the card.** The tool's kernels run serialized (each
 launch waits for the card: scripts/local_machine.py, SERIALIZE_ENV). Under
 --wait-copies-only the card is waited for at each copy between the host
-and the card and not at each launch, until the tool ends in a way that
-is not one of its ordinary ends. That writes the file LAUNCH_WAIT in
---out, and while it stands the tool runs serialized, in this leg and in
-every later one; no runner removes it.
+and the card and not at each launch, under --copies-in-queue at neither,
+until the tool ends in a way that is not one of its ordinary ends. That
+writes the file LAUNCH_WAIT in --out, and while it stands the tool runs
+serialized, in this leg and in every later one; no runner removes it.
 - The ordinary ends: the tool's status 0, 2 or 7, read by this runner
   with no display-driver reset logged while the tool ran; and its stop
   by this runner, for the user's programs or a STOP file, while it was
@@ -63,9 +63,8 @@ every later one; no runner removes it.
   after half that long without a step.
 - So does an end this runner did not see: it was killed, or the machine
   went down or was restarted, for whatever reason. The file LEG_OPEN in
-  --out stands while a tool runs with its launches not waiting, and a
-  start that finds it writes LAUNCH_WAIT. A run is stopped with a STOP
-  file.
+  --out stands while a tool runs with its launches not waiting, and a start
+  that finds it writes LAUNCH_WAIT. A run is stopped with a STOP file.
 - So does a display-driver reset while a match's tool runs.
 
 **A start of the display driver.** When Windows configures or starts a
@@ -75,8 +74,8 @@ start logged in its last DRIVER_WINDOW_MIN minutes
 (scripts/local_machine.py, DriverRideout) and no display reset does not
 stop the run: no STOP file is written, and the part runs again once no
 start has been logged for DRIVER_QUIET_MIN minutes.
-- Under --wait-copies-only it writes LAUNCH_WAIT like every end that is
-  not ordinary, with the driver named in it. The failure is not the
+- Under either option it writes LAUNCH_WAIT like every end that is not
+  ordinary, with the driver named in it. The failure is not the
   launches' doing, but what lets them not wait was read on the driver
   before: the order test (training/metrics/wait_cause_20261216) is run
   on the new one before the file is removed.
@@ -123,9 +122,9 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    DRIVER_QUIET_MIN, WAIT_COPIES_ONLY, DriverRideout, ToolStopped, WatchedRunner, below_normal_priority,
-    default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
-    reset_reason, run_match, run_tool,
+    COPIES_IN_QUEUE, DRIVER_QUIET_MIN, UNWAITED_LAUNCHES, WAIT_COPIES_ONLY, DriverRideout, ToolStopped,
+    WatchedRunner, below_normal_priority, default_tools_python, display_driver_starts_since, display_resets_since,
+    keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 
@@ -199,6 +198,7 @@ class Legs:
                  driver_starts=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
+        self.unwaited = WAIT_COPIES_ONLY if args.wait_copies_only else COPIES_IN_QUEUE if args.copies_in_queue else None
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         # The reading for a tool whose launches did not wait: no count is not "none".
@@ -237,11 +237,10 @@ class Legs:
         return 0
 
     def wait_back(self, why: str, whatever_the_option: bool = False) -> None:
-        """Under --wait-copies-only, put the wait at each launch back for
-        good: LAUNCH_WAIT stands until it is removed by hand.
-        `whatever_the_option`: also on a start without the option, for a
-        leg that ran under it."""
-        if (self.a.wait_copies_only or whatever_the_option) and not (self.out / LAUNCH_WAIT).exists():
+        """Under either option, put the wait at each launch back for good:
+        LAUNCH_WAIT stands until it is removed by hand. `whatever_the_option`:
+        also on a start without one, for a leg that ran under one."""
+        if (self.unwaited or whatever_the_option) and not (self.out / LAUNCH_WAIT).exists():
             (self.out / LAUNCH_WAIT).write_text(why + "\n", encoding="utf-8")
             log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
 
@@ -299,8 +298,8 @@ class Legs:
           `self.leg_halt`. A reset does so also when the tool ended well
           or was stopped for the user's programs, so that it is not run
           again as it was.
-        - Under WAIT_COPIES_ONLY the tool's launches do not wait, unless
-          LAUNCH_WAIT stands: the flag is taken out of `cmd` then. Any end
+        - Under UNWAITED_LAUNCHES' flags the tool's launches do not wait,
+          unless LAUNCH_WAIT stands: the flag is taken out of `cmd` then. Any end
           that this method has not read as an ordinary one writes
           LAUNCH_WAIT (`wait_back`; module docstring, "The wait for the
           card"). LEG_OPEN stands while the launches do not wait, and is
@@ -310,9 +309,9 @@ class Legs:
           the leg run again. It is still not an ordinary end, so it
           writes LAUNCH_WAIT when the launches did not wait."""
         own = cmd[:cmd.index("--")]
-        if WAIT_COPIES_ONLY in own and (self.out / LAUNCH_WAIT).exists():
-            cmd = [c for c in own if c != WAIT_COPIES_ONLY] + cmd[len(own):]
-        copies_only = WAIT_COPIES_ONLY in cmd[:cmd.index("--")]
+        if (self.out / LAUNCH_WAIT).exists():
+            cmd = [c for c in own if c not in UNWAITED_LAUNCHES] + cmd[len(own):]
+        copies_only = any(c in UNWAITED_LAUNCHES for c in cmd[:cmd.index("--")])
         t0 = time.time()
         if copies_only:
             tmp = self.out / (LEG_OPEN + ".tmp")
@@ -382,7 +381,7 @@ class Legs:
         step, _ = taught(self.out)
         cut = max(60.0, (target - step) * self.a.step_cut_min)
         # leg_once takes the flag out again while LAUNCH_WAIT stands, at each start of the tool.
-        cmd = ([TOOL] + ([WAIT_COPIES_ONLY] if self.a.wait_copies_only else []) + ["--"] + self.tool_args
+        cmd = ([TOOL] + ([self.unwaited] if self.unwaited else []) + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
         self.leg_halt = self.leg_driver = None
         rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
@@ -562,9 +561,13 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "(default: the same level)")
     ap.add_argument("--yield-quiet-min", type=float, default=10.0)
     ap.add_argument("--keep-awake", action="store_true")
-    ap.add_argument(WAIT_COPIES_ONLY, action="store_true",
-                    help="the tool waits for the card at each copy between the host and the card, not at each "
-                         "launch, until LAUNCH_WAIT stands in --out (module docstring)")
+    waits = ap.add_mutually_exclusive_group()          # one way of waiting at a time
+    waits.add_argument(WAIT_COPIES_ONLY, action="store_true",
+                       help="the tool waits for the card at each copy between the host and the card, not at each "
+                            "launch, until LAUNCH_WAIT stands in --out (module docstring)")
+    waits.add_argument(COPIES_IN_QUEUE, action="store_true",
+                       help="the tool's copies go in the kernels' queue, and it waits at no copy and no launch, "
+                            "until LAUNCH_WAIT stands (training/metrics/no_drain_20261219: not yet adopted)")
     args = ap.parse_args(argv)
     if args.leg_steps < 1 or args.match_games < 1 or args.match_jobs < 1 or args.match_max_batch < 1:
         ap.error("--leg-steps, --match-games, --match-jobs and --match-max-batch must be positive")

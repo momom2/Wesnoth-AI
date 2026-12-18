@@ -126,3 +126,101 @@ def test_the_pass_puts_host_data_on_the_device_through_the_helper():
         code = (REPO / "tools" / name).read_text(encoding="utf-8")
         assert not re.search(r"torch\.(tensor|as_tensor)\([^\n]*device\s*=", code), name
         assert not re.search(r"\.copy_\(", code), name
+
+
+# Windows' default (no direct dispatch: AMD_DIRECT_DISPATCH is on by default on Linux only) made explicit, so that
+# the readings below hold on the CI's Linux too.
+WINDOWS = {"AMD_DIRECT_DISPATCH": "0"}
+
+
+class _OnDevice:
+    """A stand-in tensor on a device that records what is read from it."""
+
+    def __init__(self, calls, device):
+        self.calls, self.device = calls, device
+
+    def to(self, device=None, dtype=None, copy=False):
+        self.calls.append(("read", device, dtype, copy))
+        return "in main memory"
+
+
+@pytest.mark.parametrize("env, drains", [
+    ({}, False),                                                  # k0: nothing set
+    ({"PAL_DISABLE_SDMA": "1"}, False),                           # the copies-in-queue mode
+    ({"AMD_SERIALIZE_COPY": "3"}, True),                          # departure 11: copies waited for
+    ({"AMD_SERIALIZE_COPY": "1"}, True),                          # the wait before each memory command
+    ({"AMD_SERIALIZE_COPY": "2"}, False),                         # the wait after it only
+    ({"AMD_SERIALIZE_KERNEL": "3"}, True),                        # each launch waited for
+    ({"AMD_SERIALIZE_KERNEL": "2"}, True),
+    ({"AMD_SERIALIZE_KERNEL": "1"}, False),                       # before each launch only
+    ({"HIP_LAUNCH_BLOCKING": "1"}, True),
+    ({"AMD_SERIALIZE_COPY": "3", "AMD_DIRECT_DISPATCH": "1"}, False),   # direct dispatch skips `append`
+    ({"AMD_SERIALIZE_COPY": "not a number"}, False),
+])
+def test_the_runtime_drains_before_a_read_under_the_runs_modes_only(env, drains):
+    """Read off the runtime's settings: the wait before a memory command
+    (AMD_SERIALIZE_COPY bit 1, off direct dispatch) or the wait after each
+    launch drains the queue before a read; nothing else does."""
+    assert host_copy.runtime_drains_before_reads({**WINDOWS, **env}) is drains
+
+
+def test_direct_dispatch_is_the_platforms_default(monkeypatch):
+    """Unset, AMD_DIRECT_DISPATCH is on on Linux and off elsewhere, as the
+    runtime's flag defaults (flags.hpp:174, IS_LINUX)."""
+    monkeypatch.setattr(host_copy.sys, "platform", "linux")
+    assert not host_copy.runtime_drains_before_reads({"AMD_SERIALIZE_COPY": "3"})
+    monkeypatch.setattr(host_copy.sys, "platform", "win32")
+    assert host_copy.runtime_drains_before_reads({"AMD_SERIALIZE_COPY": "3"})
+
+
+@pytest.mark.parametrize("env, waits", [
+    ({"PAL_DISABLE_SDMA": "1"}, True), ({}, True),
+    ({"AMD_SERIALIZE_COPY": "3"}, False), ({"AMD_SERIALIZE_KERNEL": "3"}, False),
+])
+def test_a_read_to_the_host_waits_where_the_runtime_does_not(monkeypatch, calls, env, waits):
+    """On a ROCm build's device, `to_host` drains the queue before the read
+    in the copies-in-queue mode (and with nothing set), and leaves the read
+    to torch alone under the runs' modes, which drain it already. The read
+    is torch's own, with the dtype and the copy asked."""
+    monkeypatch.setattr(torch.version, "hip", "7.0")
+    for k in ("AMD_SERIALIZE_COPY", "AMD_SERIALIZE_KERNEL", "HIP_LAUNCH_BLOCKING", "PAL_DISABLE_SDMA"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in {**WINDOWS, **env}.items():
+        monkeypatch.setenv(k, v)
+    assert host_copy.reads_wait(CUDA) is waits
+    assert host_copy.to_host(_OnDevice(calls, CUDA), torch.float32, copy=True) == "in main memory"
+    assert calls == (["wait"] if waits else []) + [("read", "cpu", torch.float32, True)]
+
+
+def test_a_read_waits_on_no_other_device(monkeypatch, calls):
+    """A CUDA build's GPU and the processor: the read is torch's alone, and
+    on the processor the tensor itself comes back."""
+    for k in ("AMD_SERIALIZE_COPY", "AMD_SERIALIZE_KERNEL", "HIP_LAUNCH_BLOCKING"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(torch.version, "hip", None)
+    host_copy.to_host(_OnDevice(calls, CUDA))
+    assert calls == [("read", "cpu", None, False)]
+    monkeypatch.setattr(torch.version, "hip", "7.0")
+    t = torch.arange(4.0)
+    assert host_copy.to_host(t) is t and not host_copy.reads_wait(torch.device("cpu"))
+    assert host_copy.to_host(t, copy=True) is not t and host_copy.to_host(t, torch.float64).dtype == torch.float64
+    assert calls == [("read", "cpu", None, False)]
+
+
+def test_the_pass_reads_from_the_device_through_the_helper():
+    """tools/pg_game_pass.py and tools/pg_teach.py read no tensor to main
+    memory by themselves (`.cpu()`, `.to("cpu")`, `.numpy()`, `.tolist()`):
+    their reads go through `to_host`, which waits where the runtime does
+    not. Scalars (`float(...)`, `bool(...)`) are under 1 KiB, which the
+    runtime copies in the kernels' own queue in every mode
+    (training/metrics/no_drain_20261219/README.md, "The guards"). The
+    pass's other modules hold two such reads, neither in the teaching's
+    step: the earlier rounds' `pg_loss.compact_laws`, and the processor's
+    attention in `packed_trunk._packed_attention_impl`, which the card's
+    own kernels replace."""
+    reads = re.compile(r"\.cpu\(\)|\.to\(\s*(device\s*=\s*)?[\"']cpu[\"']|\.numpy\(\)|\.tolist\(\)")
+    for name in ("pg_game_pass.py", "pg_teach.py"):
+        code = "\n".join(line.split("#")[0] for line in (REPO / "tools" / name).read_text(encoding="utf-8")
+                         .splitlines())
+        assert not reads.search(code), name
+        assert "to_host(" in code, name

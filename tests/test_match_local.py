@@ -580,6 +580,30 @@ def test_a_tool_given_wait_copies_only_waits_at_each_copy_and_not_at_each_launch
     assert lm.tool_waits(env) == "serialized"
 
 
+def test_a_tool_given_copies_in_queue_runs_with_no_copy_engine_and_no_wait(monkeypatch):
+    """COPIES_IN_QUEUE_ENV (PAL_DISABLE_SDMA=1) alone takes SERIALIZE_ENV's
+    place for a serialized tool whose own arguments carry the flag: the
+    runner's waits are not kept beside it. No other tool, and no match,
+    keeps the setting from the runner's environment. Both flags at once are
+    refused."""
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+    monkeypatch.delenv("PAL_DISABLE_SDMA", raising=False)
+    env = lm.tool_env(["scripts/teach_local.py", lm.COPIES_IN_QUEUE, "--", "--start", "x"])
+    assert {k: env.get(k) for k in ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY", "PAL_DISABLE_SDMA")} \
+        == {"AMD_SERIALIZE_KERNEL": None, "AMD_SERIALIZE_COPY": None, "PAL_DISABLE_SDMA": "1"}
+    assert lm.tool_waits(env) == "copies in the kernels' queue"
+    env = lm.tool_env(["scripts/teach_local.py", "--", "--start", lm.COPIES_IN_QUEUE])     # not its own argument
+    assert env["AMD_SERIALIZE_KERNEL"] == "3" and "PAL_DISABLE_SDMA" not in env and "AMD_SERIALIZE_COPY" not in env
+    monkeypatch.setenv("PAL_DISABLE_SDMA", "1")
+    for cmd in (["scripts/match_local.py", lm.COPIES_IN_QUEUE, "--out", "x"], ["tools/pg_pass.py", "--fp16"],
+                ["scripts/teach_local.py", lm.WAIT_COPIES_ONLY, "--", "--start", "x"]):
+        assert "PAL_DISABLE_SDMA" not in lm.tool_env(cmd), cmd
+    with pytest.raises(ValueError):
+        lm.tool_env(["scripts/teach_local.py", lm.WAIT_COPIES_ONLY, lm.COPIES_IN_QUEUE, "--", "--start", "x"])
+    assert lm.UNWAITED_LAUNCHES == (lm.WAIT_COPIES_ONLY, lm.COPIES_IN_QUEUE)
+
+
 def test_run_tool_passes_the_environment_and_logs_the_commit(tmp_path, monkeypatch):
     monkeypatch.delenv("AMD_SERIALIZE_KERNEL", raising=False)
     show = "import os; print('serial=' + os.environ.get('AMD_SERIALIZE_KERNEL', 'none'))"

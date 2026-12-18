@@ -47,7 +47,7 @@ class FakeTools:
         def arg(flag):
             return cmd[cmd.index(flag) + 1]
         if cmd[0] == "scripts/teach_local.py":
-            assert cmd[1:cmd.index("--")] in ([], [tl.WAIT_COPIES_ONLY]) and python == "gpu-python"
+            assert cmd[1:cmd.index("--")] in ([], *([f] for f in tl.UNWAITED_LAUNCHES)) and python == "gpu-python"
             d, target = Path(arg("--out")), int(arg("--until-step"))
             step, _ = tl.taught(d)
             with open(d / "log.jsonl", "a", encoding="utf-8") as f:
@@ -170,22 +170,31 @@ def test_the_tools_stops_are_passed_on_and_any_other_end_writes_a_stop(tmp_path)
 
 
 def _waits(fake):
-    """For each leg the stand-in ran: whether the tool was told to wait at
-    each copy only."""
-    return [cmd[1:cmd.index("--")] == [tl.WAIT_COPIES_ONLY] for name, cmd, _ in fake.calls if name.startswith("leg")]
+    """For each leg the stand-in ran: whether the tool was given one of
+    the options under which its launches do not wait (at each copy only,
+    or with its copies in the kernels' queue)."""
+    return [cmd[1:cmd.index("--")] in ([f] for f in tl.UNWAITED_LAUNCHES)
+            for name, cmd, _ in fake.calls if name.startswith("leg")]
 
 
-def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp_path):
-    """Under --wait-copies-only the tool gets the flag before its `--`. Its
-    stop on request (2) and its end for the card's room (7) change
-    nothing. Any other end of a leg, or a display reset during a match,
-    writes LAUNCH_WAIT, and every leg after it runs without the flag,
-    across restarts. Without the option nothing is written."""
-    flag = tl.WAIT_COPIES_ONLY
+def _given(fake):
+    """The options the stand-in's legs were given, each once."""
+    return {tuple(cmd[1:cmd.index("--")]) for name, cmd, _ in fake.calls if name.startswith("leg")}
+
+
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp_path, flag):
+    """Under --wait-copies-only, or --copies-in-queue, the tool gets the
+    flag before its `--`. Its stop on request (2) and its end for the
+    card's room (7) change nothing. Any other end of a leg, or a display
+    reset during a match, writes LAUNCH_WAIT, and every leg after it runs
+    without the flag, across restarts. Without the option nothing is
+    written."""
     fake = FakeTools(elo=lambda step: 0.0, games_end=20, fail={"leg to step 10": tl.EXIT_ROOM})
     legs = _legs(tmp_path / "clean", fake, flag)
     assert legs.run() == 0 and (legs.out / "ENDED").exists()
     assert _waits(fake) == [True, True, True, True] and not (legs.out / tl.LAUNCH_WAIT).exists()
+    assert _given(fake) == {(flag,)}
     fake = FakeTools(elo=lambda step: 0.0, fail={"leg to step 10": tl.EXIT_STOP})
     legs = _legs(tmp_path / "asked", fake, flag)
     assert legs.run() == tl.EXIT_STOP and not (legs.out / tl.LAUNCH_WAIT).exists()
@@ -198,7 +207,7 @@ def test_copies_only_until_something_goes_wrong_and_then_serialized_for_good(tmp
         assert "every leg runs serialized" in (legs.out / "runner.log").read_text(encoding="utf-8")
         (legs.out / "STOP").unlink(missing_ok=True)                 # a person looked, and starts it again
         assert _legs(tmp_path / f"rc{status}", fake, flag).run() == 0
-        assert _waits(fake) == [True, False, False]
+        assert _waits(fake) == [True, False, False] and _given(fake) == {(flag,), ()}
 
     fake = FakeTools(elo=lambda step: 0.0, games_end=20)
     legs = _legs(tmp_path / "match", fake, flag, resets=_reset_during(fake, "match"))
@@ -235,7 +244,7 @@ class FailingLegs(FakeTools):
         return super().__call__(out, name, cmd, log_name, timeout_min, python, **kw)
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_leg_that_fails_at_a_start_of_the_display_driver_runs_again(tmp_path, flag):
     """A driver update ends every job on the card: on 2026-12-17 the tool
     ended rc=1 as the vendor's installer replaced the driver, with no
@@ -290,7 +299,7 @@ def test_three_ends_in_a_row_at_a_start_of_the_driver_stop_the_run(tmp_path):
     assert legs.run() == 0 and fake.names()[:3] == ["leg to step 10"] * 3 and not (legs.out / "STOP").exists()
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_reset_or_the_tools_own_stop_stands_whatever_the_driver_did(tmp_path, flag):
     """A display reset during the leg stops the run even with a start of
     the driver logged, and so do the tool's own stops (5, 6): the starts
@@ -328,7 +337,7 @@ def test_a_match_that_fails_at_a_start_of_the_display_driver_is_played_on(tmp_pa
     assert [(r["step"], r["complete"]) for r in _records(legs.out)] == [(10, False)]
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_display_reset_while_the_tool_runs_ends_the_leg_whatever_its_status(tmp_path, flag):
     """The tool reads the resets once a step, before its update, so one in
     its last moments goes unseen and it ends well. The runner reads them
@@ -367,12 +376,12 @@ def _taken_once(poll: int = 1):
                     memory_sample=lambda: ({card: held.pop(0) if held else 900.0}, {}))
 
 
-def test_a_leg_stopped_for_the_users_programs_is_not_run_again_after_a_reset(tmp_path):
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_a_leg_stopped_for_the_users_programs_is_not_run_again_after_a_reset(tmp_path, flag):
     """A tool stopped for the user's programs is run again as it was once
     they have left. Not after a display reset during the stopped run: the
     new process would count resets from its own start, and under
     --wait-copies-only would run with its launches not waiting again."""
-    flag = tl.WAIT_COPIES_ONLY
     fake = AskedFirst(elo=lambda step: 0.0, games_end=10)
     legs = _legs(tmp_path / "quiet", fake, flag, "--yield-gpu-mb", "2600", gpu_yield=_taken_once())
     assert legs.run() == 0 and fake.names() == ["leg to step 10", "leg to step 10", "match at step 10",
@@ -387,7 +396,7 @@ def test_a_leg_stopped_for_the_users_programs_is_not_run_again_after_a_reset(tmp
     assert "display-driver reset" in (legs.out / "STOP").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_tool_that_takes_no_step_is_cut_and_one_that_takes_steps_is_not(tmp_path, flag):
     """A tool hung on the card takes no step and never ends: the leg's own
     cut is hours away. After --step-stall-min minutes of the tool's
@@ -452,14 +461,14 @@ def test_the_marker_of_a_leg_whose_launches_do_not_wait_stands_while_the_tool_ru
 
 
 @pytest.mark.parametrize("marker", ["2026-12-16 03:00:00\nleg to step 10\n", ""])
-def test_a_tool_whose_end_no_runner_saw_puts_the_wait_back(tmp_path, marker):
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_a_tool_whose_end_no_runner_saw_puts_the_wait_back(tmp_path, marker, flag):
     """The runner was killed, or the machine went down or was restarted,
     while a tool's launches did not wait: LEG_OPEN still stands at the next
     start. Nothing tells such an end from a fault of the card's, so the
     launches' wait is back for good, whatever ended the tool, whatever the
     marker holds, and with the option or without it on this start. No
     marker, nothing held."""
-    flag = tl.WAIT_COPIES_ONLY
     for name, extra in (("with", (flag,)), ("without", ())):
         fake = FakeTools(elo=lambda step: 0.0, games_end=10)
         legs = _legs(tmp_path / name, fake, *extra)
@@ -511,13 +520,13 @@ class HungAtFirst(FakeTools):
         raise AssertionError("fifty polls and no reason to stop")
 
 
-def test_a_tool_stopped_after_long_without_a_step_is_run_again_serialized(tmp_path):
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_a_tool_stopped_after_long_without_a_step_is_run_again_serialized(tmp_path, flag):
     """A tool that hangs is stopped for the user's programs before the
     stall's cut. Its stop is not taken for that of a tool that was taking
     steps: under --wait-copies-only the launches' wait is back, and the
     same leg's next start is serialized. (A tool stopped at its first
     poll is run again as it was: the test of the reset, above.)"""
-    flag = tl.WAIT_COPIES_ONLY
     fake = HungAtFirst(elo=lambda step: 0.0, games_end=10)
     # The stall's cut is at six polls without a step (0.06 s of 0.01 s polls); the user's programs take the
     # card at the fourth, past half of it.
@@ -536,12 +545,12 @@ def test_a_tool_stopped_after_long_without_a_step_is_run_again_serialized(tmp_pa
     assert plain.run() == 0 and len(fake.calls) == 4 and not (plain.out / tl.LAUNCH_WAIT).exists()
 
 
-def test_a_reset_count_that_cannot_be_read_is_not_taken_for_none(tmp_path, monkeypatch):
+@pytest.mark.parametrize("flag", tl.UNWAITED_LAUNCHES)
+def test_a_reset_count_that_cannot_be_read_is_not_taken_for_none(tmp_path, monkeypatch, flag):
     """After a tool whose launches did not wait, the resets are read once
     the log has had time to hold one, and strictly: no count is not
     "none". A reading that gives none ends the leg and puts the wait back.
     A match's tool, and a serialized leg's, are read as before."""
-    flag = tl.WAIT_COPIES_ONLY
     fake = FakeTools(elo=lambda step: 0.0, games_end=10)
     legs = _legs(tmp_path / "unread", fake, flag, resets=lambda t0: RESET_CHECK_TIMED_OUT)
     assert legs.run() == tl.EXIT_FAILED and fake.names() == ["leg to step 10"]
@@ -762,3 +771,14 @@ def test_the_runner_imports_no_torch():
     r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-2000:]
     assert r.stdout.strip() == "False"
+
+
+def test_one_way_of_waiting_at_a_time(tmp_path):
+    """--wait-copies-only and --copies-in-queue are refused together; either
+    alone is read as itself."""
+    base = ["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--python", "gpu-python",
+            "--tools-python", "cpu-python"]
+    with pytest.raises(SystemExit):
+        tl.parse_args(base + [tl.WAIT_COPIES_ONLY, tl.COPIES_IN_QUEUE])
+    a = tl.parse_args(base + [tl.COPIES_IN_QUEUE])
+    assert a.copies_in_queue and not a.wait_copies_only

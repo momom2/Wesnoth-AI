@@ -128,7 +128,7 @@ from tools.pg_positions import disagreements  # noqa: E402
 from tools.sequence_setup import ARCH  # noqa: E402
 from wesnoth_ai.checkpoint_structure import checkpoint_structure  # noqa: E402
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
-from wesnoth_ai.host_copy import copy_into  # noqa: E402
+from wesnoth_ai.host_copy import copy_into, to_host  # noqa: E402
 from wesnoth_ai.param_groups import named_model_parameters  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 
@@ -324,10 +324,10 @@ class Teaching:
                       **checkpoint_structure(self.model, self.encoder),
                       "unit_type_to_id": dict(ck["unit_type_to_id"]), "faction_to_id": dict(ck["faction_to_id"])}
         trained = set(self.names)
-        self._fixed = {owner: {k: v.detach().cpu().clone() for k, v in module.state_dict().items()
+        self._fixed = {owner: {k: to_host(v.detach()).clone() for k, v in module.state_dict().items()
                                if f"{owner}.{k}" not in trained}
                        for owner, module in (("model", self.model), ("encoder", self.encoder))}
-        self.master = [torch.nn.Parameter(p.detach().to("cpu", torch.float32, copy=True)) for _, p in self.named]
+        self.master = [torch.nn.Parameter(to_host(p.detach(), torch.float32, copy=True)) for _, p in self.named]
         self.opt = torch.optim.Adam(self.master, lr=config.lr, betas=(BETA1, BETA2), eps=EPS, maximize=True)
         self.loss_scale = LossScale() if config.fp16 else None
         self.step = self.chunk = self.group = self.decisions = 0
@@ -499,7 +499,7 @@ class Teaching:
         mean = {}
         for name, m in zip(self.names, self.master):
             g = grad.get(name)
-            m.grad = None if g is None else (g / decisions).to("cpu", torch.float32)
+            m.grad = None if g is None else to_host(g / decisions, torch.float32)
             if g is not None:
                 mean[name] = m.grad
         before = [m.detach().clone() for m in self.master]

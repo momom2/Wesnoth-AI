@@ -111,7 +111,7 @@ class Tools:
         return 0
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(tmp_path, flag):
     """The match ran an attempt again by itself after a start of the
     display driver and ended well: its reading stands, the end is in the
@@ -129,7 +129,7 @@ def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(t
         assert legs.run() == 0 and (legs.out / "ENDED").exists() and not (legs.out / "STOP").exists()
         assert [n for n, _ in tools.calls] == ["leg to step 10", "match at step 10", "leg to step 20"]
         assert [(r["step"], r["complete"]) for r in json.loads((legs.out / "legs.json").read_text(encoding="utf-8"))] == [(10, True)]
-        waits = [cmd[1:cmd.index("--")] == [tl.WAIT_COPIES_ONLY] for n, cmd in tools.calls if n.startswith("leg")]
+        waits = [cmd[1:cmd.index("--")] == list(flag) != [] for n, cmd in tools.calls if n.startswith("leg")]
         if not ends:
             assert waits == [bool(flag)] * 2 and not (legs.out / "warnings.log").exists()
             assert not (legs.out / tl.LAUNCH_WAIT).exists()
@@ -245,7 +245,7 @@ def test_launch_wait_names_the_stop_at_a_match_before_the_starts_it_rode_out(tmp
     assert (legs.out / "STOP").read_text(encoding="utf-8") == stop[cause] + "\n"
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_match_stopped_after_it_rode_out_a_start_puts_the_wait_back_however_it_ended(tmp_path, flag):
     """The match played an attempt again after a start of the driver, then
     its tool was stopped and a STOP file ended the legs' wait for the card:

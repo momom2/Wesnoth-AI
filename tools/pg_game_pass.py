@@ -137,7 +137,7 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
-from wesnoth_ai.host_copy import to_device  # noqa: E402
+from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import action_log_probs, lambda_weights, value_cross_entropy  # noqa: E402
@@ -227,7 +227,7 @@ class _HeldMemories:
 
     def __init__(self, mems: MemoryBatch):
         self.counts, self.padded = mems.counts, mems.padded
-        self.host = mems.padded.detach().cpu()
+        self.host = to_host(mems.padded.detach())
         self.requires_grad = bool(mems.padded.requires_grad)
 
     def release(self) -> None:
@@ -428,7 +428,7 @@ class GamePass:
         2026-12-18. The gradient's norm, read where it stands."""
         square = torch.zeros((), dtype=torch.float64, device=self.device)
         for n, g in grad.items():
-            total[n] += g.cpu()
+            total[n] += to_host(g)
             square += (g.double() ** 2).sum()
         return float(square.sqrt())
 
@@ -478,7 +478,7 @@ class GamePass:
         # ROCm build divides by a number as a product by its reciprocal
         # (aten/src/ATen/native/cuda/BinaryDivTrueKernel.cu), the CPU by a
         # division, so a division in main memory could move last bits.
-        total = {n: (to_device(t, self.device, pin=False) / n_sides).cpu() for n, t in total.items()}
+        total = {n: to_host(to_device(t, self.device, pin=False) / n_sides) for n, t in total.items()}
         by_group: Dict[str, float] = {}
         for n, t in total.items():
             by_group[group_of(n)] = by_group.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
