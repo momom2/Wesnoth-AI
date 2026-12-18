@@ -30,8 +30,9 @@ count shared surfaces more than once and add up to more than the adapter
 holds. A game left open holds its memory while it takes almost no time, and
 a run that needs most of the card then spills out of it, so time alone does
 not say that the card is free. The memory counters are read in this
-process (scripts/windows_api.py), the time through PowerShell's
-Get-Counter.
+process (scripts/windows_api.py, `gpu_memory`). The time is read through
+PowerShell's Get-Counter, and with it the adapters' memory counter, which
+tells the card (`gpu_use_by_pid`).
 
 The policy:
 - the GPU is the user's when some process outside the run uses at least

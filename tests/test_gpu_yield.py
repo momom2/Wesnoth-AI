@@ -1,6 +1,6 @@
 """scripts/gpu_yield.py: the counter parsing and the step-aside policy on
-synthetic samples, and on Windows one reading of the machine's own memory
-counters (no GPU job)."""
+synthetic samples, and on Windows the machine's own memory counters, read
+in process and through Get-Counter (no GPU job)."""
 from __future__ import annotations
 
 import os
@@ -198,6 +198,23 @@ def test_the_cards_memory_reads_on_this_machine_in_milliseconds():
     adapters, processes = gpu_yield.gpu_memory()
     assert time.perf_counter() - t0 < 0.5
     assert card_adapter(adapters) is not None and processes
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' GPU counters")
+def test_the_in_process_reading_names_what_get_counter_names():
+    """On the desktop: the memory counters read in this process, then
+    through Get-Counter, then in this process again, name the same
+    adapters; a process that holds memory in both of this process's
+    readings is in Get-Counter's, and each in Get-Counter's is in one of
+    them. The values move between readings and are not compared."""
+    from scripts.windows_api import counter_lines
+    texts = [counter_lines(gpu_yield._MEMORY_COUNTERS, 30.0),
+             gpu_yield._counter_lines(gpu_yield._MEMORY_COUNTERS, 60.0),
+             counter_lines(gpu_yield._MEMORY_COUNTERS, 30.0)]
+    assert all(t is not None for t in texts)
+    first, between, last = (parse_memory(t) for t in texts)
+    assert first[0] and set(first[0]) == set(between[0]) == set(last[0])
+    assert set(first[1]) & set(last[1]) <= set(between[1]) <= set(first[1]) | set(last[1])
 
 
 def test_memory_the_others_hold_makes_the_gpu_theirs_without_any_time_used():

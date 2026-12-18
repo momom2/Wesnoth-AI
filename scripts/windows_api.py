@@ -1,7 +1,9 @@
 """Two of Windows' readings made in this process, through the APIs that
 PowerShell's cmdlets call, where a cmdlet took a process of its own each
-time: the teaching reads both before every step (tools/pg_teach.py,
-scripts/teach_local.py).
+time: the card's memory, which every runner's yield check reads
+(scripts/gpu_yield.py, `gpu_memory`) and the teaching reads before every
+step (tools/pg_teach.py, `card_memory`), and the display resets that the
+teaching's guard counts after every step's gradient (scripts/teach_local.py).
 
 - `counter_lines`: one sample of performance counters of an amount, such
   as the GPU's memory, through PDH (Get-Counter's API). Get-Counter took
@@ -13,29 +15,42 @@ scripts/teach_local.py).
   event log's API (Get-WinEvent's). Get-WinEvent took 0.15 s a reading.
 
 Each runs on a thread of its own and is given up after `timeout_s`, as the
-cmdlet's process was: a call into Windows that does not return cannot be
-interrupted, so the thread is left to end by itself and does not hold the
-process at its end.
+cmdlet's process was (`answer_within`). A call into Windows that does not
+return cannot be interrupted, so its thread is left to end by itself and
+does not hold the process at its end. Where a killed cmdlet took its hung
+call with it, the thread stays, and a hung call may hold what the next
+calls wait for: so while STUCK_CALLS calls of one kind are left so, the
+next of that kind is refused at once, and each call given up is logged.
 """
 from __future__ import annotations
 
 import ctypes
+import logging
 import sys
 import threading
 from ctypes import wintypes
-from typing import Callable, Iterable, List, Optional, TypeVar
+from typing import Callable, Dict, Iterable, List, Optional, TypeVar
 
 T = TypeVar("T")
+
+log = logging.getLogger("windows_api")
 
 # pdh.h
 _PDH_FMT_DOUBLE, _PDH_FMT_NOCAP100 = 0x00000200, 0x00008000   # Get-Counter's format: its CookedValue, uncapped
 _PDH_MORE_DATA = 0x800007D2
 _PDH_CSTATUS_VALID_DATA = 0
+_SIZINGS = 8                                      # times a counter's array is sized before it is given up
 # winevt.h and winerror.h
 _EVT_QUERY_CHANNEL_PATH, _EVT_QUERY_FORWARD_DIRECTION = 0x1, 0x100
 _ERROR_NO_MORE_ITEMS = 259
 _INFINITE = 0xFFFFFFFF
 _BATCH = 64                                       # events asked for at a time
+
+# Calls of one kind left running past their time before the next is refused: the reset guard asks twice
+# before it stops the run (scripts/teach_local.py), and a second hang of a reading is no accident.
+STUCK_CALLS = 2
+_stuck: Dict[str, List[threading.Thread]] = {}
+_stuck_lock = threading.Lock()
 
 
 class _Value(ctypes.Union):
@@ -86,10 +101,27 @@ def _wevtapi():
     return _DLLS["wevtapi"]
 
 
-def answer_within(fn: Callable[[], T], timeout_s: float) -> T:
+def stuck_calls(kind: str) -> int:
+    """How many calls of `kind` were given up and have not ended yet; a
+    warning when some have ended since the last asking."""
+    with _stuck_lock:
+        given_up = _stuck.get(kind, [])
+        left = _stuck[kind] = [t for t in given_up if t.is_alive()]
+    if len(left) < len(given_up):
+        log.warning("%s: %d of the calls given up ended since, %d still running", kind, len(given_up) - len(left),
+                    len(left))
+    return len(left)
+
+
+def answer_within(fn: Callable[[], T], timeout_s: float, kind: str = "windows-api") -> T:
     """fn() on a thread of its own: what it returns or raises, or
-    TimeoutError when it has not ended within timeout_s (the thread, a
-    daemon, is left to end by itself)."""
+    TimeoutError when it has not ended within timeout_s. The thread, a
+    daemon, is then left to end by itself, and a warning says so. While
+    STUCK_CALLS calls of `kind` are left so, fn is not called: TimeoutError
+    at once, since a call that hangs may hold what the next would wait for
+    (module docstring)."""
+    if stuck_calls(kind) >= STUCK_CALLS:
+        raise TimeoutError(f"{kind}: {STUCK_CALLS} calls given up have not ended, so no other is made")
     box: dict = {}
 
     def run() -> None:
@@ -97,11 +129,16 @@ def answer_within(fn: Callable[[], T], timeout_s: float) -> T:
             box["value"] = fn()
         except BaseException as e:                # noqa: BLE001 - raised again in the caller's thread
             box["error"] = e
-    thread = threading.Thread(target=run, name="windows-api", daemon=True)
+    thread = threading.Thread(target=run, name=kind, daemon=True)
     thread.start()
     thread.join(timeout_s)
     if thread.is_alive():
-        raise TimeoutError(f"no answer within {timeout_s:g} s")
+        with _stuck_lock:
+            _stuck.setdefault(kind, []).append(thread)
+            left = len(_stuck[kind])
+        log.warning("%s: no answer within %g s, the call left running (%d so)%s", kind, timeout_s, left,
+                    "; no other is made until one ends" if left >= STUCK_CALLS else "")
+        raise TimeoutError(f"{kind}: no answer within {timeout_s:g} s")
     if "error" in box:
         raise box["error"]
     return box["value"]
@@ -135,11 +172,15 @@ def _sample(counters: List[str]) -> Optional[str]:
 def _formatted(pdh, counter) -> Optional[List[str]]:
     """A counter's instances as `instance=value` lines; None when PDH gives
     no array or an instance's value is not valid (Get-Counter under
-    -ErrorAction Stop failed then too)."""
-    size, count = wintypes.DWORD(0), wintypes.DWORD(0)
+    -ErrorAction Stop failed then too). The array's size is asked with
+    none given, the one answer PDH's documentation says to rely on, and
+    asked again if instances came between; _SIZINGS times at most."""
     fmt = _PDH_FMT_DOUBLE | _PDH_FMT_NOCAP100
-    status = pdh.PdhGetFormattedCounterArrayW(counter, fmt, ctypes.byref(size), ctypes.byref(count), None)
-    while status == _PDH_MORE_DATA:                # sized, then filled; instances that came between: sized again
+    for _ in range(_SIZINGS):
+        size, count = wintypes.DWORD(0), wintypes.DWORD(0)
+        status = pdh.PdhGetFormattedCounterArrayW(counter, fmt, ctypes.byref(size), ctypes.byref(count), None)
+        if status != _PDH_MORE_DATA:
+            return [] if status == 0 else None
         buffer = ctypes.create_string_buffer(size.value)
         status = pdh.PdhGetFormattedCounterArrayW(counter, fmt, ctypes.byref(size), ctypes.byref(count), buffer)
         if status == 0:
@@ -147,7 +188,9 @@ def _formatted(pdh, counter) -> Optional[List[str]]:
             if any(item.FmtValue.CStatus != _PDH_CSTATUS_VALID_DATA for item in items):
                 return None
             return [f"{item.szName}={item.FmtValue.value.doubleValue!r}" for item in items]
-    return [] if status == 0 else None
+        if status != _PDH_MORE_DATA:
+            return None
+    return None
 
 
 def counter_lines(counters: Iterable[str], timeout_s: float) -> Optional[str]:
@@ -155,11 +198,11 @@ def counter_lines(counters: Iterable[str], timeout_s: float) -> Optional[str]:
     of an amount, read from one collection) as `instance=value` lines, as
     Get-Counter printed them; None off Windows or when they cannot be read
     (a counter that is not there, a value that is not valid, no answer
-    within timeout_s)."""
+    within timeout_s, earlier readings still hung: `answer_within`)."""
     if sys.platform != "win32":
         return None
     try:
-        return answer_within(lambda: _sample(list(counters)), timeout_s)
+        return answer_within(lambda: _sample(list(counters)), timeout_s, kind="pdh")
     except (OSError, TimeoutError):
         return None
 
@@ -177,16 +220,24 @@ def _count(channel: str, xpath: str) -> Optional[int]:
             for i in range(returned.value):
                 api.EvtClose(events[i])
             n += returned.value
-        return n if ctypes.get_last_error() == _ERROR_NO_MORE_ITEMS else None
+        error = ctypes.get_last_error()
+        if error == _ERROR_NO_MORE_ITEMS:
+            return n
+        # Get-WinEvent under -ErrorAction SilentlyContinue counted the events it had given before an error.
+        log.warning("%s: the query failed with error %d after %d events: %s", channel, error, n,
+                    "those are the count" if n else "no count")
+        return n or None
     finally:
         api.EvtClose(results)
 
 
 def event_count(channel: str, xpath: str, timeout_s: float) -> Optional[int]:
     """How many events of the log `channel` the XPath query `xpath`
-    matches; None when the query cannot be made (no such log, no right to
-    read it) or fails while it is read. TimeoutError when it has not
-    answered within timeout_s. 0 off Windows."""
+    matches; the events read before an error, when the query fails while it
+    is read; None when the query cannot be made (no such log, no right to
+    read it) or fails before an event is read. TimeoutError when it has not
+    answered within timeout_s or earlier queries still hang
+    (`answer_within`). 0 off Windows."""
     if sys.platform != "win32":
         return 0
-    return answer_within(lambda: _count(channel, xpath), timeout_s)
+    return answer_within(lambda: _count(channel, xpath), timeout_s, kind="event log")
