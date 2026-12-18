@@ -25,7 +25,7 @@ class Reference:
 
 
 def parse_reference(flags: List[str]) -> Reference:
-    """The reference's flags, read; a flag this script does not know (a new
+    """The reference's flags, read; a flag match_local does not know (a new
     option of the reference) is refused, since the candidate would not take
     it."""
     if len(flags) % 2:

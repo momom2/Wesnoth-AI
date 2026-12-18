@@ -1,7 +1,8 @@
 """scripts/simple_loop_local.py, the simple training loop's runner: what a
 CPU can check. Every tool is faked (it writes the files the runner reads);
 the runner's own order, markers, pool, matches, kill criterion, warning
-and pruning are real."""
+and pruning are real. The play's tests (tests/test_simple_loop_play.py)
+use the fakes and _loop from here."""
 from __future__ import annotations
 
 import json
@@ -18,7 +19,6 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.local_machine as lm  # noqa: E402
 import scripts.simple_loop_local as sl  # noqa: E402
-import scripts.simple_loop_play as slp  # noqa: E402
 
 GAMES, PAST = 16, 4
 
@@ -274,16 +274,6 @@ def test_a_finished_round_keeps_the_pool_and_the_latest_checkpoints_only(tmp_pat
     assert sl.prunable(5, [0, 2, 4]) == [1, 3] and sl.prunable(1, [0]) == []
 
 
-def test_the_past_self_is_a_pure_draw_that_covers_the_pool():
-    pool = [{"step": s, "checkpoint": f"c{s}", "sha256": ""} for s in (0, 24, 48)]
-    draws = [sl.draw_past(pool, 7, k)["step"] for k in range(1, 200)]
-    assert draws == [sl.draw_past(list(reversed(pool)), 7, k)["step"] for k in range(1, 200)]
-    assert set(draws) == {0, 24, 48} and min(draws.count(s) for s in (0, 24, 48)) > 40
-    assert draws != [sl.draw_past(pool, 8, k)["step"] for k in range(1, 200)]
-    with pytest.raises(ValueError):
-        sl.draw_past([], 7, 1)
-
-
 def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     """A set of games that ends short is played again once from the games on
     disk; more than LOST_MAX still missing ends the run."""
@@ -298,76 +288,6 @@ def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     with pytest.raises(sl.RunFailed, match="games missing"):
         _loop(tmp_path, fake, "--max-rounds", "1").run()
     assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)", "round 1 games (self) again"]
-
-
-class TimedOut(FakeTools):
-    """Its self-play sets have their first `n` games killed past their time,
-    as run_elo_batch records them: a result file and no record."""
-
-    def __init__(self, n, **kw):
-        super().__init__(**kw)
-        self.n = n
-
-    def __call__(self, out, name, cmd, *rest, **kw):
-        rc = super().__call__(out, name, cmd, *rest, **kw)
-        if cmd[0] == "tools/run_elo_batch.py" and "(self)" in name:
-            for p in sorted(Path(cmd[cmd.index("--outdir") + 1]).glob("game_*.json"))[:self.n]:
-                p.write_text(json.dumps({"outcome_a": slp.TIMED_OUT, "timeout_min": sl.GAME_TIMEOUT_MIN}),
-                             encoding="utf-8")
-        return rc
-
-
-def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
-    """The play kills a game past its own limit (`play_limits`), not
-    run_elo_batch's 20 minutes. Such a game leaves no record for the pass,
-    so it counts as missing: up to LOST_MAX the set is accepted and says
-    so, past it the run ends. Every slot was played (status 4), so nothing
-    is played again."""
-    for name in ("few", "many"):
-        (tmp_path / name).mkdir()
-    fake = TimedOut(sl.LOST_MAX)
-    loop = _loop(tmp_path / "few", fake, "--max-rounds", "1")
-    assert loop.run() == 0
-    own = dict(fake.calls)["round 1 games (self)"]
-    budget, limit = sl.play_limits(loop.a.play_cut_min)
-    assert (_flag(own, "--per-game-timeout-min"), _flag(own, "--time-budget-min")) == (f"{limit:g}", str(budget))
-    assert (f"round 1 games (self): accepted with {sl.LOST_MAX} of {GAMES - PAST} games missing"
-            in (loop.out / "runner.log").read_text(encoding="utf-8"))
-
-    fake = TimedOut(sl.LOST_MAX + 1)
-    with pytest.raises(sl.RunFailed, match=f"{sl.LOST_MAX + 1} of {GAMES - PAST} games missing"):
-        _loop(tmp_path / "many", fake, "--max-rounds", "1").run()
-    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)"]
-
-    d = tmp_path / "count"
-    d.mkdir()
-    for name, text in (("game_a.json", "{}"), ("game_b.json", json.dumps({"outcome_a": "win"})),
-                       ("game_c.json", json.dumps({"outcome_a": slp.TIMED_OUT})), ("game_d.json", '{"outc'),
-                       ("failed_e.json", "{}")):
-        (d / name).write_text(text, encoding="utf-8")
-    assert sl.count_results(d) == 2
-
-
-def test_a_games_time_limit_sits_within_the_plays_budget(tmp_path):
-    """At the default cut (45 min) the play's budget is 35 min, and a
-    game's limit is that budget, not GAME_TIMEOUT_MIN, which could never
-    fire there: a hung game ends before the cut, its set one game short.
-    At the larger shape's cut (120 min, step 7) the limit is
-    GAME_TIMEOUT_MIN and the command is the one played before
-    (`--per-game-timeout-min 60`, `--time-budget-min 110.0`). A cut that
-    leaves no budget is refused."""
-    assert sl.parse_args(["--out", "o", "--start", "s.pt", "--lr", "1e-5"]).play_cut_min == 45.0
-    assert sl.play_limits(45.0) == (45.0 - sl.PLAY_DRAIN_MIN, 45.0 - sl.PLAY_DRAIN_MIN)
-    assert sl.play_limits(45.0)[1] < sl.GAME_TIMEOUT_MIN
-    assert sl.play_limits(120.0) == (110.0, float(sl.GAME_TIMEOUT_MIN)) and sl.GAME_TIMEOUT_MIN == 60
-    fake = FakeTools()
-    loop = _loop(tmp_path, fake, "--max-rounds", "1", "--play-cut-min", "120")
-    assert loop.run() == 0
-    line = " ".join(dict(fake.calls)["round 1 games (past)"])
-    assert "--per-game-timeout-min 60 --seed-base" in line and line.endswith("--time-budget-min 110.0")
-    for cut in ("10", "5"):
-        with pytest.raises(SystemExit):
-            sl.parse_args(["--out", "o", "--start", "s.pt", "--lr", "1e-5", "--play-cut-min", cut])
 
 
 def _driven(tmp_path, fake, answers, *extra, then=None):
