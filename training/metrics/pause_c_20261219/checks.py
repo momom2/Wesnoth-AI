@@ -39,7 +39,9 @@ but `git`, `preflight` and `relaunch_check`. The differences:
 - OPEN and NOT_ORDINARY stand for every part on the card, not only for a
   take whose launches do not wait (README.md, "Stops");
 - `git` gives a call 20 s, not 60 (GIT_TIMEOUT_S), so that the checks fit
-  the pause's bound;
+  the pause's bound, and ends its process tree past it (`bounded_run`,
+  CALL_GRACE_S): Git's cmd\\git.exe is a launcher, and subprocess.run's
+  timeout would not hold against its child;
 - `preflight` reads the two checks' worktrees and the wheel each would
   import, through two new functions, `worktree_problem` and
   `wheel_status`, where pause A's read the pinned worktree, main's code,
@@ -54,8 +56,8 @@ but `git`, `preflight` and `relaunch_check`. The differences:
   pause A's named a take whose launches did not wait;
 - REFUSED_FILES, the files a refused start may hold, include the
   relaunch's probe log;
-- `card_theirs`, `probe_env`, `probe_line`, `end_tree`, `run_probe` and
-  `relaunch_status` are new.
+- `bounded_run`, `card_theirs`, `probe_env`, `probe_line`, `end_tree`,
+  `run_probe` and `relaunch_status` are new.
 """
 from __future__ import annotations
 
@@ -87,9 +89,12 @@ ENGINE_PCT, LEVEL_MB = 25.0, 3600.0
 # most: they answered in 1.6 s and 0.1 s on 2026-12-18. One that does not answer reads as no reading.
 COUNTERS_TIMEOUT_S = 20.0
 # Each git call and each run of kernel_status.py in the checks before the pause, at most: they answer in under
-# a second here, and the pause's bound counts from the runner's start (README.md, "The bound").
+# a second here, and the pause's bound counts from the runner's start (README.md, "The bound"). Past it, the
+# call's process tree is ended (`bounded_run`), with CALL_GRACE_S between the terminate and the kill and again
+# after it.
 GIT_TIMEOUT_S = 20.0
 WHEEL_TIMEOUT_S = 60.0
+CALL_GRACE_S = 2.0
 # The card probe (card_probe.py): a card that computes answers in about 20 s (torch's import and the card's
 # first use); past PROBE_TIMEOUT_S its process tree is killed, with PROBE_GRACE_S between the terminate and the
 # kill and again after it.
@@ -112,11 +117,34 @@ RELAUNCH_PROBE_LOG = "relaunch_probe.log"    # --check-relaunch's probe
 REFUSED_FILES = {"runner.log", "preflight.json", "results.json", "summary.txt", ENDED, RELAUNCH_PROBE_LOG}
 
 
+def bounded_run(cmd: List[str], cwd: Path, timeout_s: float,
+                env: Optional[Dict[str, str]] = None) -> Tuple[int, str, str]:
+    """`cmd`'s status, output and errors. Past `timeout_s` its process tree
+    is ended (`end_tree`, CALL_GRACE_S) and subprocess.TimeoutExpired
+    raised. Not subprocess.run: on Windows its timeout kills the process
+    alone, then reads its pipes with no bound, and a venv's python.exe and
+    Git's cmd\\git.exe are launchers whose child holds those pipes, so a
+    child that hangs would hold the caller. Here the output goes to
+    temporary files, read once the process has ended."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=env)
+        try:
+            rc = p.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            end_tree(p, grace_s=CALL_GRACE_S)
+            raise
+        texts = []
+        for f in (out, err):
+            f.seek(0)
+            texts.append(f.read().decode("utf-8", errors="replace"))
+    return rc, texts[0], texts[1]
+
+
 def git(args: List[str], cwd: Path) -> str:
-    """A git command that writes nothing (--no-optional-locks: no index refresh)."""
-    r = subprocess.run(["git", "--no-optional-locks", *args], cwd=cwd, capture_output=True, text=True,
-                       timeout=GIT_TIMEOUT_S)
-    return r.stdout.strip() if r.returncode == 0 else f"(git failed: {r.stderr.strip()[:200]})"
+    """A git command that writes nothing (--no-optional-locks: no index
+    refresh), ended past GIT_TIMEOUT_S (`bounded_run`)."""
+    rc, out, err = bounded_run(["git", "--no-optional-locks", *args], cwd, GIT_TIMEOUT_S)
+    return out.strip() if rc == 0 else f"(git failed: {err.strip()[:200]})"
 
 
 def tools_alive(names: Sequence[str] = RUN_TOOLS) -> List[str]:
@@ -214,11 +242,11 @@ def worktree_problem(path: Path, commit: str) -> Optional[str]:
 def wheel_status(python: Path, worktree: Path) -> Dict:
     """tools/kernel_status.py --json run by `python` in `worktree`: whether
     the wheel that interpreter imports serves that tree's code; "error"
-    when it gave no answer."""
+    when it gave no answer (ended past WHEEL_TIMEOUT_S: `bounded_run`)."""
     try:
-        r = subprocess.run([str(python), "tools/kernel_status.py", "--json"], cwd=worktree, capture_output=True,
-                           text=True, timeout=WHEEL_TIMEOUT_S, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
-        return json.loads(r.stdout)
+        _rc, out, _err = bounded_run([str(python), "tools/kernel_status.py", "--json"], worktree, WHEEL_TIMEOUT_S,
+                                     env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        return json.loads(out)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as e:
         return {"error": f"{type(e).__name__}: {e}"[:500]}
 

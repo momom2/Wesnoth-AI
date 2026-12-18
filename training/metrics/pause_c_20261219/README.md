@@ -101,7 +101,8 @@ repository's CPU venv. In order:
 4. **The card probe** (`card_probe.py`), once, before the first check. If
    it does not read right, the pause ends before any check: exit 2, or a
    fault (exit 5) when its end may be the card's ("The card probe").
-5. **dq**, cut at 14 minutes.
+5. **dq**, cut at 14 minutes, and ended at once if its kernels' tests
+   skip for want of the card ("How the runner reads dq's ends").
 6. **fp16**, started only with 20 minutes of the pause left and the card
    free of the user's programs. It is cut at what is left of the pause,
    less 1.5 minutes.
@@ -156,10 +157,20 @@ runner's.
     began (the part's), each recorded with its start time;
   - whether the check's tests have started their pytest;
   - what the part's logs have gained (its console, `dq.log` or
-    `fp16.log`, and the `.log` files in its folder): a HIP error's text
-    there ends the part at once, its process tree killed, and the pause
-    with a fault;
+    `fp16.log`, and the `.log` files in its folder):
+    - a HIP error's text there ends the part at once, its process tree
+      killed, and the pause with a fault;
+    - in dq's, its kernels' tests skipped for want of the card
+      (`readings.dq_sight`, below in "How the runner reads dq's ends"):
+      dq is ended at once, its process tree killed, and its end is NOT
+      READ;
   - an `ABORT` file.
+
+  The probe is not watched so: its log is read once it has ended (at
+  most 120 s and its kill). And the kernels' tests run with `-q` and
+  without `-x`, so a failed test's text, a HIP error's among them,
+  reaches `tests.log` only in pytest's report as it ends, after the other
+  tests have run.
 - **After each part,** whatever ended it:
   - its processes are given 8 s to be gone. One still alive is a fault,
     and `CARD_DONE` is not written. They are each process of the part
@@ -369,7 +380,7 @@ The 36 minutes count from the runner's start, its checks included
 
 | Piece | At most | Expected |
 |---|---|---|
-| The checks before the pause | 10 min: 6 git calls of 20 s; 2 runs of `kernel_status.py` of 60 s; Windows' last hour (the resets: two queries of 120 s; the driver: one of 120 s) | under 30 s |
+| The checks before the pause | 10.6 min: 6 git calls of 20 s and 2 runs of `kernel_status.py` of 60 s, each with 4.5 s to end its process tree past that; Windows' last hour (the resets: two queries of 120 s; the driver: one of 120 s) | under 30 s |
 | The user's programs at the start | 1.5 min: two readings 10 s apart, each two queries of 20 s | about 2 s |
 | The card probe | 2.3 min: 120 s, its two graces of 5 s, a settle of 10 s | about 20 s |
 | The reads again before dq | 7.5 min: Windows (6 min), the user's programs (1.5 min) | a few seconds |
@@ -379,14 +390,27 @@ The 36 minutes count from the runner's start, its checks included
 | From `CARD_DONE` to `ENDED` | 2 min: a settle of 10 s, one reading of Windows given up at 100 s, the records | about 15 s |
 | `--check-relaunch`, from `ENDED` | 3 min: the user's programs (two queries of 20 s), the probe (120 s and its graces of 5 s), 10 s for the process lists | about 30 s |
 
+- **A call before the pause that does not answer is ended with its
+  process tree** (`checks.bounded_run`: terminate, 2 s, kill, 2 s, and
+  half a second for its status). The ROCm venv's `python.exe` is a
+  launcher whose child runs `kernel_status.py`, and the runner's `git` is
+  Git's `cmd\git.exe`, a launcher of the real git (the machine's `PATH`).
+  On Windows `subprocess.run`'s timeout ends the launcher alone, then
+  reads its pipes with no bound while the child holds them: against a
+  child that slept, a timeout of 3 s returned after 40 s (2026-12-18).
 - **The 1.5 minutes kept at each cut** hold `run_tool`'s two git calls of
   30 s, made before its cut's clock starts, the kill's two graces of
   10 s after it, the 8 s its processes are given to be gone, and 2 s for
-  the process lists.
+  the process lists. Those two git calls are `scripts/local_machine.py`'s
+  (`code_version`, `subprocess.run`), which this branch does not change:
+  their 30 s hold while the real git under Git's launcher does not hang.
+  A git that hangs there holds the runner past its bound before the part
+  starts, with nothing of the pause on the card; no `CARD_DONE` by its
+  time is then read as a fault, as below.
 - **dq starts only with 15.5 minutes left,** read before any query and
   again after them. When Windows answers, it starts a minute or so after
   the launch. If every query ran to its timeout, the reads before it
-  would take 21.3 minutes (the checks 10, the user's programs 1.5, the
+  would take 21.9 minutes (the checks 10.6, the user's programs 1.5, the
   probe 2.3, the reads again 7.5). dq then does not start (NOT STARTED,
   exit 2), and `CARD_DONE` follows at once.
 - **fp16 fits or does not start.** It needs dq to end with 20 minutes
@@ -457,6 +481,20 @@ otherwise they are recorded and dropped.
   `hip_distance._built` catch every error, a HIP error among them, and
   log it as a warning, which pytest's capture keeps out of `tests.log`.
   The second means the card did not report gfx1032.
+  - **The runner does not wait for dq's end to read this.** Tests that
+    all skip end 0, and `dq_bins.py card` then goes on to its timing on
+    the card. So the runner reads the skip lines in what `tests.log`
+    gains (pytest prints them in its report as it ends) and ends dq at
+    once, its process tree killed (`ended_on_sight` in `results.json`).
+  - Before its timing's first launch come dq's reading of the display
+    resets, `run_tool`'s two git calls, the timing process's start,
+    torch's import and the compiling of three layouts. On the CPU on
+    2026-12-18 the first two took 0.2 s and 0.06 s, and the CPU venv's
+    `import torch` 1.5 s; the ROCm venv's was not timed. The runner looks
+    every 2 s, so it ends dq before that first launch in the usual course,
+    without a guarantee. `results.json` records whether the timing's
+    process had been started (`timing_started`: dq's `run_tool` writes
+    `card.log`'s first line before it starts that process).
 - **Then its own ends:**
   - **Exit 0:** its verdict, `adopt_new`.
   - **Exit 2:**
@@ -515,7 +553,7 @@ any other status is NOT READ.
 | fp16 | DO NOT ADOPT | it stays out; the parameter and layer that differ (`against_the_first_*`) and the cause are found |
 | fp16 | NOT RUN | run in a later pause, once its end (`fp16.log`) is read |
 | either | NOT STARTED, or STOPPED for the user's programs | run in a later pause |
-| either | NOT READ (an end none of the check's own: for dq, its tests cut while they waited for the lock, a test skipped for want of the card, or a status none of its own) | it stays out of departure 13; its end is read first. Nothing more ran on the card in the pause. `NOT_ORDINARY` stands, so `LAUNCH_WAIT` goes in first (below) |
+| either | NOT READ (an end none of the check's own: for dq, its tests cut while they waited for the lock, a test skipped for want of the card, or a status none of its own) | it stays out of departure 13; its end is read first. No later part of the pause starts on the card. A dq whose tests skipped for want of the card is ended on sight, before its timing's first launch in the usual course (`timing_started` says whether that process had been started). `NOT_ORDINARY` stands, so `LAUNCH_WAIT` goes in first (below) |
 | either | a fault, `NOT_ORDINARY`, or `OPEN` left standing | `LAUNCH_WAIT` in the run's folder before the teaching goes on ("Stops") |
 
 Departure 12's relaunch does not wait on the verdicts, only on
@@ -554,8 +592,11 @@ branch merged and departure 13 written first, with the reading.
     count of the resets not read within 100 s;
   - a HIP error's text in a part's console or in its logs: torch's text,
     a runtime status's name, or the project's kernels' "returned hipError
-    <n>" (`check_hip`). Seen while the part runs (the runner reads what
-    its logs gained every 2 s), the part is ended at once;
+    <n>" (`check_hip`). In dq's and fp16's logs it is read every 2 s while
+    the check runs, and the check is ended on sight. The probe's log is
+    read once the probe has ended. In the kernels' tests, a failure's text
+    reaches `tests.log` only as pytest ends ("Before and after each
+    part");
   - a check ended by a crash (a status over 255; for fp16, which has no
     exit 3, abort()'s 3 too);
   - a part still alive at its cut (it may have hung);
@@ -565,7 +606,9 @@ branch merged and departure 13 written first, with the reading.
     ("The card probe");
   - an end of dq's read as a fault ("How the runner reads dq's ends").
 - **An end that is none of the check's own** (NOT READ) **stops the
-  pause too:** nothing more runs on the card (exit 3).
+  pause too:** no later part starts on the card (exit 3). dq's kernels'
+  tests skipped for want of the card end dq on sight, before its timing
+  in the usual course ("How the runner reads dq's ends").
 - **`OPEN` stands in the output folder while any part runs on the
   card:** the probe, dq and fp16. It is removed once the runner has read
   the part's end. Left standing with no runner alive, it means a runner
@@ -591,12 +634,19 @@ branch merged and departure 13 written first, with the reading.
   relaunches nothing until the card is shown to compute
   (`--check-relaunch`'s probe). If the card's compute side is down, the
   restart of the machine is the run's session's to order.
-- **The user's programs,** and counters that cannot be read, which count
-  as theirs: at the start, the pause ends at once (exit 2). Before dq or
-  fp16, the check does not start and the pause ends (exit 2, no fault).
-  During a check, they are the check's own to read: each stops itself
-  when they take the card (its exit 2, read as STOPPED), and the pause
-  ends there.
+- **The user's programs:**
+  - at the start, the pause ends at once (exit 2); before dq or fp16, the
+    check does not start and the pause ends (exit 2, no fault). There the
+    runner's reading (`checks.card_theirs`) takes counters it cannot read
+    for the user's programs;
+  - during a check, they are the check's own to read: each stops itself
+    when they take the card (its exit 2, read as STOPPED), and the pause
+    ends there. The checks read them with `scripts/gpu_yield.py`'s own
+    samplers (`GpuYield(threshold=25.0, memory_mb=OTHERS_MB)`, at
+    `dq_bins.py` line 492 and `one_group_both_ways.py` line 242), which
+    read a counter that failed or timed out as no use and no memory: so
+    during a check, counters that cannot be read are taken for a free
+    card.
 - **A file `ABORT` in the output folder** stops the pause: the part
   running is ended (read every 2 s), and nothing more starts.
 
@@ -721,8 +771,10 @@ checks and the card probe.
    - **6:** the card is not shown to compute: the probe did not read
      right, or did not finish. Relaunch nothing. Tell the run's session,
      with the probe's line from `relaunch_probe.log`; the restart of the
-     machine is theirs to order. 6 comes before 4: anything else that
-     stands is listed after it.
+     machine is theirs to order. When the probe runs, 6 comes before 4:
+     `OPEN`, `NOT_ORDINARY` or `FAULT` standing is listed after it. A
+     process of the run or of the pause alive, or a card that is the
+     user's or whose counters were not read, gives 4 with no probe run.
 7. **Record** the result here ("Result") and in the entry on `main`, with
    `results.json`, `summary.txt` and each check's `result.json` copied
    into `result/`.
@@ -745,7 +797,7 @@ All in the output folder:
 | `OPEN` | while a part runs on the card; left standing with no runner alive, an end no runner read |
 | `NOT_ORDINARY`, `FAULT` | ends that mean `LAUNCH_WAIT` in the run's folder |
 | `CARD_DONE` | nothing of the pause is on the card from here on |
-| `results.json` | each part's verdict, its reading, its cut and its end; the probe's reading; Windows since the pause began, read after `CARD_DONE` (`card_since_the_pause_began`); processes of a part left alive (`alive_after_its_end`, `alive_at_the_end`) |
+| `results.json` | each part's verdict, its reading, its cut and its end; the probe's reading; Windows since the pause began, read after `CARD_DONE` (`card_since_the_pause_began`); processes of a part left alive (`alive_after_its_end`, `alive_at_the_end`); what the runner saw in a part's logs that ends it on sight (`hip_seen`, `ended_on_sight`), and for dq so ended whether its timing's process had started (`timing_started`) |
 | `summary.txt` | the short version, with what the session does next |
 | `ENDED` | the exit status and why |
 
@@ -773,7 +825,9 @@ All in the output folder:
 - `checks.py`: a copy of pause A's `checks.py`
   (`training/metrics/pause_a_20261218/checks.py`, on `main` since the
   merge 6233017f, as at 69a9ee73), with pause C's probe, relaunch check
-  and reading of the user's programs added. The functions the two share
+  and reading of the user's programs added, and its git calls and runs of
+  `kernel_status.py` ended with their process tree past their timeout
+  (`bounded_run`). The functions the two share
   are pause A's byte for byte, but `git`, `preflight` and
   `relaunch_check`; its docstring lists every difference. It is copied
   rather than imported because pause A's functions read its own
@@ -783,15 +837,19 @@ All in the output folder:
 - `launch_pause_c.ps1`: pause A's launcher with its names changed; it
   also refuses while a runner of pause A lives.
 - `tests/test_pause_c_20261219.py`: on the CPU, the refusals before the
-  pause, and the order, the markers, the bound, the readings of each end,
-  the reading of the user's programs, the processes left alive, and the
-  records, with each check replaced by a fake that writes its outputs and
-  exits as told, and the probe stood in for.
+  pause, and the order, the markers, the bound, the reading of the user's
+  programs, the processes left alive, and the records, with each check
+  replaced by a fake that writes its outputs and exits as told, and the
+  probe stood in for. Its harness serves the next file.
+- `tests/test_pause_c_ends_20261219.py`: on the CPU, how each part's end
+  is read: dq's by its exits, its `result.json` and its logs, dq ended on
+  sight of its tests skipped for want of the card, a HIP error's text in
+  a check's log, and the probe's ends before the checks.
 - `tests/test_pause_c_probe_20261219.py`: on the CPU, the probe itself
   (`--device cpu`, a wrong value, its refusal of the card without the
   waits, a hang, a process that would not end, an end with no reading),
-  `--check-relaunch`'s exits, and what the process list matches, with
-  real processes.
+  the checks' calls ended with their process tree, `--check-relaunch`'s
+  exits, and what the process list matches, with real processes.
 
 ## Result
 

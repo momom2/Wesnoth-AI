@@ -3,8 +3,11 @@ refusals before anything runs, and its order, markers, bounds and records
 with each check replaced by a fake that does as it is told (writes its
 reading and logs, prints, touches a file, sleeps, exits), and the card
 probe stood in for. Nothing runs on a card: Windows' readings and the
-process list are stood in for. The probe itself and --check-relaunch are
-in test_pause_c_probe_20261219.py."""
+process list are stood in for. How each part's end is read (dq's, and
+the probe's before the checks) is in test_pause_c_ends_20261219.py, which
+uses this harness (`stand_in_machine`, `stand_in_windows`, `pause`); the
+probe itself, the checks' calls and --check-relaunch are in
+test_pause_c_probe_20261219.py."""
 from __future__ import annotations
 
 import dataclasses
@@ -87,8 +90,7 @@ LOCK_WAIT = "pytest_locked: another pytest holds the lock; waiting\n"
 RESET = "RESET_SEEN"           # a fake that touches this in --out stands for a display reset logged while it ran
 
 
-@pytest.fixture
-def machine(monkeypatch):
+def stand_in_machine(monkeypatch) -> SimpleNamespace:
     """Windows' readings and the process list stood in for: a display
     reset is counted once a file RESET_SEEN stands in the pause's folder
     (`w.out`), `w.starts` starts of the driver, `w.alive` the tools
@@ -111,7 +113,11 @@ def machine(monkeypatch):
 
 
 @pytest.fixture
-def windows(machine, monkeypatch):
+def machine(monkeypatch):
+    return stand_in_machine(monkeypatch)
+
+
+def stand_in_windows(machine, monkeypatch) -> SimpleNamespace:
     """`machine`, with the checks before the pause passed, the card free
     of the user's programs, no settling, and the card probe stood in for:
     it reads right unless `w.probe_ok` is False (then it ends 1, or as
@@ -136,6 +142,11 @@ def windows(machine, monkeypatch):
     monkeypatch.setattr(R, "SURVIVOR_WAIT_S", 0.5)
     monkeypatch.setattr(R.Pause, "theirs", lambda self: None)
     return machine
+
+
+@pytest.fixture
+def windows(machine, monkeypatch):
+    return stand_in_windows(machine, monkeypatch)
 
 
 def pause(tmp_path: Path, w, dq=DQ_READ, fp16=FP16_READ, **args):
@@ -235,26 +246,6 @@ def test_a_fault_ends_the_pause_and_asks_for_launch_wait(tmp_path, windows):
     assert checks.relaunch_check(a.out, a.run) == []
 
 
-@pytest.mark.parametrize("error", ["E   RuntimeError: HIP error: an illegal memory access was encountered",
-                                   # wesnoth_ai/hip_kernels.py's check_hip, which the project's kernels launch through
-                                   "E   RuntimeError: hipModuleLaunchKernel returned hipError 719"])
-def test_a_hip_error_in_a_checks_log_is_a_fault(tmp_path, windows, error):
-    """The dq check's own rule: a failed test whose log names a HIP error is
-    handled as its exit 5."""
-    dq = {**DQ_REJECTED, "logs": {"tests.log": f"F\n{error}\n1 failed, 42 passed in 20.12s\n"}}
-    a, parts = pause(tmp_path, windows, dq=dq)
-    assert R.Pause(a, parts).run() == 5
-    assert "tests.log names a HIP error" in (a.out / checks.FAULT).read_text()
-    assert seen(a, "fp16") is None
-
-
-def test_dq_naming_an_occupancy_it_could_not_read_is_no_fault():
-    """dq_bins.py writes "hipError <n>" in card.log for a resident-blocks
-    query that failed: no fault, so not FAULT_TEXT's."""
-    assert not watch.FAULT_TEXT.search('{"old": {"d64": {"resident_blocks": "hipError 98"}}}')
-    assert watch.FAULT_TEXT.search("RuntimeError: hipModuleLaunchKernel returned hipError 719")
-
-
 def test_a_display_reset_during_fp16_is_a_fault_and_not_ordinary(tmp_path, windows):
     """Every part on the card holds OPEN, so an end of fp16 not read as
     ordinary is recorded too (c4edab5f recorded only dq's)."""
@@ -265,125 +256,6 @@ def test_a_display_reset_during_fp16_is_a_fault_and_not_ordinary(tmp_path, windo
     assert "display reset" in (a.out / checks.FAULT).read_text()
     # The last part's resets are read once, after CARD_DONE, since the pause began (`Pause.windows_after`).
     assert "fp16: Windows since the pause began: 1 display reset(s)" in (a.out / checks.NOT_ORDINARY).read_text()
-
-
-# The kernels' tests skipped without the card: dq's first condition was not read there.
-CARD_SKIPPED = {"tests.log": "SKIPPED [12] tests/test_hip_kernels.py:92: needs a ROCm GPU the HIP kernel serves\n"
-                             "31 passed, 12 skipped in 3.10s\n"}
-
-
-@pytest.mark.parametrize("dq, fp16_rc, code, verdicts, not_ordinary", [
-    (DQ_REJECTED, 0, 0, ("DO NOT ADOPT", "OPEN"), False),    # the kernels' tests failed: its rejection
-    (DQ_BOUND, 0, 3, ("NO VERDICT", "OPEN"), False),         # its launch bound, by its own line: not a fault
-    # Its tests skipped for want of the card, whatever its decision: the kernels' library caught an error there.
-    ({**DQ_READ, "logs": CARD_SKIPPED}, 0, 3, ("NOT READ", "NOT STARTED"), True),
-    ({**DQ_READ, "logs": CARD_SKIPPED, "result": {**DQ_READ["result"], "adopt_new": False}}, 0, 3,
-     ("NOT READ", "NOT STARTED"), True),
-    ({**DQ_BOUND, "logs": {**DQ_BOUND["logs"], **CARD_SKIPPED}}, 0, 3, ("NOT READ", "NOT STARTED"), True),
-    # Its refusals before a launch: no verdict, an ordinary end, and fp16 runs.
-    (DQ_BOUNDS_REFUSED, 0, 3, ("NOT RUN", "OPEN"), False),
-    (DQ_LDS_SHORT, 0, 3, ("NOT RUN", "OPEN"), False),
-    (DQ_MODES, 0, 3, ("NOT RUN", "OPEN"), False),
-    # An end it did not read itself: recorded, and nothing more on the card.
-    ({**DQ_READ, "rc": 1}, 0, 3, ("NOT READ", "NOT STARTED"), True),
-    # Its exit 4 with its tests ended 2 (pytest's for a collection error, or interrupted): not their failure.
-    ({**DQ_REJECTED, "result": {"tests": {"rc": 2}}, "logs": {"tests.log": "1 error in 4.20s\n"}}, 0, 3,
-     ("NOT READ", "NOT STARTED"), True),
-    # The same of fp16: recorded too, since every part on the card holds OPEN.
-    (DQ_READ, 1, 3, ("ADOPT", "NOT READ"), True),
-])
-def test_each_end_of_a_check(tmp_path, windows, dq, fp16_rc, code, verdicts, not_ordinary):
-    a, parts = pause(tmp_path, windows, dq=dq, fp16={**FP16_READ, "rc": fp16_rc})
-    assert R.Pause(a, parts).run() == code
-    r = results(a)
-    assert (r["parts"]["dq"]["verdict"], r["parts"]["fp16"]["verdict"]) == verdicts
-    assert (seen(a, "fp16") is not None) == (verdicts[1] != "NOT STARTED")
-    assert (a.out / checks.NOT_ORDINARY).exists() == not_ordinary
-    assert bool(checks.relaunch_check(a.out, a.run)) == not_ordinary
-    assert not (a.out / checks.FAULT).exists() and (a.out / checks.CARD_DONE).is_file()
-
-
-def test_a_refusal_on_the_card_is_recorded_with_its_reason(tmp_path, windows):
-    a, parts = pause(tmp_path, windows, dq=DQ_LDS_SHORT)
-    assert R.Pause(a, parts).run() == 3
-    p = results(a)["parts"]["dq"]
-    assert p["refused"] == {"guard_timing": SHORT} and p["why"] == f"{SHORT} (the timing; card.log)"
-
-
-@pytest.mark.parametrize("dq", [DQ_THEIRS_TIMING, DQ_THEIRS_START])
-def test_dq_stopped_for_the_users_programs_ends_the_pause(tmp_path, windows, dq):
-    """dq_bins.py's exit 2 when the user's programs take the card: an
-    ordinary end, and fp16 does not start."""
-    a, parts = pause(tmp_path, windows, dq=dq)
-    assert R.Pause(a, parts).run() == 2
-    r = results(a)
-    assert r["parts"]["dq"]["verdict"] == "STOPPED" and "the card is the user's" in r["parts"]["dq"]["why"]
-    assert r["parts"]["fp16"]["verdict"] == "NOT STARTED" and seen(a, "fp16") is None
-    assert not (a.out / checks.NOT_ORDINARY).exists() and not (a.out / checks.FAULT).exists()
-    assert (a.out / checks.CARD_DONE).is_file() and checks.relaunch_check(a.out, a.run) == []
-
-
-@pytest.mark.parametrize("dq, why", [
-    # A test process that died (0xC0000409, a fast fail), or ended with abort()'s 3, which pytest's internal
-    # error shares: a crash, whatever its log lost with pytest's capture.
-    ({**DQ_REJECTED, "result": {"tests": {"rc": 3221226505}}, "logs": {"tests.log": ""}}, "a crash's"),
-    ({**DQ_REJECTED, "result": {"tests": {"rc": 3}}, "logs": {"tests.log": ""}}, "a crash's"),
-    # Its timing's worker ended 3 with no line of the launch bound: abort()'s status, not the bound.
-    ({**DQ_BOUND, "logs": {"card.log": "64x16 {}\n"}}, "no line of its launch bound"),
-    # The tests cut at --cut-min without waiting for the lock: they take about 20 s.
-    ({"rc": 4, "result": {"tests": {"rc": 124}}, "logs": {"tests.log": ""}}, "no wait for the machine's pytest lock"),
-])
-def test_an_end_of_dq_that_may_be_the_cards_is_a_fault(tmp_path, windows, dq, why):
-    a, parts = pause(tmp_path, windows, dq=dq)
-    assert R.Pause(a, parts).run() == 5
-    assert why in (a.out / checks.FAULT).read_text()
-    assert results(a)["parts"]["dq"]["verdict"] == "FAULT" and seen(a, "fp16") is None
-    assert (a.out / checks.NOT_ORDINARY).is_file() and (a.out / checks.CARD_DONE).is_file()
-
-
-@pytest.mark.parametrize("ran, printed", [(False, ""), (True, ""), (False, "..")])
-@pytest.mark.parametrize("beside", [None, "refused"])
-def test_the_dq_tests_cut_waiting_for_the_pytest_lock(tmp_path, windows, monkeypatch, ran, printed, beside):
-    """dq_bins.py's exit 4 takes any status of its tests' but 0; its exit 2
-    carries them too beside a refusal. Cut at --cut-min (124) once their
-    pytest ran (the runner's poll saw it, or it printed after the lock's
-    line), the cut may be a hang on the card: a fault. Cut while they
-    waited for the machine's lock, with no sight and no output of their
-    pytest, they may have taken the lock in the last seconds: an end not
-    read as ordinary, and nothing more runs on the card."""
-    monkeypatch.setattr(R, "pytest_running", lambda: ran)
-    dq = {"rc": 4, "sleep": 1, "result": {"ended": "the kernels' tests ended rc=124", "tests": {"rc": 124}},
-          "logs": {"tests.log": LOCK_WAIT + printed}}
-    if beside:
-        dq = {**dq, "rc": 2, "logs": {**dq["logs"], "guard_tests/refused.json": json.dumps({"why": "not run: q"})}}
-    a, parts = pause(tmp_path, windows, dq=dq)
-    fault = ran or bool(printed)
-    assert R.Pause(a, parts).run() == (5 if fault else 3)
-    p = results(a)["parts"]["dq"]
-    assert p["verdict"] == ("FAULT" if fault else "NOT READ")
-    assert ("may have hung" if fault else "cannot be told apart") in p["why"]
-    assert bool(p.get("tests_pytest_seen")) == ran
-    assert (a.out / checks.NOT_ORDINARY).exists() and seen(a, "fp16") is None
-
-
-@pytest.mark.parametrize("timing, verdict, code", [
-    ({"rc": 3221225477, "refused": SHORT}, "FAULT", 5),             # a crash beside the refusal (0xC0000005)
-    ({"rc": 124, "refused": SHORT}, "FAULT", 5),                    # the timing cut beside it: it may have hung
-    ({"rc": 1, "refused": SHORT}, "NOT READ", 3),                   # an error it did not catch: none of its ends
-    ({"rc": 2, "refused": SHORT}, "NOT RUN", 3),                    # its own refusal's status
-])
-def test_what_dqs_exit_2_carries_beside_a_refusal(tmp_path, windows, timing, verdict, code):
-    """dq_bins.py gives 2 whenever a guard's refused.json stands, before it
-    reads the part's status: a crash or a cut beside a refusal is a fault,
-    a status none of a refusal's is not read as ordinary."""
-    dq = {**DQ_LDS_SHORT, "result": {**DQ_LDS_SHORT["result"], "timing": {"display_resets": 0, **timing}}}
-    a, parts = pause(tmp_path, windows, dq=dq)
-    assert R.Pause(a, parts).run() == code
-    r = results(a)
-    assert r["parts"]["dq"]["verdict"] == verdict
-    assert (seen(a, "fp16") is not None) == (verdict == "NOT RUN")
-    assert (a.out / checks.NOT_ORDINARY).exists() == (verdict != "NOT RUN")
-    assert (a.out / checks.FAULT).exists() == (verdict == "FAULT")
 
 
 def test_a_hip_error_seen_while_a_part_runs_ends_it_at_once(tmp_path, windows):
@@ -606,42 +478,6 @@ def test_the_users_programs_before_fp16_end_it_ordinarily(tmp_path, windows, mon
     assert not (a.out / checks.NOT_ORDINARY).exists() and (a.out / checks.CARD_DONE).is_file()
 
 
-def test_a_probe_that_does_not_read_right_ends_the_pause_before_any_check(tmp_path, windows):
-    windows.probe_ok = False
-    a, parts = pause(tmp_path, windows)
-    assert R.Pause(a, parts).run() == 2
-    ended = (a.out / checks.ENDED).read_text()
-    assert ended.startswith("2 stopped: the card probe before the checks did not read right")
-    assert "the card did not compute, or the probe is broken" in ended
-    assert seen(a, "dq") is None and seen(a, "fp16") is None
-    assert (a.out / checks.NOT_ORDINARY).is_file() and not (a.out / checks.OPEN).exists()
-    assert (a.out / checks.CARD_DONE).is_file() and not (a.out / checks.FAULT).exists()
-    assert windows.reads == [True]                  # Windows since the pause began, read after CARD_DONE
-    assert any("LAUNCH_WAIT" in b for b in checks.relaunch_check(a.out, a.run))
-
-
-@pytest.mark.parametrize("end, why", [
-    ({"reset": True}, "display reset"),
-    ({"rc": None, "why": "did not finish in 120 s: its process tree was killed"}, "it may have hung"),
-    ({"rc": 2, "why": "ended rc=2: RuntimeError: x", "log_text": '{"ok": false, "why": "RuntimeError: HIP error: '
-                                                                 'an illegal memory access was encountered"}\n'},
-     "card_probe.log names a HIP error"),
-    ({"rc": 3221225477, "why": "ended rc=3221225477: with no line of its reading"}, "a crash's"),
-])
-def test_a_probe_whose_end_may_be_the_cards_is_a_fault(tmp_path, windows, end, why):
-    """The probe is a part on the card: a display reset since the pause
-    began, its process cut at its timeout, a HIP error in its log or a
-    crash's status ends the pause as a fault, not as a stop."""
-    windows.probe_ok = False
-    a, parts = pause(tmp_path, windows)
-    if end.pop("reset", False):
-        (a.out / RESET).write_text("x")
-    windows.probe_end = end
-    assert R.Pause(a, parts).run() == 5
-    assert why in (a.out / checks.FAULT).read_text() and (a.out / checks.NOT_ORDINARY).is_file()
-    assert seen(a, "dq") is None and (a.out / checks.ENDED).read_text().startswith("5 FAULT")
-
-
 def sleeper(*args: str) -> subprocess.Popen:
     """A python process that sleeps with `args` in its command line."""
     return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *args],
@@ -656,23 +492,6 @@ def end_naming(folder: Path) -> None:
             psutil.Process(int(line.split(":")[0].split()[1])).kill()
         except psutil.NoSuchProcess:
             pass
-
-
-def test_a_probe_process_that_would_not_end_leaves_no_card_done(tmp_path, windows):
-    """A process of the probe still alive after its kill may hold the card:
-    a fault, and CARD_DONE is not written."""
-    stuck = sleeper()
-    try:
-        windows.probe_ok = False
-        windows.probe_end = {"rc": None, "survivors": [stuck.pid],
-                             "why": f"did not finish in 120 s, and its processes [{stuck.pid}] could not be ended"}
-        a, parts = pause(tmp_path, windows)
-        assert R.Pause(a, parts).run() == 5
-        assert "could not be ended" in (a.out / checks.FAULT).read_text()
-        assert "no CARD_DONE" in (a.out / checks.FAULT).read_text() and not (a.out / checks.CARD_DONE).exists()
-        assert results(a)["alive_at_the_end"][0].startswith(f"pid {stuck.pid}:")
-    finally:
-        kill_tree(stuck, grace_s=2.0)
 
 
 def refuse(*args, **kw):
@@ -753,17 +572,22 @@ def test_the_bound_holds_on_every_path():
     scripts/local_machine.py: the resets' two of 120 s, the driver's one of
     120 s; the card's counters (checks.card_theirs): two of
     COUNTERS_TIMEOUT_S a reading, read twice THEIRS_AGAIN_S apart when they
-    say the card is the user's."""
+    say the card is the user's. Each git call and each run of
+    kernel_status.py before the pause: its timeout, then its process tree
+    ended (checks.bounded_run: end_tree's two graces and its last wait)."""
     assert 4 + R.PAUSE_MIN + R.AFTER_MIN + R.RELAUNCH_MIN == 45
     assert (R.PAUSE_MIN, R.AFTER_MIN, R.RELAUNCH_MIN) == (36, 2, 3)
     windows_s = 2 * 120 + 120
     counters_s = 2 * (2 * checks.COUNTERS_TIMEOUT_S) + R.THEIRS_AGAIN_S
-    preflight_s = 6 * checks.GIT_TIMEOUT_S + 2 * checks.WHEEL_TIMEOUT_S + windows_s
+    ended_s = 2 * checks.CALL_GRACE_S + 0.5
+    preflight_s = 6 * (checks.GIT_TIMEOUT_S + ended_s) + 2 * (checks.WHEEL_TIMEOUT_S + ended_s) + windows_s
+    assert preflight_s == 636.0                     # README.md, "The bound": 10.6 minutes
     # With every query at its timeout, the reads before dq (the checks, the counters, the probe and its settle,
     # then the reads again before dq) end inside the bound: dq then starts only if its 15.5 minutes are left, and
     # CARD_DONE follows at once if not.
     before_dq_s = preflight_s + counters_s + 60 * R.PROBE_MIN + windows_s + counters_s
-    assert before_dq_s < 60 * R.PAUSE_MIN
+    assert before_dq_s == 1316.0 < 60 * R.PAUSE_MIN     # 21.9 minutes: dq's 15.5 are then not left
+    assert 60 * R.PAUSE_MIN - before_dq_s < 60 * (R.DQ_BOUND_MIN + R.KILL_RESERVE_MIN)
     # After a part another may follow (fp16's 20 minutes left), the reads before it (the settle, the part's
     # strict resets and the driver's starts, the recheck's history, the counters) end before the pause's bound:
     # CARD_DONE then stands in time whether fp16 starts or not. With fewer left, it is written as soon as dq's

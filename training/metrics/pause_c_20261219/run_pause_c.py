@@ -18,7 +18,8 @@ before it neither faulted nor ended in a way none of its own (NOT READ):
    counters it cannot read for theirs), else the pause ends at once (exit
    2, nothing ran);
 3. the card probe (card_probe.py), else the pause ends before any check;
-4. dq (dq_bins.py card, fix/dq-serialized at 79c2da0e), cut at 14 minutes;
+4. dq (dq_bins.py card, fix/dq-serialized at 79c2da0e), cut at 14 minutes,
+   ended at once if its kernels' tests skip for want of the card;
 5. fp16 (one_group_both_ways.py, feature/fp16-trunk-weights at 1b213ef2),
    started only with 20 minutes of the pause left, cut at what is left;
 6. CARD_DONE once no process of the pause is alive, within --pause-min
@@ -26,10 +27,10 @@ before it neither faulted nor ended in a way none of its own (NOT READ):
    the pause began, results.json, summary.txt and ENDED, within AFTER_MIN
    (2) more.
 
-The runner reads the card's counters, and Windows' display resets and
-starts of the display driver, before each part; it watches a running
-part's processes and logs (watch.py), cuts it, reads its end
-(readings.py), and records (records.py). OPEN stands while a part runs on
+It reads the card's counters and Windows' display resets and starts of
+the display driver before each part, watches a running part's processes
+and logs (watch.py), cuts it, reads its end (readings.py) and records
+(records.py). OPEN stands while a part runs on
 the card; an end not read as ordinary goes to NOT_ORDINARY; a fault ends
 the pause at once (FAULT, exit 5). Any of the three means LAUNCH_WAIT
 before the teaching goes on (README.md, "Stops"). A file ABORT in --out
@@ -60,7 +61,7 @@ sys.path.insert(0, str(HERE))
 import checks  # noqa: E402
 import records  # noqa: E402
 import watch  # noqa: E402
-from readings import DECISIONS, last_lines, read_dq, read_fp16  # noqa: E402
+from readings import DECISIONS, dq_sight, last_lines, read_dq, read_fp16  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     ToolStopped, display_driver_starts_since, display_resets_since, keep_awake, log, run_tool,
 )
@@ -83,7 +84,8 @@ SETTLE_S = 10.0                          # after a part, before the resets are r
 # records after it, ENDED stands within AFTER_MIN of CARD_DONE. Windows answered it in 0.3 s on 2026-12-18.
 AFTER_READ_S = checks.AFTER_CARD_DONE_S - SETTLE_S - 10.0
 # A part is cut this much before what is left of the pause: run_tool's two git calls of at most 30 s each, made
-# before its cut's clock starts (code_version, scripts/local_machine.py), kill_tree's two graces of 10 s, and
+# before its cut's clock starts (code_version, scripts/local_machine.py; subprocess.run's timeout, which holds
+# while the real git under Git's cmd\git.exe launcher does not hang), kill_tree's two graces of 10 s, and
 # SURVIVOR_WAIT_S, with 2 s for the process lists.
 KILL_RESERVE_MIN = 1.5
 SURVIVOR_WAIT_S = 8.0                    # a part's processes are given this long to be gone after its end
@@ -119,7 +121,9 @@ class Part:
     tail: Tuple[str, ...]
     bound_min: Optional[float]           # its cut; None: what is left of the pause (less KILL_RESERVE_MIN)
     needs_min: float
-    read: Callable[[Path, int, Dict], Dict]
+    read: Callable[[Path, Optional[int], Dict], Dict]      # rc None: ended by the runner on sight (`sight`)
+    # What the poll reads in what the part's logs gained: a reason to end the part at once, its end NOT READ.
+    sight: Optional[Callable[[str], Optional[str]]] = None
 
     def argv(self, run: Path, out: Path) -> List[str]:
         return [self.script, *self.head, "--run", str(run), "--out", str(out / self.name), *self.tail]
@@ -133,7 +137,7 @@ def registered_parts(dq: Path, fp16: Path, games_run: Path) -> Dict[str, Part]:
         "dq": Part(name="dq", branch="fix/dq-serialized", commit="79c2da0e", worktree=dq,
                    script="training/metrics/dq_bins_20261218/dq_bins.py", head=("card",),
                    tail=("--group-dir", str(group), "--cut-min", f"{DQ_CUT_MIN:g}"), bound_min=DQ_BOUND_MIN,
-                   needs_min=DQ_BOUND_MIN + KILL_RESERVE_MIN, read=read_dq),
+                   needs_min=DQ_BOUND_MIN + KILL_RESERVE_MIN, read=read_dq, sight=dq_sight),
         "fp16": Part(name="fp16", branch="feature/fp16-trunk-weights", commit="1b213ef2", worktree=fp16,
                      script="training/metrics/fp16_weights_20261218/one_group_both_ways.py", head=(),
                      tail=("--games-run", str(games_run), "--rounds", *ROUNDS), bound_min=None,
@@ -235,19 +239,26 @@ class Pause:
         were not there as it began, recorded (`survivors`); the first sight
         of a pytest under the runner
         (a check's tests running, past the machine's lock: readings.read_dq);
-        a HIP error's text in what the part's logs gained, which ends the
-        part at once (tool() reads it as a fault); and ABORT. The user's
-        programs are the check's own to read (each stops itself, exit 2)."""
-        if self.running is not None and self.running_part is not None:
+        what the part's logs gained: a HIP error's text there ends the part
+        at once (tool() reads it as a fault), and so does what the part's
+        `sight` names (its end is NOT READ); and ABORT. The user's programs
+        are the check's own to read (each stops itself, exit 2)."""
+        part = self.running_part
+        if self.running is not None and part is not None:
             now = watch.processes_under(os.getpid())
             self.seen.update({q: t for q, t in now.items() if self.before.get(q) != t})
             if "pytest_seen" not in self.running and pytest_running():
                 self.running["pytest_seen"] = time.strftime("%Y-%m-%d %H:%M:%S")
                 self.note(f"a pytest of the check's runs (from {self.running['pytest_seen']})")
-            hip = watch.hip_error(self.part_logs(self.running_part), self.scanned)
+            new = watch.gained(self.part_logs(part), self.scanned)
+            hip = watch.hip_in(new)
             if hip:
                 self.running["hip_seen"] = hip
                 return f"{hip}: ended at once, a fault"
+            sight = next(filter(None, (part.sight(text) for _, text in new)), None) if part.sight else None
+            if sight:
+                self.running["ended_on_sight"] = sight
+                return f"{sight}: ended at once, its end not read as ordinary"
         return "an ABORT file" if (self.out / "ABORT").exists() else None
 
     def survivors(self) -> List[str]:
@@ -381,10 +392,10 @@ class Pause:
             if hip:
                 bad = f"{part.name}: {hip}"
                 raise Fault(bad)
-            if stopped is not None:
+            if stopped is not None and "ended_on_sight" not in res:
                 bad = None                        # read: the runner stopped it, nothing faulted
                 raise Halted(f"{part.name}: stopped, {stopped}")
-            if rc > 255 or rc < 0:
+            if rc is not None and (rc > 255 or rc < 0):
                 bad = f"{part.name}: the check ended with status {rc} (a crash)"
                 raise Fault(bad)
             if rc == 124:
@@ -395,7 +406,7 @@ class Pause:
             if rc == 5:
                 bad = f"{part.name}: the check's own fault (exit 5): {last_lines(self.out / f'{part.name}.log')}"
                 raise Fault(bad)
-            reading = part.read(self.out / part.name, rc, res)
+            reading = part.read(self.out / part.name, rc, res)      # rc None: ended on sight (`poll`)
             if reading["verdict"] == "FAULT":
                 res.update(reading)
                 bad = f"{part.name}: {reading['why']}"

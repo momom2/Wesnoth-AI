@@ -105,6 +105,26 @@ def tests_cut(tests: str, part: Dict) -> Tuple[str, str]:
                         "told apart (dq/tests.log)")
 
 
+def card_skips(text_: str) -> List[str]:
+    """The lines of pytest's report in `text_` that skip a test for want of
+    the card (CARD_SKIPS)."""
+    return [line.strip() for line in text_.splitlines()
+            if line.startswith("SKIPPED") and any(why in line for why in CARD_SKIPS)]
+
+
+def dq_sight(gained: str) -> Optional[str]:
+    """What the runner's poll reads in what dq's logs gained, to end dq on
+    sight (README.md, "Before and after each part"): its kernels' tests
+    skipped for want of the card (`card_skips`). pytest prints those lines
+    in its report as it ends. Tests that all skip end 0, and dq_bins.py at
+    79c2da0e then goes on to its timing on the card, after an error the
+    kernels' library may have caught there: dq is ended before that."""
+    skips = card_skips(gained)
+    if skips:
+        return f"the kernels' tests skipped for want of the card ({'; '.join(skips)[:300]}, dq/tests.log)"
+    return None
+
+
 def beside_exit_2(r: Dict, tests: str, card: str, part: Dict) -> Optional[Tuple[str, str]]:
     """What dq's exit 2 carries besides its refusal or its stop: its parts'
     statuses in result.json, which dq_bins.py does not read when a guard's
@@ -129,12 +149,16 @@ def beside_exit_2(r: Dict, tests: str, card: str, part: Dict) -> Optional[Tuple[
     return None
 
 
-def read_dq(d: Path, rc: int, part: Dict) -> Dict:
+def read_dq(d: Path, rc: Optional[int], part: Dict) -> Dict:
     """dq_bins.py card's reading in its --out `d`, and its verdict by its own
     rule and exits (its README, "The card check", at 79c2da0e). `part` is
     the runner's record of the part: "pytest_seen", when its poll first saw
     the tests' pytest run (pytest_locked.py starts it once it holds the
-    machine's lock). First what may be the card's:
+    machine's lock), and "ended_on_sight", why its poll ended dq
+    (`dq_sight`). Ended so (rc None), it is NOT READ, with whether its
+    timing's process had been started (dq's run_tool writes card.log's
+    first line before it starts that process). First what may be the
+    card's:
     - 2: its parts' statuses beside its refusal or its stop
       (`beside_exit_2`);
     - 3 with no line of its launch bound in card.log: a fault (abort()'s
@@ -162,8 +186,7 @@ def read_dq(d: Path, rc: int, part: Dict) -> Dict:
     tests = text(d / "tests.log")
     card = text(d / "card.log")
     summary = [line.strip("= ") for line in tests.splitlines() if re.search(r"\d+ (passed|failed|error)", line)]
-    skipped = [line.strip() for line in tests.splitlines()
-               if line.startswith("SKIPPED") and any(why in line for why in CARD_SKIPS)]
+    skipped = card_skips(tests)
     tests_rc = (r.get("tests") or {}).get("rc")
     waited = LOCK_WAIT in tests
     bounds = r.get("bounds") or {}
@@ -183,6 +206,11 @@ def read_dq(d: Path, rc: int, part: Dict) -> Dict:
         out.update(verdict=v, why=why)
         return out
 
+    if rc is None and part.get("ended_on_sight"):
+        out["timing_started"] = (d / "card.log").is_file()
+        return verdict("NOT READ", f"{part['ended_on_sight']}: ended by the runner on sight, " + (
+            "after its timing's process had been started (dq/card.log): it may have reached the card"
+            if out["timing_started"] else "before its timing's process was started"))
     if rc == 2:
         beside = beside_exit_2(r, tests, card, part)
         if beside:

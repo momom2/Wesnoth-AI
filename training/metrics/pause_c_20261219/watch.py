@@ -2,16 +2,18 @@
 runs and once it has ended (README.md, "Before and after each part"): the
 processes under the runner (a pytest of the check's tests, and every
 process a part started, recorded so that one left alive after its end is
-found), the processes that name the pause's folder, a HIP error's text
-in a part's logs, and whether the card probe's end may be the card's.
-Torch-free; it reads processes and files.
+found), the processes that name the pause's folder, what a part's logs
+gained (in which the runner looks for a HIP error's text, and in dq's for
+its tests skipped for want of the card: readings.dq_sight), and whether
+the card probe's end may be the card's. Torch-free; it reads processes
+and files.
 """
 from __future__ import annotations
 
 import os
 import re
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from scripts.gpu_yield import tree_pids
 
@@ -32,12 +34,12 @@ def fault_line(text: str) -> Optional[str]:
     return None
 
 
-def hip_error(paths: Iterable[Path], offsets: Optional[Dict[Path, int]] = None) -> Optional[str]:
-    """"<file> names a HIP error: <line>" for the first of `paths` whose
-    text holds one, or None. With `offsets` (a file's bytes already read),
-    only what each file gained since, up to its last whole line, and the
-    offsets are moved on: the runner's poll reads a part's logs so while
-    the part writes them."""
+def gained(paths: Iterable[Path], offsets: Optional[Dict[Path, int]] = None) -> List[Tuple[Path, str]]:
+    """Each of `paths` that can be read, with its text. With `offsets` (a
+    file's bytes already read), only what each file gained since, up to its
+    last whole line, and the offsets are moved on: the runner's poll reads
+    a part's logs so while the part writes them."""
+    out = []
     for p in paths:
         start = offsets.get(p, 0) if offsets is not None else 0
         try:
@@ -49,10 +51,24 @@ def hip_error(paths: Iterable[Path], offsets: Optional[Dict[Path, int]] = None) 
         if offsets is not None:
             data = data[:data.rfind(b"\n") + 1]
             offsets[p] = start + len(data)
-        line = fault_line(data.decode("utf-8", errors="replace"))
+        out.append((p, data.decode("utf-8", errors="replace")))
+    return out
+
+
+def hip_in(texts: Iterable[Tuple[Path, str]]) -> Optional[str]:
+    """"<file> names a HIP error: <line>" for the first of `texts` (a file
+    and its text, as `gained` gives them) that holds one, or None."""
+    for p, text in texts:
+        line = fault_line(text)
         if line:
             return f"{p.name} names a HIP error: {line}"
     return None
+
+
+def hip_error(paths: Iterable[Path], offsets: Optional[Dict[Path, int]] = None) -> Optional[str]:
+    """`hip_in` over `paths`' text, or with `offsets` over what each gained
+    since (`gained`)."""
+    return hip_in(gained(paths, offsets))
 
 
 def pytest_running() -> bool:

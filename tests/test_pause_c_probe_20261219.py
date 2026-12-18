@@ -327,3 +327,42 @@ def test_the_relaunch_check_counts_a_process_that_names_the_pauses_folder(tmp_pa
                 psutil.Process(pid).kill()
             except psutil.NoSuchProcess:
                 pass
+
+
+# A launcher's shape (a venv's python.exe, Git's cmd\git.exe): a process whose child holds its output.
+HOLDER = ("import subprocess, sys, time\n"
+          "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+          "open('child.pid', 'w').write(str(child.pid))\n"
+          "time.sleep(60)\n")
+
+
+def test_a_call_before_the_pause_whose_child_hangs_is_ended_with_its_tree(tmp_path, monkeypatch):
+    """The checks' git calls and runs of kernel_status.py end with their
+    process tree past their timeout (checks.bounded_run). On Windows,
+    subprocess.run's timeout kills the process alone and then reads its
+    pipes with no bound: against this process, under the venv's launcher,
+    a timeout of 3 s returned after 40 s on 2026-12-18."""
+    psutil = pytest.importorskip("psutil")
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "kernel_status.py").write_text(HOLDER, encoding="utf-8")
+    monkeypatch.setattr(checks, "WHEEL_TIMEOUT_S", 3.0)
+    t0 = time.monotonic()
+    got = checks.wheel_status(Path(sys.executable), tmp_path)
+    took = time.monotonic() - t0
+    pid = int((tmp_path / "child.pid").read_text())
+    try:
+        assert got["error"].startswith("TimeoutExpired") and took < 3 + 2 * checks.CALL_GRACE_S + 5, (got, took)
+        assert not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    finally:
+        for q in family(pid):
+            try:
+                psutil.Process(q).kill()
+            except psutil.NoSuchProcess:
+                pass
+
+
+def test_a_call_before_the_pause_gives_its_output():
+    rc, out, err = checks.bounded_run([sys.executable, "-c", "import sys; print('out'); print('err', file=sys.stderr)"],
+                                      ROOT, 30.0)
+    assert (rc, out.strip(), err.strip()) == (0, "out", "err")
+    assert checks.git(["rev-parse", "--is-inside-work-tree"], ROOT) == "true"
