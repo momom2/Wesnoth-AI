@@ -104,7 +104,8 @@ so the swap can be read afterwards.
   it in its chunk of at most 200 time steps (`MAX_TIME_STEPS`; or
   `--chunk` and `--group`).
 - **The layers are kept together,** as the run keeps them since step
-  3,112, and each step is recomputed in the backward, as on the card.
+  1,813 while the user's programs leave it the room (`docs/status.md`),
+  and each step is recomputed in the backward, as on the card.
 - **Every launch is waited for** (`AMD_SERIALIZE_KERNEL=3`). `run_tool`'s
   `serialize=True` sets it, and the worker refuses to go on (exit 2)
   unless it is set before torch is loaded.
