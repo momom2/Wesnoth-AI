@@ -20,11 +20,13 @@ ways, layers kept together as the run keeps them, with the wait at each
 launch (AMD_SERIALIZE_KERNEL=3, asserted in the worker before torch is
 imported). The group is the one the teaching takes next, or the first
 after it in its chunk of at most MAX_TIME_STEPS time steps (or --chunk and
---group). One process takes it five times: old (which also warms the
-process), new, old, old, new, the old forms swapped in by this program
-(tests/helpers/copy_forms.py). Each take's gradient is compared on the
-host with the first take of its way and with the other way's. Readings:
-the loss, the six sums and the seconds of each take.
+--group). Its games and the following group's are replayed before the
+first take, so no take runs beside a replay. One process takes it five
+times: old (which also warms the process), new, old, old, new, the old
+forms swapped in by this program (tests/helpers/copy_forms.py). Each
+take's gradient is compared on the host, by value and by its bits, with
+the first take of its way and with the other way's. Readings: the loss,
+the six sums and the seconds of each take.
 
     set HIP_VISIBLE_DEVICES=1
     <the ROCm venv>\\python training\\metrics\\exact_copies_20261219\\one_group_old_new.py --run <the teaching's folder> --games-run <the simple loop's folder> --rounds 609 1027 --out <a new folder>
@@ -33,12 +35,20 @@ The run must be stopped first (a STOP file in its directory, and its tool
 gone). Nothing is written in the run's directory, and nothing is read from
 the pinned worktree: the code is this checkout's, which must not lie
 under --pinned-root. It does not start while the machine's user's
-programs hold the card, and ends if they take it. README.md beside it
-holds the decision rule.
+programs hold the card, and ends if they take it. It holds the machine
+awake while it lives. README.md beside it holds the decision rule, and
+what follows a fault.
+
+While the takes run, the file OPEN stands in the out folder; an ordinary
+end removes it. A fault replaces it with FAULT, whose text is the one
+LAUNCH_WAIT takes in the run's folder before the teaching goes on (the
+session writes it there: this program does not). OPEN left standing with
+no check alive means the check was killed or the machine went down.
 
 It prints ADOPT, OPEN or DO NOT ADOPT. Exit status: 0 read (out/result.json),
-2 not run or refused, 5 the take failed or a display reset or a start of
-the display driver happened.
+2 not run, refused or stopped for the user's programs, 5 a fault: a take
+failed or was cut, or a display reset or a start of the display driver
+happened (a driver count that could not be read is no start).
 """
 from __future__ import annotations
 
@@ -61,7 +71,7 @@ sys.path.insert(0, str(WAIT_CAUSE))
 
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (ToolStopped, display_driver_starts_since, display_resets_since,  # noqa: E402
-                                   require_visible_gpu, run_tool)
+                                   keep_awake, require_visible_gpu, run_tool)
 from same_group_again import compare  # noqa: E402
 from two_steps_both_ways import OTHERS_MB, tools_alive  # noqa: E402
 
@@ -90,6 +100,25 @@ def _inside(path: Path, root: Path) -> bool:
         return True
     except ValueError:
         return False
+
+
+def bits_differ(first: Dict, other: Dict) -> List[str]:
+    """The parameters whose float32 gradients differ in any bit between two
+    takes. `compare` compares values, which reads -0.0 and 0.0 alike."""
+    import torch
+    return sorted(n for n, a in first.items() if not torch.equal(a.view(torch.int32), other[n].view(torch.int32)))
+
+
+def replay_ahead(loader, files) -> float:
+    """Every game in `files` replayed and held before the takes: the group's
+    and the following group's, which `group_gradients` hands to the replay's
+    processes at each take without waiting for them. So no take runs beside
+    a replay. The seconds it took."""
+    t0 = time.perf_counter()
+    loader.prefetch(files)
+    for f in sorted(files):
+        loader.game(f)
+    return time.perf_counter() - t0
 
 
 def worker(a: argparse.Namespace) -> int:
@@ -149,8 +178,12 @@ def worker(a: argparse.Namespace) -> int:
         scale = None if state.get("loss_scale") is None else float(state["loss_scale"])
         p.loss_scale = LossScale() if c["fp16"] else None
         p.keep_layers_together(True)
+        following = p.groups[min(group + 1, len(p.groups) - 1)]
+        ahead = {g.file for g in p.groups[group]} | {g.file for g in following}
+        replayed_s = replay_ahead(p.loader, ahead)
         print(json.dumps({"state_step": int(state["step"]), "chunk": chunk, "group": group,
                           "time_steps": time_steps(group), "groups": len(p.groups), "loss_scale": scale,
+                          "games_replayed_before_the_takes": len(ahead), "replay_seconds": replayed_s,
                           "hip": torch.version.hip, "device": a.device}), flush=True)
         firsts: Dict[str, Dict] = {}
         for take, way in enumerate(ORDER, start=1):
@@ -175,7 +208,7 @@ def worker(a: argparse.Namespace) -> int:
                    "time": time.strftime("%Y-%m-%d %H:%M:%S")}
             del r
             for other, first in firsts.items():
-                row[f"against_the_first_{other}"] = compare(first, host)
+                row[f"against_the_first_{other}"] = {**compare(first, host), "bits_differ": bits_differ(first, host)}
             firsts.setdefault(way, host)
             del host
             with open(a.out / "takes.jsonl", "a", encoding="utf-8") as f:
@@ -187,37 +220,47 @@ def worker(a: argparse.Namespace) -> int:
     return 0
 
 
+def _differing(c: Dict) -> Dict[str, float]:
+    """One comparison's parameters that differ in any bit, each with its
+    largest difference in float32 spacings (0 where only a zero's sign
+    differs)."""
+    out = {n: 0.0 for n in c["bits_differ"]}
+    for d in c["parameters"]:
+        out[d["parameter"]] = max(out.get(d["parameter"], 0.0), d["largest_ulps"])
+    return out
+
+
 def decide(rows: List[Dict]) -> Dict:
     """The decision rule of README.md on the five takes' rows."""
     if [r["way"] for r in rows] != list(ORDER):
         raise ValueError(f"the takes ran {[r['way'] for r in rows]}, not {list(ORDER)}")
-    # Per parameter that differs, its widest difference in float32 spacings: between the old way's takes (what
-    # the card does not repeat by itself), between the new way's, and between the two ways.
-    spread: Dict[str, Dict[str, float]] = {"old": {}, "new": {}, "across": {}}
+    # The parameters that differ in any bit in any comparison; and per parameter, its widest difference in float32
+    # spacings against the first take (an old one): in the old way's two later takes, what the card does not repeat
+    # by itself, and in the new way's two, so that like is weighed against like.
+    anywhere: set = set()
+    against_first: Dict[str, Dict[str, float]] = {"old": {}, "new": {}}
     for r in rows:
         for key, c in r.items():
-            if key.startswith("against_the_first_"):
-                held = spread[r["way"]] if key == f"against_the_first_{r['way']}" else spread["across"]
-                for d in c["parameters"]:
-                    held[d["parameter"]] = max(held.get(d["parameter"], 0.0), d["largest_ulps"])
-    card = spread["old"]
-    widest = {n: max(spread["across"].get(n, 0.0), spread["new"].get(n, 0.0))
-              for n in set(spread["across"]) | set(spread["new"])}
-    # A parameter the card repeats must not differ; one it does not repeat may differ as much as it does by itself:
-    # in this check's old way, or, for the token row, as it was read before (UNREPEATED_ULPS).
-    unlike = sorted(n for n in widest if n not in card and n not in UNREPEATED_ULPS)
-    wider = sorted(n for n, u in widest.items() if n in card and n not in UNREPEATED_ULPS and u > card[n])
-    token_wider = sorted(n for n, u in widest.items()
-                         if n in UNREPEATED_ULPS and u > max(card.get(n, 0.0), UNREPEATED_ULPS[n]))
+            if not key.startswith("against_the_first_"):
+                continue
+            differ = _differing(c)
+            anywhere |= set(differ)
+            if key == "against_the_first_old":
+                held = against_first[r["way"]]
+                for n, u in differ.items():
+                    held[n] = max(held.get(n, 0.0), u)
+    card, new = against_first["old"], against_first["new"]
+    # A parameter the old way repeats to the bit must not differ in any bit anywhere. One it does not repeat, and the
+    # token row, may differ in the new way's takes as much as in the old way's (the token row: or as much as it was
+    # read to before, UNREPEATED_ULPS). Past that is open, not failed: chance most likely, since a change in the
+    # arithmetic would show in the gradients the card repeats.
+    unlike = sorted(n for n in anywhere if n not in card and n not in UNREPEATED_ULPS)
+    past = sorted(n for n, u in new.items()
+                  if (n in card or n in UNREPEATED_ULPS) and u > max(card.get(n, 0.0), UNREPEATED_ULPS.get(n, 0.0)))
     readings = {w: {(r["loss_hex"], tuple(r["sums_hex"])) for r in rows if r["way"] == w} for w in ("old", "new")}
     repeated = all(len(v) == 1 for v in readings.values())
     same = repeated and readings["old"] == readings["new"]
-    if unlike or wider or not same:
-        exact = "no"
-    else:
-        # Only the token row past its bar, every other parameter the same: chance, most likely, since a change in
-        # the arithmetic would show in the gradients the card repeats.
-        exact = "open" if token_wider else "yes"
+    exact = "no" if unlike or not same else "open" if past else "yes"
     timed = rows[1:]                                     # the first take warms the process
     seconds = {w: [r["seconds"] for r in timed if r["way"] == w] for w in ("old", "new")}
     mean = {w: sum(v) / len(v) for w, v in seconds.items()}
@@ -232,10 +275,9 @@ def decide(rows: List[Dict]) -> Dict:
     else:
         decision = "OPEN"
     return {"decision": decision, "exact": exact, "speed": speed,
-            "differ_where_the_old_way_repeats": unlike, "differ_wider_than_the_old_way": wider,
-            "token_row_wider_than_its_bar": token_wider,
-            "not_repeated_by_the_old_way": card, "not_repeated_by_the_new_way": spread["new"],
-            "widest_against_the_old_way": spread["across"],
+            "differ_where_the_old_way_repeats": unlike, "past_the_old_ways_spread": past,
+            "not_repeated_by_the_old_way": card, "new_against_the_first_take": new,
+            "differ_in_any_take": sorted(anywhere),
             "loss_and_sums_repeated_within_each_way": repeated, "loss_and_sums_the_same": same,
             "seconds": seconds, "seconds_old": mean["old"], "seconds_new": mean["new"],
             "seconds_within_a_way": noise, "time_saved": 1.0 - mean["new"] / mean["old"]}
@@ -290,41 +332,60 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"not started, the card is the user's ({why})")
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
+    keep_awake()                         # the teaching's chain, which held the machine awake, is stopped
     t0 = time.time()
     cmd = [TOOL, "--part", "paired", "--run", str(a.run), "--games-run", str(a.games_run), "--rounds",
            str(a.rounds[0]), str(a.rounds[1]), "--workers", str(a.workers), "--out", str(a.out),
            "--pinned-root", str(a.pinned_root), "--device", a.device]
     cmd += ["--chunk", str(a.chunk)] if a.chunk is not None else []
     cmd += ["--group", str(a.group)] if a.group is not None else []
+    opened = a.out / "OPEN"
+    opened.write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')} the takes run on the card. Left standing with no "
+                      f"check alive: the check was killed or the machine went down, a fault (README.md, 'After a "
+                      f"fault')\n", encoding="utf-8")
+    stopped = None
     try:
         rc = run_tool(a.out, "paired", cmd, "takes.log", CUT_MIN, sys.executable, poll=theirs, poll_s=30.0,
                       cwd=REPO, serialize=True)
     except ToolStopped as e:
-        print(f"stopped ({e})")
-        return 2
+        rc, stopped = None, str(e)
     resets, starts = display_resets_since(t0), display_driver_starts_since(t0)
-    if rc == 2 and not resets and not starts:
-        print("not run (takes.log)")
-        return 2
-    if rc != 0 or resets or starts:
-        print(f"the takes ended rc={rc}, display resets {resets}, display driver starts {starts}")
+    # A reset count that could not be read stops a run (RESET_CHECK_TIMED_OUT, nonzero); a driver count that could
+    # not be read is no start (DRIVER_CHECK_FAILED, -1: scripts/local_machine.py).
+    if resets or starts > 0 or (stopped is None and rc not in (0, 2)):
+        end = (f"{'stopped (' + stopped + ')' if stopped else f'exit status {rc}'}, display resets {resets}, "
+               f"display driver starts {starts}")
+        (a.out / "FAULT").write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')} the card check of fix/exact-no-copies "
+                                     f"({TOOL}, out {a.out}) ended in a fault: {end}\n", encoding="utf-8")
+        opened.unlink()
+        print(f"FAULT: the takes ended {end}. Leave the run's STOP file standing, write LAUNCH_WAIT in {a.run} "
+              f"with the text of {a.out / 'FAULT'} before the teaching goes on, and tell the run's session "
+              f"(README.md, 'After a fault')")
         return 5
+    if stopped is not None or rc == 2:
+        opened.unlink()
+        print(f"stopped ({stopped})" if stopped is not None else "not run (takes.log)")
+        return 2
     rows = [json.loads(line) for line in (a.out / "takes.jsonl").read_text(encoding="utf-8").splitlines()]
     try:
         decision = decide(rows)
     except ValueError as e:
+        opened.unlink()
         print(f"not read: {e}")
         return 2
-    result = {"decision": decision, "takes": rows}
+    driver = starts if starts >= 0 else "not read"
+    result = {"decision": decision, "display_resets": resets, "display_driver_starts": driver, "takes": rows}
     (a.out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    opened.unlink()
     d = decision
     print(f"exact: {d['exact']} (loss and sums the same: {d['loss_and_sums_the_same']}; differ where the old way "
-          f"repeats: {d['differ_where_the_old_way_repeats'] or 'none'}; wider than the old way: "
-          f"{d['differ_wider_than_the_old_way'] or 'none'}; the token row past its bar: "
-          f"{d['token_row_wider_than_its_bar'] or 'no'}; not repeated by the old way: "
+          f"repeats: {d['differ_where_the_old_way_repeats'] or 'none'}; past the old way's spread: "
+          f"{d['past_the_old_ways_spread'] or 'none'}; not repeated by the old way: "
           f"{d['not_repeated_by_the_old_way'] or 'none'})")
     print(f"speed: {d['speed']}: seconds a take old {d['seconds']['old']}, new {d['seconds']['new']} "
           f"({100 * d['time_saved']:+.2f}% saved, takes of one way within {d['seconds_within_a_way']:.2f} s)")
+    if driver == "not read":
+        print("the starts of the display driver could not be read (no start is taken for one)")
     print(d["decision"])
     return 0
 
