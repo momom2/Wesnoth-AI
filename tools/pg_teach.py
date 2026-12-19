@@ -66,6 +66,14 @@ process). At a reading that says to turn back, or with no reading, the
 tool saves its state and ends (exit 7), and scripts/teach_legs_local.py
 starts it again: the new process takes its layers in turn.
 
+**The EMA reading** (tools/pg_ema.py). An average of the weights of
+record at each of --ema-decays, kept in main memory and moved after every
+step. Every --ema-probe-every steps, after the probe and its barrier, each
+is written into the device's network, read on the probe's games, and the
+weights of record are written back and checked there bit for bit. A
+reading only: what is taught, the lines of log.jsonl and probe.jsonl,
+state.pt and pi.pt are as without it.
+
 **What stops it.**
 - a STOP file in --out, read between steps: the state is saved (exit 2);
 - the card's room, above: the state is saved, with no probe and no pi.pt,
@@ -77,13 +85,18 @@ starts it again: the new process takes its layers in turn.
   taken, the state as of the step before is saved and a STOP file written
   (exit 5);
 - the barrier: a probe reads the policy's cross-entropy above the first
-  probe's (exit 6, a STOP file).
+  probe's (exit 6, a STOP file);
+- the EMA's probe finding the device's weights other than the weights of
+  record, before it or after it (exit 5, a STOP file).
 
 In --out: config.json (a later start with another configuration is
 refused); state.pt, written whole and renamed (the network, the optimizer,
 where the sample stands); log.jsonl, one line a step; probe.jsonl, one
 line a probe; pi.pt, the network as a checkpoint the players load, written
-when the tool ends. At each chunk's end, and when the tool leaves inside
+when the tool ends. With the EMA: ema.pt, the averages, saved after each
+state.pt; probe_ema.jsonl, one line an average's probe; pi_ema_<decay>.pt,
+each average as pi.pt is, written with it, and a copy of each in
+ema/step_NNNNNN/. At each chunk's end, and when the tool leaves inside
 one, teach.log has a line of what the replay of its games counted
 (tools/pg_positions.py) and of the seconds the steps waited for them; the
 probe's games have theirs at a process's first probe.
@@ -91,12 +104,12 @@ probe's games have theirs at a process's first probe.
 **Ended from outside** (scripts/teach_legs_local.py, when the machine's
 user takes the GPU; a restart of the machine), the tool goes on from
 state.pt, saved every --save-minutes: the steps taken since are taught
-again. Their lines leave the two logs at the next start for
-log.retaken.jsonl and probe.retaken.jsonl, each with `retaken`: the step
-that start went on from, and when. A step's line there and its line in
-the log read the same group, at the same weights for the first step taken
-again: what a start changes, read for nothing. A last line cut short is
-dropped.
+again. Their lines leave the logs at the next start for
+log.retaken.jsonl, probe.retaken.jsonl and probe_ema.retaken.jsonl, each
+with `retaken`: the step that start went on from, and when. A step's line
+there and its line in the log read the same group, at the same weights for
+the first step taken again: what a start changes, read for nothing. A last
+line cut short is dropped.
 
     python tools/pg_teach.py --start fresh.pt --run <simple_loop> --rounds 609 1027 --out DIR \\
         --lr 1e-4 --warmup 100 --seed 20261204 --device cuda --fp16 --packed-trunk --minutes 120
@@ -121,6 +134,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms, norm, squares  # noqa: E402
+from tools.pg_ema import (EMA_DECAYS, EMA_PROBE_EVERY, ROWS as EMA_ROWS, TeachingEMA, atomic_save,  # noqa: E402
+                          settings_refused)
 from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
@@ -149,13 +164,6 @@ def card_memory() -> Optional[Tuple[float, float]]:
     return others_memory_mb(memory, {pid}), own
 
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
-
-
-def atomic_save(obj, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    torch.save(obj, tmp)
-    os.replace(tmp, path)
 
 
 def _rows(path: Path) -> List[Dict]:
@@ -294,7 +302,12 @@ class Teaching:
                  config: TeachConfig, device: torch.device, workers: int = 0, verify: bool = True,
                  recompute_layers_from: Optional[int] = None, keep_layers_under_mb: float = 0.0,
                  keep_layers_until_mb: float = 0.0,
-                 card: Callable[[], Optional[Tuple[float, float]]] = card_memory):
+                 card: Callable[[], Optional[Tuple[float, float]]] = card_memory,
+                 ema_decays: Sequence[float] = (), ema_probe_every: int = 0):
+        # The EMA reading's settings (tools/pg_ema.py), outside the config too: they change nothing taught.
+        refused = settings_refused(ema_decays, config.probe_every, ema_probe_every)
+        if refused:
+            raise ValueError(refused)
         self.out, self.config, self.device = Path(out), config, device
         self.records, self.players = dict(records), dict(players)
         self.workers, self.verify = int(workers), bool(verify)
@@ -344,6 +357,14 @@ class Teaching:
         steps = self._trim("log.jsonl")
         if len(steps) != self.step:
             log.warning("log.jsonl holds %d of the state's %d steps", len(steps), self.step)
+        ema_rows = self._trim(EMA_ROWS)             # at every start: lines of steps taught again move off, EMA or not
+        self.ema: Optional[TeachingEMA] = None
+        if ema_decays:
+            if ema_probe_every and not (config.probe_every and self.probe_games):
+                log.info("the EMA is kept and exported but not probed: the teaching has no probe to read beside")
+                ema_probe_every = 0
+            self.ema = TeachingEMA(self.out, self.names, self.master, self.step, ema_decays, ema_probe_every,
+                                   ema_rows)
 
     # ---- what the run holds on disk ---------------------------------------
     def _hold_config(self) -> None:
@@ -402,17 +423,19 @@ class Teaching:
         with open(self.out / name, "a", encoding="utf-8") as f:
             f.write(json.dumps(row) + "\n")
 
-    def _states(self) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor]]:
-        """(the model's state, the encoder's) from the weights of record."""
+    def _states(self, weights: Optional[Sequence[torch.Tensor]] = None
+                ) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor]]:
+        """(the model's state, the encoder's) from the weights of record,
+        or from `weights` in their order (an average's: tools/pg_ema.py)."""
         states = {owner: dict(fixed) for owner, fixed in self._fixed.items()}
-        for name, m in zip(self.names, self.master):
+        for name, m in zip(self.names, self.master if weights is None else weights):
             owner, _, key = name.partition(".")
             states[owner][key] = m.detach()
         return states["model"], states["encoder"]
 
-    def checkpoint(self) -> Dict:
-        """The network as a checkpoint the players load."""
-        model_state, encoder_state = self._states()
+    def checkpoint(self, weights: Optional[Sequence[torch.Tensor]] = None) -> Dict:
+        """The network as a checkpoint the players load (`_states`)."""
+        model_state, encoder_state = self._states(weights)
         c = self.config
         return {**self._head, "model_state": model_state, "encoder_state": encoder_state,
                 "teaching": {"step": self.step, "decisions": self.decisions, "start_sha256": c.start_sha256,
@@ -423,11 +446,15 @@ class Teaching:
                      "step": self.step, "chunk": self.chunk, "group": self.group, "decisions": self.decisions,
                      "loss_scale": None if self.loss_scale is None else self.loss_scale.scale},
                     self.out / "state.pt")
+        if self.ema is not None:
+            self.ema.save(self.step)
         log.info("saved at step %d (chunk %d, group %d)", self.step, self.chunk, self.group)
 
     def export(self) -> Path:
         path = self.out / "pi.pt"
         atomic_save(self.checkpoint(), path)
+        if self.ema is not None:
+            self.ema.export(self.checkpoint, self.step)
         return path
 
     # ---- the pass, the step and the probe ---------------------------------
@@ -513,6 +540,8 @@ class Teaching:
             m.grad = None
         self.step += 1
         self.decisions += decisions
+        if self.ema is not None:
+            self.ema.update()                      # reads the weights of record, writes nothing read here
         update_sums = squares(update)              # read once for the norm and the groups' norms
         return {"lr": lr, "grad_norm": norm(squares(mean)), "update_norm": norm(update_sums),
                 "update_norms": group_norms(update_sums)}
@@ -523,16 +552,14 @@ class Teaching:
         first probe's."""
         if not self.config.probe_every or not self.probe_games or self.step in self.probes:
             return None
-        first = self._probe_pass is None
-        if first:
-            self._probe_pass = self._pass(self.probe_games, "probe", 0)
+        probe_pass, first = self._held_out()
         t0 = time.perf_counter()
-        row = {"step": self.step, **self._probe_pass.read(), "seconds": time.perf_counter() - t0,
+        row = {"step": self.step, **probe_pass.read(), "seconds": time.perf_counter() - t0,
                "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._append("probe.jsonl", row)
         self.probes[self.step] = row
         if first:                                   # after the row is kept; later readings count nothing
-            self._replayed("the probe's games", self._probe_pass.loader)
+            self._replayed("the probe's games", probe_pass.loader)
         log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
                  "%.4f, value CE %.4f (squared error %.3f, the players' %.3f)", self.step, row["game_sides"],
                  row["decisions"], row["seconds"], row["policy_ce"], row["teacher_kl"], row["value_ce"],
@@ -542,6 +569,37 @@ class Teaching:
             return (f"the probe at step {self.step} reads the policy's cross-entropy at {row['policy_ce']:.4f} nats "
                     f"a decision, above the first probe's {first['policy_ce']:.4f} (step {first['step']})")
         return None
+
+    def _held_out(self) -> Tuple[TeachPass, bool]:
+        """(the pass over the probe's games, whether this call built it): it
+        is built by the first reading of a process, the probe's or the
+        EMA's, whose caller then writes the games' replay line."""
+        first = self._probe_pass is None
+        if first:
+            self._probe_pass = self._pass(self.probe_games, "probe", 0)
+        return self._probe_pass, first
+
+    def _probe_ema(self) -> Optional[str]:
+        """The EMA's probe where it is due at the present step
+        (tools/pg_ema.py, `TeachingEMA.probe`): the reason to stop when the
+        network did not hold the weights of record before it or after it."""
+        if self.ema is None or not self.ema.due(self.step):
+            return None
+        probe_pass, first = self._held_out()
+        why = self.ema.probe(self.step, self.named, self.model, probe_pass.read, self.probes.get(self.step),
+                             self.device)
+        if first:
+            self._replayed("the probe's games", probe_pass.loader)
+        return why
+
+    def _probes(self) -> Optional[int]:
+        """The probe, then the EMA's: the exit status of a stop either one
+        calls for, the barrier's first; None to go on."""
+        why = self.probe()
+        if why:
+            return self._halt(why, EXIT_BARRIER)
+        why = self._probe_ema()
+        return self._halt(why, EXIT_FAILED) if why else None
 
     def _halt(self, why: str, code: int) -> int:
         """Stop for a reason that a plain restart must not ignore: a STOP
@@ -554,9 +612,9 @@ class Teaching:
 
     def _end(self, word: str, code: int) -> int:
         """Leave at a step's edge: a last probe, the state, the checkpoint."""
-        why = self.probe()
-        if why:
-            return self._halt(why, EXIT_BARRIER)
+        halted = self._probes()
+        if halted is not None:
+            return halted
         self.save()
         self.export()
         log.info("PG_TEACH_%s at step %d, %d decisions taught", word, self.step, self.decisions)
@@ -587,9 +645,9 @@ class Teaching:
                 gradients = chunk_pass.group_gradients(self.group)
                 while True:
                     if self.step % max(1, self.config.probe_every) == 0:
-                        why = self.probe()
-                        if why:
-                            return self._halt(why, EXIT_BARRIER)
+                        halted = self._probes()
+                        if halted is not None:
+                            return halted
                     # Chosen only where a group is left: a reading at a chunk's end would be no step's.
                     layers = self._layers(chunk_pass) if self.group < len(chunk_pass.groups) else {}
                     if layers is None:
@@ -667,6 +725,12 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                     help="the steps after it go on keeping them while the others hold less than this (default: "
                          "--keep-layers-under-mb); at more, the tool ends for a fresh process to take them in "
                          "turn (exit 7)")
+    ap.add_argument("--ema-decays", type=float, nargs="*", default=list(EMA_DECAYS), metavar="DECAY",
+                    help="the decays of the averages of the weights kept as a reading (tools/pg_ema.py; the flag "
+                         "with no value: none)")
+    ap.add_argument("--ema-probe-every", type=int, default=EMA_PROBE_EVERY,
+                    help="steps between the averages' probes, a multiple of --probe-every (0: kept and exported, "
+                         "never probed)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--steps", type=int, default=0, help="stop after this many steps of this start (0: no limit)")
     ap.add_argument("--minutes", type=float, default=0.0, help="stop after this long (0: no limit)")
@@ -681,6 +745,9 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
         ap.error("--keep-layers-under-mb chooses between the two ways of --recompute-layers-from: give that too")
     if args.keep_layers_until_mb and not args.keep_layers_until_mb >= args.keep_layers_under_mb > 0:
         ap.error("--keep-layers-until-mb goes with --keep-layers-under-mb and is at least as large")
+    refused = settings_refused(args.ema_decays, args.probe_every, args.ema_probe_every)
+    if refused:
+        ap.error(refused)
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     from tools.eval_provenance import file_sha256
     records, players = round_games(args.run, *args.rounds)
@@ -694,7 +761,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                         workers=args.workers, verify=not args.no_verify,
                         recompute_layers_from=args.recompute_layers_from,
                         keep_layers_under_mb=args.keep_layers_under_mb,
-                        keep_layers_until_mb=args.keep_layers_until_mb)
+                        keep_layers_until_mb=args.keep_layers_until_mb,
+                        ema_decays=args.ema_decays, ema_probe_every=args.ema_probe_every)
     return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
                         until_step=args.until_step)
 
