@@ -1,0 +1,3 @@
+2026-12-19 20:24:19,988 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 20:24:20,124 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-19 20:26:01,419 k2_redo INFO s0800 on game_s0696_s0696b_s1_100697076: 2 sides, 1309 decisions, teacher_kl 0.106698 (k1 rows 0.106698, delta 1.68e-07), policy_ce 0.806743, value_ce 0.436450; consistency -1.40e+00; 101 s

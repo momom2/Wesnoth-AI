@@ -1,0 +1,74 @@
+net     KL      se     n    student-net  se   recomputed-vs-row
+s0608    0.0984 0.0157 4956  0.7303 0.0750 -3.7e-10
+s0672    0.0561 0.0164 4956  0.7725 0.0773 -2.5e-10
+s0736    0.0698 0.0187 4956  0.7589 0.0859 -2.4e-10
+s0800    0.0601 0.0190 4956  0.7685 0.0765 +3.9e-10
+s0864    0.0803 0.0192 4956  0.7483 0.0651 -2.5e-10
+s0960    0.0934 0.0292 4956  0.7353 0.0647 -6.2e-10
+s0992    0.1056 0.0309 4956  0.7230 0.0565 +1.6e-10
+s1024    0.0973 0.0244 4956  0.7313 0.0581 +1.3e-10
+s1039    0.1056 0.0276 4956  0.7230 0.0587 -4.5e-10
+s1040    0.1071 0.0281 4956  0.7215 0.0588 +3.4e-10
+leg3000  0.9817 0.0808 4956  -0.1530 0.0218 +4.3e-10
+leg4000  0.8287 0.0714 4956 -9.1e-11
+K_teacher 736-1024: 0.08443462087570627 0.017415824859815025 0.06014115765936063 0.10562829136658326
+K_teacher 736-1040 (prereg span, 8 nets): 0.08992133786036403 0.01788906319184394
+all small nets: 0.05614745541118129 0.10711557905408173 0.08738846412550401
+legs1-4: Elo = 529.0 -656.5 KL, chi2 5.78; +195.6 at KL 0.508; at K_teacher 0.0844: +474; at s1040 +459
+legs2-4: Elo = 470.0 -594.5 KL, chi2 2.38; +195.6 at KL 0.462; at K_teacher 0.0844: +420; at s1040 +406
+legs3-4: Elo = 329.4 -435.3 KL, chi2 0.00; +195.6 at KL 0.307; at K_teacher 0.0844: +293; at s1040 +283
+forecast map at K_teacher: 496.76030470092934  at 0.107: 479.65021
+ratios probe/window: [1.077, 1.102, 1.116, 1.073]
+chord slope (Elo/nat) leg4000 -> teachers: 304.9073464876458  chord at 0.483/0.51: 74.07448784936909 65.84198949420265
+
+matched lag (same game-side): network before the player vs after, |lag| within 40 rounds of each other
+29 matched pairs; mean (after - before) KL -0.0021 (decision-weighted +0.0074); after lower in 12 of 29
+  s0678:1  s0608 lag  -70 KL 0.016  |  s0736 lag  +58 KL 0.161
+  s0678:2  s0608 lag  -70 KL 0.032  |  s0736 lag  +58 KL 0.091
+  s0696:1  s0608 lag  -88 KL 0.090  |  s0800 lag +104 KL 0.066
+  s0696:1  s0672 lag  -24 KL 0.009  |  s0736 lag  +40 KL 0.073
+  s0696:2  s0608 lag  -88 KL 0.032  |  s0800 lag +104 KL 0.140
+  s0696:2  s0672 lag  -24 KL 0.011  |  s0736 lag  +40 KL 0.082
+  s0757:1  s0736 lag  -21 KL 0.003  |  s0800 lag  +43 KL 0.005
+  s0757:1  s0672 lag  -85 KL 0.045  |  s0864 lag +107 KL 0.053
+  s0757:2  s0736 lag  -21 KL 0.013  |  s0800 lag  +43 KL 0.037
+  s0757:2  s0672 lag  -85 KL 0.097  |  s0864 lag +107 KL 0.080
+  s0758:1  s0736 lag  -22 KL 0.000  |  s0800 lag  +42 KL 0.032
+  s0758:1  s0672 lag  -86 KL 0.043  |  s0864 lag +106 KL 0.098
+  s0758:2  s0736 lag  -22 KL 0.012  |  s0800 lag  +42 KL 0.015
+  s0758:2  s0672 lag  -86 KL 0.065  |  s0864 lag +106 KL 0.067
+  s0797:1  s0736 lag  -61 KL 0.021  |  s0864 lag  +67 KL 0.021
+  s0797:1  s0608 lag -189 KL 0.122  |  s0992 lag +195 KL 0.015
+  s0797:1  s0672 lag -125 KL 0.056  |  s0960 lag +163 KL 0.010
+  s0797:2  s0736 lag  -61 KL 0.076  |  s0864 lag  +67 KL 0.030
+  s0797:2  s0608 lag -189 KL 0.198  |  s0992 lag +195 KL 0.048
+  s0797:2  s0672 lag -125 KL 0.132  |  s0960 lag +163 KL 0.028
+  s0802:1  s0736 lag  -66 KL 0.085  |  s0864 lag  +62 KL 0.024
+  s0802:1  s0608 lag -194 KL 0.128  |  s0992 lag +190 KL 0.063
+  s0802:1  s0672 lag -130 KL 0.095  |  s0960 lag +158 KL 0.042
+  s0979:1  s0960 lag  -19 KL 0.005  |  s0992 lag  +13 KL -0.006
+  s0979:2  s0960 lag  -19 KL 0.025  |  s0992 lag  +13 KL 0.043
+  s1000:1  s0960 lag  -40 KL 0.023  |  s1040 lag  +40 KL 0.027
+  s1000:1  s0992 lag   -8 KL 0.005  |  s1024 lag  +24 KL 0.022
+  s1000:2  s0960 lag  -40 KL 0.030  |  s1040 lag  +40 KL 0.022
+  s1000:2  s0992 lag   -8 KL 0.003  |  s1024 lag  +24 KL 0.018
+
+per game-side mean KL over all 10 small networks (difficulty):
+  s1000:1 player 1000  mean KL 0.053  n 300
+  s1000:2 player 1000  mean KL 0.045  n 369
+  s0979:1 player 979  mean KL 0.048  n 202
+  s0979:2 player 979  mean KL 0.130  n 146
+  s0802:1 player 802  mean KL 0.057  n 316
+  s0797:1 player 797  mean KL 0.029  n 216
+  s0797:2 player 797  mean KL 0.067  n 259
+  s0758:1 player 758  mean KL 0.086  n 366
+  s0758:2 player 758  mean KL 0.095  n 525
+  s0757:1 player 757  mean KL 0.040  n 341
+  s0757:2 player 757  mean KL 0.084  n 256
+  s0696:1 player 696  mean KL 0.103  n 595
+  s0696:2 player 696  mean KL 0.148  n 714
+  s0678:1 player 678  mean KL 0.159  n 210
+  s0678:2 player 678  mean KL 0.098  n 141
+
+end_turn KL by net: {'leg4000': 0.193, 's1040': 0.195, 's1039': 0.19, 's1024': 0.165, 's0960': 0.034, 's0864': 0.16, 's0736': -0.024, 's0608': 0.004, 's0992': 0.143, 's0800': 0.043, 's0672': 0.035, 'leg3000': 0.551}
+decisions by kind: {'move': 3089, 'recruit': 397, 'end_turn': 335, 'attack': 1135}

@@ -1,0 +1,303 @@
+{
+ "games": 53632,
+ "games_config": 53632,
+ "digest": "a4a0c10876267f74c4baf73655b999e037d115e069ec0b99d93d8095f7397fe6",
+ "digest_config": "a4a0c10876267f74c4baf73655b999e037d115e069ec0b99d93d8095f7397fe6",
+ "digest_matches": true,
+ "stored_checkpoints": [
+  0,
+  6,
+  16,
+  32,
+  48,
+  64,
+  80,
+  96,
+  112,
+  128,
+  144,
+  160,
+  176,
+  192,
+  208,
+  224,
+  240,
+  256,
+  272,
+  288,
+  304,
+  320,
+  336,
+  352,
+  368,
+  384,
+  400,
+  416,
+  432,
+  448,
+  464,
+  480,
+  496,
+  512,
+  528,
+  544,
+  560,
+  576,
+  592,
+  608,
+  624,
+  640,
+  656,
+  672,
+  688,
+  704,
+  720,
+  736,
+  752,
+  768,
+  784,
+  800,
+  816,
+  832,
+  848,
+  864,
+  880,
+  896,
+  912,
+  928,
+  944,
+  960,
+  976,
+  992,
+  1008,
+  1024,
+  1039,
+  1040
+ ],
+ "probe": [
+  {
+   "game": "game_s0979_s0979b_s1_100980036",
+   "round": 980,
+   "dir": "games_self",
+   "player_sha": "34dc40fdfec4",
+   "player_is_output_of_round": 979,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "34dc40fdfec4",
+     "round_of_output": 979,
+     "taught": true,
+     "decisions": 202
+    },
+    "2": {
+     "sha": "34dc40fdfec4",
+     "round_of_output": 979,
+     "taught": true,
+     "decisions": 146
+    }
+   },
+   "nearest_stored": [
+    976,
+    992
+   ]
+  },
+  {
+   "game": "game_s0802_p0304_s1_100803516",
+   "round": 803,
+   "dir": "games_past",
+   "player_sha": "029f0f02d963",
+   "player_is_output_of_round": 802,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "029f0f02d963",
+     "round_of_output": 802,
+     "taught": true,
+     "decisions": 316
+    },
+    "2": {
+     "sha": "6975cde3f2af",
+     "round_of_output": null,
+     "taught": false,
+     "decisions": 232
+    }
+   },
+   "nearest_stored": [
+    800,
+    816
+   ]
+  },
+  {
+   "game": "game_s1000_s1000b_s1_101001054",
+   "round": 1001,
+   "dir": "games_self",
+   "player_sha": "985e49556af5",
+   "player_is_output_of_round": 1000,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "985e49556af5",
+     "round_of_output": 1000,
+     "taught": true,
+     "decisions": 300
+    },
+    "2": {
+     "sha": "985e49556af5",
+     "round_of_output": 1000,
+     "taught": true,
+     "decisions": 369
+    }
+   },
+   "nearest_stored": [
+    992,
+    1008
+   ]
+  },
+  {
+   "game": "game_s0696_s0696b_s1_100697076",
+   "round": 697,
+   "dir": "games_self",
+   "player_sha": "0cb7634a8450",
+   "player_is_output_of_round": 696,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "0cb7634a8450",
+     "round_of_output": 696,
+     "taught": true,
+     "decisions": 595
+    },
+    "2": {
+     "sha": "0cb7634a8450",
+     "round_of_output": 696,
+     "taught": true,
+     "decisions": 714
+    }
+   },
+   "nearest_stored": [
+    688,
+    704
+   ]
+  },
+  {
+   "game": "game_s0757_s0757b_s2_100758081",
+   "round": 758,
+   "dir": "games_self",
+   "player_sha": "c0f7bb90b726",
+   "player_is_output_of_round": 757,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "2": {
+     "sha": "c0f7bb90b726",
+     "round_of_output": 757,
+     "taught": true,
+     "decisions": 256
+    },
+    "1": {
+     "sha": "c0f7bb90b726",
+     "round_of_output": 757,
+     "taught": true,
+     "decisions": 341
+    }
+   },
+   "nearest_stored": [
+    752,
+    768
+   ]
+  },
+  {
+   "game": "game_s0797_s0797b_s1_100798086",
+   "round": 798,
+   "dir": "games_self",
+   "player_sha": "dce9bdfc7744",
+   "player_is_output_of_round": 797,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "dce9bdfc7744",
+     "round_of_output": 797,
+     "taught": true,
+     "decisions": 216
+    },
+    "2": {
+     "sha": "dce9bdfc7744",
+     "round_of_output": 797,
+     "taught": true,
+     "decisions": 259
+    }
+   },
+   "nearest_stored": [
+    784,
+    800
+   ]
+  },
+  {
+   "game": "game_s0758_s0758b_s1_100759034",
+   "round": 759,
+   "dir": "games_self",
+   "player_sha": "c31d9d559c32",
+   "player_is_output_of_round": 758,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "c31d9d559c32",
+     "round_of_output": 758,
+     "taught": true,
+     "decisions": 366
+    },
+    "2": {
+     "sha": "c31d9d559c32",
+     "round_of_output": 758,
+     "taught": true,
+     "decisions": 525
+    }
+   },
+   "nearest_stored": [
+    752,
+    768
+   ]
+  },
+  {
+   "game": "game_s0678_s0678b_s1_100679090",
+   "round": 679,
+   "dir": "games_self",
+   "player_sha": "170e57295184",
+   "player_is_output_of_round": 678,
+   "player_stored": false,
+   "format": 8,
+   "serving_fp16": true,
+   "sides": {
+    "1": {
+     "sha": "170e57295184",
+     "round_of_output": 678,
+     "taught": true,
+     "decisions": 210
+    },
+    "2": {
+     "sha": "170e57295184",
+     "round_of_output": 678,
+     "taught": true,
+     "decisions": 141
+    }
+   },
+   "nearest_stored": [
+    672,
+    688
+   ]
+  }
+ ]
+}

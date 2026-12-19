@@ -27,6 +27,13 @@ where things stand.
     12.3 after 4,000** (364 of 800 decisive games). A forecast written
     before that match said about -25, one standard deviation about 25.
     The small network's matches of the same form average +195.6.
+  - **How far the student is from its teachers** (2026-12-19,
+    `training/metrics/players_kl_20261219/`): on the probe's held-out
+    games, the stored small networks of rounds 736 to 1040 read a KL
+    from the players of 0.090 ± 0.021, and the student 0.829 at step
+    4,000, with a law about twice as spread (entropy 1.55 against
+    0.75). The players' disagreement does not explain the student's
+    KL: the gap is the teaching's or the student's.
   - **Its code is 0.54.6 (554355c3) from step 4,623** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note

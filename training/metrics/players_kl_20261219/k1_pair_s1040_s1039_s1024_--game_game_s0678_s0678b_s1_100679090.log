@@ -1,0 +1,10 @@
+2026-12-19 16:32:24,951 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 16:32:25,054 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-19 16:32:51,811 k1_pair INFO s1040: group 1 of 1: 2 game-sides, 351 decisions, 210 steps in 26.6 s
+2026-12-19 16:32:51,812 k1_pair INFO s1040: teacher_kl 0.1709 over 351 decisions; laws kept 1.3 MB; logp check 2.38e-07, mass 1.000000..1.000000; 27 s
+2026-12-19 16:32:52,023 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 16:33:18,998 k1_pair INFO s1039: group 1 of 1: 2 game-sides, 351 decisions, 210 steps in 26.7 s
+2026-12-19 16:33:19,053 k1_pair INFO s1040 vs s1039: 351 decisions; KL(a||b) 0.00003, KL(b||a) 0.00003; H_a 0.7414, H_b 0.7416, H_player 0.7454; teacher_kl a 0.1709, b 0.1681; checks {"a": {"logp_max_abs": 2.384185791015625e-07, "mass_min": 0.9999997615814209, "mass_max": 1.0000003576278687}, "b": {"logp_max_abs": 1.4551915228366852e-11, "mass_min": 0.9999997019767761, "mass_max": 1.0000003576278687}}; 27 s
+2026-12-19 16:33:19,258 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 16:33:46,294 k1_pair INFO s1024: group 1 of 1: 2 game-sides, 351 decisions, 210 steps in 26.8 s
+2026-12-19 16:33:46,336 k1_pair INFO s1040 vs s1024: 351 decisions; KL(a||b) 0.00609, KL(b||a) 0.00627; H_a 0.7414, H_b 0.7511, H_player 0.7454; teacher_kl a 0.1709, b 0.1586; checks {"a": {"logp_max_abs": 2.384185791015625e-07, "mass_min": 0.9999997615814209, "mass_max": 1.0000003576278687}, "b": {"logp_max_abs": 2.9802322387695312e-08, "mass_min": 0.9999997019767761, "mass_max": 1.000000238418579}}; 27 s

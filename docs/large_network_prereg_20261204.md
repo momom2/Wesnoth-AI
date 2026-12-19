@@ -7301,3 +7301,62 @@ they raise it.
     reading and the stop's timing), goes to the run session with this
     record; note 3's own conditions ("Before it takes effect", lines 570
     to 588 of its README at 73269ce1) still bind it.
+- **2026-12-19, 20:50: the players' KL to teacher-level networks is about
+  0.09, not 0.48. The players' disagreement does not explain the
+  student's KL floor.** (`training/metrics/players_kl_20261219/`,
+  registered in its `k1_prereg.md` at 14:51.)
+  - **What was read.** The teaching's own probe pass (`TeachPass.read`;
+    the 8 held-out games, 15 game-sides, 4,956 decisions), on the CPU in
+    float32, with a stored simple-loop network in the student's place. Ten
+    networks were read, rounds 608 to 1040, and the student at steps 3,000
+    and 4,000.
+  - **Sanity.** The student at step 4,000 reads 0.82865 against
+    `probe.jsonl`'s 0.82860 (+5.8e-5), and step 3,000 reads +4.3e-5.
+    Repeats are the same to the bit. An independent re-run through the
+    unmodified `TeachPass.read` agrees within 2.4e-7.
+  - **The result.**
+    - K_teacher, the mean over rounds 736 to 1040 (8 networks, the
+      registered span), is **0.090 ± 0.021**, with the 8 between 0.060 and
+      0.107. All ten read 0.056 to 0.107, and their matches run +161.7 to
+      +209.6.
+    - The student reads 0.829 at step 4,000, which is 0.72 to 0.77 above
+      every small network on the same decisions.
+    - It is far above them on moves (1.12 against 0.07 to 0.14), recruits
+      (0.76 against 0.03 to 0.24) and attacks (0.25 against 0.04 at most),
+      and within their range on end_turn.
+    - Its law is about twice as spread: entropy 1.55 against s1040's 0.75.
+  - **The players disagree by the rounds between them.** The exact KL
+    between s1040 and a stored network is 0.00003 at 1 round apart, 0.027
+    at 48, 0.089 at 240 and 0.18 at 430.
+  - **What it says about the forecast.**
+    - The forecast's 0.483 (about 0.51 on the probe's scale) was where the
+      student's straight map meets +195.6, not a teacher's KL. At the
+      teachers' 0.09 that map would read +470, but they play +171 to +210,
+      so the map bends below the student's range. Where is not measured.
+    - The legs' local slopes already shrink (788, 706, 435 Elo a nat). If
+      that goes on, teacher level needs a KL below 0.483, not above it.
+    - The way out that the question offered is closed: a single network
+      reads 0.056 on these decisions. A floor near 0.70, if real, is the
+      teaching's or the student's, not the stored games'. The forecast's
+      caution that the teaching may flatten below its teachers is neither
+      confirmed nor refuted.
+  - **What it does not show.**
+    - 0.09 is not the student's floor: a mixture, or a network that reads
+      the player's era from the game, could go lower.
+    - Among the teachers, KL does not track Elo.
+    - The map below 0.83 is unmeasured.
+    - These are 8 games, with players from rounds 678 to 1000.
+  - **Beside the run** (for departure 15's (h), "any CPU job of the
+    project's sessions while either window's steps were taken"). This
+    reading's CPU jobs (torch on the CPU, Idle priority, 4 threads, no
+    card) ran 14:32 to 16:02:49 and 16:18:49 to 20:16:41, and twice
+    briefly after (20:24 to 20:26 and 20:37). Departure 15's window
+    before, steps 4,725 to 4,824 (16:18 to 19:17), lies wholly in that
+    span. The run read 90.4 ms a decision over steps 4,623 to 4,726
+    (with leg4000's reading at 14:45 to 15:50), 97.7 over 4,728 to 4,823
+    and 91.8 over 4,824 to 4,870 (with leg4000's pair reading), its
+    layers kept together throughout (README, "Conduct"). Similar loads
+    sit on both sides of the 97.7 without such a rise, so this work's
+    share of it is not established. No CPU job of the improving
+    session's is planned for departure 15's window after (steps 5,001
+    to 5,100).
