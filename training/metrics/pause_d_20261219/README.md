@@ -786,4 +786,63 @@ All in the output folder:
 
 ## Result
 
-Not run yet.
+**Run on 2026-12-19, 06:49:23 to 06:55:32, in departure 13's stop: exit 0
+(read). Note 1's check reads ADOPT: exact on the card, and faster by
+0.44%, a hair past the spread of one way's takes. `--check-relaunch`
+exits 0 with a fresh probe. Nothing asks for `LAUNCH_WAIT`.**
+
+The records are in `result/`: the runner's `results.json` and
+`summary.txt`, and note 1's own `result.json` in `result/note1/`.
+
+- **The stop.** The teaching ended at the STOP after step 4,414, at
+  06:48:48. The STOP's text was "pause D, 2026-12-19: note 1's card check
+  in departure 13's stop".
+  - The run's session said "stopped" after reading, at 06:49:01, that no
+    python process named a run tool.
+  - The runner started at 06:49:23. At that moment no python process was
+    alive, LEG_OPEN was gone, no LAUNCH_WAIT stood, and the output folder
+    did not exist.
+- **The checks before the pause** passed with 35.9 min left:
+  - no tool alive;
+  - no display reset and no driver start in the hour before;
+  - note 1's worktree at 409c7857 and clean;
+  - its wheel current (phase 44).
+  The user's programs held 905 MB of the card.
+- **The card probe** read right in 2.5 s, with every launch waited for.
+- **Note 1's check** ran from 06:49:42, serialized, and ended rc=0 in
+  339 s, against a cut of 29 min.
+  - No display reset and no driver start; Windows was read 34 times while
+    it ran.
+  - No process was left alive, and neither its `OPEN` nor its `FAULT`
+    stands.
+  - The group was chunk 150, group 20: 4 game-sides, 661 decisions, 167
+    time steps.
+- **Its reading, by its rule** ("What decides"):
+  - *Exact: yes.*
+    - The loss (1232.7913818359375, `000000602a439340`) and the six sums
+      are the same to the bit in all five takes.
+    - No parameter the old way repeats differs in any of the seven
+      comparisons.
+    - Only `encoder.end_turn_token` differs at all, and the old way does
+      not repeat it either: 56 spacings between its own takes. The new
+      way's widest against the first take is 16, under the bound of 32 or
+      the old way's 56, whichever is more. No parameter is past the old
+      way's spread.
+  - *Faster:*
+    - The old way took 64.19 and 63.94 s a take, a mean of 64.06; the new
+      way 63.77 and 63.79, a mean of 63.78.
+    - The difference is 0.28 s (0.44% saved). The larger spread within
+      one way is 0.25 s, so the rule reads "faster".
+    - The margin is thin, and every launch waited here. The study's gain
+      is one of the run's own mode, the wait at copies only.
+- **After it.** CARD_DONE at 06:55:21, ENDED at 06:55:32.
+  `--check-relaunch` ended at 06:55:37 with exit 0: its probe read right
+  in 2.4 s, and nothing of the pause stood. That is 6 min 36 s from the
+  run's session's reading at 06:49:01 to the end of the check, against the
+  bound's 45 min.
+- **What follows** ("What the session does with each outcome", ADOPT):
+  - Note 1's change may go into a later pin move, with its branch
+    (`fix/exact-no-copies`) merged and its departure written first.
+  - Its speed is then read in the run's mode by that departure's rule.
+  - It is not in departure 13's move, whose relaunch waited only on
+    `--check-relaunch`.

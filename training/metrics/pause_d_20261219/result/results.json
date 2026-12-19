@@ -1,0 +1,206 @@
+{
+ "registration": "training/metrics/pause_d_20261219/README.md",
+ "started": "2026-12-19 06:49:23",
+ "pause_min": 36.0,
+ "card_done_by": "2026-12-19 07:25:23",
+ "ended_by": "2026-12-19 07:27:23",
+ "relaunch_checked_by": "2026-12-19 07:30:23",
+ "probe_before": {
+  "ok": true,
+  "rc": 0,
+  "seconds": 2.5,
+  "why": null,
+  "reading": {
+   "ok": true,
+   "device": "cuda",
+   "pid": 8604,
+   "isolated": true,
+   "cwd": "C:\\Users\\momom2\\AppData\\Local\\Temp\\pause_c_probe_caqki6ql",
+   "waits": {
+    "AMD_SERIALIZE_KERNEL": "3",
+    "AMD_SERIALIZE_COPY": null,
+    "HIP_VISIBLE_DEVICES": "1"
+   },
+   "torch": "2.14.0+rocm10.1.0",
+   "hip": "7.16.26385",
+   "card": "AMD Radeon RX 6600",
+   "checks": {
+    "matmul_float32": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float32": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float32": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    },
+    "matmul_float16": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float16": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float16": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    }
+   },
+   "seconds": 2.204
+  },
+  "log": "C:\\Users\\momom2\\wesnoth_runs\\pause_d_20261219\\card_probe.log",
+  "survivors": []
+ },
+ "parts": {
+  "note1": {
+   "branch": "fix/exact-no-copies",
+   "commit": "409c7857",
+   "worktree": "C:\\Users\\momom2\\wt\\note1",
+   "bound_min": 29.0,
+   "needs_min": 30.5,
+   "verdict": "ADOPT",
+   "why": "exact: yes; speed: faster",
+   "started": "2026-12-19 06:49:42",
+   "cut_min": 29.0,
+   "windows_reads": 34,
+   "rc": 0,
+   "seconds": 338.668386220932,
+   "decision": "ADOPT",
+   "exact": "yes",
+   "speed": "faster",
+   "loss_and_sums_the_same": true,
+   "loss_and_sums_repeated_within_each_way": true,
+   "differ_where_the_old_way_repeats": [],
+   "past_the_old_ways_spread": [],
+   "not_repeated_by_the_old_way": {
+    "encoder.end_turn_token": 56.0
+   },
+   "differ_in_any_take": [
+    "encoder.end_turn_token"
+   ],
+   "seconds_old": 64.06075124999916,
+   "seconds_new": 63.778453699997044,
+   "seconds_within_a_way": 0.24865550003596582,
+   "time_saved": 0.004406716195076155,
+   "seconds_by_way": {
+    "old": [
+     64.18507900001714,
+     63.936423499981174
+    ],
+    "new": [
+     63.76925169999595,
+     63.78765569999814
+    ]
+   },
+   "display_resets": 0,
+   "display_driver_starts": 0,
+   "group": {
+    "chunk": 150,
+    "group": 20,
+    "game_sides": 4,
+    "decisions": 661,
+    "time_steps": 167
+   },
+   "ways": [
+    [
+     1,
+     "old",
+     [
+      "helpers.copy_forms"
+     ]
+    ],
+    [
+     2,
+     "new",
+     [
+      "tools.pg_game_pass",
+      "wesnoth_ai.own_loss",
+      "wesnoth_ai.pg_loss"
+     ]
+    ],
+    [
+     3,
+     "old",
+     [
+      "helpers.copy_forms"
+     ]
+    ],
+    [
+     4,
+     "old",
+     [
+      "helpers.copy_forms"
+     ]
+    ],
+    [
+     5,
+     "new",
+     [
+      "tools.pg_game_pass",
+      "wesnoth_ai.own_loss",
+      "wesnoth_ai.pg_loss"
+     ]
+    ]
+   ],
+   "its_open_left": false,
+   "its_fault": null
+  }
+ },
+ "not_ordinary": [],
+ "preflight": {
+  "time": "2026-12-19 06:49:23",
+  "refused": null,
+  "stop_file": "pause D, 2026-12-19: note 1's card check in departure 13's stop",
+  "tools_alive": [],
+  "teaching_last_step": {
+   "step": 4414,
+   "chunk": 150,
+   "group": 17,
+   "seconds": 120.0835548999894,
+   "layers_together": true,
+   "others_mb": 905.32421875,
+   "own_mb": 3993.23828125,
+   "time": "2026-12-19 06:46:29"
+  },
+  "checks": {
+   "note1": {
+    "worktree": "C:\\Users\\momom2\\wt\\note1",
+    "head": "409c78578778c530ed3b4e169d4810af71178c18",
+    "wheel": {
+     "checks": {
+      "GameCore": true,
+      "wheel_current": true
+     },
+     "wheel_phase": 44,
+     "source_phase": 44,
+     "adapter_phase": 44,
+     "wheel_source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec",
+     "source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec"
+    }
+   }
+  },
+  "card_last_hour": {
+   "display_resets": 0,
+   "driver_starts": 0,
+   "why": null
+  }
+ },
+ "card_since_the_pause_began": {
+  "display_resets": 0,
+  "driver_starts": 0,
+  "why": null
+ },
+ "ended": "2026-12-19 06:55:32",
+ "exit": 0,
+ "why": "read"
+}
