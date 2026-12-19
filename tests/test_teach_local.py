@@ -1,7 +1,9 @@
 """scripts/teach_local.py, the teaching's runner on the desktop: its guard
 of the display resets, the runtime's settings it makes before the tool
 loads (the launches' wait, the copies' wait, the copies in the kernels'
-queue) and the starts it refuses. No GPU: the tool is a stand-in."""
+queue) and the starts it refuses, and the mode the chain's teaching
+command gives the tool through both runners. No GPU: the tool is a
+stand-in."""
 from __future__ import annotations
 
 import sys
@@ -170,3 +172,130 @@ def test_the_copies_in_queue_mode_is_set_whole_before_the_tool_loads_or_refused(
     assert runner.copies_in_queue_refusal({"PAL_DISABLE_SDMA": "1", "AMD_SERIALIZE_COPY": "3"})
     assert runner.copies_in_queue_refusal({"PAL_DISABLE_SDMA": "1", "AMD_LOG_MASK": "1"})
     assert runner.copies_in_queue_refusal({})
+
+
+def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(tmp_path, monkeypatch):
+    """The chain's teaching command (training/metrics/large_network_20261204/
+    chain_20261207.py, `teaching`) gives the legs runner --copies-in-queue.
+    Through the legs runner's own `run_tool` (scripts/local_machine.py,
+    `tool_env`) and this runner, the tool's process holds PAL_DISABLE_SDMA=1
+    and no other of the runtime's settings, whatever the chain's process
+    held, and the leg's line says so; LEG_OPEN stands while it runs. While
+    LAUNCH_WAIT stands the same command runs the tool with each launch
+    waited for and no LEG_OPEN, and the file stays. An end that is not an
+    ordinary one writes it. Only the tool's process is stood in for:
+    subprocess.Popen in run_tool runs this runner here, in the environment
+    run_tool gives it; the tool is a stand-in that records its own."""
+    import os
+    import subprocess
+    import types
+
+    import scripts.local_machine as machine
+    import scripts.teach_legs_local as legs_runner
+    import scripts.teach_local as runner
+    import tools.pg_teach as tool
+    from scripts.local_machine import (COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, RUNTIME_MODE_SETTINGS, SERIALIZE_ENV,
+                                       WAIT_COPIES_ONLY)
+    from training.metrics.large_network_20261204 import chain_20261207 as chain
+    teach = tmp_path / "teach"
+    chained, started, at_tool, ends = [], [], [], []
+
+    def held(env):
+        return {k: env[k] for k in RUNTIME_MODE_SETTINGS if env.get(k)}
+
+    class Process:
+        """run_tool's Popen for the tool's process: its environment is the
+        one run_tool gives it, and this runner runs in it."""
+
+        def __init__(self, full, cwd=None, stdout=None, stderr=None, env=None):
+            started.append((list(full), held(env), (teach / legs_runner.LEG_OPEN).is_file()))
+            for k in RUNTIME_MODE_SETTINGS:
+                if env.get(k):
+                    os.environ[k] = env[k]
+                else:
+                    os.environ.pop(k, None)
+            self.rc = runner.main(list(full[3:]))
+
+        def wait(self, timeout=None):
+            return self.rc
+
+        def poll(self):
+            return self.rc
+
+    class OneLeg(legs_runner.Legs):
+        settle_s = 0.0
+
+        def __init__(self, args, tool_args):
+            super().__init__(args, tool_args, resets=lambda t0: 0)     # its runner: run_tool itself
+
+        def run(self):
+            return self.teach(1000)
+
+    def part(self, name, python, cmd, env=None):
+        chained.append((name, python, cmd))
+        return legs_runner.main(cmd[1:])
+
+    def taught(argv, guard=None):
+        at_tool.append((list(argv), held(os.environ), type(guard).__name__))
+        return ends.pop(0) if ends else 0
+
+    process_module = types.ModuleType("subprocess")
+    process_module.__dict__.update(subprocess.__dict__)
+    process_module.Popen = Process
+    monkeypatch.setattr(machine, "subprocess", process_module)
+    monkeypatch.setattr(machine, "code_version", lambda cwd=None: "0123abcd")
+    monkeypatch.setattr(chain, "TEACH", teach)
+    monkeypatch.setattr(chain.Chain, "run", part)
+    for module in (legs_runner, runner):
+        monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
+    monkeypatch.setattr(legs_runner, "below_normal_priority", lambda: None)
+    monkeypatch.setattr(legs_runner, "keep_awake", lambda: None)
+    monkeypatch.setattr(legs_runner, "Legs", OneLeg)
+    monkeypatch.setattr(legs_runner, "run_match", lambda out, name, cmd, log_name, cut, python, runner, **kw:
+                        runner(out, name, cmd, log_name, cut, python))
+    monkeypatch.setattr(tool, "main", taught)
+    for k in RUNTIME_MODE_SETTINGS:              # recorded, so that what the runners set here is put back
+        monkeypatch.setenv(k, "")
+        monkeypatch.delenv(k)
+    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")     # the chain's process holds the other ways' settings
+    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
+
+    assert chain.Chain(tmp_path).teaching() == 0
+    [(name, python, cmd)] = chained
+    assert name == "6_teaching" and python == chain.TOOLS and cmd[0] == "scripts/teach_legs_local.py"
+    assert COPIES_IN_QUEUE in cmd[:cmd.index("--")] and WAIT_COPIES_ONLY not in cmd
+    tool_args = cmd[cmd.index("--") + 1:]
+    leg_args = tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]
+    [(full, env, open_)] = started
+    assert full[:5] == [chain.ROCM, "-u", legs_runner.TOOL, COPIES_IN_QUEUE, "--"] and full[5:] == leg_args
+    assert env == COPIES_IN_QUEUE_ENV and open_
+    assert at_tool == [(leg_args, COPIES_IN_QUEUE_ENV, "ResetGuard")]
+    lines = (teach / "runner.log").read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if "leg to step 1000: scripts/teach_local.py" in line][-1].endswith(
+        "code 0123abcd, copies in the kernels' queue)")
+    assert not (teach / legs_runner.LEG_OPEN).exists() and not (teach / legs_runner.LAUNCH_WAIT).exists()
+
+    (teach / legs_runner.LAUNCH_WAIT).write_text("a cause not yet found\n", encoding="utf-8")
+    for seen in (chained, started, at_tool):
+        seen.clear()
+    assert chain.Chain(tmp_path).teaching() == 0
+    [(name, python, cmd)] = chained
+    assert COPIES_IN_QUEUE in cmd[:cmd.index("--")]            # the chain's command is the same
+    [(full, env, open_)] = started
+    assert full[:4] == [chain.ROCM, "-u", legs_runner.TOOL, "--"] and full[4:] == leg_args
+    assert env == SERIALIZE_ENV and not open_
+    assert at_tool == [(leg_args, SERIALIZE_ENV, "ResetGuard")]
+    lines = (teach / "runner.log").read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if "leg to step 1000: scripts/teach_local.py" in line][-1].endswith(
+        "code 0123abcd, serialized)")
+    assert (teach / legs_runner.LAUNCH_WAIT).read_text(encoding="utf-8") == "a cause not yet found\n"
+
+    (teach / legs_runner.LAUNCH_WAIT).unlink()                 # its cause found and recorded
+    for seen in (chained, started, at_tool):
+        seen.clear()
+    ends.append(1)                                             # the tool fails in the mode
+    assert chain.Chain(tmp_path).teaching() == 1
+    [(full, env, open_)] = started
+    assert full[3] == COPIES_IN_QUEUE and env == COPIES_IN_QUEUE_ENV and open_
+    assert "rc=1 while its launches did not wait" in (teach / legs_runner.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert not (teach / legs_runner.LEG_OPEN).exists()
