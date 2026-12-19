@@ -121,7 +121,7 @@ def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(t
     for name, ends in (("driver", ["2026-12-18 12:00:00 match attempt 1 ended rc=1 as Windows configured or "
                                    "started the display driver (2 such event(s))"]), ("none", [])):
         args = tl.parse_args(["--out", str(tmp_path / name), "--leg-steps", "10", "--python", "gpu-python",
-                              "--tools-python", "cpu-python", *flag])
+                              "--tools-python", "cpu-python", *_with_order_test(flag, tmp_path)])
         args.out.mkdir(parents=True)
         tools = Tools(ends)
         legs = tl.Legs(args, ["--start", "fresh.pt"], runner=tools, resets=lambda t0: 0)
@@ -175,9 +175,17 @@ class MatchEnds(Tools):
         return self.rc
 
 
+def _with_order_test(flag, folder):
+    """`flag`, with the order test's folder that --copies-in-queue goes with
+    (scripts/teach_legs_local.py, parse_args). The driver the mode runs on
+    is not read here: with a stand-in for the resets, a runner reads it only
+    when given stand-ins of its own (tests/test_teach_legs_local.py)."""
+    return (*flag, "--order-test", str(folder / "order")) if tl.COPIES_IN_QUEUE in flag else tuple(flag)
+
+
 def _legs(tmp_path, tools, starts, *flag, resets=lambda t0: 0):
     args = tl.parse_args(["--out", str(tmp_path), "--leg-steps", "10", "--python", "gpu-python",
-                          "--tools-python", "cpu-python", *flag])
+                          "--tools-python", "cpu-python", *_with_order_test(flag, tmp_path)])
     args.out.mkdir(parents=True, exist_ok=True)
     legs = tl.Legs(args, ["--start", "fresh.pt"], runner=tools, resets=resets, driver_starts=starts)
     legs.poll_s, legs.settle_s, legs.driver_quiet_s = 0.01, 0.0, 0.0
