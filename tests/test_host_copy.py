@@ -228,14 +228,72 @@ def test_the_pass_reads_from_the_device_through_the_helper():
     their reads go through `to_host`, which waits where the runtime does
     not. Scalars (`float(...)`, `bool(...)`) are under 1 KiB, which the
     runtime copies in the kernels' own queue in every mode
-    (training/metrics/no_drain_20261219/README.md, "The guards"). The
-    pass's other modules hold two such reads, neither in the teaching's
-    step: the earlier rounds' `pg_loss.compact_laws`, and the processor's
-    attention in `packed_trunk._packed_attention_impl`, which the card's
-    own kernels replace."""
+    (training/metrics/no_drain_20261219/README.md, "The guards"). Three
+    such reads lie elsewhere, none in the teaching's step: the earlier
+    rounds' `pg_loss.compact_laws`; the processor's attention in
+    `packed_trunk._packed_attention_impl`, which the card's own kernels
+    replace; and the EMA reading's check of the card's weights at its
+    probes, `tools/pg_ema.py` `_differ`, which drains the queue itself
+    before it reads (the next test)."""
     reads = re.compile(r"\.cpu\(\)|\.to\(\s*(device\s*=\s*)?[\"']cpu[\"']|\.numpy\(\)|\.tolist\(\)")
     for name in ("pg_game_pass.py", "pg_teach.py"):
         code = "\n".join(line.split("#")[0] for line in (REPO / "tools" / name).read_text(encoding="utf-8")
                          .splitlines())
         assert not reads.search(code), name
         assert "to_host(" in code, name
+
+
+class _Parameter:
+    """A stand-in parameter on a device that records each read of it to
+    main memory, by torch's `.cpu()` or by `to_host`'s `.to`."""
+
+    def __init__(self, calls, device, held):
+        self.calls, self.device, self.held = calls, device, held
+
+    def detach(self):
+        return self
+
+    def cpu(self):
+        self.calls.append("read")
+        return self.held
+
+    def to(self, device=None, dtype=None, copy=False):
+        self.calls.append("read")
+        return self.held
+
+
+@pytest.mark.parametrize("env", [
+    {"PAL_DISABLE_SDMA": "1"},                                    # the copies-in-queue mode
+    {"AMD_SERIALIZE_COPY": "3"},                                  # departure 11: copies waited for
+    {},                                                           # nothing set
+])
+def test_the_emas_check_drains_the_queue_before_it_reads_the_card(monkeypatch, calls, env):
+    """tools/pg_ema.py `_differ` reads each parameter from the card at the
+    EMA's probes, outside the scan of the pass files' reads. On a ROCm
+    build it drains the queue before its first read in every mode, the
+    copies-in-queue mode included, so its reads follow every write queued
+    before them (with the EMA on, a read that overtook them would stop the
+    teaching on a false difference). On a CUDA build its reads are
+    torch's alone."""
+    from tools.pg_ema import _differ
+    for k in ("AMD_SERIALIZE_COPY", "AMD_SERIALIZE_KERNEL", "HIP_LAUNCH_BLOCKING", "PAL_DISABLE_SDMA"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in {**WINDOWS, **env}.items():
+        monkeypatch.setenv(k, v)
+    master = [torch.zeros(2), torch.arange(3.0)]
+
+    def named():
+        return [(name, _Parameter(calls, CUDA, m.clone())) for name, m in zip(("a", "b"), master)]
+
+    monkeypatch.setattr(torch.version, "hip", "7.0")
+    assert _differ(named(), master) is None
+    assert calls[0] == "wait" and calls.count("read") == 2
+    del calls[:]
+    held = named()
+    held[1][1].held[2] = -1.0
+    assert _differ(held, master) == "b"
+    assert calls[0] == "wait" and calls.count("read") == 2
+    del calls[:]
+    monkeypatch.setattr(torch.version, "hip", None)
+    assert _differ(named(), master) is None
+    assert calls == ["read", "read"]
