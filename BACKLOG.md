@@ -25,8 +25,8 @@ only through a departure of its own. Left open:
   8.4% idle. Two levers, each to read on the card before a departure:
   - **Note 1:** remove 14 of a time step's 18 card-to-card copies with
     exact forms (`torch.where` in `wesnoth_ai/own_loss.py`'s
-    `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:75`,
-    `torch.maximum(..., out=)` at `tools/pg_game_pass.py:353`): 1.9 to
+    `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:81`,
+    `torch.maximum(..., out=)` at `tools/pg_game_pass.py:227`): 1.9 to
     4.2% of a step by the study's model. Bit-identical on the CPU on
     the pass's own functions. Its card check
     (`training/metrics/exact_copies_20261219/`) ran in pause D on
