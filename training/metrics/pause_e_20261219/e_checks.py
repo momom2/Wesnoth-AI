@@ -24,9 +24,10 @@ What reads a pause's own constants is pause D's code with pause E's:
   programs import no module of the Rust core (README.md, "Stops");
 - `relaunch_check` reads the order test's own markers in its folder
   (ORDER: its OPEN and its FAULT), its own LEG_OPEN left in the run's
-  folder (e_readings.is_order_leg_open), the runner's own end, and an
-  order test that read wrong under k3 (results.json), which holds the
-  relaunch for the run session whatever the run's folder holds;
+  folder (e_readings.is_order_leg_open), the runner's own end, and P4's
+  records in ORDER every time (e_readings.p4_ruling, whether or not
+  results.json stands), results.json's `no_mode_read_right` beside them: a
+  hold stands for the run session whatever the run's folder holds;
 - `relaunch_status` is pause D's with its texts naming pause E, and the
   lines of `run_folder_notes`: LEG_OPEN and LAUNCH_WAIT in the run's
   folder, each said when it stands, neither removed.
@@ -45,8 +46,9 @@ from typing import Dict, List, Sequence, Tuple
 from training.metrics.pause_c_20261219 import checks as C
 from training.metrics.pause_c_20261219.readings import load_json
 from training.metrics.pause_d_20261219 import d_checks as D
-from training.metrics.pause_e_20261219.e_readings import (LAUNCH_WAIT, LEG_OPEN, ORDER, PAUSE_STOP_PREFIX,
-                                                          is_order_leg_open, marker_text, stop_is_the_pauses)
+from training.metrics.pause_e_20261219.e_readings import (HOLD, HOLD_TAIL, LAUNCH_WAIT, LEG_OPEN, ORDER,
+                                                          PAUSE_STOP_PREFIX, is_order_leg_open, marker_text,
+                                                          p4_ruling, stop_is_the_pauses)
 
 RUNNER = "run_pause_e.py"
 # Note 3's programs (exp/no-drain-mode at 51280120): run_order_tests.py runs order_test.py (wait_cause_20261216, a
@@ -199,13 +201,17 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
     - The runner's own end, once it has started (its runner.log in --out)
       and no runner lives: no ENDED, or ENDED without CARD_DONE where the
       start was not refused (ENDED beginning "2 not started").
+    - P4's records in ORDER (e_readings.p4_ruling), read every time,
+      whether or not results.json stands (the runner may have died after
+      the order test wrote them): k0c3 read wrong alone asks for
+      LAUNCH_WAIT.
     Each stands until LAUNCH_WAIT is in the run's folder: the order test
     appends its own FAULT's text there; the session that runs the pause
     writes it for every other mark (the pause's runner writes nothing
-    there). But an order test that read wrong under k3, every launch waited
-    for (results.json, `no_mode_read_right`), stands whatever the run's
-    folder holds: LAUNCH_WAIT's relaunch would run in that mode, and the
-    run session decides."""
+    there). But the hold, from P4's records or from results.json's
+    `no_mode_read_right` (either one), stands whatever the run's folder
+    holds: LAUNCH_WAIT's relaunch would run in k3, which is not shown to
+    read right, and the run session decides."""
     blockers = []
     alive = pause_alive(out)
     for line in alive:
@@ -235,13 +241,17 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
                             + ("Check the card with a small serialized product; if HIP is wedged, restart the "
                                "machine with the STOP file in place. Then " if path.name == FAULT else "")
                             + f"write LAUNCH_WAIT in {run} with this text (CLAUDE.md, 'The desktop's GPU')")
+    p4 = p4_ruling(out / ORDER)
     order = load_json(out / "results.json")
     order = ((order.get("parts") or {}).get(ORDER) or {}) if isinstance(order, dict) else {}
-    if order.get("no_mode_read_right"):
-        blockers.append(f"the order test read wrong under k3, every launch waited for ({out / 'results.json'}): no mode "
-                        f"has read right, and the relaunch LAUNCH_WAIT brings would run in that one. Relaunch nothing: "
-                        f"whether and how the teaching goes on is the run session's to decide (README.md, 'What the "
-                        f"session does with each outcome'). This stands whatever the run's folder holds")
+    if p4["no_mode_read_right"]:
+        blockers.append(f"{p4['why']} (read in {out / ORDER})")
+    elif order.get("no_mode_read_right"):
+        blockers.append(f"{HOLD}results.json ({out / 'results.json'}) records no_mode_read_right, though P4's records "
+                        f"in {out / ORDER} do not show it now: {HOLD_TAIL}")
+    elif p4["launch_wait"] and not waited:
+        blockers.append(f"{p4['why']} (read in {out / ORDER}). Write LAUNCH_WAIT in {run} with this text (CLAUDE.md, "
+                        f"'The desktop's GPU')")
     if (out / "runner.log").is_file() and not waited and not runner:
         ended = marker_text(out / ENDED, 200) if (out / ENDED).is_file() else None
         why = None

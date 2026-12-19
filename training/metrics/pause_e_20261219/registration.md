@@ -114,17 +114,34 @@ as a record, as that README asks.
     under exactly its setting with no reset and no driver start.
     - **What the verdicts do.** PASS: the result goes to the run session, which schedules pause
       F only on its bar. NOT INFORMATIVE: the mode waits for a run that informs. FAIL: the mode
-      ends, not tried again without a cause found; with P4 not held under `k0c3` alone (the
-      run's own mode), also `LAUNCH_WAIT`, every leg then waiting at each launch (`k3`, which
-      read right); under `k3`, every launch waited for, no mode has read right: relaunch nothing
-      until the run session decides (`--check-relaunch` holds it whatever the run's folder
-      holds). INCOMPLETE, NOT RUN, NOT STARTED or STOPPED: run in a later pause.
+      ends, not tried again without a cause found. INCOMPLETE, NOT RUN, NOT STARTED or STOPPED:
+      run in a later pause.
+    - **P4's records, on every end.** Each program under `k3` and `k0c3` writes its record at
+      its end, so a stop, INCOMPLETE, a fault, a cut or a runner killed after them leaves
+      readings no verdict reads. They are read on every end by `order_verdict.py`'s own rule
+      for a record at 51280120 (`record_path`, lines 61 and 62; `json.loads`, line 109;
+      `wrong_cases`, lines 65 to 72; under `k3` and `k0c3`, line 135), mirrored in
+      `e_readings.p4_ruling` and compared with note 3's file by a test: by the runner before
+      `ENDED`, and by `--check-relaunch` every time from the records themselves, whether or not
+      `results.json` stands (whose `no_mode_read_right` holds too). `k3` read wrong, every
+      launch waited for, or records that do not show `k0c3` alone (one that stands but cannot
+      be read, `k0c3` wrong without both of `k3`'s shown right, `verdict.json`'s P4 not held
+      otherwise): no mode is shown to read right, and the relaunch `LAUNCH_WAIT` brings would
+      run in `k3`, so relaunch nothing until the run session decides (`--check-relaunch` holds
+      it with a line beginning `hold:`, whatever the run's folder holds, `LAUNCH_WAIT`
+      included). `k0c3` (the run's own mode) read wrong alone: `LAUNCH_WAIT`, every leg then
+      waiting at each launch (`k3`, which read right).
     - **The result for the run session** (ruling (c)): the verdict; P1 to P4; the copies' own
       time under `k0nosdma` at 64 KiB, 1 MiB and 16 MiB, each way's mean and slowest of 20
       copies, its warm-up copy apart; whether the 16 MiB copy's slowest past the warm-up is under
       200 ms each way (the strict reading of the bar), PASS with it being the bar for pause F; any
-      size not timed or cut by the guard that keeps every copy under 200 ms; and what stands in
-      the run's folder.
+      size not timed or cut by the guard that keeps every copy under 200 ms; P4's records on this
+      end; and what stands in the run's folder. The warm-up kept apart holds for the 16 MiB
+      size's own copies only: the guard predicts a size from the slowest copy of the size before
+      it, that size's warm-up included (`order_test_more.py`, lines 425 to 427 and 459), so a
+      1 MiB warm-up over 12.5 ms (or a 64 KiB one, which skips 1 MiB too) skips the 16 MiB size,
+      and the bar is unmet with no 16 MiB copy measured; the summary then says so. Note 3's
+      README's "no longer decides F's bar alone" is true of the 16 MiB size's own warm-up only.
   - **How its ends are read** (as note 3's code at 51280120 gives them). Exit 0 with PASS, or 1
     with NOT INFORMATIVE or FAIL, in its `verdict.json`: that verdict (the pause's exit 0). Exit 1
     with INCOMPLETE: no verdict (exit 3). Exit 2: STOPPED when it says the card is the user's
@@ -176,8 +193,9 @@ as a record, as that README asks.
       with nothing standing and nothing alive, 0 with no probe);
     - 4: something stands first, each line with what to do. A process of the run or of the pause
       alive, or a card that is the user's or whose counters were not read, gives 4 with no probe
-      run. A marker above gives 4 once the probe has read right; an order test that read wrong
-      under `k3` gives 4 whatever the run's folder holds, and the run session decides;
+      run. A marker above gives 4 once the probe has read right, and so do P4's records under
+      `k0c3` alone until `LAUNCH_WAIT` stands; P4's records that hold (a line beginning `hold:`)
+      give 4 whatever the run's folder holds, and the run session decides;
     - 6: the probe did not read right or did not finish. Nothing is relaunched. When the probe
       runs, 6 comes before 4;
     - whatever its exit, a line beginning `note: LEG_OPEN stands` (whose it is) and one
@@ -189,7 +207,10 @@ as a record, as that README asks.
     `CARD_DONE` stands within 36 minutes of the runner's start, `ENDED` within 2 more, and
     `--check-relaunch`, started on `ENDED`, has ended within 3 more: 3 + 1 + 36 + 2 + 3 = 45
     minutes. `runner.log`'s line `pause E started at` names the three times. A test asserts the
-    arithmetic from the code.
+    arithmetic from the code. P4's records are read on the CPU, after `CARD_DONE` inside the 10 s
+    kept for the records and in `--check-relaunch` inside the 10 s kept for its lists (a test
+    reads four records of about 2.4 MB each and `verdict.json` in well under 2 s): no constant of
+    the bound moved.
     - The order test's own cuts do not bound it within the pause: every query of its own at its
       timeout, its nine processes each at its 6-minute cut with a poll of the user's programs
       begun just short of it (120 s), its kill (20 s), Windows after it (240 s and 120 s) and its
@@ -211,11 +232,11 @@ as a record, as that README asks.
       `run_order_tests`, `order_test_more`, `order_test`, `card_probe` or `pause_e_20261219`), it
       messages this session and waits. Otherwise it runs `run_pause_e.py --check-relaunch`
       itself, from `wt\pausee` with the repository's CPU venv, and follows its exit: 0, relaunch
-      (serialized when a `note:` line says `LEG_OPEN` or `LAUNCH_WAIT` stands); 4 for a marker,
-      `LAUNCH_WAIT` with the printed text, then run it again and relaunch on 0; 4 with "the order
-      test read wrong under k3", relaunch nothing and decide; 4 for a process
-      alive or the user's card, wait and run it again; 6, relaunch nothing, the STOP stays, and a
-      restart is its own to order.
+      (serialized when a `note:` line says `LEG_OPEN` or `LAUNCH_WAIT` stands); 4 for a process
+      alive or the user's card, wait and run it again, whatever else it says; 4 with a line
+      beginning `hold:` and nothing alive, relaunch nothing and decide; 4 for a marker,
+      `LAUNCH_WAIT` with the printed text, then run it again and relaunch on 0; 6, relaunch
+      nothing, the STOP stays, and a restart is its own to order.
   - **The pinned worktree** (condition 6). No part of the pause reads it: the runner runs from
     `wt\pausee`, the order test from `wt\note3` with that worktree as its working folder, and
     the probe from an empty temporary folder with `-I`. The one mention of the pinned root in

@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+import types
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -163,11 +164,119 @@ def test_note3s_code_at_51280120_is_what_the_runner_reads():
                  "skip_ms=SKIP_MS)", 'if row.get("cut"):\n        return {**out, "under_the_bar": False, "cut": '
                  'row.get("over")}'):
         assert line in more + rule, line
+    # The guard e_readings.skip_cause reads: a size predicted from the slowest copy of the size timed before it, its
+    # warm-up included (lines 425 to 427 and 459).
+    at = more.splitlines()
+    assert at[424].strip() == "if timed is not None and timed[1] * nbytes / timed[0] > SKIP_MS:"
+    assert '"from_bytes": timed[0], "from_ms": timed[1], "skip_ms": SKIP_MS}' in at[426]
+    assert at[458].strip() == "timed = (nbytes, max([*first.values(), *(t for ts in times.values() for t in ts)]))"
     machine_src = note3_file("scripts/local_machine.py")
     for fn in (local_machine.display_resets_since, local_machine.display_driver_starts_since, local_machine.kill_tree,
                local_machine.keep_awake, local_machine.require_visible_gpu):
         assert inspect.getsource(fn) in machine_src, fn.__name__
     assert note3_file("scripts/gpu_yield.py") == (ROOT / "scripts" / "gpu_yield.py").read_text(encoding="utf-8")
+
+
+# Records of order_test.py's and order_test_more.py's form, and four as order_test.py wrote them on the card on
+# 2026-12-16 (training/metrics/wait_cause_20261216/order_test: k0's read wrong, the others not).
+RECORDED = ROOT / "training" / "metrics" / "wait_cause_20261216" / "order_test"
+CASE = "late:copy:marker:torch:1 KiB and over"
+FORMS = {
+    "right": {"cases": {CASE: {"trials": 20, "wrong": 0}}, "event": {"m:16x64": {"trials": 20,
+                                                                                 "of_those_the_copy_had_not_been_made": 0}}},
+    "a case": {"cases": {CASE: {"trials": 20, "wrong": 3}}, "event": {}},
+    "an event": {"cases": {CASE: {"trials": 20, "wrong": 0}}, "event": {"m:16x64": {"of_those_the_copy_had_not_been_made": 2}}},
+    "both": {"cases": {CASE: {"trials": 20, "wrong": 1}}, "event": {"m:1x8": {"of_those_the_copy_had_not_been_made": 1}}},
+    "no cases": {},
+    "no count": {"cases": {CASE: {"trials": 20}}},
+    "a word": {"cases": {CASE: {"trials": 20, "wrong": "x"}}},
+    "an event not a table": {"cases": {}, "event": {"m:16x64": 3}},
+    "a list": [],
+}
+
+
+def order_verdict_at_51280120():
+    """Note 3's order_verdict.py at 51280120, from this clone's objects (not from its worktree), as a module."""
+    module = types.ModuleType("order_verdict_51280120")
+    exec(compile(note3_file("training/metrics/no_drain_20261219/order_verdict.py"), "order_verdict.py", "exec"),
+         module.__dict__)
+    return module
+
+
+def outcome(fn, record):
+    try:
+        return fn(record)
+    except Exception as e:
+        return type(e)
+
+
+def test_p4s_reading_is_order_verdicts_at_51280120(tmp_path):
+    """Pause E's P4 rule for a record (e_readings.record_path, wrong_cases,
+    P4_LABELS, PROGRAMS) against note 3's order_verdict.py at 51280120, run
+    on fixture records: the same lines at the lines cited, the same cases
+    read wrong or the same error on each record, and, on full sets of
+    records, note 3's own P4_wrong and P4 from e_readings.p4_records."""
+    ov = order_verdict_at_51280120()
+    src = note3_file("training/metrics/no_drain_20261219/order_verdict.py").splitlines()
+    # The lines cited (1-based): record_path 61 and 62, wrong_cases 65 to 72, PROGRAMS 49, json.loads 109, P4 135.
+    assert src[60].startswith("def record_path(") and src[64].startswith("def wrong_cases(")
+    assert src[48] == 'PROGRAMS = ("order_test", "more")' and ov.PROGRAMS == e_readings.PROGRAMS
+    assert src[108].strip() == 'record = json.loads(path.read_text(encoding="utf-8"))'
+    assert src[134].strip() == ('p4 = {f"{label} {p}": bad(label, p) for label in ("k3", "k0c3") for p in PROGRAMS}')
+    assert e_readings.P4_LABELS == ("k3", "k0c3") and set(e_readings.P4_LABELS) <= set(ov.LABELS)
+    # Their code after the docstrings, line for line: record_path's line 62, wrong_cases' lines 68 to 72.
+    for fn, first, last in ((e_readings.record_path, 62, 62), (e_readings.wrong_cases, 68, 72)):
+        body = inspect.getsource(fn).split('"""')[-1].strip("\n").splitlines()
+        assert body == src[first - 1:last], fn.__name__
+    records = [*FORMS.values(), *(json.loads(p.read_text()) for p in sorted(RECORDED.glob("*.json")))]
+    for r in records:
+        assert outcome(ov.wrong_cases, r) == outcome(e_readings.wrong_cases, r), r
+    assert {"late:temporary:marker:torch:1 KiB and over": 109} in [outcome(ov.wrong_cases, r) for r in records]
+    for label in ov.LABELS:
+        for program in ov.PROGRAMS:
+            assert ov.record_path(tmp_path, label, program) == e_readings.record_path(tmp_path, label, program)
+    for k, wrong in enumerate([{}, {"k3 more": "a case"}, {"k0c3 order_test": "an event"}, {"k0 more": "both"},
+                               {"k3 order_test": "both", "k0c3 more": "a case"}]):
+        d = tmp_path / f"set{k}"
+        d.mkdir()
+        runs = {}
+        for label, setting in ov.LABELS.items():
+            for program in ov.PROGRAMS:
+                r = {**FORMS[wrong.get(f"{label} {program}", "right")], "settings": setting,
+                     "cases_run": list(ov.MORE_CASES)}
+                ov.record_path(d, label, program).write_text(json.dumps(r))
+                runs.setdefault(label, {})[program] = {"exit": 0, "resets": 0, "starts": 0}
+        (d / "labels.json").write_text(json.dumps(runs))
+        theirs = ov.verdict(d)
+        ours, unread = e_readings.p4_records(d)
+        assert theirs["verdict"] != "INCOMPLETE" and not unread, theirs
+        assert ours == theirs["P4_wrong"] and theirs["held"]["P4"] == (not any(ours.values())), (ours, theirs)
+        ruling = e_readings.p4_ruling(d)
+        assert ruling["no_mode_read_right"] == any(n.startswith("k3 ") for n in wrong)
+        assert ruling["launch_wait"] == (any(n.startswith("k0c3 ") for n in wrong) and not ruling["no_mode_read_right"])
+
+
+def test_reading_p4s_records_fits_the_bound(tmp_path):
+    """P4's records are read once after CARD_DONE, inside the 10 s the
+    bound keeps there for the records (AFTER_MIN: SETTLE_S, AFTER_READ_S,
+    10 s), and in --check-relaunch, inside the 10 s RELAUNCH_MIN keeps for
+    its lists: four records of about 2.4 MB each (about twenty-five times order_test.py's
+    on the card, 97 KB) and verdict.json are read well within either, and
+    the bound's split is unchanged."""
+    d = tmp_path / "order"
+    d.mkdir()
+    big = {"cases": {f"{CASE}:{k}": {"trials": 20, "wrong": 0} for k in range(32_000)}, "event": {}}
+    for label in e_readings.P4_LABELS:
+        for program in e_readings.PROGRAMS:
+            e_readings.record_path(d, label, program).write_text(json.dumps(big))
+    (d / "verdict.json").write_text(json.dumps(H.verdict("PASS")))
+    assert min(p.stat().st_size for p in d.glob("k*.json")) > 20 * (RECORDED / "k3.json").stat().st_size
+    t0 = time.perf_counter()
+    ruling = e_readings.p4_ruling(d)
+    took = time.perf_counter() - t0
+    assert not ruling["no_mode_read_right"] and len(ruling["records"]) == 4 and took < 2.0, (took, ruling["why"])
+    assert R.SETTLE_S + R.AFTER_READ_S + 10 <= 60 * R.AFTER_MIN and 3 + 1 + R.PAUSE_MIN + R.AFTER_MIN + R.RELAUNCH_MIN == 45
+    assert 2 * checks.COUNTERS_TIMEOUT_S + checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + 10 <= 60 * R.RELAUNCH_MIN
 
 
 # A process whose command line names pause E's runner, as the runner's does when it starts the order test: its child

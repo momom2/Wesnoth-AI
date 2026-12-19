@@ -33,8 +33,9 @@ order"), each step only if the one before it neither faulted nor stopped:
    fault;
 5. CARD_DONE once no process of the pause is alive, within --pause-min (36)
    minutes of the runner's start; then one reading of Windows since the
-   pause began, results.json, summary.txt and ENDED, within AFTER_MIN (2)
-   more.
+   pause began, P4's records under k3 and k0c3 whatever ended the order
+   test (e_readings.read_p4), results.json, summary.txt and ENDED, within
+   AFTER_MIN (2) more.
 
 It reads the card's counters and Windows' display resets and starts of the
 display driver before the order test, watches its processes and logs while
@@ -587,11 +588,17 @@ class Pause:
             self.fault(fault)
             if code != 5:
                 code, why = 5, f"FAULT: {fault}"
+        res = self.results["parts"][part.name]
+        p4 = e_readings.read_p4(res, self.out / part.name)    # whatever ended it (README.md, "P4's records, on every end")
+        if p4:
+            self.not_ordinary(p4)
         if code is None:
-            verdict = self.results["parts"][part.name]["verdict"]
-            code, why = (0, "read") if verdict in e_readings.VERDICTS else (3, f"{part.name} gave no verdict ({verdict})")
+            code, why = (0, "read") if res["verdict"] in e_readings.VERDICTS else \
+                (3, f"{part.name} gave no verdict ({res['verdict']})")
             if self.results["not_ordinary"]:
                 why += ", with an end not read as ordinary (NOT_ORDINARY: LAUNCH_WAIT before the teaching)"
+        if res.get("no_mode_read_right"):
+            why += f"; {e_readings.HOLD}no mode is shown to read right (results.json): relaunch nothing"
         return self.finish(code, why)
 
 

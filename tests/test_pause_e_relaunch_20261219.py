@@ -1,12 +1,15 @@
 """Pause E's relaunch check (e_checks.relaunch_status, run_pause_e.py
 --check-relaunch) and its process lists on the CPU: --check-relaunch's
 exits 0, 4 and 6, the order test's own OPEN, FAULT and LEG_OPEN and the
-runner's own end read there, its lines on LEG_OPEN and LAUNCH_WAIT in the
+runner's own end read there, P4's records read there with or without
+results.json (the hold, and LAUNCH_WAIT for k0c3 alone), its lines on
+LEG_OPEN and LAUNCH_WAIT in the
 run's folder (said, never removed), the STOP check, the processes of the
 pause and of the run matched with real processes, and what pause E takes
 from pause C's and D's checks unchanged. Nothing runs on a card."""
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import threading
@@ -174,6 +177,59 @@ def test_check_relaunch_reads_the_runners_own_end(relaunch, capsys, files, says)
     assert code == 4 and says in text and "Treat the pause as faulted" in text and "LAUNCH_WAIT" in text, text
     (relaunch.run / checks.LAUNCH_WAIT).write_text("pause E: the runner's end not read\n")
     assert check(relaunch, capsys)[0] == 0
+
+
+WRONG = json.dumps({"cases": {"late:copy:marker:torch:1 KiB and over": {"trials": 20, "wrong": 2}}, "event": {}})
+RIGHT = json.dumps({"cases": {"late:copy:marker:torch:1 KiB and over": {"trials": 20, "wrong": 0}}, "event": {}})
+
+
+@pytest.mark.parametrize("records, says", [
+    ({"k3.json": RIGHT, "k3.more.json": WRONG}, "the order test read wrong under k3"),
+    ({"k3.json": RIGHT, "k3.more.json": "{trunc"}, "stands but could not be read"),
+    ({"verdict.json": json.dumps({"verdict": "FAIL", "held": {"P4": False}, "P4_wrong": None})},
+     "verdict.json says P4 did not hold"),
+])
+def test_check_relaunch_holds_on_p4s_records_with_no_results_json(relaunch, capsys, records, says):
+    """The runner died after the order test wrote its records and before
+    results.json: --check-relaunch reads the records itself, and their hold
+    stands once LAUNCH_WAIT is written for the runner's end not read."""
+    (relaunch.out / "runner.log").write_text("pause E started at 11:00\n")
+    (relaunch.out / "order").mkdir()
+    for name, body in records.items():
+        (relaunch.out / "order" / name).write_text(body)
+    code, text = check(relaunch, capsys)
+    assert code == 4 and f"no {checks.ENDED} in" in text, text
+    hold = [x for x in text.splitlines() if x.startswith(e_readings.HOLD)]
+    assert len(hold) == 1 and says in hold[0] and "the run session's to decide" in hold[0], text
+    (relaunch.run / checks.LAUNCH_WAIT).write_text("pause E: the runner's end not read\n")
+    code, text = check(relaunch, capsys)
+    assert code == 4 and f"no {checks.ENDED} in" not in text and [x for x in text.splitlines()
+                                                                 if x.startswith(e_readings.HOLD)] == hold, text
+    assert not (relaunch.out / "results.json").exists()
+
+
+def test_check_relaunch_asks_for_launch_wait_on_k0c3s_records_alone(relaunch, capsys):
+    """k0c3 read wrong and k3 right, read from the records with no
+    results.json and the runner's end otherwise clear: LAUNCH_WAIT, then 0."""
+    (relaunch.out / "order").mkdir()
+    for name, body in {"k3.json": RIGHT, "k3.more.json": RIGHT, "k0c3.json": WRONG}.items():
+        (relaunch.out / "order" / name).write_text(body)
+    code, text = check(relaunch, capsys)
+    assert code == 4 and "k0c3, the run's own mode, and none under k3" in text and "Write LAUNCH_WAIT" in text, text
+    assert e_readings.HOLD not in text
+    (relaunch.run / checks.LAUNCH_WAIT).write_text("pause E: k0c3 read wrong\n")
+    assert check(relaunch, capsys)[0] == 0
+
+
+def test_check_relaunch_holds_on_results_json_as_a_second_source(relaunch, capsys):
+    """results.json's no_mode_read_right holds the relaunch too, records or
+    none, LAUNCH_WAIT written or not."""
+    (relaunch.out / "results.json").write_text(json.dumps({"parts": {"order": {"no_mode_read_right": True}}}))
+    for standing in (False, True):
+        if standing:
+            (relaunch.run / checks.LAUNCH_WAIT).write_text("pause E: hold\n")
+        code, text = check(relaunch, capsys)
+        assert code == 4 and any(x.startswith(e_readings.HOLD + "results.json") for x in text.splitlines()), text
 
 
 @pytest.mark.parametrize("ended, probed", [

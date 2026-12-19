@@ -312,26 +312,55 @@ Then its own end (`e_readings.read_order`), in this order:
 | its `FAULT`, or its exit 5 | FAULT, with `FAULT`'s text, and whether the run's `LAUNCH_WAIT` holds it ("appended") or the session writes it | 5 |
 | its `OPEN` standing after its end (any exit) | FAULT: its programs ended without it reading their end | 5 |
 | its own `LEG_OPEN` standing in the run's folder after its end | FAULT: the same, seen from the run's side | 5 |
-| exit 0 with PASS, or exit 1 with NOT INFORMATIVE or FAIL, in `verdict.json` | that verdict; a FAIL whose P4 did not hold is also `NOT_ORDINARY` (below) | 0 |
+| exit 0 with PASS, or exit 1 with NOT INFORMATIVE or FAIL, in `verdict.json` | that verdict (P4's records are read apart, below) | 0 |
 | exit 1 with INCOMPLETE in `verdict.json` | INCOMPLETE: the rule was not read on what ran | 3 |
 | exit 2, its console saying "not started, the card is the user's" or "<program>: stopped (" | STOPPED | 2 |
 | exit 2, "stopped before <program>": the run's STOP or its `LEG_OPEN` changed under it | STOPPED, and `NOT_ORDINARY` | 2 |
 | exit 2 otherwise (a refusal, the display driver unread among them, or "<program>: not run") | NOT RUN | 3 |
 | any other end: exit 0 or 1 without its verdict (an exit 1 with no `verdict.json` is a traceback), any other status | FAULT: none of its own ends (its README, "Running them", "After a fault") | 5 |
 
-**A FAIL with P4 not held** is a verdict, and also `NOT_ORDINARY`, read by
-the setting that read wrong (`e_readings.wrong_under`):
-- **under `k0c3` alone** (the run's own mode): `LAUNCH_WAIT` goes in before
-  the teaching goes on, so every leg waits at each launch (`k3`, which read
-  right), and the cause is found before `k0c3` is trusted again;
-- **under `k3`** (every launch waited for), with `k0c3` or not, or readings
-  that do not show `k0c3` alone: no mode has read right, and the relaunch
-  `LAUNCH_WAIT` brings would run in `k3`. `results.json` records
-  `no_mode_read_right`, and `--check-relaunch` holds the relaunch (4)
-  whatever the run's folder holds: whether and how the teaching goes on is
-  the run session's to decide.
-
 Every FAULT and every end not read as ordinary goes to `NOT_ORDINARY`.
+
+### P4's records, on every end
+
+Each program under `k3` and `k0c3` writes its record once, at its end
+(`order\k3.json`, `k3.more.json`, `k0c3.json`, `k0c3.more.json`), before
+the order test goes on to its next program. A stop, a refusal of a later
+program, INCOMPLETE, a fault or a cut after them leaves no verdict that
+reads P4, but the records stand. So P4's rule for a record is read on
+whatever stands, on every end (`e_readings.p4_ruling`):
+
+- **The rule is `order_verdict.py`'s own at 51280120,** mirrored, not
+  imported (nothing of note 3's worktree runs in the runner's process):
+  the record's file (`record_path`, lines 61 and 62), read with
+  `json.loads` (line 109), its cases that read wrong (`wrong_cases`, lines
+  65 to 72), under `k3` and `k0c3` (line 135). `verdict.json`'s `held` and
+  `P4_wrong` are read too when it stands. A test compares the mirror with
+  note 3's file on fixture records, line for line and on what they read
+  (`test_p4s_reading_is_order_verdicts_at_51280120`, local only: CI's
+  clone lacks 51280120).
+- **The hold** (`no_mode_read_right`): any record of `k3` that read wrong
+  (every launch waited for); a record or `verdict.json` that stands but
+  cannot be read; `k0c3` wrong without both of `k3`'s programs shown to
+  read right; or `verdict.json`'s P4 not held with readings that do not
+  show `k0c3` alone. The relaunch `LAUNCH_WAIT` brings would run in `k3`,
+  which is not shown to read right, so `--check-relaunch` holds it (4, a
+  line beginning `hold:`) whatever the run's folder holds, `LAUNCH_WAIT`
+  included: whether and how the teaching goes on is the run session's to
+  decide.
+- **`LAUNCH_WAIT` owed:** `k0c3` (the run's own mode) read wrong and `k3`
+  right. Recorded as `NOT_ORDINARY`; every leg then waits at each launch
+  (`k3`, which read right), and the cause is found before `k0c3` is trusted
+  again.
+- **Who reads it.** The runner, before `ENDED`, whatever ended the order
+  test (`e_readings.read_p4`, called in `Pause.run` after the reading of
+  Windows): `results.json` records `p4_records` and `no_mode_read_right`,
+  `NOT_ORDINARY` its line, `ENDED` and `summary.txt` the hold. And
+  `--check-relaunch`, every time, from the records in `order\` themselves,
+  whether or not `results.json` stands: a runner that died after the order
+  test wrote them and before `results.json` still leaves the hold, which
+  outlasts the `LAUNCH_WAIT` its missing `ENDED` asks for.
+  `results.json`'s `no_mode_read_right` holds too: either one holds.
 
 ## The run's folder (ruling (b))
 
@@ -358,7 +387,8 @@ Every FAULT and every end not read as ordinary goes to `NOT_ORDINARY`.
   removing it is the run session's, once its cause is found and recorded),
   whatever its exit. It removes neither. The order test's own `LEG_OPEN`
   holds the relaunch (4) until `LAUNCH_WAIT` stands; another's is said and
-  does not hold it by itself.
+  does not hold it by itself. A `hold:` line (P4's records) holds it
+  whatever stands.
 
 ## The bound
 
@@ -380,8 +410,16 @@ counts of it.
 | The reads again before the order test | 7.5 min: Windows (6 min), the user's programs (1.5 min) | a few seconds |
 | The order test | 29 min, its cut. It starts only with 30.5 min left | 10 to 15 min |
 | Kept with its cut | 1.5 min: `run_tool`'s two git calls of 30 s before its cut's clock starts, the kill's two graces of 10 s, 8 s for its processes to be gone, 2 s for the lists | about 10 s |
-| From `CARD_DONE` to `ENDED` | 2 min: a settle of 10 s, one reading of Windows given up at 100 s, the records | about 15 s |
-| `--check-relaunch`, from `ENDED` | 3 min: the user's programs (two queries of 20 s), the probe (120 s and its graces), 10 s for the lists | about 30 s |
+| From `CARD_DONE` to `ENDED` | 2 min: a settle of 10 s, one reading of Windows given up at 100 s, 10 s for P4's records and the records | about 15 s |
+| `--check-relaunch`, from `ENDED` | 3 min: the user's programs (two queries of 20 s), the probe (120 s and its graces), 10 s for the lists and P4's records | about 30 s |
+
+- **P4's records add nothing to the bound.** They are read on the CPU after
+  `CARD_DONE` (the runner) and in `--check-relaunch`, each time inside the
+  10 s kept for the records or the lists: four records of about 2.4 MB
+  each, about twenty-five times `order_test.py`'s on the card (97 KB), with
+  `verdict.json`, are read in well under 2 s
+  (`test_reading_p4s_records_fits_the_bound`). No constant of the bound
+  moved: 3 + 1 + 36 + 2 + 3 = 45.
 
 - **The order test's own cuts do not bound it within the pause** (note 3's
   README says so, "Running them"), so the runner's cut does, and **a cut
@@ -428,14 +466,16 @@ counts of it.
       C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe training\metrics\pause_e_20261219\run_pause_e.py --check-relaunch
 
   and follows its exit: **0**, relaunch (serialized if a `note:` line says
-  `LEG_OPEN` or `LAUNCH_WAIT` stands); **4** for a marker (the pause's or
-  the order test's `OPEN`, `NOT_ORDINARY` or `FAULT`, its own `LEG_OPEN`,
-  or the runner's end unread), `LAUNCH_WAIT` with the text it prints, then
-  run it again and relaunch on 0; **4** with the line "the order test read
-  wrong under k3", relaunch nothing: it decides whether and how the
-  teaching goes on; **4** for a process alive or the user's card, wait and
-  run it again; **6**, relaunch nothing, the STOP stays, and a restart is
-  its own to order.
+  `LEG_OPEN` or `LAUNCH_WAIT` stands); **4** for a process alive or the
+  user's card, wait and run it again, whatever else it says; **4** with a
+  line beginning `hold:` (P4's records: `k3` read wrong, or the records do
+  not show `k0c3` alone) and nothing alive, relaunch nothing: it decides
+  whether and how the teaching goes on, and the line stands whatever is
+  written in the run's folder; **4** for a marker (the pause's or the
+  order test's `OPEN`, `NOT_ORDINARY` or `FAULT`, its own `LEG_OPEN`, the
+  runner's end unread, or `k0c3` read wrong alone), `LAUNCH_WAIT` with the
+  text it prints, then run it again and relaunch on 0; **6**, relaunch
+  nothing, the STOP stays, and a restart is its own to order.
 
 ## What decides (note 3's own rule, registered on its branch before it runs)
 
@@ -464,8 +504,21 @@ Its README, "The order test, extended", and `order_verdict.py` at
   under 200 ms each way, met or not (`bar_for_pause_f`, read on each way's
   slowest copy past the warm-up: the strict reading of "under 200 ms each
   way", the means given beside it; a size not timed or cut is not under
-  it);
+  it). **The warm-up kept apart holds for the 16 MiB size's own copies
+  only.** The guard predicts a size from the slowest copy of the size
+  timed before it, that size's warm-up included (`order_test_more.py`,
+  lines 425 to 427 and 459), so a 1 MiB warm-up over 12.5 ms (or a 64 KiB
+  one, which then skips 1 MiB too) skips the 16 MiB size, and the bar is
+  unmet with no 16 MiB copy measured. Note 3's README ("After three
+  reviews") says a slow first copy "no longer decides F's bar alone": true
+  of the 16 MiB size's own warm-up, not of a smaller size's. When it
+  happens the summary's bar line says so: "16 MiB not timed: a skip
+  predicted from 1 MiB's warm-up copy (<ms>, past the 12.50 ms that scales
+  to 200 ms at 16 MiB), no 16 MiB copy measured" (`e_readings.skip_cause`);
 - every size not timed or cut by the guard, under any setting;
+- P4's records under `k3` and `k0c3` on this end, each read, unread or not
+  recorded, and the hold or the `LAUNCH_WAIT` they ask for ("P4's records,
+  on every end");
 - whether the reduction's fills were shown, and whether the display driver
   was the same before its first program and after its last;
 - what the order test left in the run's folder, and whether `LAUNCH_WAIT`
@@ -477,7 +530,8 @@ Its README, "The order test, extended", and `order_verdict.py` at
 |---|---|
 | PASS | the result goes to the run session, which schedules pause F (not built) only on its bar: PASS and the 16 MiB copy under 200 ms each way under `k0nosdma` |
 | NOT INFORMATIVE | the mode waits for a run that informs; pause F is not scheduled on it |
-| FAIL | the mode ends: recorded, not tried again without a cause found; with P4 not held under `k0c3` alone, also `LAUNCH_WAIT`; under `k3`, relaunch nothing until the run session decides (`--check-relaunch` holds it) |
+| FAIL | the mode ends: recorded, not tried again without a cause found |
+| any end, P4's records | `k3` read wrong, or records that do not show `k0c3` alone: relaunch nothing until the run session decides (`--check-relaunch` holds it, a `hold:` line); `k0c3` read wrong alone: also `LAUNCH_WAIT` |
 | INCOMPLETE | its problems (`order\verdict.json`) are read, then it runs again in a later pause |
 | NOT RUN | run again in a later pause, once its end (`order.log`, `order\<program>.log`) is read |
 | NOT STARTED, or STOPPED | run in a later pause (after a change to the run's folder, once it is explained) |
@@ -516,6 +570,9 @@ Its README, "The order test, extended", and `order_verdict.py` at
   the run's folder before the teaching goes on, with the text
   `--check-relaunch` prints. The order test writes it for its own fault;
   the session writes it for every other mark.
+- **P4's records holding the relaunch** (a `hold:` line, "P4's records, on
+  every end") come before all of these: relaunch nothing, whatever stands
+  in the run's folder; the run session decides.
 - **After a fault,** tell the run's session at once. The STOP stays;
   nothing is relaunched until the card is shown to compute
   (`--check-relaunch`'s probe); a restart is the run session's to order
@@ -612,9 +669,9 @@ which no pause E runs; `order_test` is in pause D's list already).
    - **0:** clear, and the card probe read right (or no probe owed after
      `2 not started`). Its `note:` lines say whether `LEG_OPEN` or
      `LAUNCH_WAIT` stands: the relaunch is then serialized.
-   - **4:** something stands first, each line with what to do; with "the
-     order test read wrong under k3", it stands whatever is written, and
-     the run session decides.
+   - **4:** something stands first, each line with what to do; a line
+     beginning `hold:` (P4's records) stands whatever is written, and the
+     run session decides.
    - **6:** the card is not shown to compute. Relaunch nothing; the
      restart is the run session's to order.
 7. **Send the result to the run session** ("What the result says"), and
@@ -631,7 +688,7 @@ which no pause E runs; `order_test` is in pause D's list already).
 | `order.log` | the order test's console |
 | `order\` | its own folder: `verdict.json`, `labels.json`, each program's record and log, `reduce_api.log*`, and its `OPEN` or `FAULT` |
 | `OPEN`, `NOT_ORDINARY`, `FAULT`, `CARD_DONE`, `ENDED` | as pause D's |
-| `results.json` | the verdict and its fields, the run's folder before and after, the probe, Windows since the pause began, what the environment lost |
+| `results.json` | the verdict and its fields, P4's records (`p4_records`, `no_mode_read_right`), the run's folder before and after, the probe, Windows since the pause began, what the environment lost |
 | `summary.txt` | the result, with what the session does next |
 
 ## Exit status
@@ -659,12 +716,14 @@ which no pause E runs; `order_test` is in pause D's list already).
   path in a fake worktree, the probe and Windows stood in for: the order,
   the environment, the command, resets and HIP errors, survivors, the
   cuts, the minutes, the user's programs, a refused start),
-  `tests/test_pause_e_ends_20261219.py` (each of its ends, the run's
-  folder, the summary), `tests/test_pause_e_relaunch_20261219.py`
-  (`--check-relaunch`'s exits and lines, the STOP check, the process
-  lists), `tests/test_pause_e_bound_20261219.py` (the bound, note 3's code
-  at 51280120, the checks before the pause, the environment, the order
-  test's own list).
+  `tests/test_pause_e_ends_20261219.py` (each of its ends, P4's records on
+  every end, the run's folder, the summary),
+  `tests/test_pause_e_relaunch_20261219.py` (`--check-relaunch`'s exits and
+  lines, P4's records read there with or without `results.json`, the STOP
+  check, the process lists), `tests/test_pause_e_bound_20261219.py` (the
+  bound, note 3's code at 51280120 and P4's rule against its
+  `order_verdict.py`, the checks before the pause, the environment, the
+  order test's own list).
 
 ## After three reviews (2026-12-19, before it ran)
 
@@ -680,6 +739,30 @@ which no pause E runs; `order_test` is in pause D's list already).
 - Written down: the order test's reading of the user's programs fails
   open; a git call that hung would leave `OPEN`; the hold covers any
   pytest and any card job.
+
+## After the fourth review (2026-12-19, before it ran)
+
+Three gaps closed; note 3 is unchanged and still pinned at 51280120.
+
+- **Partial runs.** P4's records were read only from a FAIL's
+  `verdict.json`, so a reading already wrong under `k0c3` or `k3` was lost
+  behind a stop, a refusal of a later program, INCOMPLETE, a fault, a cut
+  or a runner killed, and the relaunch could go on in the mode that read
+  wrong. They are now read on every end, by `order_verdict.py`'s own rule
+  for a record ("P4's records, on every end"); a record that stands but
+  cannot be read holds the relaunch.
+- **The hold from `results.json` alone.** A runner that died after the
+  order test wrote its records and before `results.json` left
+  `--check-relaunch` with "no ENDED: write LAUNCH_WAIT" only, which cleared
+  once written, and the teaching would have relaunched in `k3`.
+  `--check-relaunch` now reads the records in `order\` itself every time;
+  `results.json`'s flag holds too.
+- **The bar's wording.** A slow first copy no longer decides the bar
+  alone only for the 16 MiB size's own warm-up: a smaller size's warm-up
+  over 12.5 ms still skips 16 MiB, leaving the bar unmet ("What the result
+  says"); the summary names that skip.
+- The hold's lines now begin `hold:` (the run session's rule: relaunch
+  nothing on one), and the old FAIL-only reading (`wrong_under`) is gone.
 
 ## Result
 

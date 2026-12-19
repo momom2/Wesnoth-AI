@@ -4,10 +4,15 @@ order test replaced by a fake that does as it is told, the card probe and
 Windows' readings stood in for): each verdict and each other exit of
 run_order_tests.py, its FAULT with the run's LAUNCH_WAIT, its OPEN and its
 LEG_OPEN left standing, what another hand changed in the run's folder
-(e_readings.read_order, run_folder_after), what the session does with each
-verdict and the summary's lines, and the card probe's ends before the
+(e_readings.read_order, run_folder_after), P4's records under k3 and k0c3
+read on every end (e_readings.p4_ruling, read_p4), what the session does
+with each verdict and the summary's lines (a 16 MiB copy skipped from a
+smaller size's warm-up among them), and the card probe's ends before the
 order test. Nothing runs on a card."""
 from __future__ import annotations
+
+import dataclasses
+import json
 
 import pytest
 
@@ -97,14 +102,126 @@ def test_a_fail_with_a_wrong_reading_under_k3_holds_the_relaunch_for_the_run_ses
     assert R.Pause(a, part).run() == 0
     p = results(a)["parts"]["order"]
     assert p["verdict"] == "FAIL" and p["no_mode_read_right"] is True
-    assert "no mode has read right" in (a.out / checks.NOT_ORDINARY).read_text()
+    marks = (a.out / checks.NOT_ORDINARY).read_text()
+    assert e_readings.HOLD + ("the order test read wrong under k3" if p4_wrong else "the order test's verdict.json "
+                              "says P4 did not hold") in marks and e_readings.HOLD_TAIL in marks
     assert "relaunch nothing until the run session decides" in e_readings.next_step(p)
+    assert e_readings.HOLD in (a.out / checks.ENDED).read_text()
     for standing in (None, "pause E: k3 read wrong\n"):
         if standing:
             (a.run / checks.LAUNCH_WAIT).write_text(standing)
         blockers = checks.relaunch_check(a.out, a.run)
-        assert any("the order test read wrong under k3" in b and "the run session's to decide" in b
+        assert any(b.startswith(e_readings.HOLD) and "the run session's to decide" in b
                    for b in blockers), (standing, blockers)
+
+
+def record(wrong: int = 0, event: int = 0) -> str:
+    """A record of order_test.py's or order_test_more.py's form: `wrong` of its cases' trials, and `event` of its
+    events, read wrong."""
+    return json.dumps({"settings": {}, "cases": {"late:copy:marker:torch:1 KiB and over": {"trials": 20, "wrong": wrong},
+                                                 "early:fill:none:torch:under 1 KiB": {"trials": 20, "wrong": 0}},
+                       "event": {"marker:16x64": {"trials": 20, "of_those_the_copy_had_not_been_made": event}}})
+
+
+K3_READ_WRONG = {"k3.json": record(), "k3.more.json": record(wrong=3)}
+K0C3_ALONE = {"k3.json": record(), "k3.more.json": record(), "k0c3.json": record(event=2)}
+K3_UNREAD = {"k3.json": record(), "k3.more.json": '{"cases": {"x": {"trials": 20, '}
+THEIRS_K0NOSDMA = "k0nosdma: stopped (python.exe (pid 7) at 90% of a GPU engine) (k0nosdma.log)"
+# Ends of the order test after k3's and k0c3's programs wrote their records, none with a verdict that reads P4: the
+# user's programs, a program that could not run, INCOMPLETE, its own fault, the runner's cut, ABORT.
+ENDS = {"stopped": ({"rc": 2, "marks": True, "print": THEIRS_K0NOSDMA}, 2, "STOPPED"),
+        "not run": ({"rc": 2, "marks": True, "print": "k0nosdma.more: not run (k0nosdma.more.log)"}, 3, "NOT RUN"),
+        "incomplete": ({**ORDER_READ, "verdict": INCOMPLETE, "rc": 1}, 3, "INCOMPLETE"),
+        "its fault": ({"marks": True, "rc": 5, "fault": ITS_FAULT, "print": "FAULT: k0nosdma"}, 5, "FAULT"),
+        "cut": ({**ORDER_READ, "sleep": 60}, 5, "FAULT"),
+        "abort": ({"marks": True, "touch": ["ABORT"], "sleep": 60}, 2, "STOPPED")}
+
+
+@pytest.mark.parametrize("end", list(ENDS))
+@pytest.mark.parametrize("records", ["k3 wrong", "unread"])
+def test_a_reading_wrong_under_k3_holds_the_relaunch_on_every_end(tmp_path, windows, end, records):
+    """P4's records are read whatever ended the order test (README.md,
+    "P4's records, on every end"): a record of k3 that read wrong, or one
+    that stands but cannot be read, holds the relaunch for the run session
+    on a stop, a refusal, INCOMPLETE, a fault or a cut as on a FAIL, the
+    end's own exit kept, LAUNCH_WAIT written or not."""
+    order, code, word = ENDS[end]
+    order = {**order, "logs": {**order.get("logs", {}), **(K3_READ_WRONG if records == "k3 wrong" else K3_UNREAD)}}
+    a, part = pause(tmp_path, windows, order=order)
+    assert R.Pause(a, dataclasses.replace(part, bound_min=0.02) if end == "cut" else part).run() == code
+    p = results(a)["parts"]["order"]
+    assert p["verdict"] == word and p["no_mode_read_right"] is True and p["p4_records"]["no_mode_read_right"]
+    says = "the order test read wrong under k3" if records == "k3 wrong" else "stands but could not be read"
+    marks = (a.out / checks.NOT_ORDINARY).read_text()
+    assert e_readings.HOLD + says in marks and e_readings.HOLD_TAIL in marks
+    assert e_readings.HOLD in (a.out / checks.ENDED).read_text()
+    summary = (a.out / "summary.txt").read_text()
+    assert "P4's records show no mode reading right" in summary and "relaunch nothing until the run session" in summary
+    if not (a.run / checks.LAUNCH_WAIT).is_file():
+        (a.run / checks.LAUNCH_WAIT).write_text("pause E: an end not read as ordinary\n")
+    holds = [b for b in checks.relaunch_check(a.out, a.run) if b.startswith(e_readings.HOLD)]
+    assert len(holds) == 1 and says in holds[0], holds
+
+
+@pytest.mark.parametrize("end", list(ENDS))
+def test_a_reading_wrong_under_k0c3_alone_asks_for_launch_wait_on_every_end(tmp_path, windows, end):
+    """k0c3 (the run's own mode) read wrong and k3 right, on an end with no
+    verdict that reads P4: not ordinary, LAUNCH_WAIT before the teaching
+    goes on, no hold; --check-relaunch asks for it until it stands."""
+    order, code, word = ENDS[end]
+    order = {**order, "logs": {**order.get("logs", {}), **K0C3_ALONE}}
+    a, part = pause(tmp_path, windows, order=order)
+    assert R.Pause(a, dataclasses.replace(part, bound_min=0.02) if end == "cut" else part).run() == code
+    p = results(a)["parts"]["order"]
+    assert p["verdict"] == word and not p.get("no_mode_read_right") and p["p4_records"]["launch_wait"] is True
+    assert "k0c3, the run's own mode, and none under k3" in (a.out / checks.NOT_ORDINARY).read_text()
+    assert "LAUNCH_WAIT before the teaching goes on" in e_readings.next_step(p)
+    assert e_readings.HOLD not in (a.out / checks.ENDED).read_text()
+    blockers = checks.relaunch_check(a.out, a.run)
+    if (a.run / checks.LAUNCH_WAIT).is_file():      # its own fault appended its text there
+        assert blockers == []
+        return
+    assert any("k0c3, the run's own mode" in b and "Write LAUNCH_WAIT" in b for b in blockers), blockers
+    (a.run / checks.LAUNCH_WAIT).write_text("pause E: k0c3 read wrong\n")
+    assert checks.relaunch_check(a.out, a.run) == []
+
+
+# order_test.py's records as they were on the card on 2026-12-16 (training/metrics/wait_cause_20261216/order_test):
+# k0 read its late temporary copy wrong 109 times, the other settings nothing.
+RECORDED = H.ROOT / "training" / "metrics" / "wait_cause_20261216" / "order_test"
+
+
+@pytest.mark.parametrize("files, verdict_json, hold, launch_wait", [
+    ({}, None, False, False),                                       # nothing recorded: nothing read
+    ({"k3.json": "k3", "k3.more.json": record()}, None, False, False),
+    ({"k3.json": "k3", "k3.more.json": record(), "k0c3.json": "k0"}, None, False, True),
+    ({"k3.json": "k3", "k3.more.json": record(), "k0c3.more.json": record(event=1)}, None, False, True),
+    ({"k3.json": "k0"}, None, True, False),                         # k3 wrong, whatever else
+    ({"k3.json": "k0", "k3.more.json": record(), "k0c3.json": "k0"}, None, True, False),
+    ({"k3.json": "k3", "k0c3.json": "k0"}, None, True, False),      # k0c3 wrong, k3's more not recorded
+    ({"k3.json": "k3", "k3.more.json": "[]"}, None, True, False),   # a record that cannot be read
+    ({"k3.json": "k3", "k3.more.json": '{"cases": {"x": {"trials": 1}}}'}, None, True, False),
+    ({}, "{trunc", True, False),                                    # verdict.json that cannot be read
+    ({}, json.dumps({"verdict": "FAIL", "held": {"P4": False}, "P4_wrong": None}), True, False),
+    ({}, json.dumps(verdict("FAIL", held={"P1": True, "P2": True, "P3": True, "P4": False})), False, True),
+    ({}, json.dumps(verdict("PASS")), False, False),
+    ({}, json.dumps(INCOMPLETE), False, False),
+])
+def test_p4s_ruling_on_what_was_recorded(tmp_path, files, verdict_json, hold, launch_wait):
+    """e_readings.p4_ruling on records as order_test.py and
+    order_test_more.py write them (two of them read on the card on
+    2026-12-16) and on verdict.json: the hold, LAUNCH_WAIT, or neither."""
+    d = tmp_path / "order"
+    d.mkdir()
+    for name, body in files.items():
+        (d / name).write_text((RECORDED / f"{body}.json").read_text() if body in ("k0", "k3") else body)
+    if verdict_json is not None:
+        (d / "verdict.json").write_text(verdict_json)
+    r = e_readings.p4_ruling(d)
+    assert (r["no_mode_read_right"], r["launch_wait"]) == (hold, launch_wait), r
+    assert (r["why"] or "").startswith(e_readings.HOLD) == hold and (r["why"] is None) == (not hold and not launch_wait)
+    if "k0" in files.values():
+        assert {"late:temporary:marker:torch:1 KiB and over": 109} in r["wrong"].values()
 
 
 @pytest.mark.parametrize("order, why, appended", [
@@ -246,6 +363,45 @@ def test_the_summary_names_a_size_not_timed_and_the_bar_not_met():
     slow = {**verdict("PASS", big=row(150.0)), "verdict": "PASS"}         # its slowest to the host 240 ms
     assert not e_readings.bar_met(slow) and e_readings.bar_met({**verdict("PASS"), "verdict": "PASS"})
     assert "): not met (slowest to the card 225.0 ms, to the host " in "\n".join(e_readings.result_lines("o", slow))
+
+
+def warm(first_ms: float, slowest_ms: float = 0.5) -> dict:
+    """A size timed, its warm-up copy to the card `first_ms`."""
+    return {"first_to_card_ms": first_ms, "first_to_host_ms": 0.3, "to_card_ms": 0.4, "to_card_max_ms": slowest_ms,
+            "to_host_ms": 0.4, "to_host_max_ms": 0.45}
+
+
+def skipped(from_bytes: int, from_ms: float) -> dict:
+    """order_test_more.py's row for a size the guard did not time (lines 426 and 427 at 51280120)."""
+    return {"skipped": True, "predicted_ms": from_ms * (16 << 20) / from_bytes, "from_bytes": from_bytes,
+            "from_ms": from_ms, "skip_ms": 200.0}
+
+
+@pytest.mark.parametrize("rows, says", [
+    # A 1 MiB warm-up over 12.5 ms: 16 MiB predicted past 200 ms from it, though its timed copies were fast.
+    ({"65536": warm(0.2, 0.05), "1048576": warm(14.0), "16777216": skipped(1 << 20, 14.0)},
+     "16 MiB not timed: a skip predicted from 1 MiB's warm-up copy (14.00 ms, past the 12.50 ms that scales to 200 ms "
+     "at 16 MiB), no 16 MiB copy measured"),
+    # A 64 KiB warm-up over 12.5 ms skips 1 MiB, and 16 MiB from it.
+    ({"65536": warm(13.0, 0.05), "1048576": skipped(64 << 10, 13.0), "16777216": skipped(64 << 10, 13.0)},
+     "a skip predicted from 64 KiB's warm-up copy (13.00 ms, past the 0.78 ms"),
+    # The 1 MiB copies past the warm-up themselves slow: not the warm-up's.
+    ({"65536": warm(0.2, 0.05), "1048576": warm(1.0, 13.0), "16777216": skipped(1 << 20, 13.0)},
+     "a skip predicted from 1 MiB's slowest copy past its warm-up (13.00 ms"),
+])
+def test_the_summary_says_when_a_smaller_sizes_copy_skipped_the_16_mib_one(rows, says):
+    """The warm-up kept apart holds for the 16 MiB size's own copies only:
+    the guard predicts 16 MiB from the slowest copy of the size timed
+    before it, that size's warm-up included (order_test_more.py, lines 425
+    to 427 and 459 at 51280120), so a slow 1 MiB or 64 KiB warm-up leaves
+    the bar unmet with no 16 MiB copy measured. The summary's bar line says
+    which (e_readings.skip_cause)."""
+    p = {**verdict("PASS"), "verdict": "PASS"}
+    p["speed"] = {**p["speed"], "k0nosdma": rows}
+    p["bar_for_pause_f"] = {"bytes": 16 << 20, "bar_ms": 200.0, "under_the_bar": False, "not_timed": rows["16777216"]}
+    bar = next(x for x in e_readings.result_lines("order", p) if "the run session's bar for pause F" in x)
+    assert "): not met (" in bar and says in bar, bar
+    assert not e_readings.bar_met(p) and e_readings.skip_cause({**p, "speed": {"k0nosdma": {}}}) is None
 
 
 def test_a_probe_that_does_not_read_right_ends_the_pause_before_the_order_test(tmp_path, windows):
