@@ -58,8 +58,24 @@ only through a departure of its own. Left open:
   3 to 9% by estimate, several days of HIP work, not bit-exact. Not
   started.
 - **An EMA of the weights as a reading only** (R11): whether the
-  constant learning rate's noise limits the teaching. Not started; low
-  confidence.
+  constant learning rate's noise limits the teaching. In main at 0.55.0
+  (`tools/pg_ema.py`): averages kept in main memory and moved after
+  every step, probed beside the probe on its held-out games
+  (probe_ema.jsonl) and exported as `pi_ema_<decay>.pt` beside pi.pt,
+  with a copy kept where probed. Off unless `--ema-decays` names some.
+  The teaching's trajectory, logs, state.pt and pi.pt are the same to
+  the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
+  run only through a departure of the run session: the chain's command
+  gains `--ema-decays 0.99 0.998` at a stop, with its cost (about 1.3%
+  of the card, two held-out readings every 200 steps), its new stop
+  (exit 5 if the card's weights differ from the weights of record
+  around a reading) and the reading's quantities registered. Why it is
+  worth reading: on the same held-out games the probe's KL swings 0.03
+  to 0.13 nats between steps a few apart (0.790 at step 4,500, 0.921 at
+  4,519), as much as a thousand steps of progress, and the fifth leg's
+  forecast (2026-12-19) finds the KL's best-fitting curve flattening
+  near 0.70, far above the teachers' 0.48. Switching pi.pt or a match
+  to an average is a decision of its own.
 - **What a speed reading of the run can resolve** (the step-tokens study,
   `training/metrics/step_tokens_20261219/`, a record; its code stays on
   `exp/step-tokens-20261219` at 4b6f9b24, CI green, since it did not meet

@@ -265,6 +265,30 @@ def test_the_weight_average_follows_its_recurrence_and_leaves_the_weights_as_the
         assert all(torch.equal(w, _weights(fresh)[k]) for k, w in _weights(modules).items()), "loadable as weights"
 
 
+def test_a_weight_average_at_warm_up_2_is_the_plain_mean_until_its_decay_binds():
+    """At warm-up 2 (the teaching's averages, tools/pg_ema.py) the first
+    updates give the plain mean of every weight since the start, the
+    start's included, until d_t = (1 + t) / (2 + t) reaches the decay (at
+    t = 2 for 0.75); the decay rules after. The default stays TensorFlow's
+    10, and a warm-up that is not positive is refused."""
+    p = torch.nn.Parameter(torch.zeros(3))
+    assert WeightEMA([("model.w", p)], decay=0.75).warmup == 10.0
+    with pytest.raises(ValueError, match="warm-up is positive"):
+        WeightEMA([("model.w", p)], decay=0.75, warmup=0.0)
+    ema = WeightEMA([("model.w", p)], decay=0.75, warmup=2.0)
+    held = [0.0]
+    for value in (1.0, 2.0, 4.0):
+        with torch.no_grad():
+            p.fill_(value)
+        ema.update()
+        held.append(value)
+        assert torch.allclose(ema.average[0], torch.full((3,), sum(held) / len(held)))
+    with torch.no_grad():
+        p.fill_(8.0)
+    ema.update()
+    assert torch.allclose(ema.average[0], torch.full((3,), 0.75 * 1.75 + 0.25 * 8.0))        # not the mean, 3.0
+
+
 def _args(*extra):
     return parse_args(["--sequences", "s", "--dataset", "d", "--out", "o.pt", "--device", "cpu", *extra])
 

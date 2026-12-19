@@ -113,16 +113,17 @@ def test_no_other_module_of_the_passes_copies_by_itself():
 
 
 def test_the_pass_puts_host_data_on_the_device_through_the_helper():
-    """tools/pg_game_pass.py and tools/pg_teach.py build no tensor from
-    Python data straight on the device, and copy into none by themselves
-    (the teaching's weights go from the host to the device each step).
+    """tools/pg_game_pass.py, tools/pg_teach.py and tools/pg_ema.py build no
+    tensor from Python data straight on the device, and copy into none by
+    themselves (the teaching's weights go from the host to the device each
+    step, and its averages and weights of record at the averages' probes).
 
     What these two guards do not read: a copy from ordinary memory that
     torch waits for, made by another module. The kernels' self-tests make
     such copies at a process's first use of them, and the padded trunk
     (wesnoth_ai/model.py) makes two: the runs' passes carry --packed-trunk
     and do not reach it."""
-    for name in ("pg_game_pass.py", "pg_teach.py"):
+    for name in ("pg_game_pass.py", "pg_teach.py", "pg_ema.py"):
         code = (REPO / "tools" / name).read_text(encoding="utf-8")
         assert not re.search(r"torch\.(tensor|as_tensor)\([^\n]*device\s*=", code), name
         assert not re.search(r"\.copy_\(", code), name
