@@ -1579,6 +1579,8 @@ session to read it.
       calls them; step 7 starts under its own departure.
     - **What stands:** everything else, departure 11's copies-only wait
       included.
+    - **In effect from step 4,211** (2026-12-19, 00:58: the entry of
+      that time in the log at this document's end).
 
 ## Results
 
@@ -3714,3 +3716,51 @@ they raise it.
     1b4a86c5; fp16: d14dfc12), with every launch waited for, not the two together nor on
     departure 12's pin. What each is worth in the run's own mode (waits at copies only) is read
     from the run's own steps after departure 13.
+- **2026-12-19, 00:58: departure 12 is in effect from step 4,211. The
+  run's code is b4717c21 (0.53.3).**
+  - **The stop.** The STOP file was written at 00:43:39, on the word
+    that pause C (the entry above) was registered and its CI green.
+    Read before it: no program of the user's at work on the card (the
+    other programs held 1,157 MB of it, with no engine time), and no
+    display reset since 18:26 the day before. The tool saved at step
+    4,210 (4,362,991 decisions taught, in chunk 143) and ended, and
+    the runner at 00:47:13. No `LAUNCH_WAIT` or `LEG_OPEN` stood.
+  - **The move.** With the run stopped, the pinned worktree went from
+    698442d7 to b4717c21 by `git checkout --detach` (00:48), clean
+    before and after. `tools/kernel_status.py` there reads the wheel
+    at phase 44, current, in both venvs. No wheel was installed.
+  - **The relaunch.** Pause C ended at 00:56:33 and its relaunch check
+    read 0. Read again before the STOP file went (00:57): the pause's
+    folder holds `ENDED` and `CARD_DONE` and none of `OPEN`,
+    `NOT_ORDINARY` or `FAULT`; no program of the run or of the pause
+    was alive; there was no display reset; the other programs held
+    896 MB of the card. The runner started the leg again at 00:58:08
+    ("code b4717c21, copies waited for"). The run stood 11 minutes.
+  - **The restart task refused a first start** (00:57:28, "a runner
+    is alive"): its launcher found four python processes whose
+    command lines named a runner. They were not the run's, whose
+    logs show no start between 00:47:13 and 00:58:06, and they were
+    gone half a minute later. What they were is not identified at
+    this writing. The second start launched at 00:58:06.
+  - **The first kill criterion has not fired.** The tool took its
+    state and went on from step 4,211 in chunk 143, with the layers
+    kept together.
+    Steps 4,211 to 4,216 took 83.5 ms a decision (4,571 decisions),
+    with the layers kept together on all six, no warning and no "no
+    reading of the card" in `teach.log`, and no display reset. From
+    one step's line to the next, 0.65 s lay outside the step over
+    their five gaps, against 2.55 s over the 197 gaps before the move
+    that hold no held-out reading; the apply took 0.75 s, against
+    1.00. Six steps are few: the 200-step reading decides.
+    It stands for the rest of the leg.
+  - **The second is read at step 4,410.** The 200 steps before the
+    move (4,011 to 4,210) took 98.9 s a step at 1,048 decisions a
+    step, 94.4 ms a decision, and 102.3 s from one step's line to the
+    next (`log.jsonl`'s `time`), of which 3.9 s outside the step, the
+    two held-out readings among them. The apply took 1.00 s.
+  - **The third has nothing to read.** The tool saved at the stop, so
+    no step was taken again, and there is no `log.retaken.jsonl`.
+  - **The leg before the move, on 698442d7.** Steps 4,001 to 4,210:
+    219,520 decisions at 94.3 ms a decision, the layers kept together
+    on all 210. The KL read 0.747 over steps 4,001 to 4,100 and 0.742
+    over 4,101 to 4,200, after 0.796 over the fourth leg's last 200.
