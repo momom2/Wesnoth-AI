@@ -68,7 +68,7 @@ def check(s, capsys):
 
 def own_leg(s) -> str:
     """The speed check's LEG_OPEN for the pause's folder, as check_marks.open_marks writes it (speed_check.py line
-    399 at 51280120)."""
+    399 at c1744274)."""
     return (f"2026-12-19 11:00:00\nthe copies-in-queue speed check (training/metrics/no_drain_20261219/speed_check.py, "
             f"out {s.out / f_readings.SPEED})\n")
 
@@ -264,7 +264,7 @@ def test_check_relaunch_does_not_probe_beside_a_program_of_the_pause(relaunch, c
     counts always."""
     monkeypatch.setattr(checks, "ENDED_WAIT_S", 0.5)
     relaunch.alive = [alive]
-    (relaunch.out / checks.OPEN).write_text("2026-12-19 11:00:00\nspeed: exp/no-drain-mode at 51280120\n")
+    (relaunch.out / checks.OPEN).write_text("2026-12-19 11:00:00\nspeed: exp/no-drain-mode at c1744274\n")
     code, text = check(relaunch, capsys)
     assert code == 4 and relaunch.probes == 0 and "the card probe was not run" in text
     assert ("Write LAUNCH_WAIT" in text) == (alive != RUNNER_LINE)

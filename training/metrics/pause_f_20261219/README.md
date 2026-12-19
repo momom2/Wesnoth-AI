@@ -11,11 +11,26 @@ file and into that entry, whatever it says.
 ## Why
 
 Note 3 of the staging study is the copies-in-queue mode
-(`exp/no-drain-mode` at 51280120; its README is
+(`exp/no-drain-mode` at c1744274; its README is
 `training/metrics/no_drain_20261219/README.md` on that branch). It would
 run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime:
 no copy engine, and every copy between the host and the card made in the
 kernels' own queue.
+
+This pause was first built on note 3 at 51280120. That commit branched
+from `main` at 63c78b61 and held b4717c21's model and kernels, not the
+run's code: it lacked departure 13 (9bb85614, the run's pin since step
+4,415), note 1 (the pass's forms departure 14 moves the run to, at
+554355c3) and the teaching's EMA reading. Those change the copies the mode
+acts on. So note 3 was merged with `main` at e3dbff8e (the merge commit
+7ed78859, then its README at c1744274, "Merged with main before pause
+F"), and this pause is pinned to c1744274: its takes time the code the
+mode's departure would change. Between 51280120 and c1744274, note 3's
+programs (every file of `training/metrics/no_drain_20261219/` but its
+README), `scripts/`, pause A's files and `wesnoth_ai/host_copy.py` are
+unchanged (`git diff 51280120 c1744274` touches none of them). So the
+rule, the procedure, the forms pause E's order test read and every line
+of them cited here are the same at both commits.
 
 Pause E ran its extended order test in a stop of its own on 2026-12-19,
 10:14 to 10:18. It read PASS on this driver, and it met the run session's
@@ -85,7 +100,7 @@ How each is met:
      first program and after its last, no start of the display driver has
      been logged since the order test ended, and there is no
      `LAUNCH_WAIT` (`order_test_refusal`, `speed_check.py` lines 267 to
-     298 at 51280120).
+     298 at c1744274).
    - **The one departure from condition 1 as pauses C and D read it:**
      the speed check's six takes run with their launches not waited for
      ("Every launch, and the one departure").
@@ -102,15 +117,17 @@ How each is met:
      library, note 3 changes only `wesnoth_ai/host_copy.py`. It also
      changes `tools/pg_teach.py` and `tools/pg_game_pass.py`, four lines
      each, so that their copies to the host go through `to_host`.
-   - **Note 3's tree is not the run's code now.** 51280120 holds
-     b4717c21, the run's pin for steps 4,211 to 4,414, and not 9bb85614
-     (departure 13, the pin since step 4,415: `git merge-base
-     --is-ancestor` reads 0 for the one and 1 for the other). Its model
-     and kernels (`model.py`, `packed_trunk.py`, the `hip_*.py` files) are
-     b4717c21's, line for line. So the takes run b4717c21's pass, without
-     departure 13's float16 copy of the trunk's weights and padded rows,
-     plus note 3's `host_copy.py` ("No call near 2 s", "What it does not
-     show").
+   - **Note 3's tree is the run's code after departure 14.** c1744274
+     holds `main` at e3dbff8e, and so 554355c3, the commit departure 14
+     moves the run to: 9bb85614's model and kernels (departure 13, the
+     run's pin since step 4,415) with note 1's pass, which loses 14
+     card-to-card copies a time step in `wesnoth_ai/own_loss.py`,
+     `wesnoth_ai/pg_loss.py` and `tools/pg_game_pass.py`. `git diff
+     9bb85614 c1744274` touches none of `model.py`, `packed_trunk.py`,
+     `fp16_weights.py`, the `hip_*.py` files nor `rust/`. Beyond 554355c3
+     it holds the teaching's EMA reading, off by default and never
+     constructed by the takes, and note 3's own changes. So the takes run
+     the code the mode's departure would change ("No call near 2 s").
 2. **No call near 2 s, the card's counters before each part, no start on
    the user's card:** see "Every launch, and the one departure", "Before
    and after the speed check", and "What runs, in order", step 3.
@@ -129,12 +146,12 @@ How each is met:
    (`--stop-prefix "pause F"`, with no letter or digit right after it).
 - **(b), the run's folder:** see "The run's folder". The speed check
   writes `LEG_OPEN` and `LAUNCH_WAIT` there under note 3's code
-  (`check_marks.py` at 51280120). The runner writes nothing there; it
+  (`check_marks.py` at c1744274). The runner writes nothing there; it
   compares the folder before and after the speed check. `--check-relaunch`
   says when either file stands, and removes neither.
 - **(c), the gate:** "PASS on this driver, no start of the display driver
   logged since, no LAUNCH_WAIT". This is the speed check's own gate at
-  51280120. The runner's checks before the pause read pause E's verdict
+  c1744274. The runner's checks before the pause read pause E's verdict
   too.
 - **(d), when:** see "When and where".
 
@@ -181,7 +198,7 @@ order:
    allocator out of its own environment, except `HIP_VISIBLE_DEVICES` and
    `HIP_PATH*`. `results.json` names what it took out.
    - The speed check gives each take exactly its way's variables
-     (`tool_env`, `scripts/local_machine.py` at 51280120).
+     (`tool_env`, `scripts/local_machine.py` at c1744274).
    - Each take refuses to run under any of note 3's
      `RUNTIME_MODE_SETTINGS` other than its way's. So a variable left in
      the runner's environment would otherwise end the check as NOT RUN.
@@ -285,16 +302,28 @@ As pause E's (its README, "Before and after the order test"):
   - Each take runs the teaching's own pass, on one group of at most 200
     time steps (`MAX_TIME_STEPS`, line 112), with its layers kept
     together as the run keeps them. The pass and kernels are note 3's
-    tree's, which are b4717c21's ("How each is met", condition 1), not
-    the run's code now.
-  - The run taught on b4717c21 itself, the old way (copies waited for,
-    launches not), for steps 4,211 to 4,414 (2026-12-19, 00:59 to 06:46;
-    `runner.log` says "copies waited for" from 00:58), with its layers
-    together at every step. Its groups there were larger than any take's:
-    132 of the 204 steps took more than 200 time steps, up to 1,251 time
-    steps and 487 s a step. No display reset (event 4101) was logged in
-    those hours. On groups of 140 to 200 time steps it took 0.273 to 0.391
-    s a time step.
+    tree's: the run's code after departure 14, with note 3's
+    `host_copy.py` ("How each is met", condition 1).
+  - The run has taught on 9bb85614's model and kernels in the old way
+    (copies waited for, launches not) since step 4,415 (2026-12-19,
+    07:06; `runner.log` says "code 9bb85614, copies waited for"), with
+    its layers together at every step. Its groups there are larger than
+    any take's: to step 4,606 (12:55), 128 of its 192 steps took more
+    than 200 time steps, up to 1,066 time steps in a step (step 4,514),
+    and its longest step took 395.8 s (step 4,571, 683 time steps).
+    Windows' System log holds no display reset (event 4101) since 06:48,
+    when the teaching stopped for departure 13 (read at 12:58). On groups
+    of at most 200 time steps it took 0.124 to 0.388 s a time step (64
+    steps, median 0.306).
+  - Note 1's forms ran on the card in pause D (2026-12-19, 06:49 to
+    06:55), exact, on one group of 167 time steps with every launch
+    waited for, against b4717c21's code (pause D's README, "Result" and
+    "What it does not show"). They remove 14 card-to-card copies a time
+    step and add three one-element fills, so the longest call stays
+    departure 13's: dq launches of at most 4.4 ms measured (departure 14,
+    "No call near 2 s"). From departure 14's move on, the run's own steps
+    run the takes' code but for note 3's `host_copy.py` and its `to_host`
+    reads.
   - The takes' reads and writes of the weights are those of a teaching
     step (`to_host`, `copy_into`).
   - Under `k0nosdma`, the order test timed the largest copy it measured,
@@ -314,14 +343,14 @@ it (`relaunch_probe.log`).
 - Any other end that is not the probe reading right stops the pause (exit
   2, `NOT_ORDINARY`).
 
-## The speed check (expected 15 to 22 minutes; note 3's estimate is about 30)
+## The speed check (expected 14 to 22 minutes; note 3's estimate is about 30)
 
     <ROCm python> training\metrics\no_drain_20261219\speed_check.py --run C:\Users\momom2\wesnoth_runs\large_network\teaching \
         --stop-prefix "pause F" --games-run C:\Users\momom2\wesnoth_runs\simple_loop --rounds 609 1027 \
         --order-test C:\Users\momom2\wesnoth_runs\pause_e_20261219\order --out C:\Users\momom2\wesnoth_runs\pause_f_20261219\speed
 
 This is the command note 3's README registers ("Running them"). It runs
-from `C:\Users\momom2\wt\note3` at 51280120, which is its working folder.
+from `C:\Users\momom2\wt\note3` at c1744274, which is its working folder.
 `--python` is left at its default, the interpreter that runs it (the ROCm
 venv's), and `--workers` at 3 replay processes. Its six takes are each cut
 at 15 minutes (`CUT_MIN`, line 113). In short (its docstring and note 3's
@@ -450,7 +479,7 @@ difference is the rule's to read (exact `no`), not this.
   - on a fault, its `FAULT`'s text appended to `LAUNCH_WAIT`.
 
   Nothing of it removes `LAUNCH_WAIT` or the STOP (`check_marks.py` at
-  51280120).
+  c1744274).
 - **The runner writes nothing there.** It reads the folder before the
   speed check and after it (`e_readings.run_folder`,
   `f_readings.run_folder_after`):
@@ -489,7 +518,7 @@ Counted from the run's session's "stopped":
 3 + 1 + 36 + 2 + 3 = 45, the run session's bound: pause D's split, kept.
 `tests/test_pause_f_bound_20261219.py` asserts the arithmetic below from
 the code's constants, and reads the timeouts it counts from the modules.
-Where the clone holds 51280120, it also reads note 3's code for what the
+Where the clone holds c1744274, it also reads note 3's code for what the
 runner counts of it.
 
 | Piece | At most | Expected |
@@ -498,7 +527,7 @@ runner counts of it.
 | The user's programs at the start | 1.5 min: two readings 10 s apart, each two queries of 20 s | about 2 s |
 | The card probe | 2.3 min: 120 s, two graces of 5 s, a settle of 10 s | about 15 s |
 | The reads again before the speed check | 7.5 min: Windows (6 min), the user's programs (1.5 min) | a few seconds |
-| The speed check | its cut: what is left less 2 min, and 34 min at most (the pause's whole length less the 2). It starts only with 31 min left, so at least 29 | 15 to 22 min |
+| The speed check | its cut: what is left less 2 min, and 34 min at most (the pause's whole length less the 2). It starts only with 31 min left, so at least 29 | 14 to 22 min |
 | Kept with its cut | 2 min: `run_tool`'s two git calls of 30 s before its cut's clock starts, the kill's two graces of 10 s and 8 s for its processes to be gone, 88 s; the other 32 s for what no timeout of its own bounds: the runner's reads between the cut's reckoning and `run_tool`'s start (the run's folder, `OPEN`, the process list), and the process lists' passes after the kill, about 1 to 2 s each | about 10 s |
 | From `CARD_DONE` to `ENDED` | 2 min: a settle of 10 s, one reading of Windows given up at 100 s, 10 s for the takes and the records | about 15 s |
 | `--check-relaunch`, from `ENDED` | 3 min: the user's programs (two queries of 20 s), the probe (120 s and its graces), 10 s for the lists | about 30 s |
@@ -509,22 +538,22 @@ runner counts of it.
   comparisons and Windows' readings after it. So each take costs about
   2·r·T + 40 s, where r is the seconds a time step and T the time steps
   in the group.
-  - At the run's own rate in the old way (step 4,522: 164 time steps in
-    53.46 s, 0.326 s each) on a group of 164 time steps, the six takes
-    take 14.7 minutes.
-  - At note 3's figure of 0.44 s a time step, on a group of the most the
-    check takes (200), they take 21.6 minutes (`SPEED_EXPECTED_MIN`).
-  - The low end is a step of the run's code now (9bb85614), not of the
-    takes' (b4717c21's model and kernels). On b4717c21 the run's groups of
-    140 to 200 time steps took 0.273 to 0.391 s a time step (steps 4,211
-    to 4,414, median 0.326), so neither end moves.
+  - At the run's own rate in the old way, on the code whose model and
+    kernels the takes run (9bb85614, steps 4,415 to 4,606 in
+    `log.jsonl`: its 64 steps of at most 200 time steps, a median of
+    0.306 s a time step on a median group of 160), the six takes take
+    13.8 minutes.
+  - At note 3's figure of 0.44 s a time step (every launch waited for),
+    on a group of the most the check takes (200), they take 21.6 minutes
+    (`SPEED_EXPECTED_MIN`). The run's slowest such step, 0.388 s a time
+    step (step 4,439), gives 19.5 on 200: under that top, which stays.
   - Pause D's take, every launch waited for, took 64.06 s on 167 time
     steps (its README, "Result"; `PAUSE_D_TAKE`). Scaled to 200 time
     steps, the six take 19.3 minutes, inside the range.
   - Note 3's own estimate is "about 30 minutes". A new way twice as slow
-    as the old would take 20 minutes at the run's rate on 164 time steps,
-    or 30.3 at note 3's on 200: inside the usual cut of about 33.7, but
-    not the least cut of 29.
+    as the old would take 18.7 minutes at the run's rate on 160 time
+    steps, or 30.4 at note 3's on 200: inside the usual cut of about
+    33.7, but not the least cut of 29.
 - **Why 34 and 31 rather than pause E's 29 and 30.5.** Pause E's order
   test was expected at 10 to 15 minutes, so its fixed 29 was twice its
   top. Here the expected top is 21.6.
@@ -561,9 +590,9 @@ runner counts of it.
   - A take that hangs is cut by the check at its own 15 minutes and read
     as a fault (its `FAULT` and `LAUNCH_WAIT`). Its queries answering,
     take k's end then comes 40 + (k − 1)·e + 930 s after the check's
-    start, e being a take's expected cost (146.9 s at the run's rate on
-    164 time steps, 216 s at note 3's on 200). At the run's rate, any of
-    the six ends so before even the least cut (take 6 at 1,705 s). At note
+    start, e being a take's expected cost (137.9 s at the run's rate on
+    160 time steps, 216 s at note 3's on 200). At the run's rate, any of
+    the six ends so before even the least cut (take 6 at 1,660 s). At note
     3's, the first five do before the usual cut (take 5 at 1,834 s), and
     the first four before the least (take 4 at 1,618 s). A later hang
     meets the runner's cut first. Either way it is a fault.
@@ -576,7 +605,7 @@ runner counts of it.
   there (`2 not started`).
 - **When Windows answers,** the speed check starts about 20 s in, with
   about 35.7 minutes left, and is cut at about 33.7. Expected from the
-  launch to `ENDED`: about 16 to 23 minutes.
+  launch to `ENDED`: about 15 to 23 minutes.
 - **The runner's own `run_tool` git calls** (`code_version`) get 30 s
   each from `subprocess.run`, whose timeout ends git itself, as in pause
   E. Were a process git started to hold its output open, the runner would
@@ -613,7 +642,7 @@ runner counts of it.
 
 ## What decides (note 3's own rule, registered on its branch before it runs)
 
-From note 3's README ("The speed check") and `speed_rule.py` at 51280120.
+From note 3's README ("The speed check") and `speed_rule.py` at c1744274.
 Each take's seconds are its timed part: the group's gradient, plus the
 step's reads and writes of the weights.
 
@@ -700,7 +729,7 @@ step's reads and writes of the weights.
     or in `verdict.json`, refuses), or a start of the display driver
     logged since the order test ended (one query of 120 s; a count that
     could not be read refuses);
-  - note 3's worktree is not at 51280120, or has a file changed or added
+  - note 3's worktree is not at c1744274, or has a file changed or added
     (ignored files aside);
   - the ROCm venv's wheel does not serve the Rust core;
   - a check itself fails;
@@ -793,18 +822,17 @@ F's runner (`run_pause_f`).
   reads a thousand steps.
 - **Another driver.** The speed check's gate holds it to the driver the
   order test read PASS on.
-- **The run's code now.** The takes run note 3's tree, which is b4717c21's
-  model and kernels with note 3's `host_copy.py`, not 9bb85614's
-  (departure 13). Both ways run that tree, so the comparison is like for
-  like, but it is not the step the run takes now. After an ADOPT, the
-  mode's departure needs note 3 rebased onto the run's pin and read again
-  there before it can take effect on the run's code.
-- **The memory of the run's code now.** b4717c21's pass holds about 290
-  MB more of the card than departure 13's (pause C's README, "Result":
-  3,134 MB against 3,423 on a group of 130 time steps). On b4717c21 the
-  run's own memory read up to 3,993 MB (steps 4,211 to 4,414). A take
-  near the card's limit beside the user's programs shows as a spill:
-  acts `no` in a new take, or OPEN for an old take's.
+- **The card's room over a leg.** The takes hold the run's present
+  memory, not b4717c21's: departure 13's pass held 3,134 MB of the card
+  in a process of its own after one take of 130 time steps (pause C's
+  README, "Result", Windows' count; b4717c21's held 3,423), and note 1's
+  forms save no larger tensor (departure 14, "The card's memory"). Each
+  take is a fresh process on one group of at most 200 time steps; the
+  run's own process on 9bb85614, over groups of up to 1,066 time steps,
+  read `own_mb` 2,965 to 3,818 MB, median 3,415 (steps 4,415 to 4,606,
+  each process's first step aside). A take near the card's limit beside
+  the user's programs shows as a spill: acts `no` in a new take, or OPEN
+  for an old take's.
 
 ## Running it
 
@@ -913,10 +941,10 @@ F's runner (`run_pause_f`).
   - `tests/test_pause_f_relaunch_20261219.py`: `--check-relaunch`'s exits
     and lines, the STOP check, the process lists;
   - `tests/test_pause_f_bound_20261219.py`: the bound; note 3's code at
-    51280120, including `speed_rule.decide` run on made-up takes and read
+    c1744274, including `speed_rule.decide` run on made-up takes and read
     back; the checks before the pause, the gate's drivers among them; the
     environment; the launcher; the speed check's own list. Under CI
-    (`CI` set) a clone without 51280120 fails these tests instead of
+    (`CI` set) a clone without c1744274 fails these tests instead of
     skipping them, so the gate cannot stay green with them unread.
 
 ## Result

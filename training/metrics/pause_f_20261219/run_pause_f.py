@@ -1,6 +1,6 @@
 """run_pause_f.py: pause F of 2026-12-19 (README.md in this folder, its
 registration's detail): note 3's speed check (exp/no-drain-mode at
-51280120, training/metrics/no_drain_20261219/speed_check.py), from its own
+c1744274, training/metrics/no_drain_20261219/speed_check.py), from its own
 worktree, in a stop of its own; its six takes run under their ways'
 settings, their launches not waited for (the run session's rulings of
 2026-12-19, 03:10, (a): README.md, "Every launch, and the one departure").
@@ -98,7 +98,7 @@ UNREAD_KEPT = 10                         # reasons a count was not read while it
 # answers). No reading starts within its two queries' time of the cut, so that one given up past its time cannot
 # hold the cut back (Pause.tool).
 EVENTS_EVERY_S = 10.0
-# The speed check (speed_check.py at 51280120), every query of its own at its timeout: what its own cuts allow, from
+# The speed check (speed_check.py at c1744274), every query of its own at its timeout: what its own cuts allow, from
 # its start (README.md, "The bound"). Its six takes (speed_rule.ORDER), each a process of its own, each:
 SPEED_TAKES = len(f_readings.ORDER)
 SPEED_EACH_S = {
@@ -119,15 +119,17 @@ SPEED_END_S = 60.0
 SPEED_LATEST_S = SPEED_START_S + SPEED_TAKES * sum(SPEED_EACH_S.values()) + SPEED_END_S
 # 9,160 s, 153 minutes: past the pause. So the runner's cut bounds it, and a cut is a fault. Expected, a take is two
 # gradients of the group (an untimed warm-up and the timed one) and about 40 s more (EXPECTED_TAKE_S): at the run's
-# own rate in the old way (SECONDS_PER_TIME_STEP's low end) on a group of the run's last size, 15 minutes for the
-# six; at note 3's 0.44 s a time step on a group of the most the check takes (MAX_TIME_STEPS), 22. The low end is a
-# step of the run's current code (9bb85614, departure 13), not of the takes' (note 3's tree: b4717c21's model and
-# kernels, README.md, "No call near 2 s"); on b4717c21 the run's groups of 140 to 200 time steps took 0.273 to 0.391 s
-# a time step (steps 4,211 to 4,414, median 0.326), so neither end moves. Pause D's take, every launch waited for,
-# took 64.06 s on 167 time steps (PAUSE_D_TAKE): scaled to 200, six takes in 19.3 minutes, inside the range.
+# own rate in the old way (SECONDS_PER_TIME_STEP's low end) on a group of the run's median size, 13.8 minutes for the
+# six; at note 3's 0.44 s a time step on a group of the most the check takes (MAX_TIME_STEPS), 21.6. The low end is
+# a step of the run's code since step 4,415, whose model and kernels (9bb85614, departure 13) the takes run, with note
+# 1's pass (departure 14) and note 3's host_copy.py (README.md, "No call near 2 s"); the run's slowest such step, 0.388
+# s a time step (step 4,439), gives 19.5 minutes on 200, under the top. Pause D's take, every launch waited for, took
+# 64.06 s on 167 time steps (PAUSE_D_TAKE): scaled to 200, six takes in 19.3 minutes, inside the range.
 MAX_TIME_STEPS = 200                     # speed_check.py's: the next group of at most this many time steps
-SECONDS_PER_TIME_STEP = (53.46 / 164, 0.44)   # the run's step 4,522 (copies waited, layers together); note 3's figure
-TYPICAL_TIME_STEPS = 164                 # the run's step 4,522's group
+# The run's median on 9bb85614 (log.jsonl, steps 4,415 to 4,606: its 64 steps of at most 200 time steps, every one
+# with the copies waited for and the layers together), and note 3's figure (every launch waited for).
+SECONDS_PER_TIME_STEP = (0.306, 0.44)
+TYPICAL_TIME_STEPS = 160                 # the median group of those 64 steps
 EXPECTED_TAKE_S = 40.0                   # its process's start and load, replay, reads, writes, comparisons, Windows
 SPEED_EXPECTED_MIN = tuple(round(SPEED_TAKES * (2 * r * t + EXPECTED_TAKE_S) / 60.0, 1)
                            for r, t in zip(SECONDS_PER_TIME_STEP, (TYPICAL_TIME_STEPS, MAX_TIME_STEPS)))
@@ -171,7 +173,7 @@ class Part:
 
 def registered_part(note3: Path, games_run: Path = SIMPLE_LOOP, order: Path = ORDER_TEST) -> Part:
     """The speed check as registered (README.md, "The speed check")."""
-    return Part(name=f_readings.SPEED, branch="exp/no-drain-mode", commit="51280120", worktree=note3,
+    return Part(name=f_readings.SPEED, branch="exp/no-drain-mode", commit="c1744274", worktree=note3,
                 script=f_readings.TOOL,
                 tail=("--stop-prefix", f_readings.PAUSE_STOP_PREFIX, "--games-run", str(games_run), "--rounds",
                       *ROUNDS, "--order-test", str(order)),

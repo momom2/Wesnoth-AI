@@ -6,31 +6,39 @@ It fills in `<time>`, `<commit>` and `<run>` (the time it is written, this
 branch's head, and its green CI run), and does so before the run's session
 is told to write the STOP file. Note 3's README
 (`training/metrics/no_drain_20261219/README.md` on `exp/no-drain-mode` at
-51280120) registers the speed check's rule, `speed_rule.py`, and lands on
-`main` with it as a record, as that README asks.
+c1744274, note 3 merged with `main` at e3dbff8e) registers the speed
+check's rule, `speed_rule.py`, and lands on `main` with it as a record, as
+that README asks.
 
 ---
 
 - **2026-12-19, written at <time>: pause F, note 3's speed check in a stop of its own,
   registered before it runs.**
-  - **Timing.** By the run's own rate, the card is needed for about 15 to 22 minutes; note 3's
-    README estimates "about 30 minutes". From the launch to `ENDED` that is about 16 to 23
+  - **Timing.** By the run's own rate, the card is needed for about 14 to 22 minutes; note 3's
+    README estimates "about 30 minutes". From the launch to `ENDED` that is about 15 to 23
     minutes. The pause is held to 36 minutes from the runner's start to `CARD_DONE`.
   - **When.** It runs in a stop of its own, at a stop of the run's session's choosing, and not
     while a leg's match plays.
   - **Its detail** is `training/metrics/pause_f_20261219/README.md` on
-    `test/pause-f-20261219` at <commit> (CI green, run <run>). Its suite fetches 51280120, so
+    `test/pause-f-20261219` at <commit> (CI green, run <run>). Its suite fetches c1744274, so
     the tests that read note 3's code at that commit, `speed_rule.decide` among them, ran there
     too. Where the two differ, this entry stands. The result is recorded here and there,
     whatever it says.
   - **Why.** Note 3 of the staging study, the copies-in-queue mode (`exp/no-drain-mode` at
-    51280120), would run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime.
+    c1744274), would run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime.
     Its extended order test read PASS on this driver in pause E (2026-12-19, 10:14 to 10:18).
     The 16 MiB copy under `k0nosdma` took at most 2.12 ms to the card and 1.50 ms to the host,
     which meets the run session's bar for this pause (PASS, and under 200 ms each way). The
     speed check is the second reading: is a teaching step faster in the mode than in the run's
     own mode (departure 11, the copies waited for), and is its gradient the same? It changes
     nothing in the run.
+    - c1744274 is note 3 merged with `main` at e3dbff8e (the merge commit 7ed78859, then its
+      README). This pause was first built on note 3 at 51280120, which held b4717c21's model
+      and kernels and lacked departure 13, note 1 and the teaching's EMA reading, so its takes
+      would not have timed the run's code. At c1744274 they run the run's code after departure
+      14 (554355c3) with note 3's changes: the code the mode's departure would change. Note
+      3's programs, `scripts/` and `wesnoth_ai/host_copy.py` are the same at both commits, so
+      the rule, the procedure and the forms pause E's order test read are unchanged.
   - **The run session's rulings for pauses E and F,** as it wrote them (note 3's README quotes
     them):
     > (a) Condition 1, for pauses E and F, reads: nothing unwaited runs before
@@ -91,7 +99,7 @@ is told to write the STOP file. Note 3's README
         its last (the registry, read as note 3's `check_marks.display_drivers` reads it; one
         that cannot be read refuses), and no start of the display driver logged since the order
         test ended (a count that cannot be read refuses);
-      - note 3's worktree (`wt\note3`) at 51280120 and clean.
+      - note 3's worktree (`wt\note3`) at c1744274 and clean.
     - **The user's programs,** read from Windows' counters: an engine at 25% or more, 3,600 MB
       held by other programs, or counters that cannot be read. If the card is theirs, the
       pause ends at once with nothing on the card, and waits for a later stop.
@@ -134,14 +142,17 @@ is told to write the STOP file. Note 3's README
     means `LAUNCH_WAIT`.
 
     No call comes near 2 s. The takes run the teaching's own pass on one group of at most 200
-    time steps, from note 3's tree. That tree holds b4717c21, the run's pin for steps 4,211 to
-    4,414, and not 9bb85614 (departure 13): its model and kernels are b4717c21's, line for line.
-    The run taught on b4717c21 in the old way for those 204 steps (2026-12-19, 00:59 to 06:46),
-    132 of them on groups of more than 200 time steps (up to 1,251 time steps and 487 s a step),
-    with no display reset logged. No new kernel runs: in the library, note 3 changes
-    `wesnoth_ai/host_copy.py` alone.
+    time steps, from note 3's tree: the run's code after departure 14 (554355c3: 9bb85614's
+    model and kernels, line for line, with note 1's pass) and note 3's `host_copy.py`. The run
+    has taught on 9bb85614 in the old way since step 4,415 (2026-12-19, 07:06): to step 4,606,
+    128 of its 192 steps were on groups of more than 200 time steps (up to 1,066 time steps in
+    a step; its longest step 395.8 s), with no display reset logged since 06:48. Note 1's forms
+    read exact on the card in pause D (one group of 167 time steps, every launch waited for).
+    They remove 14 card-to-card copies a time step and add three one-element fills, so the
+    longest call stays departure 13's dq launch, at most 4.4 ms measured. No new kernel runs:
+    in the library, note 3 changes `wesnoth_ai/host_copy.py` alone.
   - **What decides: note 3's own rule** (its README, "The speed check"; its `speed_rule.py` at
-    51280120), written before it runs.
+    c1744274), written before it runs.
     - **exact:** the loss and sums are the same to the bit in all six takes, and no parameter
       that the old way repeats to the bit differs anywhere. The answer is yes, open or no.
     - **acts:** no when a new take shows the copy engine busy, or memory spilled out of the
@@ -170,7 +181,7 @@ is told to write the STOP file. Note 3's README
       parts; the group; the takes recorded, each under its way's settings or not; and what
       stands in the run's folder. The takes are read and recorded on every end, a stop, a
       fault and a cut included.
-  - **How its ends are read** (as note 3's code at 51280120 gives them):
+  - **How its ends are read** (as note 3's code at c1744274 gives them):
     - exit 0 with ADOPT, OPEN or DO NOT ADOPT in its `result.json`: that decision (the pause's
       exit 0);
     - exit 2 with no `result.json`:
@@ -260,8 +271,9 @@ is told to write the STOP file. Note 3's README
       kill's two graces of 10 s and 8 s for the processes to be gone (88 s), and 32 s for its
       own reads around them, which no timeout bounds. The speed check starts only with 31
       minutes left, so its cut is at least 29 minutes: 1.3 times the expected top of 21.6 (six
-      takes of two gradients and about 40 s each, at 0.44 s a time step on 200 time steps;
-      pause D's take, scaled to 200 time steps, gives 19.3). It is cut at what is left less 2,
+      takes of two gradients and about 40 s each, at note 3's 0.44 s a time step on 200 time
+      steps; the run's median on 9bb85614, 0.306 s a time step on 160, gives 13.8, and pause
+      D's take, scaled to 200 time steps, 19.3). It is cut at what is left less 2,
       and at 34 minutes at most, the pause's whole length less the 2. When it starts, as
       expected, about 20 s in, its cut is about 33.7, which leaves room for note 3's estimate.
     - One take's own latest end (1,750 s with the start's 280 s) lies within the usual cut. A
@@ -323,8 +335,7 @@ is told to write the STOP file. Note 3's README
     starts it, its ancestor.
   - **What it does not show.** The run in the mode over a leg (it times one group six
     times); faults of the mode over longer runs; another driver than the one the order test
-    read PASS on, which the speed check's gate refuses; and the run's code now. The takes run
-    b4717c21's model and kernels with note 3's `host_copy.py`, like for like in both ways,
-    but without departure 13: about 290 MB more of the card than the run's code now (pause C:
-    3,423 MB against 3,134). After an ADOPT, the mode's departure needs note 3 rebased onto the
-    run's pin and read again there before it can take effect.
+    read PASS on, which the speed check's gate refuses; and the card's room over a leg. The
+    takes hold the run's present memory (departure 13's pass: 3,134 MB of the card in a process
+    of its own after one take of 130 time steps, pause C), each in a fresh process on one
+    group, where the run's own process on 9bb85614 read `own_mb` up to 3,818 MB.
