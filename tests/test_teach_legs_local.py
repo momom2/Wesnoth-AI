@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from scripts import teach_legs_local as tl  # noqa: E402
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import RESET_CHECK_TIMED_OUT, ToolStopped  # noqa: E402
+from scripts.mode_driver import MODE_DRIVER  # noqa: E402
 
 TOOL_ARGS = ["--start", "fresh.pt", "--run", "loop", "--rounds", "609", "1027", "--lr", "1e-4", "--warmup", "100",
              "--seed", "20261204", "--group-decisions", "2600", "--probe-every", "100", "--device", "cuda",
@@ -69,12 +70,18 @@ class FakeTools:
         raise AssertionError(f"an unexpected tool: {cmd[:2]}")
 
 
-def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None, driver_starts=None):
+def _legs(tmp_path, fake, *extra, resets=None, gpu_yield=None, match_yield=None, driver_starts=None,
+          drivers=None, mode_starts=None):
+    """The runner on the stand-ins. Under --copies-in-queue its order test
+    is a folder of tmp_path's unless `extra` names one; the driver is read
+    only when `drivers` and `mode_starts` are given."""
+    if tl.COPIES_IN_QUEUE in extra and "--order-test" not in extra:
+        extra = (*extra, "--order-test", str(tmp_path / "order"))
     args = tl.parse_args(["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--threshold", "167",
                           "--python", "gpu-python", "--tools-python", "cpu-python", *extra])
     args.out.mkdir(parents=True, exist_ok=True)
     legs = tl.Legs(args, TOOL_ARGS, runner=fake, resets=resets or (lambda t0: 0), gpu_yield=gpu_yield,
-                   match_yield=match_yield, driver_starts=driver_starts)
+                   match_yield=match_yield, driver_starts=driver_starts, drivers=drivers, mode_starts=mode_starts)
     legs.poll_s, legs.settle_s, legs.driver_quiet_s = 0.01, 0.0, 0.0
     return legs
 
@@ -566,7 +573,12 @@ def test_a_reset_count_that_cannot_be_read_is_not_taken_for_none(tmp_path, monke
     asked, slept = [], []
     monkeypatch.setattr(tl, "display_resets_since", lambda t0, strict=False: asked.append(strict) or 0)
     monkeypatch.setattr(tl.time, "sleep", slept.append)
-    for name, extra, strict, settled in (("with", [flag], [True, False, True], [7.0, 7.0]),
+    order = tmp_path / "order"                     # the copies-in-queue mode's order test, read on this driver
+    _order_test(order, DRIVER, ended=time.time() - 60)
+    monkeypatch.setattr(tl, "display_drivers", lambda: DRIVER)
+    monkeypatch.setattr(tl, "display_driver_starts_since", lambda t0: 0)
+    given = [flag] + (["--order-test", str(order)] if flag == tl.COPIES_IN_QUEUE else [])
+    for name, extra, strict, settled in (("with", given, [True, False, True], [7.0, 7.0]),
                                          ("without", [], [False, False, False], [])):
         fake = FakeTools(elo=lambda step: 0.0, games_end=10)
         args = tl.parse_args(["--out", str(tmp_path / name), "--leg-steps", "10", "--python", "gpu-python",
@@ -784,7 +796,126 @@ def test_one_way_of_waiting_at_a_time(tmp_path):
     alone is read as itself."""
     base = ["--out", str(tmp_path / "teach"), "--leg-steps", "10", "--python", "gpu-python",
             "--tools-python", "cpu-python"]
+    order = ["--order-test", str(tmp_path / "order")]
     with pytest.raises(SystemExit):
-        tl.parse_args(base + [tl.WAIT_COPIES_ONLY, tl.COPIES_IN_QUEUE])
-    a = tl.parse_args(base + [tl.COPIES_IN_QUEUE])
-    assert a.copies_in_queue and not a.wait_copies_only
+        tl.parse_args(base + [tl.WAIT_COPIES_ONLY, tl.COPIES_IN_QUEUE] + order)
+    a = tl.parse_args(base + [tl.COPIES_IN_QUEUE] + order)
+    assert a.copies_in_queue and not a.wait_copies_only and a.order_test == tmp_path / "order"
+    # The mode runs only on the driver its order test read PASS on: the flag and the test's folder go together.
+    for alone in ([tl.COPIES_IN_QUEUE], order, [tl.WAIT_COPIES_ONLY] + order):
+        with pytest.raises(SystemExit):
+            tl.parse_args(base + alone)
+
+
+DRIVER = [{"key": "0001", "DriverDesc": "a display adapter", "DriverVersion": "1.2.3.4", "DriverDate": "1-2-2026"}]
+NEW_DRIVER = [{**DRIVER[0], "DriverVersion": "1.2.3.5", "DriverDate": "2-2-2026"}]
+
+
+def _order_test(folder: Path, drivers, ended: float, verdict="PASS", began="same"):
+    """An order test's verdict.json, as run_order_tests.py writes it at its end."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "verdict.json").write_text(json.dumps({
+        "verdict": verdict, "began": ended - 240.0, "ended": ended, "display_drivers": drivers,
+        "display_drivers_began": drivers if began == "same" else began}), encoding="utf-8")
+
+
+def _readings(values):
+    """A reading's stand-in: `values` in the order asked, the last one again after."""
+    values = list(values)
+    return lambda *a: values.pop(0) if len(values) > 1 else values[0]
+
+
+def _mode(tmp_path, fake, drivers, starts, asked=None, ended=1000.0):
+    """The runner under --copies-in-queue, its order test PASS on DRIVER
+    and ended at `ended`; `asked` collects the times the starts are
+    counted from."""
+    _order_test(tmp_path / "order", DRIVER, ended)
+    count = _readings(starts)
+    return _legs(tmp_path, fake, tl.COPIES_IN_QUEUE, drivers=_readings(drivers),
+                 mode_starts=lambda t0: (asked.append(t0) if asked is not None else None) or count(t0))
+
+
+def test_the_copies_in_queue_mode_runs_only_on_the_driver_its_order_test_read(tmp_path):
+    """Before each start under --copies-in-queue the runner reads the
+    display driver and the starts of the display driver since its anchor:
+    the order test's end at first, then its own last reading
+    (MODE_DRIVER). The same driver with no start: the mode, each start
+    counting from the last reading."""
+    asked = []
+    fake = FakeTools(elo=lambda step: 0.0, games_end=20, fail={"leg to step 10": tl.EXIT_ROOM})
+    legs = _mode(tmp_path, fake, [DRIVER], [0], asked)
+    assert legs.run() == 0 and (legs.out / "ENDED").exists()
+    assert _waits(fake) == [True, True, True, True] and not (legs.out / tl.LAUNCH_WAIT).exists()
+    record = json.loads((legs.out / MODE_DRIVER).read_text(encoding="utf-8"))
+    assert record["drivers"] == DRIVER and record["since"] >= asked[-1]
+    assert asked[0] == 1000.0 and len(asked) == 4 and asked[1] > 1000.0
+    assert all(a <= b for a, b in zip(asked, asked[1:]))         # each from the reading before it
+
+
+def test_a_driver_installed_while_no_tool_ran_puts_the_launches_wait_back(tmp_path):
+    """A driver installed between two starts (while the user's programs
+    held the card, at a stop, across a restart of the machine) ends no
+    tool: the next start reads it, runs serialized and writes LAUNCH_WAIT
+    naming the extended order test; the new driver becomes the anchor.
+    Once that test has read PASS on it and the file is removed, the
+    starts run in the mode again. A start logged with the same driver (a
+    driver installed again) is read the same way."""
+    fake = FakeTools(elo=lambda step: 0.0)
+    legs = _mode(tmp_path / "new", fake, [DRIVER, NEW_DRIVER], [0, 2, 0])
+    assert legs.teach(10) == 0 and not (legs.out / tl.LAUNCH_WAIT).exists()
+    assert legs.teach(20) == 0                                  # the driver changed since the first start
+    why = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert "is not the one of this runner's reading at" in why and "2 start(s) of the display driver" in why
+    assert "the order test is owed on this driver (training/metrics/no_drain_20261219/run_order_tests.py)" in why
+    assert json.loads((legs.out / MODE_DRIVER).read_text(encoding="utf-8"))["drivers"] == NEW_DRIVER
+    assert legs.teach(30) == 0                                  # serialized while the file stands, nothing added
+    assert (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8") == why
+    (legs.out / tl.LAUNCH_WAIT).unlink()                        # the order test read PASS on the new driver
+    assert legs.teach(40) == 0
+    assert _waits(fake) == [True, False, False, True]
+    assert "is not the one" in (legs.out / "warnings.log").read_text(encoding="utf-8")
+
+    fake = FakeTools(elo=lambda step: 0.0)
+    again = _mode(tmp_path / "again", fake, [DRIVER], [1, 0])  # installed again since the order test's end
+    assert again.teach(10) == 0 and _waits(fake) == [False]
+    why = (again.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert "is still the one of the order test's end" in why and "1 start(s)" in why
+
+
+def test_a_driver_reading_that_gives_no_answer_runs_that_start_serialized(tmp_path):
+    """No driver from the registry, or no count of the starts: that start
+    runs serialized, with no LAUNCH_WAIT and the anchor where it was, and
+    the next start reads again from the same anchor."""
+    asked = []
+    fake = FakeTools(elo=lambda step: 0.0)
+    legs = _mode(tmp_path, fake, [DRIVER, None, DRIVER], [0, -1, 0], asked)
+    for target in (10, 20, 30, 40):
+        assert legs.teach(target) == 0
+    assert _waits(fake) == [True, False, False, True] and not (legs.out / tl.LAUNCH_WAIT).exists()
+    assert len(asked) == 3 and asked[0] == 1000.0 and asked[1] == asked[2] > 1000.0
+    said = (legs.out / "warnings.log").read_text(encoding="utf-8")
+    assert "could not be read from Windows' registry" in said and "could not be counted" in said
+
+
+def test_an_order_test_that_does_not_stand_for_the_mode_writes_launch_wait(tmp_path):
+    """No verdict.json, a verdict other than PASS, no end, or a driver
+    that changed under the test: LAUNCH_WAIT, and the start runs
+    serialized. A LAUNCH_WAIT that stands for another cause gets the line
+    added, once."""
+    cases = {"none": None, "open": dict(verdict="NOT INFORMATIVE"), "moved": dict(began=NEW_DRIVER)}
+    for name, kw in cases.items():
+        fake = FakeTools(elo=lambda step: 0.0)
+        legs = _legs(tmp_path / name, fake, tl.COPIES_IN_QUEUE, drivers=lambda: DRIVER, mode_starts=lambda t0: 0)
+        if kw is not None:
+            _order_test(tmp_path / name / "order", DRIVER, 1000.0, **kw)
+        assert legs.teach(10) == 0 and _waits(fake) == [False], name
+        assert "does not stand for the copies-in-queue mode" in (legs.out / tl.LAUNCH_WAIT).read_text(
+            encoding="utf-8")
+        assert not (legs.out / MODE_DRIVER).exists()
+
+    fake = FakeTools(elo=lambda step: 0.0)
+    legs = _mode(tmp_path / "standing", fake, [NEW_DRIVER], [0])
+    (legs.out / tl.LAUNCH_WAIT).write_text("a cause not yet found\n", encoding="utf-8")
+    assert legs.teach(10) == 0 and legs.teach(20) == 0 and _waits(fake) == [False, False]
+    lines = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "a cause not yet found" and len(lines) == 2 and "is not the one" in lines[1]

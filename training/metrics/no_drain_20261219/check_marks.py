@@ -47,16 +47,17 @@ process whose launches did not wait, the check waits SETTLE_S: a reset is
 logged once the card has not answered for 2 s (pause A's runner,
 SETTLE_S).
 
-The display driver a check ran on (`display_drivers`) is read from
-Windows' registry in process: the order test records it in its
-verdict.json, and the speed check starts only on the same.
+The display driver a check ran on (`display_drivers`, from
+scripts/local_machine.py) is read from Windows' registry in process: the
+order test records it in its verdict.json, and the speed check and the
+legs' starts under --copies-in-queue run only on the same.
 """
 from __future__ import annotations
 
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 REPO = Path(__file__).resolve().parents[3]
 for _p in (REPO, REPO / "training" / "metrics" / "pause_a_20261218"):
@@ -64,7 +65,8 @@ for _p in (REPO, REPO / "training" / "metrics" / "pause_a_20261218"):
         sys.path.insert(0, str(_p))
 
 import checks as _pause_a  # noqa: E402
-from scripts.local_machine import DISPLAY_CLASS  # noqa: E402
+# The display driver, read where the legs read it too: the checks import it from here (re-exported).
+from scripts.local_machine import DRIVERS_KEY, display_drivers  # noqa: E402, F401  (re-exported)
 from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN  # noqa: E402
 
 OPEN, FAULT, STOP = "OPEN", "FAULT", "STOP"
@@ -76,8 +78,6 @@ RUN_TOOLS = _pause_a.RUN_TOOLS + ("run_pause_", "card_probe", "one_group_old_new
                                   "order_test_more", "speed_check")
 SETTLE_S = 10.0                   # after a process whose launches did not wait, before its resets are read
 SUSPECT_SHARE = 0.5               # a stop past this share of a process's cut is not read as an ordinary one
-DRIVERS_KEY = rf"SYSTEM\CurrentControlSet\Control\Class\{DISPLAY_CLASS}"
-DRIVER_VALUES = ("DriverDesc", "DriverVersion", "DriverDate")
 
 
 class NotStarted(Exception):
@@ -206,34 +206,3 @@ def suspect_stop(seconds: float, cut_min: float) -> bool:
     """Whether a process stopped after `seconds` of its running, of a cut of
     `cut_min` minutes, ran too long for its stop to be read as ordinary."""
     return seconds >= SUSPECT_SHARE * cut_min * 60.0
-
-
-def display_drivers() -> Optional[List[Dict[str, Optional[str]]]]:
-    """The display adapters' drivers as Windows' registry holds them: for
-    each numbered key of the display class (DRIVERS_KEY, under
-    HKEY_LOCAL_MACHINE), its name and DRIVER_VALUES (None for a value it
-    lacks, or a key that could not be opened). A driver update rewrites
-    them. Read in process: nothing waits on another program. None off
-    Windows, or when no key could be read."""
-    if sys.platform != "win32":
-        return None
-    import winreg
-    rows: List[Dict[str, Optional[str]]] = []
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, DRIVERS_KEY) as cls:
-            names = [winreg.EnumKey(cls, i) for i in range(winreg.QueryInfoKey(cls)[0])]
-            for name in sorted(n for n in names if n.isdigit()):
-                row: Dict[str, Optional[str]] = {"key": name}
-                try:
-                    with winreg.OpenKey(cls, name) as k:
-                        for v in DRIVER_VALUES:
-                            try:
-                                row[v] = str(winreg.QueryValueEx(k, v)[0])
-                            except OSError:
-                                row[v] = None
-                except OSError:
-                    row.update({v: None for v in DRIVER_VALUES})
-                rows.append(row)
-    except OSError:
-        return None
-    return rows or None

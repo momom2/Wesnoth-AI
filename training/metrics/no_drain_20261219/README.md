@@ -756,3 +756,28 @@ included.
   not changed: its reads do not go through `to_host`, and its
   `fingerprint` reads host tensors with `.numpy()`, which the read scan
   would flag.
+
+## The departure's pin after review (2026-12-19, evening)
+
+The draft of departure 16 (the mode in the run, after departure 15) was
+reviewed before it was entered. Two of its kill criteria and conditions
+could not be read with what the branch held, and the branch gained both:
+- **The driver at each start of the tool.** Pause E's PASS holds for the
+  driver it ran on (ruling (c)). The legs' runner read the driver only
+  when a part failed at a start of it, so a driver installed while no tool
+  ran (while the user's programs held the card, at a stop, across a
+  restart of the machine) went unread until the next failure. Under
+  `--copies-in-queue` the runner now takes `--order-test` (the chain gives
+  pause E's folder) and reads the driver and its starts before each start
+  of the tool, against the later of the order test's end and its own last
+  reading (`mode_driver.json` in the run's folder). A new driver, or a
+  start logged since, writes `LAUNCH_WAIT` naming `run_order_tests.py`,
+  and the start runs serialized (`scripts/teach_legs_local.py`, "The
+  driver the copies-in-queue mode runs on"). `display_drivers` moved from
+  `check_marks.py` to `scripts/local_machine.py`, which both read.
+- **The spill reading** (`spill_watch.py`): the teaching tool's shared
+  memory on the card, read every 10 minutes at Idle priority from outside
+  the run, with a baseline per process (its first reading once the
+  process has logged a step) and a spill at two readings in a row past it
+  by more than 64 MB. It writes in its own folder only, and names no
+  program of the run on its command line.

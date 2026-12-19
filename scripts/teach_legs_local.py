@@ -93,6 +93,27 @@ start has been logged for DRIVER_QUIET_MIN minutes.
   run: the card does not come back by itself.
 - The tool's own stops (5, 6) stand whatever the driver did.
 
+**The driver the copies-in-queue mode runs on.** The mode's order test
+read PASS on one driver: --order-test names its folder, whose
+verdict.json (written at the test's end) holds the verdict, the end and
+the driver read before its first program and after its last. A driver
+installed while no tool runs (while the user's programs hold the card,
+at a stop, across a restart of the machine) ends no tool, so under
+--copies-in-queue each start of the tool first reads the driver from
+Windows' registry and the starts of the display driver logged since the
+anchor: the later of the order test's end and this runner's last such
+reading (mode_driver.json in --out; scripts/mode_driver.py).
+- Another driver than the anchor's, or a start logged since it, writes
+  LAUNCH_WAIT naming the order test owed (or adds that line to the file
+  when it stands without it), and the start runs serialized. The driver
+  now becomes the anchor: once the order test has read PASS on it and
+  the file is removed, the starts run in the mode again, as after a
+  start the tool ended at.
+- An order test that does not read PASS on one driver writes
+  LAUNCH_WAIT.
+- A reading that gives no answer runs that start serialized, with no
+  LAUNCH_WAIT and the anchor where it was: the next start reads again.
+
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
   runner before each part and at each sample of a wait for the card.
@@ -123,10 +144,11 @@ sys.path.insert(0, str(REPO))
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, DRIVER_QUIET_MIN, UNWAITED_LAUNCHES, WAIT_COPIES_ONLY, DriverRideout, ToolStopped,
-    WatchedRunner, below_normal_priority, default_tools_python, display_driver_starts_since, display_resets_since,
-    keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    WatchedRunner, below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
+from scripts.mode_driver import ModeDriver  # noqa: E402
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
@@ -186,7 +208,11 @@ class Legs:
     """The run in `args.out` (module docstring). `runner` stands in for
     run_tool, `resets` for display_resets_since, `driver_starts` for
     display_driver_starts_since and `gpu_yield` for the policy the
-    arguments ask for (the tests replace them)."""
+    arguments ask for (the tests replace them). `drivers` and
+    `mode_starts` stand in for display_drivers and
+    display_driver_starts_since in the reading of the driver the
+    copies-in-queue mode runs on; with a stand-in for the resets and none
+    for them, nothing is read."""
 
     # Seconds between two readings of the GPU's use and of the tool's steps,
     # or of the display driver's starts while it settles.
@@ -198,7 +224,7 @@ class Legs:
     settle_s = 5.0
 
     def __init__(self, args, tool_args: List[str], runner=None, resets=None, gpu_yield=None, match_yield=None,
-                 driver_starts=None):
+                 driver_starts=None, drivers=None, mode_starts=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
         self.unwaited = WAIT_COPIES_ONLY if args.wait_copies_only else COPIES_IN_QUEUE if args.copies_in_queue else None
@@ -212,6 +238,11 @@ class Legs:
         self.driver = DriverRideout(self.out, driver_starts or (
             display_driver_starts_since if resets is None else (lambda t0: 0)))
         self.leg_driver: Optional[str] = None      # the last leg failed at a start of the display driver: how
+        # The driver the copies-in-queue mode runs on, read before each start of the tool under the flag.
+        self.mode_driver = None
+        if args.copies_in_queue and ((drivers and mode_starts) or resets is None):
+            self.mode_driver = ModeDriver(self.out, args.order_test, drivers or display_drivers,
+                                          mode_starts or display_driver_starts_since)
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -280,6 +311,35 @@ class Legs:
         log(self.out, why, name="warnings.log")
         path.unlink()
 
+    # ---- the driver the copies-in-queue mode runs on -------------------------
+    def driver_wait(self, why: str) -> None:
+        """LAUNCH_WAIT for a start that the mode's order test does not stand
+        for: written, or `why` added to it as a line of its own when the
+        file stands without it, so that the order test owed is named in it
+        whatever stood before."""
+        log(self.out, why, name="warnings.log")
+        path = self.out / LAUNCH_WAIT
+        if not path.exists():
+            self.wait_back(why, whatever_the_option=True)
+        elif why not in path.read_text(encoding="utf-8", errors="replace"):
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(why + "\n")
+            log(self.out, f"{LAUNCH_WAIT} stands; added to it: {why}")
+
+    def driver_reading(self) -> Optional[str]:
+        """Under --copies-in-queue, before a start of the tool: why this
+        start does not run in the mode, or None (module docstring, "The
+        driver the copies-in-queue mode runs on"; scripts/mode_driver.py)."""
+        if self.mode_driver is None:
+            return None
+        why, owed = self.mode_driver.read()
+        if owed:
+            self.driver_wait(f"{why}: {self.owed}")
+        elif why:
+            log(self.out, why)
+            log(self.out, why, name="warnings.log")
+        return why
+
     # ---- a part on the card -------------------------------------------------
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None,
                  runner=None) -> Optional[int]:
@@ -303,7 +363,9 @@ class Legs:
           or was stopped for the user's programs, so that it is not run
           again as it was.
         - Under UNWAITED_LAUNCHES' flags the tool's launches do not wait,
-          unless LAUNCH_WAIT stands: the flag is taken out of `cmd` then. Any end
+          unless LAUNCH_WAIT stands, or under --copies-in-queue the reading
+          of the driver (`driver_reading`) refuses this start: the flag is
+          taken out of `cmd` then. Any end
           that this method has not read as an ordinary one writes
           LAUNCH_WAIT (`wait_back`; module docstring, "The wait for the
           card"). LEG_OPEN stands while the launches do not wait, and is
@@ -313,7 +375,8 @@ class Legs:
           the leg run again. It is still not an ordinary end, so it
           writes LAUNCH_WAIT when the launches did not wait."""
         own = cmd[:cmd.index("--")]
-        if (self.out / LAUNCH_WAIT).exists():
+        refused = self.driver_reading() if COPIES_IN_QUEUE in own else None
+        if refused or (self.out / LAUNCH_WAIT).exists():
             cmd = [c for c in own if c not in UNWAITED_LAUNCHES] + cmd[len(own):]
         copies_only = any(c in UNWAITED_LAUNCHES for c in cmd[:cmd.index("--")])
         t0 = time.time()
@@ -572,7 +635,14 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     waits.add_argument(COPIES_IN_QUEUE, action="store_true",
                        help="the tool's copies go in the kernels' queue, and it waits at no copy and no launch, "
                             "until LAUNCH_WAIT stands (training/metrics/no_drain_20261219: not yet adopted)")
+    ap.add_argument("--order-test", type=Path, default=None, metavar="DIR",
+                    help=f"with {COPIES_IN_QUEUE}: the folder of the order test the mode runs on, whose "
+                         "verdict.json names its driver (module docstring, \"The driver the copies-in-queue mode "
+                         "runs on\")")
     args = ap.parse_args(argv)
+    if args.copies_in_queue != (args.order_test is not None):
+        ap.error(f"{COPIES_IN_QUEUE} and --order-test go together: the mode runs only on the driver its order "
+                 f"test read PASS on")
     if args.leg_steps < 1 or args.match_games < 1 or args.match_jobs < 1 or args.match_max_batch < 1:
         ap.error("--leg-steps, --match-games, --match-jobs and --match-max-batch must be positive")
     if not args.save_minutes > 0 or not args.step_cut_min > 0 or not args.step_stall_min > 0:

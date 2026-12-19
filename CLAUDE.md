@@ -245,7 +245,9 @@ The user's, with dates. Ask before acting against one.
   alone: no copy engine, no wait at a copy or a launch), under the same
   `LAUNCH_WAIT` rules. It is used only once a departure adopts it, after
   its order test and speed check
-  (`training/metrics/no_drain_20261219/README.md`).
+  (`training/metrics/no_drain_20261219/README.md`). It runs only on the
+  display driver its order test read PASS on (`--order-test`): each start
+  of the tool reads the driver first, and a new one writes `LAUNCH_WAIT`.
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
   logged. The legs' runner, the simple loop's and a match read it from
@@ -315,7 +317,8 @@ The user's, with dates. Ask before acting against one.
 - **`scripts/`, the runners:**
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds; `simple_loop_play.py`, a round's games), `teach_legs_local.py`
-    and `teach_local.py` (the larger network's teaching), `match_local.py`
+    and `teach_local.py` (the larger network's teaching; `mode_driver.py`,
+    the display driver its copies-in-queue mode runs on), `match_local.py`
     (`match_sides.py`, its two sides), `local_machine.py`,
     `gpu_yield.py`, `windows_api.py` (read in process: the card's memory
     counters, for every runner's yield check and the teaching's choice of

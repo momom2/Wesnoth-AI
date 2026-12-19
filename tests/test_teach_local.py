@@ -264,6 +264,9 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
     [(name, python, cmd)] = chained
     assert name == "6_teaching" and python == chain.TOOLS and cmd[0] == "scripts/teach_legs_local.py"
     assert COPIES_IN_QUEUE in cmd[:cmd.index("--")] and WAIT_COPIES_ONLY not in cmd
+    # Only on the driver pause E's order test read PASS on (scripts/teach_legs_local.py, driver_reading).
+    assert cmd[cmd.index("--order-test") + 1] == str(chain.MODE_ORDER_TEST)
+    assert chain.MODE_ORDER_TEST == chain.RUNS / "pause_e_20261219" / "order"
     tool_args = cmd[cmd.index("--") + 1:]
     leg_args = tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]
     [(full, env, open_)] = started

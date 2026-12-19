@@ -7,6 +7,8 @@ scripts/match_local.py import it.
   4101) logged since a time;
 - `display_driver_starts_since`: the times Windows configured or started a
   display adapter's driver since a time (a driver update);
+- `display_drivers`: the display adapters' drivers as Windows' registry
+  holds them, which a driver update rewrites;
 - `require_visible_gpu`: HIP_VISIBLE_DEVICES (or CUDA_VISIBLE_DEVICES) is
   set;
 - `default_tools_python`: the interpreter of the CPU tools;
@@ -41,7 +43,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -162,6 +164,41 @@ def display_driver_starts_since(t0: float) -> int:
         return DRIVER_CHECK_FAILED
     answer = r.stdout.strip()
     return int(answer) if answer.isdigit() else DRIVER_CHECK_FAILED
+
+
+DRIVERS_KEY = rf"SYSTEM\CurrentControlSet\Control\Class\{DISPLAY_CLASS}"
+DRIVER_VALUES = ("DriverDesc", "DriverVersion", "DriverDate")
+
+
+def display_drivers() -> Optional[List[Dict[str, Optional[str]]]]:
+    """The display adapters' drivers as Windows' registry holds them: for
+    each numbered key of the display class (DRIVERS_KEY, under
+    HKEY_LOCAL_MACHINE), its name and DRIVER_VALUES (None for a value it
+    lacks, or a key that could not be opened). A driver update rewrites
+    them. Read in process: nothing waits on another program. None off
+    Windows, or when no key could be read."""
+    if sys.platform != "win32":
+        return None
+    import winreg
+    rows: List[Dict[str, Optional[str]]] = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, DRIVERS_KEY) as cls:
+            names = [winreg.EnumKey(cls, i) for i in range(winreg.QueryInfoKey(cls)[0])]
+            for name in sorted(n for n in names if n.isdigit()):
+                row: Dict[str, Optional[str]] = {"key": name}
+                try:
+                    with winreg.OpenKey(cls, name) as k:
+                        for v in DRIVER_VALUES:
+                            try:
+                                row[v] = str(winreg.QueryValueEx(k, v)[0])
+                            except OSError:
+                                row[v] = None
+                except OSError:
+                    row.update({v: None for v in DRIVER_VALUES})
+                rows.append(row)
+    except OSError:
+        return None
+    return rows or None
 
 
 # A part's failed end is the display driver's when Windows logged a start of
