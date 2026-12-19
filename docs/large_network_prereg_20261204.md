@@ -3716,6 +3716,60 @@ they raise it.
     1b4a86c5; fp16: d14dfc12), with every launch waited for, not the two together nor on
     departure 12's pin. What each is worth in the run's own mode (waits at copies only) is read
     from the run's own steps after departure 13.
+- **2026-12-19, 00:47 to 00:57: pause C read, both changes ADOPT, no
+  fault.** The run stopped at step 4,210 for departure 12's move (its
+  session's "stopped" at 00:47:13). The pause was launched at 00:47:42
+  and ran from 00:47:43 to 00:56:33, exit 0. `--check-relaunch` read 0
+  at 00:56:44, with its probe right in 2.4 s. The run taught again on
+  b4717c21 from 00:58:08. Records: `training/metrics/pause_c_20261219/`
+  (README "Result", `result/`).
+  - **No display reset, no driver start, no fault and no
+    `NOT_ORDINARY`.** The probe before the checks read right in 2.6 s,
+    in float32 and float16, every element.
+  - **dq (`fix/dq-serialized` at 79c2da0e): ADOPT,** every condition of
+    its rule:
+    - the kernels' 43 tests passed, none skipped;
+    - `same_code.py` read the 10 kernels without the term as identical;
+    - dq, D and the table's gradient are the same to the bit at every
+      time step at both head sizes;
+    - the new kernel's time over the old one's is 0.938 to 0.944 at
+      64x16 and 0.888 to 0.897 at 32x12, over 5 repeats each;
+    - the host check before any launch made 1,896 checks over 474
+      launches, and the guard 1,418 on the card, with no violation.
+
+    Rows of 67 read faster still. That is a reading, not a verdict.
+  - **fp16 trunk weights (`feature/fp16-trunk-weights` at 1b213ef2):
+    ADOPT,** exact and faster:
+    - the loss and the six sums are the same in all five paired takes;
+    - no parameter that the old way repeats differs;
+    - `encoder.end_turn_token` is repeated by neither way, at 16 and 32
+      float32 spacings, within its bar of 32;
+    - 58.05 s to 56.07 s a take (3.4%), the takes of one way within
+      0.22 s;
+    - the process's own memory falls from 3,423 MB to 3,134 MB.
+
+    Chunk 143, group 21: 507 decisions, 130 time steps.
+  - **What follows.** Both branches merge into `main`. Each goes into
+    the run only through departure 13, written before the pin moves.
+    What they gain in the run's own mode (the wait at copies only) is
+    read from the run's steps after that move. Each was read here with
+    every launch waited for.
+  - **A breach of the pause's hold, on the CPU.** At 00:51:46, during
+    fp16's takes, one of this session's CPU-only agents ran a pytest of
+    2 s (`tests/test_host_copy.py`, `tests/test_teach_local.py`, at Idle
+    priority on 4 threads). Its guard printed the pause's folder but did
+    not stop. It touched neither the card nor the run's folder. Its
+    process names `teach_local`, but the pause's process checks run
+    before each part, and none ran in those 2 s. Against takes of 56 to
+    58 s, whose four timed takes lie within 0.22 s of their way, its
+    effect on the timing is too small to read.
+  - **A refused start, not the pause's.** The run's first relaunch, at
+    00:57:28, was refused ("a runner is alive"). The cause was a pytest
+    run of `tests/test_teach_legs_local.py` started at 00:57:20 by one
+    of this session's CPU-only agents. That agent's guard waited for
+    the pause's `ENDED` and not for the relaunch, so the test ran
+    during it. The run's launcher matches the tool's name on that
+    command line. The second start launched at 00:58:06.
 - **2026-12-19, 00:58: departure 12 is in effect from step 4,211. The
   run's code is b4717c21 (0.53.3).**
   - **The stop.** The STOP file was written at 00:43:39, on the word

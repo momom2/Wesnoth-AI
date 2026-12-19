@@ -1,0 +1,526 @@
+{
+ "ended": "adopt the checked-out kernel: True; rows of 67 better still: True",
+ "old_ref": "1b4a86c5",
+ "waits": {
+  "AMD_SERIALIZE_KERNEL": "3",
+  "AMD_SERIALIZE_COPY": null
+ },
+ "bounds": {
+  "group_npz_sha256": "92caadca5ee24b51b34db17dbb4133190b4934bebe59005c15788464966e9770",
+  "shapes": [
+   "64x16",
+   "32x12"
+  ],
+  "old_ref": "1b4a86c5",
+  "mirrored_sha256": "5f167ba8c9bcdcabe064c3b8dc69aca15510dfddcd4364651fcda09320490ef7",
+  "kernels": [
+   "new d32",
+   "new d64",
+   "old d32",
+   "old d64",
+   "pad3 d32",
+   "pad3 d64",
+   "without the term d32",
+   "without the term d64"
+  ],
+  "launches": 474,
+  "shared_bytes": {
+   "old d32": 11584,
+   "old d64": 14656,
+   "new d32": 11712,
+   "new d64": 14784,
+   "pad3 d32": 11968,
+   "pad3 d64": 15040,
+   "without the term d32": 3084,
+   "without the term d64": 6156
+  },
+  "checks": 1896,
+  "violations": 0,
+  "first_violations": [],
+  "reach": {
+   "Ks[j][c * 4] = (Ks dimension 0)": {
+    "largest": 15,
+    "bound": 16,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Ks[j][c * 4] = (Ks dimension 1)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Vs[j][c * 4] = (Vs dimension 0)": {
+    "largest": 15,
+    "bound": 16,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Vs[j][c * 4] = (Vs dimension 1)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kp[jj][c * 8] = (store_pairs: dst) (Kp dimension 0)": {
+    "largest": 7,
+    "bound": 8,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kp[jj][c * 8] = (store_pairs: dst) (Kp dimension 1)": {
+    "largest": 59,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kp[jj][c * 8] = (store_pairs: dst + 4) (Kp dimension 0)": {
+    "largest": 7,
+    "bound": 8,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kp[jj][c * 8] = (store_pairs: dst + 4) (Kp dimension 1)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Ks[j][c * 4] (Ks dimension 0)": {
+    "largest": 15,
+    "bound": 16,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Ks[j][c * 4] (Ks dimension 1)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Vs[j][c * 4] (Vs dimension 0)": {
+    "largest": 15,
+    "bound": 16,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Vs[j][c * 4] (Vs dimension 1)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kp[jj][c * 4] (Kp dimension 0)": {
+    "largest": 7,
+    "bound": 8,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kp[jj][c * 4] (Kp dimension 1)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Tb[i] = (Tb dimension 0)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[tid][e] = 0.f (Bn dimension 0)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[tid][e] = 0.f (Bn dimension 1)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kn[j] = (Kn dimension 0)": {
+    "largest": 15,
+    "bound": 16,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Kn[j] (Kn dimension 0)": {
+    "largest": 15,
+    "bound": 16,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[u][e] (Bn dimension 0)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[u][e] (Bn dimension 1)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "cu[seg], cu[seg + 1]": {
+    "largest": 4,
+    "bound": 5,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "pos[start + qi]": {
+    "largest": 841,
+    "bound": 842,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "q": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "g": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "o": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "dq": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "delta": {
+    "largest": 13471,
+    "bound": 13472,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "lse": {
+    "largest": 13471,
+    "bound": 13472,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "k (the segment's last key)": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "v (the segment's last key)": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "pos[start + kb + j] (the segment's last key)": {
+    "largest": 841,
+    "bound": 842,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "k": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "v": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "k[start + j0]": {
+    "largest": 862207,
+    "bound": 862208,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "k[start + j0 + 1]": {
+    "largest": 831487,
+    "bound": 831488,
+    "kernel": "old d64",
+    "launch": "time step 2 at 64x16"
+   },
+   "Kn[j], pos[start + kb + j]": {
+    "largest": 841,
+    "bound": 842,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Tb[e] (Tb dimension 0)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[tid][e] += (Bn dimension 0)": {
+    "largest": 31,
+    "bound": 32,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[tid][e] += (Bn dimension 1)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Bn[tid][e] += (a bin the zeroing and the final sum cover)": {
+    "largest": 63,
+    "bound": 64,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "dtab": {
+    "largest": 28671,
+    "bound": 28672,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   },
+   "Tb[i], tab[hd * DIST_ENTRIES + i]": {
+    "largest": 1023,
+    "bound": 1024,
+    "kernel": "old d64",
+    "launch": "time step 0 at 64x16"
+   }
+  }
+ },
+ "same_code": {
+  "rc": 0,
+  "kernels": 10,
+  "all_identical": true
+ },
+ "tests": {
+  "rc": 0,
+  "display_resets": 0,
+  "refused": null
+ },
+ "timing": {
+  "rc": 0,
+  "display_resets": 0,
+  "refused": null
+ },
+ "rows": {
+  "old": 64,
+  "new": 65,
+  "pad3": 67
+ },
+ "time": "2026-12-19 00:48:26",
+ "resources": {
+  "old": {
+   "d32": {
+    "registers": 221,
+    "scratch_bytes": 0,
+    "shared_bytes": 11584,
+    "resident_blocks": 10
+   },
+   "d64": {
+    "registers": 205,
+    "scratch_bytes": 0,
+    "shared_bytes": 14656,
+    "resident_blocks": 8
+   }
+  },
+  "new": {
+   "d32": {
+    "registers": 221,
+    "scratch_bytes": 0,
+    "shared_bytes": 11712,
+    "resident_blocks": 10
+   },
+   "d64": {
+    "registers": 205,
+    "scratch_bytes": 0,
+    "shared_bytes": 14784,
+    "resident_blocks": 8
+   }
+  },
+  "pad3": {
+   "d32": {
+    "registers": 221,
+    "scratch_bytes": 0,
+    "shared_bytes": 11968,
+    "resident_blocks": 10
+   },
+   "d64": {
+    "registers": 205,
+    "scratch_bytes": 0,
+    "shared_bytes": 15040,
+    "resident_blocks": 8
+   }
+  }
+ },
+ "shared_bytes_of_the_source": {
+  "old": {
+   "d32": 11584,
+   "d64": 14656
+  },
+  "new": {
+   "d32": 11712,
+   "d64": 14784
+  },
+  "pad3": {
+   "d32": 11968,
+   "d64": 15040
+  }
+ },
+ "spilled": {
+  "old": {
+   "d32": false,
+   "d64": false
+  },
+  "new": {
+   "d32": false,
+   "d64": false
+  },
+  "pad3": {
+   "d32": false,
+   "d64": false
+  }
+ },
+ "checked_out_backward_self_test": true,
+ "shapes": {
+  "64x16": {
+   "time_steps": 236,
+   "repeats": 5,
+   "differ": [],
+   "ms_by_repeat": {
+    "old": [
+     549.8310988545418,
+     547.9600993990898,
+     546.3540996909142,
+     545.2574974298477,
+     545.8817000389099
+    ],
+    "new": [
+     516.2802988886833,
+     517.3837987780571,
+     512.2362974882126,
+     512.0570982098579,
+     511.81640070676804
+    ],
+    "pad3": [
+     513.375797867775,
+     510.7706985473633,
+     507.9914980530739,
+     507.3335988521576,
+     507.6963991522789
+    ]
+   },
+   "longest_launch_ms": 4.398200035095215,
+   "shortest_launch_ms": {
+    "old": 0.5910999774932861,
+    "new": 0.5382999777793884,
+    "pad3": 0.5306000113487244
+   },
+   "new": {
+    "time_steps_that_differ_from_old": 0,
+    "over_old_by_repeat": [
+     0.9389798066428863,
+     0.9441997680952251,
+     0.9375536813542666,
+     0.9391106048491129,
+     0.9375958209815172
+    ],
+    "faster_than_old_at_every_repeat": true
+   },
+   "pad3": {
+    "time_steps_that_differ_from_old": 0,
+    "over_old_by_repeat": [
+     0.9336972734668632,
+     0.9321311882151463,
+     0.9297843620839618,
+     0.9304477265210472,
+     0.9300483953136565
+    ],
+    "faster_than_old_at_every_repeat": true
+   },
+   "pad3_faster_than_new_at_every_repeat": true
+  },
+  "32x12": {
+   "time_steps": 236,
+   "repeats": 5,
+   "differ": [],
+   "ms_by_repeat": {
+    "old": [
+     172.65369948744774,
+     172.32270017266273,
+     172.62079900503159,
+     171.54709973931313,
+     171.40369954705238
+    ],
+    "new": [
+     154.95579943060875,
+     154.05189917981625,
+     153.32879948616028,
+     153.55459950864315,
+     153.2247994095087
+    ],
+    "pad3": [
+     153.6600998044014,
+     153.21039961278439,
+     152.7750992923975,
+     152.517599478364,
+     152.77039977908134
+    ]
+   },
+   "longest_launch_ms": 1.1719000339508057,
+   "shortest_launch_ms": {
+    "old": 0.2669000029563904,
+    "new": 0.23729999363422394,
+    "pad3": 0.2336999922990799
+   },
+   "new": {
+    "time_steps_that_differ_from_old": 0,
+    "over_old_by_repeat": [
+     0.8974948112355643,
+     0.8939733362201286,
+     0.8882405849696653,
+     0.8951162668560891,
+     0.8939410281949407
+    ],
+    "faster_than_old_at_every_repeat": true
+   },
+   "pad3": {
+    "time_steps_that_differ_from_old": 0,
+    "over_old_by_repeat": [
+     0.8899901957535106,
+     0.889090058705392,
+     0.8850329750121501,
+     0.8890712796085344,
+     0.8912899790540637
+    ],
+    "faster_than_old_at_every_repeat": true
+   },
+   "pad3_faster_than_new_at_every_repeat": true
+  }
+ },
+ "new_bit_identical": true,
+ "pad3_bit_identical": true,
+ "pad3_better_than_new": true,
+ "bounds_on_the_card": {
+  "checks": 1418,
+  "violations": 0
+ },
+ "conditions": {
+  "1 the kernels' tests pass": true,
+  "1 same_code: the kernels without the term compile as at --old-ref": true,
+  "2 new_bit_identical": true,
+  "2 checked_out_backward_self_test": true,
+  "3 below the old kernel at 64x16 at every repeat": true
+ },
+ "adopt_new": true
+}
