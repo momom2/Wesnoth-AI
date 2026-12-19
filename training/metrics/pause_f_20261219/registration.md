@@ -36,7 +36,8 @@ that README asks.
       README). This pause was first built on note 3 at 51280120, which held b4717c21's model
       and kernels and lacked departure 13, note 1 and the teaching's EMA reading, so its takes
       would not have timed the run's code. At c1744274 they run the run's code after departure
-      14 (554355c3) with note 3's changes: the code the mode's departure would change. Note
+      14 (554355c3, the run's code since step 4,623) with note 3's changes: the code the mode's
+      departure would change. Note
       3's programs, `scripts/` and `wesnoth_ai/host_copy.py` are the same at both commits, so
       the rule, the procedure and the forms pause E's order test read are unchanged.
   - **The run session's rulings for pauses E and F,** as it wrote them (note 3's README quotes
@@ -143,10 +144,12 @@ that README asks.
 
     No call comes near 2 s. The takes run the teaching's own pass on one group of at most 200
     time steps, from note 3's tree: the run's code after departure 14 (554355c3: 9bb85614's
-    model and kernels, line for line, with note 1's pass) and note 3's `host_copy.py`. The run
-    has taught on 9bb85614 in the old way since step 4,415 (2026-12-19, 07:06): to step 4,606,
-    128 of its 192 steps were on groups of more than 200 time steps (up to 1,066 time steps in
-    a step; its longest step 395.8 s), with no display reset logged since 06:48. Note 1's forms
+    model and kernels, line for line, with note 1's pass) and note 3's `host_copy.py`, with its
+    `to_host` reads in `tools/pg_game_pass.py` and `tools/pg_teach.py`. The run taught on
+    9bb85614 in the old way for steps 4,415 to 4,622 (2026-12-19, 07:06 to 13:20), and has
+    taught on 554355c3 since step 4,623 (departure 14). To step 4,606, 128 of its 192 steps on
+    9bb85614 were on groups of more than 200 time steps (up to 1,066 time steps in a step; its
+    longest step 395.8 s), with no display reset logged since 06:48. Note 1's forms
     read exact on the card in pause D (one group of 167 time steps, every launch waited for).
     They remove 14 card-to-card copies a time step and add three one-element fills, so the
     longest call stays departure 13's dq launch, at most 4.4 ms measured. No new kernel runs:
@@ -338,4 +341,10 @@ that README asks.
     read PASS on, which the speed check's gate refuses; and the card's room over a leg. The
     takes hold the run's present memory (departure 13's pass: 3,134 MB of the card in a process
     of its own after one take of 130 time steps, pause C), each in a fresh process on one
-    group, where the run's own process on 9bb85614 read `own_mb` up to 3,818 MB.
+    group, where the run's own process on 9bb85614 read `own_mb` up to 3,818 MB. Nor does it
+    time, in either way, the refresh of departure 13's float16 copy after a step's writes
+    (96 casts and 48 card-to-card copies a step; note 3's README, "One part of a run's step
+    the takes do not time"): no forward follows a take's writes. By note 3's estimate, at
+    pause D's rate a copy, its copies take about 6 ms a step, about 0.01% of a take. They
+    wait in the old way and not in the new, so this leaves out a little of the new mode's
+    gain, not of its cost.

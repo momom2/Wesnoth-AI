@@ -19,10 +19,11 @@ kernels' own queue.
 
 This pause was first built on note 3 at 51280120. That commit branched
 from `main` at 63c78b61 and held b4717c21's model and kernels, not the
-run's code: it lacked departure 13 (9bb85614, the run's pin since step
-4,415), note 1 (the pass's forms departure 14 moves the run to, at
-554355c3) and the teaching's EMA reading. Those change the copies the mode
-acts on. So note 3 was merged with `main` at e3dbff8e (the merge commit
+run's code: it lacked departure 13 (9bb85614, the run's pin for steps
+4,415 to 4,622), note 1 (the pass's forms departure 14 moved the run to,
+at 554355c3, from step 4,623) and the teaching's EMA reading (`main`'s,
+off by default and not in the run's pin). The first two change the copies
+the mode acts on. So note 3 was merged with `main` at e3dbff8e (the merge commit
 7ed78859, then its README at c1744274, "Merged with main before pause
 F"), and this pause is pinned to c1744274: its takes time the code the
 mode's departure would change. Between 51280120 and c1744274, note 3's
@@ -119,15 +120,18 @@ How each is met:
      each, so that their copies to the host go through `to_host`.
    - **Note 3's tree is the run's code after departure 14.** c1744274
      holds `main` at e3dbff8e, and so 554355c3, the commit departure 14
-     moves the run to: 9bb85614's model and kernels (departure 13, the
-     run's pin since step 4,415) with note 1's pass, which loses 14
+     moved the run to at step 4,623 (2026-12-19, 13:20:59; the teaching's
+     `runner.log` says "code 554355c3, copies waited for"): 9bb85614's
+     model and kernels (departure 13, the run's pin for steps 4,415 to
+     4,622) with note 1's pass, which loses 14
      card-to-card copies a time step in `wesnoth_ai/own_loss.py`,
      `wesnoth_ai/pg_loss.py` and `tools/pg_game_pass.py`. `git diff
      9bb85614 c1744274` touches none of `model.py`, `packed_trunk.py`,
      `fp16_weights.py`, the `hip_*.py` files nor `rust/`. Beyond 554355c3
      it holds the teaching's EMA reading, off by default and never
      constructed by the takes, and note 3's own changes. So the takes run
-     the code the mode's departure would change ("No call near 2 s").
+     the run's present code with note 3's changes: the code the mode's
+     departure would change ("No call near 2 s").
 2. **No call near 2 s, the card's counters before each part, no start on
    the user's card:** see "Every launch, and the one departure", "Before
    and after the speed check", and "What runs, in order", step 3.
@@ -303,11 +307,15 @@ As pause E's (its README, "Before and after the order test"):
     time steps (`MAX_TIME_STEPS`, line 112), with its layers kept
     together as the run keeps them. The pass and kernels are note 3's
     tree's: the run's code after departure 14, with note 3's
-    `host_copy.py` ("How each is met", condition 1).
-  - The run has taught on 9bb85614's model and kernels in the old way
-    (copies waited for, launches not) since step 4,415 (2026-12-19,
-    07:06; `runner.log` says "code 9bb85614, copies waited for"), with
-    its layers together at every step. Its groups there are larger than
+    `host_copy.py` and its `to_host` reads in `tools/pg_game_pass.py` and
+    `tools/pg_teach.py` ("How each is met", condition 1).
+  - The run taught on 9bb85614's model and kernels in the old way
+    (copies waited for, launches not) for steps 4,415 to 4,622
+    (2026-12-19, 07:06 to 13:20; `runner.log` says "code 9bb85614,
+    copies waited for"), with its layers together at every step. It has
+    taught on 554355c3 since step 4,623 (departure 14), the same model
+    and kernels with note 1's pass. The figures here are read to step
+    4,606, all on 9bb85614. Its groups there are larger than
     any take's: to step 4,606 (12:55), 128 of its 192 steps took more
     than 200 time steps, up to 1,066 time steps in a step (step 4,514),
     and its longest step took 395.8 s (step 4,571, 683 time steps).
@@ -321,9 +329,9 @@ As pause E's (its README, "Before and after the order test"):
     "What it does not show"). They remove 14 card-to-card copies a time
     step and add three one-element fills, so the longest call stays
     departure 13's: dq launches of at most 4.4 ms measured (departure 14,
-    "No call near 2 s"). From departure 14's move on, the run's own steps
-    run the takes' code but for note 3's `host_copy.py` and its `to_host`
-    reads.
+    "No call near 2 s"). Since departure 14's move (step 4,623), the
+    run's own steps run the takes' code but for note 3's `host_copy.py`
+    and its `to_host` reads.
   - The takes' reads and writes of the weights are those of a teaching
     step (`to_host`, `copy_into`).
   - Under `k0nosdma`, the order test timed the largest copy it measured,
@@ -833,6 +841,18 @@ F's runner (`run_pause_f`).
   each process's first step aside). A take near the card's limit beside
   the user's programs shows as a spill: acts `no` in a new take, or OPEN
   for an old take's.
+- **The refresh of departure 13's float16 copy.** Since departure 13, a
+  step's first forward after its weight writes makes the trunk's float16
+  weights again: 96 casts and 48 card-to-card copies a step (note 3's
+  README, "One part of a run's step the takes do not time"). Neither way's
+  takes time it: the timed gradient follows the untimed one with no write
+  between them (`speed_check.py` lines 218 and 221), and no forward
+  follows the take's writes and `weights_changed` (lines 231 to 236). By
+  note 3's estimate, at pause D's rate a copy, the 48 copies take about
+  6 ms a step, about 0.01% of a take. They wait in the old way and not in the
+  new, so leaving it out leaves out a little of the new mode's gain, not
+  of its cost. D, the mode's number in the run, reads the run's own
+  steps, refresh included.
 
 ## Running it
 

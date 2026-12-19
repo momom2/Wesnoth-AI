@@ -121,10 +121,11 @@ SPEED_LATEST_S = SPEED_START_S + SPEED_TAKES * sum(SPEED_EACH_S.values()) + SPEE
 # gradients of the group (an untimed warm-up and the timed one) and about 40 s more (EXPECTED_TAKE_S): at the run's
 # own rate in the old way (SECONDS_PER_TIME_STEP's low end) on a group of the run's median size, 13.8 minutes for the
 # six; at note 3's 0.44 s a time step on a group of the most the check takes (MAX_TIME_STEPS), 21.6. The low end is
-# a step of the run's code since step 4,415, whose model and kernels (9bb85614, departure 13) the takes run, with note
-# 1's pass (departure 14) and note 3's host_copy.py (README.md, "No call near 2 s"); the run's slowest such step, 0.388
-# s a time step (step 4,439), gives 19.5 minutes on 200, under the top. Pause D's take, every launch waited for, took
-# 64.06 s on 167 time steps (PAUSE_D_TAKE): scaled to 200, six takes in 19.3 minutes, inside the range.
+# a step of the run's code for steps 4,415 to 4,622 (9bb85614, departure 13), whose model and kernels the takes run,
+# with note 1's pass (departure 14, the run's code since step 4,623) and note 3's host_copy.py and to_host reads
+# (README.md, "No call near 2 s"); the run's slowest such step, 0.388 s a time step (step 4,439), gives 19.5 minutes
+# on 200, under the top. Pause D's take, every launch waited for, took 64.06 s on 167 time steps (PAUSE_D_TAKE):
+# scaled to 200, six takes in 19.3 minutes, inside the range.
 MAX_TIME_STEPS = 200                     # speed_check.py's: the next group of at most this many time steps
 # The run's median on 9bb85614 (log.jsonl, steps 4,415 to 4,606: its 64 steps of at most 200 time steps, every one
 # with the copies waited for and the layers together), and note 3's figure (every launch waited for).
