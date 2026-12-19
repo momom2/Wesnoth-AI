@@ -117,7 +117,9 @@ run), before the run's session is told to write the STOP file.
       goes on serialized until the cause is found and recorded.
   - **The relaunch check** (condition 4; `run_pause_d.py --check-relaunch`, after `ENDED` and
     before the STOP file goes):
-    - 0: clear, and a fresh card probe read right;
+    - 0: clear, and a fresh card probe read right. After an `ENDED` beginning `2 not started`,
+      with no marker standing and no process of the run or the pause alive, 0 with no probe:
+      nothing of the pause reached the card, so the user's programs do not hold the relaunch;
     - 4: something stands first, each line with what to do. A process of the run or of the
       pause alive, or a card that is the user's or whose counters were not read, gives 4 with no
       probe run. A marker above, the runner's unread end among them, gives 4 once the probe has
