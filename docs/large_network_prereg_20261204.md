@@ -3326,6 +3326,34 @@ session to read it.
       move:** a tool on `main`, with a test, that computes the rule's
       statistic from the run's own files, before the first counted
       row (step 5,200).
+    - **Change 7 (2026-12-19, 20:51, before step 4,901 is taken):
+      (h) is read against a second window before too.**
+      - **Why.** The window before as registered, steps 4,725 to
+        4,824 (16:20 to 19:18), read 97.5 ± 3.0 ms a decision.
+        Departure 14's window after (4,623 to 4,722) read 90.3 ±
+        1.8, and steps 4,825 to 4,885 read 91.7 ± 3.4. CPU jobs of
+        the improving session's ran beside every step of the window
+        (the players' KL entry of 20:50). Its groups were heavier
+        too: 1,087 decisions and 292 time steps a step, against
+        1,025 and 265 before it and 947 and 249 after. So the jobs'
+        share of the rise is not established. A window before made
+        slower by them would hide a slowdown of the same size.
+      - **The second window before: steps 4,901 to 5,000,** the last
+        100 steps of the same process, read with the same estimator.
+      - **(h) fires if the window after is slower than either window
+        before** by more than its line: the larger of the formula's
+        two standard errors of that difference and 10%. Both
+        readings are recorded whatever they say.
+      - **What the second window costs.** It is not a process's
+        first 100 steps, so the age effect of departure 14's (c),
+        +1.44 ± 0.77% if real, does not cancel against it. With no
+        change the window after would read slower by about that
+        much, which is small against the line.
+      - **Beside the run from step 4,901 to step 5,100:** no CPU job
+        of the project's sessions but short ones, each recorded with
+        its times: a targeted test of minutes, and this session's
+        reads of the logs. Its checks at the move run while the
+        match plays or the run is stopped.
 
 ## Results
 
@@ -7360,3 +7388,16 @@ they raise it.
     share of it is not established. No CPU job of the improving
     session's is planned for departure 15's window after (steps 5,001
     to 5,100).
+- **2026-12-19, 20:51: departure 15's speed line (h) gains a second
+  window before, steps 4,901 to 5,000 (item 15, change 7).** Written at
+  step 4,887, before any step of that window is taken.
+  - The window before as registered (4,725 to 4,824) read 97.5 ± 3.0
+    ms a decision, against 90.3 ± 1.8 over departure 14's window after
+    and 91.7 ± 3.4 over steps 4,825 to 4,885. The improving session's
+    CPU jobs ran beside all of it (the players' KL entry of 20:50),
+    and its groups were heavier. Which of the two made it slower is
+    not established.
+  - (h) now fires if the first 100 steps after the relaunch are slower
+    than either window before by more than its line.
+  - From step 4,901 to step 5,100 no CPU job of the project's sessions
+    runs beside the run but short ones, each recorded with its times.
