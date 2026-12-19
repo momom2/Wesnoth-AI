@@ -59,10 +59,13 @@ where things stand.
     fifth leg's end, step 5,000, in a stop of its own. Two averages
     are read every 200 steps, for about 1.5 to 1.7% more time by
     the draft's estimate, and nothing taught changes.
-  - **Pause F is registered** (2026-12-19, 14:20): a check on the
-    card of the copies-in-queue mode's speed, in a stop of its own
-    of 45 minutes at most, after the reading at step 4,722 and at
-    step 4,900 or before. It changes nothing in the run.
+  - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
+    the card of the copies-in-queue mode's speed. One group's take
+    was 5.25% faster in that mode than in the run's, with the loss
+    and sums the same to the bit and no fault. It changed nothing in
+    the run, which stood 12.5 minutes at step 4,724. The mode needs
+    a departure of its own, after departure 15 and no earlier than
+    step 5,400.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one
@@ -1198,6 +1201,17 @@ both sides, 3,200 decisive games on the same seeds:
           groups' tokens counted, over 205 of them), inside the
           reading's band: not resolved.
         - The departure's speed reading comes at step 4,722.
+      - **2026-12-19, 16:17: the run stood for 12.5 minutes at step
+        4,724 for a registered check on the card** (pause F, the
+        speed of the copies-in-queue mode: the same document's
+        entries of 14:20 and 16:22).
+        - Before it, departure 14's speed criterion was read at step
+          4,722 and did not fire (the entry of 16:06).
+        - The check read ADOPT with no fault and no display reset,
+          and left nothing that asks for the wait at each launch.
+        - The leg started again at 16:17:52 on 554355c3, copies
+          waited for, at step 4,725. No step was taken again.
+        - Departure 15's stop comes next, at the fifth leg's end.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

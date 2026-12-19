@@ -7162,3 +7162,64 @@ they raise it.
     token counts were taken. The last group taken was then group 4
     of chunk 161's 30, so the next was well within the rule (at most
     22). The tool ended at 16:05:20, its state saved at step 4,724.
+- **2026-12-19, 16:22: the run stood from 16:05 to 16:17 for pause F
+  and teaches again on 554355c3 from step 4,725. Pause F read ADOPT.
+  The run session's ruling on what follows: departure 15 first, the
+  mode after it.**
+  - **The stop.** The STOP was written at 16:02:49, once the token
+    counts of departure 14's reading were taken. The tool ended at
+    16:05:20, its state saved at step 4,724 (chunk 161, the next
+    group 6 of 30). The probe at the stop read 0.774.
+  - **Pause F** ran from 16:05:39 to 16:15:53, started by the
+    improving session's watcher 19 s after the tool's end. `CARD_DONE`
+    stood at 16:15:42 and `ENDED` reads "0 read". Its result is the
+    improving session's to record. From its summary: ADOPT. The loss
+    and sums are the same to the bit in all six takes; the new mode's
+    takes show no use of the copy engine; and a take of one group of
+    130 time steps took 35.64 s in the new mode against 37.62 s in
+    the run's, 5.25% less. In the run's own mode one parameter's
+    gradient did not repeat to the bit (`encoder.end_turn_token`, as
+    in pause D), and the rule sets it aside.
+  - **Read before the relaunch,** by the run's session:
+    - its own `--check-relaunch` at 16:17, from the pause's worktree
+      at 8b70a09a: exit 0, the fresh card probe right in 2.4 s, and no
+      "note:" or "hold:" line;
+    - no `OPEN`, `NOT_ORDINARY` or `FAULT` in the pause's folder, and
+      in the run's folder the session's STOP alone;
+    - no display reset and no start of the display driver since
+      13:20;
+    - no program of the run or of the pause alive (one CPU reading of
+      the improving session's was, which names no tool of the run),
+      and the card at 920 MB.
+  - **The relaunch.** The session removed its STOP at 16:17:46, its
+    text checked, and started the restart task. The run was launched
+    at 16:17:52, and the leg line of 16:17:54 reads "code 554355c3,
+    copies waited for". The three "built for gfx1032" lines follow,
+    and the tool goes on from step 4,725 with a step's layers kept
+    together (the other programs hold 923 MB). The card stood 12.5
+    minutes.
+  - **The first steps.** step 4,725: 1,458 decisions in 148 s, 101.6 ms a
+    decision (policy CE 1.482, KL from the players 0.682, value CE 0.674).
+    A process's first step carries its first builds. No line of the new
+    process is above INFO, and no step was taken again.
+  - **What follows, the run session's ruling on the order.** The
+    mode's departure (the copies-in-queue mode, note 3) may now be
+    drafted. Departure 15 keeps its stop at the fifth leg's end, and
+    the mode's move comes no earlier than step 5,400, at a stop of
+    its own.
+    - With the averages on, the tool compares the card's parameters
+      with the weights of record bit for bit every 200 steps. That
+      reads the very thing a change of how copies wait could break,
+      so the mode is better adopted under it.
+    - The averages' lines that have not yet run on the card then run
+      first in the mode the run has taught in since 2026-12-16, not
+      in a new one.
+    - Departure 15's 100 steps and its first 400-step window are
+      then read in one mode.
+    - The order costs the mode's gain over about 400 steps: about
+      half an hour of teaching at 5%.
+    - The mode changes a rule of CLAUDE.md's section on the card
+      (the legs wait at each copy only). Its departure says what it
+      changes there, and that change is the run session's to make
+      and to say to the user in plain terms, not the improving
+      session's.
