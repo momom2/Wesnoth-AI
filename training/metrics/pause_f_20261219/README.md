@@ -1,0 +1,813 @@
+# Pause F, 2026-12-19: note 3's speed check, in a stop of its own
+
+This must be registered on `main` before anything here runs:
+`docs/large_network_prereg_20261204.md`, the entry of 2026-12-19 "pause
+F, note 3's speed check in a stop of its own". Its draft is
+`registration.md` in this folder. This file is that entry's detail,
+written on the branch `test/pause-f-20261219` before anything runs. Where
+the two differ, the entry on `main` stands. The result goes into this
+file and into that entry, whatever it says.
+
+## Why
+
+Note 3 of the staging study is the copies-in-queue mode
+(`exp/no-drain-mode` at 51280120; its README is
+`training/metrics/no_drain_20261219/README.md` on that branch). It would
+run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime:
+no copy engine, and every copy between the host and the card made in the
+kernels' own queue.
+
+Pause E ran its extended order test in a stop of its own on 2026-12-19,
+10:14 to 10:18. It read PASS on this driver, and it met the run session's
+bar for this pause: the 16 MiB copy took at most 2.12 ms to the card and
+1.50 ms to the host under `k0nosdma`, against 200 ms (pause E's README,
+"Result"). By ruling (c), that result is what schedules this pause.
+
+The speed check is the second reading. It asks whether a teaching step is
+faster in the mode than in the run's own mode (departure 11: the copies
+waited for), and whether the step's gradient is the same. Only a decision
+of ADOPT lets the mode's departure be written, and even then that
+departure takes effect only on its own conditions. Nothing in this pause
+changes the run.
+
+## The run session's conditions and rulings
+
+The run session set seven conditions for pause C, and they hold here. On
+2026-12-19 at 03:10 it ruled for pauses E and F, as note 3's README quotes
+it ("The run session's rulings for pauses E and F"):
+
+> (a) Condition 1, for pauses E and F, reads: nothing unwaited runs before
+> the order test has read PASS on this driver, and any end not ordinary
+> means LAUNCH_WAIT. Why it is the run session's to allow and not the
+> user's: in the new mode the copies from the host still wait in the code
+> (to_device, copy_into) and to_host drains, so neither pause runs the old
+> walk's stages from s5L on (host copies unwaited with the copy engine on);
+> those stay the user's to allow, and no reading may turn those waits off
+> without saying so first. Also: k0 stays the LAST setting of the order
+> test, and nothing follows it on the card but the relaunch check's waited
+> probe.
+>
+> (b) The direct LEG_OPEN and LAUNCH_WAIT writes in the run's folder are
+> allowed, inside the usual pause runner (STOP "pause E, <date>:", a card
+> probe before, CARD_DONE and ENDED, --check-relaunch with a fresh probe).
+> Limits: those two files only; LEG_OPEN is written only while the run's
+> STOP with the pause's prefix stands and no LEG_OPEN stands already; a
+> check removes only the LEG_OPEN it wrote (compare its text); it never
+> removes LAUNCH_WAIT or the STOP. --check-relaunch says so when LEG_OPEN
+> or LAUNCH_WAIT stands, so the run session knows the relaunch will be
+> serialized. A LAUNCH_WAIT written this way is the run session's to
+> remove, once its cause is found and recorded.
+>
+> (c) Two stops, 45 min each from "stopped": pause E is the order test
+> alone; pause F (the speed check) is NOT built now. E's result goes to
+> the run session before F is scheduled: the verdict, and the copies' own
+> time in k0nosdma. The run session's bar for F: PASS, and the 16 MiB copy
+> under 200 ms each way in that mode. As written, speed_check.py refuses
+> unless the order test read PASS "in this pause" (its end after the run's
+> STOP was written); with two stops that must become: PASS on this driver,
+> no start of the display driver logged since, no LAUNCH_WAIT.
+>
+> (d) Pause E at the first stop after departure 13's 100 steps are read
+> (2026-12-19, late morning at the earliest); its registration on main and
+> its branch's CI green first. No pause while a leg's match plays. A
+> fault: the STOP stays, nothing is relaunched until the card computes,
+> the restart is the run session's to order.
+
+How each is met:
+
+1. **Condition 1, as ruling (a) words it for this pause.**
+   - **The order test has read PASS on this driver.** Pause E's
+     `order\verdict.json` reads PASS. The runner checks it before the
+     pause (verdict PASS, its end recorded, the bar met). The speed check
+     checks it again at its own gate: the records read PASS again, the
+     display driver now is the one the order test recorded before its
+     first program and after its last, no start of the display driver has
+     been logged since the order test ended, and there is no
+     `LAUNCH_WAIT` (`order_test_refusal`, `speed_check.py` lines 267 to
+     298 at 51280120).
+   - **The one departure from condition 1 as pauses C and D read it:**
+     the speed check's six takes run with their launches not waited for
+     ("Every launch, and the one departure").
+   - **Neither way runs stages from `s5L` on.** In the old way the copies
+     wait (`AMD_SERIALIZE_COPY=3`, the run's own mode since departure 11).
+     In the new way there is no copy engine at all (`PAL_DISABLE_SDMA=1`),
+     and the copies from the host still wait in the code (note 3's
+     `host_copy.py`). No `k0` runs: the speed check has no such setting.
+   - **What follows on the card.** Nothing follows the takes but
+     `--check-relaunch`'s probe, whose launches wait.
+   - **Any end not ordinary means `LAUNCH_WAIT`** ("Stops").
+   - **No new kernel runs.** The takes run the teaching's own pass with
+     the project's kernels. In the library, note 3 changes only
+     `wesnoth_ai/host_copy.py`. It also changes `tools/pg_teach.py` and
+     `tools/pg_game_pass.py`, four lines each, so that their copies to the
+     host go through `to_host`.
+2. **No call near 2 s, the card's counters before each part, no start on
+   the user's card:** see "Every launch, and the one departure", "Before
+   and after the speed check", and "What runs, in order", step 3.
+3. **Pause A's kill criteria:** see "Stops". A display reset, a driver
+   start, a HIP error, a crash, a hang or a survivor is a fault. After one,
+   nothing more runs on the card, and the restart is the run session's to
+   order.
+4. **A fresh probe after the last part:** `--check-relaunch` ("Running
+   it", step 6).
+5. **The bound,** 45 minutes from "stopped": see "The bound", with the
+   75-minute rule.
+6. **The pinned worktree:** no part reads it ("The pinned worktree").
+7. **The STOP,** "pause F, <date>:", written after "registered on main, CI
+   green": "Running it", step 1. The runner takes "pause F" with any date,
+   and no other pause's STOP. The speed check makes the same check
+   (`--stop-prefix "pause F"`, with no letter or digit right after it).
+- **(b), the run's folder:** see "The run's folder". The speed check
+  writes `LEG_OPEN` and `LAUNCH_WAIT` there under note 3's code
+  (`check_marks.py` at 51280120). The runner writes nothing there; it
+  compares the folder before and after the speed check. `--check-relaunch`
+  says when either file stands, and removes neither.
+- **(c), the gate:** "PASS on this driver, no start of the display driver
+  logged since, no LAUNCH_WAIT". This is the speed check's own gate at
+  51280120. The runner's checks before the pause read pause E's verdict
+  too.
+- **(d), when:** see "When and where".
+
+## When and where
+
+- **When:** at a stop of the run's session's choosing, not while a leg's
+  match plays, once this pause's entry is on `main` and this branch's CI
+  is green. More precisely:
+  - after the teaching has stopped at a step's edge on a STOP file in its
+    folder whose text begins with `pause F` (a STOP the run writes for a
+    fault, another pause's or a departure's is never taken for it), and
+    its programs have exited;
+  - before it is started again.
+
+  The runner refuses to start otherwise.
+- **Read:**
+  - the run's folder
+    `C:\Users\momom2\wesnoth_runs\large_network\teaching`: its STOP,
+    `LAUNCH_WAIT`, `LEG_OPEN` and `log.jsonl`'s last step. The speed
+    check also reads its `state.pt` and `config.json`, read only;
+  - the simple loop's folder `C:\Users\momom2\wesnoth_runs\simple_loop`
+    (the stored games of rounds 609 to 1027, which the takes replay);
+  - pause E's `order\` folder,
+    `C:\Users\momom2\wesnoth_runs\pause_e_20261219\order`;
+  - note 3's worktree `C:\Users\momom2\wt\note3`.
+
+  The runner writes nothing in any of them. The speed check writes
+  `LEG_OPEN` and `LAUNCH_WAIT` in the run's folder, as ruling (b) allows
+  ("The run's folder").
+- **Outputs:** `C:\Users\momom2\wesnoth_runs\pause_f_20261219\`, which
+  must be absent or empty. If a start is refused before anything ran, the
+  next start moves that folder's contents aside into `refused_<time>\`.
+  The runner refuses an `--out` inside any folder it reads.
+
+## What runs, in order
+
+The runner is `run_pause_f.py`, run from this worktree
+(`C:\Users\momom2\wt\pausef`) with the repository's CPU venv. It is pause
+E's runner with one part, the speed check, in place of the order test. In
+order:
+
+1. **Its environment.** As pause E's (`f_checks.clean_environ`, pause E's
+   function): it takes every variable of the GPU runtimes and torch's
+   allocator out of its own environment, except `HIP_VISIBLE_DEVICES` and
+   `HIP_PATH*`. `results.json` names what it took out.
+   - The speed check gives each take exactly its way's variables
+     (`tool_env`, `scripts/local_machine.py` at 51280120).
+   - Each take refuses to run under any of note 3's
+     `RUNTIME_MODE_SETTINGS` other than its way's. So a variable left in
+     the runner's environment would otherwise end the check as NOT RUN.
+2. **Its clock.** `runner.log`'s line `pause F started at` names three
+   times: when `CARD_DONE` must stand (36 minutes from the runner's
+   start), when `ENDED` must stand (2 more), and when `--check-relaunch`
+   must end (3 more).
+3. **The checks before the pause** (`f_checks.preflight`; "Stops"), then
+   **the user's programs**: if the card is theirs, or its counters cannot
+   be read, the pause ends at once (exit 2) with nothing on the card, and
+   waits for a later stop.
+4. **The card probe** (pause C's `card_probe.py`), run once, and started
+   only with 32.8 minutes left. If it does not read right, the speed check
+   does not run.
+5. **The speed check,** started only with 30.5 minutes left and the card
+   free. It is cut at 34 minutes, or at what is left less 1.5, whichever
+   comes first: at least 29 minutes ("The bound").
+6. **`CARD_DONE`**, once no process of the pause is alive.
+7. **On the CPU,** within 2 minutes: one reading of Windows since the
+   pause began, the takes the speed check recorded (whatever ended it),
+   `results.json`, `summary.txt` and `ENDED`.
+
+### Before and after the speed check
+
+As pause E's (its README, "Before and after the order test"):
+
+- **The user's programs** (pause C's `card_theirs`):
+  - an engine at 25% or more, or 3,600 MB held by other programs, counts
+    as theirs;
+  - a counter that cannot be read counts as theirs;
+  - a reading that says the card is theirs is taken again 10 s later, and
+    the second reading decides.
+- **Before the speed check,** in order:
+  1. the minutes left (30.5), with no query of Windows;
+  2. the run's folder: the pause's STOP, no `LAUNCH_WAIT`, no `LEG_OPEN`;
+  3. no tool of the run alive ("What the process list matches");
+  4. no display reset or driver start since the pause began, both counts
+     readable;
+  5. no `ABORT`;
+  6. the user's programs;
+  7. the minutes again.
+
+  Then the run's folder is read as it stands: its STOP's text,
+  `LAUNCH_WAIT`'s and `LEG_OPEN`'s, each or none.
+- **While it runs,** every 2 s:
+  - the processes under the runner are recorded. Each take is a process
+    of the speed check's, with three replay processes of its own; the
+    speed check's sampler of the card's engines starts PowerShell
+    queries;
+  - what its logs gained is read: its console `speed.log`, and the `.log`
+    files in `speed\` (its takes' `takes.log`, and its `run_tool`'s
+    `runner.log`). A HIP error's text there ends it at once, with its
+    process tree killed, and ends the pause with a fault;
+  - every 10 s, Windows' display resets and starts of the display driver
+    since the pause began are read in the runner's process (pause D's
+    `card_events_now`). A count above 0 ends it the same way;
+  - an `ABORT` file is looked for.
+
+  The user's programs are the speed check's own to read (its exit 2).
+  That reading fails open: it is `scripts/gpu_yield.py`'s own, which
+  takes a counter it cannot read for a free card. It is taken once before
+  its first take, and every 30 s while a take runs. The reading that
+  fails closed is the runner's, once, before the speed check starts.
+- **After it,** whatever ended it:
+  1. its processes get 8 s to be gone (one left is a fault, and there is
+     no `CARD_DONE`);
+  2. the run's folder is read again and compared ("The run's folder");
+  3. `CARD_DONE`;
+  4. Windows since the pause began, read once;
+  5. the takes it recorded (`f_readings.read_takes`);
+  6. its end ("How the runner reads the speed check's ends").
+
+## Every launch, and the one departure
+
+- **The probe** waits at every launch: pause C's `probe_env`,
+  `AMD_SERIALIZE_KERNEL=3`, with no `AMD_SERIALIZE_*` or `AMD_LOG*`
+  inherited. `--check-relaunch` first takes the runtime variables out of
+  its own environment (`clean_environ`), so its probe runs under the same
+  environment as the first, whoever runs it.
+- **The speed check** is started through `run_tool(...,
+  serialize=False)` (`run_pause_f.py`, `Pause.tool`), as pause E started
+  the order test. Its step line in `runner.log` says "unserialized". The
+  runner's environment holds `HIP_VISIBLE_DEVICES=1` and no other GPU
+  runtime variable (step 1).
+- **Each take** runs in a fresh process under its way's settings alone,
+  in the order old, new, new, old, old, new (`speed_rule.ORDER`):
+  - old: `--wait-copies-only`, `AMD_SERIALIZE_COPY=3`, every copy waited
+    for, as the run teaches now;
+  - new: `--copies-in-queue`, `PAL_DISABLE_SDMA=1`.
+
+  In neither way do the launches wait. **This is the one departure from
+  condition 1 as pauses C and D read it**, which ruling (a) allows once
+  the order test has read PASS on this driver. A test runs the speed
+  check's stand-in with each of note 3's `RUNTIME_MODE_SETTINGS` and
+  other runtime variables in the runner's environment, and finds none of
+  them in its own.
+- **No call near 2 s:**
+  - Each take runs the teaching's own pass, on one group of at most 200
+    time steps (`MAX_TIME_STEPS`, line 112), with the run's own kernels,
+    its layers kept together as the run keeps them. The run's step 4,522
+    took a group of 164 time steps through the same pass and kernels, in
+    the old way, with no display reset.
+  - The takes' reads and writes of the weights are those of a teaching
+    step (`to_host`, `copy_into`).
+  - Under `k0nosdma`, the order test timed the largest copy it measured,
+    16 MiB, at 2.12 ms.
+- **The machine is held awake** by the runner and by the speed check
+  (`keep_awake`). Each is a request of its own thread's that ends with its
+  process.
+
+## The card probe
+
+Pause C's `card_probe.py`, run by pause C's `checks.run_probe`, unchanged
+(pause D's README, "The card probe"). It runs once in the runner before
+the speed check (`card_probe.log`), and once in `--check-relaunch` after
+it (`relaunch_probe.log`).
+- An end that may be the card's is a fault: a survivor, a HIP error's
+  text, no end within 120 s, or a crash's status.
+- Any other end that is not the probe reading right stops the pause (exit
+  2, `NOT_ORDINARY`).
+
+## The speed check (expected 15 to 22 minutes; note 3's estimate is about 30)
+
+    <ROCm python> training\metrics\no_drain_20261219\speed_check.py --run C:\Users\momom2\wesnoth_runs\large_network\teaching \
+        --stop-prefix "pause F" --games-run C:\Users\momom2\wesnoth_runs\simple_loop --rounds 609 1027 \
+        --order-test C:\Users\momom2\wesnoth_runs\pause_e_20261219\order --out C:\Users\momom2\wesnoth_runs\pause_f_20261219\speed
+
+This is the command note 3's README registers ("Running them"). It runs
+from `C:\Users\momom2\wt\note3` at 51280120, which is its working folder.
+`--python` is left at its default, the interpreter that runs it (the ROCm
+venv's), and `--workers` at 3 replay processes. Its six takes are each cut
+at 15 minutes (`CUT_MIN`, line 113). In short (its docstring and note 3's
+README give the rest):
+
+- **Its refusals** (exit 2, "not started: ...", line 386; nothing runs on
+  the card):
+  - a checkout under the pinned root;
+  - an output folder in the run's folder or under the pinned root, or one
+    that is not empty;
+  - the run's STOP not standing, or not beginning with `--stop-prefix`
+    followed by no letter or digit;
+  - `LEG_OPEN` or `LAUNCH_WAIT` standing;
+  - a tool of its list alive outside its own tree and its ancestors
+    (pause A's `tools_alive` with note 3's names, `check_marks.py` lines
+    75 and 76);
+  - its gate on the order test (`order_test_refusal`, lines 267 to 298):
+    the order test's records not reading PASS again, its `verdict.json`
+    not PASS or with no end, the bar unmet, the display driver unreadable
+    or changed since the order test, or a start of the driver since the
+    order test ended (or a count that could not be read).
+
+  If the user's programs hold the card, it prints "not started, the card
+  is the user's (...)", line 394.
+- **Its marks** (`check_marks.open_marks`, line 399):
+  - `LEG_OPEN` is created in the run's folder and never written over. Its
+    second line is "the copies-in-queue speed check
+    (training/metrics/no_drain_20261219/speed_check.py, out <its
+    folder>)";
+  - then its own `OPEN` goes in its folder;
+  - before each take it reads both again. It starts no more takes when
+    the STOP is no longer the pause's, or `LEG_OPEN` is not its own
+    ("stopped before take <n>: ...", line 412).
+- **After each take** it waits 10 s (neither way's launches wait), then
+  reads the display resets (strict) and the starts of the driver since the
+  take began (lines 421 and 425).
+- **Its ends:**
+  - **5, a fault** (lines 427 to 429; `fault`, lines 320 to 327): a take
+    that failed or was cut, or a reset or driver start after one. It
+    writes `FAULT` in its folder, appends the same text to the run's
+    `LAUNCH_WAIT`, and removes its `OPEN` and its own `LEG_OPEN`;
+  - **2, an ordinary stop.** Its `OPEN` is removed, and so is its own
+    `LEG_OPEN` (another's is left standing). The lines are "stopped at
+    take <n> (<why>)" for the user's programs (line 433), and "take <n>
+    (<way>) was not run (takes.log)" for a take that refused or could not
+    run (line 435);
+  - **0, a decision.** `result.json` holds `speed_rule.decide`'s result
+    and the six takes (line 446), and both marks are removed (line 450).
+    It prints the decision.
+
+  A check that is killed, or ends in a traceback after its marks, leaves
+  its `OPEN` and its `LEG_OPEN`.
+
+### How the runner reads the speed check's ends
+
+First come the ends the runner reads itself (`Pause.tool`), in this
+order. They are the same as pause E's:
+
+| What the runner finds | Verdict | Pause's exit |
+|---|---|---|
+| a process of it still alive 8 s after its end | FAULT, and no `CARD_DONE` | 5 |
+| a display reset or a driver start since the pause began, in the one reading after `CARD_DONE` | FAULT | 5 |
+| a HIP error's text in its console or a take's log, or a HIP error or a reset the poll saw (it was then killed on sight) | FAULT | 5 |
+| `ABORT` read after it wrote its own `FAULT` and before it exited | FAULT, with its `FAULT`'s text | 5 |
+| `ABORT` while its takes ran (its `OPEN` stands; its `LEG_OPEN` stays in the run's folder) | STOPPED, and `NOT_ORDINARY` | 2 |
+| `ABORT` before its marks (no `OPEN` of its own) | STOPPED, ordinary | 2 |
+| a status over 255 or below 0 (a crash) | FAULT | 5 |
+| still alive at the runner's cut (its `LEG_OPEN` stays) | FAULT: it may have hung | 5 |
+
+Then comes its own end (`f_readings.read_speed`), in this order:
+
+| What the runner finds | Verdict | Pause's exit |
+|---|---|---|
+| its `FAULT`, or its exit 5 | FAULT, with `FAULT`'s text, and whether the run's `LAUNCH_WAIT` holds it ("appended") or the session must write it | 5 |
+| its `OPEN` standing after its end (any exit) | FAULT: its takes ended without it reading their end | 5 |
+| its own `LEG_OPEN` standing in the run's folder after its end | FAULT: the same, seen from the run's side | 5 |
+| exit 0 with ADOPT, OPEN or DO NOT ADOPT in `result.json` | that decision | 0 |
+| exit 2 with no `result.json`, its console saying "not started, the card is the user's (" or "stopped at take <n> (" | STOPPED | 2 |
+| exit 2 with no `result.json`, "stopped before take <n>: ": the run's STOP or its `LEG_OPEN` changed under it | STOPPED, and `NOT_ORDINARY` | 2 |
+| exit 2 with no `result.json`, otherwise (a refusal, its gate on the order test among them, or "take <n> (<way>) was not run") | NOT RUN | 3 |
+| any other end: exit 0 without a decision in `result.json`, exit 2 beside `result.json`, exit 1 (a traceback), any other status | FAULT: none of its own ends (note 3's README, "After a fault") | 5 |
+
+Every FAULT, and every end not read as ordinary, goes to `NOT_ORDINARY`.
+
+### The takes, on every end
+
+Each take appends its row to `speed\takes.jsonl` at its end
+(`speed_check.py`, `worker`), before the speed check goes on to the next
+take. A stop, a refusal of a later take, a fault or a cut leaves no
+decision, but the rows stand. So the runner reads them on every end
+(`f_readings.read_takes`, called in `Pause.run` after the reading of
+Windows). It reads:
+- each take's way, its settings (and whether they are exactly its way's),
+  its seconds (gradient, reads, writes), its group, its loss's bits and
+  its time;
+- whether the ways so far follow `speed_rule.ORDER`;
+- any line it cannot read.
+
+They are informative only: a decision reads all six, and only
+`speed_rule.decide` makes it. `results.json` keeps them, and
+`summary.txt` lists them.
+
+## The run's folder (ruling (b))
+
+- **The speed check writes there,** under note 3's code:
+  - `LEG_OPEN`, while its takes run. It is created only under the
+    pause's STOP and only when none stands, and its end removes it only
+    when it holds its own text;
+  - on a fault, its `FAULT`'s text appended to `LAUNCH_WAIT`.
+
+  Nothing of it removes `LAUNCH_WAIT` or the STOP (`check_marks.py` at
+  51280120).
+- **The runner writes nothing there.** It reads the folder before the
+  speed check and after it (`e_readings.run_folder`,
+  `f_readings.run_folder_after`):
+  - **its own `LEG_OPEN` left** (the second line names the speed check
+    and this pause's `speed\` folder) means the speed check did not read
+    its takes' end: a fault (above). The legs' next start turns it into
+    `LAUNCH_WAIT` (`scripts/teach_legs_local.py`, `Legs.close_open_leg`),
+    and the relaunch is serialized;
+  - **`LAUNCH_WAIT` appended with its `FAULT`'s text** is recorded
+    ("appended");
+  - **anything else is `NOT_ORDINARY`**, since something of the run may
+    have run beside the pause: a `LEG_OPEN` that is not its own,
+    `LAUNCH_WAIT` written or changed other than with its `FAULT`, or the
+    STOP changed.
+- **`--check-relaunch` says when `LEG_OPEN` or `LAUNCH_WAIT` stands**
+  (`f_checks.run_folder_notes`), whatever its exit, and removes neither:
+  - a line beginning `note: LEG_OPEN stands` says whose it is, and that
+    the relaunch will be serialized;
+  - a line beginning `note: LAUNCH_WAIT stands` says the relaunch will be
+    serialized, and that removing it is the run session's, once its cause
+    is found and recorded.
+
+  The speed check's own `LEG_OPEN` holds the relaunch (4) until
+  `LAUNCH_WAIT` stands. Another's is said, and does not hold it by
+  itself.
+
+## The bound
+
+Counted from the run's session's "stopped":
+- the pause is launched within 3 minutes;
+- 1 minute for the runner's start and this session's noticing `ENDED`;
+- `CARD_DONE` within 36 minutes of the runner's start;
+- `ENDED` within 2 more;
+- `--check-relaunch`, started on `ENDED`, ends within 3 more.
+
+3 + 1 + 36 + 2 + 3 = 45, the run session's bound: pause D's split, kept.
+`tests/test_pause_f_bound_20261219.py` asserts the arithmetic below from
+the code's constants, and reads the timeouts it counts from the modules.
+Where the clone holds 51280120, it also reads note 3's code for what the
+runner counts of it.
+
+| Piece | At most | Expected |
+|---|---|---|
+| The checks before the pause | 8.3 min, pause D's: 3 git calls of 20 s, each with 4.5 s to end its process tree; the wheel (`kernel_status.py`, 60 s and 4.5 s: the takes replay the stored games through the Rust core); Windows' last hour (two queries of 120 s, one of 120 s). The order test's `verdict.json` is a file read | under 30 s |
+| The user's programs at the start | 1.5 min: two readings 10 s apart, each two queries of 20 s | about 2 s |
+| The card probe | 2.3 min: 120 s, two graces of 5 s, a settle of 10 s | about 15 s |
+| The reads again before the speed check | 7.5 min: Windows (6 min), the user's programs (1.5 min) | a few seconds |
+| The speed check | 34 min, its cut, or what is left less 1.5, whichever is less: at least 29. It starts only with 30.5 min left | 15 to 22 min |
+| Kept with its cut | 1.5 min: `run_tool`'s two git calls of 30 s before its cut's clock starts, the kill's two graces of 10 s, 8 s for its processes to be gone, 2 s for the lists | about 10 s |
+| From `CARD_DONE` to `ENDED` | 2 min: a settle of 10 s, one reading of Windows given up at 100 s, 10 s for the takes and the records | about 15 s |
+| `--check-relaunch`, from `ENDED` | 3 min: the user's programs (two queries of 20 s), the probe (120 s and its graces), 10 s for the lists | about 30 s |
+
+- **The speed check's expected time.** Each take costs two gradients of
+  the group (an untimed warm-up, then the timed one) and about 40 s more:
+  its process's start and load, the replay, the reads and writes, the
+  comparisons and Windows' readings after it. So each take costs about
+  2·r·T + 40 s, where r is the seconds a time step and T the time steps
+  in the group.
+  - At the run's own rate in the old way (step 4,522: 164 time steps in
+    53.46 s, 0.326 s each) on a group of 164 time steps, the six takes
+    take 14.7 minutes.
+  - At note 3's figure of 0.44 s a time step, on a group of the most the
+    check takes (200), they take 21.6 minutes (`SPEED_EXPECTED_MIN`).
+  - Note 3's own estimate is "about 30 minutes". A new way twice as slow
+    as the old would take 20 minutes at the run's rate on 164 time steps,
+    or 30.3 at note 3's on 200: inside the usual cut of 34, but not the
+    least cut of 29.
+- **Why 34 and 30.5 rather than pause E's 29 and 30.5.** Pause E's order
+  test was expected at 10 to 15 minutes, so its fixed 29 was twice its
+  top. Here the expected top is 21.6.
+  - The speed check starts only with 30.5 minutes left, so its cut is at
+    least 29: 1.3 times that top.
+  - It is cut at 34 minutes at most. Nothing starts in the runner's first
+    half-minute (the checks, the probe and its settle took 17 to 19 s in
+    pauses D and E), so 36 − 1.5 − 0.5.
+  - When Windows answers, it starts about 20 s in and is cut at 34
+    minutes. That leaves room for note 3's estimate.
+  - Either way, `CARD_DONE` stands within 36 minutes.
+- **The speed check's own cuts do not bound it within the pause,** so the
+  runner's cut does, and **a cut is a fault**. Its worst case has every
+  one of its own queries at its timeout (`SPEED_EACH_S`, `SPEED_START_S`,
+  `SPEED_END_S`):
+  - before its first take: 280 s. That is the driver's starts since the
+    order test ended (120 s, its gate), the user's programs (`GpuYield`'s
+    two samplers of 60 s), and 40 s for its start, its imports (no torch:
+    torch loads in each take) and its records;
+  - for each of its six takes: 1,470 s. That is `run_tool`'s two git
+    calls of 30 s, its cut of 900 s, a poll of the user's programs begun
+    just short of it (120 s), the kill's two graces of 10 s, a settle of
+    10 s, the display resets (two queries of 120 s) and the driver's
+    starts (one of 120 s);
+  - after its last take: its sampler of the card's engines joined (60 s)
+    and its decision.
+
+  That is 280 + 6 × 1,470 + 60 = 9,160 s, 153 minutes: far past the
+  pause.
+  - One take's own latest end, with the start's 280 s, is 1,750 s (29.2
+    minutes), within the usual cut of 34. With only the start's 40 s
+    (its queries answering), it is 1,510 s, within the least cut of 29.
+  - At the expected rates, a take that hangs is cut and read as a fault
+    by the check itself (its `FAULT` and `LAUNCH_WAIT`) before the
+    runner's cut. That holds for any of the six at the run's rate, and
+    for the first five at note 3's. A later hang meets the runner's cut
+    first. Either way it is a fault.
+- **With every query answering just short of its timeout,** the checks
+  and the user's programs take 9.8 minutes, which leaves 26.2. That is
+  under the probe's and the speed check's 32.8, so neither runs, and
+  `CARD_DONE` follows at once. Were the probe run, the reads before the
+  speed check would bring the total to 19.6 minutes, which leaves 16.4 of
+  its 30.5. A query that does not answer by its timeout refuses the start
+  there (`2 not started`).
+- **When Windows answers,** the speed check starts about 20 s in, with
+  about 35.6 minutes left. Expected from the launch to `ENDED`: about 16
+  to 23 minutes.
+- **The runner's own `run_tool` git calls** (`code_version`) get 30 s
+  each from `subprocess.run`, whose timeout ends git itself, as in pause
+  E. Were a process git started to hold its output open, the runner would
+  wait there, before the speed check, with nothing of the pause on the
+  card. The pause's `OPEN` would then stand past `CARD_DONE`'s time, and
+  the pause would read as faulted. That errs on the safe side.
+- **With no `CARD_DONE` by its time,** treat the pause as faulted, unless
+  `ENDED` begins `2 not started` (nothing ran on the card).
+- **At 75 minutes from "stopped" with no word,** the run's session does
+  not relaunch on the process list alone.
+  - If a program of the pause is alive (a python process whose command
+    line names `run_pause_f`, `speed_check`, `card_probe` or
+    `pause_f_20261219`), it messages this session and waits.
+  - Otherwise it runs, from `C:\Users\momom2\wt\pausef`:
+
+        C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe training\metrics\pause_f_20261219\run_pause_f.py --check-relaunch
+
+    and follows its exit:
+    - **0:** relaunch (serialized if a `note:` line says `LEG_OPEN` or
+      `LAUNCH_WAIT` stands);
+    - **4 for a process alive or the user's card:** wait and run it
+      again, whatever else it says;
+    - **4 for a marker** (the pause's or the speed check's `OPEN`,
+      `NOT_ORDINARY` or `FAULT`, its own `LEG_OPEN`, or the runner's end
+      unread): write `LAUNCH_WAIT` with the text it prints, then run it
+      again and relaunch on 0;
+    - **6:** relaunch nothing. The STOP stays, and a restart is the run
+      session's to order.
+
+## What decides (note 3's own rule, registered on its branch before it runs)
+
+From note 3's README ("The speed check") and `speed_rule.py` at 51280120.
+Each take's seconds are its timed part: the group's gradient, plus the
+step's reads and writes of the weights.
+
+- **exact:**
+  - the loss and sums are the same to the bit in all six takes;
+  - no parameter that the old way repeats to the bit differs in any bit
+    anywhere;
+  - a parameter the old way does not repeat, and the token row every
+    position reads, may differ in the new takes as much as in the old
+    takes (the token row also up to 32 float32 spacings).
+
+  The answer is `yes`, `open` (past the old way's spread only) or `no`.
+- **acts:**
+  - `no` when a new take shows the `copy` engine busy, or when the takes'
+    use of the main memory the card reads through rose over a new take's
+    timed gradient (a spill out of the card's memory);
+  - `yes` when neither shows in a new take and an old take shows the copy
+    engine busy;
+  - `not shown` otherwise.
+- **faster:** the new mode's mean seconds a take are at least 2.0%
+  (`MIN_GAIN`) below the old mode's, and the gap is larger than the spread
+  of either way's three takes. The answers are `faster`, `faster, under
+  the bar`, `slower` or `not resolved`.
+- **ADOPT** when exact is `yes`, acts is not `no`, no old take spilled,
+  and the new mode is faster.
+- **DO NOT ADOPT** when exact is `no`, acts is `no`, or the new mode is
+  slower by more than the spread.
+- **OPEN** otherwise, including a spill in an old take only.
+
+### What the result says
+
+`summary.txt` and the message to the run session give:
+- the decision;
+- exact, with the parameters that differ where the old way repeats, those
+  past the old way's spread, and whether the loss and sums were the same;
+- acts, with the copy engine's busiest share in each take, the takes'
+  rise in shared memory, and whether an old take spilled;
+- faster, with each take's seconds by way, the two means, the time saved
+  against the bar of 2%, the spread within a way, and each way's parts
+  (gradient, reads, writes);
+- the group (chunk, group, time steps, decisions) and the takes recorded,
+  each under its way's settings or not, in the registered order or not;
+- what the speed check left in the run's folder, and whether `LAUNCH_WAIT`
+  stands or is owed.
+
+## What the session does with each outcome
+
+| Verdict | Then |
+|---|---|
+| ADOPT | the result goes to the run session. The mode's departure drafted in note 3's README ("The mode's departure (draft, not in effect)") may then be written into the prereg, and it takes effect only on its own conditions ("Before it takes effect"). Nothing here changes the run |
+| OPEN | recorded; the mode is not used (if an old take spilled, the old way's timing was not its own) |
+| DO NOT ADOPT | recorded; the mode is not used. The cause is read (the parameters that differ, the copy engine's use or the spill, the slower takes) before it is tried again |
+| NOT RUN | its end (`speed.log`, `speed\takes.log`) is read. A refusal at its gate (the order test no longer PASS on this driver, a start of the display driver since, its bar) means the order test runs again first, in a pause of its own; otherwise it runs again in a later pause |
+| NOT STARTED, or STOPPED | run in a later pause (after a change to the run's folder, once that change is explained) |
+| FAULT, `NOT_ORDINARY`, an `OPEN` or its own `LEG_OPEN` left | `LAUNCH_WAIT` before the teaching goes on. The speed check appends its own `FAULT`'s text; the session writes it for every other mark, with the text `--check-relaunch` prints. The card is checked and the cause found, and the mode is not tried again until then |
+
+## Stops
+
+- **The pause does not start** (exit 2, nothing on the card) when:
+  - the STOP file is missing, or does not begin with `pause F` followed
+    by anything but a letter or a digit (pause E's, a departure's and a
+    fault's are refused);
+  - `LAUNCH_WAIT` or `LEG_OPEN` stands in the run's folder;
+  - a tool of the run, or another card job, is alive;
+  - Windows logged a display reset or a driver start in the last hour, or
+    a count could not be read;
+  - `HIP_VISIBLE_DEVICES` is set to anything but 1;
+  - the ROCm venv's interpreter or the simple loop's folder is missing;
+  - pause E's `verdict.json` does not read PASS, records no end, or does
+    not show the bar met;
+  - note 3's worktree is not at 51280120, or has a file changed or added
+    (ignored files aside);
+  - the ROCm venv's wheel does not serve the Rust core;
+  - a check itself fails;
+  - the user's programs hold the card.
+- **Before the speed check,** the same are read again. A change stops the
+  pause (exit 2). A reset or a driver start since the pause began is a
+  fault. A count not read stops it (exit 2).
+- **A fault ends the pause at once** (exit 5, `FAULT`). Nothing more runs
+  on the card. A fault is any of:
+  - a display reset or a driver start since the pause began: before the
+    speed check, every 10 s while it runs, or in the one reading after
+    `CARD_DONE` (where a count of the resets not read counts as one);
+  - a HIP error's text;
+  - a crash's status;
+  - the speed check alive at its cut;
+  - a process of it alive 8 s after its end (no `CARD_DONE`);
+  - an end of the probe that may be the card's;
+  - an end of the speed check read as FAULT (above).
+- **`OPEN` stands in the output folder while a part runs on the card.**
+  The speed check keeps its own `OPEN` in `speed\`, and its `LEG_OPEN` in
+  the run's folder, while its takes run.
+- **`LAUNCH_WAIT` goes in the run's folder before the teaching goes on,**
+  with the text `--check-relaunch` prints, when any of these is found:
+  - `FAULT`, `NOT_ORDINARY` or `OPEN` left in the output folder;
+  - the speed check's own `FAULT` or `OPEN` in `speed\`, or its
+    `LEG_OPEN` in the run's folder;
+  - a runner gone with no `ENDED`, or with `ENDED` but no `CARD_DONE`
+    where the start was not refused.
+
+  The speed check writes it for its own fault; the session writes it for
+  every other mark.
+- **After a fault,** tell the run's session at once. The STOP stays.
+  Nothing is relaunched until the card is shown to compute
+  (`--check-relaunch`'s probe), and a restart is the run session's to
+  order (ruling (d)).
+- **A file `ABORT` in the output folder** stops the pause.
+
+## The pinned worktree
+
+**No part of the pause reads the pinned worktree**
+(`C:\Users\momom2\wesnoth_runs\worktrees\run-20261207`):
+
+- The runner runs from this worktree. The speed check runs from
+  `wt\note3`, with that worktree as its working folder. The probe runs
+  from an empty temporary folder with `-I`.
+- In note 3's worktree, outside its tests, the only code that names the
+  pinned worktree is:
+  - `speed_check.py`'s `PINNED_ROOT` (line 114), read only to refuse a
+    checkout or an output folder under it;
+  - `run_order_tests.py`'s `PINNED_ROOT`, which this pause does not run;
+  - pause A's `run_pause_a.py` (line 84), which the speed check neither
+    runs nor imports.
+- The takes import torch, `wesnoth_ai` and the Rust core's wheel from the
+  ROCm venv's site-packages. They read the run's `state.pt` and
+  `config.json` (lines 165 and 166) and the simple loop's stored games.
+  Neither folder is the pinned worktree.
+
+So the pin may move while the pause runs. Nothing is installed into the
+ROCm venv until `ENDED`.
+
+### What the process list matches (the hold)
+
+`f_checks.tools_alive` matches a python process outside the runner's tree
+and its ancestors whose command line contains one of 31 names
+(`f_checks.RUN_TOOLS`): pause E's 30 (`speed_check` among them) and pause
+F's runner (`run_pause_f`).
+
+- **The speed check reads its own list** at its start (pause A's
+  `tools_alive` with note 3's names, `"run_pause_"` among them). Pause F's
+  runner starts it, so it is its ancestor and is passed over. Another
+  runner of a pause is not passed over
+  (`test_the_speed_checks_list_passes_over_pause_fs_runner_its_ancestor`,
+  with real processes).
+- **Until the teaching has started again,** no other session's card job
+  or pytest runs, and no python process names the output folder or one of
+  the 31 names. The process list does not see every such job: a pytest
+  of the HIP kernels names none of the 31. So the written hold covers any
+  pytest and any card job, and the reading of the user's programs (25%,
+  3,600 MB) is the last guard.
+
+## What it does not show
+
+- **The run in the mode.** It times one group six times, not a leg. The
+  mode's departure, if written, has its own reading.
+- **Faults of the mode over longer runs.** The order test read the mode's
+  commands, and the takes read one group's gradient to the bit. Neither
+  reads a thousand steps.
+- **Another driver.** The speed check's gate holds it to the driver the
+  order test read PASS on.
+
+## Running it
+
+1. **The run's session stops the teaching** with a STOP file whose text
+   begins `pause F, <date>:`. It does so between steps, not while a leg's
+   match plays, once it hears that this pause is registered on `main` and
+   this branch's CI is green. Then it says "stopped".
+2. **Within 3 minutes of "stopped",** check that no python process lives
+   with `chain_20261207`, `teach_legs_local`, `teach_local` or `pg_teach`
+   in its command line, and that `LEG_OPEN` is gone. Then launch.
+3. **Start the runner detached,** from PowerShell in
+   `C:\Users\momom2\wt\pausef`:
+
+       powershell -NoProfile -File training\metrics\pause_f_20261219\launch_pause_f.ps1
+
+   It starts `run_pause_f.py` through WMI with `HIP_VISIBLE_DEVICES=1`,
+   with its console in
+   `C:\Users\momom2\wesnoth_runs\pause_f_20261219.console.log`. It
+   refuses while a runner of pause A, C, D, E or F lives.
+4. **A minute after the launch,** read the console log and `runner.log`.
+   Its line `pause F started at` names the three times. A line
+   `run_pause_f.py: error:` means the runner refused its arguments, with
+   nothing on the card and no `ENDED`.
+5. **Wait for `CARD_DONE`, then `ENDED`** (whose first word is the exit
+   status), checking every few seconds.
+6. **Then, before the STOP file goes,** run from the same folder:
+
+       C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe training\metrics\pause_f_20261219\run_pause_f.py --check-relaunch
+
+   - **0:** clear, and the card probe read right (or no probe was owed
+     after `2 not started`). Its `note:` lines say whether `LEG_OPEN` or
+     `LAUNCH_WAIT` stands, in which case the relaunch is serialized.
+   - **4:** something must be dealt with first. Each line says what to
+     do.
+   - **6:** the card is not shown to compute. Relaunch nothing; the
+     restart is the run session's to order.
+7. **Send the result to the run session** ("What the result says").
+   Record it here and in the entry on `main`, with `results.json`,
+   `summary.txt` and `speed\result.json` copied into `result/`.
+
+## Outputs
+
+| File | What |
+|---|---|
+| `runner.log` | the runner's lines; `pause F started at` names the bound's times |
+| `preflight.json` | the checks before the pause, the order test's gate among them |
+| `card_probe.log`, `relaunch_probe.log` | the card probe's runs |
+| `speed.log` | the speed check's console |
+| `speed\` | its own folder: `result.json`, `takes.jsonl`, `takes.log`, `engines.jsonl`, its `runner.log`, and its `OPEN` or `FAULT`. Each way's first gradient (`first_old.pt`, `first_new.pt`) is removed at its end |
+| `OPEN`, `NOT_ORDINARY`, `FAULT`, `CARD_DONE`, `ENDED` | as pause E's |
+| `results.json` | the decision and its answers, the takes, the run's folder before and after, the probe, Windows since the pause began, what the environment lost |
+| `summary.txt` | the result, with what the session does next |
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| 0 | the speed check gave its decision (ADOPT, OPEN or DO NOT ADOPT) |
+| 2 | not started; the probe did not read right, but not in a way that may be the card's; or stopped (the speed check's own stop, `ABORT`, a change in the run's folder or its processes) |
+| 3 | no decision (NOT RUN), or the runner's own error ("the runner failed") |
+| 5 | a fault |
+| 4, 6 | `--check-relaunch` only: something must be dealt with first; the card is not shown to compute |
+
+## Files
+
+- `run_pause_f.py`: the runner, pause E's `run_pause_e.py` (as at
+  62822536) with the speed check as its one part.
+- `f_checks.py`: the checks. Pause C's, D's and E's functions that read no
+  constant of a pause's own are taken as they are; the rest use pause F's
+  constants. The gate on pause E's `verdict.json` is its own.
+- `f_readings.py`: how the speed check's end, its takes and the run's
+  folder are read, and `results.json` and `summary.txt`.
+- `launch_pause_f.ps1`, `registration.md`.
+- No file of pauses C, D or E is changed.
+- The tests:
+  - `tests/test_pause_f_20261219.py`, the harness: a fake speed check at
+    its path in a fake worktree, with the probe and Windows stood in for.
+    It covers the order, the environment, the command, resets and HIP
+    errors, survivors, the cuts, the minutes, the user's programs and a
+    refused start;
+  - `tests/test_pause_f_ends_20261219.py`: each of its ends, the takes on
+    every end, the run's folder, the summary;
+  - `tests/test_pause_f_relaunch_20261219.py`: `--check-relaunch`'s exits
+    and lines, the STOP check, the process lists;
+  - `tests/test_pause_f_bound_20261219.py`: the bound; note 3's code at
+    51280120, including `speed_rule.decide` run on made-up takes and read
+    back; the checks before the pause; the environment; the speed check's
+    own list.
+
+## Result
+
+Not run yet.
