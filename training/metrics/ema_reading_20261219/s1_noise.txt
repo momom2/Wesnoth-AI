@@ -1,0 +1,71 @@
+== The swings named in the draft
+  4500: 0.7903, 4519: 0.9210, difference +0.1307
+  4200: 0.8047, 4210: 0.7528, difference -0.0519
+  4519: 0.9210, 4600: 0.8108, difference -0.1102
+
+== Close pairs: consecutive probes fewer than 50 steps apart, the first at step 1,754 or later
+  1754->1800 (46 steps): -0.0703
+  1800->1801 (1 steps): -0.0344
+  1801->1812 (11 steps): -0.0045
+  2200->2232 (32 steps): -0.0910
+  2232->2240 (8 steps): +0.0260
+  2240->2261 (21 steps): +0.0431
+  2261->2300 (39 steps): -0.0523
+  2393->2396 (3 steps): -0.0141
+  2396->2400 (4 steps): -0.0547
+  2491->2495 (4 steps): -0.0308
+  2495->2500 (5 steps): -0.0180
+  2500->2504 (4 steps): -0.0019
+  3100->3111 (11 steps): +0.0011
+  4200->4210 (10 steps): -0.0519
+  4400->4414 (14 steps): +0.0336
+  4500->4519 (19 steps): +0.1307
+  n 16, rms 0.0531; |difference| from 0.0011 to 0.1307, median 0.0340, 10 of 16 at 0.03 or more
+
+== Scatter about a local line, leave-one-out, line over +-500 steps
+   (the lines from every probe within 500 steps, or only from the selected span's probes)
+  probes 3000-4519, data to 4519: n 20; every probe: sd 0.0532 (ddof 1), 0.0519 (ddof 0), rms 0.0523; span's probes only: sd 0.0562 (ddof 1), 0.0548 (ddof 0), rms 0.0548
+  probes 3000-4500, data to 4519: n 19; every probe: sd 0.0458 (ddof 1), 0.0445 (ddof 0), rms 0.0464; span's probes only: sd 0.0477 (ddof 1), 0.0465 (ddof 0), rms 0.0465
+  probes 3000-4500, data to 4500: n 19; every probe: sd 0.0443 (ddof 1), 0.0431 (ddof 0), rms 0.0433; span's probes only: sd 0.0477 (ddof 1), 0.0465 (ddof 0), rms 0.0465
+  probes 3000-4600, data to 4600: n 21; every probe: sd 0.0509 (ddof 1), 0.0497 (ddof 0), rms 0.0502; span's probes only: sd 0.0539 (ddof 1), 0.0526 (ddof 0), rms 0.0527
+
+== 100-step first differences of the probes at multiples of 100 since 3,000 (the others left out)
+  to 4,519: n 15, sd 0.0626 (ddof 1), 0.0605 (ddof 0); per probe 0.0443; mean -0.01276
+  to 4,600: n 16, sd 0.0610 (ddof 1), 0.0591 (ddof 0); per probe 0.0432; mean -0.01068
+
+== Progress equivalent: 0.03 to 0.13 nats at the trends' fall at step 4,550, 4.77e-05 to 6.00e-05 nats a step (the four trends to 4600, as s3_lag.py)
+  0.03 / 6.00e-05 = 500 steps; 0.13 / 4.77e-05 = 2727 steps
+
+== The noise model: nugget + AR(1) about an exponential trend, REML-like Gaussian likelihood
+   (the reviews' grid: c in 1000, 1300, 1436, 1700, 2200; total variance 0.0010-0.0040 in 31; AR share in 21)
+  probes 2,000 to 4519 (n 38): best T 12, nugget sd 0.0000, AR sd 0.0424, c 1700, floor 0.7104
+    profile (T: loglik - best, nugget sd, AR sd): 1: -2.791, 0.0000, 0.0436; 2: -2.390, 0.0000, 0.0424; 3: -1.878, 0.0000, 0.0424; 5: -1.018, 0.0000, 0.0412; 8: -0.286, 0.0000, 0.0424; 12: +0.000, 0.0000, 0.0424; 16: -0.135, 0.0000, 0.0436; 20: -0.487, 0.0000, 0.0458; 25: -0.950, 0.0173, 0.0412; 30: -1.205, 0.0258, 0.0351; 40: -1.518, 0.0308, 0.0308; 50: -1.720, 0.0323, 0.0292; 70: -1.998, 0.0351, 0.0258; 100: -2.271, 0.0365, 0.0239; 150: -2.541, 0.0387, 0.0224; 250: -2.807, 0.0412, 0.0173
+    within one unit: T in [8, 12, 16, 20, 25]; more than two units worse: T in [1, 2, 100, 150, 250]
+  probes 2,000 to 4600 (n 39): best T 12, nugget sd 0.0000, AR sd 0.0424, c 1700, floor 0.7108
+    profile (T: loglik - best, nugget sd, AR sd): 1: -2.791, 0.0000, 0.0424; 2: -2.388, 0.0000, 0.0424; 3: -1.870, 0.0000, 0.0412; 5: -0.987, 0.0000, 0.0412; 8: -0.257, 0.0000, 0.0412; 12: +0.000, 0.0000, 0.0424; 16: -0.163, 0.0000, 0.0436; 20: -0.540, 0.0000, 0.0447; 25: -0.977, 0.0195, 0.0390; 30: -1.226, 0.0268, 0.0329; 40: -1.526, 0.0300, 0.0300; 50: -1.730, 0.0329, 0.0268; 70: -2.014, 0.0351, 0.0258; 100: -2.282, 0.0365, 0.0239; 150: -2.554, 0.0390, 0.0195; 250: -2.815, 0.0414, 0.0138
+    within one unit: T in [5, 8, 12, 16, 20, 25]; more than two units worse: T in [1, 2, 70, 100, 150, 250]
+
+== update_norm squared's autocorrelation, steps 2,001 to 4,600 and 2,001 to the draft's 4,592
+  to 4600: lag 1 +0.774, lag 2 +0.616, lag 5 +0.361, lag 10 +0.205, lag 20 +0.093, lag 50 +0.063, lag 100 -0.035
+  to 4592: lag 1 +0.774, lag 2 +0.616, lag 5 +0.362, lag 10 +0.207, lag 20 +0.096, lag 50 +0.063, lag 100 -0.035
+
+== The noise left after 3.0 u: teacher_kl - 3.0 u_P about its exponential trend, probes 2,000-4,600
+  n 39, c 1584 (least squares); best T 5, nugget sd 0.0000, AR sd 0.0224, total sd 0.0224
+    profile (T: loglik - best, nugget sd, AR sd): 1: -0.47, 0.0000, 0.0224; 2: -0.28, 0.0000, 0.0224; 3: -0.11, 0.0000, 0.0224; 5: +0.00, 0.0000, 0.0224; 8: -0.13, 0.0141, 0.0173; 12: -0.23, 0.0173, 0.0141; 16: -0.30, 0.0187, 0.0122; 25: -0.39, 0.0200, 0.0100; 35: -0.44, 0.0212, 0.0071; 50: -0.48, 0.0218, 0.0050; 70: -0.50, 0.0224, 0.0000; 100: -0.50, 0.0224, 0.0000; 200: -0.50, 0.0224, 0.0000
+    every T from 1 to 200 within 0.50 log-likelihood units of the best
+
+== A slower part beside it: a fast AR(1) (T 1 to 12, its variance on a grid) plus a slow AR(1) of T_s steps
+  T_s 100: best slow sd 0.000 (gain over none +0.00); the largest within 2 units 0.018
+  T_s 200: best slow sd 0.000 (gain over none +0.00); the largest within 2 units 0.018
+  T_s 400: best slow sd 0.000 (gain over none +0.00); the largest within 2 units 0.020
+  T_s 800: best slow sd 0.000 (gain over none +0.00); the largest within 2 units 0.024
+
+== The probes at multiples of 100, 2,000-4,600: residuals about the trend (c by least squares on them)
+  the trend alone (n 27, c 1436): residual sd 0.0357 (ddof 2), lag-100 r -0.15, sd of 100-step differences 0.0535 (0.0379 a probe)
+  the trend and 3.0 u (n 27, c 1534): residual sd 0.0225 (ddof 2), lag-100 r -0.22, sd of 100-step differences 0.0347 (0.0245 a probe)
+
+== The probe's own seconds
+  3,000 to 4,519 (n 20): median 130.3
+  since 3,000 (n 21): median 130.2, min 124.2, max 173.5
+  the twelve before 4,600 (steps 3700 to 4519): 124.2 to 134.4; at 4,600 126.3
+  teacher_kl - policy_ce over the 62 probes: -0.7420720 to -0.7420681

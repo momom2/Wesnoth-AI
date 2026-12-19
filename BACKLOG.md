@@ -13,8 +13,8 @@ Pause C read two more ADOPT on the card on 2026-12-19: the dq kernel's
 distance bins in rows of 65 (0.53.17) and the trunk's float16 weights
 read from a copy (0.54.0). Both reach the run through departure 13,
 whose pin moved in pause D's stop. Pause D read note 1 (below) ADOPT on
-the card the same morning; it is in `main` at 0.54.5 and reaches the run
-only through a departure of its own. Left open:
+the card the same morning; it is in `main` at 0.54.5 and in the run from
+step 4,623 (departure 14, 2026-12-19). Left open:
 
 - **Fewer drains in the teaching's step** (the one-copy staging study,
   `training/metrics/one_copy_staging_20261218/DESIGN.md`). One staged
@@ -32,10 +32,12 @@ only through a departure of its own. Left open:
     (`training/metrics/exact_copies_20261219/`) ran in pause D on
     2026-12-19 and read ADOPT: exact to the bit on one group, and 0.44%
     faster with every launch waited for (63.78 against 64.06 s a take,
-    the takes of one way within 0.25 s). Merged at 0.54.5; not in the
-    run's pin until a departure of its own moves it, with its speed read
-    in the run's mode after. If note 3 goes in first, note 1 gains
-    almost nothing by the model, and it is weighed again after.
+    the takes of one way within 0.25 s). Merged at 0.54.5, and in the
+    run from step 4,623 (departure 14, 2026-12-19, 13:21). Its speed in
+    the run's mode, read at step 4,722: no slowdown (5.4% less time a
+    decision, 0.5 to 0.6% less with the groups' tokens counted), and
+    its gain is not resolved by 100 steps. Note 3's gain is then read
+    on top of note 1's.
   - **Note 3:** a mode in which fills and card-to-card copies do not
     drain: about 4.7%. It changes departure 11's mode, so it needs its
     own departure, an audit of the pass's host copies, and the order
@@ -63,6 +65,8 @@ only through a departure of its own. Left open:
   every step, probed beside the probe on its held-out games
   (probe_ema.jsonl) and exported as `pi_ema_<decay>.pt` beside pi.pt,
   with a copy kept where probed. Off unless `--ema-decays` names some.
+  Departure 15 (written 2026-12-19) would switch it on in the run at
+  step 5,000.
   The teaching's trajectory, logs, state.pt and pi.pt are the same to
   the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
   run only through a departure of the run session: the chain's command

@@ -1,0 +1,26 @@
+what,key,value
+config,games,53632
+config,chunk_games,64
+config,probe_games,8
+config,probe_every,100
+config,lr,0.0001
+config,warmup,100
+config,group_decisions,2600
+leg_1000,elo,-750.6850300793159
+leg_1000,se,53.965347007419574
+leg_1000,decisive,800
+leg_1000,decisions,1057260
+leg_2000,elo,-258.58142864095254
+leg_2000,se,15.835863679995244
+leg_2000,decisive,800
+leg_2000,decisions,2091296
+leg_3000,elo,-97.93984387863182
+leg_3000,se,12.767022362794439
+leg_3000,decisive,800
+leg_3000,decisions,3119391
+leg_4000,elo,-31.31468615503807
+leg_4000,se,12.325929242676455
+leg_4000,decisive,800
+leg_4000,decisions,4143471
+file,pi.pt bytes,639893503
+file,state.pt bytes,1919740954

@@ -1,0 +1,46 @@
+== The window of steps 4,381-4,580
+  seconds: mean 104.1, sum 20820; apply_seconds: mean 0.713, sd 0.045; wall a step 108.26 s over 198 gaps under 600 s (sum of 200 steps at that rate 21653 s)
+  the standard error of a difference of two 100-step means of apply_seconds: 0.0063 s
+  100-step means of apply_seconds, steps 4,101-4,200 to 4,501-4,600: 0.978, 0.746, 0.750, 0.713, 0.713
+  the same, steps 4,100-4,199 to 4,500-4,599: 0.977, 0.747, 0.751, 0.712, 0.713
+
+== (a) The averages' card time against the line
+  two rows at 130.4 s = 260.8 s every 200 steps: 1.25% of the steps' seconds, 1.20% of wall time; at a cadence of 400: 0.63%; at a leg's end 4.35 minutes more
+  two rows at 130.3 s = 260.7 s every 200 steps: 1.25% of the steps' seconds, 1.20% of wall time; at a cadence of 400: 0.63%; at a leg's end 4.34 minutes more
+  2% of 400 steps' seconds (2 x 20820) = 833 s, 208 s a row
+
+== (e) The whole added time per 200 steps
+  saves every 30 minutes: 12.0 per 200 steps
+  260.8 + 200 x (0.15 to 0.3) + 12 x (1 to 3) + 1 = 304 to 358 s: 1.46 to 1.72%; 2.5% is 520 s
+  the slowest probe since 3,000, 173.5 s, is 43.1 s over 130.4: 0.10% of 400 steps, 0.21% of 200
+
+== (c) state.pt's saves: from the step's line (or the probe's) to the save's line
+  step 4452 at 08:08: 0.851 s after the step line
+  step 4470 at 08:39: 0.869 s after the step line
+  step 4482 at 09:09: 0.836 s after the step line
+  step 4506 at 09:40: 0.890 s after the step line
+  step 4519 at 10:13: 0.837 s after the probe line
+  step 4539 at 10:51: 0.933 s after the step line
+  step 4553 at 11:22: 0.886 s after the step line
+  step 4571 at 11:53: 0.846 s after the step line
+  step 4591 at 12:24: 1.042 s after the step line
+
+== Bytes
+  ema.pt's averages: 159,959,355 x 4 bytes x 2 = 1,279,674,840 bytes (1.28 GB)
+  pi.pt 639,893,503 bytes = 4 x the parameters + 56,083; state.pt 1,919,740,954 = 12 x the parameters + 228,694 (the weights and Adam's two moments)
+  ema.pt every 30 minutes: 61.4 GB written a day
+  the stored games: 53632 in chunks of 64 = 838 chunks; 29.3 steps a chunk over the last 50 complete chunks: about 24,570 steps, 19.6 legs after step 5,000, x 1.28 GB = 25 GB of kept copies
+
+== The match's cost and power
+  the match at step 4,000: 17:19:30 to 18:26:06, 66.6 minutes for 800 decisive games; the next leg at 18:46:27, 20.4 minutes after
+  head-to-head se at 800 games: 12.28 Elo; 80% power at 23 Elo needs se 8.21: 1791 games (with the rounded 12.3 and 8.2: 1800), 150 minutes at 1,800
+  two 800-game matches: se of the difference sqrt(2) x 12.5 = 17.7; power at 15 Elo 0.13, at 23 Elo 0.25
+  the map at 755 Elo a nat: 0.02 nats = 15.1 Elo (the rule's line in Elo is s4's last section)
+  the forecast's map 560.54 - 754.89 x KL at +195.6: KL 0.483 (forecast_20261219/s5_final.txt)
+
+== When the counted rows come (S = 5,000), at the wall rate above
+  the 16th row at 0.99 (8,200): 3200 steps x 108.3 s = 96.2 h = 4.01 days
+  N = 10 at 0.99 (7,000): 2000 steps x 108.3 s = 60.1 h = 2.51 days
+  one probe interval: 200 steps x 108.3 s = 6.0 h = 0.25 days
+  N = 16 against N = 10: 1200 steps x 108.3 s = 36.1 h = 1.50 days
+  with the three leg ends' matches before 8,200 (6,000, 7,000, 8,000) at 67 + 4.4 minutes each: 4.16 days

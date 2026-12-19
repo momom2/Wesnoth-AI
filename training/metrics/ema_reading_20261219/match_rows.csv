@@ -1,0 +1,48 @@
+time,text
+2026-12-08 17:27:18,leg to step 1000 (a leg's start)
+2026-12-08 22:37:32,leg to step 1000 (a leg's start)
+2026-12-09 17:16:58,leg to step 1000 (a leg's start)
+2026-12-09 21:16:29,leg to step 1000 (a leg's start)
+2026-12-10 09:58:22,"match at step 1000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 8198ecc5, unserialized)"
+2026-12-10 10:38:13,"match at step 1000: -750.7 +- 54.0 Elo against the reference (10 of 800 decisive games), 1057260 decisions taught"
+2026-12-10 10:38:16,leg to step 2000 (a leg's start)
+2026-12-10 16:24:08,leg to step 2000 (a leg's start)
+2026-12-10 16:54:37,leg to step 2000 (a leg's start)
+2026-12-10 23:32:46,leg to step 2000 (a leg's start)
+2026-12-12 00:33:23,leg to step 2000 (a leg's start)
+2026-12-14 10:48:53,leg to step 2000 (a leg's start)
+2026-12-14 14:25:08,leg to step 2000 (a leg's start)
+2026-12-14 16:39:09,leg to step 2000 (a leg's start)
+2026-12-14 17:05:43,leg to step 2000 (a leg's start)
+2026-12-14 22:33:32,leg to step 2000 (a leg's start)
+2026-12-15 00:15:06,"match at step 2000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 0bf10427, unserialized)"
+2026-12-15 01:19:49,"match at step 2000: -258.6 +- 15.8 Elo against the reference (147 of 800 decisive games), 2091296 decisions taught"
+2026-12-15 01:19:52,leg to step 3000 (a leg's start)
+2026-12-15 10:32:10,leg to step 3000 (a leg's start)
+2026-12-15 10:37:54,leg to step 3000 (a leg's start)
+2026-12-15 11:17:50,leg to step 3000 (a leg's start)
+2026-12-15 11:40:24,leg to step 3000 (a leg's start)
+2026-12-15 12:35:12,leg to step 3000 (a leg's start)
+2026-12-15 16:01:06,leg to step 3000 (a leg's start)
+2026-12-16 00:17:09,leg to step 3000 (a leg's start)
+2026-12-16 10:43:43,leg to step 3000 (a leg's start)
+2026-12-16 11:12:45,leg to step 3000 (a leg's start)
+2026-12-16 16:05:13,leg to step 3000 (a leg's start)
+2026-12-16 17:06:32,leg to step 3000 (a leg's start)
+2026-12-16 17:49:57,leg to step 3000 (a leg's start)
+2026-12-16 18:16:23,leg to step 3000 (a leg's start)
+2026-12-17 08:14:58,leg to step 3000 (a leg's start)
+2026-12-17 08:28:27,"match at step 3000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 1dc38da7, unserialized)"
+2026-12-17 09:39:37,"match at step 3000: -97.9 +- 12.8 Elo against the reference (290 of 800 decisive games), 3119391 decisions taught"
+2026-12-17 09:39:40,leg to step 4000 (a leg's start)
+2026-12-17 13:59:19,leg to step 4000 (a leg's start)
+2026-12-17 14:54:44,leg to step 4000 (a leg's start)
+2026-12-18 00:06:41,leg to step 4000 (a leg's start)
+2026-12-18 17:19:30,"match at step 4000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 698442d7, unserialized)"
+2026-12-18 18:26:06,"match at step 4000: -31.3 +- 12.3 Elo against the reference (364 of 800 decisive games), 4143471 decisions taught"
+2026-12-18 18:26:06,STOP found: not starting the next part; delete it to resume
+2026-12-18 18:46:27,leg to step 5000 (a leg's start)
+2026-12-19 00:58:08,leg to step 5000 (a leg's start)
+2026-12-19 07:06:04,leg to step 5000 (a leg's start)
+2026-12-19 10:19:48,leg to step 5000 (a leg's start)
+2026-12-19 13:20:59,leg to step 5000 (a leg's start)

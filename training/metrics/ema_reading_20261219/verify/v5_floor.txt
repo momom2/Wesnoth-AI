@@ -1,0 +1,23 @@
+== u20 over steps 2,020-4,600: mean 0.05165, sd 0.00997; 10th percentile 0.04355
+  0.99 after 200 updates: the average keeps 12.3% of u20's variance (n 2381); sd of 3.0 x (u20_P - the average's u) 0.0286 nats; corr(u20_P, average's u) +0.36
+  0.99 after 1000 updates: the average keeps 9.8% of u20's variance (n 1581); sd of 3.0 x (u20_P - the average's u) 0.0286 nats; corr(u20_P, average's u) +0.47
+  0.998 after 1000 updates: the average keeps 1.0% of u20's variance (n 1581); sd of 3.0 x (u20_P - the average's u) 0.0310 nats; corr(u20_P, average's u) +0.30
+  0.998 after 1500 updates: the average keeps 0.7% of u20's variance (n 1081); sd of 3.0 x (u20_P - the average's u) 0.0325 nats; corr(u20_P, average's u) +0.42
+
+== The expected size at 0.99 with the kept fraction read on u (the draft: (1 - 0.05..0.15) x 0.027 - lag)
+  kept 0.05, lag 0.0012: +0.0247
+  kept 0.05, lag 0.0018: +0.0241
+  kept 0.05, lag 0.0049: +0.0210
+  kept 0.15, lag 0.0012: +0.0220
+  kept 0.15, lag 0.0018: +0.0214
+  kept 0.15, lag 0.0049: +0.0183
+  kept 0.20, lag 0.0012: +0.0206
+  kept 0.20, lag 0.0018: +0.0200
+  kept 0.20, lag 0.0049: +0.0169
+  kept 0.30, lag 0.0012: +0.0179
+  kept 0.30, lag 0.0018: +0.0173
+  kept 0.30, lag 0.0049: +0.0142
+
+== u-bar's span against the windows' centres (S = 5,000)
+  0.99: windows' mean centre 6690.5, span's centre 6690.5
+  0.998: windows' mean centre 7490.5, span's centre 7490.5

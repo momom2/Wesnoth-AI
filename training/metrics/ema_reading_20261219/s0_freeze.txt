@@ -1,0 +1,5 @@
+probe.jsonl: 63 rows, steps 0 to 4622, last at 2026-12-19 13:19:52
+log.jsonl: 4624 rows, steps 1 to 4624, last at 2026-12-19 13:24:57; duplicate steps 0; non-consecutive []; keys in the last row 23
+teach.log: 5749 lines, 303 'saved at step' lines, 'ema.pt saved' lines 0
+runner.log: 107 lines, 47 kept (match, STOP and legs' start lines only)
+config.json, legs.json and two files' sizes: 25 facts, legs at [1000, 2000, 3000, 4000]

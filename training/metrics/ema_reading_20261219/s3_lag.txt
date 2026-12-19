@@ -1,0 +1,105 @@
+== The probes' exponential trends, a + b exp(-(s - 4000)/c), c over 300..20000 (400 values), as ema_noise.py;
+   fitted to teacher_kl alone, or to teacher_kl - 3.0 u_P (the KL's path net of the update sizes)
+  trend alone, probes 2000-4519: floor 0.7425, c 1436; slope at 4,550 -5.01e-05, 6,000 -1.82e-05, 8,000 -4.53e-06 nats a step
+  net of 3.0 u, probes 2000-4519: floor 0.5498, c 1584; slope at 4,550 -5.83e-05, 6,000 -2.34e-05, 8,000 -6.60e-06 nats a step
+  trend alone, probes 3000-4519: floor 0.7555, c 1287; slope at 4,550 -4.64e-05, 6,000 -1.50e-05, 8,000 -3.18e-06 nats a step
+  net of 3.0 u, probes 3000-4519: floor 0.5506, c 1485; slope at 4,550 -6.01e-05, 6,000 -2.27e-05, 8,000 -5.89e-06 nats a step
+  trend alone, probes 2000-4600: floor 0.7424, c 1436; slope at 4,550 -5.01e-05, 6,000 -1.83e-05, 8,000 -4.53e-06 nats a step
+  net of 3.0 u, probes 2000-4600: floor 0.5497, c 1584; slope at 4,550 -5.83e-05, 6,000 -2.34e-05, 8,000 -6.61e-06 nats a step
+  trend alone, probes 3000-4600: floor 0.7509, c 1337; slope at 4,550 -4.77e-05, 6,000 -1.61e-05, 8,000 -3.61e-06 nats a step
+  net of 3.0 u, probes 3000-4600: floor 0.5510, c 1485; slope at 4,550 -6.00e-05, 6,000 -2.26e-05, 8,000 -5.88e-06 nats a step
+
+== The steps' own KL: decision-weighted means of 200-step windows from step 1 (150 rows or more)
+  log to 4592: the last five windows [0.8005, 0.7956, 0.7444, 0.7643, 0.7603], slope -5.58e-05 a step
+  log to 4600: the last five windows [0.8005, 0.7956, 0.7444, 0.7643, 0.7623], slope -5.38e-05 a step
+  log to 4605: the last five windows [0.8005, 0.7956, 0.7444, 0.7643, 0.7623], slope -5.38e-05 a step
+
+== The schedule at warm-up 2 (mean age in steps, effective iterates)
+  0.99: 99: 49.5, 100.0; 100: 50.0, 101.0; 200: 81.1, 176.1; 250: 88.1, 190.0; 280: 91.0, 194.0; 1000: 99.0, 199.0; 1050: 99.0, 199.0; 3200: 99.0, 199.0; 4000: 99.0, 199.0
+  0.998: 99: 49.5, 100.0; 100: 50.0, 101.0; 200: 100.0, 201.0; 250: 125.0, 251.0; 280: 140.0, 281.0; 1000: 407.5, 880.8; 1050: 416.2, 900.1; 3200: 497.9, 999.0; 4000: 498.8, 999.0
+  the two decays' schedules first differ at update t = 99 (0 first), so they are one average for 99 updates
+
+== The counted rows (updates P - S >= 2/(1 - decay) at multiples of 200) and their mean ages
+  S 5000, 0.99: rows 5200 (200 updates) to 8200 (N = 16 at 8200; N = 10 at 7000), mean ages 81.1 to 99.0 (mean 97.7)
+  S 5000, 0.998: rows 6000 (1000 updates) to 9000 (N = 16 at 9000; N = 10 at 7800), mean ages 407.5 to 498.8 (mean 481.7)
+    rows shared by the two 16-row sets: 12
+  S 4900, 0.99: rows 5200 (300 updates) to 8200 (N = 16 at 8200; N = 10 at 7000), mean ages 92.4 to 99.0 (mean 98.5)
+  S 4900, 0.998: rows 6000 (1100 updates) to 9000 (N = 16 at 9000; N = 10 at 7800), mean ages 424.1 to 498.8 (mean 484.8)
+    rows shared by the two 16-row sets: 12
+  S 4801, 0.99: rows 5200 (399 updates) to 8200 (N = 16 at 8200; N = 10 at 7000), mean ages 96.6 to 99.0 (mean 98.8)
+  S 4801, 0.998: rows 6000 (1199 updates) to 9000 (N = 16 at 9000; N = 10 at 7800), mean ages 437.6 to 498.8 (mean 487.4)
+    rows shared by the two 16-row sets: 12
+  S 4750, 0.99: rows 5000 (250 updates) to 8000 (N = 16 at 8000; N = 10 at 6800), mean ages 88.1 to 99.0 (mean 98.2)
+  S 4750, 0.998: rows 5800 (1050 updates) to 8800 (N = 16 at 8800; N = 10 at 7600), mean ages 416.2 to 498.8 (mean 483.3)
+    rows shared by the two 16-row sets: 12
+  S 4722, 0.99: rows 5000 (278 updates) to 8000 (N = 16 at 8000; N = 10 at 6800), mean ages 90.8 to 99.0 (mean 98.4)
+  S 4722, 0.998: rows 5800 (1078 updates) to 8800 (N = 16 at 8800; N = 10 at 7600), mean ages 420.7 to 498.8 (mean 484.2)
+    rows shared by the two 16-row sets: 12
+
+== The lag over the 16 counted rows (the average reads higher by it while the KL falls): per row and mean
+  S 5000, 0.99 (rows 5200-8200, mean age 97.7):
+    trend alone, probes 2000-4519: 0.0004 to 0.0029, mean 0.0014 (mean age x slope 0.0013)
+    net of 3.0 u, probes 2000-4519: 0.0006 to 0.0035, mean 0.0018 (mean age x slope 0.0017)
+    trend alone, probes 3000-4519: 0.0003 to 0.0025, mean 0.0012 (mean age x slope 0.0011)
+    net of 3.0 u, probes 3000-4519: 0.0005 to 0.0035, mean 0.0017 (mean age x slope 0.0016)
+    trend alone, probes 2000-4600: 0.0004 to 0.0029, mean 0.0014 (mean age x slope 0.0013)
+    net of 3.0 u, probes 2000-4600: 0.0006 to 0.0035, mean 0.0018 (mean age x slope 0.0017)
+    trend alone, probes 3000-4600: 0.0003 to 0.0026, mean 0.0012 (mean age x slope 0.0011)
+    net of 3.0 u, probes 3000-4600: 0.0005 to 0.0035, mean 0.0017 (mean age x slope 0.0016)
+    a constant 5e-5 a step: mean age x 5e-5 = 0.0049 (oldest row 0.0049); the ages' drift across the rows x 5e-5 = 0.0009
+  S 5000, 0.998 (rows 6000-9000, mean age 481.7):
+    trend alone, probes 2000-4519: 0.0017 to 0.0094, mean 0.0051 (mean age x slope 0.0037)
+    net of 3.0 u, probes 2000-4519: 0.0025 to 0.0117, mean 0.0068 (mean age x slope 0.0050)
+    trend alone, probes 3000-4519: 0.0012 to 0.0079, mean 0.0041 (mean age x slope 0.0028)
+    net of 3.0 u, probes 3000-4519: 0.0022 to 0.0115, mean 0.0064 (mean age x slope 0.0046)
+    trend alone, probes 2000-4600: 0.0017 to 0.0094, mean 0.0051 (mean age x slope 0.0037)
+    net of 3.0 u, probes 2000-4600: 0.0025 to 0.0117, mean 0.0068 (mean age x slope 0.0050)
+    trend alone, probes 3000-4600: 0.0014 to 0.0084, mean 0.0044 (mean age x slope 0.0031)
+    net of 3.0 u, probes 3000-4600: 0.0022 to 0.0115, mean 0.0064 (mean age x slope 0.0046)
+    a constant 5e-5 a step: mean age x 5e-5 = 0.0241 (oldest row 0.0249); the ages' drift across the rows x 5e-5 = 0.0046
+  S 4750, 0.99 (rows 5000-8000, mean age 98.2):
+    trend alone, probes 2000-4519: 0.0005 to 0.0034, mean 0.0016 (mean age x slope 0.0015)
+    net of 3.0 u, probes 2000-4519: 0.0007 to 0.0041, mean 0.0021 (mean age x slope 0.0020)
+    trend alone, probes 3000-4519: 0.0003 to 0.0031, mean 0.0014 (mean age x slope 0.0013)
+    net of 3.0 u, probes 3000-4519: 0.0006 to 0.0041, mean 0.0020 (mean age x slope 0.0019)
+    trend alone, probes 2000-4600: 0.0005 to 0.0034, mean 0.0016 (mean age x slope 0.0015)
+    net of 3.0 u, probes 2000-4600: 0.0007 to 0.0041, mean 0.0021 (mean age x slope 0.0020)
+    trend alone, probes 3000-4600: 0.0004 to 0.0032, mean 0.0015 (mean age x slope 0.0014)
+    net of 3.0 u, probes 3000-4600: 0.0006 to 0.0041, mean 0.0020 (mean age x slope 0.0019)
+    a constant 5e-5 a step: mean age x 5e-5 = 0.0049 (oldest row 0.0049); the ages' drift across the rows x 5e-5 = 0.0005
+  S 4750, 0.998 (rows 5800-8800, mean age 483.3):
+    trend alone, probes 2000-4519: 0.0020 to 0.0111, mean 0.0059 (mean age x slope 0.0042)
+    net of 3.0 u, probes 2000-4519: 0.0029 to 0.0137, mean 0.0078 (mean age x slope 0.0057)
+    trend alone, probes 3000-4519: 0.0014 to 0.0096, mean 0.0048 (mean age x slope 0.0033)
+    net of 3.0 u, probes 3000-4519: 0.0026 to 0.0136, mean 0.0074 (mean age x slope 0.0053)
+    trend alone, probes 2000-4600: 0.0020 to 0.0111, mean 0.0059 (mean age x slope 0.0042)
+    net of 3.0 u, probes 2000-4600: 0.0029 to 0.0137, mean 0.0078 (mean age x slope 0.0057)
+    trend alone, probes 3000-4600: 0.0016 to 0.0101, mean 0.0052 (mean age x slope 0.0036)
+    net of 3.0 u, probes 3000-4600: 0.0026 to 0.0136, mean 0.0074 (mean age x slope 0.0053)
+    a constant 5e-5 a step: mean age x 5e-5 = 0.0242 (oldest row 0.0249); the ages' drift across the rows x 5e-5 = 0.0041
+  over the four trends to 4,600, S 5000, 0.99: the mean lag 0.0012 to 0.0018; by row 0.0003 to 0.0035
+  over the four trends to 4,600, S 5000, 0.998: the mean lag 0.0044 to 0.0068; by row 0.0014 to 0.0117
+  over the four trends to 4,600, S 4750, 0.99: the mean lag 0.0015 to 0.0021; by row 0.0004 to 0.0041
+  over the four trends to 4,600, S 4750, 0.998: the mean lag 0.0052 to 0.0078; by row 0.0016 to 0.0137
+
+== What an average keeps of an AR(1) noise of time constant T steps (variance kept / the raw's)
+  T 5: 0.99 at 100 updates 0.094, 200 0.054, 250 0.050, steady 0.048; 0.998 at 1,000 0.011, 1,050 0.011, steady 0.010
+  T 12: 0.99 at 100 updates 0.210, 200 0.122, 250 0.113, steady 0.108; 0.998 at 1,000 0.027, 1,050 0.026, steady 0.023
+  T 16: 0.99 at 100 updates 0.267, 200 0.157, 250 0.145, steady 0.139; 0.998 at 1,000 0.035, 1,050 0.034, steady 0.031
+  T 25: 0.99 at 100 updates 0.375, 200 0.228, 250 0.211, steady 0.201; 0.998 at 1,000 0.054, 1,050 0.053, steady 0.048
+  T 50: 0.99 at 100 updates 0.565, 200 0.382, 250 0.353, steady 0.334; 0.998 at 1,000 0.103, 1,050 0.101, steady 0.091
+
+== What an average keeps of the u-tied part, on the logged update sizes (steps 2,001-4,600):
+   u-bar_P (ema_common.u_bar_own's weights) against u_P, at every step P with a full window and history
+  0.99 after 200 updates (n 2381): keeps 12.3% of u's variance; sd of 3.0 x (u_P - u-bar_P) 0.0286 nats; corr(u_P, u-bar_P) +0.36
+  0.99 after 1000 updates (n 1581): keeps 9.8% of u's variance; sd of 3.0 x (u_P - u-bar_P) 0.0286 nats; corr(u_P, u-bar_P) +0.47
+  0.998 after 1000 updates (n 1581): keeps 1.0% of u's variance; sd of 3.0 x (u_P - u-bar_P) 0.0310 nats; corr(u_P, u-bar_P) +0.30
+  0.998 after 1500 updates (n 1081): keeps 0.7% of u's variance; sd of 3.0 x (u_P - u-bar_P) 0.0325 nats; corr(u_P, u-bar_P) +0.42
+
+== The expected size at 0.99 under the second-order reading: (1 - kept) x the u-varying cost - the lag
+  the u-varying cost 3.0 x (mean u 0.0536 - 10th percentile 0.0447) = 0.0267 (probes 2,000-4,519)
+  kept 0.050: lag 0.0012 -> +0.0241; lag 0.0018 -> +0.0235; a constant 5e-5 (lag 0.0049) -> +0.0205
+  kept 0.100: lag 0.0012 -> +0.0228; lag 0.0018 -> +0.0222; a constant 5e-5 (lag 0.0049) -> +0.0191
+  kept 0.123: lag 0.0012 -> +0.0222; lag 0.0018 -> +0.0216; a constant 5e-5 (lag 0.0049) -> +0.0185
+  kept 0.150: lag 0.0012 -> +0.0214; lag 0.0018 -> +0.0209; a constant 5e-5 (lag 0.0049) -> +0.0178
+  0.998 against 0.99: 8.7 points more of u's variance removed = +0.0023; extra lag 0.0026 to 0.0055 on the trends, 0.0192 at a constant 5e-5: the difference 0.998 - 0.99 -0.0032 to -0.0003 (a constant 5e-5: -0.0169)
