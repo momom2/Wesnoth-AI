@@ -7223,3 +7223,81 @@ they raise it.
       changes there, and that change is the run session's to make
       and to say to the user in plain terms, not the improving
       session's.
+- **2026-12-19, 16:05 to 16:16: pause F read, note 3's speed check
+  ADOPT (5.25% less time a take, exact), no fault.**
+  - **The stop.** The run stopped at step 4,724 (16:05:20), under the
+    STOP "pause F, 2026-12-19: note 3's speed check on the run's code",
+    written by the run's session at 16:02:49 (the entry of 16:06).
+  - **The run.** The pause was launched at 16:05:39, 19 s after the
+    tool's end, and ran to 16:15:53, exit 0 (read). `CARD_DONE` stood
+    at 16:15:42. `--check-relaunch` read 0 at 16:16:15, with its probe
+    right in 2.4 s ("clear"). That is 10 min 55 s from the tool's end
+    of the 45 the bound allows.
+  - **Records:** `training/metrics/pause_f_20261219/` (README "Result",
+    `result/`), on `test/pause-f-20261219` at 035fb1ba (CI green, run
+    50504446985). `result/` holds the runner's `results.json`,
+    `summary.txt`, `runner.log` and `relaunch_probe.log`, and the speed
+    check's `speed/result.json`, `takes.jsonl` and `engines.jsonl`,
+    each read for machine facts first and copied whole.
+  - **No display reset, no driver start, no fault and no
+    `NOT_ORDINARY`.** The checks before the pause passed with 35.9 min
+    left, the speed check's gate on pause E's order test among them. The
+    probe before the check read right in 2.2 s, in float32 and float16,
+    every element. Windows was read 58 times while the check ran, and
+    once after `CARD_DONE`. The run's folder: the STOP the same before
+    and after, and no `LAUNCH_WAIT` or `LEG_OPEN` left.
+  - **The speed check (`exp/no-drain-mode` at 73269ce1): ADOPT,** rc=0
+    in 584 s against a cut of 33.7 min. Six takes, each a fresh process
+    under its way's settings alone, in the registered order (old, new,
+    new, old, old, new), on chunk 161's group 8 from the state at step
+    4,724: 4 game-sides, 473 decisions, 130 time steps. By note 3's rule
+    (the entry of 14:20, "What decides"):
+    - *exact: yes.* The loss and the six sums are the same to the bit in
+      all six takes, and 185 of the 186 parameters in all nine
+      comparisons. `encoder.end_turn_token`, the token row every
+      position reads, is not repeated by the old way itself (65 and 83
+      of its 1,024 elements differ between its takes, by up to 555
+      float32 spacings, at most 1.1e-11), and the new takes differ from
+      the first old by no more (up to 555), so the rule sets it aside.
+      That spread is wider in spacings than pause C's 16 and pause D's
+      56: recorded, not part of the rule.
+    - *acts: yes.* The copy engine's busiest share over the timed
+      gradient: 1.0, 1.3 and 10.7% in the old takes, 0 in each new take.
+      No spill: the takes' use of the main memory the card reads through
+      rose by 0 MB over every take.
+    - *faster.* Seconds a take: old 37.67, 37.57 and 37.61 (mean 37.62);
+      new 35.65, 35.63 and 35.64 (mean 35.64). 5.25% saved, against the
+      bar of 2%; the takes of one way within 0.09 s, the gap 1.98 s. The
+      gradient carries it (37.36 to 35.36 s, 5.34% less); the reads and
+      writes took 0.26 s in the old way and 0.28 s in the new. The
+      untimed warm-up gradients read the same 5.25%.
+  - **The takes** were recorded 6 of 6, and the old takes repeated their
+    loss and sums to the bit, as in pauses C and D: that reading asks
+    for nothing.
+  - **What it does not show:** the run in the mode over a leg (one group
+    of 130 time steps, six times); faults of the mode over longer runs;
+    another driver than pause E's; the card's room over a leg (the takes
+    reached 2,957 MB of the card, the run's own process 3,889 MB at step
+    4,724); and the refresh of departure 13's float16 copy after a
+    step's writes, untimed in both ways, which waits in the old way only.
+  - **The hold.** No pytest and no card job of the improving session
+    ran while the pause lived. One CPU job of its was alive: the
+    players' KL reading (`k1_read.py`, at Idle priority, naming no tool
+    of the run), held by its guard while the run's tool was down; its
+    CPU time did not move over 10 s read at the pause's start. The
+    session's agents ran under a rule of no local process but git, ruff
+    and plain reads of text.
+  - **What follows.** The result went to the run's session at about
+    16:17, and the teaching started again at 16:17:54 on 554355c3,
+    copies waited for. Nothing in the pause changed the run. By ADOPT,
+    the mode may reach the run through a departure of its own, the next
+    free number (16 at this writing), the run session's to write. Its
+    order is the run session's ruling of 16:22 (the entry above):
+    departure 15 first, at the fifth leg's end (S = 5,000), and the
+    mode's move no earlier than step 5,400, at a stop of its own. The
+    improving session's draft of that departure, with
+    `feature/chain-copies-in-queue` (the chain's flag, a reading of the
+    display driver before each start of the tool in the mode, the spill
+    reading and the stop's timing), goes to the run session with this
+    record; note 3's own conditions ("Before it takes effect", lines 570
+    to 588 of its README at 73269ce1) still bind it.

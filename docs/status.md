@@ -65,7 +65,7 @@ where things stand.
     and sums the same to the bit and no fault. It changed nothing in
     the run, which stood 12.5 minutes at step 4,724. The mode needs
     a departure of its own, after departure 15 and no earlier than
-    step 5,400.
+    step 5,400. Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one
