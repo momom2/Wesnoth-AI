@@ -49,9 +49,7 @@ PAUSE_A_GAMES = RUNS / "pause_a_20261218" / "b_pass" / "games"
 PAUSE_A_RESULT = REPO / "training" / "metrics" / "pause_a_20261218" / "result"
 # The network whose vocabularies encode: the teaching's start (every later network of it keeps them).
 START = RUNS / "large_network" / "fresh_d1024_l12_seed20261204.pt"
-TABLE = ("step", "chunk", "group", "game_sides", "decisions", "time_steps", "shadow", "tokens_sum", "tokens_sq_sum",
-         "tokens_max", "staged_sum", "staged_max", "side_sq_sum", "rows_longest_sq_sum", "seconds_logged",
-         "layers_together", "agrees")
+TABLE = step_tokens.TABLE
 
 
 def step5(steps: Path, out: Path) -> int:

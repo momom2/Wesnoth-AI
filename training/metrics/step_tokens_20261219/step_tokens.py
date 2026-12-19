@@ -91,6 +91,10 @@ CHUNK_LINE = re.compile(r"chunk (\d+): (\d+) games, (\d+) game-sides taught in (
                         r"\((\d+) sides of other players left out\)")
 # The fields of a log.jsonl row a rebuilt group is held to.
 HELD = ("game_sides", "decisions", "time_steps", "shadow")
+# The per-step table's columns (checks.py's `table`, adjusted_reading.py): each step's sums, without its lists.
+TABLE = ("step", "chunk", "group", "game_sides", "decisions", "time_steps", "shadow", "tokens_sum", "tokens_sq_sum",
+         "tokens_max", "staged_sum", "staged_max", "side_sq_sum", "rows_longest_sq_sum", "seconds_logged",
+         "layers_together", "agrees")
 PAUSE_SECONDS = 30.0
 # The thread pools a process may start, each held to one thread by `one_thread`.
 THREAD_VARIABLES = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "RAYON_NUM_THREADS")

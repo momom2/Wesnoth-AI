@@ -41,7 +41,6 @@ sys.path.insert(0, str(HERE))
 
 import fit_seconds as fs  # noqa: E402 -- numpy only
 import step_tokens as st  # noqa: E402 -- torch on the CPU
-from checks import TABLE  # noqa: E402
 
 BASE = HERE / "result" / "steps.csv"
 # The models read (fit_seconds.MODELS), and the apply's time as a lead: valid only between windows whose apply code
@@ -85,7 +84,7 @@ def merged_table(rows: Dict[int, Dict], counted: List[Dict], out: Path) -> None:
         table[int(r["step"])] = r
     with open(out, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(TABLE)
+        w.writerow(st.TABLE)
         for k in sorted(table):
             if k not in rows:
                 continue
@@ -93,7 +92,7 @@ def merged_table(rows: Dict[int, Dict], counted: List[Dict], out: Path) -> None:
             agrees = all(int(r[h]) == int(row[h]) for h in st.HELD) and int(r["chunk"]) == int(row["chunk"]) \
                 and int(r["group"]) == int(row["group"])
             w.writerow([{"seconds_logged": row.get("seconds"), "layers_together": row.get("layers_together"),
-                         "agrees": agrees}.get(c, r.get(c)) for c in TABLE])
+                         "agrees": agrees}.get(c, r.get(c)) for c in st.TABLE])
 
 
 def main(argv: Optional[List[str]] = None) -> int:
