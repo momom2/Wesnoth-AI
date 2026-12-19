@@ -527,8 +527,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         first, last = ranges(args.steps)
         s = load_steps(args.table, args.flags, args.code, first, last)
         end = int(s.step.max())
+        over = s.overflow > 0
+        single = fit(s, HEADLINE).base(s) / (1.0 + s.overflow)       # one run of the group
         result: Dict = {"code": args.code, "steps": args.steps, "n": len(s),
-                        "overflow_steps": [int(k) for k in s.step[s.overflow > 0]],
+                        "overflow_steps": [int(k) for k in s.step[over]],
+                        "overflow_seconds_over_one_run": [float(x) for x in s.seconds[over] / single[over]],
                         "blocks": [[int(s.step[m].min()), int(s.step[m].max()), int(m.sum())] for m in blocks(s, end)],
                         "fits": {}}
         for machine in MACHINE:

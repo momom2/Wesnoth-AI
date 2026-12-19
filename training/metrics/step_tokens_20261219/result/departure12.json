@@ -1,0 +1,178 @@
+{
+ "fit": "3112-4010",
+ "fit_code": "698442d7",
+ "readings": [
+  {
+   "model": "ratio",
+   "machine": "none",
+   "fit_n": 895,
+   "windows": [
+    {
+     "first": 4011,
+     "last": 4210,
+     "n": 200,
+     "overflow_steps": [
+      4210
+     ],
+     "plain_ms_a_decision": 94.42713036403862,
+     "plain_se_ms": 1.3831434195997487,
+     "adjusted": 0.9203703091827211,
+     "adjusted_se": 0.01340527352165819,
+     "apply_median_s": 0.9840600499883294
+    },
+    {
+     "first": 4211,
+     "last": 4391,
+     "n": 181,
+     "overflow_steps": [],
+     "plain_ms_a_decision": 98.04820107560371,
+     "plain_se_ms": 1.9816388928960622,
+     "adjusted": 0.9584104318959499,
+     "adjusted_se": 0.019370303242359947,
+     "apply_median_s": 0.7270630999992136
+    }
+   ],
+   "plain": {
+    "pct": 3.8347778838613733,
+    "se_pct": 2.591785794894926
+   },
+   "adjusted": {
+    "pct": 4.133132320077548,
+    "se_pct": 2.5941918675940885
+   },
+   "plain_without_overflow": {
+    "pct": 4.057594929369679,
+    "se_pct": 2.594791118889183
+   }
+  },
+  {
+   "model": "d+T",
+   "machine": "none",
+   "fit_n": 895,
+   "windows": [
+    {
+     "first": 4011,
+     "last": 4210,
+     "n": 200,
+     "overflow_steps": [
+      4210
+     ],
+     "plain_ms_a_decision": 94.42713036403862,
+     "plain_se_ms": 1.3831434195997487,
+     "adjusted": 0.9667994022190157,
+     "adjusted_se": 0.013233113106018348,
+     "apply_median_s": 0.9840600499883294
+    },
+    {
+     "first": 4211,
+     "last": 4391,
+     "n": 181,
+     "overflow_steps": [],
+     "plain_ms_a_decision": 98.04820107560371,
+     "plain_se_ms": 1.9816388928960622,
+     "adjusted": 1.0236808154116206,
+     "adjusted_se": 0.015982340585104397,
+     "apply_median_s": 0.7270630999992136
+    }
+   ],
+   "plain": {
+    "pct": 3.8347778838613733,
+    "se_pct": 2.591785794894926
+   },
+   "adjusted": {
+    "pct": 5.883476247714836,
+    "se_pct": 2.1984604839513
+   },
+   "plain_without_overflow": {
+    "pct": 4.057594929369679,
+    "se_pct": 2.594791118889183
+   }
+  },
+  {
+   "model": "d+T+S1+S2",
+   "machine": "none",
+   "fit_n": 895,
+   "windows": [
+    {
+     "first": 4011,
+     "last": 4210,
+     "n": 200,
+     "overflow_steps": [
+      4210
+     ],
+     "plain_ms_a_decision": 94.42713036403862,
+     "plain_se_ms": 1.3831434195997487,
+     "adjusted": 0.9840940619737174,
+     "adjusted_se": 0.0015447741499337556,
+     "apply_median_s": 0.9840600499883294
+    },
+    {
+     "first": 4211,
+     "last": 4391,
+     "n": 181,
+     "overflow_steps": [],
+     "plain_ms_a_decision": 98.04820107560371,
+     "plain_se_ms": 1.9816388928960622,
+     "adjusted": 0.9870900835906057,
+     "adjusted_se": 0.00137343201598828,
+     "apply_median_s": 0.7270630999992136
+    }
+   ],
+   "plain": {
+    "pct": 3.8347778838613733,
+    "se_pct": 2.591785794894926
+   },
+   "adjusted": {
+    "pct": 0.30444463925323184,
+    "se_pct": 0.21040206682517557
+   },
+   "plain_without_overflow": {
+    "pct": 4.057594929369679,
+    "se_pct": 2.594791118889183
+   }
+  },
+  {
+   "model": "d+T+staged+Q",
+   "machine": "none",
+   "fit_n": 895,
+   "windows": [
+    {
+     "first": 4011,
+     "last": 4210,
+     "n": 200,
+     "overflow_steps": [
+      4210
+     ],
+     "plain_ms_a_decision": 94.42713036403862,
+     "plain_se_ms": 1.3831434195997487,
+     "adjusted": 0.9852315049088696,
+     "adjusted_se": 0.0010941938401991729,
+     "apply_median_s": 0.9840600499883294
+    },
+    {
+     "first": 4211,
+     "last": 4391,
+     "n": 181,
+     "overflow_steps": [],
+     "plain_ms_a_decision": 98.04820107560371,
+     "plain_se_ms": 1.9816388928960622,
+     "adjusted": 0.9884109308531206,
+     "adjusted_se": 0.0011302426164082557,
+     "apply_median_s": 0.7270630999992136
+    }
+   ],
+   "plain": {
+    "pct": 3.8347778838613733,
+    "se_pct": 2.591785794894926
+   },
+   "adjusted": {
+    "pct": 0.32270851352294017,
+    "se_pct": 0.15991964507237363
+   },
+   "plain_without_overflow": {
+    "pct": 4.057594929369679,
+    "se_pct": 2.594791118889183
+   }
+  }
+ ]
+}
