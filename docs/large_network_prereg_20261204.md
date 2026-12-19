@@ -7449,3 +7449,60 @@ they raise it.
     each.
   - The move itself stays as item 15 has it: at the fifth leg's end,
     in a stop of its own, after its checks.
+- **2026-12-19, 23:30: what holds the student back, an analysis (no
+  reading of the card, nothing in the run changed).** The improving
+  session's note `training/metrics/gap_levers_20261219/levers.md`, with
+  three analyses beside it (the run's curves and its gradients' noise,
+  `a1_curves.md`; the teaching's code and configuration, `a2_audit.md`;
+  the target and the optimizer, `a3_theory.md`) and a verification
+  (`v1_*` to `v4_*`), all from copies of `log.jsonl` and `probe.jsonl`
+  to step 4,925 and the code at the run's pin, in short plain-Python
+  jobs listed with their times in its `jobs.log`.
+  - **No defect in what is taught.** The loss, the gradient's sign and
+    scale, the masks, the memory's gradient and the data order match the
+    registration; two chunks re-dealt to the decision match the run's
+    counts.
+  - **The student is underfit and its steps are mostly noise.** Every
+    parameter group's normalised Adam update sits at or below what pure
+    noise gives (0.135 to 0.196 against 0.229); the share of the trunk's
+    whitened gradient that persists over about 10 steps is at most 0.037
+    to 0.041. A step's noise falls mostly with its game-sides, not its
+    decisions (in groups of 4 game-sides |g|^2 is flat across a 3.4-fold
+    range of decisions), though how much falls with decisions is not
+    settled (9 to 28%). The held-out KL moves with the recent update
+    sizes on the steps' own games (2.45 +- 0.39 nats per unit of the
+    20-step mean squared update), as on the probe (3.0).
+  - **The curve still falls, more slowly:** 0.056 +- 0.021 a 1,000 steps
+    over steps 3,926 to 4,925 (0.070 to 0.074 with the groups' lengths
+    taken out), against 0.088 to 0.095 over the 1,000 before. The 395
+    steps the forecast did not see fall between its exponential (floor
+    0.70) and its free-floor power law (floor about 0.41); the floor-0
+    power law is off by 3.7 SE.
+  - **Ruled out:** the players' disagreement, the network's capacity,
+    the supply of games (5.1M of 25.5M stored decisions used), and
+    overfitting.
+  - **The levers, ranked.** (0) More steps, which run. (1) An average of
+    the recent weights, which departure 15 measures from step 5,000; its
+    verdict at step 8,200 sets the order of the rest, and nothing that
+    changes the steps should land before it. (2) A decaying learning
+    rate, measured first in a fork of 200 to 300 steps on a copy of the
+    state (6 to 9 hours of the card), the user's to weigh. (3) More
+    game-sides a step: lever 2 in another form. (4) The trunk's form or
+    the move head: weak evidence, the user's. Soft targets from a stored
+    network's law are out by the user's answer of 2026-12-09 (this
+    document, the entry of that day) and kept only as a record.
+  - **Readings that sort the list, none changing the run** (each the
+    run session's to schedule): D1, how far the weights moved between
+    legs' checkpoints (about a minute on the CPU after step 5,100;
+    pure noise reads about 32, a small persistent part 45 to 95, mostly
+    directed motion 150 or more); D2, the distance from the weights to
+    their 0.99 average, from step 6,000; D3, the KL by factor (actor,
+    type, target, weapon) against s1040; D4, Adam's second moments from
+    `state.pt` at a stop; D5, readings the logs lack (the cosine of
+    successive updates, per-kind `teacher_kl` in the step rows); D6,
+    re-fits at each leg's end.
+  - **Beside the gap:** the value head's probe `value_ce` has stayed
+    0.44 to 0.65 since step 2,261 (0.546 at 4,900, against s1040's
+    0.331). It does not compete with the policy in the trunk (its row is
+    detached), but step 7 weighs each decision by about z - v, so its
+    error matters there.

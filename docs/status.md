@@ -33,7 +33,10 @@ where things stand.
     from the players of 0.090 ± 0.021, and the student 0.829 at step
     4,000, with a law about twice as spread (entropy 1.55 against
     0.75). The players' disagreement does not explain the student's
-    KL: the gap is the teaching's or the student's.
+    KL: the gap is the teaching's or the student's. What holds it back,
+    an analysis of the run's logs and code (no bug; underfit, its steps
+    mostly noise; the levers ranked):
+    `training/metrics/gap_levers_20261219/levers.md`.
   - **Its code is 0.54.6 (554355c3) from step 4,623** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note

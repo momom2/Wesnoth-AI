@@ -1,0 +1,29 @@
+pair rows 4956 keys ['H_a', 'H_b', 'H_player', 'd_a', 'd_b', 'game', 'index', 'kind', 'kl_ab', 'kl_ba', 'n_legal', 'side']
+game-sides 15
+student CE 1.5707 H 1.5450 CE-H +0.0257 (iid SE 0.0198, clustered SE 0.0328)
+s1040   CE 0.8492 H 0.7469 CE-H +0.1022 (clustered SE 0.0232)
+KL est student 0.8287 (clustered SE 0.0510); s1040 0.1071 (SE 0.0223)
+players: mean H 0.7241, mean -logp 0.7421, label noise 1 - mean exp(logp) 0.3547
+  H_player 0-0.1: n 1019  CE 0.202 H(q) 0.426  CE-H -0.224
+  H_player 0.1-0.5: n 956  CE 1.024 H(q) 1.337  CE-H -0.312
+  H_player 0.5-1.0: n 1387  CE 1.702 H(q) 1.729  CE-H -0.026
+  H_player 1.0-99: n 1594  CE 2.659 H(q) 2.226  CE-H +0.434
+gap a decision 0.7215
+  attack   n  1135 share 0.069 gap/dec 0.219 student KL 0.250 s1040 KL 0.031
+  move     n  3089 share 0.854 gap/dec 0.989 student KL 1.120 s1040 KL 0.131
+  recruit  n   397 share 0.076 gap/dec 0.689 student KL 0.756 s1040 KL 0.067
+  end_turn n   335 share -0.000 gap/dec -0.001 student KL 0.193 s1040 KL 0.195
+  n_legal 0-10: n 105 student KL 0.031 s1040 0.009
+  n_legal 10-50: n 147 student KL 0.330 s1040 0.041
+  n_legal 50-150: n 585 student KL 0.530 s1040 0.075
+  n_legal 150-400: n 1498 student KL 0.852 s1040 0.078
+  n_legal 400-1000000: n 2621 student KL 0.942 s1040 0.139
+  moves: corr(n_legal, gap) = 0.029  corr(log n_legal, gap) = 0.03  corr(H_player, gap) = 0.127
+
+|g|^2 vs difficulty, 4-side groups 2001-4925, n 2814
+  log|g|^2 ~ log dec: coefs [-0.095] SE [0.045]
+  log|g|^2 ~ log dec + log policy_ce: coefs [-0.275  1.845] SE [0.049 0.202]
+  log|g|^2 ~ log dec + log KL + log H_players: coefs [-0.265  1.207 -0.124] SE [0.049 0.124 0.291]
+  log|g|^2 ~ log dec + log policy_ce + trend: coefs [-0.205  1.128 -0.123] SE [0.052 0.274 0.032]
+  corr(log dec, log policy_ce) in 4-side: 0.401
+  |g|^2 = a + b/sides + c*H_players/dec + e*policy_ce/dec + trend: [-8.8000e+00  2.1540e+02 -9.3939e+03  4.0115e+03 -9.9000e+00]

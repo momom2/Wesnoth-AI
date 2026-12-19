@@ -1,0 +1,69 @@
+log rows 4925 steps 1 - 4925
+keys (count of rows holding each): {'step': 4925, 'chunk': 4925, 'group': 4925, 'game_sides': 4925, 'decisions': 4925, 'shadow': 4925, 'time_steps': 4925, 'policy_ce': 4925, 'teacher_kl': 4925, 'value_ce': 4925, 'value_se': 4925, 'teacher_value_se': 4925, 'lr': 4925, 'grad_norm': 4925, 'update_norm': 4925, 'update_norms': 4925, 'loss_scale': 4925, 'seconds': 4925, 'apply_seconds': 4925, 'time': 4925, 'layers_together': 3113, 'others_mb': 3113, 'own_mb': 3113}
+update_norms keys: ['actor_head', 'belief_head', 'encoder', 'memory_initial', 'memory_slots', 'memory_write', 'target_proj', 'trunk', 'type_head', 'value_head', 'weapon_head']
+steps contiguous: True
+game_sides   min          1 p10          4 median          4 p90          4 max          4 mean      3.935
+decisions    min         31 p10      502.4 median        953 p90       1721 max       2593 mean       1038
+time_steps   min         28 p10        131 median        241 p90        447 max       1361 mean      273.8
+shadow       min          0 p10          0 median          0 p90          0 max          0 mean          0
+seconds      min      4.525 p10      45.56 median      96.55 p90      205.4 max      892.8 mean      114.7
+grad_norm    min      1.611 p10      2.685 median      5.938 p90      13.33 max      32.47 mean      7.157
+update_norm  min    0.01213 p10     0.1973 median     0.2209 p90     0.2638 max     0.5081 mean     0.2263
+teacher_kl   min     0.4221 p10     0.6759 median     0.9613 p90      2.789 max      4.783 mean      1.298
+policy_ce    min      1.035 p10      1.374 median      1.689 p90      3.486 max      5.611 mean      2.018
+value_ce     min     0.1104 p10      0.402 median      0.578 p90     0.7924 max      3.853 mean     0.6126
+loss_scale   min       1024 p10       2048 median       4096 p90       4096 max       8192 mean       3138
+game_sides counts: {np.int64(4): 4727, np.int64(3): 113, np.int64(2): 50, np.int64(1): 35}
+game_sides counts after 1000: {np.int64(4): 3768, np.int64(3): 89, np.int64(1): 26, np.int64(2): 42}
+decisions by game_sides (after 1000):  {1: (59, 26), 2: (150, 42), 3: (2027, 89), 4: (954, 3768)}
+decisions/time_steps median by sides (after 1000): {1: 1.0, 2: 1.878, 3: 2.714, 4: 3.926}
+lr at steps 1,2,99,100,101,4925: [np.float64(1.0000000000000002e-06), np.float64(2.0000000000000003e-06), np.float64(9.900000000000001e-05), np.float64(0.0001), np.float64(0.0001), np.float64(0.0001)] distinct after 100: [np.float64(0.0001)]
+loss scale changes (step: before->after): [(334, np.float64(1024.0), np.float64(2048.0)), (534, np.float64(2048.0), np.float64(4096.0)), (859, np.float64(4096.0), np.float64(8192.0)), (869, np.float64(8192.0), np.float64(4096.0)), (1591, np.float64(4096.0), np.float64(8192.0)), (1592, np.float64(8192.0), np.float64(4096.0)), (1599, np.float64(4096.0), np.float64(2048.0)), (2201, np.float64(2048.0), np.float64(4096.0)), (2905, np.float64(4096.0), np.float64(8192.0)), (2906, np.float64(8192.0), np.float64(4096.0)), (3312, np.float64(4096.0), np.float64(8192.0)), (3317, np.float64(8192.0), np.float64(4096.0)), (3388, np.float64(4096.0), np.float64(2048.0)), (3598, np.float64(2048.0), np.float64(4096.0)), (3960, np.float64(4096.0), np.float64(2048.0)), (4201, np.float64(2048.0), np.float64(4096.0)), (4210, np.float64(4096.0), np.float64(2048.0)), (4411, np.float64(2048.0), np.float64(4096.0)), (4541, np.float64(4096.0), np.float64(2048.0)), (4925, np.float64(2048.0), np.float64(4096.0))] n 20
+layers_together present from step 1813 true 3077 false 36
+layers mode switches (first step of new mode, value): [(1813, np.float64(1.0)), (1964, np.float64(0.0)), (2000, np.float64(1.0))]
+process starts (first step logged, header time): 38
+   (1, '2026-12-08 17:27:18')
+   (134, '2026-12-08 22:37:32')
+   (602, '2026-12-09 17:16:58')
+   (659, '2026-12-09 21:16:29')
+   (1001, '2026-12-10 10:38:16')
+   (1105, '2026-12-10 16:24:08')
+   (1105, '2026-12-10 16:54:37')
+   (1122, '2026-12-10 23:32:46')
+   (1391, '2026-12-12 00:33:23')
+   (1688, '2026-12-14 10:48:53')
+   (1755, '2026-12-14 14:25:08')
+   (1802, '2026-12-14 16:39:09')
+   (1813, '2026-12-14 17:05:43')
+   (1964, '2026-12-14 22:33:32')
+   (2001, '2026-12-15 01:19:52')
+   (2220, '2026-12-15 10:37:54')
+   (2233, '2026-12-15 11:17:50')
+   (2241, '2026-12-15 11:40:24')
+   (2262, '2026-12-15 12:35:12')
+   (2301, '2026-12-15 16:01:06')
+   (2388, '2026-12-16 00:17:09')
+   (2394, '2026-12-16 10:43:43')
+   (2397, '2026-12-16 11:12:45')
+   (2475, '2026-12-16 16:05:13')
+   (2492, '2026-12-16 17:06:32')
+   (2496, '2026-12-16 17:49:57')
+   (2505, '2026-12-16 18:16:23')
+   (2994, '2026-12-17 08:14:58')
+   (3001, '2026-12-17 09:39:40')
+   (3090, '2026-12-17 13:59:19')
+   (3112, '2026-12-17 14:54:44')
+   (3398, '2026-12-18 00:06:41')
+   (4001, '2026-12-18 18:46:27')
+   (4211, '2026-12-19 00:58:08')
+   (4415, '2026-12-19 07:06:04')
+   (4520, '2026-12-19 10:19:48')
+   (4623, '2026-12-19 13:20:59')
+   (4725, '2026-12-19 16:17:54')
+probes: 67 steps [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1754, 1800, 1801, 1812, 1900, 2000, 2100, 2200, 2232, 2240, 2261, 2300, 2393, 2396, 2400, 2491, 2495, 2500, 2504, 2600, 2700, 2800, 2900, 3000, 3100, 3111, 3200, 3300, 3400, 3500, 3600, 3700, 3800, 3900, 4000, 4100, 4200, 4210, 4300, 4400, 4414, 4500, 4519, 4600, 4622, 4700, 4724, 4800, 4900]
+probe decisions distinct: [np.int64(4956)]
+probe policy_ce - teacher_kl range: 0.7420680782465032 0.7420719897641099
+step rows policy_ce - teacher_kl (the players' own -log p a decision): median 0.7156226206239532
+legs: [(1000, 1057260, -750.7, 54.0), (2000, 2091296, -258.6, 15.8), (3000, 3119391, -97.9, 12.8), (4000, 4143471, -31.3, 12.3)]
+cumulative decisions at 1000,2000,3000,4000: [1057260, 2091296, 3119391, 4143471] at last: 5109948
+chunks: first 0 last 167

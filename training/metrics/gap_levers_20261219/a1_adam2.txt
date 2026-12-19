@@ -1,0 +1,14 @@
+window        r2 trunk (N_eff) ± SE    p_steady  p_profile   f point (steady)  f point (profile)  f bound r2 (97.5%)   noise/signal >= 
+  1001-2000   0.0386 ± 0.0012          0.0526    0.0409      -0.0148           -0.0024            0.0409              23
+  2001-3000   0.0351 ± 0.0011          0.0526    0.0369      -0.0184           -0.0019            0.0370              26
+  3001-4000   0.0347 ± 0.0010          0.0526    0.0387      -0.0189           -0.0042            0.0368              26
+  3926-4925   0.0368 ± 0.0013          0.0526    0.0421      -0.0167           -0.0056            0.0394              24
+  2001-4925   0.0354 ± 0.0006          0.0526    0.0391      -0.0182           -0.0038            0.0366              26
+
+sensitivity of the bound to the count of live coordinates (window 3,926-4,925):
+  N_eff (step 1)          : r2 0.0368; f <= 0.037; noise/signal >= 26; point reading against 0.0526 -0.0167
+  151.0M (the layers)     : r2 0.0340; f <= 0.034; noise/signal >= 28; point reading against 0.0526 -0.0196
+  0.7 N_eff (30% dead)    : r2 0.0526; f <= 0.053; noise/signal >= 18; point reading against 0.0526 -0.0000
+  0.5 N_eff (half dead)   : r2 0.0736; f <= 0.074; noise/signal >= 13; point reading against 0.0526 +0.0222
+
+v's lag: the bias-corrected 1,000-step average of grad_norm^2 over its last 100 steps' mean, median over steps 3,926-4,925: 1.279

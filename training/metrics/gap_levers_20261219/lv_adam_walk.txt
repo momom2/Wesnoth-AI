@@ -1,0 +1,8 @@
+kind   f      r (rms step)  D/(lr sqrt(NT))  D/naive  | at the run's scale: D   naive   X (to the 0.99 average)
+gauss  0.0           0.229            1.023     4.47  |                  40.9     9.2       8.5
+t3     0.0           0.227            0.993     4.37  |                  39.7     9.1       8.4
+anti   0.0           0.104            0.351     3.38  |                  14.0     4.2       2.9
+gauss  0.001         0.231            1.410     6.11  |                  56.4     9.2       9.3
+gauss  0.01          0.248            3.279    13.21  |                 131.2     9.9      14.8
+gauss  0.04          0.297            6.252    21.02  |                 250.1    11.9      25.7
+pure drift (every step one way, norm 0.228): D = 1,000 x 0.228 = 228; X = 99 steps of mean age x 0.228 = 22.6

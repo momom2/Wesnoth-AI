@@ -1,0 +1,17 @@
+game_s0979_s0979b_s1_100980036:1 probe len 202 pair n 202 min/max index (0, 347)
+game_s0979_s0979b_s1_100980036:2 probe len 146 pair n 146 min/max index (6, 343)
+game_s0678_s0678b_s1_100679090:2 probe len 141 pair n 141 min/max index (8, 340)
+game_s0797_s0797b_s1_100798086:2 probe len 259 pair n 259 min/max index (10, 474)
+game_s0757_s0757b_s2_100758081:2 probe len 256 pair n 256 min/max index (6, 594)
+game_s0797_s0797b_s1_100798086:1 probe len 216 pair n 216 min/max index (0, 466)
+game_s0678_s0678b_s1_100679090:1 probe len 210 pair n 210 min/max index (0, 350)
+game_s0696_s0696b_s1_100697076:2 probe len 714 pair n 714 min/max index (8, 1308)
+game_s0696_s0696b_s1_100697076:1 probe len 595 pair n 595 min/max index (0, 1300)
+game_s0758_s0758b_s1_100759034:2 probe len 525 pair n 525 min/max index (13, 888)
+game_s1000_s1000b_s1_101001054:2 probe len 369 pair n 369 min/max index (8, 668)
+game_s0758_s0758b_s1_100759034:1 probe len 366 pair n 366 min/max index (0, 890)
+game_s0757_s0757b_s2_100758081:1 probe len 341 pair n 341 min/max index (0, 596)
+game_s0802_p0304_s1_100803516:1 probe len 316 pair n 316 min/max index (0, 543)
+game_s1000_s1000b_s1_101001054:1 probe len 300 pair n 300 min/max index (0, 665)
+[]
+first rows d_b vs probe d: [-1.2449, 0.1147, -0.3169, -0.5324, -1.6644] [-1.2449, 0.1147, -0.3169, -0.5324, -1.6644]

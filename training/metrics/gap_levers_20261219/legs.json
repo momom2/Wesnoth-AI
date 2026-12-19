@@ -1,0 +1,46 @@
+[
+ {
+  "step": 1000,
+  "decisions": 1057260,
+  "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\legs\\step_001000\\pi.pt",
+  "elo": -750.6850300793159,
+  "se": 53.965347007419574,
+  "decisive": 800,
+  "wins": 10,
+  "complete": true,
+  "time": "2026-12-10 10:38:13"
+ },
+ {
+  "step": 2000,
+  "decisions": 2091296,
+  "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\legs\\step_002000\\pi.pt",
+  "elo": -258.58142864095254,
+  "se": 15.835863679995244,
+  "decisive": 800,
+  "wins": 147,
+  "complete": true,
+  "time": "2026-12-15 01:19:49"
+ },
+ {
+  "step": 3000,
+  "decisions": 3119391,
+  "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\legs\\step_003000\\pi.pt",
+  "elo": -97.93984387863182,
+  "se": 12.767022362794439,
+  "decisive": 800,
+  "wins": 290,
+  "complete": true,
+  "time": "2026-12-17 09:39:37"
+ },
+ {
+  "step": 4000,
+  "decisions": 4143471,
+  "checkpoint": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching\\legs\\step_004000\\pi.pt",
+  "elo": -31.31468615503807,
+  "se": 12.325929242676455,
+  "decisive": 800,
+  "wins": 364,
+  "complete": true,
+  "time": "2026-12-18 18:26:06"
+ }
+]

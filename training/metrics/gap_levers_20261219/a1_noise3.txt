@@ -1,0 +1,5 @@
+  all groups                  : a -0.437 [-0.970, +0.129], c 8.82; a/(a+c/4) -0.247, 97.5% point +0.072; c/a 2.5% point 52 game-sides; a <= 0 in 93%
+  without the 1-side groups   : a +0.491 [-0.351, +1.341], c 5.16; a/(a+c/4) +0.276, 97.5% point +0.748; c/a 2.5% point 1 game-sides; a <= 0 in 10%
+  without the 3-side groups   : a -0.452 [-1.042, +0.091], c 8.89; a/(a+c/4) -0.255, 97.5% point +0.051; c/a 2.5% point 74 game-sides; a <= 0 in 94%
+  only 3- and 4-side groups   : a +0.155 [-1.227, +1.416], c 6.50; a/(a+c/4) +0.087, 97.5% point +0.793; c/a 2.5% point 1 game-sides; a <= 0 in 40%
+  only 2- and 4-side groups   : a +0.565 [-0.459, +1.540], c 4.85; a/(a+c/4) +0.318, 97.5% point +0.859; c/a 2.5% point 1 game-sides; a <= 0 in 11%

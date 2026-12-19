@@ -1,0 +1,50 @@
+4956 decisions; student KL (mean d_b) 0.8287, s1040 (mean d_a) 0.1071, gap 0.7215; exact KL(s1040 || student) 0.8216; entropies: s1040 0.747, student 1.545, player 0.724
+
+by kind
+   group                      n  share of gap  gap/dec  KL(s1040||st)  H_s1040  H_student  H_player
+   move                    3089         85.4%    0.989          1.065    0.895      1.893     0.869
+   attack                  1135          6.9%    0.219          0.305    0.329      0.716     0.322
+   recruit                  397          7.6%    0.689          0.728    1.030      1.783     1.039
+   end_turn                 335         -0.0%   -0.001          0.436    0.462      0.861     0.377
+
+by legal actions
+   group                      n  share of gap  gap/dec  KL(s1040||st)  H_s1040  H_student  H_player
+   1-10                     105          0.1%    0.022          0.049    0.104      0.190     0.095
+   10-50                    147          1.2%    0.289          0.296    0.567      0.815     0.569
+   50-150                   585          7.4%    0.455          0.569    0.667      1.220     0.667
+   150-400                 1498         32.4%    0.774          0.875    0.743      1.529     0.726
+   400-5000                2621         58.9%    0.803          0.908    0.803      1.722     0.770
+
+by the player's entropy at the decision
+   group                      n  share of gap  gap/dec  KL(s1040||st)  H_s1040  H_student  H_player
+   H_player 0-0.1          1019          4.6%    0.163          0.163    0.034      0.426     0.023
+   H_player 0.1-0.5         956         17.1%    0.639          0.657    0.368      1.337     0.291
+   H_player 0.5-1.0        1387         31.7%    0.817          0.953    0.800      1.729     0.752
+   H_player 1.0-2.0        1511         43.5%    1.030          1.205    1.326      2.171     1.343
+   H_player 2.0-9.0          83          3.1%    1.328          1.619    2.452      3.222     2.574
+
+by place in the turn (decisions since the side's last end_turn)
+   group                      n  share of gap  gap/dec  KL(s1040||st)  H_s1040  H_student  H_player
+   first of the turn        342          7.4%    0.774          0.815    0.997      1.893     0.977
+   2nd-3rd                  682         12.8%    0.669          0.759    0.727      1.490     0.713
+   4th-8th                 1651         34.5%    0.747          0.809    0.719      1.520     0.700
+   9th on                  2281         45.3%    0.711          0.851    0.735      1.527     0.707
+
+moves only, by place in the turn
+   group                      n  share of gap  gap/dec  KL(s1040||st)  H_s1040  H_student  H_player
+   first of the turn        295          6.9%    0.831          0.844    0.964      1.860     0.952
+   2nd-3rd                  435         10.4%    0.856          0.982    0.864      1.803     0.848
+   4th-8th                 1036         29.4%    1.014          1.061    0.871      1.879     0.837
+   9th on                  1323         38.8%    1.048          1.145    0.909      1.941     0.883
+
+by the side's turn
+   group                      n  share of gap  gap/dec  KL(s1040||st)  H_s1040  H_student  H_player
+   turns 0-2                480          7.0%    0.520          0.593    0.888      1.450     0.920
+   turns 3-6                907         21.0%    0.826          0.872    0.764      1.569     0.730
+   turns 7-12              1423         26.9%    0.677          0.790    0.720      1.456     0.688
+   turns 13-20             1194         25.6%    0.766          0.929    0.728      1.663     0.695
+   turns 21-99              952         19.6%    0.734          0.802    0.723      1.555     0.710
+
+where s1040 is near-certain (H_s1040 < 0.1): 985 decisions (19.9%), KL(s1040||student) there 0.124, i.e. the student gives s1040's choice about 0.88 of its mass on average (geometric); student entropy there 0.370
+student entropy over s1040's, all decisions: 2.07x; moves 1.893 vs 0.895
+moves: correlation of log(legal actions) with the gap 0.030, with KL(s1040||student) 0.106

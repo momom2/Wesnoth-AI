@@ -1,0 +1,53 @@
+# Each plain-python run of this folder: start time, duration, exit code, script -> output.
+# No torch, no repo imports, numpy/scipy over copies of the run's text files.
+22:09:00  ~200 ms  rc=0  python -c 'import numpy, scipy' (version check)
+22:09:00  ~50 ms  rc=0  python -c 'print(...)' (a timing helper, system python)
+22:11:25  359 ms  rc=0  a1_inspect.py -> a1_inspect.txt
+22:12:25  104 ms  rc=0  a3_peek.py -> a3_peek.txt
+22:12:45  114 ms  rc=0  a3_peek2.py -> a3_peek2.txt
+22:13:28  1232 ms  rc=0  a1_curve.py -> a1_curve.txt
+22:13:36 a2 a2_logstats.py 0.27 s
+22:14:32 a2 a2_noise.py 0.25 s
+22:14:33  900 ms  rc=0  a1_noise.py -> a1_noise.txt
+22:16:23  261 ms  rc=0  a3_logs.py -> a3_logs.txt
+22:16:44 a2 inspect k1_rows formats 0.1 s
+22:16:49 a2 inspect pair rows 0.11 s
+22:16:49  287 ms  rc=0  a3_logs.py -> a3_logs.txt
+22:17:11  955 ms  rc=0  a1_adam.py -> a1_adam.txt
+22:17:20 a2 a2_where.py 0.23 s
+22:18:37  252 ms  rc=0  a3_logs.py -> a3_logs.txt
+22:18:58  2478 ms  rc=0  a1_noise2.py -> a1_noise2.txt
+22:19:06 a2 peek one game record 0.08 s
+22:19:16  205 ms  rc=0  a3_k1.py -> a3_k1.txt
+22:19:24  122 ms  rc=0  a3_peek3.py -> a3_peek3.txt
+22:19:30 a2 a2_groups.py 166 167 1.16 s
+22:19:33  ~60 ms  rc=0  python - (edit of a3_k1.py: the pair rows' place in the probe lists)
+22:19:33  435 ms  rc=0  a3_k1.py -> a3_k1.txt
+22:19:42  715 ms  rc=0  a1_events.py -> a1_events.txt
+22:19:43 a2 a2_groups.py 166 167 (rerun) 1.02 s
+22:20:35  363 ms  rc=0  a3_records.py -> a3_records.txt
+22:20:46  423 ms  rc=0  a3_k1.py -> a3_k1.txt
+22:21:46  1004 ms  rc=0  a1_compare.py -> a1_compare.txt
+22:22:26  1433 ms  rc=0  a1_extra.py -> a1_extra.txt
+22:22:44  2033 ms  rc=0  a1_noise3.py -> a1_noise3.txt
+22:23:23  589 ms  rc=0  a1_adam2.py -> a1_adam2.txt
+22:23:25  264 ms  rc=0  a3_updates.py -> a3_updates.txt
+22:19:40 a2 python - (edit of a2_groups.py: an all-sides count) ~0.05 s; also each a2 line's duration was read with a python -c timing helper of ~0.05 s run right after it
+22:25:22  433 ms  rc=0  a3_k1.py -> a3_k1.txt
+22:24 (about)  stopped after ~120 s  python - with an empty heredoc (an editing slip of a1's session): it waited on input, did no work, and was stopped; no file read
+22:26:27  1149 ms  rc=0  a1_compare.py -> a1_compare.txt
+22:26:28  1353 ms  rc=0  a1_extra.py -> a1_extra.txt
+22:27:24  1373 ms  rc=0  a1_extra.py -> a1_extra.txt
+22:29:00  ~60 ms  rc=0  python - (three citation fixes in a3_theory.md)
+22:29:12  ~60 ms  rc=0  python - (one wording fix in a3_theory.md)
+22:29:36  ~60 ms  rc=0  python - (six wording fixes in a3_theory.md)
+22:29:45  ~60 ms  rc=0  a3 python - (count wording in a3_theory.md); the untagged python - lines at 22:19:33, 22:29:00, 22:29:12 and 22:29:36 are a3's too
+22:35:05  935 ms  rc=0  lv_adam_walk.py -> lv_adam_walk.txt
+22:38:55  996 ms  rc=0  lv_adam_walk.py -> lv_adam_walk.txt
+# the two lv_adam_walk.py lines above (22:35:05, 22:38:55) are the levers note's (levers.md, D1-D2): numpy only, no torch, no copy of the run read
+22:46:59  824 ms  rc=0  v1_curves.py -> v1_curves.txt
+22:52:06  299 ms  rc=0  v2_pairs.py -> v2_pairs.txt
+22:54:45  893 ms  rc=0  v3_walk.py -> v3_walk.txt
+22:55:08  261 ms  rc=0  v4_misc.py -> v4_misc.txt
+# the v1_curves, v2_pairs, v3_walk and v4_misc lines (22:46:59, 22:52:06, 22:54:45, 22:55:08) are the verifier's: plain python + numpy at Idle on one thread through run.sh, no torch, only this folder's copies read
+# 23:10:06 the levers note's revision after verification (levers.md, a1_curves.md, a2_audit.md, a3_theory.md, lv_adam_walk.py's docstring): edits only, no python run

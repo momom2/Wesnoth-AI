@@ -1,0 +1,82 @@
+== A. Coordinates with a gradient well above eps at step 1 (S_1 = (update/lr)^2) ==
+  total              147,218,533
+  encoder                388,921
+  trunk              139,510,596
+  actor_head               1,025
+  type_head                2,051
+  target_proj          2,094,596
+  weapon_head          1,114,132
+  value_head           1,102,016
+  memory_initial          49,594
+  memory_slots            62,562
+  memory_write         2,893,040
+  registered: 159,959,355 parameters in all; the trunk's 12 layers about 151.0M (docs/large_network_prereg_20261204.md:67-72)
+  step 2: S_2/N_eff = 0.748 (0.50 if g_1, g_2 were independent with equal energy, 1.00 if equal)
+
+== B. S/N against the independent-noise value (windows of 500 steps) ==
+  r2 = mean S / N; pred = mean of N*M_t/V_t / N (independent noise, the logged grad_norm's own profile); R = r2 / pred (1: independent; above: gradients repeat; below: successive ones cancel)
+  window        r2(N=N_eff)  r2(N=1.60e8)  r2 trunk(N_eff)  r2 trunk(1.512e8)  pred    R(N_eff)  R(1.60e8)  R trunk
+    101-  600      0.0321       0.0295         0.0312           0.0288   0.0535    0.600     0.552    0.584
+    601- 1100      0.0434       0.0400         0.0440           0.0406   0.0441    0.985     0.907    0.998
+   1101- 1600      0.0391       0.0360         0.0398           0.0367   0.0423    0.926     0.852    0.941
+   1601- 2100      0.0359       0.0331         0.0364           0.0336   0.0401    0.895     0.824    0.907
+   2101- 2600      0.0340       0.0313         0.0344           0.0318   0.0369    0.921     0.848    0.932
+   2601- 3100      0.0342       0.0315         0.0347           0.0320   0.0350    0.977     0.899    0.991
+   3101- 3600      0.0349       0.0321         0.0352           0.0325   0.0381    0.915     0.842    0.923
+   3601- 4100      0.0340       0.0312         0.0343           0.0317   0.0416    0.816     0.751    0.825
+   4101- 4600      0.0383       0.0352         0.0387           0.0357   0.0390    0.982     0.904    0.992
+   4601- 4925      0.0342       0.0314         0.0343           0.0317   0.0456    0.749     0.690    0.753
+  (pred is 0.0526 at a steady state; it differs where grad_norm trends or varies over the momentum's span)
+
+== C. S_t - 0.81 S_{t-1} = 0.01 N x_t + 0.18 C, x_t = grad_norm_t^2 / V_t (windows of 1,000 steps; total and trunk) ==
+  1001-2000 total: N_hat 32,080,560 ± 11,529,899 (step 1: 147,218,533); mean C 4,539,029 ± 374,997; mean S 5,591,105; mean W 24,843,147; C / W +0.1827; S / W 0.2251
+  1001-2000 trunk: N_hat 30,184,892 ± 10,854,798 (step 1: 139,510,596); mean C 4,395,736 ± 360,953; mean S 5,378,284; mean W 23,375,143; C / W +0.1881; S / W 0.2301
+  2001-3000 total: N_hat 20,338,399 ± 7,628,666 (step 1: 147,218,533); mean C 4,578,543 ± 221,183; mean S 5,105,954; mean W 14,249,710; C / W +0.3213; S / W 0.3583
+  2001-3000 trunk: N_hat 18,790,577 ± 7,552,858 (step 1: 139,510,596); mean C 4,421,479 ± 223,297; mean S 4,899,930; mean W 13,165,258; C / W +0.3358; S / W 0.3722
+  3001-4000 total: N_hat 18,232,003 ± 7,475,166 (step 1: 147,218,533); mean C 4,587,436 ± 251,125; mean S 5,050,965; mean W 13,428,666; C / W +0.3416; S / W 0.3761
+  3001-4000 trunk: N_hat 16,795,788 ± 7,570,338 (step 1: 139,510,596); mean C 4,420,893 ± 247,064; mean S 4,837,744; mean W 12,370,831; C / W +0.3574; S / W 0.3911
+  3926-4925 total: N_hat 37,296,417 ± 13,071,991 (step 1: 147,218,533); mean C 4,010,044 ± 432,681; mean S 5,375,173; mean W 29,902,455; C / W +0.1341; S / W 0.1798
+  3926-4925 trunk: N_hat 35,159,505 ± 11,971,780 (step 1: 139,510,596); mean C 3,851,114 ± 392,955; mean S 5,134,231; mean W 28,189,183; C / W +0.1366; S / W 0.1821
+  (C / W: the new gradient's whitened projection on the momentum, over its own whitened energy; 0 for independent noise)
+
+== D. Steady-state reading: with lag-j correlations rho_j of the whitened gradients, S/W = 0.0526 (1 + 2 sum_j 0.9^j rho_j) ==
+  1001-2000 total, N_eff   : S/W 0.0490, sum_j 0.9^j rho_j -0.034 (a gradient that repeats with a share f of the energy gives +9 f)
+  1001-2000 total, 1.60e8  : S/W 0.0451, sum_j 0.9^j rho_j -0.071 (a gradient that repeats with a share f of the energy gives +9 f)
+  1001-2000 trunk, N_eff   : S/W 0.0498, sum_j 0.9^j rho_j -0.027 (a gradient that repeats with a share f of the energy gives +9 f)
+  1001-2000 trunk, 1.512e8 : S/W 0.0459, sum_j 0.9^j rho_j -0.064 (a gradient that repeats with a share f of the energy gives +9 f)
+  2001-3000 total, N_eff   : S/W 0.0495, sum_j 0.9^j rho_j -0.030 (a gradient that repeats with a share f of the energy gives +9 f)
+  2001-3000 total, 1.60e8  : S/W 0.0456, sum_j 0.9^j rho_j -0.067 (a gradient that repeats with a share f of the energy gives +9 f)
+  2001-3000 trunk, N_eff   : S/W 0.0501, sum_j 0.9^j rho_j -0.024 (a gradient that repeats with a share f of the energy gives +9 f)
+  2001-3000 trunk, 1.512e8 : S/W 0.0463, sum_j 0.9^j rho_j -0.061 (a gradient that repeats with a share f of the energy gives +9 f)
+  3001-4000 total, N_eff   : S/W 0.0466, sum_j 0.9^j rho_j -0.057 (a gradient that repeats with a share f of the energy gives +9 f)
+  3001-4000 total, 1.60e8  : S/W 0.0429, sum_j 0.9^j rho_j -0.093 (a gradient that repeats with a share f of the energy gives +9 f)
+  3001-4000 trunk, N_eff   : S/W 0.0471, sum_j 0.9^j rho_j -0.053 (a gradient that repeats with a share f of the energy gives +9 f)
+  3001-4000 trunk, 1.512e8 : S/W 0.0434, sum_j 0.9^j rho_j -0.087 (a gradient that repeats with a share f of the energy gives +9 f)
+  3926-4925 total, N_eff   : S/W 0.0455, sum_j 0.9^j rho_j -0.067 (a gradient that repeats with a share f of the energy gives +9 f)
+  3926-4925 total, 1.60e8  : S/W 0.0419, sum_j 0.9^j rho_j -0.102 (a gradient that repeats with a share f of the energy gives +9 f)
+  3926-4925 trunk, N_eff   : S/W 0.0459, sum_j 0.9^j rho_j -0.064 (a gradient that repeats with a share f of the energy gives +9 f)
+  3926-4925 trunk, 1.512e8 : S/W 0.0424, sum_j 0.9^j rho_j -0.098 (a gradient that repeats with a share f of the energy gives +9 f)
+
+== E. Update norms by module: means over windows, and r = update/(lr sqrt(N_eff)) ==
+  window           total    encoder      trunk actor_head  type_head target_pro weapon_hea value_head memory_ini memory_slo memory_wri
+   101-1000     0.23459    0.02479    0.22765    0.00051    0.00057    0.01485    0.01391    0.01292    0.00746    0.00620    0.04379
+  1001-2000     0.23646    0.01797    0.23191    0.00048    0.00061    0.01922    0.01230    0.01543    0.00613    0.00569    0.03124
+  2001-3000     0.22596    0.01688    0.22136    0.00047    0.00062    0.01927    0.01280    0.01814    0.00530    0.00543    0.02920
+  3001-4000     0.22474    0.01629    0.21995    0.00047    0.00066    0.02035    0.01384    0.01977    0.00526    0.00513    0.02856
+  4001-4925     0.23083    0.01618    0.22557    0.00048    0.00072    0.02190    0.01448    0.02176    0.00533    0.00526    0.03025
+  r  101-1000    0.1933     0.3976     0.1927     0.1598     0.1253     0.1026     0.1318     0.1231     0.3351     0.2479     0.2574
+  r 1001-2000    0.1949     0.2881     0.1963     0.1503     0.1339     0.1328     0.1165     0.1470     0.2755     0.2273     0.1837
+  r 2001-3000    0.1862     0.2706     0.1874     0.1461     0.1365     0.1332     0.1213     0.1728     0.2380     0.2172     0.1717
+  r 3001-4000    0.1852     0.2613     0.1862     0.1465     0.1463     0.1406     0.1312     0.1883     0.2360     0.2052     0.1679
+  r 4001-4925    0.1902     0.2595     0.1910     0.1513     0.1595     0.1513     0.1372     0.2073     0.2395     0.2105     0.1778
+  (r = 0.229 for independent noise at a steady state, 1 for a gradient that repeats)
+
+  update_norm against group size (steps 1,001-4,925), and the step's share of the energy x_t:
+    B    0- 400:  221 steps, rms update 0.2786, mean x 1.11
+    B  400- 700:  805 steps, rms update 0.2322, mean x 0.84
+    B  700-1000: 1119 steps, rms update 0.2259, mean x 0.66
+    B 1000-1400: 1003 steps, rms update 0.2242, mean x 0.64
+    B 1400-2000:  562 steps, rms update 0.2226, mean x 0.78
+    B 2000-2700:  215 steps, rms update 0.2242, mean x 0.91
+
+  rms update over steps 4,726-4,925: 0.2299; a coordinate's rms step lr*r: 1.89e-05

@@ -1,0 +1,10 @@
+steps 2,001-4926: update_norm p50 0.219 p90 0.255 p99 0.343 max 0.508
+corr(u^2, |g|^2) 0.104; corr(u^2, |g|^2 / remembered) 0.133; corr(log u^2, log rel) 0.113
+the 10% of steps with the largest |g|^2 / remembered: mean u^2 0.0558 against 0.0511 for the rest; share of all u^2 0.108
+1 side(s): n 17, mean u^2 0.1430, mean |g|^2/remembered 3.71
+2 side(s): n 34, mean u^2 0.0767, mean |g|^2/remembered 1.18
+3 side(s): n 60, mean u^2 0.0578, mean |g|^2/remembered 0.94
+4 side(s): n 2815, mean u^2 0.0506, mean |g|^2/remembered 0.71
+clip at the 90th percentile of |g| (10.72): 293 steps; their mean u^2 0.0545 against all 0.0516
+clip at the 95th percentile of |g| (12.51): 147 steps; their mean u^2 0.0571 against all 0.0516
+clip at the 99th percentile of |g| (15.91): 30 steps; their mean u^2 0.0641 against all 0.0516
