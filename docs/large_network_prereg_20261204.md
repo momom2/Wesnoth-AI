@@ -4622,3 +4622,103 @@ they raise it.
     group, not the run's mode. Note 1's branch holds departure 12's pin (b4717c21) but not the
     dq kernel's rows of 65 nor the trunk's float16 copy, so its forms are read against
     departure 12's code, not on departure 13's pin. The loop's pass is not read.
+- **2026-12-19, 06:50: departure 12's speed criterion, read at step
+  4,410, fired as written (+5.0%, standard error 2.5%, against its
+  3%). No cost of the move is found in it: the window after drew
+  heavier groups. The run is stopped at step 4,414 for departure 13's
+  move.**
+  - **The reading as registered.** Steps 4,211 to 4,410 against 4,011
+    to 4,210, all 400 with the layers together and copies waited for.
+    - A step's seconds: 100.8 against 98.9 (+1.9%), on groups of 1,020
+      against 1,048 decisions.
+    - Seconds a decision (the ratio of the sums): 98.8 ± 2.2 ms
+      against 94.4 ± 1.4, +4.6%, standard error 2.8%.
+    - "With the same group sizes" is read in three bins of a step's
+      decisions, a third of the steps in each: +5.0%, standard error
+      2.5% (2,000 resamplings of the steps; in four bins +4.8% ± 2.4%,
+      in five +5.0% ± 2.3%). Under 776 decisions: 83.5 against 83.2 ms
+      a decision. From 776 to 1,167: 91.4 against 88.5. Over 1,167:
+      108.9 against 101.5.
+  - **What the move did change reads as expected.** Between a step's
+    end and the next one's start (Windows' memory reading, the reset
+    guard, the apply): 0.94 s against 2.55 s, over the gaps that
+    follow no held-out reading. The apply itself: 0.73 against 1.00 s.
+    None of it is in a step's `seconds`. No reset query hung (the
+    longest such gap is 4.7 s), no memory reading failed (204 rows of
+    204 carry one), and all 204 steps kept their layers together.
+  - **The cause, looked for before a verdict.**
+    - The code that a step's `seconds` time is the same at both pins.
+      `GamePass.group_gradients` (`tools/pg_game_pass.py`), which the
+      teaching reads a group at a time, is the same line for line at
+      698442d7 and b4717c21; the move's changes in that file are in
+      `run`, the loop's pass, which the teaching does not call. No
+      file under it changed: `pg_positions.py`, `pg_pass.py`,
+      `pg_loss_scale.py`, the model, the packed trunk, the kernels,
+      the encoder, `host_copy.py`. `wesnoth_ai/game_core.py` now
+      raises on a command kind it does not know, where it passed over
+      it; nothing was raised.
+    - Both windows are a fresh process's first steps (4,001 to 4,210
+      from 18:48 on 2026-12-18, 4,211 to 4,414 from 00:59).
+    - Against the 1,099 steps since copies-only began again (3,112 to
+      4,210), each step read against its 10 nearest in decisions and
+      time steps: under 800 decisions -0.4%, 800 to 1,300 +0.3%, 1,300
+      to 2,000 +0.8%, and the 8 steps over 2,000 decisions +23.4%.
+      Together +2.9%, standard error 1.8% (not a registered reading).
+    - Two of those 8, steps 4,255 and 4,278 (178 and 177 ms a
+      decision), raised the process's memory mark, to 3,865 and then
+      3,993 MB. They were heavier than any group of the window before,
+      whose process never passed 3,696 MB in 210 steps, and as heavy
+      as the heaviest of steps 3,398 to 4,000 (3,987 MB, reached after
+      350 steps). What a group needs of the card's memory is set by
+      the group and the pass's code, and that code is the same.
+    - A step that raises its process's mark is the heaviest group
+      that process has met. The 25 such steps of the four processes
+      since step 3,112 (both pins) read +26% together against their
+      nearest in size among the steps that raised none: -20% to +23%
+      within a process's first ten steps, +8% to +69% later, when a
+      new mark takes a heavier group. The time follows the group's
+      weight.
+    - On one code, the window before read -3.3% (standard error 1.4%)
+      against the 899 steps before it, by the same comparison: the
+      fastest stretch of the record. Two stretches of 200 steps differ
+      by about 3% with nothing changed.
+  - **The verdict.** The criterion fired, and its text asks for the
+    move's cost. None is found: the timed code is the same, the small
+    and middle groups take the same time, and the excess is in a few
+    heavy groups that the window before did not draw. The pin does not
+    go back to 698442d7.
+    - What the rows cannot show is a group's make-up itself (its
+      tokens a time step): they hold its decisions and time steps
+      only, and at the same decisions a step over 2,000 takes 81 to
+      211 ms a decision. So "heavier groups" rests on the memory
+      marks and on the comparison on one code, not on a count.
+    - The 3% line was finer than two windows of 200 steps resolve
+      (standard error 2.5%): the criterion's flaw, the run's
+      session's. Departure 13's is written against two standard
+      errors of the difference.
+  - **Criteria 1 and 3.** No refusal and no new failure from step
+    4,211 to 4,414. No step was taken again (both stops were STOP
+    files, and there is no `log.retaken.jsonl`), so the third has
+    nothing to read.
+  - **The leg so far** (readings). KL from the players, 200-step means
+    weighted by decisions: 0.7956 (3,801 to 4,000), 0.7444 (4,001 to
+    4,200), 0.7643 (4,201 to 4,400). Held out: 0.805 (step 4,200),
+    0.753 (4,210), 0.885 (4,300), 0.784 (4,400), 0.818 (4,414); single
+    readings swung as much before (0.886, 0.979, 0.927, 0.821, 0.902
+    at steps 3,400 to 3,800).
+  - **The stop.** The STOP was written at 06:46:05 ("pause D,
+    2026-12-19: note 1's card check in departure 13's stop"). The tool
+    ended at 06:48:48 after step 4,414 (exit 2), the runner and the
+    chain after it, with no `LAUNCH_WAIT` and no `LEG_OPEN` left, and
+    no display reset or driver start in Windows' logs since the leg
+    began. Pause D started on the card at 06:49.
+  - **Departure 13's checks before the move, all passed.** The target
+    is 9bb85614 and its CI run 50416817017 is green. The pinned
+    worktree was clean at b4717c21, was moved at 06:49:35 and is clean
+    at 9bb85614. `rust/` is unchanged, and the installed wheel reads
+    phase 44, current, in both venvs; nothing was installed. The
+    relaunch and departure 13's "in effect" line follow in their own
+    entry.
+  - **Departure 13's baseline.** Its last 100 steps before the stop
+    (4,315 to 4,414): 98.4 ± 2.9 ms a decision. The leg on b4717c21
+    (4,211 to 4,414, 204 steps): 98.6 ± 2.2.
