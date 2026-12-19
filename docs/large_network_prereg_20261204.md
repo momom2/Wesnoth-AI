@@ -3082,6 +3082,8 @@ session to read it.
         formula's two standard errors and 10%), the two fits, the cut of
         departure 13's fifth-leg reading, and a stop of its own after pause
         E's. Its ruling: the paired takes' gate ("Its gate" above).
+    - **In effect from step 4,623** (2026-12-19, 13:21: the entry of
+      13:25 in the log at this document's end).
 
 ## Results
 
@@ -6367,3 +6369,111 @@ they raise it.
       one reading, the crash barrier, not used.
     - **A bend in the map.** The line holds on four points, but it must
       bend before the KL reaches 0 (+560 there).
+- **2026-12-19, 13:25: departure 14 is in effect from step 4,623. The
+  run teaches on 554355c3 (0.54.6), waiting at each copy only.**
+  - **The stop.** The STOP ("departure 14, 2026-12-19: note 1 into the
+    run's pin") was written at 13:17:25, once the process started at
+    10:19 had logged 100 steps that count (4,520 to 4,619, the last at
+    13:14:32). The tool saved at step 4,622 and ended at 13:20:01 (exit
+    2). The run stood for 56 seconds.
+  - **Checks 1 to 8** (item 14):
+    1. Departure 13's speed criterion was read at step 4,514 and did
+       not fire (the entry of 10:05). Its other criteria held to the
+       stop: no refusal, no failed step, the build lines read at
+       10:19:59, no `LAUNCH_WAIT`. `teach.log` of the process started
+       at 10:19 holds 129 lines, all at INFO, one of them an
+       "overflowed" line (below).
+    2. The pin is 554355c3fa883009173abe47956fd8050d15b928.
+    3. CI run 50453302802 on it reads success in both jobs (`suite`
+       and `shell`), read again at 13:17.
+    4. `git diff 9bb85614 554355c3` holds 24 files. Under `tools/`,
+       `scripts/`, `wesnoth_ai/`, `rust/`, `configs/`, the chain's
+       folder and `main.py` they are `tools/pg_game_pass.py`,
+       `wesnoth_ai/own_loss.py`, `wesnoth_ai/pg_loss.py` and
+       `wesnoth_ai/__init__.py`, and no other.
+    5. The tool ended at the STOP. Read at 13:20:02 and again at
+       13:20:46: the STOP alone of the markers, no python process, no
+       display reset and no start of the display driver in Windows'
+       logs since 10:19:48, the card at 920 MB.
+    6. The pinned worktree was clean at 9bb85614. It was moved with
+       `git checkout --detach` at 13:20:32 and is clean at 554355c3
+       (`__version__` 0.54.6).
+    7. `rust/` is unchanged between the two, and
+       `tools/kernel_status.py` from the pinned worktree reads "phase
+       44 | source 44 | adapter 44 | current" in both venvs (13:20:37).
+       Nothing was installed.
+    8. Over the process started at 10:19 (steps 4,520 to 4,622, 103
+       rows, none twice): the longest wait from one row to the next
+       beyond the step's own seconds was 127.3 s before step 4,601,
+       the held-out reading of step 4,600; the next were 4.6 s, 4.0 s
+       and 2.9 s, and the median 0.82 s. No row has an `others_mb` of
+       None (939 MB at most). Every step kept its layers together,
+       and `own_mb` reached 3,800 MB.
+  - **The window before, as registered:** the last 100 steps before
+    the stop, 4,523 to 4,622, all with their layers together and the
+    copies waited for: 95.4 ± 2.9 ms a decision (107,629 decisions,
+    1,076 a step, 285 time steps a step; 102.7 s a step).
+    - Its place in its process: steps 4 to 103 of the process started
+      at 10:19.
+    - One overflowed step, 4,541 (run again at loss scale 2,048: 176 s
+      for 1,150 decisions). Without it: 94.8 ± 2.9 ms over 99 steps.
+    - Other work on the machine while it was taken (10:24 to 13:17):
+      the run session's lint and scan of a commit at 10:25, some
+      seconds; its readings from 13:15, among them the study's counter
+      for 1.5 minutes at Idle priority (13:15:37 to 13:17:14), while
+      steps 4,620 to 4,622 were taken. The improving session's jobs
+      are asked of it, and added at the reading.
+  - **Departure 13's reading over the leg, cut by this departure** (a
+    reading, not a criterion):
+    - steps 4,211 to 4,414 on b4717c21: 98.6 ± 2.2 ms a decision (204
+      steps);
+    - steps 4,415 to 4,622 on 9bb85614: 96.5 ± 2.0 ms (208 steps, in
+      two processes, one step overflowed);
+    - the difference: -2.2%, with a standard error of the difference
+      of 3.0% by the formula. The study's two standard errors for
+      windows of 200 steps are 8.0% plain and 4.2% token-adjusted;
+    - with each step's trunk tokens in the fit (`adjusted_reading.py`
+      at 4b6f9b24, `--windows 4211-4414 4415-4619`, run at 13:17
+      before the STOP, since the tool pauses under one: three steps
+      short of the stop): plain -2.04%; `d+T+S1+S2` -2.04%, and
+      -1.33% with the apply's seconds; `d+T` -4.47% and -4.10%;
+      `d+T+staged+Q` -2.17% and -1.48%;
+    - every row reads departure 13's code faster and none is past its
+      band. With the 100-step reading (-1.99% token-adjusted), the
+      two agree at about 2% less time a decision, under the 2.5 to 4%
+      expected: not resolved. It is run again to step 4,622 with this
+      departure's reading.
+  - **The held-out readings:** KL 0.811 at step 4,600 and 0.797 at the
+    stop (step 4,622), after 0.921 at step 4,519 and 0.790 at step
+    4,500. The steps' KL from the players, weighted by decisions, read
+    0.778 over the window before.
+  - **Read after the relaunch** (the task started at 13:20:57):
+    - `runner.log`'s leg line of 13:20:59 names 554355c3, with no
+      "+dirty", and "copies waited for";
+    - `teach.log` has "hip kernels: built for gfx1032" and the
+      distance attention's forward and backward lines at 13:21:10 and
+      13:21:11. Its lines to 13:25 are all at INFO, with no
+      "unavailable" and no "built from another source";
+    - the tool took its state at step 4,622 and went on at step 4,623,
+      in chunk 157. No step was taken again, and there is no
+      `log.retaken.jsonl`;
+    - the steps keep their layers together (the other programs hold
+      923 MB). The process held 773 MB before its first pass and
+      3,212 MB before its second; the 07:06 process read 773 and
+      3,220.
+  - **The first steps' readings** (readings, not criteria):
+    - step 4,623: policy cross-entropy 1.250, KL 0.664, value
+      cross-entropy 0.492, gradient norm 2.46; 94.4 ms a decision
+      (789 decisions);
+    - step 4,624: 1.525, 0.725, 0.421 and 3.26; 106.4 ms (1,451
+      decisions);
+    - the last two on 9bb85614, steps 4,621 and 4,622: 1.386, 0.626,
+      0.374 and 2.45; 1.372, 0.652, 0.559 and 10.08. The policy's
+      readings do not jump with the forms.
+  - **The speed reading** comes at step 4,722 if every step keeps its
+    layers together: the first 100 steps after the move against the
+    window before (95.4 ± 2.9 ms). Slower by more than the larger of
+    the formula's two standard errors of the difference and 10%: the
+    pin goes back to 9bb85614. The token fits are on 9bb85614's steps
+    4,415 to 4,519 (105 steps, outside both windows) and on the
+    default.

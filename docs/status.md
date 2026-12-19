@@ -27,27 +27,29 @@ where things stand.
     12.3 after 4,000** (364 of 800 decisive games). A forecast written
     before that match said about -25, one standard deviation about 25.
     The small network's matches of the same form average +195.6.
-  - **Its code is 0.54.0 (9bb85614) from step 4,415** (2026-12-19,
-    07:06; departure 13 of `docs/large_network_prereg_20261204.md`).
+  - **Its code is 0.54.6 (554355c3) from step 4,623** (2026-12-19,
+    13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
+    The pass's forms lose 14 card-to-card copies a time step (note
+    1), exact to the bit on the CPU and, on one group, on the card
+    (pause D): 1.9 to 4.2% less time a step by the staging study's
+    model. What the teaching computes does not change, and it waits
+    at each copy only as before. It stood for 56 seconds at step
+    4,622 for the move. Its speed reading at step 4,722 guards
+    against a slowdown of 10% or more: 100 steps do not resolve the
+    gain expected.
+  - **Steps 4,415 to 4,622 ran on 0.54.0 (9bb85614)** (departure 13
+    of the same document, 2026-12-19, 07:06 to 13:20).
     Its step reads the trunk's float16 weights from a copy and its dq
     kernel pads its bins, each read exact on the card by pause C:
     about 2.5 to 4% less time a decision by estimate. At step 4,514
     its speed criterion did not fire (-0.4% a decision over 100
     steps, standard error 4.2%), and the gain is not resolved (-2.0%
-    with the groups' tokens counted, inside that reading's 5.4%).
-    What the teaching computes does not change, and it waits at each
-    copy only as before. It stood from 06:48 to 07:06 for the
+    with the groups' tokens counted, inside that reading's 5.4%;
+    -2.0% again over its first 205 steps against the 204 before).
+    It stood from 06:48 to 07:06 for the
     move, a stop that a registered check on the card shared (pause D,
     the same document). It stood again from 10:13 to 10:19, at step
     4,519, for another (pause E: PASS, no fault).
-  - **Next for its code: note 1 alone** (departure 14 of the same
-    document, written 2026-12-19, 08:08; `main` at 554355c3, 0.54.6).
-    The pass's forms lose 14 card-to-card copies a time step, exact
-    to the bit on the CPU and, on one group, on the card (pause D).
-    The pin moves at a stop of its own after pause E's: departure
-    13's speed criterion did not fire at step 4,514. Its own speed
-    reading guards against a slowdown of 10% or more: 100 steps do
-    not resolve the 1.9 to 4.2% less time a step that is expected.
   - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
     averages of the weights probed beside the probe on its held-out
     games. It reaches the run only through a departure of its own.
@@ -1171,6 +1173,21 @@ both sides, 3,200 decisive games on the same seeds:
           waited for, at step 4,520. No step was taken again.
         - Departure 14's stop comes next, once this process has
           logged 100 steps.
+      - **2026-12-19, 13:21: the run's code is 0.54.6 (554355c3)
+        from step 4,623** (departure 14 of the same document, and its
+        log's entry of 13:25).
+        - The run was stopped between steps at 13:20 (saved at step
+          4,622), the pinned worktree moved, and the leg started
+          again at 13:20:57. The tool took its state, and no step
+          was taken again.
+        - Before the move the process had taken steps 4,523 to 4,622
+          at 95.4 ms a decision. The held-out KL read 0.811 at step
+          4,600 and 0.797 at the stop.
+        - Departure 13's code read 2.2% less time a decision over
+          its 208 steps than the 204 steps before it (2.0% with the
+          groups' tokens counted, over 205 of them), inside the
+          reading's band: not resolved.
+        - The departure's speed reading comes at step 4,722.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
@@ -1275,9 +1292,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 9bb85614 (0.54.0)
-  since 2026-12-19, 06:49 (b4717c21, 0.53.3, from 00:48 that day;
-  698442d7, 0.52.7, before).
+  `wesnoth_runs\worktrees\run-20261207`, detached at 554355c3 (0.54.6)
+  since 2026-12-19, 13:20 (9bb85614, 0.54.0, from 06:49 that day;
+  b4717c21, 0.53.3, from 00:48; 698442d7, 0.52.7, before).
   Its launcher (`wesnoth_runs\tools\launch_chain_20261207.ps1`), which
   the restart task runs too, starts it there. A change merged into
   `main` reaches the run only when the run is stopped, the worktree is
@@ -1297,6 +1314,10 @@ both sides, 3,200 decisive games on the same seeds:
     at 07:06): the step reads the trunk's float16 weights from a copy,
     the dq kernel pads its bins, and the tool's readings of Windows
     are bounded. What the teaching computes does not change.
+  - **Departure 14 moved it to 554355c3 (0.54.6) on 2026-12-19 at
+    13:20,** at a stop between steps 4,622 and 4,623: the pass's
+    forms without 14 card-to-card copies a time step (note 1). What
+    the teaching computes does not change.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).
