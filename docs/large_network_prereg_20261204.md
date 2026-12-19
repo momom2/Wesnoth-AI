@@ -3084,6 +3084,242 @@ session to read it.
         E's. Its ruling: the paired takes' gate ("Its gate" above).
     - **In effect from step 4,623** (2026-12-19, 13:21: the entry of
       13:25 in the log at this document's end).
+15. **2026-12-19 (target: the fifth leg's end, step 5,000). The run
+    moves to the merge of `feature/chain-ema-on` into `main`. The
+    chain's teaching command gains `--ema-decays 0.99 0.998`: the
+    teaching keeps two averages of its weights and reads them every
+    200 steps on the probe's held-out games, beside the probe. This is
+    a reading only: what is taught does not change. It comes in a stop
+    of its own at the fifth leg's end, after departure 14's reading
+    and pause F.**
+    - **What it does.**
+      - After each step, the tool moves two averages of the host's
+        weights of record (float32, in main memory), at decays 0.99
+        and 0.998 (`tools/pg_ema.py`, `wesnoth_ai/weight_ema.py`).
+      - Every 200 steps, after the probe, it writes each average into
+        the card's parameters, takes the probe's reading with it, and
+        writes the weights of record back. It compares the card's
+        parameters with the weights of record bit for bit before the
+        first write and after the last.
+      - The readings go to `probe_ema.jsonl`, the averages' state to
+        `ema.pt`, and their checkpoints to `pi_ema_<decay>.pt` and
+        `ema/step_NNNNNN/`. `state.pt`, `pi.pt`, `config.json`, and
+        the rows of `log.jsonl` and `probe.jsonl` are as without it.
+        The legs' matches and step 7 read `pi.pt` as before.
+    - **Why.** The probe's KL moves by 0.03 to 0.13 nats between steps
+      a few apart, and the swings follow the update sizes. The question
+      is whether the step-to-step noise that the constant learning rate
+      leaves costs the teaching (BACKLOG, R11). An average of the
+      weights reads that without changing what is taught.
+    - **Its detail is the improving session's draft,**
+      `training/metrics/ema_reading_20261219/d15_draft.md` on `main` at
+      770618e1 (505 lines, with its arithmetic beside it): the costs
+      and their estimates, the reading and its rule, the checks, the
+      stop and the relaunch, the kill criteria. Where the two differ,
+      this item stands.
+    - **What the run's session read** (2026-12-19, from 14:16).
+      - The draft: its summary, the changes file by file, the card's
+        and the host's work, the new stop, the costs and their lines,
+        the reading's rows, statistic and rule, the checks, the stop,
+        the kill criteria. Its section on the expected size was
+        skimmed, and its arithmetic was not run again.
+      - The code, through a read-only reviewer of its own, set to find
+        defects at edac6880 against 554355c3 (nothing run, no test, no
+        card). Then itself: the files that differ, the chain's flag,
+        the tool's start, apply and probe hooks, the averages' check,
+        write, load and probe code (`tools/pg_ema.py:156-182`,
+        `:196-258`, `:296-333`), and CI run 50485392264 on edac6880
+        (success in `suite` and `shell`).
+      - In the ROCm venv's installed torch, from its files alone: the
+        private call the averages' update makes (`_foreach_lerp_`) is
+        there, and `fork_rng` takes a device.
+    - **What the review found.**
+      - **No defect in what is taught.** The averages' update comes
+        after the step's values are final and writes only the
+        averages' own tensors. The probe writes the weights of record
+        back in a `finally`. Nothing of the averages enters
+        `state.pt`, `pi.pt`, `config.json`, `log.jsonl`'s keys or
+        `probe.jsonl`. No path leaves an average in the card's
+        weights in a process that goes on teaching.
+      - **The files.** Under `tools/`, `scripts/`, `wesnoth_ai/`,
+        `rust/`, `configs/`, the chain's folder and `main.py`, six
+        differ between 554355c3 and edac6880: `tools/pg_ema.py` (new),
+        `tools/pg_teach.py`, `wesnoth_ai/weight_ema.py`, the chain's
+        script and its README, and `wesnoth_ai/__init__.py`. None of
+        the match's modules imports the first three.
+      - **Accepted as they are:**
+        - Some lines run on the card for the first time in the run
+          itself: the drain and the read of each parameter in the bit
+          check, and the fork of the card's generator. A CPU test
+          runs them with torch's card calls stood in for. At S = 5,000
+          their first run is at the process's top, with 0 updates (the
+          average is the weights of record), before any step. A
+          failure there is a stop, with the state at 5,000 untouched.
+        - At a leg's end the save comes after the averages' two
+          readings, about 4.4 minutes later than today.
+        - A flag the tool refused would end the leg with status 2,
+          which the runner reads as a stop on request. `teach.log`'s
+          first lines are read at the relaunch.
+        - After a pin back and forth, `probe_ema.jsonl` may keep rows
+          of steps taken again. The counted rows' rule passes over
+          them.
+      - **Leading to the changes below:** a reading on a network half
+        swapped cannot be seen (change 1); the swap's line is tight
+        (2); a fingerprint that differs is treated as routine (3); a
+        reader of the averages' files can set them aside (4); the
+        first row's time (5); a private call's first run (6).
+    - **The run session's choices** (the draft marks each).
+      - **The stop: one of its own at the fifth leg's end, S = 5,000.**
+        - The STOP is written once the leg's match has started, with
+          text beginning "departure 15," and the day's date.
+        - The first averages' probe then runs before any step, with 0
+          updates. At least 100 steps on 554355c3 lie between pause F
+          and the averages, and the 100 steps of (h) lie in one
+          process.
+        - No stop of pause F's falls in steps 4,901 to 5,100: it
+          comes at step 4,900 or before, or after this departure's
+          100 steps are logged.
+        - If the move cannot be made at 5,000, the next leg's end
+          serves, on the same conditions. The stop shared with pause
+          F is not taken.
+      - **The pin: the merge commit of `feature/chain-ema-on` into
+        `main`,** with a green CI run of its own in both jobs.
+        - Its four run files (`tools/pg_ema.py`, `tools/pg_teach.py`,
+          `wesnoth_ai/weight_ema.py`, the chain's script) are
+          edac6880's to the byte.
+        - Between 554355c3 and the pin, nothing else differs under
+          `tools/`, `scripts/`, `wesnoth_ai/`, `rust/`, `configs/` or
+          the chain's folder but `wesnoth_ai/__init__.py` and the
+          chain's README. If `main` holds another change there by
+          then, the pin is the branch's head itself, with its own
+          green run, and the entry says so.
+        - Before the merge, the branch's head may gain tests (change
+          1) and nothing else.
+      - **The lines, as the draft recommends:**
+        - (a) the averages' rows above 2% of the steps' `seconds`
+          over a 400-step window;
+        - (e) the whole added time above 2.5% of them;
+        - (f) the tool's private bytes above 11.3 GB;
+        - (h) the step's own time, as departure 14's: slower by more
+          than the larger of the formula's two standard errors of the
+          difference and 10%.
+        - The swap's line (d) is changed (change 2).
+      - **The reading: 16 counted rows a decay, one look, a line of
+        2.35 standard errors** on the mean of the adjusted difference
+        (the draft, "What it reads"), registered here before any row
+        is read. Proxies decide nothing about strength.
+        - If it fires, the run's session proposes a match of the kept
+          average against the same step's `pi.pt`, as a decision of
+          its own. The match plays the kept file, written from the
+          host's tensors, so a wrong row could cause or prevent a
+          proposal and nothing else.
+        - If it does not fire, the cadence goes to 400 steps by a
+          numbered departure at the next stop.
+        - Switching `pi.pt`, the legs' matches or step 7's start to
+          an average, or changing the learning rate, is not in this
+          move. It is the user's where it changes what is trained.
+    - **The run session's changes to the draft.**
+      1. **A test before the pin.** On the CPU in the card-like
+         setting (the trunk's float16 copy in use), an average's row
+         read through the swap equals to the bit the row that a fresh
+         network loaded from that average reads on the same games.
+         - Why: the bit check compares the float32 parameters, not
+           the float16 copy the forward reads. A reading taken with
+           the heads averaged and the trunk's copy stale would still
+           differ from the raw row. So neither the tests at edac6880
+           nor the line "a row equal to the raw row" would see it.
+           By the review, the one test that compares a row with a
+           freshly loaded average runs in float32 with no such copy.
+         - The code read right: by the review's reading, two
+           mechanisms refresh the copy at the next forward
+           (`wesnoth_ai/model.py:1261-1262`, `:1299-1300`). On the
+           card it stays unshown.
+      2. **The swap's line (d) is 5 s, not 2 s,** for the sum of a
+         probe step's `swap_seconds`. A probe step makes three writes
+         and two reads of 640 MB and two comparisons; the review
+         estimates 1 to 1.8 s and the waits. The first probe step, at
+         5,000, gives the figure before anything rests on it. No
+         single call comes near 2 s: the largest copy is one weight
+         of 16.8 MB.
+      3. **"fingerprint differs" at a start is an alarm.** The
+         weights of record at a start are the card's read-back of
+         `state.pt` (`tools/pg_teach.py:343` at edac6880). An
+         `ema.pt` of the same step whose fingerprint differs says the
+         weights changed on the way through the card, or a file was
+         replaced by hand. On that line the run is stopped with a
+         STOP file, and the card probe and Windows' log are read
+         before it teaches on, as for exit 5's "before" case. The
+         only warnings expected at the first start are the two "no
+         ema.pt" lines.
+      4. **No session opens `ema.pt` or `pi_ema_*.pt` in the run's
+         folder while the tool runs.** By the review, a reader that
+         holds one makes the tool's replace fail on Windows. The
+         averages are then set aside for the rest of the process
+         (`PG_EMA_SET_ASIDE`) and start again at the next. Readers
+         take the copies in `ema/step_NNNNNN/`.
+      5. **The first row's `seconds` at 5,000 is not expected near
+         130.** It is the process's first forward, with the probe
+         games' replay and the kernels' first builds.
+      6. **One more check at the checkout,** with the run stopped and
+         nothing on the card: `torch._foreach_lerp_` on CPU tensors
+         in the ROCm venv. It is a private call of torch's that the
+         averages' update makes, and step 5,001 would be its first
+         run in that venv.
+    - **Before the move, at the stop and after it:** the draft's
+      checks 1 to 9, "The stop and the relaunch" and "Read after the
+      relaunch", with the changes above. In short:
+      - departure 14's speed criterion is read and did not fire (if
+        it fired, this departure is withdrawn);
+      - the pin, its CI and its files, as above;
+      - the run ended at the STOP: no program of it alive, no
+        `LAUNCH_WAIT` or `LEG_OPEN`, no display reset or driver start
+        since its leg line, read twice;
+      - the worktree clean at 554355c3, moved by `git checkout
+        --detach`, clean at the pin, the chain's script holding the
+        flag; `rust/` unchanged and the wheel's phase read in both
+        venvs; no wheel installed;
+      - no `ema.pt`, `probe_ema.jsonl`, `pi_ema_*.pt` or `ema/` in
+        the run's folder before the first start;
+      - after the relaunch: the leg line's code, the build lines, the
+        two expected warnings and no other, the state taken at 5,000,
+        the two rows at 0 updates, the first `ema.pt` save, then the
+        100 steps of (b) and (h) and each 400-step window.
+    - **Kill criteria:** the draft's, with changes 2 and 3.
+      - The tool refuses its state, or a step fails as it did not
+        before: the pin goes back to 554355c3, the cause found first.
+      - Exit 5 (the bit check): the STOP and `LAUNCH_WAIT` stay until
+        the card probe reads right and Windows' log is read. Then
+        the run goes on serialized with the averages on until the
+        cause is found and recorded. The pin goes back, or the flag
+        is dropped, when the cause is the averages' code or a second
+        exit 5 comes first.
+      - An error in the averages' probe (status 1): `LAUNCH_WAIT` and
+        a STOP by the runner. The pin goes back or the flag is
+        dropped. A code error is not the card's: the session removes
+        `LAUNCH_WAIT` once its cause is found and recorded.
+      - A row equal to the raw row to the bit after an update: the
+        readings are void and the flag is dropped at the next stop.
+      - A cost line (a), (d), (e) or (f): the cadence to 400 or the
+        flag dropped, by a numbered departure at the next stop. Line
+        (h): the pin back to 554355c3 at the next stop, the cause
+        read.
+      - Any `LAUNCH_WAIT` written after the relaunch is read under
+        this departure first.
+    - **Going back** is a checkout of 554355c3 at a stop. By the
+      draft and the review, its tool reads `config.json`, `state.pt`,
+      `log.jsonl` and `probe.jsonl` only, and the averages' files
+      stay on disk unread.
+    - **What stands:** the copies-only wait of departure 11, the
+      reset guard, and the layers', the runner's and the match's
+      levels, as departure 14 lists them.
+    - **Not shown before it runs:** the averages' probe on the card
+      (its card-only lines, its time, the fused trunk's refresh after
+      a write); the lerps' and the saves' time on this machine; and
+      whether the noise costs strength, which only games can say.
+    - **Asked of the improving session, not a condition of the
+      move:** a tool on `main`, with a test, that computes the rule's
+      statistic from the run's own files, before the first counted
+      row (step 5,200).
 
 ## Results
 
@@ -6815,3 +7051,24 @@ they raise it.
     pause D's rate a copy, its copies take about 6 ms a step, about 0.01% of a take. They
     wait in the old way and not in the new, so this leaves out a little of the new mode's
     gain, not of its cost.
+- **2026-12-19, 14:44: departure 15 is written (item 15 under
+  "Departures"), and pause F is accepted as registered.**
+  - **Departure 15** would switch on the averages of the weights as a
+    reading, at the fifth leg's end (step 5,000), in a stop of its
+    own. The improving session drafted it. The run's session read the
+    draft, had the code at edac6880 reviewed read-only, read the
+    review's main points in the code itself, and entered it with six
+    changes (the item). It takes effect only after departure 14's
+    reading at step 4,722, and on its own checks.
+  - **Pause F** (the entry of 14:20) was read in full against rulings
+    (a) to (d) and holds to them. Checked beside it:
+    - CI run 50490276859 is green in both jobs on 8b70a09a, and note
+      3's worktree is clean at 73269ce1;
+    - in note 3's `host_copy.py`, a copy to the card waits before and
+      after on this card whatever the settings, and a read from the
+      card drains the queue where the runtime does not;
+    - the old takes must repeat their loss and sums to the bit, which
+      are pause D's terms.
+  - **Pause F's stop** comes after departure 14's reading is
+    recorded, at step 4,900 or before, when the teaching's next group
+    is not among its chunk's last 7.

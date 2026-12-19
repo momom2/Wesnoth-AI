@@ -64,6 +64,8 @@ step 4,623 (departure 14, 2026-12-19). Left open:
   every step, probed beside the probe on its held-out games
   (probe_ema.jsonl) and exported as `pi_ema_<decay>.pt` beside pi.pt,
   with a copy kept where probed. Off unless `--ema-decays` names some.
+  Departure 15 (written 2026-12-19) would switch it on in the run at
+  step 5,000.
   The teaching's trajectory, logs, state.pt and pi.pt are the same to
   the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
   run only through a departure of the run session: the chain's command

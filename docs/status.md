@@ -52,7 +52,15 @@ where things stand.
     4,519, for another (pause E: PASS, no fault).
   - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
     averages of the weights probed beside the probe on its held-out
-    games. It reaches the run only through a departure of its own.
+    games. It reaches the run only through a departure of its own:
+    departure 15 (written 2026-12-19) would switch it on at the
+    fifth leg's end, step 5,000, in a stop of its own. Two averages
+    are read every 200 steps, for about 1.5 to 1.7% more time by
+    the draft's estimate, and nothing taught changes.
+  - **Pause F is registered** (2026-12-19, 14:20): a check on the
+    card of the copies-in-queue mode's speed, in a stop of its own
+    of 45 minutes at most, after the reading at step 4,722 and at
+    step 4,900 or before. It changes nothing in the run.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one
