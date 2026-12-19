@@ -57,6 +57,17 @@ only through a departure of its own. Left open:
 - **An EMA of the weights as a reading only** (R11): whether the
   constant learning rate's noise limits the teaching. Not started; low
   confidence.
+- **What a speed reading of the run can resolve** (the step-tokens study,
+  `training/metrics/step_tokens_20261219/`, a record; its code stays on
+  `exp/step-tokens-20261219` at 4b6f9b24, CI green, since it did not meet
+  its 2.5% bar). Each step's trunk tokens, counted on the CPU, explain a
+  step's seconds (R² 0.996, 4.2% of a step left), but the machine's own
+  drift over hours sets two standard errors of a 100-step window
+  difference at about 5% token-adjusted and 8.5 to 12% plain, more
+  across a restart. Departure 12's windows read +4.6% plain and +0.4%
+  adjusted. Two leads, neither a result: each step's apply time follows
+  the drift (about 2.8% with it), and a gain of 1 to 4% is better read
+  by paired takes in a pause than by the run's windows.
 - **`fix/rust-dead-exports`** is ready (CI green) and waits for the pin
   move after departure 13, so that no pin carries a source the
   installed wheel was not built from.
