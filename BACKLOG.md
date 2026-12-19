@@ -11,8 +11,10 @@ teaching without changing what it computes. Departure 12
 (`docs/large_network_prereg_20261204.md`) carries its first changes.
 Pause C read two more ADOPT on the card on 2026-12-19: the dq kernel's
 distance bins in rows of 65 (0.53.17) and the trunk's float16 weights
-read from a copy (0.54.0). Both reach the run only through departure 13,
-written before its pin moves. Left open:
+read from a copy (0.54.0). Both reach the run through departure 13,
+whose pin moved in pause D's stop. Pause D read note 1 (below) ADOPT on
+the card the same morning; it is in `main` at 0.54.5 and reaches the run
+only through a departure of its own. Left open:
 
 - **Fewer drains in the teaching's step** (the one-copy staging study,
   `training/metrics/one_copy_staging_20261218/DESIGN.md`). One staged
@@ -25,11 +27,15 @@ written before its pin moves. Left open:
     exact forms (`torch.where` in `wesnoth_ai/own_loss.py`'s
     `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:75`,
     `torch.maximum(..., out=)` at `tools/pg_game_pass.py:353`): 1.9 to
-    4.2% of a step by the study's model. Built on `fix/exact-no-copies`
-    (CI green), bit-identical on the CPU on the pass's own functions;
-    its card check (`training/metrics/exact_copies_20261219/`) is not
-    run yet. If note 3 goes in first, note 1 gains almost nothing by
-    the model, and it is weighed again after.
+    4.2% of a step by the study's model. Bit-identical on the CPU on
+    the pass's own functions. Its card check
+    (`training/metrics/exact_copies_20261219/`) ran in pause D on
+    2026-12-19 and read ADOPT: exact to the bit on one group, and 0.44%
+    faster with every launch waited for (63.78 against 64.06 s a take,
+    the takes of one way within 0.25 s). Merged at 0.54.5; not in the
+    run's pin until a departure of its own moves it, with its speed read
+    in the run's mode after. If note 3 goes in first, note 1 gains
+    almost nothing by the model, and it is weighed again after.
   - **Note 3:** a mode in which fills and card-to-card copies do not
     drain: about 4.7%. It changes departure 11's mode, so it needs its
     own departure, an audit of the pass's host copies, and the order
