@@ -318,7 +318,8 @@ The user's, with dates. Ask before acting against one.
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds; `simple_loop_play.py`, a round's games), `teach_legs_local.py`
     and `teach_local.py` (the larger network's teaching; `mode_driver.py`,
-    the display driver its copies-in-queue mode runs on), `match_local.py`
+    the display driver its copies-in-queue mode runs on; `stop_at_step.py`,
+    a STOP written after a given step's row), `match_local.py`
     (`match_sides.py`, its two sides), `local_machine.py`,
     `gpu_yield.py`, `windows_api.py` (read in process: the card's memory
     counters, for every runner's yield check and the teaching's choice of

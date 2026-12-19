@@ -781,7 +781,9 @@ could not be read with what the branch held, and the branch gained both:
   process has logged a step) and a spill at two readings in a row past it
   by more than 64 MB. It writes in its own folder only, and names no
   program of the run on its command line.
-- **The stop's timing** (`stop_at_step.py`). The departure's stop falls
+- **The stop's timing** (`scripts/stop_at_step.py`, outside this folder:
+  its programs write nothing in the run's folder but `LEG_OPEN` and
+  `LAUNCH_WAIT`'s line, `tests/test_no_drain_marks.py`). The departure's stop falls
   inside a leg, at a step the tool reaches on its own, so its STOP must
   land after one step's row of `log.jsonl` and before the next's: the
   tool reads the file after each step and ends at the one it was taking.

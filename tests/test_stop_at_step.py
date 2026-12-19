@@ -1,25 +1,25 @@
-"""A departure's STOP written while the step after the one asked is taken
-(training/metrics/no_drain_20261219/stop_at_step.py), on a made-up run's
-log: no card, no torch."""
+"""A run's STOP written while the step after the one asked is taken
+(scripts/stop_at_step.py), on a made-up run's log: no card, no torch."""
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-sys.path.insert(0, str(Path(__file__).parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
-from helpers.no_drain import load  # noqa: E402
+from scripts import stop_at_step  # noqa: E402
 
 TEXT = "departure 16, 2026-12-19: the copies-in-queue mode"
 
 
 @pytest.fixture(scope="module")
 def stopper():
-    return load("stop_at_step")
+    return stop_at_step
 
 
 def _run(tmp_path: Path, *steps: int) -> Path:
@@ -76,3 +76,10 @@ def test_it_refuses_too_late_a_standing_stop_no_log_or_no_text(stopper, tmp_path
     empty = _run(tmp_path / "empty", 5300)
     assert stopper.main(["--run", str(empty), "--step", "5399", "--text", " "], priority=lambda: None) == 2
     assert not (empty / "STOP").exists() and not (late / "STOP").exists()
+
+
+def test_it_imports_no_torch():
+    code = f"import sys; sys.path.insert(0, {str(ROOT)!r}); import scripts.stop_at_step; print('torch' in sys.modules)"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert r.stdout.strip() == "False"

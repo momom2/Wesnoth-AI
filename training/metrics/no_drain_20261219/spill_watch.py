@@ -5,8 +5,9 @@ writes only in its own folder.
 
     <.venv>\\python training\\metrics\\no_drain_20261219\\spill_watch.py --run <the teaching's folder> --out <a folder of its own> --until-step 6000
 
-Every --every-min minutes (10), at Idle priority (set on itself; the
-PowerShell it starts inherits the class), one reading: one call of pause
+Every --every-min minutes (10), at Idle priority (set on itself,
+scripts/stop_at_step.py's idle_priority; the PowerShell it starts
+inherits the class), one reading: one call of pause
 A's card_sampler.counter_text (Get-Counter over the card's engines and
 memory, about a second), read for the teaching tool's process tree by
 card_sampler.reading and engine_share.engine_kinds. The tool is the
@@ -38,7 +39,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -53,28 +53,12 @@ for _p in (REPO, REPO / "training" / "metrics" / "pause_a_20261218", HERE):
 from card_sampler import counter_text, reading  # noqa: E402
 from engine_share import engine_kinds  # noqa: E402
 from scripts.gpu_yield import tree_pids  # noqa: E402
+from scripts.stop_at_step import idle_priority, last_row  # noqa: E402  (the stop's own)
 
 TOOL_SCRIPT = "scripts/teach_local.py"   # the teaching tool's process (scripts/teach_legs_local.py, TOOL)
 EVERY_MIN = 10.0
 MARGIN_MB = 64.0
 READINGS, SPILL, STOP = "readings.jsonl", "SPILL", "STOP"
-
-
-def idle_priority() -> None:
-    """This process at Idle priority; the processes it starts inherit the
-    class (CreateProcess, as scripts/local_machine.py's
-    below_normal_priority)."""
-    if sys.platform != "win32":
-        os.nice(19)
-        return
-    import ctypes
-    from ctypes import wintypes
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.GetCurrentProcess.restype = wintypes.HANDLE
-    k32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-    k32.SetPriorityClass.restype = wintypes.BOOL
-    if not k32.SetPriorityClass(k32.GetCurrentProcess(), 0x40):     # IDLE_PRIORITY_CLASS
-        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def tool_roots() -> List[Tuple[int, float]]:
@@ -84,28 +68,9 @@ def tool_roots() -> List[Tuple[int, float]]:
     runs: Dict[int, Tuple[Optional[int], float]] = {}
     for p in psutil.process_iter(["pid", "ppid", "cmdline", "create_time"]):
         args = p.info.get("cmdline") or []
-        if any(str(a).replace("\\", "/").endswith(TOOL_SCRIPT) for a in args):
+        if any("/".join(str(a).split("\\")).endswith(TOOL_SCRIPT) for a in args):
             runs[p.info["pid"]] = (p.info.get("ppid"), float(p.info.get("create_time") or 0.0))
     return sorted(((pid, t) for pid, (ppid, t) in runs.items() if ppid not in runs), key=lambda r: r[1])
-
-
-def last_row(log: Path) -> Optional[Dict]:
-    """log.jsonl's last whole row, read from its end; None without one."""
-    try:
-        with open(log, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - 65536))
-            tail = f.read().decode("utf-8", errors="replace")
-    except OSError:
-        return None
-    for line in reversed(tail.splitlines()):
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(row, dict) and "step" in row:
-            return row
-    return None
 
 
 def row_time(row: Dict) -> Optional[float]:

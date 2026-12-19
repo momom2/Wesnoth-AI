@@ -1,41 +1,70 @@
-"""stop_at_step.py: a departure's STOP, written while the step after
---step is taken (README.md, "The departure's pin after review"). Torch-free
-and on the CPU alone, at Idle priority (set on itself).
+"""stop_at_step.py: a run's STOP, written while the step after --step is
+taken, for a departure's stop inside a leg (departure 16's draft;
+training/metrics/no_drain_20261219/README.md, "The departure's pin after
+review"). Torch-free and on the CPU alone, at Idle priority (set on
+itself). It names no program of the run, and is not one.
 
-    <.venv>\\python training\\metrics\\no_drain_20261219\\stop_at_step.py --run <the teaching's folder> --step 5399 --text "departure 16, 2026-12-19: ..."
+    <.venv>\\python scripts\\stop_at_step.py --run <the teaching's folder> --step 5399 --text "departure 16, 2026-12-19: ..."
 
 The tool reads a STOP file after each step and ends through its last probe
 and save (tools/pg_teach.py, the loop's STOP after a step). A STOP written
 after step N's row of log.jsonl and before step N + 1's row therefore ends
 the tool at step N + 1. Every --every-s seconds (5; a step takes a minute
 or more) this reads log.jsonl's last row. Once its step is --step or later
-it writes STOP in --run (the text and a newline, through a file of its
-own and a rename) and ends: exit 0 when the row seen was --step's, exit 4
-when it was a later one (the stop then falls after the step asked: the
-caller records which). It ends at once, writing nothing (exit 0), when a
-STOP stands in --run already (written by another).
+it creates STOP in --run (the text and a newline; created only if no STOP
+stands, so none is ever overwritten) and ends: exit 0 when the row seen was
+--step's, exit 4 when it was a later one (the stop then falls after the
+step asked: the caller records which). It ends at once, writing nothing
+(exit 0), when a STOP stands in --run already (written by another).
+Nothing else is written, and nothing is removed.
 
 It refuses to start (exit 2) when --run holds no log.jsonl, a STOP stands
-there, or log.jsonl's last step is --step or later, or the text is empty.
+there, log.jsonl's last step is --step or later, or the text is empty.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
 from pathlib import Path
-from typing import Callable, List, Optional
-
-HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
-
-from spill_watch import idle_priority, last_row  # noqa: E402
+from typing import Callable, Dict, List, Optional
 
 STOP = "STOP"
 EVERY_S = 5.0
 EXIT_LATE = 4
+TAIL_BYTES = 65536     # log.jsonl's last rows: a row is under 2 KB
+
+
+def idle_priority() -> None:
+    """This process at Idle priority; the processes it starts inherit the
+    class on Windows."""
+    if sys.platform == "win32":
+        import psutil
+        psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
+    else:
+        os.nice(19)
+
+
+def last_row(log: Path) -> Optional[Dict]:
+    """A log's last whole row with a step, read from its end; None without
+    one (no file, or no whole row in its last TAIL_BYTES)."""
+    try:
+        with open(log, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - TAIL_BYTES))
+            tail = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in reversed(tail.splitlines()):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and "step" in row:
+            return row
+    return None
 
 
 def last_step(run: Path) -> Optional[int]:
@@ -76,16 +105,19 @@ def main(argv: Optional[List[str]] = None, sleep: Callable[[float], None] = time
         print(f"REFUSED: {why}", flush=True)
         return 2
     priority()
-    stop = a.run / STOP
+    other = f"a STOP stands in {a.run}, written by another: nothing written"
     while True:
-        if stop.exists():
-            print(f"a STOP stands in {a.run}, written by another: nothing written", flush=True)
+        if (a.run / STOP).exists():
+            print(other, flush=True)
             return 0
         step = last_step(a.run)
         if step is not None and step >= a.step:
-            tmp = a.run / (STOP + ".stop_at_step.tmp")
-            tmp.write_text(a.text.rstrip("\n") + "\n", encoding="utf-8")
-            os.replace(tmp, stop)
+            try:
+                with open(a.run / STOP, "x", encoding="utf-8") as f:     # never over a STOP that stands
+                    f.write(a.text.rstrip("\n") + "\n")
+            except FileExistsError:
+                print(other, flush=True)
+                return 0
             when = time.strftime("%Y-%m-%d %H:%M:%S")
             if step == a.step:
                 print(f"{when}: STOP written after step {step}'s row: the tool ends at step {step + 1}", flush=True)
