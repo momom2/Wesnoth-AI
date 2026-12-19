@@ -35,6 +35,12 @@ where things stand.
     only as before. It stood from 00:47 to 00:58 for the move, a
     stop that two registered checks on the card shared (pause C,
     the same document).
+  - **Departure 13 is written** (2026-12-19, the same document): the run
+    moves to 0.54.0 (9bb85614) at a stop after step 4,410. Its step then
+    reads the trunk's float16 weights from a copy and its dq kernel pads
+    its bins, each read exact on the card by pause C: about 2.5 to 4% less
+    time a decision by estimate. What the teaching computes does not
+    change.
   - **It stood from 18:26 to 18:46 on 2026-12-18 for a registered
     pause on the card** (the same document, the entries of
     2026-12-18, 16:05 and 18:26).
