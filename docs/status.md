@@ -61,11 +61,13 @@ where things stand.
     4,519, for another (pause E: PASS, no fault).
   - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
     averages of the weights probed beside the probe on its held-out
-    games. It reaches the run only through a departure of its own:
-    departure 15 (written 2026-12-19) would switch it on at the
-    fifth leg's end, step 5,000, in a stop of its own. Two averages
-    are read every 200 steps, for about 1.5 to 1.7% more time by
-    the draft's estimate, and nothing taught changes.
+    games. The chain's teaching command names two decays since
+    0.56.0 (`--ema-decays 0.99 0.998`). The run's pinned code does
+    not hold that yet: departure 15 (written 2026-12-19) would move
+    the run to it at the fifth leg's end, step 5,000, in a stop of
+    its own. Two averages are read every 200 steps, for about 1.5
+    to 1.7% more time by the draft's estimate, and nothing taught
+    changes.
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss

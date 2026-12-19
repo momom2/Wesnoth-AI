@@ -9,7 +9,8 @@ teaching with its state whole; a teaching gone on from its state keeps the
 same averages, and starts them again, saying why, when ema.pt cannot go on;
 a file of the averages that cannot be written sets them aside and the
 teaching goes on; the averages' lines fall at their steps; each average is a
-checkpoint the players load. The averages' decays here are 0.5 and 0.75,
+checkpoint the players load, and card-like its line is the reading of a
+network built from that checkpoint. The averages' decays here are 0.5 and 0.75,
 which bind within a few updates (at the run's, an eight-step teaching stays
 in the plain mean, where both are the same)."""
 from __future__ import annotations
@@ -758,6 +759,70 @@ def test_an_average_is_a_checkpoint_the_players_load(tmp_path):
         assert [reading[k] for k in READING] == [rows[d][k] for k in READING], d
 
 
+@needs_core
+@pytest.mark.parametrize("stale", [False, True], ids=["copy-made-again", "copy-left-stale"])
+def test_card_like_an_averages_line_is_the_reading_of_a_network_built_from_it(tmp_path, monkeypatch, stale):
+    """Card-like (the pass under the float16 autocast, its trunk reading the
+    float16 copy of its weights, recomputed, the loss scaled), after updates:
+    the line each average gave through the probe's writes is, to the bit, the
+    reading of a network built anew from that average's kept checkpoint,
+    which never held other weights, on the same games in a pass of its own.
+    At step 4, and at step 8 in a teaching gone on from its state. So the
+    float16 copy the trunk read while an average was read was that
+    average's, made again after each write. Left stale: with the copy kept
+    as the raw probe left it while the averages are read (the writes not
+    told, and the copy's own check answering that it holds), no average's
+    line is its network's reading. So the averages are read through the copy,
+    and a copy not made again would show here."""
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_pass import load_network
+    from tools.pg_teach import TeachPass
+    from wesnoth_ai.model import WesnothModel
+    from wesnoth_ai.packed_trunk import PackedTrunkWeights
+    games, run = _run_dir(tmp_path, ROUNDS)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    init, changed, holds = GamePass.__init__, WesnothModel.weights_changed, PackedTrunkWeights.holds
+    inside = _inside(monkeypatch)
+
+    def card(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        self.autocast, self.recompute = torch.float16, True
+        self.model.recompute_layers_from = self.config.recompute_layers_from
+
+    def untold(self):
+        if not inside:
+            changed(self)
+
+    def unchecked(self, encoder):
+        return True if inside else holds(self, encoder)
+    monkeypatch.setattr(GamePass, "__init__", card)
+    if stale:
+        monkeypatch.setattr(WesnothModel, "weights_changed", untold)
+        monkeypatch.setattr(PackedTrunkWeights, "holds", unchecked)
+    t = _taught(out, start, run, fp16=True)
+    assert t.run(steps=4) == 0
+    steps = (4,)
+    if not stale:
+        assert _taught(out, start, run, fp16=True).run(steps=4) == 0
+        steps = (4, 8)
+    raw = {r["step"]: r for r in _log(out, "probe.jsonl")}
+    lines = _log(out, "probe_ema.jsonl")
+    rows = {(r["step"], r["decay"]): r for r in lines}
+    assert [(r["step"], r["decay"]) for r in lines] == [(s, d) for s in (0, *steps) for d in DECAYS]
+    c = t.config
+    assert c.fp16
+    config = GamePassConfig(streams=c.streams, group_decisions=c.group_decisions, slots=c.slots, workers=0,
+                            fp16=c.fp16, packed=c.packed, verify=True, recompute_layers_from=None)
+    for step in steps:
+        for d in DECAYS:
+            encoder, model = load_network(out / "ema" / f"step_{step:06d}" / f"pi_ema_{d}.pt", CPU)
+            reading = TeachPass((encoder, model), {g: t.records[g] for g in t.probe_games},
+                                {g: t.players[g] for g in t.probe_games}, CPU, config, "probe").read()
+            line, built = [rows[step, d][k] for k in READING], [reading[k] for k in READING]
+            assert (line != built) if stale else (line == built), (step, d)
+            assert built != [raw[step][k] for k in READING], (step, d)       # other weights than those of record
+
+
 def test_the_teaching_refuses_the_averages_settings_before_it_writes_anything(tmp_path):
     from tools.pg_teach import TeachConfig, Teaching
     config = TeachConfig("", 0, "", 0, 1e-4, 0, probe_every=2)
@@ -811,3 +876,127 @@ def test_the_averages_are_off_unless_their_decays_are_given(tmp_path, monkeypatc
         ([], EMA_PROBE_EVERY), ([], EMA_PROBE_EVERY), ([], EMA_PROBE_EVERY), ([0.99, 0.998], EMA_PROBE_EVERY),
         ([0.9], 0)]
     assert EMA_PROBE_EVERY % 100 == 0                          # the run's probe cadence divides it
+
+
+def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path, monkeypatch):
+    """The chain's teaching command (training/metrics/large_network_20261204/
+    chain_20261207.py, `teaching`) names the averages at 0.99 and 0.998, and
+    the teaching gets them as named, probed at the cadence's default: the
+    legs runner reserves none of the tool's flags and hands them on after
+    its own `--` (scripts/teach_legs_local.py, `teach`), the desktop's runner
+    hands the tool what follows its `--` (scripts/teach_local.py), and the
+    tool refuses none of them. A refusal would end the leg with argparse's
+    status 2, which the legs runner reads as the tool's stop on request. The
+    card's policy and the display resets are not this test's: the leg runs
+    at once, in this process."""
+    import os
+
+    import scripts.teach_legs_local as legs_runner
+    import scripts.teach_local as desk_runner
+    import tools.eval_provenance as provenance
+    import tools.pg_teach as pt
+    from scripts.local_machine import COPIES_WAIT_ENV, SERIALIZE_ENV, WAIT_COPIES_ONLY
+    from tools.pg_ema import EMA_PROBE_EVERY
+    from training.metrics.large_network_20261204 import chain_20261207 as chain
+    teach, chained, leg_cmds, tool_argvs, built = tmp_path / "teach", [], [], [], []
+
+    class Taught:
+        def __init__(self, *args, **kwargs):
+            built.append((args, kwargs))
+
+        def run(self, **kwargs):
+            return 0
+
+    def leg(out, name, cmd, log_name, timeout_min, python, **kw):
+        leg_cmds.append((name, cmd, python))
+        return desk_runner.main(cmd[1:])
+
+    class OneLeg(legs_runner.Legs):
+        settle_s = 0.0
+
+        def __init__(self, args, tool_args):
+            super().__init__(args, tool_args, runner=leg, resets=lambda t0: 0)
+
+        def run(self):
+            return self.teach(1000)
+
+    def part(self, name, python, cmd, env=None):
+        chained.append((name, python, cmd))
+        return legs_runner.main(cmd[1:])
+    real_main = pt.main
+    monkeypatch.setattr(chain, "TEACH", teach)
+    monkeypatch.setattr(chain.Chain, "run", part)
+    for module in (legs_runner, desk_runner):
+        monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
+    monkeypatch.setattr(legs_runner, "below_normal_priority", lambda: None)
+    monkeypatch.setattr(legs_runner, "keep_awake", lambda: None)
+    monkeypatch.setattr(legs_runner, "Legs", OneLeg)
+    monkeypatch.setattr(legs_runner, "run_match", lambda out, name, cmd, log_name, cut, python, runner, **kw:
+                        runner(out, name, cmd, log_name, cut, python))
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):     # recorded, so what the desktop's runner sets here is put back
+        monkeypatch.setenv(k, os.environ.get(k, ""))
+    monkeypatch.setattr(pt, "main", lambda argv, guard=None: tool_argvs.append(list(argv)) or real_main(argv, guard))
+    monkeypatch.setattr(pt, "Teaching", Taught)
+    monkeypatch.setattr(pt, "round_games", lambda run, first, last: ({}, {}))
+    monkeypatch.setattr(provenance, "file_sha256", lambda path: "0" * 64)
+
+    assert chain.Chain(tmp_path).teaching() == 0
+    [(name, python, cmd)] = chained
+    assert name == "6_teaching" and python == chain.TOOLS and cmd[0] == "scripts/teach_legs_local.py"
+    tool_args = cmd[cmd.index("--") + 1:]
+    [(name, leg_cmd, python)] = leg_cmds
+    assert name == "leg to step 1000" and python == chain.ROCM
+    assert leg_cmd[:leg_cmd.index("--")] == [legs_runner.TOOL, WAIT_COPIES_ONLY]
+    assert tool_argvs == [tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]]
+    [(args, kwargs)] = built
+    assert args[4].probe_every == 100
+    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)
+
+
+def test_the_averages_lines_for_the_card_reach_torch_as_its_calls_take_them(tmp_path, monkeypatch):
+    """The two lines of the averages' probe that run on the card alone, run
+    here with torch's card calls stood in for: the drain before each check
+    where copies wait (tools/pg_ema.py `_differ`: torch.cuda.synchronize on
+    the parameters' device), and torch's own fork_rng over the card's
+    generator (`fork_rng(devices=[device])`, which hands the torch.device to
+    torch.cuda.get_rng_state and set_rng_state, both of which take one:
+    torch/cuda/random.py). The card's generator is read once and put back
+    once, around the reads; each average is in the network while it is
+    read, and the weights of record are back after."""
+    import tools.pg_ema as pg_ema
+    from tools.pg_ema import TeachingEMA
+    names = ["model.a", "model.b"]
+    master = [torch.randn(3, 4), torch.randn(5)]
+    params = [torch.nn.Parameter(m.clone()) for m in master]
+    named = list(zip(names, params))
+    ema = TeachingEMA(tmp_path, names, master, 0, (0.5,), 2, [])
+    with torch.no_grad():
+        for m, p in zip(master, params):
+            m.add_(1.0)
+            p.copy_(m)
+    ema.update()
+    average = [t.clone() for t in ema.averages[0.5].average]
+    assert not all(torch.equal(a, m) for a, m in zip(average, master))
+    card, calls, told, seen = torch.device("cuda"), [], [], []
+    monkeypatch.setattr(pg_ema, "copies_wait", lambda device: True)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda device=None: calls.append(("drain", device)))
+    monkeypatch.setattr(torch.cuda, "get_rng_state",
+                        lambda device="cuda": calls.append(("read", device)) or torch.zeros(8, dtype=torch.uint8))
+    monkeypatch.setattr(torch.cuda, "set_rng_state", lambda state, device="cuda": calls.append(("put", device)))
+
+    class Network:
+        def weights_changed(self):
+            told.append(1)
+
+    def read():
+        seen.append(all(torch.equal(p.detach(), a) for p, a in zip(params, average)))
+        calls.append(("reading", None))
+        return {"teacher_kl": 0.5, "policy_ce": 1.0, "value_ce": 0.25}
+
+    assert ema.probe(2, named, Network(), read, {"teacher_kl": 0.75}, card) is None
+    cpu = params[0].device
+    assert calls == [("drain", cpu), ("read", card), ("reading", None), ("put", card), ("drain", cpu)]
+    assert seen == [True] and len(told) == 2
+    assert all(torch.equal(p.detach().view(torch.int32), m.view(torch.int32)) for p, m in zip(params, master))
+    row = json.loads((tmp_path / pg_ema.ROWS).read_text(encoding="utf-8").splitlines()[-1])
+    assert (row["step"], row["decay"], row["teacher_kl"], row["raw_teacher_kl"]) == (2, 0.5, 0.5, 0.75)

@@ -82,7 +82,8 @@ step 4,623 (departure 14, 2026-12-19). Left open:
   The teaching's trajectory, logs, state.pt and pi.pt are the same to
   the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
   run only through a departure of the run session: the chain's command
-  gains `--ema-decays 0.99 0.998` at a stop, with its cost (about 1.3%
+  names `--ema-decays 0.99 0.998` on `main` since 0.56.0, and the run's
+  pin moves to it at a stop, with its cost (about 1.3%
   of the card, two held-out readings every 200 steps), its new stop
   (exit 5 if the card's weights differ from the weights of record
   around a reading) and the reading's quantities registered. Why it is
