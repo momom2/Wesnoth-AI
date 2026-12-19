@@ -301,10 +301,10 @@ def test_the_probe_then_the_order_test_under_its_own_settings(tmp_path, windows,
     assert "unserialized" in next(x for x in log.splitlines() if "order: training/metrics" in x)
     assert (a.out / checks.ENDED).read_text().startswith("0 read")
     summary = (a.out / "summary.txt").read_text()
-    assert "order (exp/no-drain-mode at 1cfc0858, rc=0" in summary and ": PASS: P1 to P4" in summary
+    assert "order (exp/no-drain-mode at 51280120, rc=0" in summary and ": PASS: P1 to P4" in summary
     assert "16 MiB: to the card 5.00 ms mean, 7.50 slowest; to the host 5.50 mean, 8.00 slowest" in summary
     assert "(PASS, and the 16 MiB copy under 200 ms each way under k0nosdma): met" in summary
-    assert "sizes not timed by the guard" in summary and "none" in summary
+    assert "sizes not timed or cut by the guard" in summary and "(order_test_more.py, SKIP_MS): none" in summary
     assert "the display driver the same before its first program and after its last" in summary
     assert "schedules pause F" in summary and "Nothing of this pause asks for LAUNCH_WAIT" in summary
     assert checks.relaunch_check(a.out, a.run) == [] and checks.run_folder_notes(a.out, a.run) == []
@@ -326,13 +326,13 @@ def test_counts_not_read_while_it_runs_are_recorded_not_faults(tmp_path, windows
     assert f"{r['windows_unread']} count(s) not read" in ended_line
 
 
-def test_the_order_test_is_registered_from_note3_at_1cfc0858():
+def test_the_order_test_is_registered_from_note3_at_51280120():
     a = R.parser().parse_args([])
     assert a.note3_worktree == R.HOME / "wt" / "note3" and a.out == R.HOME / "wesnoth_runs" / "pause_e_20261219"
     assert a.python == R.HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe"
     assert a.run == R.HOME / "wesnoth_runs" / "large_network" / "teaching"
     part = R.registered_part(a.note3_worktree)
-    assert (part.branch, part.commit, part.name) == ("exp/no-drain-mode", "1cfc0858", "order")
+    assert (part.branch, part.commit, part.name) == ("exp/no-drain-mode", "51280120", "order")
     assert part.script == "training/metrics/no_drain_20261219/run_order_tests.py"
     assert part.argv(R.RUN, a.out) == [part.script, "--run", str(R.RUN), "--out", str(a.out / "order"),
                                        "--log-reduce", "--stop-prefix", "pause E"]

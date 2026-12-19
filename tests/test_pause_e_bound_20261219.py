@@ -2,7 +2,7 @@
 CPU (training/metrics/pause_e_20261219, README.md "The bound"): the
 arithmetic from the code's constants, the order test's own worst case
 against the runner's cut, the timeouts it counts read from the modules,
-note 3's code at 1cfc0858 as the runner reads it (where this clone holds
+note 3's code at 51280120 as the runner reads it (where this clone holds
 that commit), the checks before the pause (`preflight`), the GPU runtimes'
 variables taken out (`clean_environ`), and the order test's process list
 passing over the pause's runner, its ancestor, with real processes.
@@ -27,8 +27,8 @@ from training.metrics.pause_a_20261218 import checks as A
 from training.metrics.pause_e_20261219 import e_readings
 
 ROOT = Path(__file__).resolve().parent.parent
-NOTE3 = "1cfc0858"
-# The names note 3's check_marks.py adds to pause A's list (its RUN_TOOLS, check_marks.py:74-75 at 1cfc0858): the
+NOTE3 = "51280120"
+# The names note 3's check_marks.py adds to pause A's list (its RUN_TOOLS, check_marks.py:75-76 at 51280120): the
 # list run_order_tests.py refuses to start beside (`refusal`, through pause A's tools_alive).
 NOTE3_ADDED = ("run_pause_", "card_probe", "one_group_old_new", "run_order_tests", "order_test_more", "speed_check")
 
@@ -83,8 +83,8 @@ def test_the_bound_holds_on_every_path():
 
 def test_the_order_tests_own_timeouts_are_the_codes():
     """The timeouts ORDER_EACH_S and ORDER_START_S count, read from the
-    modules run_order_tests.py imports (the same functions at 1cfc0858:
-    test_note3s_code_at_1cfc0858_is_what_the_runner_reads): GpuYield's two
+    modules run_order_tests.py imports (the same functions at 51280120:
+    test_note3s_code_at_51280120_is_what_the_runner_reads): GpuYield's two
     samplers, kill_tree's graces, the two queries of Windows' logs; and
     run_tool's git calls and kill, which the runner's reserve counts."""
     for sampler in (gpu_yield.gpu_use_by_pid, gpu_yield.gpu_memory):
@@ -111,9 +111,9 @@ def note3_file(path: str) -> str:
                           encoding="utf-8").stdout
 
 
-def test_note3s_code_at_1cfc0858_is_what_the_runner_reads():
+def test_note3s_code_at_51280120_is_what_the_runner_reads():
     """What the runner counts and reads of note 3's code, against the code
-    at 1cfc0858: the order test's cuts, polls and settles (ORDER_EACH_S),
+    at 51280120: the order test's cuts, polls and settles (ORDER_EACH_S),
     its nine processes, its LEG_OPEN's text (e_readings.LEG_WHAT), its
     lines for exit 2 (THEIRS, "stopped before"), its exits, its marks in
     the run's folder, its list of programs, its verdicts and its bar; and
@@ -135,7 +135,13 @@ def test_note3s_code_at_1cfc0858_is_what_the_runner_reads():
     assert e_readings.LEG_WHAT.fullmatch(what[2:-2].replace("{a.out}", "C:/x/pause_e/order"))
     assert e_readings.THEIRS.match("not started, the card is the user's (x)")
     assert e_readings.THEIRS.match("k0nosdma.more: stopped (other programs hold 4,000 MB) (k0nosdma.more.log)")
+    # A display driver it cannot read is a refusal ("not started: ...", read as NOT RUN), and its lines print escaped.
+    assert 'if why is None and drivers_began is None:\n        why = ("the display driver cannot be read' in src
+    assert src.index("drivers_began = drivers()") < src.index('print(f"not started: {why}")') < src.index("keep_awake()")
+    assert "    safe_stdout()\n    why = refusal(a)" in src
     marks = note3_file("training/metrics/no_drain_20261219/check_marks.py")
+    # Its STOP check as pause E's (e_readings.stop_is_the_pauses): the prefix, then no letter or digit.
+    assert "if not text.startswith(prefix) or text[len(prefix):len(prefix) + 1].isalnum():" in marks
     added = ", ".join(f'"{t}"' for t in NOTE3_ADDED[:4]) + ",\n" + " " * 34 + ", ".join(f'"{t}"' for t in NOTE3_ADDED[4:])
     assert f"RUN_TOOLS = _pause_a.RUN_TOOLS + ({added})" in marks
     for line in ("SETTLE_S = 10.0", 'OPEN, FAULT, STOP = "OPEN", "FAULT", "STOP"',
@@ -152,6 +158,11 @@ def test_note3s_code_at_1cfc0858_is_what_the_runner_reads():
     assert e_readings.F_BYTES == 16 << 20 and e_readings.MODE == "k0nosdma"
     more = note3_file("training/metrics/no_drain_20261219/order_test_more.py")
     assert "SKIP_MS = 200.0" in more and "SPEED_BYTES = (64 * 1024, 1 << 20, 16 << 20)" in more
+    # The speed rows e_readings.copy_times reads: the warm-up apart, a size cut at a copy past SKIP_MS.
+    for line in ('row = {f"first_{way}_ms": ms for way, ms in first.items()}', "row.update(cut=True, over=over, "
+                 "skip_ms=SKIP_MS)", 'if row.get("cut"):\n        return {**out, "under_the_bar": False, "cut": '
+                 'row.get("over")}'):
+        assert line in more + rule, line
     machine_src = note3_file("scripts/local_machine.py")
     for fn in (local_machine.display_resets_since, local_machine.display_driver_starts_since, local_machine.kill_tree,
                local_machine.keep_awake, local_machine.require_visible_gpu):

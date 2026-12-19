@@ -6,7 +6,7 @@ with `<time>`, `<commit>` and `<run>` filled in (the time it is written,
 this branch's head and its green CI run), before the run's session is told
 to write the STOP file. Note 3's README
 (`training/metrics/no_drain_20261219/README.md` on `exp/no-drain-mode` at
-1cfc0858), which registers the order test's rule, lands on `main` with it
+51280120), which registers the order test's rule, lands on `main` with it
 as a record, as that README asks.
 
 ---
@@ -20,7 +20,7 @@ as a record, as that README asks.
   (CI green, run <run>). Where the two differ, this entry stands. The result lands here and
   there, whatever it says.
   - **Why.** Note 3 of the staging study, the copies-in-queue mode (`exp/no-drain-mode` at
-    1cfc0858, CI green, run 50432584566), would run the teaching with `PAL_DISABLE_SDMA=1` and
+    51280120, CI green, run 50442264704), would run the teaching with `PAL_DISABLE_SDMA=1` and
     neither `AMD_SERIALIZE_KERNEL` nor `AMD_SERIALIZE_COPY`: no copy engine, every copy between
     the host and the card made in the kernels' queue, the reads to the host drained in the code.
     Its extended order test reads on the card whether anything reads wrong in that mode before
@@ -75,7 +75,7 @@ as a record, as that README asks.
     - **The checks before the pause:** the pause's own STOP file ("pause E" with any date; pause
       D's, departure 13's or a fault's is refused); no `LAUNCH_WAIT` or `LEG_OPEN`; none of the
       30 names of the hold alive; no display reset or driver start in the last hour; note 3's
-      worktree (`wt\note3`) at 1cfc0858 and clean. No wheel is read: the order test imports no
+      worktree (`wt\note3`) at 51280120 and clean. No wheel is read: the order test imports no
       module of the Rust core.
     - **The user's programs,** from Windows' counters (an engine at 25% or more, or 3,600 MB
       held by other programs, or counters that cannot be read): if the card is theirs, the pause
@@ -100,9 +100,11 @@ as a record, as that README asks.
     `k0` nowhere in the runtime. Seven of its nine processes run with launches that do not
     wait. Nothing unwaited runs but the order test; `k0` is its last setting, and nothing
     follows it on the card but `--check-relaunch`'s probe, whose launches wait. Any end not
-    ordinary means `LAUNCH_WAIT`. The probe before it waits at every launch. No call comes near
-    2 s: the longest operation is a 2,048-square fp16 product, about 1.2 ms, and no copy is timed
-    whose time is predicted past 200 ms. No new kernel runs.
+    ordinary means `LAUNCH_WAIT`. The probe before it waits at every launch, and so does the
+    one after, whose environment `--check-relaunch` cleans as the runner cleans its own. No call
+    comes near 2 s: the longest operation is a 2,048-square fp16 product, about 1.2 ms; no copy
+    is timed whose time is predicted past 200 ms, and a size is cut at its first copy past
+    200 ms. No new kernel runs.
   - **What decides: note 3's own rule** (its README, "The order test, extended"; its
     `order_verdict.py`), written before it runs. P1: under `k0nosdma`, nothing reads wrong and
     no event reads complete before its copy. P2: under `k0`, `late:temporary:marker:torch:1 KiB
@@ -112,20 +114,24 @@ as a record, as that README asks.
     under exactly its setting with no reset and no driver start.
     - **What the verdicts do.** PASS: the result goes to the run session, which schedules pause
       F only on its bar. NOT INFORMATIVE: the mode waits for a run that informs. FAIL: the mode
-      ends, not tried again without a cause found; with P4 not held (a wrong reading under `k3`
-      or `k0c3`, the run's own mode), also `LAUNCH_WAIT`. INCOMPLETE, NOT RUN, NOT STARTED or
-      STOPPED: run in a later pause.
+      ends, not tried again without a cause found; with P4 not held under `k0c3` alone (the
+      run's own mode), also `LAUNCH_WAIT`, every leg then waiting at each launch (`k3`, which
+      read right); under `k3`, every launch waited for, no mode has read right: relaunch nothing
+      until the run session decides (`--check-relaunch` holds it whatever the run's folder
+      holds). INCOMPLETE, NOT RUN, NOT STARTED or STOPPED: run in a later pause.
     - **The result for the run session** (ruling (c)): the verdict; P1 to P4; the copies' own
-      time under `k0nosdma` at 64 KiB, 1 MiB and 16 MiB, each way's mean and slowest; whether the
-      16 MiB copy's slowest is under 200 ms each way, PASS with it being the bar for pause F; any
-      size not timed by the guard that keeps every copy under 200 ms; and what stands in the
-      run's folder.
-  - **How its ends are read** (as note 3's code at 1cfc0858 gives them). Exit 0 with PASS, or 1
+      time under `k0nosdma` at 64 KiB, 1 MiB and 16 MiB, each way's mean and slowest of 20
+      copies, its warm-up copy apart; whether the 16 MiB copy's slowest past the warm-up is under
+      200 ms each way (the strict reading of the bar), PASS with it being the bar for pause F; any
+      size not timed or cut by the guard that keeps every copy under 200 ms; and what stands in
+      the run's folder.
+  - **How its ends are read** (as note 3's code at 51280120 gives them). Exit 0 with PASS, or 1
     with NOT INFORMATIVE or FAIL, in its `verdict.json`: that verdict (the pause's exit 0). Exit 1
     with INCOMPLETE: no verdict (exit 3). Exit 2: STOPPED when it says the card is the user's
     ("not started, the card is the user's" or "<program>: stopped ("), and also not ordinary when
     it stopped before a program because the run's STOP or its `LEG_OPEN` changed; NOT RUN
-    otherwise (exit 3). A fault: its exit 5 or its `FAULT` (its text then appended to the run's
+    otherwise (exit 3), a display driver it cannot read among its refusals. A fault: its exit 5
+    or its `FAULT` (its text then appended to the run's
     `LAUNCH_WAIT` by the order test itself), its `OPEN` left in its folder or its own `LEG_OPEN`
     left in the run's folder after its end, a crash's status, its being alive at the runner's
     cut, and any end none of its own (an exit 1 with no `verdict.json`, another status). `ABORT`
@@ -152,8 +158,10 @@ as a record, as that README asks.
       card is shown to compute; the restart of the machine is its to order (ruling (d)).
     - **The user's programs.** At the start and before the order test, the pause ends with
       nothing more on the card (exit 2); the runner takes counters it cannot read for the
-      user's. During the order test, it reads them itself every 30 s and stops (its exit 2, read
-      as STOPPED).
+      user's. During the order test, the order test reads them itself, once before its first
+      program and every 30 s while a program runs (not before each of its nine programs), and
+      stops (its exit 2, read as STOPPED). Its reading is `scripts/gpu_yield.py`'s own, which
+      takes a counter it cannot read for a free card: it fails open.
     - **`OPEN` stands while a part runs on the card;** `NOT_ORDINARY` records every end not
       read as ordinary. Any of `FAULT`, `NOT_ORDINARY` or `OPEN` left in the pause's folder, the
       order test's own `FAULT` or `OPEN` in `order\` or its own `LEG_OPEN` in the run's folder,
@@ -168,7 +176,8 @@ as a record, as that README asks.
       with nothing standing and nothing alive, 0 with no probe);
     - 4: something stands first, each line with what to do. A process of the run or of the pause
       alive, or a card that is the user's or whose counters were not read, gives 4 with no probe
-      run. A marker above gives 4 once the probe has read right;
+      run. A marker above gives 4 once the probe has read right; an order test that read wrong
+      under `k3` gives 4 whatever the run's folder holds, and the run session decides;
     - 6: the probe did not read right or did not finish. Nothing is relaunched. When the probe
       runs, 6 comes before 4;
     - whatever its exit, a line beginning `note: LEG_OPEN stands` (whose it is) and one
@@ -195,20 +204,23 @@ as a record, as that README asks.
       and `CARD_DONE` follows at once. A query that does not answer by its timeout refuses the
       start there: the pause ends `2 not started` with nothing on the card.
     - With no `CARD_DONE` by its time, the pause is treated as faulted (an `ENDED` beginning `2
-      not started` aside).
+      not started` aside). A git call of the runner's that hung before the order test would leave
+      its `OPEN` with nothing on the card: read as faulted too, on the safe side.
     - At 75 minutes with no word, the run's session does not relaunch on the process list
       alone. If a program of the pause is alive (a python process naming `run_pause_e`,
       `run_order_tests`, `order_test_more`, `order_test`, `card_probe` or `pause_e_20261219`), it
       messages this session and waits. Otherwise it runs `run_pause_e.py --check-relaunch`
       itself, from `wt\pausee` with the repository's CPU venv, and follows its exit: 0, relaunch
       (serialized when a `note:` line says `LEG_OPEN` or `LAUNCH_WAIT` stands); 4 for a marker,
-      `LAUNCH_WAIT` with the printed text, then run it again and relaunch on 0; 4 for a process
+      `LAUNCH_WAIT` with the printed text, then run it again and relaunch on 0; 4 with "the order
+      test read wrong under k3", relaunch nothing and decide; 4 for a process
       alive or the user's card, wait and run it again; 6, relaunch nothing, the STOP stays, and a
       restart is its own to order.
   - **The pinned worktree** (condition 6). No part of the pause reads it: the runner runs from
     `wt\pausee`, the order test from `wt\note3` with that worktree as its working folder, and
     the probe from an empty temporary folder with `-I`. The one mention of the pinned root in
-    the order test's code is its refusal of a checkout or an output folder under it. Its
+    the order test's code is its refusal of a checkout or an output folder under it (pause A's
+    `run_pause_a.py` in note 3's worktree names it too, and is neither run nor imported). Its
     programs import torch, numpy and four modules of `wesnoth_ai` from its worktree, none of
     which imports the Rust core. The run's session may move the pin while the pause runs, and
     installs nothing into the ROCm venv until `ENDED`.
@@ -217,8 +229,10 @@ as a record, as that README asks.
     The runner refuses a STOP whose text does not begin with "pause E" followed by anything but
     a letter or a digit (a STOP the run wrote for a fault, pause D's or departure 13's is not
     pause E's).
-  - **The hold.** Until the teaching has started again, no other session's card job or pytest
-    runs, and no python process names the pause's folder or one of the 30 names the runner's
+  - **The hold.** Until the teaching has started again, no other session's card job and no
+    pytest runs, whatever it names (the process list cannot see them all: a pytest of the HIP
+    kernels names none of the 30), and no python process names the pause's folder or one of the
+    30 names the runner's
     process list matches (`e_checks.RUN_TOOLS`, the README's "What the process list matches":
     pause D's 25, pause E's runner, and note 3's `run_order_tests`, `order_test_more`,
     `order_verdict` and `speed_check`). The order test's own list matches `run_pause_` too, and

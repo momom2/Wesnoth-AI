@@ -5,28 +5,29 @@ summary.txt, with what the session does next. Torch-free; it reads files,
 and writes only in the pause's own folder.
 
 The order test is training/metrics/no_drain_20261219/run_order_tests.py on
-exp/no-drain-mode at 1cfc0858 (its README there, "Running them"). Its ends,
+exp/no-drain-mode at 51280120 (its README there, "Running them"). Its ends,
 as its code stands at that commit (`main`, and check_marks.py), which this
 module reads:
-- exit 2 before anything on the card: "not started: <why>" (a refusal,
-  line 221, or LEG_OPEN not written, line 241) or "not started, the card
-  is the user's (<why>)" (line 229);
+- exit 2 before anything on the card: "not started: <why>" (a refusal, the
+  display driver unread among them, line 229, or LEG_OPEN not written,
+  line 248) or "not started, the card is the user's (<why>)" (line 237);
 - while its programs run, OPEN stands in its folder and its own LEG_OPEN
   in the run's, created only under the pause's STOP and where none stands
   (check_marks.open_marks), its second line naming the test and its folder
-  (LEG_WHAT, line 237);
+  (LEG_WHAT, line 244);
 - exit 5, a fault: its FAULT in its folder, the same text appended to the
   run's LAUNCH_WAIT, then OPEN and its own LEG_OPEN removed
-  (check_marks.fault_marks; lines 269 to 283);
-- exit 2, an ordinary stop with both markers removed (check_marks.close_marks):
-  "<stem>: stopped (<why>) (<stem>.log)" for the user's programs, "<stem>:
-  not run (<stem>.log)" for a program that could not run (lines 284 to
-  287), and "stopped before <stem>: <why>" when the run's STOP or its own
-  LEG_OPEN changed under it (line 248);
+  (check_marks.fault_marks; lines 276 to 290);
+- exit 2, an ordinary stop, its OPEN removed and its own LEG_OPEN too
+  (check_marks.close_marks; another's is left standing): "<stem>: stopped
+  (<why>) (<stem>.log)" for the user's programs, "<stem>: not run
+  (<stem>.log)" for a program that could not run (lines 291 to 294), and
+  "stopped before <stem>: <why>" when the run's STOP or its own LEG_OPEN
+  changed under it (line 255);
 - otherwise both markers removed, verdict.json written with
   order_verdict.py's verdict, its start and end and the display driver
   before and after, and exit 0 when it reads PASS, 1 for another verdict
-  (lines 288 to 295). An error of its own, a traceback, is Python's exit 1
+  (lines 295 to 302). An error of its own, a traceback, is Python's exit 1
   too: an exit 1 is read as a verdict only with one in verdict.json.
 A test killed leaves OPEN in its folder and its LEG_OPEN in the run's.
 
@@ -51,7 +52,7 @@ NOT_ORDINARY = "NOT_ORDINARY"
 # test writes too (check_marks.py imports them from there).
 LAUNCH_WAIT, LEG_OPEN = "LAUNCH_WAIT", "LEG_OPEN"
 ORDER = "order"                          # the order test's folder in the pause's: its own --out
-# The second line of the order test's LEG_OPEN (run_order_tests.py line 237), its folder captured.
+# The second line of the order test's LEG_OPEN (run_order_tests.py line 244), its folder captured.
 LEG_WHAT = re.compile(r"the extended order test \(training/metrics/no_drain_20261219/run_order_tests\.py, "
                       r"out (?P<out>.+)\)")
 # order_verdict.py's words: a verdict by the rule, and one that says the rule could not be read on what ran.
@@ -177,9 +178,13 @@ def read_order(d: Path, rc: Optional[int], part: Dict, after: Dict) -> Dict:
       refusal, or a program that could not run);
     - anything else, 0 or 1 without its verdict among them (an exit 1 with
       no verdict.json is a traceback): FAULT, an end none of its own.
-    A FAIL whose P4 did not hold (a wrong reading under k3, or under k0c3,
-    the run's own mode) carries `not_ordinary`: LAUNCH_WAIT before the
-    teaching goes on."""
+    A FAIL whose P4 did not hold carries `not_ordinary`: under k0c3 alone
+    (the run's own mode), LAUNCH_WAIT before the teaching goes on, which
+    makes every leg wait at each launch (k3, which read right); under k3,
+    every launch waited for, no mode has read right, LAUNCH_WAIT's relaunch
+    would run in that one, and `no_mode_read_right` is set: --check-relaunch
+    holds the relaunch whatever the run's folder holds, and the run session
+    decides (README.md, "What the session does with each outcome")."""
     v = load_json(d / "verdict.json")
     v = v if isinstance(v, dict) else {}
     word = v.get("verdict")
@@ -208,9 +213,17 @@ def read_order(d: Path, rc: Optional[int], part: Dict, after: Dict) -> Dict:
     if (rc, word) == (0, "PASS") or (rc == 1 and word in VERDICTS[1:]):
         held = v.get("held") or {}
         if word == "FAIL" and held.get("P4") is False:
-            out["not_ordinary"] = (f"the order test read FAIL with a wrong reading under k3 or k0c3, the run's own "
-                                   f"mode ({v.get('P4_wrong')}): LAUNCH_WAIT before the teaching goes on, the cause "
-                                   f"found before that mode is trusted again")
+            if wrong_under(v, "k0c3") and not wrong_under(v, "k3"):
+                out["not_ordinary"] = (f"the order test read FAIL with a wrong reading under k0c3, the run's own mode, "
+                                       f"and none under k3 ({v.get('P4_wrong')}): LAUNCH_WAIT before the teaching goes "
+                                       f"on (every leg then waits at each launch, k3), the cause found before k0c3 is "
+                                       f"trusted again")
+            else:                             # k3 wrong, or the readings unread: not taken for k0c3's alone
+                out["no_mode_read_right"] = True
+                out["not_ordinary"] = (f"the order test read FAIL with a wrong reading under k3, every launch waited "
+                                       f"for ({v.get('P4_wrong')}): no mode has read right, and the relaunch LAUNCH_WAIT "
+                                       f"brings would run in that one. Relaunch nothing until the run session decides "
+                                       f"(--check-relaunch holds it whatever the run's folder holds)")
         return verdict(word, f"P1 to P4: {held}")
     if rc == 1 and word == INCOMPLETE:
         return verdict(INCOMPLETE, f"the rule was not read on what ran: {'; '.join(v.get('problems') or [])[:400]}")
@@ -229,15 +242,25 @@ def read_order(d: Path, rc: Optional[int], part: Dict, after: Dict) -> Dict:
                             f"of its own ends (note 3's README, 'After a fault'): {last_lines(console)}")
 
 
+def wrong_under(v: Dict, label: str) -> bool:
+    """Whether P4's readings under `label` (k3 or k0c3: order_verdict.py's
+    P4_wrong, "<label> <program>": {case: count}) read wrong anywhere."""
+    return any(bad for name, bad in (v.get("P4_wrong") or {}).items() if str(name).split(" ")[0] == label)
+
+
 def size_name(nbytes) -> str:
     n = int(nbytes)
     return f"{n >> 20} MiB" if n >= 1 << 20 and n % (1 << 20) == 0 else f"{n >> 10} KiB" if n % 1024 == 0 else f"{n} B"
 
 
+def _ms(x) -> str:
+    return f"{x:.2f}" if isinstance(x, (int, float)) else "none"
+
+
 def copy_times(p: Dict) -> List[str]:
-    """Each size's copies under the mode (MODE), each way's mean and slowest
-    time, or its skip by the order test's guard (order_test_more.py,
-    SKIP_MS)."""
+    """Each size's copies under the mode (MODE): each way's mean and slowest
+    time and its warm-up, or its skip or its cut by the order test's guard
+    (order_test_more.py, SKIP_MS)."""
     rows = (p.get("speed") or {}).get(MODE) or {}
     out = []
     for size in sorted(rows, key=int):
@@ -245,19 +268,25 @@ def copy_times(p: Dict) -> List[str]:
         if r.get("skipped"):
             out.append(f"{size_name(size)} not timed ({r.get('predicted_ms', 0):.0f} ms predicted from "
                        f"{size_name(r.get('from_bytes', 0))}, past {r.get('skip_ms', 0):.0f} ms)")
-        else:
-            out.append(f"{size_name(size)}: to the card {r.get('to_card_ms', 0):.2f} ms mean, "
-                       f"{r.get('to_card_max_ms', 0):.2f} slowest; to the host {r.get('to_host_ms', 0):.2f} mean, "
-                       f"{r.get('to_host_max_ms', 0):.2f} slowest")
+            continue
+        line = (f"{size_name(size)}: to the card {_ms(r.get('to_card_ms'))} ms mean, {_ms(r.get('to_card_max_ms'))} "
+                f"slowest; to the host {_ms(r.get('to_host_ms'))} mean, {_ms(r.get('to_host_max_ms'))} slowest "
+                f"(warm-up {_ms(r.get('first_to_card_ms'))} and {_ms(r.get('first_to_host_ms'))})")
+        if r.get("cut"):
+            o = r.get("over") or {}
+            line += f", cut at copy {o.get('copy')} {o.get('way')} ({_ms(o.get('ms'))} ms)"
+        out.append(line)
     return out
 
 
 def skips(p: Dict) -> List[str]:
-    """Every size not timed by the order test's guard, under any setting."""
-    return [f"{label} {size_name(size)} ({r.get('predicted_ms', 0):.0f} ms predicted)"
+    """Every size the order test's guard did not time or cut, under any
+    setting."""
+    return [f"{label} {size_name(size)} " + (f"({r.get('predicted_ms', 0):.0f} ms predicted)" if r.get("skipped") else
+                                             f"(cut: a copy took {_ms((r.get('over') or {}).get('ms'))} ms)")
             for label, rows in sorted((p.get("speed") or {}).items()) for size, r in sorted((rows or {}).items(),
                                                                                          key=lambda x: int(x[0]))
-            if r.get("skipped")]
+            if r.get("skipped") or r.get("cut")]
 
 
 def bar_met(p: Dict) -> bool:
@@ -277,7 +306,9 @@ def next_step(p: Dict) -> str:
                 + ("met" if bar_met(p) else "not met"))
     if v == "FAIL":
         return ("the copies-in-queue mode ends: recorded, and not tried again without a cause found"
-                + ("; and since k3 or k0c3 (the run's own mode) read wrong, LAUNCH_WAIT before the teaching goes on"
+                + ("; and since k3 read wrong, every launch waited for, no mode has read right: relaunch nothing until "
+                   "the run session decides (--check-relaunch holds it)" if p.get("no_mode_read_right") else
+                   "; and since k0c3 (the run's own mode) read wrong, LAUNCH_WAIT before the teaching goes on"
                    if p.get("not_ordinary") else ""))
     return {"NOT INFORMATIVE": "the mode waits for a run that informs (P2: the test did not see the overtaking under "
                                "k0 on this driver); pause F is not scheduled on it",
@@ -308,9 +339,10 @@ def result_lines(name: str, p: Dict) -> List[str]:
     lines.append(f"  {name}: the run session's bar for pause F (PASS, and the 16 MiB copy under "
                  f"{bar.get('bar_ms', 200):.0f} ms each way under {MODE}): " + ("met" if bar_met(p) else "not met")
                  + (f" (slowest to the card {bar.get('to_card_max_ms')} ms, to the host {bar.get('to_host_max_ms')} "
-                    f"ms)" if "to_card_max_ms" in bar else f" ({bar.get('not_timed', 'not timed')})"))
-    lines.append(f"  {name}: sizes not timed by the guard that keeps every copy under 200 ms, far from the card's 2 s "
-                 f"(order_test_more.py, SKIP_MS): " + (", ".join(skips(p)) or "none"))
+                    f"ms, past the warm-up" + (f"; cut: {bar['cut']}" if bar.get("cut") else "") + ")"
+                    if "to_card_max_ms" in bar else f" ({bar.get('not_timed', 'not timed')})"))
+    lines.append(f"  {name}: sizes not timed or cut by the guard that keeps every copy under 200 ms, far from the "
+                 f"card's 2 s (order_test_more.py, SKIP_MS): " + (", ".join(skips(p)) or "none"))
     same = p.get("display_drivers") and p.get("display_drivers") == p.get("display_drivers_began")
     lines.append(f"  {name}: the reduction's fills {p.get('reduce_fills_shown')}; the display driver "
                  + ("the same before its first program and after its last" if same else

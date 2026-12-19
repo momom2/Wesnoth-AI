@@ -1,6 +1,6 @@
 """run_pause_e.py: pause E of 2026-12-19 (README.md in this folder, its
 registration's detail): note 3's extended order test (exp/no-drain-mode at
-1cfc0858, training/metrics/no_drain_20261219/run_order_tests.py), from its
+51280120, training/metrics/no_drain_20261219/run_order_tests.py), from its
 own worktree, in a stop of its own. Its programs run under their own
 settings, three of them with launches that do not wait (the run session's
 rulings of 2026-12-19, 03:10, (a): README.md, "Every launch, and the one
@@ -103,7 +103,7 @@ UNREAD_KEPT = 10                         # reasons a count was not read while it
 # answers). No reading starts within its two queries' time of the cut, so that one given up past its time cannot
 # hold the cut back (Pause.tool).
 EVENTS_EVERY_S = 10.0
-# The order test (run_order_tests.py at 1cfc0858), every query of its own at its timeout: what its own cuts allow,
+# The order test (run_order_tests.py at 51280120), every query of its own at its timeout: what its own cuts allow,
 # from its start (README.md, "The bound"). Its nine processes (parts(LABELS, log_reduce=True): k3, k0c3, k0nosdma
 # and k0's two programs each, and the reduction under the API log after k0nosdma's), each:
 ORDER_EACH_S = {
@@ -122,12 +122,12 @@ ORDER_START_S = 120.0 + 40.0
 ORDER_LATEST_S = ORDER_START_S + ORDER_PROCESSES * sum(ORDER_EACH_S.values()) + ORDER_UNWAITED * ORDER_SETTLE_S
 # 7,970 s, 133 minutes: past the pause. So the runner's cut bounds it, and a cut is a fault. It is pause D's split:
 # the checks before it keep 5.5 minutes, about five times what they take when Windows answers, and the cut is about
-# twice the order test's estimate's top (15 minutes) and four times the expected 7.5. One program's own latest end
+# twice the order test's estimate's top (15 minutes) and three times its bottom (10). One program's own latest end
 # (sum(ORDER_EACH_S) + ORDER_SETTLE_S: 14.5 minutes) lies within it, so a program that hangs is cut and read as a
 # fault by the order test itself, which then writes its FAULT and LAUNCH_WAIT, unless the runner's cut comes first.
 ORDER_BOUND_MIN = 29.0
 ORDER_NEEDS_MIN = ORDER_BOUND_MIN + KILL_RESERVE_MIN                         # 30.5
-ORDER_EXPECTED_MIN = (7.5, 15.0)         # note 3's README ("Running them"), and order_test.py's 18 to 36 s a setting
+ORDER_EXPECTED_MIN = (10.0, 15.0)        # note 3's README ("Running them": "About 10 to 15 minutes of the card")
 API_LOG = "reduce_api.log"               # run_order_tests.py's API log (AMD_LOG_LEVEL_FILE): the runtime's, not scanned
 
 
@@ -162,7 +162,7 @@ class Part:
 
 def registered_part(note3: Path) -> Part:
     """The order test as registered (README.md, "The order test")."""
-    return Part(name=checks.ORDER, branch="exp/no-drain-mode", commit="1cfc0858", worktree=note3,
+    return Part(name=checks.ORDER, branch="exp/no-drain-mode", commit="51280120", worktree=note3,
                 script="training/metrics/no_drain_20261219/run_order_tests.py",
                 tail=("--log-reduce", "--stop-prefix", checks.PAUSE_STOP_PREFIX), bound_min=ORDER_BOUND_MIN,
                 needs_min=ORDER_NEEDS_MIN, read=e_readings.read_order)
@@ -617,6 +617,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = parser()
     a = ap.parse_args(argv)
     if a.check_relaunch:
+        checks.clean_environ()                    # the probe after, as the one before: no runtime variable of the caller's
         code, lines = checks.relaunch_status(a.out, a.run, a.python)
         for line in lines:
             print(line, flush=True)

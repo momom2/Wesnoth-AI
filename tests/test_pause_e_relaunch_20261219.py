@@ -24,6 +24,7 @@ from training.metrics.pause_d_20261219 import d_checks as D  # noqa: E402
 from training.metrics.pause_e_20261219 import e_checks as checks  # noqa: E402
 from training.metrics.pause_e_20261219 import e_readings  # noqa: E402
 from training.metrics.pause_e_20261219 import run_pause_e as R  # noqa: E402
+from test_pause_e_20261219 import RUNTIME, environ_kept  # noqa: E402, F401 (autouse: the environment given back)
 
 
 @pytest.fixture
@@ -38,6 +39,7 @@ def relaunch(tmp_path, monkeypatch):
 
     def probe(python, log, device="cuda", timeout_s=checks.PROBE_TIMEOUT_S, script=checks.PROBE):
         s.probes += 1
+        s.env = C.probe_env()                      # the environment the probe would be started with
         return {"ok": s.ok, "rc": 0 if s.ok else None, "seconds": 0.1, "reading": {}, "log": str(log),
                 "why": None if s.ok else f"did not finish in {timeout_s:g} s: its process tree was killed"}
 
@@ -69,6 +71,20 @@ def test_check_relaunch_clear(relaunch, capsys):
     code, text = check(relaunch, capsys)
     assert code == 0 and relaunch.probes == 1
     assert text.startswith("clear: nothing of pause E stands") and "note:" not in text
+
+
+def test_check_relaunch_probes_with_no_runtime_variable_of_its_callers(relaunch, capsys, monkeypatch):
+    """The relaunch probe runs under the environment the pause's first
+    probe ran under (e_checks.clean_environ): none of the GPU runtimes'
+    variables or torch's allocator's that the session running it may hold,
+    every launch waited for, the card picked."""
+    for k, v in {**RUNTIME, "PYTORCH_HIP_ALLOC_CONF": "x", "HSA_ENABLE_SDMA": "0"}.items():
+        monkeypatch.setenv(k, v)
+    code, _ = check(relaunch, capsys)
+    assert code == 0 and relaunch.probes == 1
+    held = {k for k in relaunch.env if k.upper().startswith(checks.RUNTIME_PREFIXES)}
+    assert held == {"AMD_SERIALIZE_KERNEL", "HIP_VISIBLE_DEVICES"} | {k for k in held if k.upper().startswith("HIP_PATH")}
+    assert (relaunch.env["AMD_SERIALIZE_KERNEL"], relaunch.env["HIP_VISIBLE_DEVICES"]) == ("3", "1")
 
 
 @pytest.mark.parametrize("where, name, says", [
@@ -216,7 +232,7 @@ def test_check_relaunch_does_not_probe_beside_a_program_of_the_pause(relaunch, c
     alive counts always."""
     monkeypatch.setattr(checks, "ENDED_WAIT_S", 0.5)
     relaunch.alive = [alive]
-    (relaunch.out / checks.OPEN).write_text("2026-12-19 11:00:00\norder: exp/no-drain-mode at 1cfc0858\n")
+    (relaunch.out / checks.OPEN).write_text("2026-12-19 11:00:00\norder: exp/no-drain-mode at 51280120\n")
     code, text = check(relaunch, capsys)
     assert code == 4 and relaunch.probes == 0 and "the card probe was not run" in text
     assert ("Write LAUNCH_WAIT" in text) == (alive != RUNNER_LINE)

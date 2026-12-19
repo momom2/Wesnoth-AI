@@ -11,7 +11,7 @@ and in that entry whatever it says.
 ## Why
 
 Note 3 of the staging study, the copies-in-queue mode
-(`exp/no-drain-mode` at 1cfc0858, CI green, run 50432584566; its README is
+(`exp/no-drain-mode` at 51280120, CI green, run 50442264704; its README is
 `training/metrics/no_drain_20261219/README.md` on that branch), would run
 the teaching with `PAL_DISABLE_SDMA=1` and no wait of the runtime's: no
 copy engine, every copy between the host and the card made in the kernels'
@@ -94,7 +94,7 @@ How each is met:
    and no other pause's STOP.
 - **(b), the run's folder:** "The run's folder". The order test writes
   `LEG_OPEN` and `LAUNCH_WAIT` there under note 3's code (`check_marks.py`
-  at 1cfc0858); the runner writes nothing there, compares the folder before
+  at 51280120); the runner writes nothing there, compares the folder before
   and after the order test, and `--check-relaunch` says when either file
   stands, removing neither.
 - **(c), the result:** "What the result says" names the verdict and the
@@ -178,7 +178,12 @@ As pause D's (its README, "Before and after each part"):
   Windows' display resets and starts of the display driver since the pause
   began, read in the runner's process (pause D's `card_events_now`), one
   above 0 ending it the same way; an `ABORT` file. The user's programs
-  are the order test's own to read (its exit 2).
+  are the order test's own to read (its exit 2), and its reading fails
+  open: it is `scripts/gpu_yield.py`'s own, which takes a counter it cannot
+  read for a free card, taken once before its first program and every
+  30 s while a program runs, not before each of its nine programs. The
+  reading that fails closed is the runner's, once, before the order test
+  starts (pause D's README said the same of note 1's check).
 - **After it,** whatever ended it: its processes given 8 s to be gone (one
   left is a fault, and no `CARD_DONE`); the run's folder read again and
   compared ("The run's folder"); `CARD_DONE`; Windows since the pause
@@ -189,6 +194,9 @@ As pause D's (its README, "Before and after each part"):
 
 - **The probe** waits at every launch (pause C's `probe_env`:
   `AMD_SERIALIZE_KERNEL=3`, no `AMD_SERIALIZE_*` or `AMD_LOG*` inherited).
+  `--check-relaunch` first takes the runtime variables out of its own
+  environment (`clean_environ`), so its probe runs under the environment
+  the first one did, whoever runs it.
 - **The order test** is started through `run_tool(..., serialize=False)`
   (`run_pause_e.py`, `Pause.tool`): `tool_env` (`scripts/local_machine.py`,
   lines 333 to 347) removes `AMD_SERIALIZE_KERNEL` and `AMD_SERIALIZE_COPY`
@@ -214,7 +222,9 @@ As pause D's (its README, "Before and after each part"):
   kernel reads through an index; outside the speed case no copy passes 1
   MiB but `order_test.py`'s 16 MiB matrix once a process, as on 2026-12-16
   and -17 with no display reset; the speed case does not time a size whose
-  copy it predicts past 200 ms (`SKIP_MS`).
+  copy it predicts past 200 ms (`SKIP_MS`), each size's warm-up copy
+  included, and cuts a size at its first copy past 200 ms, every larger
+  size then skipped.
 - **The machine is held awake** by the runner and by the order test
   (`keep_awake`, `scripts/local_machine.py` lines 74 to 87), each a
   request of its own thread's that ends with its process.
@@ -234,45 +244,50 @@ end that is not its reading right stops the pause (exit 2,
     <ROCm python> training\metrics\no_drain_20261219\run_order_tests.py --run C:\Users\momom2\wesnoth_runs\large_network\teaching \
         --out C:\Users\momom2\wesnoth_runs\pause_e_20261219\order --log-reduce --stop-prefix "pause E"
 
-From `C:\Users\momom2\wt\note3` at 1cfc0858, its working folder, the
+From `C:\Users\momom2\wt\note3` at 51280120, its working folder, the
 command note 3's README registers ("Running them"); `--python` is left to
 its default, the interpreter that runs it (the ROCm venv's). Its nine
-processes, each cut at 6 minutes (`CUT_MIN`, line 95): `k3`'s, `k0c3`'s
+processes, each cut at 6 minutes (`CUT_MIN`, line 98): `k3`'s, `k0c3`'s
 and `k0nosdma`'s two programs (`order_test.py` from
 `training/metrics/wait_cause_20261216`, then `order_test_more.py`), the
 reduction under the runtime's API log (`--log-reduce`, under `k0nosdma`),
 then `k0`'s two. In short (its README gives the rest):
 
-- **Its refusals** (exit 2, "not started: ...", line 221, before anything
+- **Its refusals** (exit 2, "not started: ...", line 229, before anything
   on the card): a checkout under the pinned root; an output folder in the
   run's folder or under the pinned root, or not empty; the run's STOP not
-  standing or not beginning with `--stop-prefix`; `LEG_OPEN` standing; a
-  tool of its list alive outside its own tree and its ancestors (pause A's
-  `tools_alive` with note 3's names, `check_marks.py` lines 74 and 75); no
-  GPU picked. The user's programs (`GpuYield` at 25% or 3,600 MB): "not
-  started, the card is the user's (...)", line 229.
-- **Its marks** (`check_marks.open_marks`, lines 130 to 146): `LEG_OPEN`
+  standing, or not beginning with `--stop-prefix` followed by no letter or
+  digit; `LEG_OPEN` standing; a tool of its list alive outside its own tree
+  and its ancestors (pause A's `tools_alive` with note 3's names,
+  `check_marks.py` lines 75 and 76); no GPU picked; the display driver not
+  readable from Windows' registry (its PASS could not open pause F). The
+  user's programs (`GpuYield` at 25% or 3,600 MB): "not started, the card
+  is the user's (...)", line 237. Its lines print a character its console
+  cannot hold escaped (`check_marks.safe_stdout`), so a STOP's text or a
+  program's name never ends an ordinary stop as a crash.
+- **Its marks** (`check_marks.open_marks`, lines 132 to 148): `LEG_OPEN`
   created in the run's folder, never written over, its second line "the
   extended order test (training/metrics/no_drain_20261219/run_order_tests.py,
   out <its folder>)", then its own `OPEN` in its folder. Before each
   program it reads both again and starts no more when the STOP is no
   longer the pause's or `LEG_OPEN` not its own ("stopped before <program>:
-  ...", line 248).
+  ...", line 255).
 - **After each program** it waits 10 s when the program's launches did not
   wait, then reads the display resets (strict) and starts of the driver
-  since the program began (lines 257 to 260).
+  since the program began (lines 264 to 267).
 - **Its ends:**
-  - 5, a fault (lines 269 to 283): a program that failed, was cut, or
+  - 5, a fault (lines 276 to 290): a program that failed, was cut, or
     stopped past half its cut, or a reset or a driver start after one. It
     writes `FAULT` in its folder, appends the same text to the run's
     `LAUNCH_WAIT`, and removes its `OPEN` and its own `LEG_OPEN`
-    (`check_marks.fault_marks`, lines 183 to 189);
-  - 2, an ordinary stop with both marks removed: "<program>: stopped
-    (<why>) (<program>.log)" for the user's programs, "<program>: not run
-    (<program>.log)" for a program that could not run (lines 284 to 287);
+    (`check_marks.fault_marks`, lines 185 to 191);
+  - 2, an ordinary stop, its `OPEN` removed and its own `LEG_OPEN` (another's
+    is left standing): "<program>: stopped (<why>) (<program>.log)" for the
+    user's programs, "<program>: not run (<program>.log)" for a program that
+    could not run (lines 291 to 294);
   - 0 for PASS, 1 for another verdict, `verdict.json` written with
     `order_verdict.py`'s verdict, its start and end and the display driver
-    before and after (lines 288 to 295), both marks removed.
+    before and after (lines 295 to 302), both marks removed.
   A test killed leaves its `OPEN` and its `LEG_OPEN`.
 
 ### How the runner reads the order test's ends
@@ -301,13 +316,20 @@ Then its own end (`e_readings.read_order`), in this order:
 | exit 1 with INCOMPLETE in `verdict.json` | INCOMPLETE: the rule was not read on what ran | 3 |
 | exit 2, its console saying "not started, the card is the user's" or "<program>: stopped (" | STOPPED | 2 |
 | exit 2, "stopped before <program>": the run's STOP or its `LEG_OPEN` changed under it | STOPPED, and `NOT_ORDINARY` | 2 |
-| exit 2 otherwise (a refusal, "<program>: not run") | NOT RUN | 3 |
+| exit 2 otherwise (a refusal, the display driver unread among them, or "<program>: not run") | NOT RUN | 3 |
 | any other end: exit 0 or 1 without its verdict (an exit 1 with no `verdict.json` is a traceback), any other status | FAULT: none of its own ends (its README, "Running them", "After a fault") | 5 |
 
-**A FAIL with P4 not held** (a wrong reading under `k3`, or under `k0c3`,
-the run's own mode) is a verdict, and also `NOT_ORDINARY`: `LAUNCH_WAIT`
-goes in before the teaching goes on, and the cause is found before the
-run's mode is trusted again.
+**A FAIL with P4 not held** is a verdict, and also `NOT_ORDINARY`, read by
+the setting that read wrong (`e_readings.wrong_under`):
+- **under `k0c3` alone** (the run's own mode): `LAUNCH_WAIT` goes in before
+  the teaching goes on, so every leg waits at each launch (`k3`, which read
+  right), and the cause is found before `k0c3` is trusted again;
+- **under `k3`** (every launch waited for), with `k0c3` or not, or readings
+  that do not show `k0c3` alone: no mode has read right, and the relaunch
+  `LAUNCH_WAIT` brings would run in `k3`. `results.json` records
+  `no_mode_read_right`, and `--check-relaunch` holds the relaunch (4)
+  whatever the run's folder holds: whether and how the teaching goes on is
+  the run session's to decide.
 
 Every FAULT and every end not read as ordinary goes to `NOT_ORDINARY`.
 
@@ -317,7 +339,7 @@ Every FAULT and every end not read as ordinary goes to `NOT_ORDINARY`.
   its programs run, created only under the pause's STOP with none standing
   and removed by its end only when it holds its own text; on a fault, its
   `FAULT`'s text appended to `LAUNCH_WAIT`. Nothing of it removes
-  `LAUNCH_WAIT` or the STOP (`check_marks.py`, lines 130 to 189).
+  `LAUNCH_WAIT` or the STOP (`check_marks.py`, lines 132 to 191).
 - **The runner writes nothing there.** It reads the folder before the
   order test and after it (`e_readings.run_folder`, `run_folder_after`):
   - its own `LEG_OPEN` left (its second line names the order test and this
@@ -347,7 +369,7 @@ more; `--check-relaunch`, started on `ENDED`, ended within 3 more. 3 + 1 +
 36 + 2 + 3 = 45, the run session's bound: pause D's split, kept.
 `tests/test_pause_e_bound_20261219.py` asserts the arithmetic below from
 the code's constants, reads the timeouts it counts from the modules, and,
-where the clone holds 1cfc0858, reads note 3's code for what the runner
+where the clone holds 51280120, reads note 3's code for what the runner
 counts of it.
 
 | Piece | At most | Expected |
@@ -389,7 +411,11 @@ counts of it.
 - **The runner's own `run_tool` git calls** (`code_version`) are given 30
   s each by `subprocess.run`, whose timeout ends git itself; were a process
   git started to hold its output open, the runner would wait there, before
-  the order test, with nothing of the pause on the card.
+  the order test, with nothing of the pause on the card. The pause's
+  `OPEN`, written before those calls, would then stand past `CARD_DONE`'s
+  time, and the pause reads as faulted (`LAUNCH_WAIT` asked for, though
+  nothing ran): an error on the safe side, and the 30 s of the reserve not
+  a bound there.
 - **With no `CARD_DONE` by its time,** treat the pause as faulted, unless
   `ENDED` begins `2 not started` (nothing ran on the card).
 - **At 75 minutes from "stopped" with no word,** the run's session does
@@ -405,14 +431,16 @@ counts of it.
   `LEG_OPEN` or `LAUNCH_WAIT` stands); **4** for a marker (the pause's or
   the order test's `OPEN`, `NOT_ORDINARY` or `FAULT`, its own `LEG_OPEN`,
   or the runner's end unread), `LAUNCH_WAIT` with the text it prints, then
-  run it again and relaunch on 0; **4** for a process alive or the user's
-  card, wait and run it again; **6**, relaunch nothing, the STOP stays,
-  and a restart is its own to order.
+  run it again and relaunch on 0; **4** with the line "the order test read
+  wrong under k3", relaunch nothing: it decides whether and how the
+  teaching goes on; **4** for a process alive or the user's card, wait and
+  run it again; **6**, relaunch nothing, the STOP stays, and a restart is
+  its own to order.
 
 ## What decides (note 3's own rule, registered on its branch before it runs)
 
 Its README, "The order test, extended", and `order_verdict.py` at
-1cfc0858:
+51280120:
 
 - **P1.** Under `k0nosdma`, no case of either program reads wrong, and no
   event reads complete before its copy.
@@ -430,11 +458,14 @@ Its README, "The order test, extended", and `order_verdict.py` at
 `summary.txt`, and the message to the run session (ruling (c)):
 - the verdict, and P1 to P4, each held or not, with what read wrong;
 - the copies' own time under `k0nosdma` at 64 KiB, 1 MiB and 16 MiB, each
-  way's mean and slowest (ms), or the size not timed by the guard;
+  way's mean and slowest of 20 copies (ms) and its warm-up copy apart, or
+  the size not timed or cut by the guard;
 - the run session's bar for pause F: PASS and the 16 MiB copy's slowest
-  under 200 ms each way, met or not (`bar_for_pause_f`, read on the
-  slowest copy; a size not timed is not under it);
-- every size not timed by the guard, under any setting;
+  under 200 ms each way, met or not (`bar_for_pause_f`, read on each way's
+  slowest copy past the warm-up: the strict reading of "under 200 ms each
+  way", the means given beside it; a size not timed or cut is not under
+  it);
+- every size not timed or cut by the guard, under any setting;
 - whether the reduction's fills were shown, and whether the display driver
   was the same before its first program and after its last;
 - what the order test left in the run's folder, and whether `LAUNCH_WAIT`
@@ -446,7 +477,7 @@ Its README, "The order test, extended", and `order_verdict.py` at
 |---|---|
 | PASS | the result goes to the run session, which schedules pause F (not built) only on its bar: PASS and the 16 MiB copy under 200 ms each way under `k0nosdma` |
 | NOT INFORMATIVE | the mode waits for a run that informs; pause F is not scheduled on it |
-| FAIL | the mode ends: recorded, not tried again without a cause found; with P4 not held, also `LAUNCH_WAIT` |
+| FAIL | the mode ends: recorded, not tried again without a cause found; with P4 not held under `k0c3` alone, also `LAUNCH_WAIT`; under `k3`, relaunch nothing until the run session decides (`--check-relaunch` holds it) |
 | INCOMPLETE | its problems (`order\verdict.json`) are read, then it runs again in a later pause |
 | NOT RUN | run again in a later pause, once its end (`order.log`, `order\<program>.log`) is read |
 | NOT STARTED, or STOPPED | run in a later pause (after a change to the run's folder, once it is explained) |
@@ -461,7 +492,7 @@ Its README, "The order test, extended", and `order_verdict.py` at
   tool of the run or another card job is alive; Windows logged a display
   reset or a driver start in the last hour, or a count could not be read;
   `HIP_VISIBLE_DEVICES` is set to anything but 1; the ROCm venv's
-  interpreter is missing; note 3's worktree is not at 1cfc0858 or has a
+  interpreter is missing; note 3's worktree is not at 51280120 or has a
   file changed or added (ignored files aside); a check itself fails; the
   user's programs hold the card.
 - **Before the order test** the same are read again: a change stops the
@@ -501,11 +532,12 @@ Its README, "The order test, extended", and `order_verdict.py` at
   that worktree as its working folder, the probe from an empty temporary
   folder with `-I`.
 - No Python code in note 3's worktree names that folder but
-  `run_order_tests.py`'s and `speed_check.py`'s `PINNED_ROOT` (line 97 and
-  line 114), read to refuse a checkout or an output folder under it, and
-  note 3's tests. In this worktree: pause A's `run_pause_a.py`, which pause
-  E does not run, and three tests that put the path in a sleeping process's
-  command line (pause C's, pause D's and
+  `run_order_tests.py`'s and `speed_check.py`'s `PINNED_ROOT` (line 100 and
+  line 114), read to refuse a checkout or an output folder under it, pause
+  A's `run_pause_a.py` (line 84), which the order test neither runs nor
+  imports, and note 3's tests. In this worktree: pause A's `run_pause_a.py`,
+  which pause E does not run, and three tests that put the path in a
+  sleeping process's command line (pause C's, pause D's and
   `test_the_process_list_matches_pause_e_s_names`).
 - No `PYTHONPATH` is set; neither venv has a `.pth` file but
   `distutils-precedence.pth`. The order test's programs import torch,
@@ -534,7 +566,10 @@ which no pause E runs; `order_test` is in pause D's list already).
 - **Until the teaching has started again,** no other session's card job
   or pytest runs, and no python process names the output folder or one of
   the 30 names. In pause C, two pytest runs of this session's agents
-  breached the hold.
+  breached the hold. The process list does not see every such job (a
+  pytest of the HIP kernels names none of the 30, nor do the retired card
+  tools): the written hold covers any pytest and any card job, and the
+  user's-programs reading (25%, 3,600 MB) is the last guard.
 
 ## What it does not show
 
@@ -577,7 +612,9 @@ which no pause E runs; `order_test` is in pause D's list already).
    - **0:** clear, and the card probe read right (or no probe owed after
      `2 not started`). Its `note:` lines say whether `LEG_OPEN` or
      `LAUNCH_WAIT` stands: the relaunch is then serialized.
-   - **4:** something stands first, each line with what to do.
+   - **4:** something stands first, each line with what to do; with "the
+     order test read wrong under k3", it stands whatever is written, and
+     the run session decides.
    - **6:** the card is not shown to compute. Relaunch nothing; the
      restart is the run session's to order.
 7. **Send the result to the run session** ("What the result says"), and
@@ -626,8 +663,23 @@ which no pause E runs; `order_test` is in pause D's list already).
   folder, the summary), `tests/test_pause_e_relaunch_20261219.py`
   (`--check-relaunch`'s exits and lines, the STOP check, the process
   lists), `tests/test_pause_e_bound_20261219.py` (the bound, note 3's code
-  at 1cfc0858, the checks before the pause, the environment, the order
+  at 51280120, the checks before the pause, the environment, the order
   test's own list).
+
+## After three reviews (2026-12-19, before it ran)
+
+- Note 3 moved from 1cfc0858 to 51280120 (its README, "After three
+  reviews"): the STOP's prefix followed by no letter or digit, a display
+  driver it cannot read refused, the speed case's warm-up copy and its cut
+  inside a size, its lines printed escaped. The runner is pinned to it,
+  and every line cited here is read at it.
+- A FAIL with a wrong reading under `k3` holds the relaunch for the run
+  session; one under `k0c3` alone asks for `LAUNCH_WAIT`, as before.
+- `--check-relaunch` takes the runtime variables out of its environment
+  before its probe, as the runner does before the first.
+- Written down: the order test's reading of the user's programs fails
+  open; a git call that hung would leave `OPEN`; the hold covers any
+  pytest and any card job.
 
 ## Result
 

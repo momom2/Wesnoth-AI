@@ -60,23 +60,51 @@ def test_each_ordinary_end_of_the_order_test(tmp_path, windows, order, code, wor
     assert not (a.run / checks.LEG_OPEN).exists() and not (a.run / checks.LAUNCH_WAIT).exists()
     assert (a.out / checks.CARD_DONE).is_file() and checks.relaunch_check(a.out, a.run) == []
     summary = (a.out / "summary.txt").read_text()
-    assert f"order (exp/no-drain-mode at 1cfc0858, rc={order['rc']}" in summary
+    assert f"order (exp/no-drain-mode at 51280120, rc={order['rc']}" in summary
     assert ("the copies under k0nosdma" in summary) == (word in e_readings.VERDICTS)
 
 
 def test_a_fail_with_a_wrong_reading_in_the_runs_own_mode_is_not_ordinary(tmp_path, windows):
-    """FAIL is a verdict (exit 0), and ends the mode; with P4 not held (a
-    wrong reading under k3 or k0c3, the run's own mode) it is recorded as
-    not ordinary, so LAUNCH_WAIT goes in before the teaching goes on."""
+    """FAIL is a verdict (exit 0), and ends the mode; with P4 not held under
+    k0c3 alone (the run's own mode) it is recorded as not ordinary, so
+    LAUNCH_WAIT goes in before the teaching goes on: every leg then waits at
+    each launch, k3, which read right."""
     a, part = pause(tmp_path, windows, order=FAIL_P4)
     assert R.Pause(a, part).run() == 0
-    assert results(a)["parts"]["order"]["verdict"] == "FAIL"
-    assert "k0c3, the run's own mode" in (a.out / checks.NOT_ORDINARY).read_text()
+    p = results(a)["parts"]["order"]
+    assert p["verdict"] == "FAIL" and not p.get("no_mode_read_right")
+    assert "k0c3, the run's own mode, and none under k3" in (a.out / checks.NOT_ORDINARY).read_text()
     assert "with an end not read as ordinary" in (a.out / checks.ENDED).read_text()
-    assert "LAUNCH_WAIT before the teaching goes on" in e_readings.next_step(results(a)["parts"]["order"])
+    assert "LAUNCH_WAIT before the teaching goes on" in e_readings.next_step(p)
     assert any("NOT_ORDINARY in" in b for b in checks.relaunch_check(a.out, a.run))
     (a.run / checks.LAUNCH_WAIT).write_text("pause E: k0c3 read wrong\n")
     assert checks.relaunch_check(a.out, a.run) == []
+
+
+K3_WRONG = {"k3 order_test": {}, "k3 more": {"late:copy:x": 1}, "k0c3 order_test": {}, "k0c3 more": {}}
+
+
+@pytest.mark.parametrize("p4_wrong", [K3_WRONG, {**K3_WRONG, "k0c3 more": {"late:copy:x": 2}}, None])
+def test_a_fail_with_a_wrong_reading_under_k3_holds_the_relaunch_for_the_run_session(tmp_path, windows, p4_wrong):
+    """P4 not held under k3, every launch waited for (with k0c3 wrong or
+    not), or readings that do not say k0c3 alone: no mode has read right,
+    and LAUNCH_WAIT's relaunch would run in k3. The verdict stands (FAIL,
+    exit 0), not ordinary, and --check-relaunch holds the relaunch whatever
+    the run's folder holds: the run session decides."""
+    order = ended("FAIL", held={"P1": True, "P2": True, "P3": True, "P4": False})
+    order["verdict"] = {**order["verdict"], "P4_wrong": p4_wrong}
+    a, part = pause(tmp_path, windows, order=order)
+    assert R.Pause(a, part).run() == 0
+    p = results(a)["parts"]["order"]
+    assert p["verdict"] == "FAIL" and p["no_mode_read_right"] is True
+    assert "no mode has read right" in (a.out / checks.NOT_ORDINARY).read_text()
+    assert "relaunch nothing until the run session decides" in e_readings.next_step(p)
+    for standing in (None, "pause E: k3 read wrong\n"):
+        if standing:
+            (a.run / checks.LAUNCH_WAIT).write_text(standing)
+        blockers = checks.relaunch_check(a.out, a.run)
+        assert any("the order test read wrong under k3" in b and "the run session's to decide" in b
+                   for b in blockers), (standing, blockers)
 
 
 @pytest.mark.parametrize("order, why, appended", [
@@ -94,6 +122,8 @@ def test_a_fail_with_a_wrong_reading_in_the_runs_own_mode_is_not_ordinary(tmp_pa
     ({"rc": 1, "marks": True, "print": "Traceback (most recent call last):\nKeyError: 'cases'"},
      "with no verdict.json, none of its own ends", False),
     ({**ORDER_READ, "rc": 0, "verdict": verdict("FAIL")}, "with verdict 'FAIL', none of its own ends", False),
+    ({**ORDER_READ, "rc": 1}, "with verdict 'PASS', none of its own ends", False),
+    ({**ORDER_READ, "rc": 0, "verdict": INCOMPLETE}, "with verdict 'INCOMPLETE', none of its own ends", False),
     ({"rc": 3, "print": ""}, "it ended rc=3", False),
     # A status a process dies with: a crash.
     ({"crash": True, "marks": True, "print": ""}, "(a crash)", False),
@@ -187,6 +217,22 @@ def test_what_the_session_does_with_each_verdict(p, says):
     """Note 3's own rule (its README, "The order test, extended") and the
     run session's bar for pause F (its rulings, (c))."""
     assert says in e_readings.next_step(p)
+
+
+def test_the_summary_names_a_size_cut_and_each_sizes_warm_up():
+    """Each size's warm-up copies beside its mean and slowest; a size the
+    guard cut (a copy past 200 ms, the warm-up's included) named with that
+    copy, not under the bar, and listed among the sizes the guard stopped."""
+    cut = {**row(5.0), "first_to_card_ms": 7.5, "first_to_host_ms": 6.25, "cut": True, "skip_ms": 200.0,
+           "over": {"way": "to_host", "copy": 3, "ms": 240.0}}
+    p = {**verdict("PASS", big=cut), "verdict": "PASS"}
+    p["bar_for_pause_f"] = {**p["bar_for_pause_f"], "under_the_bar": False, "cut": cut["over"]}
+    lines = "\n".join(e_readings.result_lines("order", p))
+    assert "(warm-up 7.50 and 6.25), cut at copy 3 to_host (240.00 ms)" in lines
+    assert "k0nosdma 16 MiB (cut: a copy took 240.00 ms)" in lines and "past the warm-up; cut: " in lines
+    assert "): not met (" in lines and not e_readings.bar_met(p)
+    assert "(warm-up none and none)" in "\n".join(e_readings.result_lines("order", {**verdict("PASS"),
+                                                                                     "verdict": "PASS"}))
 
 
 def test_the_summary_names_a_size_not_timed_and_the_bar_not_met():
