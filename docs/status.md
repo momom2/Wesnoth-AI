@@ -36,6 +36,14 @@ where things stand.
     at each copy only as before. It stood from 06:48 to 07:06 for the
     move, a stop that a registered check on the card shared (pause D,
     the same document).
+  - **Next for its code: note 1 alone** (departure 14 of the same
+    document, written 2026-12-19, 08:08; `main` at 554355c3, 0.54.6).
+    The pass's forms lose 14 card-to-card copies a time step, exact
+    to the bit on the CPU and, on one group, on the card (pause D).
+    The pin moves at a stop of its own after pause E's, if departure
+    13's speed criterion did not fire at step 4,514. Its own speed
+    reading guards against a slowdown of 10% or more: 100 steps do
+    not resolve the 1.9 to 4.2% less time a step that is expected.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one

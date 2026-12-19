@@ -68,9 +68,13 @@ only through a departure of its own. Left open:
   adjusted. Two leads, neither a result: each step's apply time follows
   the drift (about 2.8% with it), and a gain of 1 to 4% is better read
   by paired takes in a pause than by the run's windows.
-- **`fix/rust-dead-exports`** is ready (CI green) and waits for the pin
-  move after departure 13, so that no pin carries a source the
-  installed wheel was not built from.
+- **`fix/rust-dead-exports`** is ready (CI green) and waits for a
+  departure of its own, not for departure 14's pin move: its source
+  needs the wheel rebuilt and installed into both venvs in a stop,
+  after any pause's `ENDED`, so that no pin carries a source the
+  installed wheel was not built from
+  (`docs/large_network_prereg_20261204.md`, departure 14, "Not in this
+  move").
 - **Test files past 600 lines:** `tests/test_match_local.py` (837) and
   `tests/test_teach_legs_local.py` (764).
 
