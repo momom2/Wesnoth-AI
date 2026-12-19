@@ -1,11 +1,15 @@
-# The copies-in-queue mode (note 3 of the staging study): built, not run
+# The copies-in-queue mode (note 3 of the staging study): built; its order test read PASS, its speed check not run
 
-**Built on `exp/no-drain-mode`, off by default, nothing run on the card.**
-The mode lets the teaching's legs run with no copy engine and no wait at a
-copy or a launch. By the staging study's model it would take in about
-half the card's idle time, about 4.7% of a time step
+**Built on `exp/no-drain-mode`, off by default; of its two readings only
+the order test has run on the card (pause E, PASS).** The mode lets the teaching's legs run with no copy engine and no wait at a
+copy or a launch. By the staging study's model, for the code before
+note 1 (66 drains a time step), it would take in about half the card's
+idle time, about 4.7% of a time step
 (`training/metrics/one_copy_staging_20261218/DESIGN.md`, "What else is
-within reach", note 3). No card reading has measured that.
+within reach", note 3). Note 1 has since removed 14 of those 66 drains,
+so 52 remain in the code the speed check's takes run (this branch holds
+note 1 since its merge with `main`), and the model has not been run again
+for that code. No card reading has measured either figure.
 
 This folder holds the two registered readings the mode needs before a
 departure can adopt it, and the departure's draft:
@@ -19,8 +23,11 @@ The two readings share `check_marks.py`: the processes that must not be
 alive when one starts, the run's STOP file they run under, the markers each
 keeps while it runs, and the display driver they ran on.
 
-Both readings need the run stopped, each in a pause of its own. Neither has
-run. Their registered text below was changed on 2026-12-19, before either
+Both readings need the run stopped, each in a pause of its own. The order
+test ran in pause E on 2026-12-19 and read PASS
+(`training/metrics/pause_e_20261219/result/`); the speed check has not
+run. Since 2026-12-19 this branch holds `main` ("Merged with main before
+pause F", below). Their registered text below was changed on 2026-12-19, before either
 ran, to meet the run session's rulings of that day at 03:10 ("The run
 session's rulings for pauses E and F", below); the decision rules (P1 to
 P4, the speed rule) did not change.
@@ -31,7 +38,10 @@ In the run's mode (departure 11: `--wait-copies-only`,
 `AMD_SERIALIZE_COPY=3`), every memory command drains the card's queue
 before and after itself. That includes the 48 fills and 18 card-to-card
 copies of each time step, which are kernels in the compute queue and need
-no wait for their order (DESIGN.md, "What drains"). On Windows the
+no wait for their order (DESIGN.md, "What drains"). Note 1 removed 14 of
+the 18 (`training/metrics/exact_copies_20261219/README.md`): departure 14
+moved the run to it at step 4,623 (2026-12-19, 13:20), and this branch
+holds it since its merge with `main`. On Windows the
 runtime hands kernels to the card only at a drain or past 256 waiting
 commands (DESIGN.md, "How the card gets its work"), so each drain leaves
 the card idle while the host records the next stretch.
@@ -103,13 +113,13 @@ queue first. Every host copy of the teaching's step was audited:
 
 | site | what | size | the run's mode | the new mode |
 |---|---|---|---|---|
-| the pass's staging (`tools/pg_pass.py`, `stage_step`, and the loader's staged inputs); `tools/pg_game_pass.py:339-341`, `:243`, `:449` | host to card: a step's inputs and actions, its outcomes, weights and logged probabilities; the held memories back; a partial save's sums | 276 KB in a time step's forward, 1.32 MB in its backward (DESIGN.md) | `host_copy.to_device` waits before and after; the command waits too | `to_device` waits before and after |
-| `tools/pg_game_pass.py:230`, `_HeldMemories` | card to host: the memories a recomputed time step reads again | hundreds of KB | the command drains first | **`to_host` drains first** (new) |
-| `tools/pg_teach.py:502`, `_apply` | card to host: each parameter's mean gradient | up to the largest weight | the command drains first | **`to_host`** (new) |
-| `tools/pg_teach.py:327`, `:330` | card to host: the weights of record and the state's other entries, once at a start | the network | the command drains first | **`to_host`** (new) |
-| `tools/pg_teach.py:510`, `_apply` | host to card: the new weights | the network | `host_copy.copy_into` waits before and after | `copy_into` waits before and after |
-| `tools/pg_game_pass.py:373`, `:376`; `tools/pg_teach.py:262` and `step_readings` | card to host: the loss, the finiteness, the six sums | a scalar each | in the kernels' queue (under 1 KiB) | the same |
-| `tools/pg_game_pass.py:431`, `:481` | card to host: the simple loop's whole pass, not the teaching | the gradient | the command drains first | **`to_host`** (new) |
+| the pass's staging (`tools/pg_pass.py`, `stage_step`, and the loader's staged inputs); `tools/pg_game_pass.py:354-356`, `:256`, `:459` | host to card: a step's inputs and actions, its outcomes, weights and logged probabilities; the held memories back; a partial save's sums | 276 KB in a time step's forward, 1.32 MB in its backward (DESIGN.md) | `host_copy.to_device` waits before and after; the command waits too | `to_device` waits before and after |
+| `tools/pg_game_pass.py:243`, `_HeldMemories` | card to host: the memories a recomputed time step reads again | hundreds of KB | the command drains first | **`to_host` drains first** (new) |
+| `tools/pg_teach.py:529`, `_apply` | card to host: each parameter's mean gradient | up to the largest weight | the command drains first | **`to_host`** (new) |
+| `tools/pg_teach.py:340`, `:343` | card to host: the weights of record and the state's other entries, once at a start | the network | the command drains first | **`to_host`** (new) |
+| `tools/pg_teach.py:537`, `_apply` | host to card: the new weights | the network | `host_copy.copy_into` waits before and after | `copy_into` waits before and after |
+| `tools/pg_game_pass.py:383`, `:386`; `tools/pg_teach.py:270` and `step_readings` | card to host: the loss, the finiteness, the six sums | a scalar each | in the kernels' queue (under 1 KiB) | the same |
+| `tools/pg_game_pass.py:441`, `:491` | card to host: the simple loop's whole pass, not the teaching | the gradient | the command drains first | **`to_host`** (new) |
 
 - **`wesnoth_ai/host_copy.py`, `to_host`,** drains the queue before a read
   where the runtime does not by itself (`reads_wait`,
@@ -127,14 +137,23 @@ queue first. Every host copy of the teaching's step was audited:
 - **Scalars need no guard.** A copy under 1 KiB runs in the kernels'
   queue behind a barrier in every mode (`palresource.cpp:1559-1564`).
 - **Where the scans stand.** `tests/test_host_copy.py` checks that the
-  two pass files read nothing to the host but through `to_host`, build no
-  tensor from host data straight on the card, and copy into none by
-  themselves; and that no module but the listed ones makes a pinned or
-  non-waiting copy. Two reads elsewhere are outside the teaching's step:
-  `wesnoth_ai/pg_loss.py:273` (`compact_laws`, the earlier rounds' tools)
-  and `wesnoth_ai/packed_trunk.py:687` (the processor's attention, which
-  the card's kernels replace). The kernels' self-tests copy and read at a
-  process's first use, before any step.
+  two pass files read nothing to the host but through `to_host`; that
+  they, and `tools/pg_ema.py` since the merge with `main`, build no tensor
+  from host data straight on the card and copy into none by themselves;
+  and that no module but the listed ones makes a pinned or non-waiting
+  copy. Three reads elsewhere are outside the teaching's step:
+  `wesnoth_ai/pg_loss.py:279` (`compact_laws`, the earlier rounds' tools),
+  `wesnoth_ai/packed_trunk.py:711` (the processor's attention, which the
+  card's kernels replace), and, since the merge with `main`,
+  `tools/pg_ema.py:166` (`_differ`, the EMA reading's check of the card's
+  weights at its probes, off unless `--ema-decays` names a decay). That
+  one drains the queue itself on any ROCm build before it reads
+  (`:163-164`), so it holds in this mode too, and
+  `tests/test_host_copy.py`
+  (`test_the_emas_check_drains_the_queue_before_it_reads_the_card`)
+  pins that drain before its first read in this mode, the run's and
+  with nothing set. The kernels' self-tests copy
+  and read at a process's first use, before any step.
 - **The runner.** `scripts/teach_local.py --copies-in-queue` sets the
   mode before torch loads, and refuses to start (exit 3) unless the
   runtime's settings are exactly the mode's, or if torch's device runtime
@@ -402,10 +421,14 @@ its own, held to 45 minutes from the run session's "stopped":
   is green, and not while a leg's match plays. About 10 to 15 minutes of
   the card, by estimate. Its result goes to the run session before pause F
   is scheduled: the verdict, and the copies' own time under `k0nosdma`
-  (verdict.json's `speed` and `bar_for_pause_f`);
-- **pause F, the speed check,** is not built now. The run session's bar
-  for scheduling it: the order test PASS, and the 16 MiB copy under
-  `k0nosdma` under 200 ms each way. About 30 minutes of the card.
+  (verdict.json's `speed` and `bar_for_pause_f`). It ran on 2026-12-19,
+  10:14 to 10:18, and read PASS with the bar met
+  (`training/metrics/pause_e_20261219/result/summary.txt`);
+- **pause F, the speed check,** was not built when this was written; it
+  is since, on `test/pause-f-20261219` ("Merged with main before pause F",
+  below). The run session's bar for scheduling it: the order test PASS,
+  and the 16 MiB copy under `k0nosdma` under 200 ms each way. About 30
+  minutes of the card.
 
 The run's session stops the run with the pause's STOP file, its text
 beginning "pause E, <date>:" (then "pause F, <date>:"), and waits for its
@@ -509,14 +532,25 @@ no check alive):
 To be written into `docs/large_network_prereg_20261204.md` only if the
 speed check reads ADOPT. Until then nothing below is in effect. Its number
 is the next free one when it is written: departure 13 is the run's move to
-9bb85614.
+9bb85614, and departure 14 (written 2026-12-19, `main` d0fbc866) its move
+to 554355c3, note 1 alone; so 15 at the merge with `main` below.
+
+The code it lands on: no part of this draft names 51280120 or b4717c21
+(nor any commit) as that code. "What changes" says "a `main` that holds
+this branch": since the merge of 2026-12-19, the run's code after
+departure 14 (554355c3) with the EMA reading (e3dbff8e, off by default),
+plus this branch's `wesnoth_ai/host_copy.py`, its `to_host` reads in the
+two pass files and its runner flag, the code the speed check's takes
+run.
 
 N. **(date). The teaching's legs run with their copies in the kernels'
     queue (`--copies-in-queue`), in `--wait-copies-only`'s place.**
     - **Why.** The speed check read the new mode (its number) faster on
       one group, with the same gradient to the bit where the card repeats
       itself. In the run's mode every fill and card-to-card copy drains
-      the queue, 66 a time step, though they need no wait for their order.
+      the queue, 52 a time step by DESIGN.md's count less note 1's 14
+      (48 fills and 4 copies; 66 before note 1), though they need no wait
+      for their order.
     - **What changes.**
       - The chain's teaching carries `--copies-in-queue` in
         `--wait-copies-only`'s place
@@ -535,7 +569,8 @@ N. **(date). The teaching's legs run with their copies in the kernels'
       the run stopped with the wait back.
     - **Before it takes effect.**
       1. The speed reading of the run's last move before it (departure
-         13's, its 100 steps after the move, at this writing) is recorded,
+         13's, its 100 steps after the move, when this was written; since
+         the merge with `main` below, departure 14's) is recorded,
          and the move lies wholly before both of D's windows below: no
          window holds a step of the code before the move, or of any other
          change to the run.
@@ -546,8 +581,11 @@ N. **(date). The teaching's legs run with their copies in the kernels'
          the change is made and said after (the ruling of 2026-12-16), is
          the run session's call when it is written.
       6. Note 1 of the staging study (the card-to-card copies made exact
-         without a copy, `fix/exact-no-copies`) is weighed again only
-         after D is read, so that the two speed readings do not mix.
+         without a copy, `fix/exact-no-copies`) was to be weighed again
+         only after D is read, so that the two speed readings do not mix.
+         It went first instead: pause D read it ADOPT, and departure 14
+         moved the run to it at step 4,623. So D's window before holds
+         note 1, and item 1 keeps the two readings apart.
     - **The deciding number in the run.** D = 1 − (seconds a decision
       after) / (seconds a decision before), where a step's seconds are
       `log.jsonl`'s `seconds` plus `apply_seconds`, divided by its
@@ -582,3 +620,139 @@ N. **(date). The teaching's legs run with their copies in the kernels'
         what the card gives between two takings under the old mode
         (departure 12's third criterion).
     - **What stands:** everything else.
+
+## Merged with main before pause F (2026-12-19)
+
+**What was merged, and why.** On 2026-12-19 `main` at e3dbff8e was merged
+into this branch (merge commit 7ed78859; a merge, nothing rewritten). The
+branch was cut from 63c78b61, which holds neither of the two changes the
+run's code holds:
+- departure 13 (9bb85614, the run's pin for steps 4,415 to 4,622): the
+  packed trunk's linears read their float16 weights from a frozen copy
+  (`wesnoth_ai/fp16_weights.py`), and the dq kernel's distance bins are
+  padded to rows of 65;
+- note 1 (merged into `main` at 065accea): the pass's forms without 14
+  card-to-card copies a time step, at three sites
+  (`wesnoth_ai/own_loss.py`, `wesnoth_ai/pg_loss.py`,
+  `tools/pg_game_pass.py`; `training/metrics/exact_copies_20261219/README.md`).
+  Departure 14 moved the run to it, pinned at 554355c3 (which holds
+  departure 13 too), from step 4,623 (2026-12-19, 13:20:59 in the
+  teaching's `runner.log`).
+
+`main` held a third change, which the run's code does not: the EMA
+reading (e3dbff8e), averages of the teaching's weights, off unless
+`--ema-decays` names a decay. 554355c3 has no `tools/pg_ema.py`, and the
+run's command carries no `--ema-decays`. It came in only because it is in
+`main`.
+
+Departures 13 and 14 change the very copies this mode acts on. So a speed
+check of 51280120 would not predict the mode's effect on the run, and an
+ADOPT read there would need reading again. Pause F's takes therefore run
+this branch's head with `main` in it. Pause F, built on
+`test/pause-f-20261219` (at 0efaed12) to run `speed_check.py` at 51280120,
+was re-pinned to c1744274, the commit that holds this merge, and is
+pinned to this branch's last head (the review's fixes below moved it).
+
+**What the merge changed here.**
+- `wesnoth_ai/host_copy.py` is the same as at 51280120, and `main` had
+  not changed it since 63c78b61, so the forms pause E's order test read
+  are this head's. Against `main`, this head's `wesnoth_ai/` differs in
+  `host_copy.py` alone.
+- One textual conflict, `CLAUDE.md`'s code map: both entries kept (this
+  branch's `host_copy.py` line with `to_host`, `main`'s `fp16_weights.py`
+  line). The two pass files, `tests/test_host_copy.py` and
+  `tests/test_pg_teach.py` merged with both sides' hunks kept. `main` had
+  changed nothing under `scripts/`.
+- `speed_check.py`, `speed_rule.py`, `check_marks.py`, `engine_share.py`,
+  `run_order_tests.py`, `order_test_more.py` and `order_verdict.py` are
+  unchanged: nothing of `main` asked for a change. The rule (P1 to P4 and
+  `speed_rule.py`) and the speed check's procedure are unchanged.
+
+**What the takes now run.** A take (`speed_check.py`, `worker`, :146)
+builds the teaching's own pass, `TeachPass` (`tools/pg_teach.py:234`), on
+the network of the teaching's state.pt. It uses the settings of the
+teaching's config.json (streams, group decisions, slots, fp16, packed)
+and of the run's command (3 replay workers, each time step recomputed,
+`recompute_layers_from=0`): `speed_check.py:178-182`. Its layers are kept
+together, as the run keeps them while it has room (:199). It takes one
+group of at most `MAX_TIME_STEPS` (200) time steps (:112, :191), each
+take in a fresh process held to its way's runtime settings exactly
+(:148). Under these calls the code is now the run's after departure 14,
+with this branch's `host_copy.py` and `to_host` reads:
+- `GamePass._step` reads the trunk's float16 weights from the copy
+  (`tools/pg_game_pass.py:313-315`);
+- `_add_readings` writes the maximum in place (:221-231), with note 1's
+  forms in `own_loss.py` and `pg_loss.py`;
+- the dq kernel's padded rows (`wesnoth_ai/hip_attention_grad.py`).
+
+What the take imports from `tools/` (`TeachPass`, `card_memory`,
+`round_games`, `network_of`, `GamePassConfig`, `LossScale`) reads the same
+at 51280120 and at this head; what moved lies beneath it. The take
+builds no `Teaching`, so neither `main`'s new constructor arguments
+(`ema_decays`, `ema_probe_every`) nor `--ema-*` reach it, and no
+`TeachingEMA` exists. Importing `tools/pg_teach.py` loads
+`tools/pg_ema.py`'s definitions alone. The run's command carries no
+`--ema-decays` either.
+
+**One part of a run's step the takes do not time, in either way.** Since
+departure 13, a step's first forward after `_apply`'s writes makes the
+float16 copy again. `_apply` calls `weights_changed`
+(`tools/pg_teach.py:538`; `wesnoth_ai/model.py:1024`). Then `_weight_copy`
+refreshes the copy (`model.py:1251-1263`; `PackedTrunkWeights.refresh`,
+`wesnoth_ai/packed_trunk.py:833-844`). That is 8 casts a layer and 4
+copies of float32 layer-norm entries between two card tensors, 96 casts and 48
+copies over the 12 layers (no final norm). Each copy is a card-to-card
+`hipMemcpyAsync` by torch's source as note 1 reads such copies
+(`training/metrics/exact_copies_20261219/README.md`); not traced on the
+card. A take's timed gradient comes right after its untimed one, with no
+write between them (`speed_check.py:218`, `:221`), so it reads the copy
+the untimed one made and holds no refresh. The 48 copies wait twice each
+in the old way and not at all in the new. So the takes leave out a little
+of the new mode's gain, not of its cost.
+
+By pause D's reading of note 1 that part is small. 14 copies a time step
+over a group of 167 time steps saved 0.28 s, about 0.12 ms a copy
+(`training/metrics/pause_d_20261219/result/summary.txt`; a rough rate,
+since that reading's takes of one way spread 0.25 s). At that rate the
+48 copies take about 6 ms a step, about 0.01% of a take of 64 s, against
+the rule's 2.0% bar. The procedure is not changed for it. D, the
+departure's number in the run, reads the run's own steps, refresh
+included.
+
+**What the merge made stale here, fixed in place:**
+- the title, the opening line and the readings' status: the order test
+  ran in pause E and read PASS (`training/metrics/pause_e_20261219/`),
+  and the records came in with the merge;
+- "The question": note 1 removed 14 of the 18 card-to-card copies a time
+  step;
+- the guards' table: its line numbers in `tools/pg_game_pass.py` and
+  `tools/pg_teach.py`, moved by `main`'s additions;
+- "Where the scans stand": `tools/pg_ema.py` joins the scan of
+  copies to the card, and its one read from the card (`_differ`, which
+  drains the queue itself first) joins the reads outside the step; the
+  line numbers in `pg_loss.py` and `packed_trunk.py`;
+- "Running them": pause E's result, and pause F built since;
+- the departure's draft: its number (15, since departure 14 is note 1's
+  move), the drains a time step (52 since note 1, 66 before), item 1
+  (departure 14's speed reading, not 13's), item 6 (note 1 went first),
+  and a line on the code it lands on. No part of the draft named 51280120
+  or b4717c21 as that code; "a `main` that holds this branch" is this
+  head's code.
+
+**After review of the merge (2026-12-19), fixed in place:**
+- the opening paragraph: the 4.7% is the staging study's figure for the
+  code before note 1 (66 drains a time step). Note 1 took 14 of them, 52
+  remain in the code the takes run, and the model has not been run again
+  for that code;
+- the merge's lead-in: the run's code holds two of the three changes
+  (departures 13 and 14). Departure 14 moved the run to 554355c3 at step
+  4,623 (13:20:59), after this section was first written. The EMA
+  reading is `main`'s, off by default and not in the run's pin, and is
+  listed apart; "The question" and the draft's item 6 say "moved";
+- the EMA's read from the card: a test pins that `_differ` drains the
+  queue before its first read on a ROCm build, in this mode, the run's
+  and with nothing set ("Where the scans stand"). The read scan's
+  docstring counts the three reads outside the step. `tools/pg_ema.py` is
+  not changed: its reads do not go through `to_host`, and its
+  `fingerprint` reads host tensors with `.numpy()`, which the read scan
+  would flag.
