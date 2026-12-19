@@ -30,7 +30,7 @@ def windows(monkeypatch):
     return H.stand_in_windows(H.stand_in_machine(monkeypatch), monkeypatch)
 
 
-# speed_check.py's lines for its exits 2 (`main` at c1744274: lines 386, 394, 403, 412, 433 and 435).
+# speed_check.py's lines for its exits 2 (`main` at 73269ce1: lines 386, 394, 403, 412, 433 and 435).
 THEIRS_BEFORE = "not started, the card is the user's (python.exe (pid 7) at 90% of a GPU engine)"
 THEIRS_DURING = ("stopped at take 3 (other programs hold 4,000 MB of the card's memory (the most: game.exe (pid 8) "
                  "3,900 MB))")
@@ -69,7 +69,7 @@ def test_each_ordinary_end_of_the_speed_check(tmp_path, windows, speed, code, wo
     assert (a.out / checks.CARD_DONE).is_file() and checks.relaunch_check(a.out, a.run) == []
     assert len(p["takes"]) == len(speed.get("takes", [])) and p["takes_in_order"]
     summary = (a.out / "summary.txt").read_text()
-    assert f"speed (exp/no-drain-mode at c1744274, rc={speed['rc']}" in summary
+    assert f"speed (exp/no-drain-mode at 73269ce1, rc={speed['rc']}" in summary
     assert ("speed: exact " in summary) == (word in f_readings.DECISIONS)
     assert (a.out / checks.ENDED).read_text().startswith({0: "0 read", 2: "2 stopped", 3: "3 speed gave no decision"}
                                                          [code])
@@ -310,7 +310,7 @@ def summary_of(tmp_path, files) -> str:
         path = run / name[4:] if name.startswith("run/") else out / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body)
-    part = {"branch": "exp/no-drain-mode", "commit": "c1744274", "verdict": "ADOPT", "why": "x", "seconds": 1.0,
+    part = {"branch": "exp/no-drain-mode", "commit": "73269ce1", "verdict": "ADOPT", "why": "x", "seconds": 1.0,
             "rc": 0}
     r = {"run": str(run), "started": "11:00", "ended": "11:20", "exit": 0, "why": "read", "parts": {"speed": part}}
     return "\n".join(f_readings.summary_lines(out, r))

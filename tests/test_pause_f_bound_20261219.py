@@ -2,7 +2,7 @@
 (training/metrics/pause_f_20261219, README.md "The bound"): the arithmetic
 from the code's constants, the speed check's own worst case against the
 runner's cut, the timeouts it counts read from the modules, note 3's code
-at c1744274 as the runner reads it (where this clone holds that commit:
+at 73269ce1 as the runner reads it (where this clone holds that commit:
 the speed check's ends, its LEG_OPEN, its ways' settings and speed_rule.py's
 decisions), the checks before the pause (`preflight`), the GPU runtimes'
 variables taken out (`clean_environ`, against note 3's list of the settings
@@ -32,8 +32,8 @@ from training.metrics.pause_a_20261218 import checks as A
 from training.metrics.pause_f_20261219 import f_readings
 
 ROOT = Path(__file__).resolve().parent.parent
-NOTE3 = "c1744274"
-# The names note 3's check_marks.py adds to pause A's list (its RUN_TOOLS, check_marks.py:75-76 at c1744274): the
+NOTE3 = "73269ce1"
+# The names note 3's check_marks.py adds to pause A's list (its RUN_TOOLS, check_marks.py:75-76 at 73269ce1): the
 # list speed_check.py refuses to start beside (`refusal`, through pause A's tools_alive).
 NOTE3_ADDED = ("run_pause_", "card_probe", "one_group_old_new", "run_order_tests", "order_test_more", "speed_check")
 SPEED = "training/metrics/no_drain_20261219/speed_check.py"
@@ -114,8 +114,8 @@ def test_the_bound_holds_on_every_path():
 
 def test_the_speed_checks_own_timeouts_are_the_codes():
     """The timeouts SPEED_EACH_S, SPEED_START_S and SPEED_END_S count, read
-    from the modules speed_check.py imports (the same functions at c1744274:
-    test_note3s_code_at_c1744274_is_what_the_runner_reads): GpuYield's two
+    from the modules speed_check.py imports (the same functions at 73269ce1:
+    test_note3s_code_at_73269ce1_is_what_the_runner_reads): GpuYield's two
     samplers, kill_tree's graces, the two queries of Windows' logs, the
     git calls before a take's cut; and the engines' sampler's query."""
     for sampler in (gpu_yield.gpu_use_by_pid, gpu_yield.gpu_memory):
@@ -155,9 +155,9 @@ def assigned(src: str, name: str):
     raise KeyError(name)
 
 
-def test_note3s_code_at_c1744274_is_what_the_runner_reads():
+def test_note3s_code_at_73269ce1_is_what_the_runner_reads():
     """What the runner counts and reads of note 3's code, against the code
-    at c1744274: the speed check's cuts, polls, settles and Windows'
+    at 73269ce1: the speed check's cuts, polls, settles and Windows'
     readings after each take (SPEED_EACH_S), its start and its end, its
     LEG_OPEN's text (f_readings.LEG_WHAT), its lines for exit 2 (THEIRS,
     STOPPED_BEFORE), its exits and result.json, its marks in the run's
@@ -239,9 +239,9 @@ def test_note3s_code_at_c1744274_is_what_the_runner_reads():
     assert sampler == (ROOT / "training" / "metrics" / "pause_a_20261218" / "card_sampler.py").read_text(encoding="utf-8")
 
 
-def speed_rule_at_c1744274():
-    """Note 3's speed_rule.py at c1744274, from this clone's objects (not from its worktree), as a module."""
-    module = types.ModuleType("speed_rule_c1744274")
+def speed_rule_at_73269ce1():
+    """Note 3's speed_rule.py at 73269ce1, from this clone's objects (not from its worktree), as a module."""
+    module = types.ModuleType("speed_rule_73269ce1")
     exec(compile(note3_file("training/metrics/no_drain_20261219/speed_rule.py"), "speed_rule.py", "exec"),
          module.__dict__)
     return module
@@ -271,13 +271,13 @@ def rows(new_s: float, copy_new: float = 0.0, spill_old: float = 0.0, differ: tu
     (rows(62.0, differ=("trunk.0.w",)), "DO NOT ADOPT"),     # a parameter the old way repeats differs
 ])
 def test_speed_rules_decisions_are_read_as_they_are_written(tmp_path, takes, word):
-    """speed_rule.decide at c1744274 on six takes' rows: its decision is one
+    """speed_rule.decide at 73269ce1 on six takes' rows: its decision is one
     of f_readings.DECISIONS, every key of its result is one the runner
     keeps or one it leaves deliberately (the new takes' comparisons, whole
     in result.json), and f_readings.read_speed reads result.json written as
     speed_check.py writes it (line 446) as that decision, with its three
     answers."""
-    d = speed_rule_at_c1744274().decide(takes)
+    d = speed_rule_at_73269ce1().decide(takes)
     assert d["decision"] == word and word in f_readings.DECISIONS
     assert set(d) <= set(f_readings.DECISION_KEYS) | {"new_against_the_first_old"}, set(d) - set(f_readings.DECISION_KEYS)
     out = tmp_path / "speed"
@@ -294,7 +294,7 @@ def test_clean_environ_takes_every_setting_a_take_must_hold_exactly_out():
     torch's allocator's, note 3's RUNTIME_MODE_SETTINGS (which a take must
     hold exactly its way's of, else it refuses) among them, the card's pick
     and the SDK's location kept; the speed check then gives each take its
-    way's alone (scripts/local_machine.py's tool_env at c1744274)."""
+    way's alone (scripts/local_machine.py's tool_env at 73269ce1)."""
     settings = assigned(note3_file("scripts/local_machine.py"), "RUNTIME_MODE_SETTINGS")
     assert settings and all(k.upper().startswith(checks.RUNTIME_PREFIXES) and k.upper() not in checks.KEEP
                             and not k.upper().startswith(checks.KEEP_PREFIXES) for k in settings)

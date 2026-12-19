@@ -58,7 +58,7 @@ RUNNER = "run_pause_f.py"
 # The run's tools and the pauses' own (pause E's list: pause D's 25, pause E's runner and note 3's programs, the
 # speed check among them), with pause F's runner: none may be alive outside the asking process's tree.
 RUN_TOOLS = E.RUN_TOOLS + tuple(t for t in ("run_pause_f",) if t not in E.RUN_TOOLS)
-# The display drivers the speed check's gate compares with the order test's (note 3's check_marks.py at c1744274,
+# The display drivers the speed check's gate compares with the order test's (note 3's check_marks.py at 73269ce1,
 # lines 79 and 80, and `display_drivers`, copied below unchanged).
 DRIVERS_KEY = rf"SYSTEM\CurrentControlSet\Control\Class\{DISPLAY_CLASS}"
 DRIVER_VALUES = ("DriverDesc", "DriverVersion", "DriverDate")
@@ -152,11 +152,11 @@ def order_test_problem(order: Path) -> Optional[str]:
     its end recorded, its 16 MiB copy under the run session's bar (ruling
     (c)), the display driver now the one it recorded before its first
     program and after its last (`display_drivers`, note 3's
-    check_marks.display_drivers at c1744274, read in process; one that
+    check_marks.display_drivers at 73269ce1, read in process; one that
     cannot be read refuses), and no start of the display driver logged
     since its end (one query of Windows' log of at most 120 s; a count not
     read refuses). These are the speed check's own gate (speed_check.py,
-    `order_test_refusal`, lines 267 to 298 at c1744274), read first here so
+    `order_test_refusal`, lines 267 to 298 at 73269ce1), read first here so
     that a refusal there does not spend the stop after the card probe; the
     gate also reads the verdict again from the order test's records
     (order_verdict.verdict), which this does not mirror."""

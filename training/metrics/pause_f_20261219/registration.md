@@ -6,7 +6,7 @@ It fills in `<time>`, `<commit>` and `<run>` (the time it is written, this
 branch's head, and its green CI run), and does so before the run's session
 is told to write the STOP file. Note 3's README
 (`training/metrics/no_drain_20261219/README.md` on `exp/no-drain-mode` at
-c1744274, note 3 merged with `main` at e3dbff8e) registers the speed
+73269ce1, note 3 merged with `main` at e3dbff8e) registers the speed
 check's rule, `speed_rule.py`, and lands on `main` with it as a record, as
 that README asks.
 
@@ -20,26 +20,27 @@ that README asks.
   - **When.** It runs in a stop of its own, at a stop of the run's session's choosing, and not
     while a leg's match plays.
   - **Its detail** is `training/metrics/pause_f_20261219/README.md` on
-    `test/pause-f-20261219` at <commit> (CI green, run <run>). Its suite fetches c1744274, so
+    `test/pause-f-20261219` at <commit> (CI green, run <run>). Its suite fetches 73269ce1, so
     the tests that read note 3's code at that commit, `speed_rule.decide` among them, ran there
     too. Where the two differ, this entry stands. The result is recorded here and there,
     whatever it says.
   - **Why.** Note 3 of the staging study, the copies-in-queue mode (`exp/no-drain-mode` at
-    c1744274), would run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime.
+    73269ce1), would run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime.
     Its extended order test read PASS on this driver in pause E (2026-12-19, 10:14 to 10:18).
     The 16 MiB copy under `k0nosdma` took at most 2.12 ms to the card and 1.50 ms to the host,
     which meets the run session's bar for this pause (PASS, and under 200 ms each way). The
     speed check is the second reading: is a teaching step faster in the mode than in the run's
     own mode (departure 11, the copies waited for), and is its gradient the same? It changes
     nothing in the run.
-    - c1744274 is note 3 merged with `main` at e3dbff8e (the merge commit 7ed78859, then its
-      README). This pause was first built on note 3 at 51280120, which held b4717c21's model
-      and kernels and lacked departure 13, note 1 and the teaching's EMA reading, so its takes
-      would not have timed the run's code. At c1744274 they run the run's code after departure
-      14 (554355c3, the run's code since step 4,623) with note 3's changes: the code the mode's
-      departure would change. Note
-      3's programs, `scripts/` and `wesnoth_ai/host_copy.py` are the same at both commits, so
-      the rule, the procedure and the forms pause E's order test read are unchanged.
+    - 73269ce1 is note 3 merged with `main` at e3dbff8e (the merge commit 7ed78859, then its
+      README at c1744274, and after review its README again and a test of the EMA reading's
+      read from the card). This pause was first built on note 3 at 51280120, which held
+      b4717c21's model and kernels and lacked departure 13, note 1 and the teaching's EMA
+      reading, so its takes would not have timed the run's code. At 73269ce1 they run the run's
+      code after departure 14 (554355c3, the run's code since step 4,623) with note 3's
+      changes: the code the mode's departure would change. Note 3's programs, `scripts/` and
+      `wesnoth_ai/host_copy.py` are the same at both commits, so the rule, the procedure and
+      the forms pause E's order test read are unchanged.
   - **The run session's rulings for pauses E and F,** as it wrote them (note 3's README quotes
     them):
     > (a) Condition 1, for pauses E and F, reads: nothing unwaited runs before
@@ -100,7 +101,7 @@ that README asks.
         its last (the registry, read as note 3's `check_marks.display_drivers` reads it; one
         that cannot be read refuses), and no start of the display driver logged since the order
         test ended (a count that cannot be read refuses);
-      - note 3's worktree (`wt\note3`) at c1744274 and clean.
+      - note 3's worktree (`wt\note3`) at 73269ce1 and clean.
     - **The user's programs,** read from Windows' counters: an engine at 25% or more, 3,600 MB
       held by other programs, or counters that cannot be read. If the card is theirs, the
       pause ends at once with nothing on the card, and waits for a later stop.
@@ -155,7 +156,7 @@ that README asks.
     longest call stays departure 13's dq launch, at most 4.4 ms measured. No new kernel runs:
     in the library, note 3 changes `wesnoth_ai/host_copy.py` alone.
   - **What decides: note 3's own rule** (its README, "The speed check"; its `speed_rule.py` at
-    c1744274), written before it runs.
+    73269ce1), written before it runs.
     - **exact:** the loss and sums are the same to the bit in all six takes, and no parameter
       that the old way repeats to the bit differs anywhere. The answer is yes, open or no.
     - **acts:** no when a new take shows the copy engine busy, or memory spilled out of the
@@ -184,7 +185,7 @@ that README asks.
       parts; the group; the takes recorded, each under its way's settings or not; and what
       stands in the run's folder. The takes are read and recorded on every end, a stop, a
       fault and a cut included.
-  - **How its ends are read** (as note 3's code at c1744274 gives them):
+  - **How its ends are read** (as note 3's code at 73269ce1 gives them):
     - exit 0 with ADOPT, OPEN or DO NOT ADOPT in its `result.json`: that decision (the pause's
       exit 0);
     - exit 2 with no `result.json`:

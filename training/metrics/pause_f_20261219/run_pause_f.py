@@ -1,6 +1,6 @@
 """run_pause_f.py: pause F of 2026-12-19 (README.md in this folder, its
 registration's detail): note 3's speed check (exp/no-drain-mode at
-c1744274, training/metrics/no_drain_20261219/speed_check.py), from its own
+73269ce1, training/metrics/no_drain_20261219/speed_check.py), from its own
 worktree, in a stop of its own; its six takes run under their ways'
 settings, their launches not waited for (the run session's rulings of
 2026-12-19, 03:10, (a): README.md, "Every launch, and the one departure").
@@ -98,7 +98,7 @@ UNREAD_KEPT = 10                         # reasons a count was not read while it
 # answers). No reading starts within its two queries' time of the cut, so that one given up past its time cannot
 # hold the cut back (Pause.tool).
 EVENTS_EVERY_S = 10.0
-# The speed check (speed_check.py at c1744274), every query of its own at its timeout: what its own cuts allow, from
+# The speed check (speed_check.py at 73269ce1), every query of its own at its timeout: what its own cuts allow, from
 # its start (README.md, "The bound"). Its six takes (speed_rule.ORDER), each a process of its own, each:
 SPEED_TAKES = len(f_readings.ORDER)
 SPEED_EACH_S = {
@@ -174,7 +174,7 @@ class Part:
 
 def registered_part(note3: Path, games_run: Path = SIMPLE_LOOP, order: Path = ORDER_TEST) -> Part:
     """The speed check as registered (README.md, "The speed check")."""
-    return Part(name=f_readings.SPEED, branch="exp/no-drain-mode", commit="c1744274", worktree=note3,
+    return Part(name=f_readings.SPEED, branch="exp/no-drain-mode", commit="73269ce1", worktree=note3,
                 script=f_readings.TOOL,
                 tail=("--stop-prefix", f_readings.PAUSE_STOP_PREFIX, "--games-run", str(games_run), "--rounds",
                       *ROUNDS, "--order-test", str(order)),

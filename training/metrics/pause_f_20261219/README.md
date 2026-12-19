@@ -11,7 +11,7 @@ file and into that entry, whatever it says.
 ## Why
 
 Note 3 of the staging study is the copies-in-queue mode
-(`exp/no-drain-mode` at c1744274; its README is
+(`exp/no-drain-mode` at 73269ce1; its README is
 `training/metrics/no_drain_20261219/README.md` on that branch). It would
 run the teaching with `PAL_DISABLE_SDMA=1` and no wait from the runtime:
 no copy engine, and every copy between the host and the card made in the
@@ -23,13 +23,15 @@ run's code: it lacked departure 13 (9bb85614, the run's pin for steps
 4,415 to 4,622), note 1 (the pass's forms departure 14 moved the run to,
 at 554355c3, from step 4,623) and the teaching's EMA reading (`main`'s,
 off by default and not in the run's pin). The first two change the copies
-the mode acts on. So note 3 was merged with `main` at e3dbff8e (the merge commit
-7ed78859, then its README at c1744274, "Merged with main before pause
-F"), and this pause is pinned to c1744274: its takes time the code the
-mode's departure would change. Between 51280120 and c1744274, note 3's
+the mode acts on. So note 3 was merged with `main` at e3dbff8e (the merge
+commit 7ed78859, then its README at c1744274, "Merged with main before
+pause F"; after review, its README again and a test of the EMA reading's
+read from the card in `tests/test_host_copy.py`, at 73269ce1), and this
+pause is pinned to 73269ce1: its takes time the code the mode's departure
+would change. Between 51280120 and 73269ce1, note 3's
 programs (every file of `training/metrics/no_drain_20261219/` but its
 README), `scripts/`, pause A's files and `wesnoth_ai/host_copy.py` are
-unchanged (`git diff 51280120 c1744274` touches none of them). So the
+unchanged (`git diff 51280120 73269ce1` touches none of them). So the
 rule, the procedure, the forms pause E's order test read and every line
 of them cited here are the same at both commits.
 
@@ -101,7 +103,7 @@ How each is met:
      first program and after its last, no start of the display driver has
      been logged since the order test ended, and there is no
      `LAUNCH_WAIT` (`order_test_refusal`, `speed_check.py` lines 267 to
-     298 at c1744274).
+     298 at 73269ce1).
    - **The one departure from condition 1 as pauses C and D read it:**
      the speed check's six takes run with their launches not waited for
      ("Every launch, and the one departure").
@@ -118,7 +120,7 @@ How each is met:
      library, note 3 changes only `wesnoth_ai/host_copy.py`. It also
      changes `tools/pg_teach.py` and `tools/pg_game_pass.py`, four lines
      each, so that their copies to the host go through `to_host`.
-   - **Note 3's tree is the run's code after departure 14.** c1744274
+   - **Note 3's tree is the run's code after departure 14.** 73269ce1
      holds `main` at e3dbff8e, and so 554355c3, the commit departure 14
      moved the run to at step 4,623 (2026-12-19, 13:20:59; the teaching's
      `runner.log` says "code 554355c3, copies waited for"): 9bb85614's
@@ -126,7 +128,7 @@ How each is met:
      4,622) with note 1's pass, which loses 14
      card-to-card copies a time step in `wesnoth_ai/own_loss.py`,
      `wesnoth_ai/pg_loss.py` and `tools/pg_game_pass.py`. `git diff
-     9bb85614 c1744274` touches none of `model.py`, `packed_trunk.py`,
+     9bb85614 73269ce1` touches none of `model.py`, `packed_trunk.py`,
      `fp16_weights.py`, the `hip_*.py` files nor `rust/`. Beyond 554355c3
      it holds the teaching's EMA reading, off by default and never
      constructed by the takes, and note 3's own changes. So the takes run
@@ -150,12 +152,12 @@ How each is met:
    (`--stop-prefix "pause F"`, with no letter or digit right after it).
 - **(b), the run's folder:** see "The run's folder". The speed check
   writes `LEG_OPEN` and `LAUNCH_WAIT` there under note 3's code
-  (`check_marks.py` at c1744274). The runner writes nothing there; it
+  (`check_marks.py` at 73269ce1). The runner writes nothing there; it
   compares the folder before and after the speed check. `--check-relaunch`
   says when either file stands, and removes neither.
 - **(c), the gate:** "PASS on this driver, no start of the display driver
   logged since, no LAUNCH_WAIT". This is the speed check's own gate at
-  c1744274. The runner's checks before the pause read pause E's verdict
+  73269ce1. The runner's checks before the pause read pause E's verdict
   too.
 - **(d), when:** see "When and where".
 
@@ -202,7 +204,7 @@ order:
    allocator out of its own environment, except `HIP_VISIBLE_DEVICES` and
    `HIP_PATH*`. `results.json` names what it took out.
    - The speed check gives each take exactly its way's variables
-     (`tool_env`, `scripts/local_machine.py` at c1744274).
+     (`tool_env`, `scripts/local_machine.py` at 73269ce1).
    - Each take refuses to run under any of note 3's
      `RUNTIME_MODE_SETTINGS` other than its way's. So a variable left in
      the runner's environment would otherwise end the check as NOT RUN.
@@ -358,7 +360,7 @@ it (`relaunch_probe.log`).
         --order-test C:\Users\momom2\wesnoth_runs\pause_e_20261219\order --out C:\Users\momom2\wesnoth_runs\pause_f_20261219\speed
 
 This is the command note 3's README registers ("Running them"). It runs
-from `C:\Users\momom2\wt\note3` at c1744274, which is its working folder.
+from `C:\Users\momom2\wt\note3` at 73269ce1, which is its working folder.
 `--python` is left at its default, the interpreter that runs it (the ROCm
 venv's), and `--workers` at 3 replay processes. Its six takes are each cut
 at 15 minutes (`CUT_MIN`, line 113). In short (its docstring and note 3's
@@ -487,7 +489,7 @@ difference is the rule's to read (exact `no`), not this.
   - on a fault, its `FAULT`'s text appended to `LAUNCH_WAIT`.
 
   Nothing of it removes `LAUNCH_WAIT` or the STOP (`check_marks.py` at
-  c1744274).
+  73269ce1).
 - **The runner writes nothing there.** It reads the folder before the
   speed check and after it (`e_readings.run_folder`,
   `f_readings.run_folder_after`):
@@ -526,7 +528,7 @@ Counted from the run's session's "stopped":
 3 + 1 + 36 + 2 + 3 = 45, the run session's bound: pause D's split, kept.
 `tests/test_pause_f_bound_20261219.py` asserts the arithmetic below from
 the code's constants, and reads the timeouts it counts from the modules.
-Where the clone holds c1744274, it also reads note 3's code for what the
+Where the clone holds 73269ce1, it also reads note 3's code for what the
 runner counts of it.
 
 | Piece | At most | Expected |
@@ -650,7 +652,7 @@ runner counts of it.
 
 ## What decides (note 3's own rule, registered on its branch before it runs)
 
-From note 3's README ("The speed check") and `speed_rule.py` at c1744274.
+From note 3's README ("The speed check") and `speed_rule.py` at 73269ce1.
 Each take's seconds are its timed part: the group's gradient, plus the
 step's reads and writes of the weights.
 
@@ -737,7 +739,7 @@ step's reads and writes of the weights.
     or in `verdict.json`, refuses), or a start of the display driver
     logged since the order test ended (one query of 120 s; a count that
     could not be read refuses);
-  - note 3's worktree is not at c1744274, or has a file changed or added
+  - note 3's worktree is not at 73269ce1, or has a file changed or added
     (ignored files aside);
   - the ROCm venv's wheel does not serve the Rust core;
   - a check itself fails;
@@ -961,10 +963,10 @@ F's runner (`run_pause_f`).
   - `tests/test_pause_f_relaunch_20261219.py`: `--check-relaunch`'s exits
     and lines, the STOP check, the process lists;
   - `tests/test_pause_f_bound_20261219.py`: the bound; note 3's code at
-    c1744274, including `speed_rule.decide` run on made-up takes and read
+    73269ce1, including `speed_rule.decide` run on made-up takes and read
     back; the checks before the pause, the gate's drivers among them; the
     environment; the launcher; the speed check's own list. Under CI
-    (`CI` set) a clone without c1744274 fails these tests instead of
+    (`CI` set) a clone without 73269ce1 fails these tests instead of
     skipping them, so the gate cannot stay green with them unread.
 
 ## Result

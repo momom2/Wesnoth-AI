@@ -100,7 +100,7 @@ WAYS = {"old": {"AMD_SERIALIZE_COPY": "3"}, "new": {"PAL_DISABLE_SDMA": "1"}}
 
 
 def take(n: int, way: str, seconds: float = None, **extra) -> dict:
-    """A row of takes.jsonl as speed_check.py's take writes it (its `worker`, lines 239 to 248 at c1744274), with its
+    """A row of takes.jsonl as speed_check.py's take writes it (its `worker`, lines 239 to 248 at 73269ce1), with its
     comparison with the first take of each way before it."""
     seconds = seconds if seconds is not None else (70.0 if way == "old" else 62.0) + 0.01 * n
     r = {"take": n, "way": way, "settings": dict(WAYS[way]), "reads_wait": "drained", "hip": "6.2.41512-db3292736",
@@ -326,7 +326,7 @@ def test_the_probe_then_the_speed_check_under_its_own_settings(tmp_path, windows
     assert len(p["takes"]) == 6 and p["takes_in_order"] and p["takes_unread"] is None
     assert all(t["under_its_ways_settings"] for t in p["takes"]) and p["takes"][5]["bits_differ_from_the_first_old"] == 0
     summary = (a.out / "summary.txt").read_text()
-    assert "speed (exp/no-drain-mode at c1744274, rc=0" in summary and ": ADOPT: exact: yes; acts: yes" in summary
+    assert "speed (exp/no-drain-mode at 73269ce1, rc=0" in summary and ": ADOPT: exact: yes; acts: yes" in summary
     assert "speed: exact yes (loss and sums the same in all six takes: True" in summary
     assert "speed: speed faster: seconds a take old [70.01, 70.04, 70.05]" in summary and "+11.41% saved" in summary
     assert "the group: chunk 151, group 7, 170 time steps" in summary
@@ -352,7 +352,7 @@ def test_counts_not_read_while_it_runs_are_recorded_not_faults(tmp_path, windows
     assert f"{r['windows_unread']} count(s) not read" in ended_line
 
 
-def test_the_speed_check_is_registered_from_note3_at_c1744274():
+def test_the_speed_check_is_registered_from_note3_at_73269ce1():
     """The command the run session's task names: speed_check.py from note
     3's worktree, the run's folder, the STOP prefix "pause F", the simple
     loop's rounds 609 to 1027, pause E's order test, and a new folder."""
@@ -363,7 +363,7 @@ def test_the_speed_check_is_registered_from_note3_at_c1744274():
     assert a.run == home / "large_network" / "teaching" and a.games_run == home / "simple_loop"
     assert a.order_test == home / "pause_e_20261219" / "order"
     part = R.registered_part(a.note3_worktree, a.games_run, a.order_test)
-    assert (part.branch, part.commit, part.name) == ("exp/no-drain-mode", "c1744274", "speed")
+    assert (part.branch, part.commit, part.name) == ("exp/no-drain-mode", "73269ce1", "speed")
     assert part.script == "training/metrics/no_drain_20261219/speed_check.py" == f_readings.TOOL
     assert part.argv(R.RUN, a.out) == [part.script, "--run", str(R.RUN), "--out", str(a.out / "speed"),
                                        "--stop-prefix", "pause F", "--games-run", str(home / "simple_loop"),
@@ -636,9 +636,9 @@ def test_a_refused_start_runs_nothing_and_leaves_out_reusable(tmp_path, windows,
 
 def test_the_preflight_is_given_the_simple_loop_and_the_order_test(tmp_path, windows, monkeypatch):
     """The runner hands the checks before the pause the simple loop's folder
-    and pause E's order test's, beside note 3's worktree at c1744274."""
+    and pause E's order test's, beside note 3's worktree at 73269ce1."""
     got = []
     monkeypatch.setattr(checks, "preflight", lambda *args: got.append(args) or {"refused": "seen"})
     a, part = pause(tmp_path, windows)
     assert R.Pause(a, part).run() == 2
-    assert got == [(a.run, a.python, a.games_run, a.order_test, [("speed", part.worktree, "c1744274")])]
+    assert got == [(a.run, a.python, a.games_run, a.order_test, [("speed", part.worktree, "73269ce1")])]

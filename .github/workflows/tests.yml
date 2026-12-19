@@ -50,7 +50,7 @@ jobs:
         # tests/test_pause_e_bound_20261219.py compares pause E's mirror of
         # note 3's rule with note 3's code at 51280120 (exp/no-drain-mode,
         # the commit pause E ran), and tests/test_pause_f_bound_20261219.py
-        # reads what pause F's runner counts of note 3's code at c1744274
+        # reads what pause F's runner counts of note 3's code at 73269ce1
         # (the same branch merged with main), from the clone's objects; the
         # checkout holds one commit. Each is fetched on its own, so that one
         # failing does not take the other with it. Not fetched, pause E's
@@ -58,7 +58,7 @@ jobs:
         # the environment).
         run: |
           git fetch --no-tags --depth=1 origin 51280120e0f53fe00dca347052f876ebbcdcb9df || echo "note 3's commit 51280120 not fetched: pause E's tests that read it skip"
-          git fetch --no-tags --depth=1 origin c1744274be1c7353acf1870a4d6d741187851520 || echo "note 3's commit c1744274 not fetched: pause F's tests that read it fail"
+          git fetch --no-tags --depth=1 origin 73269ce18f7fb6dca64647cba20ed878a393d830 || echo "note 3's commit 73269ce1 not fetched: pause F's tests that read it fail"
 
       - name: Secret scan
         # The repository is public: no token or key may land in it

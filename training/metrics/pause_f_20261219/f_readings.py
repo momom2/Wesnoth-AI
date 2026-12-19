@@ -5,7 +5,7 @@ writes at its end: results.json and summary.txt, with what the session does
 next. Torch-free; it reads files, and writes only in the pause's own folder.
 
 The speed check is training/metrics/no_drain_20261219/speed_check.py on
-exp/no-drain-mode at c1744274 (note 3's README there, "The speed check" and
+exp/no-drain-mode at 73269ce1 (note 3's README there, "The speed check" and
 "Running them"). Its ends, as its code stands at that commit (`main`,
 `fault`, `_closed`, and check_marks.py), which this module reads:
 - exit 2 before anything on the card: "not started: <why>" (a refusal,
@@ -62,7 +62,7 @@ TOOL = "training/metrics/no_drain_20261219/speed_check.py"
 LEG_WHAT = re.compile(r"the copies-in-queue speed check \(training/metrics/no_drain_20261219/speed_check\.py, "
                       r"out (?P<out>.+)\)")
 # speed_rule.py's decisions (`decide`), and the takes' order (ORDER) and each way's runtime settings (speed_check.py's
-# ENV, line 104: scripts/local_machine.py's COPIES_WAIT_ENV and COPIES_IN_QUEUE_ENV at c1744274).
+# ENV, line 104: scripts/local_machine.py's COPIES_WAIT_ENV and COPIES_IN_QUEUE_ENV at 73269ce1).
 DECISIONS = ("ADOPT", "OPEN", "DO NOT ADOPT")
 ORDER = ("old", "new", "new", "old", "old", "new")
 WAYS = {"old": {"AMD_SERIALIZE_COPY": "3"}, "new": {"PAL_DISABLE_SDMA": "1"}}
