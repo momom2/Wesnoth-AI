@@ -2200,7 +2200,7 @@ session to read it.
       handling of a hung query.
     - **In effect from step 4,415** (2026-12-19, 07:06: the entry of
       that time in the log at this document's end).
-    - **Written before the reading** (2026-12-19, 07:52; the run at
+    - **Written before the reading** (2026-12-19, 07:50; the run at
       step 4,442, 28 of the 100 steps taken): what the token study
       found since the move, and what is read beside the criterion.
       - **The criterion stands as written,** the formula's two
