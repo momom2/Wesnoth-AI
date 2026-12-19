@@ -15,7 +15,7 @@ adjusted by the fit (README.md, "The fit").
   process, whether a held-out probe ran just before it (outside its
   `seconds`), whether its group's gradient overflowed and was run again
   (inside its `seconds`: tools/pg_game_pass.py, `_group_gradient`), and its
-  row's `apply_seconds`;
+  row's `apply_seconds`, `others_mb`, `own_mb` and hour of the day;
 - fit: the models below on the steps of one code, in sample and out of
   sample (k-fold by 100-step blocks; fitted on a block, tested on the next),
   and the speed readings of adjacent same-code blocks, whose true
@@ -23,8 +23,13 @@ adjusted by the fit (README.md, "The fit").
 - compare: the speed reading of two windows, plain and adjusted, the model
   fitted on a range of one code that holds neither window;
 - drift: the headline model's relative residual through time on each code's
-  steps, its correlation with the apply's time, and each process's first
-  100 steps against its next 100.
+  steps, its correlation with the row's readings of the machine (the
+  apply's time, the card's memory, the hour), and each process's first 100
+  steps against its next 100.
+
+How far apart two windows may be read by the adjacent blocks' figure is
+spread.py's (block placements, blocks further apart, windows split by a
+restart).
 
 Only numpy: no torch, nothing on the card.
 """
@@ -69,10 +74,17 @@ class StepFlags:
     overflow: bool
     apply_seconds: float
     teach_log_time: str
+    others_mb: float = float("nan")     # the row's: the card's memory the other programs held (nan: no reading)
+    own_mb: float = float("nan")        # the row's: the card's memory the tool's process held
+    hour: float = float("nan")          # the row's time, in hours since midnight
 
 
 def _seconds(stamp: str) -> int:
     return int(datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").timestamp())
+
+
+def _number(v) -> float:
+    return float("nan") if v is None else float(v)
 
 
 def read_jsonl(path: Path) -> List[Dict]:
@@ -134,12 +146,15 @@ def step_flags(teaching: Path) -> List[StepFlags]:
         if abs(_seconds(f.teach_log_time) - _seconds(rows[k]["time"])) > ROW_SLACK_S:
             raise SystemExit(f"step {k}: teach.log's last line at {f.teach_log_time}, the row at {rows[k]['time']}")
         f.apply_seconds = float(rows[k].get("apply_seconds") or 0.0)
+        f.others_mb, f.own_mb = _number(rows[k].get("others_mb")), _number(rows[k].get("own_mb"))
+        t = datetime.strptime(rows[k]["time"], "%Y-%m-%d %H:%M:%S")
+        f.hour = t.hour + t.minute / 60 + t.second / 3600
         out.append(f)
     return out
 
 
-def write_flags(teaching: Path, out: Path) -> int:
-    flags = step_flags(teaching)
+def write_flags(teaching: Path, out: Path, flags: Optional[List[StepFlags]] = None) -> int:
+    flags = step_flags(teaching) if flags is None else flags
     with open(out, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=[x.name for x in fields(StepFlags)])
         w.writeheader()
@@ -170,6 +185,9 @@ class Steps:
     after_probe: np.ndarray
     overflow: np.ndarray
     apply_seconds: np.ndarray
+    others_mb: np.ndarray
+    own_mb: np.ndarray
+    hour: np.ndarray
 
     def take(self, mask: np.ndarray) -> "Steps":
         return Steps(**{f.name: getattr(self, f.name)[mask] for f in fields(Steps)})
@@ -210,7 +228,8 @@ def load_steps(table: Path, flags: Path, code: Optional[str], first: int, last: 
             cols["process_first"].append(float(int(g["ordinal"]) == 1))
             cols["after_probe"].append(float(_truth(g["after_probe"])))
             cols["overflow"].append(float(_truth(g["overflow"])))
-            cols["apply_seconds"].append(float(g["apply_seconds"]))
+            for name in ("apply_seconds", "others_mb", "own_mb", "hour"):
+                cols[name].append(float(g.get(name) or "nan"))
     return Steps(**{k: np.asarray(v) for k, v in cols.items()})
 
 
@@ -225,13 +244,12 @@ MODELS: Dict[str, Tuple[str, ...]] = {
                            "process_first", "after_probe"),
 }
 HEADLINE = "d+T+S1+S2"
-# The machine's speed, read from the apply's own time (`apply_seconds`: the same Adam step over the same weights
-# every step): "none"; "apply", each step's own; "apply-window", the median over the step's window. Valid between
-# two windows only where the apply's code is the same in both (README.md, "The apply's time").
-MACHINE = ("none", "apply", "apply-window")
-# Fewer distinct machine readings than this in a fit (one block's median under "apply-window"): no slope is fitted,
-# only the mean relative residual.
-MIN_READINGS = 3
+# The machine's speed, read from a row field of each step: "none"; "apply", the apply's own time (`apply_seconds`:
+# the same Adam step over the same weights every step), valid between two windows only where the apply's code is the
+# same in both (README.md, "The machine variants"); "others_mb", "own_mb" and "hour", the other row readings tried
+# against it. A median over each window ("apply-window") was dropped: its slope, fitted on the nine or ten block
+# medians a fit held, was unstable (README.md).
+MACHINE = ("none", "apply", "others_mb", "own_mb", "hour")
 
 
 @dataclass
@@ -247,16 +265,14 @@ class Fit:
         twice, both runs inside its `seconds`, so twice."""
         return (design(s, self.model) / self.scale @ self.coef) * (1.0 + s.overflow)
 
-    def predict(self, s: Steps, x: Optional[np.ndarray] = None) -> np.ndarray:
-        """Predicted seconds of `s` as one window (its apply median, for
-        "apply-window"), or with the machine readings `x` given."""
+    def predict(self, s: Steps) -> np.ndarray:
+        """Predicted seconds of `s`, times the machine's speed as its row
+        field reads it."""
         p = self.base(s)
         if self.machine == "none":
             return p
-        if x is None:
-            x = machine_reading(s, self.machine, [np.ones(len(s), bool)])
         a, b = self.speed
-        return p * (1.0 + a + b * x)
+        return p * (1.0 + a + b * machine_reading(s, self.machine))
 
 
 def design(s: Steps, model: str) -> np.ndarray:
@@ -266,19 +282,17 @@ def design(s: Steps, model: str) -> np.ndarray:
     return np.column_stack(cols)
 
 
-def machine_reading(s: Steps, machine: str, windows: Sequence[np.ndarray]) -> np.ndarray:
-    x = s.apply_seconds.astype(float).copy()
-    if machine == "apply-window":
-        for m in windows:
-            if m.any():
-                x[m] = np.median(s.apply_seconds[m])
+def machine_reading(s: Steps, machine: str) -> np.ndarray:
+    x = {"apply": s.apply_seconds, "others_mb": s.others_mb, "own_mb": s.own_mb, "hour": s.hour}[machine]
+    x = x.astype(float)
+    if np.isnan(x).any():
+        raise ValueError(f"{int(np.isnan(x).sum())} steps have no {machine} reading")
     return x
 
 
 def fit(s: Steps, model: str, machine: str = "none") -> Fit:
     """Least squares on the steps whose gradient did not overflow; with a
-    machine reading, the steps' relative residuals are then fitted on it
-    (the windows of "apply-window" are the 100-step blocks of `s`)."""
+    machine reading, the steps' relative residuals are then fitted on it."""
     keep = s.overflow == 0
     X = design(s, model)[keep]
     scale = np.abs(X).max(axis=0)
@@ -287,19 +301,17 @@ def fit(s: Steps, model: str, machine: str = "none") -> Fit:
     f = Fit(model, machine, coef, scale, (0.0, 0.0))
     if machine != "none":
         rel = s.seconds / f.base(s) - 1.0
-        x = machine_reading(s, machine, blocks(s, int(s.step.max())))
-        if np.unique(x[keep]).size < MIN_READINGS:       # one window's median: no slope to read
-            f.speed = (float(rel[keep].mean()), 0.0)
-        else:
-            b, a = np.polyfit(x[keep], rel[keep], 1)
-            f.speed = (float(a), float(b))
+        x = machine_reading(s, machine)[keep]
+        x0 = float(x.mean())                       # centred: a reading in thousands of MB conditions badly
+        b, a = np.polyfit(x - x0, rel[keep], 1)
+        f.speed = (float(a - b * x0), float(b))
     return f
 
 
 def in_sample(s: Steps, model: str, machine: str) -> Dict:
     f = fit(s, model, machine)
     keep = s.overflow == 0
-    pred = f.predict(s, machine_reading(s, machine, blocks(s, int(s.step.max()))))
+    pred = f.predict(s)
     y, e = s.seconds[keep], (s.seconds - pred)[keep]
     p = design(s, model).shape[1] + (2 if machine != "none" else 0)
     sd = float(np.sqrt((e ** 2).sum() / (len(e) - p)))
@@ -361,17 +373,18 @@ def reading(train: Steps, windows: Sequence[Steps], model: str, machine: str) ->
 # Out of sample, on the steps of one code
 # ---------------------------------------------------------------------------
 
-def blocks(s: Steps, end: int) -> List[np.ndarray]:
-    """Masks of 100-step blocks counted back from step `end`: (end - 100, end],
-    (end - 200, end - 100], ... down to the first step held (its block may be
-    short), in step order. From end 4,210 the two windows of one code that
-    departure 13 reads (4,011 to 4,110 and 4,111 to 4,210) are blocks."""
+def blocks(s: Steps, end: int, size: int = BLOCK) -> List[np.ndarray]:
+    """Masks of 100-step blocks (`size`) counted back from step `end`:
+    (end - 100, end], (end - 200, end - 100], ... down to the first step held
+    (its block may be short), in step order. From end 4,210 the two windows
+    of one code that departure 13 cites (4,011 to 4,110 and 4,111 to 4,210)
+    are blocks."""
     out, hi = [], end
     while hi >= s.step.min():
-        m = (s.step > hi - BLOCK) & (s.step <= hi)
+        m = (s.step > hi - size) & (s.step <= hi)
         if m.any():
             out.append(m)
-        hi -= BLOCK
+        hi -= size
     return out[::-1]
 
 
@@ -462,8 +475,13 @@ def drift(table: Path, flags: Path, code: str, first: int, last: int) -> Dict:
             ages.append({"process": p, "early_n": int(early.sum()), "later_n": int(later.sum()),
                          "early_minus_later_pct": 100 * float(rel[early].mean() - rel[later].mean())})
     d = np.array([a["early_minus_later_pct"] for a in ages])
+    corr = {}
+    for machine in MACHINE[1:]:
+        x = getattr(s, {"apply": "apply_seconds"}.get(machine, machine))[keep]
+        ok = ~np.isnan(x)
+        corr[machine] = float(np.corrcoef(x[ok], rel[keep][ok])[0, 1]) if ok.sum() > 2 else None
     return {"code": code, "steps": f"{first}-{last}", "model": HEADLINE, "means": means,
-            "corr_apply_rel": float(np.corrcoef(s.apply_seconds[keep], rel[keep])[0, 1]),
+            "corr_apply_rel": corr["apply"], "corr_rel": corr,
             "process_age": ages,
             "process_age_mean_pct": float(d.mean()) if len(d) else None,
             "process_age_se_pct": float(d.std(ddof=1) / np.sqrt(len(d))) if len(d) > 1 else None}
@@ -518,7 +536,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             "se_pct": float(np.std(ages, ddof=1) / np.sqrt(len(ages))) if len(ages) > 1 else None}}
         args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
         for r in sets:
-            print(r["code"], r["steps"], "corr(apply, rel) %.2f" % r["corr_apply_rel"])
+            print(r["code"], r["steps"], "corr with the relative residual:",
+                  " ".join(f"{k} {v:+.3f}" for k, v in r["corr_rel"].items() if v is not None))
             print("  " + " ".join(f"{m['first']}-{m['last']}:{m['rel_pct']:+.2f}" for m in r["means"]))
             print("  age " + " ".join(f"{a['process']}:{a['early_minus_later_pct']:+.2f}" for a in r["process_age"]))
         print("process age, all:", result["process_age_all"])
@@ -541,24 +560,37 @@ def main(argv: Optional[List[str]] = None) -> int:
                 _print_fit(name, result["fits"][name])
         args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
         return 0
-    first, last = ranges(args.fit)
-    train = load_steps(args.table, args.flags, args.fit_code, first, last)
-    windows = [load_steps(args.table, args.flags, None, *ranges(w)) for w in args.windows]
-    for w, text in zip(windows, args.windows):
-        if len(w) and w.step.min() <= train.step.max() and w.step.max() >= train.step.min():
-            raise SystemExit(f"window {text} overlaps the fit's steps {args.fit}")
-    result = {"fit": args.fit, "fit_code": args.fit_code,
-              "readings": [reading(train, windows, m, x) for x in args.machine for m in args.models]}
+    result = compare(args.table, args.flags, args.fit, args.fit_code, args.windows, args.models, args.machine)
     if args.out:
         args.out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    print_compare(result)
+    return 0
+
+
+def compare(table: Path, flags: Path, fit_span: str, fit_code: Optional[str], window_spans: Sequence[str],
+            models: Sequence[str] = tuple(MODELS), machines: Sequence[str] = ("none",)) -> Dict:
+    """The two windows' readings, plain and adjusted, the model fitted on
+    `fit_code`'s steps of `fit_span` (which must hold neither window)."""
+    train = load_steps(table, flags, fit_code, *ranges(fit_span))
+    windows = [load_steps(table, flags, None, *ranges(w)) for w in window_spans]
+    for w, text in zip(windows, window_spans):
+        if len(w) < 2:                     # a window's standard error needs two steps
+            raise SystemExit(f"window {text} holds {len(w)} step(s) of the copies-only mode with its layers "
+                             f"together: too few to read")
+        if w.step.min() <= train.step.max() and w.step.max() >= train.step.min():
+            raise SystemExit(f"window {text} overlaps the fit's steps {fit_span}")
+    return {"fit": fit_span, "fit_code": fit_code,
+            "readings": [reading(train, windows, m, x) for x in machines for m in models]}
+
+
+def print_compare(result: Dict) -> None:
     w1, w2 = result["readings"][0]["windows"]
     print(f"windows {w1['first']}-{w1['last']} ({w1['n']} steps) and {w2['first']}-{w2['last']} ({w2['n']} steps); "
           f"plain {w1['plain_ms_a_decision']:.1f} +- {w1['plain_se_ms']:.1f} and "
           f"{w2['plain_ms_a_decision']:.1f} +- {w2['plain_se_ms']:.1f} ms a decision")
     for r in result["readings"]:
         print(f"{r['model']:22s} {r['machine']:13s} plain {r['plain']['pct']:+.2f} +- {r['plain']['se_pct']:.2f}%  "
-              f"adjusted {r['adjusted']['pct']:+.2f} +- {r['adjusted']['se_pct']:.2f}%")
-    return 0
+              f"adjusted {r['adjusted']['pct']:+.2f} +- {r['adjusted']['se_pct']:.2f}% (nominal)")
 
 
 if __name__ == "__main__":

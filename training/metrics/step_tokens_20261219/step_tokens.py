@@ -43,17 +43,18 @@ held against its log.jsonl row, and each chunk's games, game-sides, groups
 and left-out sides against teach.log's line for it; a disagreement is
 written into the output and counted, never dropped.
 
-Beside a running teaching: the process runs at the priority it was started
-with (start it with `start /low`), each process on one thread unless the
-thread variables are set (`one_thread`); the replay runs on --workers
-processes (the main process waits on them). While a STOP file stands in
+Beside a running teaching: run as a program, the process lowers itself to
+Idle priority (`idle_priority`; on Windows the replay's processes it starts
+inherit the class), each process on one thread unless the thread variables
+are set (`one_thread`); the replay runs on --workers processes (the main
+process waits on them), so 3 workers are 4 processes in all. While a STOP file stands in
 --watch, or no LEG_OPEN, it pauses between groups with no replay running
 and starts nothing; it goes on when the STOP file is gone and LEG_OPEN
 stands. The output is written a step at a time, and a new start goes on
 after the steps it holds.
 
     python training/metrics/step_tokens_20261219/step_tokens.py --teaching <teaching dir> \\
-        --out <steps.jsonl> [--steps 4001-4295] [--chunks 50-63] [--workers 3] [--watch <teaching dir>]
+        --out <steps.jsonl> [--steps 4001-4295] [--chunks 50-63] [--workers 3] [--watch <teaching dir>] [--no-lists]
 """
 from __future__ import annotations
 
@@ -381,6 +382,15 @@ def one_thread() -> None:
     torch.set_num_threads(int(os.environ["OMP_NUM_THREADS"]))
 
 
+def idle_priority() -> None:
+    """This process at Idle priority (CLAUDE.md, "CPU diagnostics beside a
+    run"). On Windows a process started by an idle one gets its class
+    (CreateProcess), so the replay's processes run at Idle too."""
+    import psutil
+    me = psutil.Process()
+    me.nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     one_thread()
     ap = argparse.ArgumentParser(description="The packed trunk's tokens of each time step of the teaching's steps.")
@@ -420,4 +430,5 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    idle_priority()
     raise SystemExit(main())

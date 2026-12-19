@@ -44,8 +44,8 @@ def _teaching(tmp_path: Path, copies_flag: str = "--wait-copies-only ") -> Path:
         "2026-12-18 00:09:00,100 pg_teach INFO step 4: 4 game-sides, 600 decisions in 31 s; policy CE 1.6",
     ]
     (t / "teach.log").write_text("\n".join(log) + "\n", encoding="utf-8")
-    rows = [{"step": 1, "time": "2026-12-17 14:56:00", "apply_seconds": 1.0},
-            {"step": 2, "time": "2026-12-17 14:59:00", "apply_seconds": 1.1},
+    rows = [{"step": 1, "time": "2026-12-17 14:56:00", "apply_seconds": 1.0, "others_mb": 812.5, "own_mb": 3400.0},
+            {"step": 2, "time": "2026-12-17 14:59:00", "apply_seconds": 1.1, "others_mb": None},
             {"step": 3, "time": "2026-12-18 00:07:59", "apply_seconds": 0.7},
             {"step": 4, "time": "2026-12-18 00:09:00", "apply_seconds": 0.8}]
     (t / "log.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
@@ -61,6 +61,9 @@ def test_flags_follow_the_step_of_record(tmp_path):
     assert (flags[3].process, flags[3].ordinal, flags[3].overflow) == ("2026-12-18 00:06:41", 1, False)
     assert flags[2].after_probe and not flags[1].after_probe and not flags[4].after_probe
     assert [flags[k].apply_seconds for k in (1, 2, 3, 4)] == [1.0, 1.1, 0.7, 0.8]
+    # the row's other readings of the machine; a row with none reads nan
+    assert (flags[1].others_mb, flags[1].own_mb, flags[1].hour) == (812.5, 3400.0, 14 + 56 / 60)
+    assert np.isnan(flags[2].others_mb) and np.isnan(flags[4].own_mb)
 
 
 def test_flags_refuse_a_mode_the_command_line_denies(tmp_path):
@@ -78,10 +81,10 @@ def _steps(rng, n, slow=1.0, heavy=1.0) -> fs.Steps:
     q = staged ** 2 / t * rng.uniform(0.2, 0.4, n)
     s1, s2 = staged + 66 * d, (staged + 66 * d) ** 2 / t
     seconds = (2 + 0.005 * d + 0.07 * t + 1.5e-4 * s1 + 2.5e-9 * s2) * slow * rng.normal(1, 0.01, n)
-    zero = np.zeros(n)
+    flags = {name: np.zeros(n) for name in ("chunk_first", "process_first", "after_probe", "overflow", "others_mb",
+                                            "own_mb", "hour")}       # each its own array: a test sets one of them
     return fs.Steps(step=np.arange(n), seconds=seconds, decisions=d, time_steps=t, tokens_sum=s1, tokens_sq_sum=s2,
-                    staged_sum=staged, side_sq_sum=q, rows_longest_sq_sum=q, chunk_first=zero, process_first=zero,
-                    after_probe=zero, overflow=zero, apply_seconds=zero + 1.0)
+                    staged_sum=staged, side_sq_sum=q, rows_longest_sq_sum=q, apply_seconds=np.ones(n), **flags)
 
 
 def test_adjusted_reading_sees_a_slowdown_the_plain_ratio_misreads():
@@ -121,3 +124,39 @@ def test_load_steps_keeps_copies_only_steps(tmp_path):
     s = fs.load_steps(table, flags, None, 1, 4)
     assert s.step.tolist() == [1]               # 2 disagrees with its row; 3 and 4 ran serialized
     assert s.chunk_first.tolist() == [1.0] and s.process_first.tolist() == [1.0]
+
+
+def test_spread_reads_a_restart_and_pairs_blocks_by_their_distance():
+    """spread.py: the 100 steps before a process start against the 100 from
+    it read a slowdown at the start; the pairs of blocks L apart are the
+    blocks' count less L."""
+    import spread
+    rng = np.random.default_rng(1219)
+    s = _steps(rng, 600)
+    s.process_first[300] = 1.0
+    s.seconds[300:] *= 1.04
+    r = spread.restarts(s, 100, fs.HEADLINE, "none")
+    assert [(x["before"], x["after"]) for x in r] == [([200, 299], [300, 399])]
+    assert abs(r[0]["pct"] - 4.0) < 1.0
+    assert abs(spread.restarts(s, 100, "plain", "none")[0]["pct"] - 4.0) < 15.0
+    assert [len(spread.lag_differences(s, 599, 100, lag, fs.HEADLINE, "none")) for lag in (1, 2, 5)] == [5, 4, 1]
+    # a first block cut to fewer than half a window is in no pair
+    assert len(spread.full_blocks(s, 539, 100)) == 5
+
+
+def test_departure_13s_windows_are_the_last_and_first_eligible_steps():
+    """adjusted_reading.py: with --codes, the last n steps of the old code and
+    the first n of the new that ran copies-only with their layers together."""
+    import adjusted_reading as ar
+
+    def f(step, code, mode=fs.COPIES):
+        return fs.StepFlags(step, "p", 1, code, mode, False, False, 0.7, "")
+
+    flags = ([f(k, "old") for k in range(1, 8)] + [f(8, "new", "serialized")]
+             + [f(k, "new") for k in range(9, 14)])
+    rows = {k: {"layers_together": k != 3 and k != 10} for k in range(1, 14)}
+    before, after = ar.select_windows(flags, rows, "old", "new", 3)
+    assert before == [5, 6, 7] and after == [9, 11, 12]
+    assert ar.span_steps(flags, rows, 9, 12) == [9, 11, 12]
+    with pytest.raises(SystemExit):
+        ar.select_windows(flags, rows, "old", "other", 3)
