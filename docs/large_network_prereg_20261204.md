@@ -6122,3 +6122,45 @@ they raise it.
   - **Next: departure 14's stop,** once this process has logged 100
     steps that count: step 4,619 if every step keeps its layers
     together. Item 14's checks 1 to 8 are read then.
+- **2026-12-19, 10:14 to 10:19: pause E read, note 3's extended order
+  test PASS, no fault.**
+  - **The stop.** The run stopped at step 4,519 (10:13:14), under the STOP
+    "pause E, 2026-12-19: note 3's extended order test". Its session said
+    "stopped" after reading, at 10:13:34, the STOP alone of the markers
+    and no python process.
+  - **The run.** The pause was launched at 10:14:04 and ran to 10:18:27,
+    exit 0 (read). `--check-relaunch` read 0 at 10:18:35, with its probe
+    right in 2.4 s ("clear"). That is 5 min 21 s from the tool's end of
+    the 45 the bound allows.
+  - **Records:** `training/metrics/pause_e_20261219/` (README "Result",
+    `result/`).
+  - **No display reset, no driver start, no fault and no
+    `NOT_ORDINARY`.** The probe before the test read right in 2.3 s, in
+    float32 and float16, every element. Windows was read 24 times while
+    the test ran; the display driver was the same before its first program
+    and after its last. Nothing was written in the run's folder.
+  - **The order test (`exp/no-drain-mode` at 51280120): PASS,** P1 to P4
+    held, rc=0 in 234 s against a cut of 29 min. Checks wrong of checks
+    made, the order test and its extended cases together, in the order
+    run:
+    - `k3` (every launch waited): none wrong of 22,440;
+    - `k0c3` (copies waited, the run's mode): none wrong of 22,440;
+    - `k0nosdma` (`PAL_DISABLE_SDMA=1`, nothing waited: note 3's mode):
+      none wrong of 22,440 (12,720 early, 7,440 late, 360 reductions,
+      1,920 reads back);
+    - `k0` (nothing waited, the control, last): 120 wrong of the 7,440
+      late (P2: the late temporary copy with an event, which the test was
+      built to see), and every read back of 1 KiB and over (320 of 1,920),
+      none wrong of the 12,720 early.
+  - **The copies under `k0nosdma`,** past the warm-up, slowest each way:
+    0.09 and 0.07 ms at 64 KiB, 0.54 and 0.36 ms at 1 MiB, 2.12 and
+    1.50 ms at 16 MiB (to the card, to the host). Under `k0c3` the 16 MiB
+    copy read 2.03 and 1.54 ms at the slowest, and 64 KiB 0.19 and
+    0.12 ms. **The run session's bar for pause F is met:** PASS, and the
+    16 MiB copy under 200 ms each way. No size was skipped or cut.
+  - **What follows.** Pause F, note 3's speed check, can now be scheduled
+    by the run's session; it is built and registered apart. The mode
+    reaches the run only through a departure of its own, after pause F.
+  - **The hold.** No pytest, no card job and no CPU job of this session
+    ran while the pause lived; its agents were building on other branches
+    under a rule of no local process but git and ruff.

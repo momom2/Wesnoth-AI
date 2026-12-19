@@ -45,9 +45,12 @@ only through a departure of its own. Left open:
     copy runs in the kernels' queue between barriers. By the model that
     gains 2.6 to 8.4% after the copies' own cost, which no one has
     read yet. Built on `exp/no-drain-mode` (CI green, off by default);
-    its extended order test and speed check
-    (`training/metrics/no_drain_20261219/`) wait for a registered
-    pause.
+    its extended order test (`training/metrics/no_drain_20261219/`)
+    read PASS in pause E on 2026-12-19: nothing wrong in 22,440 checks
+    in the mode, and the 16 MiB copy at 2.12 ms to the card at the
+    slowest (`training/metrics/pause_e_20261219/`, "Result"). Its speed
+    check is pause F, scheduled by the run session after departure 14's
+    100 steps.
 - **The dq kernel's bins in rows of 67:** pause C's timing read them
   faster still than rows of 65. That is a reading, not a verdict; a
   change to 67 needs its own check.
