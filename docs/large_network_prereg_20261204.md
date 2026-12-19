@@ -2200,6 +2200,42 @@ session to read it.
       handling of a hung query.
     - **In effect from step 4,415** (2026-12-19, 07:06: the entry of
       that time in the log at this document's end).
+    - **Written before the reading** (2026-12-19, 07:52; the run at
+      step 4,442, 28 of the 100 steps taken): what the token study
+      found since the move, and what is read beside the criterion.
+      - **The criterion stands as written,** the formula's two
+        standard errors deciding. The study
+        (`training/metrics/step_tokens_20261219/README.md`, "How far
+        the adjacent blocks' figure holds") reads that band too
+        narrow. A step's residual follows the one before it (lag-1
+        autocorrelation 0.58), and two adjacent windows of 100 steps
+        on one code differ by 8.5% at two standard errors, read out
+        of sample (7.8 to 12.8% by where the windows lie), against
+        the 5.5 to 5.9% above. A process's first 100 steps also read
+        1.4% ± 0.8% slower than its next 100. Both lean the criterion
+        towards "slower": it is the stricter line on the new code,
+        and it is kept.
+      - **If it fires,** the pin goes back at the next stop, as
+        written (pause E's stop, which follows the reading), and the
+        cause is read from the readings below before the changes are
+        proposed again.
+      - **Read beside it,** as readings and not criteria, by the
+        study's `adjusted_reading.py` (`--codes b4717c21 9bb85614`;
+        its model is fitted on 698442d7's steps 3,112 to 4,210, which
+        hold neither window):
+        - the plain difference, against the study's 8.5%;
+        - the difference with each step's trunk tokens in the fit,
+          against its 5.4% (6.3 to 7.7% for windows that are not
+          adjacent or share no drift);
+        - that one times a step's apply seconds, against its 2.8% (to
+          3.6%). It is a lead the study found after seeing the drift.
+          It is usable here because the apply's code is the same at
+          both pins (`Teaching._apply`, `tools/pg_adam_step.py` and
+          `WesnothModel.weights_changed`, read at b4717c21 and
+          9bb85614).
+      - **The gain expected,** 2.5 to 4%, is at or under what these
+        100 steps resolve by any of the three. It is recorded with
+        its band, as resolved or not.
 
 ## Results
 
