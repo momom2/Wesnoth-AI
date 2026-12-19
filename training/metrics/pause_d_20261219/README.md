@@ -186,7 +186,8 @@ with `AMD_SERIALIZE_KERNEL=3` and without `AMD_SERIALIZE_COPY`:
   torch is loaded (lines 125 to 130). Its worker's command carries no
   `--wait-copies-only` (lines 337 to 341), and the runner passes it to
   nothing. A test runs the check's stand-in with `AMD_SERIALIZE_COPY=3`
-  in the runner's environment and reads 3 and nothing in its own.
+  and no `AMD_SERIALIZE_KERNEL` in the runner's environment, and reads
+  `AMD_SERIALIZE_KERNEL=3` and no `AMD_SERIALIZE_COPY` in its own.
 - **The runner strips `AMD_LOG*`** from its own environment before
   anything starts.
 
