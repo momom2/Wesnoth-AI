@@ -7401,3 +7401,17 @@ they raise it.
     than either window before by more than its line.
   - From step 4,901 to step 5,100 no CPU job of the project's sessions
     runs beside the run but short ones, each recorded with its times.
+- **2026-12-19, 20:52: with the steps' tokens counted, departure 15's slow
+  window before reads the same as the window before it.** Steps 4,725
+  to 4,824 against steps 4,623 to 4,722, both on 554355c3 with the
+  layers together.
+  - Plain: 8.0% more time a decision (standard error 4.0%).
+  - With tokens counted (`adjusted_reading.py` at 4b6f9b24, its default
+    fit, `--windows 4623-4722 4725-4824`): +0.7% without the apply
+    term and -0.2% with it (`d+T+S1+S2`); +0.9% and +0.0%
+    (`d+T+staged+Q`); +4.1% and +3.6% (`d+T`).
+  - So the window's heavier groups account for its rise. No share of
+    the improving session's CPU jobs is read in it. The token study's
+    two standard errors for such a difference are about 5% (2.8% with
+    the apply term), so a share of a few percent is not excluded.
+  - Change 7 stands as written: both windows before are read.
