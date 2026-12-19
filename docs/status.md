@@ -38,7 +38,8 @@ where things stand.
     What the teaching computes does not change, and it waits at each
     copy only as before. It stood from 06:48 to 07:06 for the
     move, a stop that a registered check on the card shared (pause D,
-    the same document).
+    the same document). It stood again from 10:13 to 10:19, at step
+    4,519, for another (pause E: PASS, no fault).
   - **Next for its code: note 1 alone** (departure 14 of the same
     document, written 2026-12-19, 08:08; `main` at 554355c3, 0.54.6).
     The pass's forms lose 14 card-to-card copies a time step, exact
@@ -1157,6 +1158,16 @@ both sides, 3,200 decisive games on the same seeds:
           standard error 4.2%). With the groups' tokens counted the
           difference reads -2.0%, inside its band of 5.4%: the gain
           is not resolved.
+      - **2026-12-19, 10:19: the run stood for 6.5 minutes at step
+        4,519 for a registered check on the card** (pause E, note 3's
+        extended order test: the same document's entries of 07:39 and
+        10:24).
+        - The check read PASS with no fault and no display reset,
+          and left nothing that asks for the wait at each launch.
+        - The leg started again at 10:19:46 on 9bb85614, copies
+          waited for, at step 4,520. No step was taken again.
+        - Departure 14's stop comes next, once this process has
+          logged 100 steps.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

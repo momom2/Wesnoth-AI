@@ -6074,3 +6074,51 @@ they raise it.
     says: the first stop after these 100 steps are read. Departure
     13's reading over the leg goes on to departure 14's stop (item
     14).
+- **2026-12-19, 10:24: the run stood from 10:13 to 10:19 for pause E
+  and teaches again on 9bb85614 from step 4,520. Pause E read PASS and
+  left nothing that asks for `LAUNCH_WAIT`.**
+  - **The stop.** The STOP ("pause E, 2026-12-19: note 3's extended
+    order test") was written at 10:10:07, once departure 13's reading
+    was recorded (the entry of 10:05). The tool saved at step 4,519 and
+    ended at 10:13:14 (exit 2). At 10:13:34 the STOP stood alone, no
+    program of the run lived, and the card held 903 MB.
+  - **The held-out reading at the stop** (step 4,519): KL 0.921, policy
+    cross-entropy 1.663, value cross-entropy 0.510, after 0.790, 1.532
+    and 0.467 at step 4,500. It is one reading: in this leg the KL has
+    moved by 0.03 to 0.13 from one reading to the next. The next is at
+    step 4,600.
+  - **Pause E** (the improving session's, which writes its result):
+    its runner ran from 10:14:04 to 10:18:27, with `CARD_DONE` at
+    10:18:17 and `ENDED` "0 read". The order test read PASS, P1 to P4
+    held (the pause's `summary.txt`).
+  - **Read by the run's session before the relaunch** (10:19:21 to
+    10:19:35):
+    - no `OPEN`, `NOT_ORDINARY`, `FAULT` or `LEG_OPEN` in the pause's
+      folder;
+    - `--check-relaunch`, run again: exit 0, its card probe right in
+      2.5 s, no "note:" and no "hold:" line;
+    - no display reset and no start of the display driver in Windows'
+      logs since 10:10;
+    - no python process, and the card at 903 MB;
+    - the pinned worktree clean at 9bb85614.
+  - **The relaunch.** The STOP was removed, its text checked, and the
+    task started at 10:19:46: the run stood for 6.5 minutes.
+    - `runner.log`'s leg line of 10:19:48 names 9bb85614 and "copies
+      waited for".
+    - `teach.log` has the three "built for gfx1032" lines at 10:19:59,
+      no "unavailable" and no warning.
+    - The tool took its state at step 4,519 and went on at step 4,520,
+      in chunk 154. No step was taken again.
+    - The steps keep their layers together (the other programs hold
+      905 MB). The process held 773 MB before its first pass, 2,965
+      and 3,158 MB before its next two.
+    - Steps 4,520 to 4,522: 82.1, 81.4 and 83.7 ms a decision (680,
+      892 and 639 decisions).
+  - **The run session's bar for pause F is met:** PASS, and the 16 MiB
+    copy's slowest under `k0nosdma` at 2.12 ms to the card and 1.50 ms
+    to the host, against 200 ms. Pause F is not built. Its stop is
+    scheduled once it is registered and read, and after departure 14's
+    100 steps.
+  - **Next: departure 14's stop,** once this process has logged 100
+    steps that count: step 4,619 if every step keeps its layers
+    together. Item 14's checks 1 to 8 are read then.
