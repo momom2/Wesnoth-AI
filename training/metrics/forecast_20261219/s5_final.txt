@@ -1,0 +1,33 @@
+(a) the 16:00 entry's slope-decay form on its own figures
+  slopes a 1,000 steps [0.607 0.215 0.096]; q 2.165 +- 0.099; floor 0.5307; KL(5,000) 0.7268 -> +17.3; KL(24,600) 0.5614 -> +140.9; floor -> +163.8
+  floor over q's se: median 0.531, 16-84% 0.492 to 0.563
+  with the floor at 0.55 and the curve 0.0306 above it at 24,600 (as here): +126.5
+  floor-0 power law as a log-log line on 100-step means 1,001-3,900 (t = end): 0.48 at 8185; KL(5,000) 0.6504 -> +74.4
+
+(b) the prediction
+  map: match = 560.54 -754.89 x; slope se 55.15; cov [[2779.6402437999805, -2841.8446933887917], [-2841.844693388792, 3041.9019124634438]]
+  power, free floor: x 0.6905 +- 0.0162 -> +39.3, sd 28.6 (map 17.5, curve 12.2, scatter 14.3, match 12.5)
+  power, floor 0: x 0.6544 +- 0.0084 -> +66.5, sd 27.7 (map 19.0, curve 6.3, scatter 14.3, match 12.5)
+  slope decay, legs 2-5: x 0.7334 +- 0.0258 -> +6.9, sd 31.4 (map 15.7, curve 19.5, scatter 14.3, match 12.5)
+  exponential (aside): x 0.7290 +- 0.0114 -> +10.2, sd 26.2 (map 15.9, curve 8.6, scatter 14.3, match 12.5)
+  central: x 0.7120 (midpoint of 0.6905 and 0.7334), curve sd 0.0304 = sqrt((0.0215)^2 + (0.0162^2 + 0.0258^2)/2)
+  central prediction +23.1, sd 34.1; parts map 16.6, curve 22.9, scatter 14.3, match 12.5; 2 sd band -45.1 to +91.3
+  conditional on x = 0.690: +39.7, sd 25.8; map fails outside -12.0 to +91.4
+  conditional on x = 0.700: +32.1, sd 25.6; map fails outside -19.0 to +83.3
+  conditional on x = 0.710: +24.6, sd 25.3; map fails outside -26.0 to +75.2
+  conditional on x = 0.712: +23.1, sd 25.2; map fails outside -27.4 to +73.5
+  conditional on x = 0.720: +17.0, sd 25.0; map fails outside -33.0 to +67.1
+  conditional on x = 0.730: +9.5, sd 24.8; map fails outside -40.1 to +59.0
+  conditional on x = 0.740: +1.9, sd 24.5; map fails outside -47.1 to +51.0
+  conditional on x = 0.750: -5.6, sd 24.3; map fails outside -54.2 to +43.0
+  conditional on x = 0.760: -13.2, sd 24.1; map fails outside -61.3 to +35.0
+  x for +195.6 on this map: 0.483
+
+  separation (4-point map slope)
+  power, free floor vs slope decay, legs 2-5: dKL 0.0429 = 2.26 window scatters; dElo 32.4: 2.59 match se; 1.70 with the window's scatter; 1.09 with the curves' own sd too
+  power, floor 0 vs slope decay, legs 2-5: dKL 0.0790 = 4.16 window scatters; dElo 59.6: 4.77 match se; 3.13 with the window's scatter; 2.13 with the curves' own sd too
+  power, floor 0 vs power, free floor: dKL 0.0361 = 1.90 window scatters; dElo 27.3: 2.18 match se; 1.43 with the window's scatter; 1.16 with the curves' own sd too
+
+  time of step 5,000
+  steps 4416-4519: median 83.5 s, mean 104.5 s a step
+  steps 4521-4530: median 90.5 s, mean 97.9 s a step

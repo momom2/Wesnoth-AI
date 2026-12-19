@@ -9,7 +9,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 
 Last updated 2026-12-18.
 
-## Now (2026-12-18)
+## Now (2026-12-19)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -27,12 +27,46 @@ where things stand.
     12.3 after 4,000** (364 of 800 decisive games). A forecast written
     before that match said about -25, one standard deviation about 25.
     The small network's matches of the same form average +195.6.
+  - **Its code is 0.54.0 (9bb85614) from step 4,415** (2026-12-19,
+    07:06; departure 13 of `docs/large_network_prereg_20261204.md`).
+    Its step reads the trunk's float16 weights from a copy and its dq
+    kernel pads its bins, each read exact on the card by pause C:
+    about 2.5 to 4% less time a decision by estimate. At step 4,514
+    its speed criterion did not fire (-0.4% a decision over 100
+    steps, standard error 4.2%), and the gain is not resolved (-2.0%
+    with the groups' tokens counted, inside that reading's 5.4%).
+    What the teaching computes does not change, and it waits at each
+    copy only as before. It stood from 06:48 to 07:06 for the
+    move, a stop that a registered check on the card shared (pause D,
+    the same document). It stood again from 10:13 to 10:19, at step
+    4,519, for another (pause E: PASS, no fault).
+  - **Next for its code: note 1 alone** (departure 14 of the same
+    document, written 2026-12-19, 08:08; `main` at 554355c3, 0.54.6).
+    The pass's forms lose 14 card-to-card copies a time step, exact
+    to the bit on the CPU and, on one group, on the card (pause D).
+    The pin moves at a stop of its own after pause E's: departure
+    13's speed criterion did not fire at step 4,514. Its own speed
+    reading guards against a slowdown of 10% or more: 100 steps do
+    not resolve the 1.9 to 4.2% less time a step that is expected.
+  - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
+    averages of the weights probed beside the probe on its held-out
+    games. It reaches the run only through a departure of its own.
+  - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
+    2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
+    against 2.6 s), the legs' matches served in turn, and one
+    ride-out of a driver update for every runner. It stood from
+    00:47 to 00:58 for that move, a stop that two registered checks
+    on the card shared (pause C).
+    - Its speed criterion fired as written at step 4,410: +5.0% a
+      decision at the same group sizes (standard error 2.5%) against
+      its 3%. No cost of the move was found. The code a step's
+      seconds time is the same at both pins, and the window after the
+      move drew heavier groups: with each step's tokens counted, the
+      two windows read +0.36% apart (the same document, the entries
+      of 06:50 and 07:06).
   - **It stood from 18:26 to 18:46 on 2026-12-18 for a registered
-    pause on the card** and goes on from step 4,000 on the same code,
-    waiting at each copy only (`docs/large_network_prereg_20261204.md`,
-    the entries of 2026-12-18, 16:05 and 18:26). Departure 12 of that
-    document moves its code to 0.53.3 (b4717c21) at a stop on
-    2026-12-19.
+    pause on the card** (the same document, the entries of
+    2026-12-18, 16:05 and 18:26).
   - **It stood from 12:24 to 13:59 on 2026-12-17: the display driver
     was updated under it.** The tool lost its context on the card and
     failed; the runner took it for a failed leg, stopped and put the
@@ -1088,6 +1122,55 @@ both sides, 3,200 decisive games on the same seeds:
           on from step 4,000 on the same code, waiting at each copy
           only: its first five steps took 85.2 ms a decision, with no
           display reset.
+      - **2026-12-19, 00:58: the run's code is 0.53.3 (b4717c21)
+        from step 4,211** (departure 12 of the same document, and its
+        log's entry of that time).
+        - The run was stopped between steps at 00:47 (saved at step
+          4,210), the pinned worktree moved, and the leg started
+          again at 00:58. The tool took its state, and no step was
+          taken again.
+        - Two registered checks on the card shared the stop (pause
+          C, the same document): they ran from 00:47 to 00:56 with
+          no display reset and no fault.
+        - Before the move the leg had taken steps 4,001 to 4,210 at
+          94.3 ms a decision; the KL read 0.747 and 0.742 over its
+          two hundreds, after 0.796 over the fourth leg's last 200.
+        - The departure's speed criterion is read at step 4,410,
+          against the 200 steps before the move (98.9 s a step).
+      - **2026-12-19, 07:06: the run's code is 0.54.0 (9bb85614)
+        from step 4,415** (departure 13 of the same document, and its
+        log's entries of 06:50 and 07:06).
+        - Departure 12's speed criterion fired as written at step
+          4,410 (+5.0% a decision at the same group sizes, standard
+          error 2.5%, against 3%), and no cost of the move was
+          found: the timed code is the same at both pins, and the
+          window after the move drew heavier groups.
+        - The run was stopped between steps at 06:48 (saved at step
+          4,414), the pinned worktree moved, and the leg started
+          again at 07:06. The tool took its state, and no step was
+          taken again.
+        - A registered check on the card shared the stop (pause D,
+          the same document): it ran from 06:49 to 06:55 with no
+          display reset and no fault.
+        - Before the move the leg had taken steps 4,211 to 4,414 at
+          98.6 ms a decision; the KL read 0.764 over steps 4,201 to
+          4,400, after 0.744 over the 200 before.
+        - The departure's speed criterion, read at step 4,514, did
+          not fire: 98.1 ms a decision over the 100 steps after the
+          move against 98.4 over the 100 before the stop (-0.4%,
+          standard error 4.2%). With the groups' tokens counted the
+          difference reads -2.0%, inside its band of 5.4%: the gain
+          is not resolved.
+      - **2026-12-19, 10:19: the run stood for 6.5 minutes at step
+        4,519 for a registered check on the card** (pause E, note 3's
+        extended order test: the same document's entries of 07:39 and
+        10:24).
+        - The check read PASS with no fault and no display reset,
+          and left nothing that asks for the wait at each launch.
+        - The leg started again at 10:19:46 on 9bb85614, copies
+          waited for, at step 4,520. No step was taken again.
+        - Departure 14's stop comes next, once this process has
+          logged 100 steps.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
@@ -1192,7 +1275,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 698442d7 (0.52.7).
+  `wesnoth_runs\worktrees\run-20261207`, detached at 9bb85614 (0.54.0)
+  since 2026-12-19, 06:49 (b4717c21, 0.53.3, from 00:48 that day;
+  698442d7, 0.52.7, before).
   Its launcher (`wesnoth_runs\tools\launch_chain_20261207.ps1`), which
   the restart task runs too, starts it there. A change merged into
   `main` reaches the run only when the run is stopped, the worktree is
@@ -1202,11 +1287,16 @@ both sides, 3,200 decisive games on the same seeds:
   its `.venv` (the chain's CPU tools) and the ROCm venv. A wheel
   installed in either reaches the run, so none is installed while it
   runs (CLAUDE.md, "Testing").
-  - **Departure 12 (written 2026-12-18) moves it to b4717c21 (0.53.3)**
-    at a stop between steps on 2026-12-19, before the fifth leg's match:
-    less time between steps, the legs' matches served in turn, and one
-    ride-out of a driver update for every runner. What the teaching
-    computes does not change. The run's session makes the move.
+  - **Departure 12 moved it to b4717c21 (0.53.3) on 2026-12-19 at
+    00:58,** at a stop between steps 4,210 and 4,211, before the fifth
+    leg's match: less time between steps, the legs' matches served in
+    turn, and one ride-out of a driver update for every runner. What
+    the teaching computes does not change.
+  - **Departure 13 moved it to 9bb85614 (0.54.0) on 2026-12-19 at
+    06:49,** at a stop between steps 4,414 and 4,415 (the run went on
+    at 07:06): the step reads the trunk's float16 weights from a copy,
+    the dq kernel pads its bins, and the tool's readings of Windows
+    are bounded. What the teaching computes does not change.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).

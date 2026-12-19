@@ -60,7 +60,8 @@ def _fresh(tmp_path, games, seed: int = 9, name: str = "fresh.pt") -> Path:
 
 
 def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_from=None,
-              keep_layers_under_mb: float = 0.0, keep_layers_until_mb: float = 0.0, card=None, **config):
+              keep_layers_under_mb: float = 0.0, keep_layers_until_mb: float = 0.0, card=None,
+              ema_decays=(), ema_probe_every: int = 0, **config):
     from tools.eval_provenance import file_sha256
     from tools.pg_teach import TeachConfig, Teaching, games_digest, round_games
     records, players = round_games(run, 1, rounds)
@@ -71,7 +72,7 @@ def _teaching(out: Path, start: Path, run: Path, rounds: int, recompute_layers_f
     reading = {} if card is None else {"card": card}
     return Teaching(out, start, records, players, cfg, CPU, recompute_layers_from=recompute_layers_from,
                     keep_layers_under_mb=keep_layers_under_mb, keep_layers_until_mb=keep_layers_until_mb,
-                    **reading)
+                    ema_decays=ema_decays, ema_probe_every=ema_probe_every, **reading)
 
 
 def _log(out: Path, name: str = "log.jsonl"):
@@ -168,10 +169,10 @@ def test_recomputing_each_layer_in_turn_changes_the_gradient_by_no_bit(tmp_path,
         in_turn.append(int(args[1].shape[0]))
         return layer_from_tensors(*args)
 
-    def counted(module, x, index, distance=None):
+    def counted(module, x, index, distance=None, casts=None):
         if not isinstance(index, trunk.Segments):      # not the call a layer recomputed in turn makes
             together.append(int(x.shape[0]))
-        return layer(module, x, index, distance)
+        return layer(module, x, index, distance, casts)
 
     monkeypatch.setattr(trunk, "_layer_from_tensors", counted_in_turn)
     monkeypatch.setattr(trunk, "_layer", counted)

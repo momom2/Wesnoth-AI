@@ -1,0 +1,450 @@
+{
+ "registration": "training/metrics/pause_e_20261219/README.md",
+ "run": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching",
+ "started": "2026-12-19 10:14:04",
+ "pause_min": 36.0,
+ "card_done_by": "2026-12-19 10:50:04",
+ "ended_by": "2026-12-19 10:52:04",
+ "relaunch_checked_by": "2026-12-19 10:55:04",
+ "probe_before": {
+  "ok": true,
+  "rc": 0,
+  "seconds": 2.3,
+  "why": null,
+  "reading": {
+   "ok": true,
+   "device": "cuda",
+   "pid": 22600,
+   "isolated": true,
+   "cwd": "C:\\Users\\momom2\\AppData\\Local\\Temp\\pause_c_probe_s87ba5jz",
+   "waits": {
+    "AMD_SERIALIZE_KERNEL": "3",
+    "AMD_SERIALIZE_COPY": null,
+    "HIP_VISIBLE_DEVICES": "1"
+   },
+   "torch": "2.14.0+rocm10.1.0",
+   "hip": "7.16.26385",
+   "card": "AMD Radeon RX 6600",
+   "checks": {
+    "matmul_float32": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float32": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float32": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    },
+    "matmul_float16": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float16": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float16": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    }
+   },
+   "seconds": 1.96
+  },
+  "log": "C:\\Users\\momom2\\wesnoth_runs\\pause_e_20261219\\card_probe.log",
+  "survivors": []
+ },
+ "parts": {
+  "order": {
+   "branch": "exp/no-drain-mode",
+   "commit": "51280120",
+   "worktree": "C:\\Users\\momom2\\wt\\note3",
+   "bound_min": 29.0,
+   "needs_min": 30.5,
+   "verdict": "PASS",
+   "why": "P1 to P4: {'P1': True, 'P2': True, 'P3': True, 'P4': True}",
+   "started": "2026-12-19 10:14:21",
+   "cut_min": 29.0,
+   "run_folder_before": {
+    "stop": "pause E, 2026-12-19: note 3's extended order test",
+    "launch_wait": null,
+    "leg_open": null
+   },
+   "windows_reads": 24,
+   "rc": 0,
+   "seconds": 234.28790974617004,
+   "run_folder_after": {
+    "stop": "pause E, 2026-12-19: note 3's extended order test",
+    "launch_wait": null,
+    "leg_open": null,
+    "leg_open_own": null,
+    "launch_wait_added": null,
+    "launch_wait_is_its_fault": null,
+    "not_ordinary": []
+   },
+   "held": {
+    "P1": true,
+    "P2": true,
+    "P3": true,
+    "P4": true
+   },
+   "problems": null,
+   "P1_k0nosdma_wrong": {
+    "order_test": {},
+    "more": {}
+   },
+   "P2_k0_case_wrong": 120,
+   "P3_k0_wrong": {},
+   "P4_wrong": {
+    "k3 order_test": {},
+    "k3 more": {},
+    "k0c3 order_test": {},
+    "k0c3 more": {}
+   },
+   "k0_reads_predicted_wrong": {
+    "read:cpu:marker:read:big1:1 KiB and over": [
+     80,
+     80
+    ],
+    "read:float32:marker:read:big1:1 KiB and over": [
+     80,
+     80
+    ]
+   },
+   "k0_reads_others_wrong": {
+    "read:cpu:marker:read:small50:1 KiB and over": [
+     80,
+     80
+    ],
+    "read:float32:marker:read:small50:1 KiB and over": [
+     80,
+     80
+    ]
+   },
+   "reduce_fills_shown": "shown",
+   "speed": {
+    "k3": {
+     "65536": {
+      "first_to_card_ms": 0.14730001566931605,
+      "first_to_host_ms": 0.11210000957362354,
+      "to_card_ms": 0.17267500224988908,
+      "to_card_max_ms": 0.18550001550465822,
+      "to_card_gb_per_s": 0.3795338013383005,
+      "to_host_ms": 0.1061249990016222,
+      "to_host_max_ms": 0.11639998410828412,
+      "to_host_gb_per_s": 0.6175359304267058
+     },
+     "1048576": {
+      "first_to_card_ms": 0.3223000094294548,
+      "first_to_host_ms": 0.42100000428035855,
+      "to_card_ms": 0.23469500156352296,
+      "to_card_max_ms": 0.514900020789355,
+      "to_card_gb_per_s": 4.467824167598178,
+      "to_host_ms": 0.25985999673139304,
+      "to_host_max_ms": 0.26799997431226075,
+      "to_host_gb_per_s": 4.035157443197659
+     },
+     "16777216": {
+      "first_to_card_ms": 2.3065999848768115,
+      "first_to_host_ms": 4.429199994774535,
+      "to_card_ms": 1.7887750029331073,
+      "to_card_max_ms": 1.8115999992005527,
+      "to_card_gb_per_s": 9.379165055688894,
+      "to_host_ms": 1.5116650029085577,
+      "to_host_max_ms": 1.5238999912980944,
+      "to_host_gb_per_s": 11.098501300036297
+     }
+    },
+    "k0c3": {
+     "65536": {
+      "first_to_card_ms": 0.15510001685470343,
+      "first_to_host_ms": 0.10009997640736401,
+      "to_card_ms": 0.17585000023245811,
+      "to_card_max_ms": 0.1858999894466251,
+      "to_card_gb_per_s": 0.37268126194692763,
+      "to_host_ms": 0.1038449932821095,
+      "to_host_max_ms": 0.12229999992996454,
+      "to_host_gb_per_s": 0.6310944603940825
+     },
+     "1048576": {
+      "first_to_card_ms": 0.3418999840505421,
+      "first_to_host_ms": 0.6295999919530004,
+      "to_card_ms": 0.2539450040785596,
+      "to_card_max_ms": 0.5000999954063445,
+      "to_card_gb_per_s": 4.129146008620102,
+      "to_host_ms": 0.24838000390445814,
+      "to_host_max_ms": 0.26679999427869916,
+      "to_host_gb_per_s": 4.221660292763927
+     },
+     "16777216": {
+      "first_to_card_ms": 2.003300003707409,
+      "first_to_host_ms": 4.759400006150827,
+      "to_card_ms": 1.8815349976648577,
+      "to_card_max_ms": 2.0324999932199717,
+      "to_card_gb_per_s": 8.916770626547965,
+      "to_host_ms": 1.5140550007345155,
+      "to_host_max_ms": 1.5414000081364065,
+      "to_host_gb_per_s": 11.080981861201108
+     }
+    },
+    "k0nosdma": {
+     "65536": {
+      "first_to_card_ms": 0.09919999865815043,
+      "first_to_host_ms": 0.06729998858645558,
+      "to_card_ms": 0.09038499993039295,
+      "to_card_max_ms": 0.09399998816661537,
+      "to_card_gb_per_s": 0.7250760640645063,
+      "to_host_ms": 0.0619699974777177,
+      "to_host_max_ms": 0.06659998325631022,
+      "to_host_gb_per_s": 1.0575440159339125
+     },
+     "1048576": {
+      "first_to_card_ms": 0.2547000185586512,
+      "first_to_host_ms": 0.31030000536702573,
+      "to_card_ms": 0.2685099985683337,
+      "to_card_max_ms": 0.5373999883886427,
+      "to_card_gb_per_s": 3.90516556400467,
+      "to_host_ms": 0.20383499650051817,
+      "to_host_max_ms": 0.36249999538995326,
+      "to_host_gb_per_s": 5.144239301406392
+     },
+     "16777216": {
+      "first_to_card_ms": 2.3435000039171427,
+      "first_to_host_ms": 4.5230000105220824,
+      "to_card_ms": 2.033154998207465,
+      "to_card_max_ms": 2.1186000085435808,
+      "to_card_gb_per_s": 8.251813567972764,
+      "to_host_ms": 1.4345150018925779,
+      "to_host_max_ms": 1.5024000022094697,
+      "to_host_gb_per_s": 11.695392503993029
+     }
+    },
+    "k0": {
+     "65536": {
+      "first_to_card_ms": 0.15789997996762395,
+      "first_to_host_ms": 0.12280000373721123,
+      "to_card_ms": 0.16991999873425812,
+      "to_card_max_ms": 0.18089998047798872,
+      "to_card_gb_per_s": 0.38568738517055484,
+      "to_host_ms": 0.10435000149300322,
+      "to_host_max_ms": 0.1194999786093831,
+      "to_host_gb_per_s": 0.6280402401756963
+     },
+     "1048576": {
+      "first_to_card_ms": 0.3276000206824392,
+      "first_to_host_ms": 0.4180000105407089,
+      "to_card_ms": 0.24716500338399783,
+      "to_card_max_ms": 0.4994999908376485,
+      "to_card_gb_per_s": 4.242412904916489,
+      "to_host_ms": 0.2535300052841194,
+      "to_host_max_ms": 0.4684999876189977,
+      "to_host_gb_per_s": 4.135904934900739
+     },
+     "16777216": {
+      "first_to_card_ms": 1.9359999860171229,
+      "first_to_host_ms": 4.384700005175546,
+      "to_card_ms": 1.9384150014957413,
+      "to_card_max_ms": 2.0234000112395734,
+      "to_card_gb_per_s": 8.655120800785271,
+      "to_host_ms": 1.5019800019217655,
+      "to_host_max_ms": 1.5170999977272004,
+      "to_host_gb_per_s": 11.170066165018012
+     }
+    }
+   },
+   "bar_for_pause_f": {
+    "bytes": 16777216,
+    "bar_ms": 200.0,
+    "to_card_ms": 2.033154998207465,
+    "to_card_max_ms": 2.1186000085435808,
+    "to_host_ms": 1.4345150018925779,
+    "to_host_max_ms": 1.5024000022094697,
+    "first_to_card_ms": 2.3435000039171427,
+    "first_to_host_ms": 4.5230000105220824,
+    "under_the_bar": true
+   },
+   "began": 1797671664.2753184,
+   "ended": 1797671896.0279527,
+   "display_drivers_began": [
+    {
+     "key": "0000",
+     "DriverDesc": "AMD Radeon(TM) Graphics",
+     "DriverVersion": "32.0.21045.35002",
+     "DriverDate": "12-10-2026"
+    },
+    {
+     "key": "0001",
+     "DriverDesc": "AMD Radeon RX 6600",
+     "DriverVersion": "32.0.21045.35002",
+     "DriverDate": "12-10-2026"
+    }
+   ],
+   "display_drivers": [
+    {
+     "key": "0000",
+     "DriverDesc": "AMD Radeon(TM) Graphics",
+     "DriverVersion": "32.0.21045.35002",
+     "DriverDate": "12-10-2026"
+    },
+    {
+     "key": "0001",
+     "DriverDesc": "AMD Radeon RX 6600",
+     "DriverVersion": "32.0.21045.35002",
+     "DriverDate": "12-10-2026"
+    }
+   ],
+   "order_verdict": "PASS",
+   "its_open_left": false,
+   "its_fault": null,
+   "its_leg_open_left": false,
+   "programs": {
+    "k3": {
+     "order_test": {
+      "exit": 0,
+      "seconds": 33.555911600007676,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     },
+     "more": {
+      "exit": 0,
+      "seconds": 22.466523600014625,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     }
+    },
+    "k0c3": {
+     "order_test": {
+      "exit": 0,
+      "seconds": 22.71558509999886,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     },
+     "more": {
+      "exit": 0,
+      "seconds": 14.992400799994357,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     }
+    },
+    "k0nosdma": {
+     "order_test": {
+      "exit": 0,
+      "seconds": 18.290366399975028,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     },
+     "more": {
+      "exit": 0,
+      "seconds": 12.260859999980312,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     }
+    },
+    "reduce_log": {
+     "exit": 0,
+     "seconds": 3.077247700013686,
+     "stopped": null,
+     "cut": false,
+     "resets": 0,
+     "starts": 0,
+     "memsets_by_size": {
+      "128": 363,
+      "32": 726,
+      "96": 363
+     }
+    },
+    "k0": {
+     "order_test": {
+      "exit": 0,
+      "seconds": 18.648995800002012,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     },
+     "more": {
+      "exit": 0,
+      "seconds": 12.302963900001487,
+      "stopped": null,
+      "cut": false,
+      "resets": 0,
+      "starts": 0
+     }
+    }
+   },
+   "p4_records": {
+    "records": {
+     "k3 order_test": {},
+     "k3 more": {},
+     "k0c3 order_test": {},
+     "k0c3 more": {}
+    },
+    "unread": {},
+    "verdict_p4_held": true,
+    "wrong": {},
+    "k3_not_shown_right": [],
+    "no_mode_read_right": false,
+    "launch_wait": false,
+    "why": null,
+    "cause": null
+   }
+  }
+ },
+ "not_ordinary": [],
+ "environment_removed": [],
+ "preflight": {
+  "time": "2026-12-19 10:14:04",
+  "refused": null,
+  "stop_file": "pause E, 2026-12-19: note 3's extended order test",
+  "tools_alive": [],
+  "teaching_last_step": {
+   "step": 4519,
+   "chunk": 154,
+   "group": 4,
+   "seconds": 96.67876989999786,
+   "layers_together": true,
+   "others_mb": 905.33203125,
+   "own_mb": 3818.37890625,
+   "time": "2026-12-19 10:11:01"
+  },
+  "checks": {
+   "order": {
+    "worktree": "C:\\Users\\momom2\\wt\\note3",
+    "head": "51280120e0f53fe00dca347052f876ebbcdcb9df"
+   }
+  },
+  "card_last_hour": {
+   "display_resets": 0,
+   "driver_starts": 0,
+   "why": null
+  }
+ },
+ "card_since_the_pause_began": {
+  "display_resets": 0,
+  "driver_starts": 0,
+  "why": null
+ },
+ "ended": "2026-12-19 10:18:27",
+ "exit": 0,
+ "why": "read"
+}

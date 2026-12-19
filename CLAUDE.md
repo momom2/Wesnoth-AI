@@ -284,6 +284,9 @@ The user's, with dates. Ask before acting against one.
     RX 6600's kernels.
   - `host_copy.py`: the passes' copies of host data to the device, and
     their reads back (`to_host`).
+  - `fp16_weights.py`: the packed trunk's linears read their float16
+    weights from the model's frozen copy under the passes' float16
+    autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.
@@ -301,7 +304,8 @@ The user's, with dates. Ask before acting against one.
     `elo_collect.py`, `game_record.py`;
   - the loop that runs today: `pg_game_pass.py` (a group's backward
     pass; its partial saves in `pg_partial.py`), `pg_adam_step.py`, and
-    `pg_teach.py` (the larger network's teaching from stored games);
+    `pg_teach.py` (the larger network's teaching from stored games; the
+    averages of its weights kept as a reading in `pg_ema.py`);
   - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
     `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,

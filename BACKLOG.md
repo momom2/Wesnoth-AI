@@ -8,8 +8,13 @@ archived verbatim at `docs/archive/backlog_20260904.md`.
 
 The audit of 2026-12-18 ranked what could speed the larger network's
 teaching without changing what it computes. Departure 12
-(`docs/large_network_prereg_20261204.md`) carries its first changes;
-pause C reads two more for a departure 13. Left open:
+(`docs/large_network_prereg_20261204.md`) carries its first changes.
+Pause C read two more ADOPT on the card on 2026-12-19: the dq kernel's
+distance bins in rows of 65 (0.53.17) and the trunk's float16 weights
+read from a copy (0.54.0). Both reach the run through departure 13,
+whose pin moved in pause D's stop. Pause D read note 1 (below) ADOPT on
+the card the same morning; it is in `main` at 0.54.5 and reaches the run
+only through a departure of its own. Left open:
 
 - **Fewer drains in the teaching's step** (the one-copy staging study,
   `training/metrics/one_copy_staging_20261218/DESIGN.md`). One staged
@@ -20,23 +25,75 @@ pause C reads two more for a departure 13. Left open:
   8.4% idle. Two levers, each to read on the card before a departure:
   - **Note 1:** remove 14 of a time step's 18 card-to-card copies with
     exact forms (`torch.where` in `wesnoth_ai/own_loss.py`'s
-    `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:75`,
-    `torch.maximum(..., out=)` at `tools/pg_game_pass.py:353`): 1.9 to
-    4.2% of a step by the study's model. Its
-    test must run the pass's own functions on the suite's games.
+    `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:81`,
+    `torch.maximum(..., out=)` at `tools/pg_game_pass.py:227`): 1.9 to
+    4.2% of a step by the study's model. Bit-identical on the CPU on
+    the pass's own functions. Its card check
+    (`training/metrics/exact_copies_20261219/`) ran in pause D on
+    2026-12-19 and read ADOPT: exact to the bit on one group, and 0.44%
+    faster with every launch waited for (63.78 against 64.06 s a take,
+    the takes of one way within 0.25 s). Merged at 0.54.5; not in the
+    run's pin until a departure of its own moves it, with its speed read
+    in the run's mode after. If note 3 goes in first, note 1 gains
+    almost nothing by the model, and it is weighed again after.
   - **Note 3:** a mode in which fills and card-to-card copies do not
     drain: about 4.7%. It changes departure 11's mode, so it needs its
     own departure, an audit of the pass's host copies, and the order
-    test.
+    test. Studied on 2026-12-19: no setting spares only the fills and
+    card-to-card copies, and the one safe form is `PAL_DISABLE_SDMA=1`
+    with no copy wait, where the runtime makes no copy engine and every
+    copy runs in the kernels' queue between barriers. By the model that
+    gains 2.6 to 8.4% after the copies' own cost, which no one has
+    read yet. Built on `exp/no-drain-mode` (CI green, off by default);
+    its extended order test (`training/metrics/no_drain_20261219/`)
+    read PASS in pause E on 2026-12-19: nothing wrong in 22,440 checks
+    in the mode, and the 16 MiB copy at 2.12 ms to the card at the
+    slowest (`training/metrics/pause_e_20261219/`, "Result"). Its speed
+    check is pause F, scheduled by the run session after departure 14's
+    100 steps.
+- **The dq kernel's bins in rows of 67:** pause C's timing read them
+  faster still than rows of 65. That is a reading, not a verdict; a
+  change to 67 needs its own check.
 - **The attention kernel at head size 64, retiled** (the audit's R15):
   3 to 9% by estimate, several days of HIP work, not bit-exact. Not
   started.
 - **An EMA of the weights as a reading only** (R11): whether the
-  constant learning rate's noise limits the teaching. Not started; low
-  confidence.
-- **`fix/rust-dead-exports`** is ready (CI green) and waits for the pin
-  move after departure 13, so that no pin carries a source the
-  installed wheel was not built from.
+  constant learning rate's noise limits the teaching. In main at 0.55.0
+  (`tools/pg_ema.py`): averages kept in main memory and moved after
+  every step, probed beside the probe on its held-out games
+  (probe_ema.jsonl) and exported as `pi_ema_<decay>.pt` beside pi.pt,
+  with a copy kept where probed. Off unless `--ema-decays` names some.
+  The teaching's trajectory, logs, state.pt and pi.pt are the same to
+  the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
+  run only through a departure of the run session: the chain's command
+  gains `--ema-decays 0.99 0.998` at a stop, with its cost (about 1.3%
+  of the card, two held-out readings every 200 steps), its new stop
+  (exit 5 if the card's weights differ from the weights of record
+  around a reading) and the reading's quantities registered. Why it is
+  worth reading: on the same held-out games the probe's KL swings 0.03
+  to 0.13 nats between steps a few apart (0.790 at step 4,500, 0.921 at
+  4,519), as much as a thousand steps of progress, and the fifth leg's
+  forecast (2026-12-19) finds the KL's best-fitting curve flattening
+  near 0.70, far above the teachers' 0.48. Switching pi.pt or a match
+  to an average is a decision of its own.
+- **What a speed reading of the run can resolve** (the step-tokens study,
+  `training/metrics/step_tokens_20261219/`, a record; its code stays on
+  `exp/step-tokens-20261219` at 4b6f9b24, CI green, since it did not meet
+  its 2.5% bar). Each step's trunk tokens, counted on the CPU, explain a
+  step's seconds (R² 0.996, 4.2% of a step left), but the machine's own
+  drift over hours sets two standard errors of a 100-step window
+  difference at about 5% token-adjusted and 8.5 to 12% plain, more
+  across a restart. Departure 12's windows read +4.6% plain and +0.4%
+  adjusted. Two leads, neither a result: each step's apply time follows
+  the drift (about 2.8% with it), and a gain of 1 to 4% is better read
+  by paired takes in a pause than by the run's windows.
+- **`fix/rust-dead-exports`** is ready (CI green) and waits for a
+  departure of its own, not for departure 14's pin move: its source
+  needs the wheel rebuilt and installed into both venvs in a stop,
+  after any pause's `ENDED`, so that no pin carries a source the
+  installed wheel was not built from
+  (`docs/large_network_prereg_20261204.md`, departure 14, "Not in this
+  move").
 - **Test files past 600 lines:** `tests/test_match_local.py` (837) and
   `tests/test_teach_legs_local.py` (764).
 

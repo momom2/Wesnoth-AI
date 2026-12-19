@@ -1,0 +1,53 @@
+{
+ "reading": "step 5, 2026-12-14",
+ "expected": {
+  "chunks": [
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60,
+   61,
+   62,
+   63
+  ],
+  "groups": 418,
+  "time_steps": 113397,
+  "heaviest": 3542,
+  "median": 1720,
+  "light": 816,
+  "light_share": 0.05
+ },
+ "counted": {
+  "groups": 418,
+  "time_steps": 113397,
+  "heaviest": 3542,
+  "heaviest_at": {
+   "step": 1599,
+   "chunk": 54,
+   "group": 14,
+   "time_step": 509,
+   "rows": 4,
+   "trunk_tokens": 3806
+  },
+  "heaviest_trunk_tokens": 3806,
+  "median": 1720.0,
+  "light_share": 0.04991313703184388,
+  "rows_agreeing": 418
+ },
+ "verdict": {
+  "groups": true,
+  "time_steps": true,
+  "heaviest": true,
+  "median": true,
+  "light_share": true,
+  "rows_agree": true
+ },
+ "pass": true
+}

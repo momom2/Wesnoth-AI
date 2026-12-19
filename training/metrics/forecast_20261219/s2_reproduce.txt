@@ -1,0 +1,33 @@
+(a) windows
+  901-1100 dec: 1.7020 1.0966 0.8800; Elo/nat 2-3 741.5, 1-2 812.9
+  900-1099 dec: 1.7014 1.0969 0.8806; Elo/nat 2-3 742.8, 1-2 814.0
+  900-1100 dec (201): 1.7026 1.0964 0.8806; Elo/nat 2-3 744.4, 1-2 811.7
+  901-1100 unweighted: 1.6506 1.0613 0.8446; Elo/nat 2-3 741.2, 1-2 835.1
+  900-1100 unweighted: 1.6514 1.0611 0.8455; Elo/nat 2-3 745.2, 1-2 833.5
+  entry's rounded: 2-3 747.1701616852124 1-2 810.7143351538111
+
+(b,c) 100-step means from 1,001 to 3900 (the entry was written at step 3,949)
+  t=mid: power free floor c=0.251+-0.147 a=1.497 b=0.788; KL(5000)=0.6717 -> match +58.4; 0.48 at 10804.709011245217
+         power floor 0: a=1.723 b=0.612; KL(5000)=0.6431 -> match +79.8; 0.48 at 8062.145715831959
+         exponential: c=0.708+-0.025 a=2.500 tau=1103; KL(5000)=0.7353 -> match +10.9; KL(24600)=0.7084 -> +31.0
+  t=end: power free floor c=0.279+-0.137 a=1.529 b=0.837; KL(5000)=0.6764 -> match +54.9; 0.48 at 11282.901090934782
+         power floor 0: a=1.771 b=0.628; KL(5000)=0.6442 -> match +79.0; 0.48 at 7985.151522653026
+         exponential: c=0.708+-0.025 a=2.615 tau=1103; KL(5000)=0.7365 -> match +10.0; KL(24600)=0.7084 -> +31.0
+  leg-by-leg slopes (per 1,000 steps), line on the 100-step means inside each leg:
+    1001-2000: slope -0.6072 a 1,000 steps, mean 1.3723
+    2001-3000: slope -0.2066 a 1,000 steps, mean 0.9793
+    3001-3900: slope -0.0694 a 1,000 steps, mean 0.8179
+    ratios 0.340 0.336
+
+(b,c) 100-step means from 1,001 to 3949 (the entry was written at step 3,949)
+  t=mid: power free floor c=0.251+-0.147 a=1.497 b=0.788; KL(5000)=0.6717 -> match +58.4; 0.48 at 10804.709011245217
+         power floor 0: a=1.723 b=0.612; KL(5000)=0.6431 -> match +79.8; 0.48 at 8062.145715831959
+         exponential: c=0.708+-0.025 a=2.500 tau=1103; KL(5000)=0.7353 -> match +10.9; KL(24600)=0.7084 -> +31.0
+  t=end: power free floor c=0.279+-0.137 a=1.529 b=0.837; KL(5000)=0.6764 -> match +54.9; 0.48 at 11282.901090934782
+         power floor 0: a=1.771 b=0.628; KL(5000)=0.6442 -> match +79.0; 0.48 at 7985.151522653026
+         exponential: c=0.708+-0.025 a=2.615 tau=1103; KL(5000)=0.7365 -> match +10.0; KL(24600)=0.7084 -> +31.0
+  leg-by-leg slopes (per 1,000 steps), line on the 100-step means inside each leg:
+    1001-2000: slope -0.6072 a 1,000 steps, mean 1.3723
+    2001-3000: slope -0.2066 a 1,000 steps, mean 0.9793
+    3001-3949: slope -0.0694 a 1,000 steps, mean 0.8179
+    ratios 0.340 0.336

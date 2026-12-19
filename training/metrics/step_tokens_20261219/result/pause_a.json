@@ -1,0 +1,52 @@
+{
+ "reading": "pause A's pass (2026-12-18), pass_tokens.py on the card",
+ "groups_counted": [
+  [
+   4,
+   880,
+   226
+  ],
+  [
+   4,
+   1293,
+   419
+  ],
+  [
+   4,
+   2294,
+   646
+  ]
+ ],
+ "same_groups": true,
+ "groups": [
+  {
+   "game_sides": 4,
+   "decisions": 2294,
+   "noted_most_tokens": 2305,
+   "noted_time_steps": 646,
+   "counted_most_tokens": 2305,
+   "counted_time_steps": 646,
+   "agrees": true
+  },
+  {
+   "game_sides": 4,
+   "decisions": 1293,
+   "noted_most_tokens": 2168,
+   "noted_time_steps": 419,
+   "counted_most_tokens": 2168,
+   "counted_time_steps": 419,
+   "agrees": true
+  },
+  {
+   "game_sides": 4,
+   "decisions": 880,
+   "noted_most_tokens": 2002,
+   "noted_time_steps": 226,
+   "counted_most_tokens": 2002,
+   "counted_time_steps": 226,
+   "agrees": true
+  }
+ ],
+ "seconds": 5.36766209997586,
+ "pass": true
+}

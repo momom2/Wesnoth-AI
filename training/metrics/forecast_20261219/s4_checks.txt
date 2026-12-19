@@ -1,0 +1,31 @@
+observed mean 4,001-4,500: 0.7488 (one 500-step mean scatters about 0.0120)
+
+(i) hindcast from data to 4,000
+  power, free floor: forecast 0.7370; observed - forecast +0.0119 (+0.99 scatters of a 500-step mean)
+  power, floor 0: forecast 0.7124; observed - forecast +0.0364 (+3.03 scatters of a 500-step mean)
+  exponential: forecast 0.7651; observed - forecast -0.0163 (-1.35 scatters of a 500-step mean)
+  params: free floor [0.3215 1.4911 0.8767], floor 0 [1.7664 0.6229], exponential [7.1370000e-01 2.6360000e+00 1.0900896e+03]
+  slope decay (legs 2, 3, 4 to the 3,801-4,000 window): forecast 0.7721; floor 0.5559; q 2.219; observed - forecast -0.0232 (-1.93)
+  flat at 3,801-4,000 (0.7956): observed - forecast -0.0467 (-3.89)
+
+(ii) the slope-decay form with each 200-step window drawn +- 0.019 (now: legs 2 to 5 so far)
+  centred 5,000: median 0.7235, mean 0.7223, sd 0.0258, 16-84% 0.6960 to 0.7486; floor median 0.552 (16-84% 0.315 to 0.691); 5729 of 20000 draws had a slope >= 0 or q <= 1 (no floor)
+  legs 2-4 only: centred 5,000 median 0.7061, sd 0.0322; 1 draws without a floor
+
+(iii) the exponential form on 100-step means 1,001-4,500
+  c 0.6999 +- 0.0167, a 2.579, tau 1126 +- 62; centred 5,000 0.7290 (parameter sd 0.0114); 200-step scatter 0.0201; last three 200-step residuals [ 0.0182 -0.0203  0.0101]
+
+(iv) the power laws with t = the window's middle step, data to 4,500
+  free floor [0.342  1.4142 0.872 ]: centred 5,000 0.6896; floor 0 [1.7084 0.5942]: 0.6566
+
+(v) the slope-decay form on the entry's data (to 3,949) with straight-line slopes inside legs
+  slopes per 1,000 [np.float64(-0.6072), np.float64(-0.2066), np.float64(-0.0694)]: q 2.559; floor 0.6428; centred 5,000 0.7381 -> 747 map from (0.881, -97.9): +8.8
+  q from legs 2-3 windows 2.012 with the leg-4 in-leg slope 0.0694 a 1,000 as the slope at 3,849.5: floor 0.5220
+
+(vi) residuals (observed - curve) of the latest windows, curves fitted to 4,500 (t = end)
+  3601-3800: observed 0.8005; free floor +0.0066, floor 0 +0.0160, exponential +0.0081
+  3801-4000: observed 0.7956; free floor +0.0218, floor 0 +0.0355, exponential +0.0182
+  4001-4200: observed 0.7444; free floor -0.0110, floor 0 +0.0069, exponential -0.0203
+  4201-4400: observed 0.7643; free floor +0.0255, floor 0 +0.0476, exponential +0.0101
+  4301-4500: observed 0.7453; free floor +0.0143, floor 0 +0.0385, exponential -0.0042
+  4001-4500: observed 0.7488; free floor +0.0057, floor 0 +0.0267, exponential -0.0082

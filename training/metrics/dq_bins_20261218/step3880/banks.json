@@ -1,0 +1,29 @@
+{
+ "step": 3880,
+ "chunk": 132,
+ "group": 7,
+ "decisions": 933,
+ "time_steps": 236,
+ "segments": 933,
+ "tokens": 395587,
+ "longest_segment": 830,
+ "banks": {
+  "accesses": 6101040,
+  "share_of_lanes_in_the_nowhere_entry": 0.294389957490854,
+  "old (rows of 64)": {
+   "mean_lanes_in_one_bank": 12.984988952703146,
+   "share_conflict_free": 4.753287964019249e-05,
+   "share_all_32_in_one_bank": 0.2673045906927344
+  },
+  "new (rows of 65)": {
+   "mean_lanes_in_one_bank": 4.2039267075777245,
+   "share_conflict_free": 0.26731180257792114,
+   "share_all_32_in_one_bank": 1.4751583336611462e-05
+  },
+  "pad3 (rows of 67)": {
+   "mean_lanes_in_one_bank": 2.4437141864337883,
+   "share_conflict_free": 0.26731294992329174,
+   "share_all_32_in_one_bank": 0.0
+  }
+ }
+}
