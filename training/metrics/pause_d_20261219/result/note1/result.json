@@ -1,0 +1,1087 @@
+{
+ "decision": {
+  "decision": "ADOPT",
+  "exact": "yes",
+  "speed": "faster",
+  "differ_where_the_old_way_repeats": [],
+  "past_the_old_ways_spread": [],
+  "not_repeated_by_the_old_way": {
+   "encoder.end_turn_token": 56.0
+  },
+  "new_against_the_first_take": {
+   "encoder.end_turn_token": 16.0
+  },
+  "differ_in_any_take": [
+   "encoder.end_turn_token"
+  ],
+  "loss_and_sums_repeated_within_each_way": true,
+  "loss_and_sums_the_same": true,
+  "seconds": {
+   "old": [
+    64.18507900001714,
+    63.936423499981174
+   ],
+   "new": [
+    63.76925169999595,
+    63.78765569999814
+   ]
+  },
+  "seconds_old": 64.06075124999916,
+  "seconds_new": 63.778453699997044,
+  "seconds_within_a_way": 0.24865550003596582,
+  "time_saved": 0.004406716195076155
+ },
+ "display_resets": 0,
+ "display_driver_starts": 0,
+ "takes": [
+  {
+   "take": 1,
+   "way": "old",
+   "forms": {
+    "wesnoth_ai.own_loss._log_softmax_masked": "helpers.copy_forms",
+    "wesnoth_ai.pg_loss._log_softmax_masked": "helpers.copy_forms",
+    "wesnoth_ai.pg_loss.action_log_probs": "helpers.copy_forms",
+    "tools.pg_game_pass.action_log_probs": "helpers.copy_forms",
+    "tools.pg_game_pass._add_readings": "helpers.copy_forms"
+   },
+   "chunk": 150,
+   "group": 20,
+   "game_sides": 4,
+   "decisions": 661,
+   "time_steps": 167,
+   "loss": 1232.7913818359375,
+   "loss_hex": "000000602a439340",
+   "sums": [
+    548.8473029884105,
+    7.8451746631129,
+    428.7804521558105,
+    1306.5573196695757,
+    279.9006485934369,
+    368.61234887891305
+   ],
+   "sums_hex": [
+    "3608ca46c7268140",
+    "30e9857775611f40",
+    "c85466bb7ccc7a40",
+    "fbe801b23a6a9440",
+    "00e07f0e697e7140",
+    "c88a562ecc097740"
+   ],
+   "scale": 4096.0,
+   "finite": true,
+   "seconds": 67.85005410001031,
+   "others_mb": 905.33203125,
+   "time": "2026-12-19 06:51:00"
+  },
+  {
+   "take": 2,
+   "way": "new",
+   "forms": {
+    "wesnoth_ai.own_loss._log_softmax_masked": "wesnoth_ai.own_loss",
+    "wesnoth_ai.pg_loss._log_softmax_masked": "wesnoth_ai.own_loss",
+    "wesnoth_ai.pg_loss.action_log_probs": "wesnoth_ai.pg_loss",
+    "tools.pg_game_pass.action_log_probs": "wesnoth_ai.pg_loss",
+    "tools.pg_game_pass._add_readings": "tools.pg_game_pass"
+   },
+   "chunk": 150,
+   "group": 20,
+   "game_sides": 4,
+   "decisions": 661,
+   "time_steps": 167,
+   "loss": 1232.7913818359375,
+   "loss_hex": "000000602a439340",
+   "sums": [
+    548.8473029884105,
+    7.8451746631129,
+    428.7804521558105,
+    1306.5573196695757,
+    279.9006485934369,
+    368.61234887891305
+   ],
+   "sums_hex": [
+    "3608ca46c7268140",
+    "30e9857775611f40",
+    "c85466bb7ccc7a40",
+    "fbe801b23a6a9440",
+    "00e07f0e697e7140",
+    "c88a562ecc097740"
+   ],
+   "scale": 4096.0,
+   "finite": true,
+   "seconds": 63.76925169999595,
+   "others_mb": 905.28515625,
+   "time": "2026-12-19 06:52:04",
+   "against_the_first_old": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 34,
+      "largest_ulps": 4.0,
+      "norm_first": 232.05561649283788,
+      "norm_other": 232.0556164928339,
+      "norm_of_difference": 1.9018234220688135e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 34,
+      "largest_ulps": 4.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       44,
+       52,
+       110,
+       152,
+       184,
+       223,
+       273,
+       308,
+       316,
+       364,
+       382,
+       440,
+       454,
+       482,
+       483,
+       496
+      ],
+      "rows_in_all": 34
+     }
+    ],
+    "grad_norm_first": 2148.0925146755385,
+    "grad_norm_other": 2148.092514675538,
+    "grad_norm_relative_difference": 2.1169821494171168e-16,
+    "norm_of_difference": 1.9018234220688135e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   }
+  },
+  {
+   "take": 3,
+   "way": "old",
+   "forms": {
+    "wesnoth_ai.own_loss._log_softmax_masked": "helpers.copy_forms",
+    "wesnoth_ai.pg_loss._log_softmax_masked": "helpers.copy_forms",
+    "wesnoth_ai.pg_loss.action_log_probs": "helpers.copy_forms",
+    "tools.pg_game_pass.action_log_probs": "helpers.copy_forms",
+    "tools.pg_game_pass._add_readings": "helpers.copy_forms"
+   },
+   "chunk": 150,
+   "group": 20,
+   "game_sides": 4,
+   "decisions": 661,
+   "time_steps": 167,
+   "loss": 1232.7913818359375,
+   "loss_hex": "000000602a439340",
+   "sums": [
+    548.8473029884105,
+    7.8451746631129,
+    428.7804521558105,
+    1306.5573196695757,
+    279.9006485934369,
+    368.61234887891305
+   ],
+   "sums_hex": [
+    "3608ca46c7268140",
+    "30e9857775611f40",
+    "c85466bb7ccc7a40",
+    "fbe801b23a6a9440",
+    "00e07f0e697e7140",
+    "c88a562ecc097740"
+   ],
+   "scale": 4096.0,
+   "finite": true,
+   "seconds": 64.18507900001714,
+   "others_mb": 905.33203125,
+   "time": "2026-12-19 06:53:08",
+   "against_the_first_old": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 37,
+      "largest_ulps": 56.0,
+      "norm_first": 232.05561649283788,
+      "norm_other": 232.05561649283487,
+      "norm_of_difference": 1.8812694395464962e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 37,
+      "largest_ulps": 56.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       81,
+       110,
+       127,
+       152,
+       184,
+       187,
+       273,
+       308,
+       316,
+       331,
+       336,
+       364,
+       382,
+       421,
+       426,
+       454
+      ],
+      "rows_in_all": 37
+     }
+    ],
+    "grad_norm_first": 2148.0925146755385,
+    "grad_norm_other": 2148.0925146755385,
+    "grad_norm_relative_difference": 0.0,
+    "norm_of_difference": 1.8812694395464962e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   },
+   "against_the_first_new": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 34,
+      "largest_ulps": 56.0,
+      "norm_first": 232.0556164928339,
+      "norm_other": 232.05561649283487,
+      "norm_of_difference": 1.5751061876927046e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 34,
+      "largest_ulps": 56.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       44,
+       52,
+       81,
+       127,
+       187,
+       223,
+       331,
+       336,
+       421,
+       426,
+       440,
+       463,
+       464,
+       482,
+       483,
+       496
+      ],
+      "rows_in_all": 34
+     }
+    ],
+    "grad_norm_first": 2148.092514675538,
+    "grad_norm_other": 2148.0925146755385,
+    "grad_norm_relative_difference": 2.1169821494171173e-16,
+    "norm_of_difference": 1.5751061876927046e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   }
+  },
+  {
+   "take": 4,
+   "way": "old",
+   "forms": {
+    "wesnoth_ai.own_loss._log_softmax_masked": "helpers.copy_forms",
+    "wesnoth_ai.pg_loss._log_softmax_masked": "helpers.copy_forms",
+    "wesnoth_ai.pg_loss.action_log_probs": "helpers.copy_forms",
+    "tools.pg_game_pass.action_log_probs": "helpers.copy_forms",
+    "tools.pg_game_pass._add_readings": "helpers.copy_forms"
+   },
+   "chunk": 150,
+   "group": 20,
+   "game_sides": 4,
+   "decisions": 661,
+   "time_steps": 167,
+   "loss": 1232.7913818359375,
+   "loss_hex": "000000602a439340",
+   "sums": [
+    548.8473029884105,
+    7.8451746631129,
+    428.7804521558105,
+    1306.5573196695757,
+    279.9006485934369,
+    368.61234887891305
+   ],
+   "sums_hex": [
+    "3608ca46c7268140",
+    "30e9857775611f40",
+    "c85466bb7ccc7a40",
+    "fbe801b23a6a9440",
+    "00e07f0e697e7140",
+    "c88a562ecc097740"
+   ],
+   "scale": 4096.0,
+   "finite": true,
+   "seconds": 63.936423499981174,
+   "others_mb": 905.33203125,
+   "time": "2026-12-19 06:54:13",
+   "against_the_first_old": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 34,
+      "largest_ulps": 32.0,
+      "norm_first": 232.05561649283788,
+      "norm_other": 232.0556164928389,
+      "norm_of_difference": 1.3721460691766233e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 34,
+      "largest_ulps": 32.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       14,
+       110,
+       127,
+       152,
+       203,
+       266,
+       273,
+       308,
+       316,
+       331,
+       336,
+       382,
+       387,
+       388,
+       392,
+       393
+      ],
+      "rows_in_all": 34
+     }
+    ],
+    "grad_norm_first": 2148.0925146755385,
+    "grad_norm_other": 2148.092514675539,
+    "grad_norm_relative_difference": 2.1169821494171168e-16,
+    "norm_of_difference": 1.3721460691766233e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   },
+   "against_the_first_new": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 42,
+      "largest_ulps": 32.0,
+      "norm_first": 232.0556164928339,
+      "norm_other": 232.0556164928389,
+      "norm_of_difference": 1.8132503879443076e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 42,
+      "largest_ulps": 32.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       14,
+       44,
+       52,
+       127,
+       184,
+       203,
+       223,
+       266,
+       331,
+       336,
+       364,
+       387,
+       388,
+       392,
+       393,
+       438
+      ],
+      "rows_in_all": 42
+     }
+    ],
+    "grad_norm_first": 2148.092514675538,
+    "grad_norm_other": 2148.092514675539,
+    "grad_norm_relative_difference": 4.2339642988342346e-16,
+    "norm_of_difference": 1.8132503879443076e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   }
+  },
+  {
+   "take": 5,
+   "way": "new",
+   "forms": {
+    "wesnoth_ai.own_loss._log_softmax_masked": "wesnoth_ai.own_loss",
+    "wesnoth_ai.pg_loss._log_softmax_masked": "wesnoth_ai.own_loss",
+    "wesnoth_ai.pg_loss.action_log_probs": "wesnoth_ai.pg_loss",
+    "tools.pg_game_pass.action_log_probs": "wesnoth_ai.pg_loss",
+    "tools.pg_game_pass._add_readings": "tools.pg_game_pass"
+   },
+   "chunk": 150,
+   "group": 20,
+   "game_sides": 4,
+   "decisions": 661,
+   "time_steps": 167,
+   "loss": 1232.7913818359375,
+   "loss_hex": "000000602a439340",
+   "sums": [
+    548.8473029884105,
+    7.8451746631129,
+    428.7804521558105,
+    1306.5573196695757,
+    279.9006485934369,
+    368.61234887891305
+   ],
+   "sums_hex": [
+    "3608ca46c7268140",
+    "30e9857775611f40",
+    "c85466bb7ccc7a40",
+    "fbe801b23a6a9440",
+    "00e07f0e697e7140",
+    "c88a562ecc097740"
+   ],
+   "scale": 4096.0,
+   "finite": true,
+   "seconds": 63.78765569999814,
+   "others_mb": 905.33203125,
+   "time": "2026-12-19 06:55:18",
+   "against_the_first_old": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 45,
+      "largest_ulps": 16.0,
+      "norm_first": 232.05561649283788,
+      "norm_other": 232.05561649284004,
+      "norm_of_difference": 1.994221986468059e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 45,
+      "largest_ulps": 16.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       12,
+       52,
+       127,
+       152,
+       184,
+       214,
+       266,
+       316,
+       336,
+       385,
+       408,
+       421,
+       429,
+       433,
+       442,
+       482
+      ],
+      "rows_in_all": 45
+     }
+    ],
+    "grad_norm_first": 2148.0925146755385,
+    "grad_norm_other": 2148.092514675539,
+    "grad_norm_relative_difference": 2.1169821494171168e-16,
+    "norm_of_difference": 1.994221986468059e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   },
+   "against_the_first_new": {
+    "groups": {
+     "trunk": {
+      "elements": 151162880,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1625.5746813859037,
+      "norm_other": 1625.5746813859037,
+      "norm_of_difference": 0.0
+     },
+     "actor_head": {
+      "elements": 1025,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 204.10899492672664,
+      "norm_other": 204.10899492672664,
+      "norm_of_difference": 0.0
+     },
+     "type_head": {
+      "elements": 2050,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 65.14004834035237,
+      "norm_other": 65.14004834035237,
+      "norm_of_difference": 0.0
+     },
+     "target_proj": {
+      "elements": 2097152,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 118.60305540019081,
+      "norm_other": 118.60305540019081,
+      "norm_of_difference": 0.0
+     },
+     "weapon_head": {
+      "elements": 1381636,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 51.720229653291966,
+      "norm_other": 51.720229653291966,
+      "norm_of_difference": 0.0
+     },
+     "value_head": {
+      "elements": 1101875,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1358.9216225017983,
+      "norm_other": 1358.9216225017983,
+      "norm_of_difference": 0.0
+     },
+     "memory_initial": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 1.2121935086567641,
+      "norm_other": 1.2121935086567641,
+      "norm_of_difference": 0.0
+     },
+     "memory_slots": {
+      "elements": 65536,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 2.8896359231798487,
+      "norm_other": 2.8896359231798487,
+      "norm_of_difference": 0.0
+     },
+     "memory_write": {
+      "elements": 3147776,
+      "differ": 0,
+      "largest_ulps": 0.0,
+      "norm_first": 92.92700130265187,
+      "norm_other": 92.92700130265187,
+      "norm_of_difference": 0.0
+     },
+     "encoder": {
+      "elements": 932864,
+      "differ": 39,
+      "largest_ulps": 16.0,
+      "norm_first": 232.0556164928339,
+      "norm_other": 232.05561649284004,
+      "norm_of_difference": 2.073116324051892e-08
+     }
+    },
+    "parameters": [
+     {
+      "parameter": "encoder.end_turn_token",
+      "shape": [
+       1024
+      ],
+      "differ": 39,
+      "largest_ulps": 16.0,
+      "largest": 7.450580596923828e-09,
+      "rows": [
+       12,
+       44,
+       110,
+       127,
+       214,
+       223,
+       266,
+       273,
+       308,
+       336,
+       364,
+       382,
+       385,
+       408,
+       421,
+       429
+      ],
+      "rows_in_all": 39
+     }
+    ],
+    "grad_norm_first": 2148.092514675538,
+    "grad_norm_other": 2148.092514675539,
+    "grad_norm_relative_difference": 4.2339642988342346e-16,
+    "norm_of_difference": 2.073116324051892e-08,
+    "same": false,
+    "bits_differ": [
+     "encoder.end_turn_token"
+    ]
+   }
+  }
+ ]
+}

@@ -218,6 +218,19 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
     return out, others
 
 
+def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor) -> None:
+    """One time step's readings added into a group's `sums` in place. The
+    maximum is written into its element: assigned, it would be copied there,
+    a card-to-card copy that the run's mode waits for
+    (training/metrics/one_copy_staging_20261218/DESIGN.md, note 1)."""
+    sums[0] += diff.abs().sum()
+    torch.maximum(sums[1], diff.abs().max(), out=sums[1])
+    sums[2] += diff.sum()
+    sums[3] += (diff * diff).sum()
+    sums[4] += ce.sum()
+    sums[5] += error.sum()
+
+
 class _HeldMemories:
     """The memories a recomputed step reads, for its two forwards: the
     router's tensor, in the graph, for the first; from `release` on, a copy
@@ -351,12 +364,7 @@ class GamePass:
                 loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
             total = total + loss
             router.wrote(steps, mem_padded, [p.shadow for p in positions])
-            sums[0] += diff.abs().sum()
-            sums[1] = torch.maximum(sums[1], diff.abs().max())
-            sums[2] += diff.sum()
-            sums[3] += (diff * diff).sum()
-            sums[4] += ce.sum()
-            sums[5] += error.sum()
+            _add_readings(sums, diff, ce, error)
             n += len(live)
             shadow += sum(p.shadow for p in positions)
             steps_run += 1

@@ -192,9 +192,17 @@ def _write_targets(hv: Dict[str, np.ndarray], rows: Sequence[int], targets: Sequ
 def _log_softmax_masked(logits: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
     """log_softmax over the valid entries of each row (-inf elsewhere). A
     row with no valid entry is read whole: its values are never gathered,
-    and an all -inf row would put NaN in the backward pass."""
+    and an all -inf row would put NaN in the backward pass.
+
+    The -inf entries are selected with `where`. An out-of-place
+    `masked_fill` clones its input, in the forward and in its backward,
+    and on the card a clone is a card-to-card copy, which the run's mode
+    waits for (training/metrics/one_copy_staging_20261218/DESIGN.md, note
+    1). The values are the same to the bit, and so is the gradient:
+    `where`'s is where(valid, grad, 0), `masked_fill`'s
+    grad.masked_fill(~valid, 0) (tests/test_exact_no_copies.py)."""
     valid = valid | ~valid.any(dim=-1, keepdim=True)
-    return F.log_softmax(logits.masked_fill(~valid, _NEG_INF), dim=-1)
+    return F.log_softmax(torch.where(valid, logits, _NEG_INF), dim=-1)
 
 
 def legal_log_probs(padded, batch: OwnBatch) -> torch.Tensor:

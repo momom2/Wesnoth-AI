@@ -1,0 +1,5 @@
+pause D, 2026-12-19 06:49:23 to 2026-12-19 06:55:32: exit 0 (read)
+the card probe before the check: read right in 2.5 s
+note1 (fix/exact-no-copies at 409c7857, rc=0 in 339 s): ADOPT: exact: yes; speed: faster. Next: may go into a later pin move, with its branch merged and its departure written first
+  note1: exact yes, loss and sums the same True, not repeated by the old way {'encoder.end_turn_token': 56.0}, past the old way's spread []; seconds a take old 64.06, new 63.78 (+0.44% saved; takes of one way within 0.25 s); group {'chunk': 150, 'group': 20, 'game_sides': 4, 'decisions': 661, 'time_steps': 167}
+Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch, with its probe, before the STOP file goes)
