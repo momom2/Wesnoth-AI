@@ -971,4 +971,167 @@ F's runner (`run_pause_f`).
 
 ## Result
 
-Not run yet.
+**Run on 2026-12-19, 16:05:39 to 16:15:53, in a stop of its own: exit 0
+(read). The speed check reads ADOPT: exact `yes`, acts `yes`, faster.
+The copies-in-queue mode took 35.64 s a take against the run's mode's
+37.62 s: 5.25% less time, against the bar of 2%, with the takes of one
+way within 0.09 s. The loss and the six sums were the same to the bit in
+all six takes, no new take showed the copy engine busy, and no take
+spilled. `--check-relaunch` exits 0 with a fresh probe. Nothing asks for
+`LAUNCH_WAIT`.**
+
+The records are in `result/`: the runner's `results.json`,
+`summary.txt`, `runner.log` and `relaunch_probe.log`, and the speed
+check's `speed/result.json`, `speed/takes.jsonl` and
+`speed/engines.jsonl` (the card's engines and memory every 2 s, as its
+sampler read them). Each was read for machine facts before it was
+copied. None holds a program's name, a count of restarts or an uptime, so
+each is copied whole (`engines.jsonl`'s `others_busy_pid` is a bare
+process number, with no name). The registration is the entry "written at
+14:20" (`docs/large_network_prereg_20261204.md` lines 6723 to 7059),
+accepted in the entry of 14:44 (line 7069).
+
+- **The stop.** The run's session wrote the STOP at 16:02:49 ("pause F,
+  2026-12-19: note 3's speed check on the run's code"), and the teaching
+  ended at it at 16:05:20, its state saved at step 4,724 (the prereg's
+  entry of 16:06, lines 7160 to 7164). Step 4,724 took chunk 161's group
+  5 at 16:03:08. The runner started at 16:05:39, 19 s after the tool's
+  end.
+- **The checks before the pause** passed at 16:05:42 with 35.9 min left
+  (`preflight.json`, in `results.json`):
+  - the pause's STOP alone in the run's folder (no `LAUNCH_WAIT`, no
+    `LEG_OPEN`), and no tool of the run alive;
+  - no display reset and no driver start in the hour before;
+  - pause E's `verdict.json` PASS, and the speed check's gate, read first
+    (`f_checks.order_test_problem`), refused nothing;
+  - note 3's worktree at 73269ce1 and clean, and the ROCm venv's wheel
+    serving the Rust core (phase 44, current);
+  - nothing taken out of the runner's environment.
+  - The teaching's last step (4,724) kept its layers together and read
+    923 MB held by the user's programs and 3,889 MB its own.
+- **The card probe** read right in 2.2 s, every launch waited for, in
+  float32 and float16, every element (`card_probe.log`).
+- **The speed check** (`speed_check.py` from `exp/no-drain-mode` at
+  73269ce1, unserialized) ran from 16:05:57, cut at 33.7 min. It ended
+  rc=0 in 584 s by `run_tool`'s count (596 s by the runner's clock,
+  which also counts its own reads before and after): 9.7 minutes, under
+  the 14 to 22 expected, since its group held 130 time steps.
+  - Its six takes ran in the registered order, each a fresh process
+    under its way's settings alone (`AMD_SERIALIZE_COPY=3` for the old,
+    `PAL_DISABLE_SDMA=1` for the new). They started at 16:06:00,
+    16:07:39, 16:09:13, 16:10:48, 16:12:27 and 16:14:06: 94 to 99 s
+    each, against a cut of 15 minutes.
+  - No display reset and no driver start: Windows was read 58 times
+    while it ran, and once after `CARD_DONE` (0 and 0 since the pause
+    began). No HIP error's text, and no process left alive.
+  - The run's folder: the STOP the same before and after it, and no
+    `LAUNCH_WAIT` or `LEG_OPEN` after it. Its `OPEN` is gone and it wrote
+    no `FAULT`.
+- **The group:** chunk 161, group 8, from the state at step 4,724: 4
+  game-sides, 473 decisions, 130 time steps, 186 parameters. The takes
+  take the first group of at most 200 time steps from the teaching's
+  next (group 6) on ("Running it", step 1). Its replay took 2.6 to 3.0 s
+  a take.
+- **Its reading, by its rule** ("What decides"; `speed_rule.decide` at
+  73269ce1; the prereg's lines 6866 to 6895):
+  - *Exact: yes.*
+    - The loss (825.9086303710938, `000000e044cf8940`) and the six sums
+      are the same to the bit in all six takes.
+    - 185 of the 186 parameters are the same to the bit in all nine
+      comparisons (takes 2 to 6 against the first old take, takes 3 to 6
+      against the first new).
+    - The one that differs, `encoder.end_turn_token` (the token row every
+      position reads, 1,024 elements), is not repeated by the old way
+      itself: takes 4 and 5 differ from take 1 in 65 and 83 elements, by
+      up to 555 float32 spacings. The new takes differ from take 1 in 78,
+      65 and 72 elements, by up to 555. None is past the old way's
+      spread, so the rule sets it aside (`speed_rule.py` lines 86 to 88).
+      The largest difference in it is 1.5e-11, and the gradient's norm
+      agrees to 1.5e-16 of itself or exactly.
+    - That spread of the old way's is wider in spacings than in pause C
+      (16) and pause D (56). Here the rule's allowance came from the old
+      way's own takes, not from its fixed 32 (`UNREPEATED_ULPS`, line
+      58). Recorded, not part of the rule.
+  - *Acts: yes.*
+    - The copy engine's busiest share over the timed gradient: 1.0%,
+      1.3% and 10.7% in the old takes; 0 in each new take (17 to 19
+      readings a take).
+    - The compute engine's busiest share, as Windows counts it: 93 to 94%
+      in the old takes, 99 to 102% in the new.
+    - No spill: the takes' use of the main memory the card reads through
+      rose by 0 MB over every take's timed gradient, old and new. The
+      other programs held 923 MB throughout, and the takes' own memory
+      reached at most 2,957 MB (`engines.jsonl`).
+  - *Faster,* seconds by take:
+
+    | Take | Way | Seconds | Gradient | Reads | Writes | Untimed warm-up | Ended |
+    |---|---|---|---|---|---|---|---|
+    | 1 | old | 37.67 | 37.40 | 0.18 | 0.08 | 39.97 | 16:07:26 |
+    | 2 | new | 35.65 | 35.38 | 0.19 | 0.08 | 37.84 | 16:09:00 |
+    | 3 | new | 35.63 | 35.35 | 0.19 | 0.08 | 37.94 | 16:10:35 |
+    | 4 | old | 37.57 | 37.31 | 0.19 | 0.08 | 39.93 | 16:12:14 |
+    | 5 | old | 37.61 | 37.36 | 0.18 | 0.08 | 40.00 | 16:13:53 |
+    | 6 | new | 35.64 | 35.36 | 0.20 | 0.08 | 37.83 | 16:15:28 |
+
+    - The means: old 37.62 s, new 35.64 s, 1.98 s less: 5.25% saved,
+      against the bar of 2%. The takes of one way lie within 0.09 s (old)
+      and 0.03 s (new), so the gap is about 21 times the larger spread.
+    - By part: the gradient carries the gain, 37.36 to 35.36 s (5.34%
+      less). The reads (0.182 to 0.195 s) and the writes (0.079 to 0.084
+      s) took a little longer in the new way.
+    - The untimed warm-up gradients read the same gain: 39.97 s against
+      37.87 s on average, 5.25% less.
+    - A time step of the group's gradient took 0.287 s in the old way and
+      0.272 s in the new. The run's own steps on 9bb85614, on groups of
+      at most 200 time steps, took 0.124 to 0.388 s a time step (median
+      0.306; "Every launch, and the one departure").
+- **The takes, on every end:** 6 of 6 recorded, in the registered order,
+  each under its way's settings alone. The old takes repeated their loss
+  and sums to the bit, as in pauses C and D, so that reading asks for
+  nothing.
+- **After it.** `CARD_DONE` at 16:15:42, `ENDED` at 16:15:53 ("0 read").
+  No `OPEN`, `NOT_ORDINARY` or `FAULT` stands. `--check-relaunch` ended
+  at 16:16:15 with exit 0: its probe, started at 16:16:12, read right in
+  2.4 s, and nothing of the pause stood. That is 10 min 55 s from the
+  tool's end at the STOP to the end of the check, against the bound's 45
+  min. `relaunch_probe.log` holds a second run of `--check-relaunch`'s
+  probe, at 16:17:25, before the relaunch; it read right too.
+- **What it does not show** ("What it does not show", above), as read
+  now:
+  - the run in the mode: one group of 130 time steps six times, not a
+    leg. D, the mode's number in the run, reads the run's own steps;
+  - faults of the mode over longer runs: the order test read the mode's
+    commands, the takes read one group's gradient to the bit, and neither
+    reads a thousand steps;
+  - another driver: the speed check's gate held it to the one the order
+    test read PASS on;
+  - the card's room over a leg: the takes reached 2,957 MB of the card on
+    130 time steps, where the run's own process read 3,889 MB at step
+    4,724 and has run groups of up to 1,066 time steps. A spill over a
+    leg is a kill criterion of the mode's departure;
+  - the refresh of departure 13's float16 copy after a step's writes,
+    untimed in both ways (about 6 ms a step by note 3's estimate). It
+    waits in the old way and not in the new, so the 5.25% leaves out a
+    little of the mode's gain, not of its cost.
+- **What follows** ("What the session does with each outcome", ADOPT;
+  the prereg's lines 6879 to 6881):
+  - The result went to the run's session at about 16:17. The teaching's
+    `runner.log` has its next leg started at 16:17:54 on 554355c3,
+    "copies waited for": nothing in this pause changed the run.
+  - The mode's departure, drafted in note 3's README ("The mode's
+    departure (draft, not in effect)", lines 530 to 622 at 73269ce1),
+    may now be written into the prereg. It is the run session's to
+    write. Its number is the next free one: 16, since departure 15 is
+    the averages of the weights (the entry of 14:44).
+  - It takes effect only on its own conditions ("Before it takes
+    effect", lines 570 to 588 at 73269ce1). Items 2 (the order test's
+    PASS on the driver in use: pause E) and 3 (ADOPT: this pause) are
+    met. Item 1 asks that departure 14's speed reading be recorded (the
+    entry of 16:06) and that no window of D hold a step from before
+    departure 14's move or of any other change. The window before is the
+    200 steps before the switch, all after the move at step 4,623, so
+    the switch comes at step 4,823 at the earliest. Departure 15's switch
+    at step 5,000 is another change no window of D may hold, so the run's
+    session orders the two. Item 4 asks for `exp/no-drain-mode` merged
+    with `main` and its CI green, and item 5 (the user's yes first, or
+    the change said after) is the run session's call.
