@@ -22,17 +22,25 @@ What reads a pause's own constants is pause C's, with pause D's constants:
   `tools_alive`;
 - `pause_alive` and `relaunch_check` read RUNNER, and `relaunch_check` also
   reads note 1's own markers in its folder (NOTE1): its FAULT, and its OPEN
-  left standing (one_group_old_new.py's own, README.md "Stops");
+  left standing (one_group_old_new.py's own, README.md "Stops"), and the
+  runner's own end: ENDED missing with no runner alive, or ENDED without
+  CARD_DONE where the start was not refused;
 - `relaunch_status` is pause C's with its texts naming pause D and
   departure 13.
+
+Pause D's own: `card_events_now`, Windows' display resets and starts of the
+display driver read in this process while note 1's check runs (the
+runner's poll).
 """
 from __future__ import annotations
 
 import os
 import time
 from pathlib import Path
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
+from scripts.local_machine import DISPLAY_CLASS
+from scripts.windows_api import event_count
 from training.metrics.pause_c_20261219 import checks as C
 
 PAUSE_STOP_PREFIX = "pause D"            # how the orchestrator's STOP file begins (README.md, "Running it")
@@ -61,6 +69,40 @@ set_priority = C.set_priority
 stop_text = C.stop_text
 wheel_status = C.wheel_status
 worktree_problem = C.worktree_problem
+
+# Each in-process reading of Windows' logs while note 1's check runs is given up past this. The teaching's guard
+# reads the same way in 10 ms (scripts/teach_local.py, `display_resets`); a reading given up is left to end by
+# itself, and while two of them hang the next is refused at once (scripts/windows_api.py, `answer_within`).
+EVENTS_QUERY_S = 5.0
+PNP_LOG = "Microsoft-Windows-Kernel-PnP/Configuration"    # the display driver's starts (display_driver_starts_since)
+
+
+def card_events_now(since: float, timeout_s: float = EVENTS_QUERY_S) -> Optional[str]:
+    """While note 1's check runs (run_pause_d.py, `Pause.poll`): the display
+    resets (System event 4101) and the starts of the display driver (events
+    400 and 410 of PNP_LOG for the display class) since `since` (epoch
+    seconds), read in this process through the event log's API
+    (windows_api.event_count), with the queries of the teaching's guard
+    (scripts/teach_local.py, `display_resets`) and of
+    scripts/local_machine.py's `display_driver_starts_since`. Their text
+    when either count is above 0. None when both read 0, and when a count
+    cannot be read or is not read within `timeout_s`: the reading after
+    CARD_DONE (`card_history`, strict) covers the whole pause, an unread
+    count there counted as a reset."""
+    start = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(since))
+    queries = (("display reset(s)", "System", f"*[System[(EventID=4101) and TimeCreated[@SystemTime>='{start}']]]"),
+               ("start(s) of the display driver", PNP_LOG,
+                f"*[System[(EventID=400 or EventID=410) and TimeCreated[@SystemTime>='{start}']] and "
+                f"EventData[Data[@Name='ClassGuid']='{DISPLAY_CLASS}']]"))
+    seen = []
+    for what, channel, xpath in queries:
+        try:
+            n = event_count(channel, xpath, timeout_s)
+        except Exception:                       # not read in time, or an error of the reading's own: not read
+            continue
+        if n:
+            seen.append(f"{n} {what} since {time.strftime('%H:%M', time.localtime(since))} (read while it ran)")
+    return "; ".join(seen) or None
 
 
 def tools_alive(names: Sequence[str] = RUN_TOOLS) -> List[str]:
@@ -140,9 +182,11 @@ def preflight(run: Path, python: Path, games_run: Path, worktrees: Sequence[Tupl
 def pause_alive(out: Path) -> List[str]:
     """The processes of the run or of the pause alive (`tools_alive`): the
     run's tools and the pauses' programs, any python process whose command
-    line names the pause's folder (every process of note 1's check carries
-    it), and the pause's runner until it writes ENDED: after CARD_DONE it is
-    on the CPU, but it still reads the check's end, which may be a fault."""
+    line names the pause's folder (note 1's check and its worker carry it;
+    their replay's processes, started by spawn, do not: the runner counts
+    those as its descendants while the check runs), and the pause's runner
+    until it writes ENDED: after CARD_DONE it is on the CPU, but it still
+    reads the check's end, which may be a fault."""
     names = RUN_TOOLS + (str(out), out.as_posix())
     if (out / ENDED).is_file():
         return [line for line in tools_alive(names) if RUNNER not in line]
@@ -161,6 +205,11 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
     - Note 1's own OPEN in its folder (NOTE1) with no runner alive: its
       takes ended without the check reading their end; its own FAULT.
     - NOT_ORDINARY or FAULT in --out.
+    - The runner's own end, once it has started (its runner.log in --out)
+      and no runner lives: no ENDED (killed, or the machine went down,
+      perhaps between a part's end and the readings that cover it), or
+      ENDED without CARD_DONE where the start was not refused (ENDED
+      beginning "2 not started": nothing ran on the card).
     Each stands until LAUNCH_WAIT is in the run's folder: whoever runs the
     pause writes it there (the pause never writes in that folder), after
     checking the card for a FAULT."""
@@ -191,6 +240,19 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
                             + ("Check the card with a small serialized product; if HIP is wedged, restart the "
                                "machine with the STOP file in place. Then " if path.name == FAULT else "")
                             + f"write LAUNCH_WAIT in {run} with this text (CLAUDE.md, 'The desktop's GPU')")
+    if (out / "runner.log").is_file() and not waited and not runner:
+        ended = (out / ENDED).read_text(encoding="utf-8", errors="replace").strip() if (out / ENDED).is_file() \
+            else None
+        why = None
+        if ended is None:
+            why = (f"no {ENDED} in {out}, and no runner alive: the runner ended without writing it (killed, or the "
+                   f"machine went down), so the readings after the card's last part (Windows since the pause "
+                   f"began, the check's end) may be missing. Treat the pause as faulted")
+        elif not (out / CARD_DONE).is_file() and not ended.startswith("2 not started"):
+            why = (f"{ENDED} stands without {CARD_DONE} in {out} ({ended[:200]}): a process of the pause may have "
+                   f"outlived it on the card. Treat the pause as faulted")
+        if why:
+            blockers.append(f"{why}; write LAUNCH_WAIT in {run} with this text (CLAUDE.md, 'The desktop's GPU')")
     return blockers
 
 

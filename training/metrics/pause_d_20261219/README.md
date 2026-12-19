@@ -39,10 +39,16 @@ this pause too. Each is met here:
 3. **Pause A's kill criteria:** "Stops". A display reset or a HIP error
    ends the pause at once, nothing more runs on the card, the run's
    session is told, and it relaunches nothing until the card is shown to
-   compute.
+   compute. While note 1's check runs, the runner reads a HIP error's
+   text in its logs every 2 s, and Windows' display resets and starts of
+   the display driver every 10 s, in its own process; either kills the
+   check on sight. Before the check, and once after `CARD_DONE`, Windows
+   is read again ("Before and after each part").
 4. **A fresh process computes on the card after the last part:** "The
    card probe" and `--check-relaunch` ("Running it", step 6).
-5. **The bound,** 45 minutes from "stopped": "The bound".
+5. **The bound,** 45 minutes from "stopped": "The bound". With no word at
+   75 minutes, the run's session runs `--check-relaunch` itself and
+   follows it ("The bound").
 6. **Whether any part reads the pinned worktree** (none does): "The
    pinned worktree".
 7. **The STOP file:** "Running it", step 1.
@@ -98,6 +104,8 @@ order:
    fault (exit 5) when its end may be the card's ("The card probe").
 5. **Note 1's check,** started only with 30.5 minutes left and the card
    free of the user's programs, and cut at 29 minutes ("The bound").
+   While it runs, the runner reads its logs for a HIP error and Windows
+   for a display reset or a start of the driver, and kills it on sight.
 6. **`CARD_DONE`**, once no process of the pause is alive. Nothing of the
    pause is on the card from then on.
 7. **On the CPU:** one reading of Windows since the pause began,
@@ -146,16 +154,33 @@ As pause C's ("Before and after each part" in
     files in `note1\`, its `takes.log` among them): a HIP error's text
     there ends the check at once, its process tree killed, and the pause
     with a fault;
+  - every 10 s, Windows: the display resets and the starts of the
+    display driver since the pause began (`d_checks.card_events_now`).
+    They are read in the runner's own process through the event log's
+    API, the way the teaching's guard reads its resets before every step
+    (`scripts/teach_local.py`, `display_resets`), with its query of the
+    resets and `scripts/local_machine.py`'s of the driver's starts. On
+    the desktop on 2026-12-19 these readings took 3 to 12 ms and counted
+    what the PowerShell readings count. One above 0 ends the check at
+    once, its process tree killed, and the pause with a fault. A count
+    that cannot be read, or is not read within 5 s, is passed over here:
+    the reading after `CARD_DONE` covers the whole pause. No reading
+    starts within 10 s (two queries of 5 s) of the check's cut, so none
+    can hold the cut back;
   - an `ABORT` file.
 - **After it,** whatever ended it:
   - its processes are given 8 s to be gone. One still alive is a fault,
     and `CARD_DONE` is not written. They are each process recorded during
     it that still lives with the same start time, and any python process
-    whose command line names the output folder (every process of the
-    check carries it there);
+    whose command line names the output folder. The check and its worker
+    carry the folder in their command lines. Their replay's processes,
+    started by spawn, do not; the runner records them as its descendants
+    while the check runs;
   - `CARD_DONE`, then Windows since the pause began, read once (below);
-  - then a HIP error in its console and its logs, and its end
-    (`d_readings.read_note1`, "How the runner reads note 1's ends").
+  - then a HIP error in its console and its logs, or a HIP error or a
+    reset the poll saw; for a stop by `ABORT`, its own `FAULT`, then its
+    own `OPEN`; and its end (`d_readings.read_note1`, "How the runner
+    reads note 1's ends").
 - **After `CARD_DONE`,** once (`Pause.windows_after`): a settle of 10 s,
   then the display resets and the starts of the display driver since the
   pause began, which covers the probe, the check and every gap. It is
@@ -261,9 +286,20 @@ README gives what it reads; in short:
 
 ### How the runner reads note 1's ends
 
-`d_readings.read_note1`, after the ends every part shares (a display
-reset or a driver start, a HIP error's text, a process left alive, a
-crash's status, the runner's cut, `ABORT`), in this order:
+First the ends the runner reads itself (`Pause.tool`), in this order:
+
+| What the runner finds | Verdict | Pause's exit |
+|---|---|---|
+| a process of it still alive 8 s after its end | FAULT, and no `CARD_DONE` | 5 |
+| a display reset or a driver start since the pause began, in the one reading after `CARD_DONE` | FAULT | 5 |
+| a HIP error's text in its console or logs, or a HIP error or a reset the poll saw while it ran (it was then killed on sight) | FAULT | 5 |
+| `ABORT` read after it wrote its own `FAULT` (in its `OPEN`'s place) and before it exited | FAULT, with its `FAULT`'s text | 5 |
+| `ABORT` while its takes ran (its `OPEN` stands) | STOPPED, and `NOT_ORDINARY`: an end of its takes it did not read | 2 |
+| `ABORT` before its takes began (no `OPEN` of its own) | STOPPED, ordinary | 2 |
+| a status over 255 (a crash) | FAULT | 5 |
+| still alive at the runner's cut | FAULT: it may have hung | 5 |
+
+Then its own end (`d_readings.read_note1`), in this order:
 
 | What the runner finds | Verdict | Pause's exit |
 |---|---|---|
@@ -273,10 +309,6 @@ crash's status, the runner's cut, `ABORT`), in this order:
 | exit 2, its console saying "not started, the card is the user's" (line 332) or "stopped (" (line 367) | STOPPED | 2 |
 | exit 2 otherwise (a refusal, its worker's refusal, "not read: ...", line 374) | NOT RUN | 3 |
 | any other end: exit 0 without a decision, exit 1, 3 or any status none of its own | FAULT: none of its own ends (its README, "After a fault") | 5 |
-| a status over 255 (a crash) | FAULT | 5 |
-| still alive at the runner's cut | FAULT: it may have hung | 5 |
-| `ABORT` before its takes began (no `OPEN` of its own) | STOPPED, ordinary | 2 |
-| `ABORT` while its takes ran (its `OPEN` stands) | STOPPED, and `NOT_ORDINARY`: an end of its takes it did not read | 2 |
 
 Every FAULT and every end not read as ordinary goes to `NOT_ORDINARY`;
 each verdict's next step is in "What the session does with each
@@ -284,19 +316,27 @@ outcome".
 
 ## The bound
 
-From the run's session's "stopped": the pause launched within 4 minutes;
-`CARD_DONE` within 36 minutes of the launch; `ENDED` within 2 minutes
-more; `--check-relaunch` ended within 3 minutes of `ENDED`. 4 + 36 + 2 + 3
-= 45, the run's session's bound. `runner.log`'s line `pause D started at`
-names the three times. `test_the_bound_holds_on_every_path` asserts the
-arithmetic below from the code's constants, and
+From the run's session's "stopped":
+- the pause launched within 3 minutes;
+- 1 minute for the runner's start after the launch (seconds: WMI's
+  create, the venv's launcher, the imports, no torch) and for this
+  session's noticing `ENDED` (it watches for it every few seconds);
+- `CARD_DONE` within 36 minutes of the runner's start;
+- `ENDED` within 2 minutes more;
+- `--check-relaunch`, started on `ENDED`, ended within 3 minutes.
+
+3 + 1 + 36 + 2 + 3 = 45, the run's session's bound. `runner.log`'s line
+`pause D started at` names the three times, from the runner's start.
+`test_the_bound_holds_on_every_path` asserts the arithmetic below from the
+code's constants, and
 `test_note1s_own_timeouts_are_the_codes` reads the timeouts it counts from
 the modules note 1's check imports (`scripts/local_machine.py`,
 `scripts/gpu_yield.py`, `two_steps_both_ways.py`), which are the same at
 409c7857 and here.
 
 The 36 minutes count from the runner's start, its checks included
-(`--pause-min`). Each piece, with every query at its timeout:
+(`--pause-min`). Each piece, at most with every query answering just short
+of its timeout:
 
 | Piece | At most | Expected |
 |---|---|---|
@@ -305,7 +345,7 @@ The 36 minutes count from the runner's start, its checks included
 | The card probe | 2.3 min: 120 s, its two graces of 5 s, a settle of 10 s | about 15 s |
 | The reads again before note 1 | 7.5 min: Windows (6 min), the user's programs (1.5 min) | a few seconds |
 | Note 1's check | 29 min, its cut. It starts only with 30.5 min left | about 10 min |
-| Kept with note 1's cut | 1.5 min: the runner's `run_tool`'s two git calls of 30 s, made before its cut's clock starts; the kill's two graces of 10 s; 8 s for its processes to be gone; 2 s for the process lists | about 10 s |
+| Kept with note 1's cut | 1.5 min: the runner's `run_tool`'s two git calls of 30 s, made before its cut's clock starts; the kill's two graces of 10 s; 8 s for its processes to be gone; 2 s for the process lists. The poll's readings of Windows add nothing: none starts within their 10 s of the cut | about 10 s |
 | From `CARD_DONE` to `ENDED` | 2 min: a settle of 10 s, one reading of Windows given up at 100 s, the records | about 15 s |
 | `--check-relaunch`, from `ENDED` | 3 min: the user's programs (two queries of 20 s), the probe (120 s and its graces of 5 s), 10 s for the process lists | about 30 s |
 
@@ -333,15 +373,21 @@ The 36 minutes count from the runner's start, its checks included
   against a worker stuck in the driver).
 - **Note 1 starts only with 30.5 minutes left** (its cut and the 1.5
   minutes kept after it), read before any query and again after them.
-  So `CARD_DONE` stands within 36 minutes of the launch on every path.
+  So `CARD_DONE` stands within 36 minutes of the runner's start on every
+  path that writes it.
 - **When Windows answers,** the checks, the user's programs, the probe and
   the reads again take about a minute, and note 1 starts with about 35
-  minutes left. If every query ran to its timeout, the checks and the
-  user's programs alone would take 9.8 minutes, leaving 26.2: under the
-  probe's and note 1's 32.8, so the probe does not run either, and
-  `CARD_DONE` follows at once (NOT STARTED, exit 2). Were the probe run
-  then, the reads before note 1 would bring the total to 19.6 minutes,
-  leaving 16.4 of the 30.5 it needs.
+  minutes left. If every query answered just short of its timeout, the
+  checks and the user's programs alone would take 9.8 minutes, leaving
+  26.2: under the probe's and note 1's 32.8, so the probe does not run
+  either, and `CARD_DONE` follows at once (`2 stopped: not started`).
+  Were the probe run then, the reads before note 1 would bring the total
+  to 19.6 minutes, leaving 16.4 of the 30.5 it needs. A query that does
+  not answer by its timeout refuses the start there: a git call,
+  `kernel_status.py` or a query of Windows' logs refuses at the checks
+  before the pause, and the card's counters, read failing closed, read as
+  the user's. Either way the pause ends `2 not started`, with nothing on
+  the card and no `CARD_DONE`.
 - **A call before the pause that does not answer is ended with its
   process tree** (pause C's `checks.bounded_run`; pause C's README, "The
   bound", says why Git's and the venv's launchers need it).
@@ -353,11 +399,32 @@ The 36 minutes count from the runner's start, its checks included
 - **A process stuck in the driver** may not die when it is killed. Then
   `CARD_DONE` is not written: the runner writes `FAULT` and `ENDED`
   without it. With no `CARD_DONE` by the time in `runner.log`, treat the
-  pause as faulted ("Stops").
-- **At 75 minutes from "stopped" with no word,** the run's session
-  relaunches if no program of the pause is alive (its condition 5), and
-  otherwise messages this session and waits.
-- **Expected in all:** about 12 minutes from the launch to `ENDED`.
+  pause as faulted ("Stops"), unless `ENDED` begins `2 not started`:
+  nothing ran on the card, and no `CARD_DONE` comes.
+- **At 75 minutes from "stopped" with no word,** the run's session does
+  not relaunch on the process list alone. If a program of the pause is
+  alive (a python process whose command line names `run_pause_d`,
+  `one_group_old_new`, `card_probe` or `pause_d_20261219`), it messages
+  this session and waits. Otherwise it runs, from
+  `C:\Users\momom2\wt\paused`,
+
+      C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe training\metrics\pause_d_20261219\run_pause_d.py --check-relaunch
+
+  and follows its exit:
+  - **0:** relaunch;
+  - **4** for a marker (`OPEN`, `NOT_ORDINARY` or `FAULT`, the pause's or
+    note 1's own, or the runner's end with no `ENDED`, or `ENDED` without
+    `CARD_DONE` where the start was not refused): write `LAUNCH_WAIT` in
+    the run's folder with the text it prints, run it again, and relaunch
+    on 0;
+  - **4** for a process alive or the user's card: wait, and run it again;
+  - **6:** relaunch nothing (the card is not shown to compute); the STOP
+    stays, and a restart is the run's session's to order.
+
+  `--check-relaunch` reads every marker the pause leaves, its own end
+  included, so a session that went silent cannot leave a fault unread.
+- **Expected in all:** about 10 minutes of the card, about 12 from the
+  launch to `ENDED`.
 
 ## What decides (note 1's own rule, written on its branch before it runs)
 
@@ -436,10 +503,17 @@ Departure 13's relaunch does not wait on the verdict, only on
   read stops the pause (exit 2).
 - **A fault ends the pause at once** (exit 5, `FAULT` in the output
   folder). Nothing more runs on the card. It is any of:
-  - a display reset or a start of the display driver, before the check
-    (since the pause began) or in the one reading after `CARD_DONE`. A
-    count of the resets that cannot be read, or is not read within 100 s,
-    counts as one;
+  - a display reset or a start of the display driver since the pause
+    began, read:
+    - before the check. There a count that cannot be read stops the pause
+      (exit 2, no fault), and the reading after `CARD_DONE` covers it
+      again;
+    - while the check runs, every 10 s in the runner's process, the check
+      ended on sight. There a count that cannot be read, or is not read
+      within 5 s, is passed over, the reading after `CARD_DONE` covering
+      it;
+    - in the one reading after `CARD_DONE`. There a count of the resets
+      that cannot be read, or is not read within 100 s, counts as one;
   - a HIP error's text in the check's console or in its logs, read every
     2 s while it runs, the check ended on sight; in the probe's log, read
     once the probe has ended;
@@ -449,8 +523,9 @@ Departure 13's relaunch does not wait on the verdict, only on
     then not written while one lives;
   - the probe's end that may be the card's ("The card probe");
   - an end of the check's read as FAULT ("How the runner reads note 1's
-    ends"): its exit 5 or its `FAULT`, its `OPEN` left standing after its
-    end, or an end none of its own.
+    ends"): its exit 5 or its `FAULT` (also when `ABORT` stopped it after
+    it wrote its `FAULT`), its `OPEN` left standing after its end, or an
+    end none of its own.
 - **`OPEN` stands in the output folder while a part runs on the card:**
   the probe and the check. It is removed once the runner has read the
   part's end. Left standing with no runner alive, it means a runner
@@ -465,7 +540,9 @@ Departure 13's relaunch does not wait on the verdict, only on
   right. So does a count of the driver's starts that could not be read
   after `CARD_DONE`.
 - **Any of `FAULT`, `NOT_ORDINARY` or `OPEN` left standing in the output
-  folder, or note 1's own `FAULT` or `OPEN` left standing in `note1\`,**
+  folder, note 1's own `FAULT` or `OPEN` left standing in `note1\`, or a
+  runner that started (its `runner.log`) and is gone with no `ENDED`, or
+  with `ENDED` but no `CARD_DONE` where the start was not refused,**
   means `LAUNCH_WAIT` in the run's folder before the teaching goes on
   (`CLAUDE.md`, "The desktop's GPU"), with the text `--check-relaunch`
   prints. The pause never writes in the run's folder: the session that
@@ -496,14 +573,21 @@ Departure 13's relaunch does not wait on the verdict, only on
 - The runner runs from this worktree, note 1's check from `wt\note1` with
   that worktree as its working folder. The probe runs from an empty
   temporary folder with `-I`.
-- No code in note 1's worktree or in this one (`scripts`, `tools`,
+- No Python code in note 1's worktree or in this one (`scripts`, `tools`,
   `wesnoth_ai`, `training`, `tests`, `conftest.py`, `pytest.ini`) names
   that folder or its parent but:
   - the check's `PINNED_ROOT` (`one_group_old_new.py` line 89), which it
     reads to refuse a checkout or an output folder under it;
   - pause A's `run_pause_a.py` (line 84), which pause D does not run;
-  - this branch's relaunch test, which puts the path in a sleeping
-    process's command line.
+  - two tests, each of which puts the path in a sleeping process's
+    command line: pause C's
+    `test_commands_in_the_pinned_worktree_do_not_stop_the_pause`
+    (`tests/test_pause_c_probe_20261219.py` line 291) and this branch's
+    `test_the_process_list_matches_pause_d_s_names`
+    (`tests/test_pause_d_relaunch_20261219.py`).
+
+  Records name it too (pause A's `result/results.json`), and are read by
+  nothing of the pause.
 - No `PYTHONPATH` is set. Neither venv has an editable install, nor a
   `.pth` file but `distutils-precedence.pth`. The Rust core is a wheel
   installed in each venv.
@@ -535,9 +619,14 @@ and note 1's check (`one_group_old_new`).
 - **The pause's own processes** (`watch.survivors` after the check, and
   `d_checks.pause_alive` in `--check-relaunch`) are matched by the output
   folder too: any python process whose command line names it, the runner
-  aside (in `--check-relaunch`, until `ENDED`). So until `ENDED`, start no
-  python process whose command line names `pause_d_20261219`. Read the
-  folder's files with a reader that is not python.
+  aside (in `--check-relaunch`, until `ENDED`). The check and its worker
+  name it; their replay's processes (`tools/pg_positions.py`, started by
+  spawn) do not. The runner records those as its descendants while the
+  check runs (`watch.survivors` reads them), but `--check-relaunch`, run
+  after the runner, would not see one left alive (a CPU process). So until
+  `ENDED`, start no python process whose command line names
+  `pause_d_20261219`. Read the folder's files with a reader that is not
+  python.
 
 ## What it does not show
 
@@ -561,12 +650,13 @@ and note 1's check (`one_group_old_new`).
    branch's CI is green. Then it says "stopped". If a STOP the run wrote
    for a fault stands instead, the pause does not run: that fault comes
    first.
-2. **Within 4 minutes of "stopped",** check that no python process with
+2. **Within 3 minutes of "stopped",** check that no python process with
    `chain_20261207`, `teach_legs_local`, `teach_local` or `pg_teach` in
-   its command line lives, and that `LEG_OPEN` is gone. Hold other
-   sessions' card jobs and their pytest runs until the teaching has
-   started again, and start no python process that names the output
-   folder ("What the process list matches").
+   its command line lives, and that `LEG_OPEN` is gone, then launch (step
+   3). Hold other sessions' card jobs and their pytest runs until the
+   teaching has started again, and start no python process that names
+   one of the 25 names of "What the process list matches" or the output
+   folder.
 3. **Start the runner detached,** from PowerShell in
    `C:\Users\momom2\wt\paused`:
 
@@ -587,10 +677,13 @@ and note 1's check (`one_group_old_new`).
      is neither empty nor a refused start's, and one inside a folder the
      pause reads only.
 5. **Wait for `CARD_DONE`,** by its time, then `ENDED` by its own (its
-   first word is the exit status). An `ENDED` that begins `2 not started`
-   means nothing ran on the card, and no `CARD_DONE` comes. An `ENDED`
-   with no `CARD_DONE` otherwise is a fault (a
-   process of the pause still alive). With neither by the time for
+   first word is the exit status: 0 a decision; 2 not started, the probe
+   not read right, or stopped; 3 NOT RUN, or the runner's own error,
+   whose text says "the runner failed"; 5 a fault). Watch for `ENDED`
+   every few seconds, so that `--check-relaunch` starts on it. An `ENDED`
+   that begins `2 not started` means nothing ran on the card, and no
+   `CARD_DONE` comes. An `ENDED` with no `CARD_DONE` otherwise is a fault
+   (a process of the pause still alive). With neither by the time for
    `CARD_DONE`: treat the pause as faulted, and tell the run's session.
 6. **Then, before the STOP file goes,** from the same folder:
 
@@ -602,9 +695,11 @@ and note 1's check (`one_group_old_new`).
      of the run or of the pause alive, the runner still reading the
      check's end (run it again once `ENDED` stands), the card the user's
      or its counters not read (run it again once it is free; the probe
-     was not run), or `OPEN`, `NOT_ORDINARY` or `FAULT`, the pause's or
-     note 1's own, for which `LAUNCH_WAIT` goes in the run's folder with
-     the text it prints.
+     was not run), or a marker, for which `LAUNCH_WAIT` goes in the run's
+     folder with the text it prints: `OPEN`, `NOT_ORDINARY` or `FAULT`,
+     the pause's or note 1's own, or the runner's end unread (its
+     `runner.log` with no `ENDED` and no runner alive, or `ENDED` without
+     `CARD_DONE` where the start was not refused).
    - **6:** the card is not shown to compute: the probe did not read
      right, or did not finish. Relaunch nothing. Tell the run's session,
      with the probe's line from `relaunch_probe.log`; the restart of the
@@ -627,7 +722,7 @@ All in the output folder:
 | `OPEN` | while a part runs on the card; left standing with no runner alive, an end no runner read |
 | `NOT_ORDINARY`, `FAULT` | ends that mean `LAUNCH_WAIT` in the run's folder |
 | `CARD_DONE` | nothing of the pause is on the card from here on |
-| `results.json` | the verdict, the check's reading (its decision's fields, its group, the forms each take ran), its cut and its end; the probe's reading; Windows since the pause began (`card_since_the_pause_began`); processes left alive (`alive_after_its_end`, `alive_at_the_end`); a HIP error seen while it ran (`hip_seen`) |
+| `results.json` | the verdict, the check's reading (its decision's fields, its group, the forms each take ran), its cut and its end; the probe's reading; Windows since the pause began (`card_since_the_pause_began`); processes left alive (`alive_after_its_end`, `alive_at_the_end`); a HIP error or a reset seen while it ran (`hip_seen`, `reset_seen`) |
 | `summary.txt` | the short version, with what the session does next |
 | `ENDED` | the exit status and why |
 
@@ -637,7 +732,7 @@ All in the output folder:
 |---|---|
 | 0 | the check gave its decision (ADOPT, OPEN or DO NOT ADOPT) |
 | 2 | not started (a check before the pause failed, the card was the user's or its counters could not be read, or too few minutes were left); the probe did not read right, in a way that is not the card's; or stopped (the check's own stop for the user's programs, `ABORT`, or a change in the run's folder or its processes) |
-| 3 | the check gave no decision (NOT RUN) |
+| 3 | the check gave no decision (NOT RUN), or the runner's own error (`ENDED` says "the runner failed"; an error while the check ran also writes `NOT_ORDINARY`) |
 | 5 | a fault |
 | 4 | `--check-relaunch` only: something stands before the teaching may start again, or the card is the user's |
 | 6 | `--check-relaunch` only: the card is not shown to compute |
@@ -651,8 +746,9 @@ All in the output folder:
   package path and takes every function that reads no constant of a
   pause's own as it is (a test reads them as the same objects). What
   reads one (the STOP text's prefix, the runner's name, the tools' names,
-  note 1's markers in `--check-relaunch`) is pause C's code with pause
-  D's constants; its docstring lists each.
+  note 1's markers and the runner's end in `--check-relaunch`) is pause
+  C's code with pause D's constants; its docstring lists each. Its own:
+  `card_events_now`, Windows read in process while the check runs.
 - `d_readings.py`: how the runner reads note 1's ends, and
   `results.json` and `summary.txt`. It uses pause C's `readings.py`
   helpers; pause C's `records.py` names pause C's checks and is not used.
@@ -664,19 +760,22 @@ All in the output folder:
 - `tests/test_pause_d_20261219.py`: on the CPU, with note 1's check
   replaced by a fake at its own path in a fake worktree and the probe
   stood in for: the order, the waits, the registered command, a reset, a
-  HIP error seen while it runs, a process left alive, the bounded reading
-  after `CARD_DONE`, counters that cannot be read, `ABORT` before and
-  during its takes, the runner's cuts, the minutes left, the user's
+  HIP error and a reset read while it runs, a process left alive, the
+  bounded reading after `CARD_DONE`, counters that cannot be read,
+  `ABORT` before and during its takes, the runner's cuts (with no reading
+  of Windows near them), the minutes left, the user's
   programs, a refused start, the checks before the pause, the bound's
   arithmetic and the timeouts it reads from the code. Its harness serves
   the next file.
 - `tests/test_pause_d_ends_20261219.py`: on the CPU, each of note 1's
-  ends (each exit, its `OPEN` left standing, its `FAULT`, an end none of
-  its own, a crash), what the session does with each verdict, and the
-  probe's ends before the check.
+  ends (each exit, its `OPEN` left standing, its `FAULT`, `ABORT` after
+  its `FAULT`, an end none of its own, a crash), what the session does
+  with each verdict, and the probe's ends before the check.
 - `tests/test_pause_d_relaunch_20261219.py`: on the CPU,
-  `--check-relaunch`'s exits 0, 4 and 6 with note 1's own markers, and
-  what the process list matches, with real processes.
+  `--check-relaunch`'s exits 0, 4 and 6 with note 1's own markers and the
+  runner's own end, what the process list matches, with real processes,
+  and the queries of Windows' logs read while the check runs (the
+  teaching's guard's and `local_machine.py`'s).
 
 ## Result
 

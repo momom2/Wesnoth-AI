@@ -34,18 +34,20 @@ the one before it neither faulted nor stopped:
 
 It reads the card's counters and Windows' display resets and starts of the
 display driver before the check, watches its processes and logs while it
-runs (pause C's watch.py), cuts it, reads its end (d_readings.py) and
-records. OPEN stands while a part runs on the card; an end not read as
-ordinary goes to NOT_ORDINARY; a fault ends the pause at once (FAULT, exit
-5). Any of the three, and note 1's own OPEN or FAULT, means LAUNCH_WAIT
-before the teaching goes on (README.md, "Stops"). A file ABORT in --out
-stops the pause.
+runs (pause C's watch.py) and Windows' resets and starts of the driver
+(d_checks.card_events_now, every EVENTS_EVERY_S), cuts it, reads its end
+(d_readings.py) and records. OPEN stands while a part runs on the card; an
+end not read as ordinary goes to NOT_ORDINARY; a fault ends the pause at
+once (FAULT, exit 5). Any of the three, and note 1's own OPEN or FAULT,
+means LAUNCH_WAIT before the teaching goes on (README.md, "Stops"). A file
+ABORT in --out stops the pause.
 
 Exit status: 0 the check gave its decision (ADOPT, OPEN or DO NOT ADOPT); 2
 not started, the probe did not read right, or stopped; 3 the check gave no
-decision (NOT RUN); 5 a fault. --check-relaunch: 0 the teaching may start
-again, 4 not yet (it prints why and what to do), 6 the card is not shown
-to compute: relaunch nothing.
+decision (NOT RUN), or the runner's own error (ENDED says "the runner
+failed"); 5 a fault. --check-relaunch: 0 the teaching may start again, 4
+not yet (it prints why and what to do), 6 the card is not shown to compute:
+relaunch nothing.
 """
 from __future__ import annotations
 
@@ -75,8 +77,9 @@ GAMES_RUN = HOME / "wesnoth_runs" / "simple_loop"
 ROCM = HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe"
 ROUNDS = ("609", "1027")                 # the teaching's games (its command: --rounds 609 1027)
 # The bound (README.md, "The bound"). The run's session relaunches at most 45 minutes after its "stopped"
-# (condition 5): the pause launched within 4 of it, CARD_DONE within PAUSE_MIN of the launch, ENDED within AFTER_MIN
-# more, then the relaunch check, its counters and its probe included, within RELAUNCH_MIN: 4 + 36 + 2 + 3.
+# (condition 5): the pause launched within 3 of it, with 1 more for the runner's start after the launch and the
+# session's noticing ENDED; CARD_DONE within PAUSE_MIN of the runner's start, ENDED within AFTER_MIN more, then the
+# relaunch check, its counters and its probe included, within RELAUNCH_MIN: 3 + 1 + 36 + 2 + 3.
 PAUSE_MIN = 36.0
 AFTER_MIN = checks.AFTER_CARD_DONE_S / 60.0
 RELAUNCH_MIN = 3.0                       # 2 x checks.COUNTERS_TIMEOUT_S, PROBE_TIMEOUT_S, its kill's graces, the lists
@@ -93,6 +96,10 @@ SURVIVOR_WAIT_S = 8.0                    # the check's processes are given this 
 PROBE_MIN = (checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + SETTLE_S) / 60.0    # the probe, cut, ended, settled
 THEIRS_AGAIN_S = 10.0                    # the card's counters read again this much later when they say "the user's"
 POLL_S = 2.0                             # how often the running check's processes, logs and ABORT are read
+# How often the poll reads Windows' resets and starts of the driver while the check runs (d_checks.card_events_now,
+# 10 ms when Windows answers). No reading starts within its two queries' time of the check's cut, so that one given
+# up past its time cannot hold the cut back (Pause.tool).
+EVENTS_EVERY_S = 10.0
 # Note 1's check (one_group_old_new.py at 409c7857) cuts its takes at its own CUT_MIN (line 84). Its end at the
 # latest, every query of its own at its timeout, from its start: the seconds below (README.md, "The bound"), with
 # NOTE1_START_S for its interpreter's start, its imports (no torch: torch loads in its worker, inside the cut) and
@@ -177,7 +184,9 @@ class Pause:
         self.seen: Dict[int, float] = {}          # each process the check started, seen under the runner: its start
         self.before: Dict[int, float] = {}        # the processes under the runner as the check began: not its own
         self.scanned: Dict[Path, int] = {}        # how far the poll has read each of the check's logs
-        self.folder = (str(self.out), self.out.as_posix())    # every process of the check names it
+        self.events_next = self.events_until = 0.0    # when the poll reads Windows next, and none from when (monotonic)
+        # The check and its worker name it; their replay's processes do not, and are recorded in `seen` instead.
+        self.folder = (str(self.out), self.out.as_posix())
         self.windows_read = False
 
     def note(self, msg: str) -> None:
@@ -242,8 +251,11 @@ class Pause:
         """While the check runs, every POLL_S: the processes under the
         runner that were not there as it began, recorded (`survivors`); what
         its logs gained, where a HIP error's text ends it at once (tool()
-        reads it as a fault); and ABORT. The user's programs are the check's
-        own to read (it stops itself, exit 2)."""
+        reads it as a fault); every EVENTS_EVERY_S until `events_until`,
+        Windows' display resets and starts of the driver since the pause
+        began (d_checks.card_events_now), where one ends it at once too;
+        and ABORT. The user's programs are the check's own to read (it stops
+        itself, exit 2)."""
         if self.running is not None:
             now = watch.processes_under(os.getpid())
             self.seen.update({q: t for q, t in now.items() if self.before.get(q) != t})
@@ -251,6 +263,13 @@ class Pause:
             if hip:
                 self.running["hip_seen"] = hip
                 return f"{hip}: ended at once, a fault"
+            t = time.monotonic()
+            if self.events_next <= t < self.events_until:
+                self.events_next = t + EVENTS_EVERY_S
+                events = checks.card_events_now(self.begun_epoch)
+                if events:
+                    self.running["reset_seen"] = events
+                    return f"{events}: ended at once, a fault"
         return "an ABORT file" if (self.out / "ABORT").exists() else None
 
     def survivors(self) -> List[str]:
@@ -330,13 +349,15 @@ class Pause:
         is left of the pause less KILL_RESERVE_MIN, whichever is first. Once
         it has ended, whatever ended it: a fault if a process of it is still
         alive; then CARD_DONE and Windows since the pause began
-        (`windows_after`); a HIP error in its console and its logs; then its
-        reading (d_readings.read_note1). OPEN stands in --out while it runs;
-        it is removed once its end is read, and an end not read as ordinary
-        is recorded (`not_ordinary`): ordinary is one of the check's own
-        ends (a decision, NOT RUN or STOPPED), or the runner's stop (ABORT)
-        before the check's takes began, with no display reset, no start of
-        the driver and no HIP error."""
+        (`windows_after`); a HIP error in its console and its logs, or one
+        or a reset the poll saw; for a stop by ABORT, its own FAULT (a
+        fault), then its own OPEN; then its reading (d_readings.read_note1).
+        OPEN stands in --out while it runs; it is removed once its end is
+        read, and an end not read as ordinary is recorded (`not_ordinary`):
+        ordinary is one of the check's own ends (a decision, NOT RUN or
+        STOPPED), or the runner's stop (ABORT) before the check's takes
+        began, with no display reset, no start of the driver and no HIP
+        error."""
         part = self.part
         t0 = time.time()
         res = self.results["parts"][part.name]
@@ -348,6 +369,10 @@ class Pause:
         try:
             rc, stopped = None, None
             self.before = watch.processes_under(os.getpid())
+            # run_tool's cut comes at least 60 * cut seconds from here (its clock starts after its git calls): the
+            # poll's last reading of Windows starts its two queries' time before that, and ends by the cut.
+            t = time.monotonic()
+            self.events_next, self.events_until = t, t + 60 * cut - 2 * checks.EVENTS_QUERY_S
             self.running = res
             try:
                 rc = run_tool(self.out, part.name, part.argv(self.a.run, self.out), f"{part.name}.log", cut,
@@ -369,12 +394,17 @@ class Pause:
             if after:
                 bad = f"{part.name}: {after}"
                 raise Fault(bad)
-            hip = watch.hip_error(self.part_logs()) or res.get("hip_seen")
-            if hip:
-                bad = f"{part.name}: {hip}"
+            seen_fault = watch.hip_error(self.part_logs()) or res.get("hip_seen") or res.get("reset_seen")
+            if seen_fault:
+                bad = f"{part.name}: {seen_fault}"
                 raise Fault(bad)
             if stopped is not None:
-                opened = d_readings.note1_open(self.out / part.name)
+                # Stopped after it wrote its own FAULT (in its OPEN's place) and before it exited: its fault.
+                its_fault = d_readings.note1_marker(self.out / part.name, checks.FAULT)
+                if its_fault is not None:
+                    bad = f"{part.name}: stopped by the runner ({stopped}) after its own FAULT: {its_fault[:300]}"
+                    raise Fault(bad)
+                opened = d_readings.note1_marker(self.out / part.name, checks.OPEN)
                 # Killed while its takes ran: the check did not read their end (its README, "After a fault").
                 bad = None if opened is None else (f"{part.name}: stopped by the runner ({stopped}) while its takes "
                                                    f"ran: its OPEN stands ({opened[:200]}), an end the check did "

@@ -63,14 +63,14 @@ def read_note1(d: Path, rc: int, part: Dict) -> Dict:
     dec = r.get("decision") if isinstance(r.get("decision"), dict) else {}
     takes = r.get("takes") or []
     console = d.parent / f"{d.name}.log"
-    fault_text = text(d / checks.FAULT).strip()
+    fault_text = note1_marker(d, checks.FAULT)
     out: Dict = {k: dec.get(k) for k in DECISION_KEYS}
     out["seconds_by_way"] = dec.get("seconds")         # each take's seconds; "seconds" is the whole check's time
     out.update({"display_resets": r.get("display_resets"), "display_driver_starts": r.get("display_driver_starts"),
                 "group": {k: takes[0].get(k) for k in ("chunk", "group", "game_sides", "decisions", "time_steps")}
                 if takes else None,
                 "ways": [[t.get("take"), t.get("way"), sorted(set((t.get("forms") or {}).values()))] for t in takes],
-                "its_open_left": (d / checks.OPEN).is_file(), "its_fault": fault_text or None})
+                "its_open_left": (d / checks.OPEN).is_file(), "its_fault": fault_text})
 
     def verdict(v: str, why: str) -> Dict:
         out.update(verdict=v, why=why)
@@ -150,6 +150,7 @@ def write(out: Path, results: Dict) -> List[str]:
     return lines
 
 
-def note1_open(d: Path) -> Optional[str]:
-    """Note 1's OPEN's text when it stands in its folder `d`, else None."""
-    return text(d / checks.OPEN).strip() or "(empty)" if (d / checks.OPEN).is_file() else None
+def note1_marker(d: Path, name: str) -> Optional[str]:
+    """The text of note 1's marker `name` (its OPEN or its FAULT) when it
+    stands in its folder `d`, "(empty)" for an empty one; else None."""
+    return (text(d / name).strip() or "(empty)") if (d / name).is_file() else None

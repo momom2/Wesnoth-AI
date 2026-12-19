@@ -84,6 +84,7 @@ def decided(decision: str, exact: str = "yes", speed: str = "not resolved") -> d
 NOTE1_READ = decided("OPEN")
 OPEN_TEXT = "2026-12-19 10:00:00 the takes run on the card. Left standing with no check alive: a fault\n"
 RESET = "RESET_SEEN"           # a fake that touches this in --out stands for a display reset logged while it ran
+EVENT = "EVENT_SEEN"           # one that only the runner's poll reads (card_events_now), not the reading after
 
 
 def stand_in_machine(monkeypatch) -> SimpleNamespace:
@@ -93,8 +94,9 @@ def stand_in_machine(monkeypatch) -> SimpleNamespace:
     alive, `w.theirs` the card's counters (card_theirs); `w.reads` notes,
     at each reading of the resets, whether CARD_DONE stood. Pause C's
     card_history, which pause D's checks call, reads them in pause C's
-    module."""
-    w = SimpleNamespace(out=None, starts=0, alive=[], reads=[], theirs=None)
+    module. The poll's reading while the check runs (card_events_now)
+    sees RESET_SEEN or EVENT_SEEN; `w.events` notes when it was asked."""
+    w = SimpleNamespace(out=None, starts=0, alive=[], reads=[], theirs=None, events=[])
 
     def resets(t0, strict=False):
         if w.out is None:
@@ -102,6 +104,13 @@ def stand_in_machine(monkeypatch) -> SimpleNamespace:
         w.reads.append((w.out / checks.CARD_DONE).exists())
         return 1 if (w.out / RESET).exists() else 0
 
+    def events(since, timeout_s=checks.EVENTS_QUERY_S):
+        w.events.append(time.monotonic())
+        if w.out is not None and ((w.out / RESET).exists() or (w.out / EVENT).exists()):
+            return "1 display reset(s) since 10:00 (read while it ran)"
+        return None
+
+    monkeypatch.setattr(checks, "card_events_now", events)
     monkeypatch.setattr(C, "display_resets_since", resets)
     monkeypatch.setattr(C, "display_driver_starts_since", lambda t0: w.starts)
     monkeypatch.setattr(checks, "tools_alive", lambda names=checks.RUN_TOOLS: list(w.alive))
@@ -250,6 +259,22 @@ def test_a_hip_error_seen_while_note1_runs_ends_it_at_once(tmp_path, windows):
     assert "names a HIP error" in results(a)["parts"]["note1"]["hip_seen"]
 
 
+def test_a_display_reset_read_while_note1_runs_ends_it_at_once(tmp_path, windows, monkeypatch):
+    """Windows' resets and starts of the driver, read in the runner's
+    process while the check runs (d_checks.card_events_now), end it at once
+    as a fault, where its worker would go on; also when the reading after
+    CARD_DONE does not see it."""
+    monkeypatch.setattr(R, "EVENTS_EVERY_S", 0.2)
+    a, part = pause(tmp_path, windows, note1={**NOTE1_READ, "touch": [EVENT], "sleep": 60})
+    t0 = time.monotonic()
+    assert R.Pause(a, part).run() == 5
+    assert time.monotonic() - t0 < 20 and windows.events
+    assert "(read while it ran)" in (a.out / checks.FAULT).read_text()
+    assert "display reset(s)" in results(a)["parts"]["note1"]["reset_seen"]
+    assert (a.out / checks.NOT_ORDINARY).is_file() and (a.out / checks.CARD_DONE).is_file()
+    assert results(a)["card_since_the_pause_began"]["display_resets"] == 0
+
+
 CHILD = ("import subprocess, sys, time; d = subprocess.DEVNULL; "
          "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)', sys.argv[1]], stdin=d, stdout=d, "
          "stderr=d); time.sleep(60)")
@@ -354,11 +379,15 @@ def test_abort_stops_note1(tmp_path, windows, before_takes):
 
 
 def test_note1_alive_at_its_bound_is_killed_as_a_fault(tmp_path, windows):
+    """Cut at its bound. The poll reads Windows only until two of its
+    queries' time before the cut, so that a reading given up past its time
+    cannot hold the cut back: with a cut of 1.2 s, never."""
     a, part = pause(tmp_path, windows, note1={**NOTE1_READ, "sleep": 60})
     assert R.Pause(a, dataclasses.replace(part, bound_min=0.02)).run() == 5
     assert "its bound of 0.02 min): killed, it may have hung" in (a.out / checks.FAULT).read_text()
     assert (a.out / checks.NOT_ORDINARY).exists() and not (a.out / checks.OPEN).exists()
     assert results(a)["parts"]["note1"]["verdict"] == "FAULT"
+    assert 60 * 0.02 < 2 * checks.EVENTS_QUERY_S and windows.events == []
 
 
 def test_note1_alive_at_the_pauses_bound_is_killed_as_a_fault(tmp_path, windows, monkeypatch):
@@ -486,11 +515,13 @@ def test_preflight_refuses(tmp_path, machine, monkeypatch, change, refusal):
 
 def test_the_bound_holds_on_every_path():
     """README.md, "The bound", from the timeouts in the code: the pause is
-    launched within 4 minutes of the run's session's "stopped", CARD_DONE
-    stands within PAUSE_MIN of the launch, ENDED within AFTER_MIN more, and
-    the relaunch check ends within RELAUNCH_MIN of ENDED: 45 minutes
-    (condition 5). Note 1's check is cut past its own latest end."""
-    assert 4 + R.PAUSE_MIN + R.AFTER_MIN + R.RELAUNCH_MIN == 45
+    launched within 3 minutes of the run's session's "stopped", with 1 more
+    for the runner's start after the launch and the session's noticing
+    ENDED; CARD_DONE stands within PAUSE_MIN of the runner's start, ENDED
+    within AFTER_MIN more, and the relaunch check ends within RELAUNCH_MIN
+    of ENDED: 45 minutes (condition 5). Note 1's check is cut past its own
+    latest end."""
+    assert 3 + 1 + R.PAUSE_MIN + R.AFTER_MIN + R.RELAUNCH_MIN == 45
     assert (R.PAUSE_MIN, R.AFTER_MIN, R.RELAUNCH_MIN) == (36, 2, 3)
     windows_s = 2 * 120 + 120                       # the resets' two queries, the driver's one
     counters_s = 2 * (2 * checks.COUNTERS_TIMEOUT_S) + R.THEIRS_AGAIN_S
@@ -498,8 +529,9 @@ def test_the_bound_holds_on_every_path():
     # One worktree: two git calls in worktree_problem and one more for its head; one run of kernel_status.py.
     preflight_s = 3 * (checks.GIT_TIMEOUT_S + ended_s) + (checks.WHEEL_TIMEOUT_S + ended_s) + windows_s
     assert preflight_s == 498.0                     # 8.3 minutes
-    # Every query at its timeout: the probe needs PROBE_MIN + NOTE1_NEEDS_MIN left, which the checks and the
-    # counters leave no room for; and were it run, the reads again before note 1 leave less than its 30.5.
+    # Every query answering just short of its timeout (at it, the start is refused, with no CARD_DONE): the probe
+    # needs PROBE_MIN + NOTE1_NEEDS_MIN left, which the checks and the counters leave no room for; and were it run,
+    # the reads again before note 1 leave less than its 30.5.
     assert 60 * R.PAUSE_MIN - (preflight_s + counters_s) < 60 * (R.PROBE_MIN + R.NOTE1_NEEDS_MIN)
     before_note1_s = preflight_s + counters_s + 60 * R.PROBE_MIN + windows_s + counters_s
     assert before_note1_s == 1178.0 and 60 * R.PAUSE_MIN - before_note1_s < 60 * R.NOTE1_NEEDS_MIN

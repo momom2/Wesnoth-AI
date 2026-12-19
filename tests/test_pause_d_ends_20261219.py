@@ -87,6 +87,18 @@ def test_an_end_of_note1_that_may_be_the_cards_is_a_fault(tmp_path, windows, not
     assert checks.relaunch_check(a.out, a.run) == []
 
 
+def test_abort_after_note1s_own_fault_is_its_fault(tmp_path, windows):
+    """ABORT read after the check wrote its FAULT in its OPEN's place and
+    before it exited: the runner kills it, and reads its FAULT as the fault
+    it is, not as a stop."""
+    a, part = pause(tmp_path, windows, note1={**NOTE1_READ, "fault": ITS_FAULT, "touch": ["ABORT"], "sleep": 60})
+    assert R.Pause(a, part).run() == 5
+    fault = (a.out / checks.FAULT).read_text()
+    assert "stopped by the runner (an ABORT file) after its own FAULT" in fault and "exit status 124" in fault
+    assert results(a)["parts"]["note1"]["verdict"] == "FAULT" and (a.out / checks.NOT_ORDINARY).is_file()
+    assert (a.out / checks.ENDED).read_text().startswith("5 FAULT")
+
+
 @pytest.mark.parametrize("p, says", [
     ({"verdict": "OPEN", "exact": "yes", "speed": "not resolved"}, "the expected reading"),
     ({"verdict": "OPEN", "exact": "open", "speed": "faster"}, "run once more, in a pause of its own"),

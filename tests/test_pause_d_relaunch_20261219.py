@@ -1,8 +1,10 @@
 """Pause D's relaunch check (d_checks.relaunch_status, run_pause_d.py
 --check-relaunch) and its process lists on the CPU: --check-relaunch's
-exits 0, 4 and 6, note 1's own OPEN and FAULT read there, the processes of
-the pause and of the run matched with real processes, and what pause D
-takes from pause C's checks unchanged. Nothing runs on a card."""
+exits 0, 4 and 6, note 1's own OPEN and FAULT and the runner's own end read
+there, the processes of the pause and of the run matched with real
+processes, the queries of Windows' logs read while the check runs
+(d_checks.card_events_now), and what pause D takes from pause C's checks
+unchanged. Nothing runs on a card."""
 from __future__ import annotations
 
 import subprocess
@@ -79,6 +81,75 @@ def test_check_relaunch_asks_for_launch_wait(relaunch, capsys, where, name, says
     assert code == 4 and says in text and "LAUNCH_WAIT" in text and "the card probe read right" in text, text
     (relaunch.run / "LAUNCH_WAIT").write_text("pause D: an end not read as ordinary\n")
     assert check(relaunch, capsys)[0] == 0
+
+
+@pytest.mark.parametrize("files, says", [
+    # The runner killed, or the machine down, after a part's end and before the readings that cover it.
+    ({"runner.log": "x"}, f"no {checks.ENDED} in"),
+    ({"runner.log": "x", checks.ENDED: "5 FAULT: x"}, f"{checks.ENDED} stands without {checks.CARD_DONE}"),
+    # A refused start: nothing ran on the card, and no CARD_DONE comes.
+    ({"runner.log": "x", checks.ENDED: "2 not started: no STOP file"}, None),
+    ({"runner.log": "x", checks.CARD_DONE: "x", checks.ENDED: "0 read"}, None),
+    ({}, None),                                     # never started
+])
+def test_check_relaunch_reads_the_runners_own_end(relaunch, capsys, files, says):
+    """Once the runner has started (its runner.log) and none lives: no
+    ENDED, or ENDED without CARD_DONE where the start was not refused,
+    stands until LAUNCH_WAIT, the pause treated as faulted."""
+    for name, body in files.items():
+        (relaunch.out / name).write_text(body + "\n")
+    code, text = check(relaunch, capsys)
+    if says is None:
+        assert code == 0, text
+        return
+    assert code == 4 and says in text and "Treat the pause as faulted" in text and "LAUNCH_WAIT" in text, text
+    assert "the card probe read right" in text
+    if checks.ENDED not in files:                   # while a runner lives before ENDED, its end is its own to read
+        relaunch.alive = [RUNNER_LINE]
+        code, text = check(relaunch, capsys)
+        assert code == 4 and says not in text and "the card probe was not run" in text
+        relaunch.alive = []
+    (relaunch.run / "LAUNCH_WAIT").write_text("pause D: the runner's end not read\n")
+    assert check(relaunch, capsys)[0] == 0
+
+
+def test_the_readings_while_note1_runs_are_the_guards_queries(monkeypatch):
+    """d_checks.card_events_now asks Windows in this process the teaching's
+    guard's query of the display resets (scripts/teach_local.py) and
+    scripts/local_machine.py's of the display driver's starts, each given
+    up past EVENTS_QUERY_S. A count above 0 is its text; one not read (no
+    count, no answer in time, an error) is none, the reading after
+    CARD_DONE covering the pause."""
+    from scripts import local_machine, teach_local
+    asked, answers = [], {}
+
+    def count(channel, xpath, timeout_s):
+        asked.append((channel, xpath, timeout_s))
+        answer = answers.get(channel, 0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(checks, "event_count", count)
+    t0 = 1_766_000_000.0
+    assert checks.card_events_now(t0) is None and [x[2] for x in asked] == [checks.EVENTS_QUERY_S] * 2
+    guard = []
+    monkeypatch.setattr(teach_local, "event_count", lambda channel, xpath, timeout_s: guard.append((channel, xpath)))
+    teach_local.display_resets(t0)
+    assert asked[0][:2] == guard[0] and guard[0][0] == "System"
+    ran = []
+    monkeypatch.setattr(local_machine, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(local_machine, "subprocess", SimpleNamespace(
+        run=lambda cmd, **kw: ran.append(cmd) or SimpleNamespace(stdout="0\n"), TimeoutExpired=TimeoutError))
+    assert local_machine.display_driver_starts_since(t0) == 0
+    assert asked[1][0] == checks.PNP_LOG and f"-LogName '{checks.PNP_LOG}'" in ran[0][-1]
+    assert "-FilterXPath '" + asked[1][1].replace("'", "''") + "' -ErrorAction" in ran[0][-1]
+    answers["System"] = 2
+    assert checks.card_events_now(t0).startswith("2 display reset(s) since")
+    answers.update({"System": None, checks.PNP_LOG: 1})
+    assert checks.card_events_now(t0).startswith("1 start(s) of the display driver since")
+    answers.update({"System": TimeoutError("no answer within 5 s"), checks.PNP_LOG: OSError("no such log")})
+    assert checks.card_events_now(t0) is None
 
 
 def test_check_relaunch_is_6_when_the_probe_does_not_read_right_whatever_else_stands(relaunch, capsys):
