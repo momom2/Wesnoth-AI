@@ -2198,6 +2198,8 @@ session to read it.
       at 9bb85614, and added the reading over the whole leg, the count of
       hung reset queries, the reason for no serialized stretch and the
       handling of a hung query.
+    - **In effect from step 4,415** (2026-12-19, 07:06: the entry of
+      that time in the log at this document's end).
 
 ## Results
 
@@ -4763,3 +4765,60 @@ they raise it.
     - That covers the probe, which read right, and take 1, which the
       rule does not time (its record ends at 06:51:00). The four timed
       takes ran after it.
+- **2026-12-19, 07:06: departure 13 is in effect from step 4,415. The
+  run teaches on 9bb85614 (0.54.0), waiting at each copy only.**
+  - **The stop and pause D.** The run stood from 06:48:48 (the tool's
+    end at the STOP, after step 4,414) to 07:06:02, 17 minutes. Pause
+    D ran on the card from 06:49:23 to 06:55:32 and ended "0 read":
+    note 1's check ran with no fault (the entry of 06:49 to 06:56
+    above). Its relaunch check exited 0 at 06:55:37, a fresh card
+    probe read right. The improving session's "done", sent at about
+    06:56, reached the run's session at 07:05, when its turn ended: 10
+    of the 17 minutes went to a word already sent.
+  - **Before the relaunch.** No marker of the pause's or of note 1's
+    stood (`OPEN`, `NOT_ORDINARY`, `FAULT`), no python process was
+    alive, the other programs held 903 MB of the card, the run's
+    folder held the STOP alone, with the run's session's text, and the
+    pinned worktree was clean at 9bb85614. The STOP was removed at
+    07:05:56 and the restart task started alone: `restart_task.log`
+    reads "launched" at 07:06:02.
+  - **Read after it, as registered.**
+    - `runner.log`'s leg line of 07:06:04: "code 9bb85614, copies
+      waited for", with no "+dirty".
+    - `teach.log` of the first process, at 07:06:15: "hip distance
+      attention forward: built for gfx1032" and "hip distance
+      attention backward: built for gfx1032". No "unavailable", and
+      no warning of `windows_api` or of any other kind.
+    - The tool took its state at step 4,414 and its first step is
+      4,415. No step was taken again (no `log.retaken.jsonl`).
+    - The first three steps (4,415 to 4,417) kept their layers
+      together, the other programs at 905 MB. The tool's own memory
+      read 773 MB before its first pass and 3,220 MB after it (a
+      reading).
+    - The replay's line comes at chunk 150's end, and is read then.
+  - **The first three steps** (readings): 106.5 ms a decision (2,062
+    decisions), 88.1 (1,546) and 72.8 (661). The third is the group
+    that pause D's check took five times with every launch waited for
+    (chunk 150, group 20, 661 decisions, 167 time steps): 63.8 s a
+    take there, 48.1 s here with the wait at each copy only.
+  - **The speed criterion** is read at step 4,514, as registered: the
+    first 100 steps after the move that keep their layers together
+    and wait at copies only, against the last 100 before the stop
+    (4,315 to 4,414: 98.4 ± 2.9 ms a decision).
+  - **Departure 12's reading: a count of the groups' tokens.** The
+    improving session counted every step's trunk tokens offline, on
+    the CPU (branch `exp/step-tokens-20261219`; not registered, and
+    its record is that session's to land). With a step's seconds
+    fitted on its tokens and their squares over steps 3,112 to 4,010,
+    departure 12's two windows read +0.36% apart, against +4.59%
+    plain. It is the count of a group's make-up that the entry of
+    06:50 lacked, and it says the same: the groups, not the move.
+    - Its own cautions. The machine's drift over hours leaves about
+      5% (two standard errors) between two adjacent windows even with
+      the tokens counted, so no change is resolved either way; the
+      point estimate is near zero.
+    - Over five processes, a process's first 100 steps read 1.4% ± 0.8%
+      slower than its next 100. Departure 13's window after the move
+      is such a first 100, and the window before it is not: this
+      weighs against the new code in the reading. The criterion
+      stands as written.
