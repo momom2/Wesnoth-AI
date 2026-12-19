@@ -44,7 +44,8 @@ def test_leg_open_is_written_only_under_the_pauses_stop_and_where_none_stands(tm
     out.mkdir()
     for n, (stop, prefix) in enumerate([(None, "pause E"), (stop_line("pause D"), "pause E"),
                                         ("a display reset during the leg to step 5000\n", "pause E"), ("", "pause E"),
-                                        (stop_line("pause E"), ""), (stop_line("pause E"), "pause F")]):
+                                        (stop_line("pause E"), ""), (stop_line("pause E"), "pause F"),
+                                        (stop_line("pause E2"), "pause E"), (stop_line("pause Eleven"), "pause E")]):
         (run / "STOP").unlink(missing_ok=True)
         if stop is not None:
             (run / "STOP").write_text(stop, encoding="utf-8")
@@ -126,6 +127,39 @@ def test_a_check_removes_only_its_own_leg_open_and_never_launch_wait_or_the_stop
     assert (run / marks.LAUNCH_WAIT).exists() and (run / "STOP").read_bytes() == stop
 
 
+@pytest.mark.parametrize("text, refused", [
+    ("pause E, 2026-12-19: note 3's order test\n", False), ("pause E: note 3's order test\n", False),
+    ("pause E\n", False), ("pause E (note 3)\n", False), ("\ufeffpause E, 2026-12-20: x\n", False),
+    ("pause E2, 2026-12-19: x\n", True), ("pause Eleven\n", True), ("pause Ee, x\n", True), ("pause e, x\n", True),
+    ("pause F, 2026-12-19: x\n", True), ("Pause E, x\n", True), (" pause E, x\n", False)])
+def test_the_stop_is_the_pauses_only_with_no_letter_or_digit_after_its_name(marks, run, text, refused):
+    """The STOP file is the pause's when its text begins with the prefix
+    and no letter or digit follows it: "pause E2" or "pause Eleven" is
+    another's. A byte-order mark, and the spaces the text is stripped of,
+    are read past."""
+    (run / "STOP").write_text(text, encoding="utf-8")
+    assert (marks.stop_refusal(run, "pause E") is not None) is refused
+
+
+def test_a_line_quoting_a_character_its_console_cannot_hold_prints_escaped(marks, monkeypatch):
+    """Redirected to a file, a check's console is the code page's (cp1252
+    here) with strict errors: a STOP's text or a process's name with a
+    character outside it would make the print raise, ending an ordinary end
+    as a crash. After safe_stdout it prints escaped."""
+    import io
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict", newline="\n")
+    monkeypatch.setattr(marks.sys, "stdout", console)
+    with pytest.raises(UnicodeEncodeError):
+        print("stopped before k3: the STOP file is 'pause \u0395'")
+    marks.safe_stdout()
+    print("stopped before k3: the STOP file is 'pause \u0395'")
+    console.flush()
+    assert raw.getvalue().decode("cp1252").endswith("is 'pause \\u0395'\n")
+    monkeypatch.setattr(marks.sys, "stdout", None)                # no console at all: nothing to do
+    marks.safe_stdout()
+
+
 def _calls(path: Path):
     src = path.read_text(encoding="utf-8")
     for node in ast.walk(ast.parse(src)):
@@ -142,20 +176,20 @@ def test_no_code_of_the_checks_removes_launch_wait_or_the_stop_or_writes_another
     text. The only writes into the run's folder are LEG_OPEN's creation and
     LAUNCH_WAIT's added line."""
     removing = {"unlink", "remove", "rmdir", "rmtree", "rename", "replace", "truncate", "removedirs"}
-    allowed = {"(Path(out) / OPEN).unlink(missing_ok=True)", "path.unlink()",
-               'os.replace(a.out / f"first_{way}.pt.tmp", a.out / f"first_{way}.pt")',
-               '(a.out / f"first_{way}.pt").unlink(missing_ok=True)'}
-    seen, writes = set(), []
+    # Each file's removals, each segment as many times as it is written: one allowed in a file is not in another.
+    allowed = {"check_marks.py": ["(Path(out) / OPEN).unlink(missing_ok=True)", "path.unlink()"],
+               "speed_check.py": ['os.replace(a.out / f"first_{way}.pt.tmp", a.out / f"first_{way}.pt")',
+                                  '(a.out / f"first_{way}.pt").unlink(missing_ok=True)']}
+    seen, writes = {}, []
     for path in sorted(FOLDER.glob("*.py")):
         for name, segment in _calls(path):
             if name in removing:
-                assert segment in allowed, (path.name, segment)
                 assert "LAUNCH_WAIT" not in segment and "STOP" not in segment, (path.name, segment)
-                seen.add(segment)
+                seen.setdefault(path.name, []).append(segment)
             if name in ("open", "write_text", "write_bytes", "save", "touch", "mkdir") and (
                     "Path(run)" in segment or "a.run" in segment):
                 writes.append(segment)
-    assert seen == allowed
+    assert {k: sorted(v) for k, v in seen.items()} == {k: sorted(v) for k, v in allowed.items()}
     assert sorted(writes) == ['open(Path(run) / LAUNCH_WAIT, "a", encoding="utf-8")',
                               'open(Path(run) / LEG_OPEN, "xb")']
     src = (FOLDER / "check_marks.py").read_text(encoding="utf-8")

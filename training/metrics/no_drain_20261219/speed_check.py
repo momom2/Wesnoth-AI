@@ -88,7 +88,7 @@ for _p in (REPO, WAIT_CAUSE, HERE):
 
 import order_verdict  # noqa: E402
 from check_marks import (SETTLE_S, NotStarted, close_marks, display_drivers, fault_marks,  # noqa: E402
-                         marks_hold, marks_refusal, open_marks, suspect_stop, tools_alive)
+                         marks_hold, marks_refusal, open_marks, safe_stdout, suspect_stop, tools_alive)
 from engine_share import EngineSampler, load, window  # noqa: E402
 from same_group_again import compare  # noqa: E402
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
@@ -375,6 +375,7 @@ def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_reset
             print(f"refused: a take is given {WAIT_COPIES_ONLY} or {COPIES_IN_QUEUE}", flush=True)
             return 2
         return worker(a)
+    safe_stdout()
     why = refusal(a, starts, drivers)
     if why is None and a.device != "cpu":
         try:
@@ -449,7 +450,7 @@ def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_reset
     note = close_marks(a.out, a.run, leg)
     if note:
         print(note)
-    print(f"exact:{d['exact']} (loss and sums the same: {d['loss_and_sums_the_same']}; differ where the old way "
+    print(f"exact: {d['exact']} (loss and sums the same: {d['loss_and_sums_the_same']}; differ where the old way "
           f"repeats: {d['differ_where_the_old_way_repeats'] or 'none'}; past the old way's spread: "
           f"{d['past_the_old_ways_spread'] or 'none'})")
     print(f"acts: {d['acts']} (the copy engine's busiest share in each take: {d['copy_engine_busy_pct']}; the "

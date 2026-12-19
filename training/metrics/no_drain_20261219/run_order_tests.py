@@ -27,8 +27,12 @@ It refuses to start (exit 2) unless this checkout does not lie under
 new or empty, the run is stopped under the pause's own STOP file (it
 stands, its text begins with --stop-prefix, and no tool of the run, nor
 another card check, is alive: check_marks.py, RUN_TOOLS), no LEG_OPEN
-stands in the run's folder, the card is visible and the machine's user's
-programs do not hold it (scripts/gpu_yield.py). LAUNCH_WAIT may stand:
+stands in the run's folder, the card is visible, the display driver can be
+read from Windows' registry (the speed check starts only on the driver
+this test ran on) and the machine's user's programs do not hold it
+(scripts/gpu_yield.py, whose reading takes a counter it cannot read for a
+free card: read once before the first program, and every 30 s while a
+program runs). LAUNCH_WAIT may stand:
 after a start of the display driver this test is what is run before it is
 removed. It stops (exit 2) if the user's programs take the card, a program
 could not run (order_test_more.py's 3), or before a program the STOP file
@@ -78,7 +82,7 @@ for _p in (REPO, WAIT_CAUSE, PAUSE_A, HERE):
 import order_verdict  # noqa: E402
 from amd_api_log import ENTRY, LINE, _args  # noqa: E402
 from check_marks import (SETTLE_S, NotStarted, close_marks, display_drivers, fault_marks,  # noqa: E402
-                         marks_hold, marks_refusal, open_marks, suspect_stop, tools_alive)
+                         marks_hold, marks_refusal, open_marks, safe_stdout, suspect_stop, tools_alive)
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (display_driver_starts_since, display_resets_since, keep_awake,  # noqa: E402
                                    kill_tree, require_visible_gpu)
@@ -91,7 +95,6 @@ SETTINGS = ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY", "PAL_DISABLE_SDMA", "R
 PROGRAMS = {"order_test": WAIT_CAUSE / "order_test.py", "more": HERE / "order_test_more.py"}
 API_LOG = {"AMD_LOG_LEVEL": "3", "AMD_LOG_MASK": "1"}
 LOGGED = ("k0nosdma", "reduce_log")  # the reduction under the API log: k0nosdma's setting, after its two programs
-LAST = "k0"                          # the last setting: nothing follows its programs on the card
 CUT_MIN = 6.0                     # a program at most: order_test.py took under 3 minutes a setting on 2026-12-16
 EXIT_NOT_RUN = 3                  # order_test_more.py: the fill's call not bound, or not the null stream
 PINNED_ROOT = Path.home() / "wesnoth_runs" / "worktrees"
@@ -211,12 +214,17 @@ def main(argv: Optional[List[str]] = None, runner=run_one, resets=display_resets
     ap.add_argument("--pinned-root", type=Path, default=PINNED_ROOT)
     ap.add_argument("--device", default="cuda", choices=("cuda", "cpu"), help="cpu only for the tests")
     a = ap.parse_args(argv)
+    safe_stdout()
     why = refusal(a)
     if why is None and a.device != "cpu":
         try:
             require_visible_gpu()
         except SystemExit as e:
             why = str(e)
+    drivers_began = drivers() if why is None else None
+    if why is None and drivers_began is None:
+        why = ("the display driver cannot be read from Windows' registry (check_marks.display_drivers): a PASS "
+               "could not open the speed check, which starts only on the driver the order test ran on")
     if why:
         print(f"not started: {why}")
         return 2
@@ -231,7 +239,6 @@ def main(argv: Optional[List[str]] = None, runner=run_one, resets=display_resets
     a.out.mkdir(parents=True, exist_ok=True)
     keep_awake()
     began = time.time()
-    drivers_began = drivers()
     try:
         leg = open_marks(a.out, a.run, a.stop_prefix,
                          f"the extended order test (training/metrics/no_drain_20261219/run_order_tests.py, out {a.out})",

@@ -20,9 +20,10 @@ folder:
 - LEG_OPEN and LAUNCH_WAIT are the only files a check writes there;
 - LEG_OPEN is written only while the run's STOP file stands and its text
   begins with the pause's prefix (`--stop-prefix`: "pause E" for the order
-  test, "pause F" for the speed check), and no LEG_OPEN stands already: it
-  is created, never written over (`open_marks`). Otherwise the check is not
-  started (exit 2): a refusal, not a fault;
+  test, "pause F" for the speed check; no letter or digit right after it),
+  and no LEG_OPEN stands already: it is created, never written over
+  (`open_marks`). Otherwise the check is not started (exit 2): a refusal,
+  not a fault;
 - a check removes LEG_OPEN only when its text is the text it wrote
   (`close_marks`), and nothing here removes LAUNCH_WAIT or the STOP file.
 Before each of its processes a check reads both again (`marks_hold`): with
@@ -101,14 +102,15 @@ def stop_text(run: Path) -> Optional[str]:
 
 def stop_refusal(run: Path, prefix: str) -> Optional[str]:
     """Why the run's STOP file is not the pause's, or None: it must stand,
-    and its text begin with `prefix` (a STOP the run wrote for a fault is
+    and its text begin with `prefix` followed by no letter or digit ("pause
+    E, 2026-12-19: ...", not "pause E2": a STOP the run wrote for a fault is
     not a pause, and another pause's is not this one's)."""
     if not (prefix or "").strip():
         return "no pause named (--stop-prefix, as \"pause E\")"
     text = stop_text(run)
     if text is None:
         return f"no STOP file in {run}: the run is not stopped"
-    if not text.startswith(prefix):
+    if not text.startswith(prefix) or text[len(prefix):len(prefix) + 1].isalnum():
         return (f"the STOP file in {run} is not the pause's (it does not begin with {prefix!r}): {text[:200]!r}. A "
                 f"STOP the run wrote for a fault is not a pause")
     return None
@@ -187,6 +189,17 @@ def fault_marks(out: Path, run: Path, text: str, leg_text: str) -> Optional[str]
     with open(Path(run) / LAUNCH_WAIT, "a", encoding="utf-8") as f:
         f.write(text + "\n")
     return close_marks(out, run, leg_text)
+
+
+def safe_stdout() -> None:
+    """This process's lines print whatever characters they quote (a STOP
+    file's text, a process's name): redirected to a file, Python writes
+    them in the console's code page (cp1252 here) with strict errors, and a
+    character outside it would make the print raise, ending a check whose
+    end was ordinary as a crash. Those characters print escaped instead."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
 
 
 def suspect_stop(seconds: float, cut_min: float) -> bool:

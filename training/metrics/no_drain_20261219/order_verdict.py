@@ -34,8 +34,8 @@ own time each way, by size, under each setting (`speed`, a size not timed
 recorded as skipped: order_test_more.py, SKIP_MS); and against the run
 session's bar for pause F (its rulings of 2026-12-19, 03:10, (c)), the
 16 MiB copy's under `k0nosdma` (`bar_for_pause_f`: under the bar when its
-slowest copy each way took less than F_BAR_MS, and not when the size was
-not timed).
+slowest copy each way, past the warm-up, took less than F_BAR_MS, and not
+when the size was not timed or was cut).
 """
 from __future__ import annotations
 
@@ -74,15 +74,20 @@ def wrong_cases(record: Dict) -> Dict[str, int]:
 
 def bar_for_pause_f(speed: Dict) -> Dict:
     """The 16 MiB copy's time each way in `speed` (k0nosdma's record)
-    against F_BAR_MS: each way's mean and slowest copy (ms), and whether
-    the slowest each way was under the bar. A size not timed (skipped, or
-    no record) is not under it."""
+    against F_BAR_MS: each way's mean and slowest copy (ms), its warm-up
+    apart, and whether the slowest each way was under the bar. A size not
+    timed (skipped, or no record) is not under it, nor one cut for a copy
+    past order_test_more.py's SKIP_MS (`cut`: which copy, the warm-up's
+    included)."""
     row = (speed or {}).get(str(F_BYTES))
     out: Dict = {"bytes": F_BYTES, "bar_ms": F_BAR_MS}
     if not row or row.get("skipped"):
         return {**out, "under_the_bar": False, "not_timed": row or "no record"}
     ways = ("to_card", "to_host")
     out.update({f"{w}_{k}": row.get(f"{w}_{k}") for w in ways for k in ("ms", "max_ms")})
+    out.update({f"first_{w}_ms": row.get(f"first_{w}_ms") for w in ways})
+    if row.get("cut"):
+        return {**out, "under_the_bar": False, "cut": row.get("over")}
     slowest = [row.get(f"{w}_max_ms") for w in ways]
     return {**out, "under_the_bar": all(isinstance(t, (int, float)) and t < F_BAR_MS for t in slowest)}
 

@@ -197,7 +197,8 @@ stands as registered, its gate changed as (c) says.
   it ran last, under `k0nosdma`, after `k0`.
 - **The STOP and the run's folder** (b). Both checks take a new required
   `--stop-prefix` ("pause E", "pause F") and start only under a STOP file
-  whose text begins with it. LEG_OPEN is created, never written over, and
+  whose text begins with it, no letter or digit right after it ("pause E2"
+  is not "pause E"). LEG_OPEN is created, never written over, and
   only under that STOP with none standing; otherwise the check is not
   started (exit 2). A check removes LEG_OPEN only when it holds the text
   the check wrote, and nothing of it removes LAUNCH_WAIT or the STOP file
@@ -213,14 +214,32 @@ stands as registered, its gate changed as (c) says.
   than 200 ms each way, the run session's bar for F (`speed_check.py`,
   `order_test_refusal`).
 - **No copy near 2 s** (the run session's conditions for any pause: no
-  call near 2 s). The speed case times its sizes
-  smallest first and skips a size whose time, predicted from the slowest
-  copy of the size before it scaled by size, would pass 200 ms, recording
-  the skip; each way's time by size and setting goes in verdict.json
+  call near 2 s). The speed case times its sizes smallest first, each
+  size's first copy each way a warm-up recorded apart; it skips a size
+  whose time, predicted from the slowest copy of the size before it (its
+  warm-up included) scaled by size, would pass 200 ms, and cuts a size at
+  its first copy past 200 ms, the larger sizes then skipped, recording
+  both; each way's time by size and setting goes in verdict.json
   (informative), and so does the 16 MiB copy under `k0nosdma` against F's
   bar. The queued work's matrix (16 MiB) and the sums' matrices (up to 32
   MiB), which `order_test_more.py` copied from the host before any copy
   was timed, are now made on the card (`order_test_more.py`).
+
+**After three reviews, the same morning, before it ran.**
+- The STOP's prefix is followed by no letter or digit (`check_marks.py`,
+  `stop_refusal`), as pause E's runner reads it: before, "pause E2" would
+  have passed for "pause E".
+- The order test does not start (exit 2, nothing written) when the
+  display driver cannot be read: its PASS could not open pause F.
+- The speed case's warm-up copy, and its cut inside a size (above): a slow
+  first copy no longer decides F's bar alone, and no size goes on copying
+  past 200 ms.
+- Both checks print a character their console cannot hold escaped
+  (`check_marks.safe_stdout`): redirected to a file, Python wrote in the
+  code page with strict errors, so a STOP's text or a process's name
+  outside it would have ended an ordinary stop as a crash.
+- The speed check's printed `exact:` line has its space back, and an unused
+  constant of `run_order_tests.py` is gone.
 
 ## The order test, extended (registered 2026-12-19, before it runs; changed the same day before it ran)
 
@@ -248,11 +267,15 @@ each:
     read to the host by `.cpu()`, `.to("cpu", float32)`, `.item()` and
     `host_copy.to_host`;
   - `speed`: the copies' own time each way at 64 KiB, 1 MiB and 16 MiB
-    (informative), smallest first: a size is not timed, and its skip is
+    (informative), smallest first. Each size's first copy each way is a
+    warm-up, recorded apart (`first_<way>_ms`); then 20 copies each way,
+    their mean and slowest recorded. A size is not timed, and its skip is
     recorded with the time predicted, when the slowest copy of the size
-    timed before it, either way, scaled by size, would take more than
-    200 ms (`SKIP_MS`), and neither is any larger size. Each way's mean and
-    slowest copy are recorded.
+    timed before it, either way and its warm-up included, scaled by size,
+    would take more than 200 ms (`SKIP_MS`), and neither is any larger
+    size. A size makes no more copies once one of them, the warm-up
+    included, takes more than 200 ms: it is recorded cut, with that copy,
+    and every larger size is skipped.
 
 With `--log-reduce`, the reduction runs once more under the runtime's API
 log, under `k0nosdma`, right after that setting's two programs and before
@@ -303,7 +326,9 @@ allow (ruling (a)).
   each way by size under each setting, a size not timed recorded as
   skipped (`speed`); and the 16 MiB copy under `k0nosdma` against the run
   session's bar for pause F, 200 ms each way, read on each way's slowest
-  copy (`bar_for_pause_f`: not under the bar when the size was skipped).
+  copy past the warm-up, the strict reading of the run session's words
+  (`bar_for_pause_f`, which gives the means and the warm-up too: not under
+  the bar when the size was skipped or cut).
 
 A FAIL ends the mode: it is recorded and not tried again without a cause
 found. NOT INFORMATIVE: the mode waits for a run that informs.
@@ -400,16 +425,24 @@ once at 120 s). Pause E's runner bounds it as a whole, and its entry gives
 the arithmetic.
 
 Each refuses to start (exit 2) unless the run is stopped under the pause's
-own STOP file (it stands and its text begins with `--stop-prefix`: a STOP
-the run wrote for a fault, or another pause's, is refused) and its tools
+own STOP file (it stands and its text begins with `--stop-prefix`, no
+letter or digit right after it: a STOP the run wrote for a fault, or
+another pause's, is refused) and its tools
 are gone (pause A's list of the run's programs, the pauses' runners and
 their card probe, note 1's check, and the card checks of this folder:
 `check_marks.py`), no `LEG_OPEN` stands in the run's folder, the out
 folder is new and lies outside the run's folder and the pinned worktrees,
-the card is visible, and the user's programs do not hold it. Each holds
-the machine awake, and each ends (exit 2) if the user's programs take the
-card. `LAUNCH_WAIT` may stand for the order test: after a start of the
-display driver it is what is run before the file is removed.
+the card is visible, the display driver can be read from Windows'
+registry (the order test: a PASS it could not record the driver of would
+not open pause F), and the user's programs do not hold it. Each holds the
+machine awake, and each ends (exit 2) if the user's programs take the
+card. Their reading is `scripts/gpu_yield.py`'s own, which takes a counter
+it cannot read for a free card (it fails open), taken once before the
+first process and every 30 s while a process runs, not before each
+process: a pause's runner reads the counters failing closed before it
+starts a check. `LAUNCH_WAIT` may stand for the order test: after a start
+of the display driver it is what is run before the file is removed (a
+pause's runner may refuse it: pause E's does).
 
 The speed check also refuses while `LAUNCH_WAIT` stands in the run's
 folder, or unless the order test read PASS on this driver (ruling (c)):

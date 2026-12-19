@@ -78,8 +78,9 @@ def refusals(tmp_path, run, module, monkeypatch, call, prefix="pause E"):
     """The refusals both runners share, each before anything runs and with
     nothing written in the run's folder: the run not stopped, or stopped
     under a STOP file that is not the pause's (`prefix`: another pause's, a
-    fault's, an empty one), or its tool alive, LEG_OPEN standing in the
-    run's folder, an out folder in the run's folder, under the pinned
+    fault's, an empty one, its name with a digit after it), or its tool
+    alive, LEG_OPEN standing in the run's folder, an out folder in the
+    run's folder, under the pinned
     worktrees or not empty, this checkout under the pinned worktrees, no
     GPU picked, the card the user's. `call(out, pinned_root)` runs the
     runner with `prefix`."""
@@ -93,7 +94,7 @@ def refusals(tmp_path, run, module, monkeypatch, call, prefix="pause E"):
     assert refused()
     other = "pause D" if prefix != "pause D" else "pause C"
     for text in (stop_line(other), "a display reset during the leg to step 5000\n", "", "\ufeff" + stop_line(other),
-                 stop_line(prefix.lower())):
+                 stop_line(prefix.lower()), stop_line(prefix + "2")):
         (run / "STOP").write_text(text, encoding="utf-8")
         before = listing(run)
         assert refused(), text

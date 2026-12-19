@@ -67,33 +67,69 @@ def test_the_order_tests_new_cases_run_on_the_processor_and_read_right(tmp_path,
 def test_the_speed_case_times_the_sizes_smallest_first_and_skips_what_would_pass_its_bar(tmp_path, more,
                                                                                        monkeypatch):
     """The copies' own time each way, the sizes smallest first whatever
-    order SPEED_BYTES gives, each way's mean and slowest copy recorded. A
-    size whose time, predicted from the slowest copy of the size timed
-    before it scaled by size, would pass SKIP_MS is not timed, and its skip
-    is recorded with the prediction: so is every larger size. No copy of
-    the test comes near the 2 s past which the display driver is reset
-    (the run session's conditions for any pause: no call near 2 s)."""
+    order SPEED_BYTES gives: each size's first copy each way a warm-up,
+    recorded apart, then each way's mean and slowest copy. A size whose
+    time, predicted from the slowest copy of the size timed before it (its
+    warm-up included) scaled by size, would pass SKIP_MS is not timed, and
+    its skip is recorded with the prediction: so is every larger size. A
+    size one of whose copies, the warm-up included, takes more than SKIP_MS
+    makes no more copies: it is recorded cut, with that copy, and every
+    larger size is skipped. No copy of the test comes near the 2 s past
+    which the display driver is reset (the run session's conditions for
+    any pause: no call near 2 s)."""
     assert more.SPEED_BYTES == tuple(sorted(more.SPEED_BYTES)) and more.SKIP_MS == 200.0
     out = tmp_path / "speed.json"
-    assert more.main(["--label", "cpu", "--device", "cpu", "--speed-reps", "2", "--only", "speed",
-                      "--out", str(out)]) == 0
+    args = ["--label", "cpu", "--device", "cpu", "--speed-reps", "2", "--only", "speed", "--out", str(out)]
+    assert more.main(args) == 0
     timed = json.loads(out.read_text(encoding="utf-8"))["speed"]
     assert list(timed) == [str(b) for b in more.SPEED_BYTES]
     for row in timed.values():
-        assert {f"{w}_{k}" for w in ("to_card", "to_host") for k in ("ms", "max_ms", "gb_per_s")} == set(row)
+        assert {f"{w}_{k}" for w in ("to_card", "to_host") for k in ("ms", "max_ms", "gb_per_s")} | {
+            "first_to_card_ms", "first_to_host_ms"} == set(row)
         assert 0 <= row["to_card_ms"] <= row["to_card_max_ms"] and 0 <= row["to_host_ms"] <= row["to_host_max_ms"]
+
+    small, middle, large = more.SPEED_BYTES
+    made = []
+
+    def scripted(times):
+        """copy_ms made up: `times[(bytes, way)]` gives that size's copies
+        that way in turn, the warm-up first; 1 ms when not given."""
+        def copy_ms(way, host, resident, sync, to_card):
+            nbytes = host.numel() * host.element_size()
+            made.append((nbytes, way))
+            return times.get((nbytes, way), [1.0] * 3)[made.count((nbytes, way)) - 1]
+        return copy_ms
+
+    def run(times):
+        del made[:]
+        monkeypatch.setattr(more, "copy_ms", scripted(times))
+        assert more.main(args) == 0
+        speed = json.loads(out.read_text(encoding="utf-8"))["speed"]
+        assert list(speed) == [str(b) for b in sorted(more.SPEED_BYTES)]
+        return speed
     monkeypatch.setattr(more, "SPEED_BYTES", tuple(reversed(more.SPEED_BYTES)))
-    monkeypatch.setattr(more, "SKIP_MS", 1e-9)                # any copy timed predicts past it
-    assert more.main(["--label", "cpu", "--device", "cpu", "--speed-reps", "2", "--only", "speed",
-                      "--out", str(out)]) == 0
-    skipped = json.loads(out.read_text(encoding="utf-8"))["speed"]
-    first, *rest = sorted(more.SPEED_BYTES)
-    assert list(skipped) == [str(b) for b in sorted(more.SPEED_BYTES)] and "skipped" not in skipped[str(first)]
-    slowest = max(skipped[str(first)]["to_card_max_ms"], skipped[str(first)]["to_host_max_ms"])
-    for b in rest:
-        row = skipped[str(b)]
-        assert row["skipped"] is True and row["from_bytes"] == first and row["skip_ms"] == 1e-9, b
-        assert row["predicted_ms"] == pytest.approx(slowest * b / first) and "to_card_ms" not in row, b
+    # The middle size's warm-up at 13 ms predicts 208 ms for the large one, which is not timed (its timed copies, at
+    # 5 ms, would predict 80).
+    speed = run({(middle, "to_card"): [13.0, 5.0, 5.0], (middle, "to_host"): [2.0, 5.0, 4.0]})
+    row = speed[str(middle)]
+    assert (row["first_to_card_ms"], row["to_card_max_ms"], row["to_card_ms"], row["to_host_max_ms"]) == (
+        13.0, 5.0, 5.0, 5.0) and "cut" not in row
+    assert speed[str(large)] == {"skipped": True, "predicted_ms": pytest.approx(13.0 * large / middle),
+                                 "from_bytes": middle, "from_ms": 13.0, "skip_ms": 200.0}
+    assert len(made) == 12 and all(b != large for b, _ in made)
+    # A copy past SKIP_MS: none more of its size, and the larger skipped.
+    speed = run({(middle, "to_card"): [5.0, 250.0, 5.0]})
+    assert made[6:] == [(middle, "to_card"), (middle, "to_host"), (middle, "to_card")]
+    row = speed[str(middle)]
+    assert row["cut"] is True and row["over"] == {"way": "to_card", "copy": 1, "ms": 250.0} and row["skip_ms"] == 200.0
+    assert row["to_card_max_ms"] == 250.0 and "to_host_ms" not in row and row["first_to_host_ms"] == 1.0
+    assert speed[str(large)]["skipped"] is True and speed[str(large)]["from_ms"] == 250.0
+    # The warm-up past it: the size is cut there, and both larger sizes skipped.
+    speed = run({(small, "to_card"): [300.0]})
+    assert made == [(small, "to_card")]
+    assert speed[str(small)] == {"first_to_card_ms": 300.0, "cut": True, "skip_ms": 200.0,
+                                 "over": {"way": "to_card", "copy": 0, "ms": 300.0}}
+    assert all(speed[str(b)]["skipped"] and speed[str(b)]["from_bytes"] == small for b in (middle, large))
 
 
 # ---- the verdict, on made-up records
@@ -186,17 +222,21 @@ def test_the_verdict_reports_each_settings_copies_and_the_16_mib_copy_against_pa
     """Informative, outside P1 to P4: each setting's copies, each way by
     size, as order_test_more.py timed them; and the 16 MiB copy under
     k0nosdma against the run session's bar for pause F (200 ms each way,
-    its slowest copy): under it only when timed and each way's slowest copy
-    took less, never when the size was skipped or not recorded."""
+    its slowest copy past the warm-up): under it only when timed and each
+    way's slowest copy took less, never when the size was skipped, cut or
+    not recorded."""
     assert verdict.F_BYTES in more.SPEED_BYTES and verdict.F_BAR_MS == 200.0
     key = str(verdict.F_BYTES)
 
-    def timed(to_card, to_host):
+    def timed(to_card, to_host, **more_keys):
         return {key: {"to_card_ms": to_card / 2, "to_card_max_ms": to_card, "to_host_ms": to_host / 2,
-                      "to_host_max_ms": to_host}}
+                      "to_host_max_ms": to_host, **more_keys}}
+    cut = {"cut": True, "over": {"way": "to_host", "copy": 3, "ms": 201.0}, "skip_ms": 200.0}
     for n, (speed, under) in enumerate([
             (timed(12.0, 15.5), True), (timed(199.9, 10.0), True), (timed(200.0, 10.0), False),
-            (timed(10.0, 250.0), False), ({key: {"skipped": True, "predicted_ms": 320.0}}, False), ({}, False)]):
+            (timed(10.0, 250.0), False), ({key: {"skipped": True, "predicted_ms": 320.0}}, False), ({}, False),
+            (timed(12.0, 15.5, first_to_card_ms=150.0, first_to_host_ms=9.0), True),
+            (timed(12.0, 15.5, **cut), False), ({key: {"first_to_card_ms": 300.0, **cut}}, False)]):
         folder = _records(tmp_path / f"f{n}", verdict)
         path = verdict.record_path(folder, "k0nosdma", "more")
         record = json.loads(path.read_text(encoding="utf-8"))
@@ -207,6 +247,9 @@ def test_the_verdict_reports_each_settings_copies_and_the_16_mib_copy_against_pa
         assert v["speed"]["k0nosdma"] == speed and v["speed"]["k3"] == {"65536": {"to_card_ms": 0.1}}, n
         if speed.get(key, {}).get("to_card_max_ms"):
             assert v["bar_for_pause_f"]["to_host_max_ms"] == speed[key]["to_host_max_ms"], n
+        if speed.get(key, {}).get("first_to_card_ms"):
+            assert v["bar_for_pause_f"]["first_to_card_ms"] == speed[key]["first_to_card_ms"], n
+        assert v["bar_for_pause_f"].get("cut") == speed.get(key, {}).get("over"), n
 
 
 def test_the_verdict_is_incomplete_unless_every_process_ended_well_under_its_setting(tmp_path, verdict):
@@ -251,6 +294,17 @@ def test_the_order_tests_do_not_start_unless_the_run_is_stopped_and_the_card_fre
     assert ran == [] and events == []
     assert call(tmp_path / "pause_f", tmp_path / "worktrees", prefix="pause F") == 2       # another pause's STOP
     assert call(tmp_path / "unnamed", tmp_path / "worktrees", prefix=" ") == 2 and ran == []
+    for text in (stop_line("pause E2"), stop_line("pause Eleven")):        # "pause E" and then a letter or a digit
+        (stopped_run / "STOP").write_text(text, encoding="utf-8")
+        assert call(tmp_path / "other_e", tmp_path / "worktrees") == 2 and ran == [], text
+    (stopped_run / "STOP").write_text(stop_line("pause E"), encoding="utf-8")
+    # A display driver that cannot be read: a PASS could not open the speed check. Not started, nothing written.
+    before = listing(stopped_run)
+    unread = tmp_path / "unread_driver"
+    assert tests_runner.main(["--run", str(stopped_run), "--stop-prefix", "pause E", "--out", str(unread),
+                              "--pinned-root", str(tmp_path / "worktrees")], runner=lambda *a: ran.append(a),
+                             drivers=lambda: None) == 2
+    assert ran == [] and events == [] and not unread.exists() and listing(stopped_run) == before
     (stopped_run / "LAUNCH_WAIT").write_text("a driver update\n", encoding="utf-8")   # what this test is run for
     (stopped_run / "STOP").write_text("\ufeff" + stop_line("pause E"), encoding="utf-8")  # a byte-order mark read past
     assert call(tmp_path / "with_wait", tmp_path / "worktrees") == 1 and len(ran) == 8      # no records: INCOMPLETE
@@ -338,7 +392,7 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
     names = [e[0] for e in events[1:]]
     assert names == ["k3", "k3.more", "k0c3", "k0c3.more", "k0nosdma", "k0nosdma.more", "k0nosdma.reduce_log",
                      "k0", "k0.more"]
-    assert read == [1, len(events)]                     # before the first program and after the last
+    assert read == [0, len(events)]                     # before anything (the hold awake too), and after the last
     settings = {e[0]: e[2] for e in events[1:]}
     assert settings["k3"] == {"AMD_SERIALIZE_KERNEL": "3"} and settings["k0c3.more"] == {"AMD_SERIALIZE_COPY": "3"}
     assert settings["k0nosdma"] == {"PAL_DISABLE_SDMA": "1"} and settings["k0.more"] == {}

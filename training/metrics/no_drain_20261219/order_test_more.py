@@ -36,11 +36,15 @@ settings the caller set (run_order_tests.py runs each in a fresh process):
   and the block is read to the host: does the host hold the sum?
 - speed (not a pass rule): the copies' own time, to the card through
   `to_device` and back through `.cpu()`, at 64 KiB, 1 MiB and 16 MiB,
-  smallest first. A size is not timed, and the skip is recorded, when the
-  slowest copy of the size timed before it, either way, scaled by size,
-  would take more than SKIP_MS: no copy of the test comes near the 2 s
-  past which the display driver is reset (the run session's conditions
-  for any pause: no call near 2 s).
+  smallest first: each size's first copy each way a warm-up, recorded
+  apart (`first_<way>_ms`), then --speed-reps copies each way, their mean
+  and slowest recorded. A size is not timed, and the skip is recorded, when
+  the slowest copy of the size timed before it, either way and its warm-up
+  included, scaled by size, would take more than SKIP_MS; and a size is
+  cut, recorded with the copy that did it, once any of its copies takes
+  more than SKIP_MS, every larger size then skipped: no copy of the test
+  comes near the 2 s past which the display driver is reset (the run
+  session's conditions for any pause: no call near 2 s).
 
 Each case runs plain and with an event recorded on the stream before the
 reader (`marker`), behind no work, one product (`big1`) or 50 small
@@ -411,9 +415,12 @@ def main(argv=None) -> int:
           flush=True)
 
     # ---- speed: the copies' own time, each on an empty queue, the sizes smallest first
+    def to_card(host):
+        return to_device(host, dev)
+
     speed = {}
     if "speed" in a.only:
-        timed = None                                 # (bytes, the slowest copy of that size either way, ms)
+        timed = None                                 # (bytes, its slowest copy either way, warm-up included, ms)
         for nbytes in sorted(SPEED_BYTES):
             if timed is not None and timed[1] * nbytes / timed[0] > SKIP_MS:
                 speed[str(nbytes)] = {"skipped": True, "predicted_ms": timed[1] * nbytes / timed[0],
@@ -425,22 +432,31 @@ def main(argv=None) -> int:
             resident = host.to(dev)
             sync()
             times = {"to_card": [], "to_host": []}
-            for _ in range(a.speed_reps):
-                sync()
-                t0 = time.perf_counter()
-                landed = to_device(host, dev)
-                sync()
-                times["to_card"].append(time.perf_counter() - t0)
-                del landed
-                sync()
-                t0 = time.perf_counter()
-                back = resident.cpu()
-                times["to_host"].append(time.perf_counter() - t0)
-                del back
-            speed[str(nbytes)] = {f"{way}_{what}": v for way, ts in times.items()
-                                  for what, v in (("ms", 1000 * float(np.mean(ts))), ("max_ms", 1000 * max(ts)),
-                                                  ("gb_per_s", nbytes / max(float(np.mean(ts)), 1e-12) / 1e9))}
-            timed = (nbytes, max(speed[str(nbytes)]["to_card_max_ms"], speed[str(nbytes)]["to_host_max_ms"]))
+            first, over = {}, None
+            for rep in range(a.speed_reps + 1):          # copy 0 each way: a warm-up, recorded apart
+                for way in times:
+                    ms = copy_ms(way, host, resident, sync, to_card)
+                    if rep:
+                        times[way].append(ms)
+                    else:
+                        first[way] = ms
+                    if ms > SKIP_MS:                     # no more copies of this size, nor of a larger one
+                        over = {"way": way, "copy": rep, "ms": ms}
+                        break
+                if over is not None:
+                    break
+            row = {f"first_{way}_ms": ms for way, ms in first.items()}
+            for way, ts in times.items():
+                if ts:
+                    mean = float(np.mean(ts))
+                    row.update({f"{way}_ms": mean, f"{way}_max_ms": max(ts),
+                                f"{way}_gb_per_s": nbytes / max(mean / 1000, 1e-12) / 1e9})
+            if over is not None:
+                row.update(cut=True, over=over, skip_ms=SKIP_MS)
+                print(f"speed: {nbytes} B cut, copy {over['copy']} {over['way']} took {over['ms']:.0f} ms",
+                      flush=True)
+            speed[str(nbytes)] = row
+            timed = (nbytes, max([*first.values(), *(t for ts in times.values() for t in ts)]))
             del host, resident
     out["speed"] = speed
     print("speed", speed, flush=True)
@@ -465,6 +481,22 @@ def main(argv=None) -> int:
     print("cases with a wrong reading", {k: v for k, v in cases.items() if v["wrong"]}, flush=True)
     print("display resets", out["display_resets"], flush=True)
     return 0
+
+
+def copy_ms(way, host, resident, sync, to_card) -> float:
+    """One copy's own time (ms) on an empty queue: `host` to the card
+    through `to_card`, or `resident` back through `.cpu()` (which returns
+    once the copy has landed)."""
+    sync()
+    t0 = time.perf_counter()
+    if way == "to_card":
+        moved = to_card(host)
+        sync()
+    else:
+        moved = resident.cpu()
+    ms = 1000 * (time.perf_counter() - t0)
+    del moved
+    return ms
 
 
 def eval_shape(shape: str) -> int:
