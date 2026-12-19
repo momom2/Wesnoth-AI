@@ -804,4 +804,90 @@ Note 3 is unchanged and still pinned at 51280120.
 
 ## Result
 
-Not run yet.
+**Run on 2026-12-19, 10:14:04 to 10:18:27, in a stop of its own: exit 0
+(read). The extended order test reads PASS on this driver: P1 to P4 all
+held, nothing wrong in the copies-in-queue mode (`k0nosdma`) in 22,440
+checks, while the control (`k0`, nothing waited) read wrong where the test
+was built to see it. The run session's bar for pause F is met by two orders
+of magnitude: the 16 MiB copy took 2.12 ms to the card and 1.50 ms to the
+host at the slowest, against 200 ms. `--check-relaunch` exits 0 with a
+fresh probe. Nothing asks for `LAUNCH_WAIT`.**
+
+The records are in `result/`: the runner's `results.json` and
+`summary.txt`, and the order test's `order/verdict.json`.
+
+- **The stop.** The teaching ended at the STOP after step 4,519, at
+  10:13:14 ("the tool stopped (exit 2) on the way to step 5000"). The
+  STOP's text was "pause E, 2026-12-19: note 3's extended order test",
+  written by the run's session at 10:10:07.
+  - The run's session said "stopped" after reading, at 10:13:34, the STOP
+    alone of the markers and no python process.
+  - This session read again at 10:13:52: no process naming a run tool, no
+    python process at all, the STOP alone (its text as above), and the
+    output folder absent. The runner started at 10:14:04, 50 s after the
+    tool's end.
+- **The checks before the pause** passed with 36.0 min left: no tool
+  alive; no display reset and no driver start in the hour before; note 3's
+  worktree at 51280120 and clean. The teaching's last step (4,519, at
+  10:11:01) read 905 MB held by the user's programs and 3,818 MB its own.
+- **The card probe** read right in 2.3 s, with every launch waited for.
+- **The order test** (`run_order_tests.py --run` from
+  `exp/no-drain-mode` at 51280120) ran from 10:14:21 and ended rc=0 in
+  234 s by its own count (246 s by the runner's), against a cut of 29 min.
+  - Its settings ran in the registered order, `k0` last: `k3` (every
+    launch waited), `k0c3` (copies waited, the run's mode), `k0nosdma`
+    (`PAL_DISABLE_SDMA=1`, nothing waited: note 3's mode) and `k0`
+    (nothing waited, the control).
+  - No display reset and no driver start; Windows was read 24 times while
+    it ran. The display driver was the same before its first program and
+    after its last. No process was left alive, and neither its `OPEN` nor
+    its `FAULT` stands. It wrote neither `LEG_OPEN` nor `LAUNCH_WAIT` in
+    the run's folder.
+- **Its reading, by its rule** ("What decides"), checks wrong of checks
+  made, both programs of each setting together:
+
+  | Setting | early | late | reduce | read |
+  |---|---|---|---|---|
+  | `k3` | 0 of 12,720 | 0 of 7,440 | 0 of 360 | 0 of 1,920 |
+  | `k0c3` | 0 of 12,720 | 0 of 7,440 | 0 of 360 | 0 of 1,920 |
+  | `k0nosdma` | 0 of 12,720 | 0 of 7,440 | 0 of 360 | 0 of 1,920 |
+  | `k0` | 0 of 12,720 | 120 of 7,440 | 0 of 360 | 320 of 1,920 |
+
+  - *P1 held:* `k0nosdma` read nothing wrong, in the order test and in the
+    extended cases (fills, card-to-card copies, clones, sums, the
+    reduction's fills, reads back).
+  - *P2 held:* `k0`'s late temporary copy with an event read wrong 120
+    times, so the test sees the overtaking it was built to see. `k0`'s
+    reads back of 1 KiB and over read wrong in every trial of the cases
+    predicted (`big1`, 80 of 80 for each of the two reads) and also of
+    `small50` (80 of 80 each): recorded, not part of the rule.
+  - *P3 held:* `k0`'s fills, copies, clones and sums read nothing wrong.
+  - *P4 held:* `k3` and `k0c3` read nothing wrong, in both programs.
+  - The reduction's fills were shown (`reduce_log`).
+- **The copies' own time under `k0nosdma`**, past the warm-up (20 trials
+  a size; mean and slowest):
+
+  | Size | To the card | To the host |
+  |---|---|---|
+  | 64 KiB | 0.09 / 0.09 ms | 0.06 / 0.07 ms |
+  | 1 MiB | 0.27 / 0.54 ms | 0.20 / 0.36 ms |
+  | 16 MiB | 2.03 / 2.12 ms | 1.43 / 1.50 ms |
+
+  The warm-up's 16 MiB copies took 2.34 ms to the card and 4.52 ms to the
+  host. Under `k0c3`, the run's mode now, the same sizes read 0.18 and
+  0.10 ms (64 KiB), 0.25 and 0.25 ms (1 MiB), and 1.88 and 1.51 ms
+  (16 MiB): copies in the kernels' queue are no slower at 16 MiB and about
+  half the time at 64 KiB. No size was skipped or cut by the 200 ms guard.
+- **After it.** CARD_DONE at 10:18:17, ENDED at 10:18:27 ("0 read").
+  `--check-relaunch` ended at 10:18:35 with exit 0: its probe read right
+  in 2.4 s, and nothing of the pause stood ("clear"). That is 5 min 21 s
+  from the tool's end at the STOP to the end of the check, against the
+  bound's 45 min.
+- **The hold.** No pytest, no card job and no CPU job of this session ran
+  while the pause lived. The session's agents were building on other
+  branches under a rule of no local process but git and ruff.
+- **What follows, by ruling (c):** the result went to the run's session
+  at 10:19. Pause F, note 3's speed check, can now be scheduled; its gate
+  becomes "PASS on this driver, no driver start since, no `LAUNCH_WAIT`".
+  The mode reaches the run only through a departure of its own, after
+  pause F.

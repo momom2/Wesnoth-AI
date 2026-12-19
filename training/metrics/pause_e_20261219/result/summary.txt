@@ -1,0 +1,11 @@
+pause E, 2026-12-19 10:14:04 to 2026-12-19 10:18:27: exit 0 (read)
+the card probe before the order test: read right in 2.3 s
+order (exp/no-drain-mode at 51280120, rc=0 in 234 s): PASS: P1 to P4: {'P1': True, 'P2': True, 'P3': True, 'P4': True}. Next: its result goes to the run's session, which schedules pause F (the speed check, not built yet) only on its bar: PASS, and the 16 MiB copy under 200 ms each way under k0nosdma, here met
+  order: P1 (k0nosdma, nothing wrong) held; P2 (k0's late temporary copy with an event wrong at least once) held, 120 wrong; P3 (k0's fills, copies, clones and sums, nothing wrong) held; P4 (k3 and k0c3, nothing wrong) held
+  order: the copies under k0nosdma: 64 KiB: to the card 0.09 ms mean, 0.09 slowest; to the host 0.06 mean, 0.07 slowest (warm-up 0.10 and 0.07); 1 MiB: to the card 0.27 ms mean, 0.54 slowest; to the host 0.20 mean, 0.36 slowest (warm-up 0.25 and 0.31); 16 MiB: to the card 2.03 ms mean, 2.12 slowest; to the host 1.43 mean, 1.50 slowest (warm-up 2.34 and 4.52)
+  order: the run session's bar for pause F (PASS, and the 16 MiB copy under 200 ms each way under k0nosdma): met (slowest to the card 2.1186000085435808 ms, to the host 1.5024000022094697 ms, past the warm-up)
+  order: sizes not timed or cut by the guard that keeps every copy under 200 ms, far from the card's 2 s (order_test_more.py, SKIP_MS): none
+  order: the reduction's fills shown; the display driver the same before its first program and after its last
+  order: P4's records (k3 and k0c3) on this end: k3 order_test nothing wrong; k3 more nothing wrong; k0c3 order_test nothing wrong; k0c3 more nothing wrong
+the run's folder after the order test: no LEG_OPEN, no LAUNCH_WAIT
+Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch, with its probe, before the STOP file goes)
