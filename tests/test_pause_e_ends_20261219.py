@@ -151,7 +151,8 @@ def test_a_reading_wrong_under_k3_holds_the_relaunch_on_every_end(tmp_path, wind
     assert R.Pause(a, dataclasses.replace(part, bound_min=0.02) if end == "cut" else part).run() == code
     p = results(a)["parts"]["order"]
     assert p["verdict"] == word and p["no_mode_read_right"] is True and p["p4_records"]["no_mode_read_right"]
-    says = "the order test read wrong under k3" if records == "k3 wrong" else "stands but could not be read"
+    says = ("the order test read wrong under k3" if records == "k3 wrong" else
+            "a record of the order test under k3 or k0c3 stands but could not be read (k3 more: k3.more.json")
     marks = (a.out / checks.NOT_ORDINARY).read_text()
     assert e_readings.HOLD + says in marks and e_readings.HOLD_TAIL in marks
     assert e_readings.HOLD in (a.out / checks.ENDED).read_text()
