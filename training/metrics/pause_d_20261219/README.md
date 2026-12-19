@@ -840,6 +840,15 @@ The records are in `result/`: the runner's `results.json` and
   in 2.4 s, and nothing of the pause stood. That is 6 min 36 s from the
   run's session's reading at 06:49:01 to the end of the check, against the
   bound's 45 min.
+- **The hold.** No pytest and no other card job ran while the pause
+  lived. This session's agents' shell commands from 06:47 to 06:57 were
+  read afterwards. One CPU job did run: the token study's agent refitted
+  its tables from 06:49:23 to about 06:50:40, in numpy, at Idle priority,
+  one process of one thread at a time. That covers the probe, which read
+  right, and take 1, which the rule does not time (its record ends at
+  06:51:00, after 67.85 s). The four timed takes ran after it. Note 1's
+  own take records carry the user's programs at 905 MB of the card
+  throughout.
 - **What follows** ("What the session does with each outcome", ADOPT):
   - Note 1's change may go into a later pin move, with its branch
     (`fix/exact-no-copies`) merged and its departure written first.
