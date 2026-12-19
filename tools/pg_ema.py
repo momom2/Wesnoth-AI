@@ -9,12 +9,24 @@ teaching's probe.jsonl to step 4,500, read on 2026-12-19). An average of
 the weights keeps little of a noise that turns over within a few steps,
 for a lag of its mean age along the path's drift.
 
-**What is kept.** One average a decay (`EMA_DECAYS`), each a float32 copy
-of the weights of record in main memory (640 MB a decay at the larger
-network's 160M parameters), moved after every Adam step toward the weights
-of record the step left (wesnoth_ai/weight_ema.py at `WARMUP`). It reads
-the host's weights of record, so nothing comes off the card for it, and it
-writes nothing the step reads.
+**Off unless asked for.** The averages are kept only where --ema-decays
+names some (tools/pg_teach.py); with none, nothing here runs. So a run
+takes them up by a change of its own command, and a move of its code that
+carries this module brings nothing else with it.
+
+**The decays** are the command's. The design's are 0.99 and 0.998, a 5x
+range of time constants (mean ages 99 and 499 steps). At the KL's fall of
+0.8e-4 to 1.2e-4 nats a step (read over steps 2,401-4,500), the lag costs
+about 0.01 nats at 0.99 and 0.04 to 0.06 at 0.998, while of a noise that
+turns over in about 5 steps they keep 22% and 10% of its standard
+deviation. So 0.998 reads below 0.99 only if a slower noise matters.
+
+**What is kept.** One average a decay, each a float32 copy of the weights
+of record in main memory (640 MB a decay at the larger network's 160M
+parameters), moved after every Adam step toward the weights of record the
+step left (wesnoth_ai/weight_ema.py at `WARMUP`). It reads the host's
+weights of record, so nothing comes off the card for it, and it writes
+nothing the step reads.
 
 **Its probe.** Every --ema-probe-every steps (`EMA_PROBE_EVERY` by
 default, a multiple of the probe's cadence, so these are probe steps too),
@@ -24,19 +36,33 @@ through the same pass, and the weights of record are written back
 (`TeachingEMA.probe`).
 The parameters are checked bit for bit against the weights of record before
 the first write and after the last: a difference stops the teaching (exit
-5, a STOP file), its state saved from the host. Each average's reading is a
-line of probe_ema.jsonl.
+5, a STOP file whose text names the parameter), its state saved from the
+host. Each average's reading is a line of probe_ema.jsonl.
 
 **Its files.** ema.pt, saved after each state.pt, and loaded only where its
 step and its fingerprint of the weights are the state's: an average that
 cannot go on starts again from the weights of record, and its lines say why
 (`start`). pi_ema_<decay>.pt, written beside pi.pt each time pi.pt is, in
-pi.pt's form, with a copy kept in ema/step_NNNNNN/. The teaching's own files
-are as without it: config.json, state.pt, log.jsonl's keys, probe.jsonl and
-pi.pt, and every step to the bit (tests/test_pg_ema.py).
+pi.pt's form, and replaced at each end of the tool. At a step whose
+averages were probed (at a cadence of 200 steps, every leg's end, a
+multiple of 1,000) a copy of each is kept in ema/step_NNNNNN/: a match on
+an average loads that copy, which no later end replaces.
+
+**A file it cannot write** (ema.pt, a checkpoint, a line: a full disk, or a
+file another program holds open) sets the averages aside for the rest of
+the process, with an error in the log (PG_EMA_SET_ASIDE) and what it left
+half-written removed; the teaching goes on. Only the two checks of the
+weights stop the teaching.
+
+The teaching's own files are as without it: config.json, state.pt,
+log.jsonl's keys, probe.jsonl and pi.pt, and every step to the bit on the
+CPU (tests/test_pg_ema.py). log.jsonl's readings of the card (others_mb,
+own_mb, layers_together) are taken at other moments with it, so they are
+not.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -48,20 +74,15 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import torch
 
-from wesnoth_ai.host_copy import copy_into
+from wesnoth_ai.host_copy import copies_wait, copy_into
 from wesnoth_ai.weight_ema import WeightEMA, scheduled_decay
 
 log = logging.getLogger("pg_ema")
 
-# Two decays, a 5x range of time constants (mean ages 99 and 499 steps). At the
-# KL's fall of 0.8e-4 to 1.2e-4 nats a step (read over steps 2,401-4,500), the
-# lag costs about 0.01 nats at 0.99 and 0.04 to 0.06 at 0.998, while of a noise
-# that turns over in about 5 steps they keep 22% and 10% of its standard
-# deviation. So 0.998 reads below 0.99 only if a slower noise matters.
-EMA_DECAYS = (0.99, 0.998)
-# Steps between the averages' probes, a multiple of the run's probe cadence
-# (100). A probe of the held-out games takes about 130 s, so two every 200
-# steps cost about 1.3% of the steps' time.
+# The tool's settings stay beside their use, as the pg tools keep theirs (tools/pg_pass.py `REPLAY_KL_LIMIT`,
+# tools/pg_teach.py `TeachConfig`); wesnoth_ai/constants.py holds the game's and the network's.
+# Steps between the averages' probes, a multiple of the run's probe cadence (100). A probe of the held-out games
+# takes about 130 s, so two every 200 steps cost about 1.3% of the steps' time.
 EMA_PROBE_EVERY = 200
 # The schedule's warm-up (wesnoth_ai/weight_ema.py): the plain mean of every
 # weight since the average began, until the decay binds (after 98 updates at
@@ -69,15 +90,27 @@ EMA_PROBE_EVERY = 200
 WARMUP = 2.0
 EMA_FILE = "ema.pt"
 ROWS = "probe_ema.jsonl"
+# What a write that fails raises: the file system's refusal, and torch.save's writer's (a RuntimeError).
+WRITE_ERRORS = (OSError, RuntimeError)
+
+
+def _tmp(path: Path) -> Path:
+    """The file `atomic_save` writes before it renames it over `path`."""
+    return path.with_suffix(path.suffix + ".tmp")
 
 
 def atomic_save(obj, path: Path) -> None:
     """`obj` saved at `path` whole: written beside it, then renamed over it
     (every file of the teaching's that torch writes)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = _tmp(path)
     torch.save(obj, tmp)
     os.replace(tmp, path)
+
+
+def _append_row(path: Path, row: Dict) -> None:
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
 
 
 def settings_refused(decays: Sequence[float], probe_every: int, ema_probe_every: int) -> Optional[str]:
@@ -123,7 +156,12 @@ def fingerprint(names: Sequence[str], master: Sequence[torch.Tensor]) -> str:
 def _differ(named: Sequence[Tuple[str, torch.Tensor]], master: Sequence[torch.Tensor]) -> Optional[str]:
     """The name of the first parameter that is not its weight of record to
     the bit, compared as stored (so NaN and -0.0 too), one parameter at a
-    time off the device; None when every one is."""
+    time off the device; None when every one is. Where copies wait for the
+    device (wesnoth_ai/host_copy.py), its queue is drained first, so the
+    reads follow every write queued before them whatever the caller ran
+    last."""
+    if named and copies_wait(named[0][1].device):
+        torch.cuda.synchronize(named[0][1].device)
     for (name, p), m in zip(named, master):
         held, m = p.detach().cpu(), m.detach()
         if (held.dtype != m.dtype or held.shape != m.shape
@@ -154,6 +192,7 @@ class TeachingEMA:
         self.out, self.names, self.master = Path(out), list(names), list(master)
         self.probe_every = int(probe_every)
         self.probed = {(int(r["step"]), float(r["decay"])) for r in rows}
+        self.off: Optional[str] = None                          # why the averages are set aside, once they are
         named = list(zip(self.names, self.master))
         held, why = self._held(step)
         self.averages: Dict[float, WeightEMA] = {}
@@ -173,6 +212,16 @@ class TeachingEMA:
         dropped = sorted(set(held) - set(self.averages))
         if dropped:
             log.info("%s's averages at decays %s are no longer kept", EMA_FILE, ", ".join(map(str, dropped)))
+
+    def _set_aside(self, what: str, error: BaseException, leftovers: Sequence[Path]) -> None:
+        """The averages set aside for the rest of the process after a write
+        that failed (module docstring), what it left half-written removed."""
+        for path in leftovers:
+            with contextlib.suppress(OSError):
+                path.unlink(missing_ok=True)
+        self.off = f"{what} failed ({type(error).__name__}: {error})"
+        log.error("PG_EMA_SET_ASIDE %s: the averages are set aside for the rest of this process, and the teaching "
+                  "goes on without them", self.off)
 
     # ---- ema.pt -----------------------------------------------------------
     def _held(self, step: int) -> Tuple[Dict[float, Dict], str]:
@@ -210,25 +259,37 @@ class TeachingEMA:
 
     def save(self, step: int) -> None:
         """ema.pt, written whole and renamed: the averages at `step`, with
-        the fingerprint of the weights of record they go on from. Written
-        after state.pt: a kill between the two leaves an ema.pt of the save
-        before, and the averages start again at the next start."""
-        atomic_save({"step": int(step), "names": self.names, "fingerprint": fingerprint(self.names, self.master),
-                     "warmup": WARMUP,
-                     "averages": [{"decay": d, "average": e.average, "updates": e.updates,
-                                   "start_step": self.starts[d][0], "start": self.starts[d][1]}
-                                  for d, e in self.averages.items()]},
-                    self.out / EMA_FILE)
+        the fingerprint of the weights of record they go on from, and a line
+        of the log with its seconds. Written after state.pt: a kill between
+        the two leaves an ema.pt of the save before, and the averages start
+        again at the next start."""
+        if self.off:
+            return
+        begun = time.perf_counter()
+        saved = {"step": int(step), "names": self.names, "fingerprint": fingerprint(self.names, self.master),
+                 "warmup": WARMUP,
+                 "averages": [{"decay": d, "average": e.average, "updates": e.updates,
+                               "start_step": self.starts[d][0], "start": self.starts[d][1]}
+                              for d, e in self.averages.items()]}
+        path = self.out / EMA_FILE
+        try:
+            atomic_save(saved, path)
+        except WRITE_ERRORS as e:
+            self._set_aside(f"writing {EMA_FILE} at step {step}", e, [_tmp(path)])
+            return
+        log.info("%s saved at step %d in %.1f s", EMA_FILE, step, time.perf_counter() - begun)
 
     # ---- the steps, the probe and the checkpoints ------------------------
     def update(self) -> None:
         """After each applied step, the weights of record final."""
+        if self.off:
+            return
         for ema in self.averages.values():
             ema.update()
 
     def due(self, step: int) -> List[float]:
         """The decays whose probe falls at `step` and is not read yet."""
-        if self.probe_every <= 0 or step % self.probe_every:
+        if self.off or self.probe_every <= 0 or step % self.probe_every:
             return []
         return [d for d in self.averages if (step, d) not in self.probed]
 
@@ -251,7 +312,9 @@ class TeachingEMA:
         if name:
             return f"before the EMA's probe at step {step} the card's {name} differs from the weights of record"
         readings = []
-        # No draw is made on this path; the fork makes its absence hold by construction.
+        # torch's generators (the CPU's, and the device's on a GPU) are put back after the reads. Nothing here draws
+        # from any generator, Python's and numpy's included, which the fork does not keep: the network reads in eval
+        # mode (tools/pg_pass.py `network_of`), and the replay of the games draws none (tools/pg_positions.py).
         with torch.random.fork_rng(devices=[device] if device.type == "cuda" else []):
             try:
                 for decay in due:
@@ -280,8 +343,13 @@ class TeachingEMA:
                 "seconds": seconds, "swap_seconds": swap, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
 
     def _keep(self, row: Dict) -> None:
-        with open(self.out / ROWS, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row) + "\n")
+        if self.off:
+            return
+        try:
+            _append_row(self.out / ROWS, row)
+        except OSError as e:
+            self._set_aside(f"writing {ROWS} at step {row['step']}", e, [])
+            return
         self.probed.add((row["step"], row["decay"]))
         raw = row["raw_teacher_kl"]
         log.info("EMA probe at step %d, decay %s (%d updates, mean age %.0f steps): KL from the players %.4f%s; "
@@ -293,8 +361,10 @@ class TeachingEMA:
     def export(self, checkpoint: Callable[..., Dict], step: int) -> None:
         """pi_ema_<decay>.pt beside pi.pt, each average as the checkpoint
         `checkpoint(weights=...)` makes of it (pi.pt's form), its `teaching`
-        naming the average; and a copy of each in ema/step_NNNNNN/, which a
-        later export leaves."""
+        naming the average; and, where the average was probed at `step`, a
+        copy of each in ema/step_NNNNNN/, which a later export leaves."""
+        if self.off:
+            return
         kept = self.out / "ema" / f"step_{step:06d}"
         for decay, ema in self.averages.items():
             ck = checkpoint(weights=ema.average)
@@ -303,8 +373,13 @@ class TeachingEMA:
                                      "start_step": self.starts[decay][0], "mean_age": age,
                                      "effective_iterates": iterates}
             path = self.out / f"pi_ema_{decay}.pt"
-            atomic_save(ck, path)
-            kept.mkdir(parents=True, exist_ok=True)
-            tmp = kept / (path.name + ".tmp")
-            shutil.copyfile(path, tmp)
-            os.replace(tmp, kept / path.name)
+            copy = kept / path.name
+            try:
+                atomic_save(ck, path)
+                if (step, decay) in self.probed:
+                    kept.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(path, _tmp(copy))
+                    os.replace(_tmp(copy), copy)
+            except WRITE_ERRORS as e:
+                self._set_aside(f"writing {path.name} at step {step}", e, [_tmp(path), _tmp(copy)])
+                return

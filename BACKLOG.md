@@ -55,16 +55,8 @@ only through a departure of its own. Left open:
   3 to 9% by estimate, several days of HIP work, not bit-exact. Not
   started.
 - **An EMA of the weights as a reading only** (R11): whether the
-  constant learning rate's noise limits the teaching. Built on
-  `feature/teach-ema-reading` (`tools/pg_ema.py`): averages at 0.99 and
-  0.998, in main memory and moved after every step, probed beside the
-  probe every 200 steps on its held-out games (probe_ema.jsonl) and
-  exported as `pi_ema_<decay>.pt` beside pi.pt. On by default, and the
-  teaching's trajectory, logs, state.pt and pi.pt are the same to the bit
-  with it on the CPU (`tests/test_pg_ema.py`). It reaches the run only
-  through a departure of the run session (a pin move at a stop, with its
-  cost and the reading's quantities registered); switching pi.pt or a
-  match to an average is a decision of its own. Low confidence.
+  constant learning rate's noise limits the teaching. Not started; low
+  confidence.
 - **What a speed reading of the run can resolve** (the step-tokens study,
   `training/metrics/step_tokens_20261219/`, a record; its code stays on
   `exp/step-tokens-20261219` at 4b6f9b24, CI green, since it did not meet

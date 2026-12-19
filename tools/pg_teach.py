@@ -66,13 +66,13 @@ process). At a reading that says to turn back, or with no reading, the
 tool saves its state and ends (exit 7), and scripts/teach_legs_local.py
 starts it again: the new process takes its layers in turn.
 
-**The EMA reading** (tools/pg_ema.py). An average of the weights of
-record at each of --ema-decays, kept in main memory and moved after every
-step. Every --ema-probe-every steps, after the probe and its barrier, each
-is written into the device's network, read on the probe's games, and the
-weights of record are written back and checked there bit for bit. A
-reading only: what is taught, the lines of log.jsonl and probe.jsonl,
-state.pt and pi.pt are as without it.
+**The EMA reading** (tools/pg_ema.py), off unless --ema-decays names
+some. An average of the weights of record at each decay, kept in main
+memory and moved after every step. Every --ema-probe-every steps, after
+the probe and its barrier, each is written into the device's network,
+read on the probe's games, and the weights of record are written back and
+checked there bit for bit. A reading only: what is taught, the lines of
+log.jsonl and probe.jsonl, state.pt and pi.pt are as without it.
 
 **What stops it.**
 - a STOP file in --out, read between steps: the state is saved (exit 2);
@@ -96,10 +96,11 @@ line a probe; pi.pt, the network as a checkpoint the players load, written
 when the tool ends. With the EMA: ema.pt, the averages, saved after each
 state.pt; probe_ema.jsonl, one line an average's probe; pi_ema_<decay>.pt,
 each average as pi.pt is, written with it, and a copy of each in
-ema/step_NNNNNN/. At each chunk's end, and when the tool leaves inside
-one, teach.log has a line of what the replay of its games counted
-(tools/pg_positions.py) and of the seconds the steps waited for them; the
-probe's games have theirs at a process's first probe.
+ema/step_NNNNNN/ where it was probed at that step. At each chunk's end,
+and when the tool leaves inside one, teach.log has a line of what the
+replay of its games counted (tools/pg_positions.py) and of the seconds the
+steps waited for them; the probe's games have theirs at a process's first
+probe.
 
 **Ended from outside** (scripts/teach_legs_local.py, when the machine's
 user takes the GPU; a restart of the machine), the tool goes on from
@@ -134,8 +135,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms, norm, squares  # noqa: E402
-from tools.pg_ema import (EMA_DECAYS, EMA_PROBE_EVERY, ROWS as EMA_ROWS, TeachingEMA, atomic_save,  # noqa: E402
-                          settings_refused)
+from tools.pg_ema import EMA_PROBE_EVERY, ROWS as EMA_ROWS, TeachingEMA, atomic_save, settings_refused  # noqa: E402
 from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
@@ -579,10 +579,13 @@ class Teaching:
             self._probe_pass = self._pass(self.probe_games, "probe", 0)
         return self._probe_pass, first
 
-    def _probe_ema(self) -> Optional[str]:
-        """The EMA's probe where it is due at the present step
-        (tools/pg_ema.py, `TeachingEMA.probe`): the reason to stop when the
-        network did not hold the weights of record before it or after it."""
+    def _probes(self) -> Optional[int]:
+        """The probe, then the EMA's where it is due (tools/pg_ema.py,
+        `TeachingEMA.probe`): the exit status of a stop either one calls
+        for, the barrier's first; None to go on."""
+        why = self.probe()
+        if why:
+            return self._halt(why, EXIT_BARRIER)
         if self.ema is None or not self.ema.due(self.step):
             return None
         probe_pass, first = self._held_out()
@@ -590,15 +593,6 @@ class Teaching:
                              self.device)
         if first:
             self._replayed("the probe's games", probe_pass.loader)
-        return why
-
-    def _probes(self) -> Optional[int]:
-        """The probe, then the EMA's: the exit status of a stop either one
-        calls for, the barrier's first; None to go on."""
-        why = self.probe()
-        if why:
-            return self._halt(why, EXIT_BARRIER)
-        why = self._probe_ema()
         return self._halt(why, EXIT_FAILED) if why else None
 
     def _halt(self, why: str, code: int) -> int:
@@ -725,9 +719,9 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                     help="the steps after it go on keeping them while the others hold less than this (default: "
                          "--keep-layers-under-mb); at more, the tool ends for a fresh process to take them in "
                          "turn (exit 7)")
-    ap.add_argument("--ema-decays", type=float, nargs="*", default=list(EMA_DECAYS), metavar="DECAY",
-                    help="the decays of the averages of the weights kept as a reading (tools/pg_ema.py; the flag "
-                         "with no value: none)")
+    ap.add_argument("--ema-decays", type=float, nargs="*", default=[], metavar="DECAY",
+                    help="keep an average of the weights at each of these decays as a reading (tools/pg_ema.py; "
+                         "default: none, and nothing of it runs)")
     ap.add_argument("--ema-probe-every", type=int, default=EMA_PROBE_EVERY,
                     help="steps between the averages' probes, a multiple of --probe-every (0: kept and exported, "
                          "never probed)")
