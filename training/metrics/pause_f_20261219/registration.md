@@ -86,15 +86,21 @@ is told to write the STOP file. Note 3's README
       - the ROCm venv's interpreter, its wheel serving the Rust core (the takes replay the
         stored games through it), and the simple loop's folder;
       - pause E's `order\verdict.json` reading PASS, with its end recorded and the bar met;
+      - the speed check's gate read first, so that a refusal there does not spend the stop: the
+        display driver now the one the order test recorded before its first program and after
+        its last (the registry, read as note 3's `check_marks.display_drivers` reads it; one
+        that cannot be read refuses), and no start of the display driver logged since the order
+        test ended (a count that cannot be read refuses);
       - note 3's worktree (`wt\note3`) at 51280120 and clean.
     - **The user's programs,** read from Windows' counters: an engine at 25% or more, 3,600 MB
       held by other programs, or counters that cannot be read. If the card is theirs, the
       pause ends at once with nothing on the card, and waits for a later stop.
     - **The card probe** (pause C's `card_probe.py`, every launch waited for), started only with
-      32.8 minutes left. If it does not read right, the speed check does not run.
-    - **The speed check,** from its worktree with the ROCm venv, started only with 30.5 minutes
-      left and the card free. It is cut at 34 minutes, or at what is left less 1.5 minutes,
-      whichever comes first, so at least 29. The command is `speed_check.py --run <the run's
+      33.3 minutes left. If it does not read right, the speed check does not run.
+    - **The speed check,** from its worktree with the ROCm venv, started only with 31 minutes
+      left and the card free. It is cut at what is left less 2 minutes, and at 34 minutes at
+      most, so at least 29 (about 33.7 when it starts, as expected, about 20 s in). The command
+      is `speed_check.py --run <the run's
       folder> --stop-prefix "pause F" --games-run <the simple loop's folder> --rounds 609 1027
       --order-test <pause E's order folder> --out <the pause's folder>\speed`.
       - It runs six takes of one teaching group (at most 200 time steps), in the order old,
@@ -108,6 +114,11 @@ is told to write the STOP file. Note 3's README
     - **`CARD_DONE`,** once no process of the pause is alive. Then, on the CPU and within 2
       minutes: one reading of Windows since the pause began (given up past 100 s), the takes
       recorded, the records, and `ENDED`.
+    - **The takes it recorded** are read on every end. They decide nothing, with one exception:
+      the old takes are the run's own mode, whose takes repeated their loss and sums to the bit
+      in pauses C and D. Old takes that do not repeat them are recorded as not ordinary
+      (`LAUNCH_WAIT` before the teaching goes on), whatever the decision, and the run session
+      rules on that reading of its own mode.
   - **The one departure from condition 1** as pauses C and D read it (every launch waited
     for), under ruling (a). The runner starts the speed check with no wait of its own
     (`run_tool(..., serialize=False)`), and no take waits at its launches:
@@ -122,9 +133,13 @@ is told to write the STOP file. Note 3's README
     takes on the card but `--check-relaunch`'s probe, whose launches wait. Any end not ordinary
     means `LAUNCH_WAIT`.
 
-    No call comes near 2 s: the takes run the teaching's own pass and kernels on one group of
-    at most 200 time steps, as the run does (its step 4,522 took 164). No new kernel runs: in
-    the library, note 3 changes `wesnoth_ai/host_copy.py` alone.
+    No call comes near 2 s. The takes run the teaching's own pass on one group of at most 200
+    time steps, from note 3's tree. That tree holds b4717c21, the run's pin for steps 4,211 to
+    4,414, and not 9bb85614 (departure 13): its model and kernels are b4717c21's, line for line.
+    The run taught on b4717c21 in the old way for those 204 steps (2026-12-19, 00:59 to 06:46),
+    132 of them on groups of more than 200 time steps (up to 1,251 time steps and 487 s a step),
+    with no display reset logged. No new kernel runs: in the library, note 3 changes
+    `wesnoth_ai/host_copy.py` alone.
   - **What decides: note 3's own rule** (its README, "The speed check"; its `speed_rule.py` at
     51280120), written before it runs.
     - **exact:** the loss and sums are the same to the bit in all six takes, and no parameter
@@ -144,8 +159,12 @@ is told to write the STOP file. Note 3's README
       - OPEN or DO NOT ADOPT: recorded, and the mode is not used. Under DO NOT ADOPT, the cause
         is read before the mode is tried again.
       - NOT RUN: its end is read. A refusal at its gate means the order test runs again
-        first, in a pause of its own.
+        first, in a pause of its own. A take refused because its chunk held no group of at most
+        200 time steps from the teaching's next on means a later stop earlier in a chunk.
       - NOT STARTED or STOPPED: run in a later pause.
+      - FAULT: `LAUNCH_WAIT`, the card checked and the cause found. When a start of the display
+        driver is among the causes, the order test runs again on the new driver, in a pause of
+        its own, before `LAUNCH_WAIT` is removed and before pause F is tried again.
     - **The result for the run session:** the decision; its three answers with what each read;
       each take's seconds by way, the means, the time saved against the 2% bar, and each way's
       parts; the group; the takes recorded, each under its way's settings or not; and what
@@ -165,8 +184,8 @@ is told to write the STOP file. Note 3's README
       run's folder, after its end; a crash's status; its being alive at the runner's cut; and
       any end that is none of its own (exit 0 without a decision, exit 2 beside `result.json`,
       exit 1, or another status);
-    - `ABORT` before its marks: an ordinary stop. While its takes run: a stop recorded as not
-      ordinary.
+    - `ABORT` before its marks: an ordinary stop. While its takes run (its `OPEN` standing, or
+      its own `LEG_OPEN` standing with its `OPEN` gone): a stop recorded as not ordinary.
   - **The run's folder** (ruling (b)).
     - The speed check writes `LEG_OPEN` there while its takes run. It is created only under
       the pause's STOP with none standing, its second line names the speed check and its
@@ -237,24 +256,30 @@ is told to write the STOP file. Note 3's README
       user's programs begun just short of the cut 120 s, its kill 20 s, its settle 10 s, and
       Windows after it 240 s and 120 s), then 60 s after the last: 9,160 s, 153 minutes. So
       the runner's cut bounds it, and a cut is a fault.
-    - The runner keeps 1.5 minutes beside the cut for its `run_tool`'s git calls, the kill and
-      the process lists. The speed check starts only with 30.5 minutes left, so its cut is at
-      least 29 minutes: 1.3 times the expected top of 21.6 (six takes of two gradients and
-      about 40 s each, at 0.44 s a time step on 200 time steps). It is cut at 34 minutes at
-      most, which leaves room for note 3's estimate when it starts, as expected, about 20 s
-      in.
-    - One take's own latest end (1,750 s with the start's 280 s) lies within the usual cut. At
-      the expected rates, a take that hangs is cut and read as a fault by the check itself
-      first: any of the six at the run's rate, the first five at note 3's.
+    - The runner keeps 2 minutes beside the cut: its `run_tool`'s two git calls of 30 s, the
+      kill's two graces of 10 s and 8 s for the processes to be gone (88 s), and 32 s for its
+      own reads around them, which no timeout bounds. The speed check starts only with 31
+      minutes left, so its cut is at least 29 minutes: 1.3 times the expected top of 21.6 (six
+      takes of two gradients and about 40 s each, at 0.44 s a time step on 200 time steps;
+      pause D's take, scaled to 200 time steps, gives 19.3). It is cut at what is left less 2,
+      and at 34 minutes at most, the pause's whole length less the 2. When it starts, as
+      expected, about 20 s in, its cut is about 33.7, which leaves room for note 3's estimate.
+    - One take's own latest end (1,750 s with the start's 280 s) lies within the usual cut. A
+      take that hangs is cut and read as a fault by the check itself first, at the expected
+      rates and its queries answering: any of the six at the run's rate, even under the least
+      cut; at note 3's, the first five under the usual cut and the first four under the least.
+      A later one meets the runner's cut, also a fault.
     - With every query answering just short of its timeout, the checks and the user's
-      programs take 9.8 minutes, which leaves 26.2. The probe and the speed check need 32.8,
-      so neither runs, and `CARD_DONE` follows at once. A query that does not answer by its
-      timeout refuses the start there: the pause ends `2 not started` with nothing on the
-      card.
+      programs take 11.8 minutes, which leaves 24.2. The probe and the speed check need 33.3,
+      so neither runs, and `CARD_DONE` follows at once. Were the probe run, the reads before
+      the speed check would bring the total to 21.6 minutes, which leaves 14.4 of its 31. A
+      query that does not answer by its timeout refuses the start there: the pause ends `2 not
+      started` with nothing on the card.
     - With no `CARD_DONE` by its time, the pause is treated as faulted (an `ENDED` beginning
       `2 not started` aside). A git call of the runner's that hung before the speed check
       would leave its `OPEN` with nothing on the card; that is read as faulted too, on the
-      safe side.
+      safe side. One of the speed check's own, between two takes, would hold it with no take
+      on the card until the runner's cut: a fault, on the safe side too.
     - **At 75 minutes with no word,** the run's session does not relaunch on the process list
       alone.
       - If a program of the pause is alive (a python process naming `run_pause_f`,
@@ -274,7 +299,8 @@ is told to write the STOP file. Note 3's README
       its working folder, and the probe from an empty temporary folder with `-I`.
     - The one mention of the pinned root in the speed check's code is its refusal of a
       checkout or an output folder under it.
-    - Its takes import torch, `wesnoth_ai` and the Rust core's wheel from the ROCm venv. They
+    - Its takes import torch and the Rust core's wheel from the ROCm venv, and `wesnoth_ai`,
+      `tools` and `scripts` from note 3's worktree (the ROCm venv holds no `wesnoth_ai`). They
       read the run's `state.pt` and `config.json` and the simple loop's stored games.
     - The run's session may move the pin while the pause runs, and installs nothing into the
       ROCm venv until `ENDED`.
@@ -282,7 +308,11 @@ is told to write the STOP file. Note 3's README
     "pause F, <date>:", once told that this entry is on `main` and the branch's CI is green.
     The runner refuses a STOP whose text does not begin with "pause F" followed by anything but
     a letter or a digit: a STOP the run wrote for a fault, pause E's, or a departure's is not
-    pause F's. The speed check makes the same check.
+    pause F's. The speed check makes the same check. The stop comes when the group the teaching
+    takes next is not among its chunk's last 7 (its number at most m - 8 of the chunk's m
+    groups, counted from 0): the takes look for a group of at most 200 time steps from there to
+    the chunk's end only, and in chunks 148 to 154 the last such group was never before the
+    m - 8th.
   - **The hold.** Until the teaching has started again:
     - no other session's card job and no pytest runs, whatever it names (the process list
       cannot see them all: a pytest of the HIP kernels names none of the 31);
@@ -293,4 +323,8 @@ is told to write the STOP file. Note 3's README
     starts it, its ancestor.
   - **What it does not show.** The run in the mode over a leg (it times one group six
     times); faults of the mode over longer runs; another driver than the one the order test
-    read PASS on, which the speed check's gate refuses.
+    read PASS on, which the speed check's gate refuses; and the run's code now. The takes run
+    b4717c21's model and kernels with note 3's `host_copy.py`, like for like in both ways,
+    but without departure 13: about 290 MB more of the card than the run's code now (pause C:
+    3,423 MB against 3,134). After an ADOPT, the mode's departure needs note 3 rebased onto the
+    run's pin and read again there before it can take effect.

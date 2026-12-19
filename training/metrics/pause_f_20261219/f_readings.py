@@ -17,9 +17,12 @@ exp/no-drain-mode at 51280120 (note 3's README there, "The speed check" and
 - while its takes run, OPEN stands in its folder and its own LEG_OPEN in
   the run's (check_marks.open_marks, called at line 399), its second line
   naming the check and its folder (LEG_WHAT);
-- exit 5, a fault (`fault`, lines 320 to 327, called at line 429): its
-  FAULT in its folder, the same text appended to the run's LAUNCH_WAIT,
-  then its OPEN and its own LEG_OPEN removed;
+- exit 5, a fault (`fault`, lines 320 to 327, called at line 429): a take
+  that failed or was cut, a display reset or a start of the display driver
+  read after a take, or a stop for the user's programs past half a take's
+  cut (`suspect_stop`, lines 427 and 428); its FAULT in its folder, the
+  same text appended to the run's LAUNCH_WAIT, then its OPEN and its own
+  LEG_OPEN removed;
 - exit 2 after its marks, its OPEN and its own LEG_OPEN removed (`_closed`,
   lines 330 to 335; another's is left standing): "stopped before take <n>:
   <why>" when the run's STOP or its LEG_OPEN changed under it (line 412),
@@ -36,7 +39,9 @@ alive, a crash's status, a cut at the runner's bound, the runner's ABORT).
 
 Whatever the end, the takes the check recorded (takes.jsonl, one row a
 take, written at the take's end) are read into results.json (`read_takes`):
-informative, they decide nothing on an end without a decision.
+informative, they decide nothing on an end without a decision. One reading
+of them is not ordinary: the old takes, the run's own mode, not repeating
+their loss and sums to the bit, which they repeated in pauses C and D.
 """
 from __future__ import annotations
 
@@ -74,7 +79,11 @@ ANSWERS = ("exact", "acts", "speed", "old_take_spilled")
 # What results.json keeps of each take's row (speed_check.py, `worker`, lines 239 to 248).
 TAKE_KEYS = ("take", "way", "settings", "reads_wait", "state_step", "chunk", "group", "game_sides", "decisions",
              "time_steps", "seconds", "gradient_s", "reads_s", "writes_s", "warm_up_s", "replay_seconds", "loss_hex",
-             "finite", "others_mb", "time")
+             "sums_hex", "finite", "others_mb", "time")
+# A start of the display driver named in a fault's text: the runner's own readings (pause C's card_history, pause D's
+# card_events_now: "<n> start(s) of the display driver"), or the speed check's FAULT ("display driver starts <n>", a
+# count of -1 there being no start: its `main`, line 428).
+DRIVER_STARTED = re.compile(r"(?<![-\d])[1-9]\d* start\(s\) of the display driver|display driver starts [1-9]")
 
 
 def stop_is_the_pauses(stop: Optional[str]) -> bool:
@@ -245,16 +254,38 @@ def take_rows(d: Path) -> Tuple[List[Dict], Optional[str]]:
     return rows, bad
 
 
-def read_takes(res: Dict, d: Path) -> None:
+def old_takes_repeat(rows: List[Dict]) -> Optional[bool]:
+    """Whether the old takes among `rows` (the run's own mode: copies waited
+    for, launches not) read the same loss and sums to the bit, None with
+    fewer than two. In pauses C and D the old way's takes repeated them
+    (pause C's README, "Result": "repeated within each way"; pause D's: "the
+    same to the bit in all five takes")."""
+    old = [(r.get("loss_hex"), tuple(r.get("sums_hex") or ())) for r in rows if r.get("way") == "old"]
+    return None if len(old) < 2 else len(set(old)) == 1
+
+
+def read_takes(res: Dict, d: Path) -> Optional[str]:
     """The takes recorded in the speed check's folder `d`, put in its record
-    `res` whatever ended it (`take_rows`): `takes`, `takes_unread`, and
-    `takes_in_order`, whether their ways are speed_rule.ORDER's so far. The
-    runner calls it on every end, before ENDED. Informative: a decision
-    reads only all six (speed_rule.decide)."""
+    `res` whatever ended it (`take_rows`): `takes`, `takes_unread`,
+    `takes_in_order`, whether their ways are speed_rule.ORDER's so far, and
+    `old_takes_repeat` (`old_takes_repeat`). The runner calls it on every
+    end, before ENDED. Informative: a decision reads only all six
+    (speed_rule.decide). One reading is returned, for NOT_ORDINARY: the old
+    takes not repeating their loss and sums, a reading of the mode the run
+    teaches in, which pause E's precedent (k0c3 read wrong) answers with
+    LAUNCH_WAIT, the run session to rule on it. None otherwise."""
     rows, bad = take_rows(d)
     res["takes"] = rows
     res["takes_unread"] = bad
     res["takes_in_order"] = [r.get("way") for r in rows] == list(ORDER[:len(rows)])
+    repeat = res["old_takes_repeat"] = old_takes_repeat(rows)
+    if repeat is not False:
+        return None
+    seen = "; ".join(f"take {r.get('take')}: loss {r.get('loss_hex')}, sums {r.get('sums_hex')}"
+                     for r in rows if r.get("way") == "old")
+    return (f"the speed check's old takes, the run's own mode (copies waited for, launches not), did not repeat their "
+            f"loss and sums to the bit ({seen[:400]}): a reading of the mode the run teaches in, so LAUNCH_WAIT before "
+            f"the teaching goes on, and the run session rules on it")
 
 
 def next_step(p: Dict) -> str:
@@ -262,29 +293,40 @@ def next_step(p: Dict) -> str:
     "What the session does with each outcome"; note 3's README, "The
     speed check")."""
     v = p["verdict"]
+    own = ("; the old takes, the run's own mode, did not repeat their loss and sums: LAUNCH_WAIT before the teaching "
+           "goes on, the run session to rule on that reading" if p.get("old_takes_repeat") is False else "")
     if v == "ADOPT":
         return ("the result goes to the run's session; the mode's departure, drafted in note 3's README ('The mode's "
                 "departure'), may then be written into the prereg, and takes effect only on its own conditions "
-                "('Before it takes effect')")
+                "('Before it takes effect')") + own
     if v == "DO NOT ADOPT":
         why = [x for x, said in (("the parameters that differ (against_the_first_*) and their cause are found",
                                   p.get("exact") == "no"),
                                  ("the cause of the copy engine's use or of the spill is read before the mode is "
                                   "tried again", p.get("acts") == "no"),
                                  ("the cause of the slower takes is read", p.get("speed") == "slower")) if said]
-        return "the copies-in-queue mode is not used: recorded" + (f"; {'; '.join(why)}" if why else "")
+        return "the copies-in-queue mode is not used: recorded" + (f"; {'; '.join(why)}" if why else "") + own
     if v == "OPEN":
-        return ("recorded; the mode is not used" + ("; an old take spilled out of the card's memory, so the old way's "
-                                                    "timing was not its own" if p.get("old_take_spilled") else ""))
+        spilled = ("; an old take spilled out of the card's memory, so the old way's timing was not its own"
+                   if p.get("old_take_spilled") else "")
+        return "recorded; the mode is not used" + spilled + own
+    driver = DRIVER_STARTED.search(str(p.get("why") or ""))
     return {"NOT RUN": "its end (speed.log, speed/takes.log) is read; a refusal at its gate (the order test no longer "
                        "PASS on this driver, a start of the display driver since its end, its bar) means the order "
-                       "test runs again first, in a pause of its own; otherwise run again in a later pause",
+                       "test runs again first, in a pause of its own; a take that refused because the chunk held no "
+                       "group of at most 200 time steps from the teaching's next on ('chunk <n>'s <m> groups hold "
+                       "none to take', takes.log) means a later stop earlier in a chunk (README.md, 'Running it', "
+                       "step 1); otherwise run again in a later pause",
             "NOT STARTED": "run in a later pause",
             "STOPPED": "run in a later pause" + (", once the change to the run's folder is explained (LAUNCH_WAIT "
                                                   "first)" if p.get("not_ordinary") else ""),
             "FAULT": "LAUNCH_WAIT in the run's folder (the speed check appends its own FAULT's text there; for every "
                      "other fault the session writes it with the text --check-relaunch prints), the card checked "
-                     "and the cause found; the mode is not tried again until then"}[v]
+                     "and the cause found; the mode is not tried again until then"
+                     + ("; a start of the display driver is among its causes, so the order test runs again on the new "
+                        "driver, in a pause of its own, before LAUNCH_WAIT is removed and before pause F is tried "
+                        "again (CLAUDE.md, 'The desktop's GPU'; the speed check's gate refuses until then)"
+                        if driver else "")}[v] + own
 
 
 def _s(x) -> str:
@@ -372,15 +414,26 @@ def summary_lines(out: Path, r: Dict) -> List[str]:
             lines += result_lines(name, p)
         lines += takes_lines(name, p)
         lines += folder_lines(p.get("run_folder_after"))
+    fault_text = marker_text(out / FAULT, 2000) if (out / FAULT).is_file() else ""
+    if DRIVER_STARTED.search(f"{r['why']} {fault_text}"):
+        lines.append("A start of the display driver is named above: the speed check's gate refuses after any start "
+                     "since the order test ended, so the order test runs again on this driver, in a pause of its "
+                     "own, before LAUNCH_WAIT is removed and before pause F is tried again (CLAUDE.md, 'The "
+                     "desktop's GPU')")
+    # What asks for LAUNCH_WAIT, as f_checks.relaunch_check reads it: the markers in the pause's folder and the speed
+    # check's, and the speed check's own LEG_OPEN left in the run's.
     marks = [str(m.relative_to(out)) for m in (out / FAULT, out / NOT_ORDINARY, out / OPEN, out / SPEED / OPEN,
                                                out / SPEED / FAULT) if m.is_file()]
+    where = [f"{', '.join(marks)} in {out}"] if marks else []
+    leg = run / LEG_OPEN
+    if leg.is_file() and is_speed_leg_open(marker_text(leg, 2000, flat=False), out / SPEED):
+        where.append(f"the speed check's own {LEG_OPEN} in {run}")
     if (run / LAUNCH_WAIT).is_file():
         lines.append(f"LAUNCH_WAIT stands in {run} ({marker_text(run / LAUNCH_WAIT, 200)}): the relaunch will be "
                      f"serialized, and removing it is the run session's once its cause is found and recorded"
-                     + (f" (also standing in {out}: {', '.join(marks)})" if marks else ""))
-    elif marks:
-        lines.append(f"LAUNCH_WAIT before the teaching goes on: {', '.join(marks)} in {out} (--check-relaunch prints "
-                     f"its text)")
+                     + (f" (also standing: {'; '.join(where)})" if where else ""))
+    elif where:
+        lines.append(f"LAUNCH_WAIT before the teaching goes on: {'; '.join(where)} (--check-relaunch prints its text)")
     else:
         lines.append("Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch, with its probe, before the STOP "
                      "file goes)")

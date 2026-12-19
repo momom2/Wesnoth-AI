@@ -7,6 +7,9 @@
 # runtime variable out of its environment before anything starts (f_checks.clean_environ).
 param([string]$Out = 'C:\Users\momom2\wesnoth_runs\pause_f_20261219')
 $ErrorActionPreference = 'Stop'
+# A trailing backslash (tab completion adds one) would end the quoted --out with \", which the C runtime reads as a
+# literal quote in the path.
+$Out = $Out.TrimEnd('\')
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $script = 'training\metrics\pause_f_20261219\run_pause_f.py'
 $live = Get-CimInstance Win32_Process | Where-Object {
@@ -15,7 +18,7 @@ $live = Get-CimInstance Win32_Process | Where-Object {
                                   $_.CommandLine -like '*run_pause_a.py*') }
 if ($live) { Write-Output "REFUSED: a runner of a pause is alive (pid $($live.ProcessId -join ', '))"; exit 1 }
 $py = 'C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe'
-$console = $Out.TrimEnd('\') + '.console.log'
+$console = $Out + '.console.log'
 $cmd = 'cmd.exe /c "set HIP_VISIBLE_DEVICES=1&& "' + $py + '" -u ' + $script + ' --out "' + $Out + '" >> "' +
     $console + '" 2>&1"'
 $si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }

@@ -26,7 +26,7 @@ import pytest
 
 import test_pause_f_20261219 as H                  # the harness
 from scripts import gpu_yield, local_machine
-from test_pause_f_20261219 import RESET, R, checks, environ_kept, machine  # noqa: F401
+from test_pause_f_20261219 import RESET, C, R, checks, environ_kept, machine  # noqa: F401
 from training.metrics.pause_a_20261218 import card_sampler
 from training.metrics.pause_a_20261218 import checks as A
 from training.metrics.pause_f_20261219 import f_readings
@@ -52,21 +52,27 @@ def test_the_bound_holds_on_every_path():
     counters_s = 2 * (2 * checks.COUNTERS_TIMEOUT_S) + R.THEIRS_AGAIN_S
     ended_s = 2 * checks.CALL_GRACE_S + 0.5         # a call's process tree ended (pause C's bounded_run)
     # One worktree: two git calls in worktree_problem and one for its head, kernel_status.py for its wheel (pause
-    # D's checks); the order test's verdict.json is a file read.
-    preflight_s = 3 * (checks.GIT_TIMEOUT_S + ended_s) + (checks.WHEEL_TIMEOUT_S + ended_s) + windows_s
-    assert preflight_s == 498.0                     # 8.3 minutes, pause D's
+    # D's checks); the order test's verdict.json is a file read, the display drivers a read of the registry in
+    # process, and the starts of the display driver since the order test ended one query of 120 s.
+    preflight_s = 3 * (checks.GIT_TIMEOUT_S + ended_s) + (checks.WHEEL_TIMEOUT_S + ended_s) + windows_s + 120
+    assert preflight_s == 618.0                     # 10.3 minutes: pause D's 8.3 and the order test's driver
+    assert "timeout=120" in inspect.getsource(local_machine.display_driver_starts_since)
     # Every query answering just short of its timeout: the probe needs PROBE_MIN + SPEED_NEEDS_MIN left, which the
     # checks and the counters leave no room for; were it run, the reads again before the speed check leave less than
-    # its 30.5. Either way nothing more starts and CARD_DONE follows at once.
+    # its 31. Either way nothing more starts and CARD_DONE follows at once.
+    assert preflight_s + counters_s == 708.0        # 11.8 minutes, which leaves 24.2
     assert 60 * R.PAUSE_MIN - (preflight_s + counters_s) < 60 * (R.PROBE_MIN + R.SPEED_NEEDS_MIN)
     before_speed_s = preflight_s + counters_s + 60 * R.PROBE_MIN + windows_s + counters_s
-    assert before_speed_s == 1178.0 and 60 * R.PAUSE_MIN - before_speed_s < 60 * R.SPEED_NEEDS_MIN
+    assert before_speed_s == 1298.0 and 60 * R.PAUSE_MIN - before_speed_s < 60 * R.SPEED_NEEDS_MIN
     # Started with SPEED_NEEDS_MIN left, the speed check is cut at what is left less KILL_RESERVE_MIN, at least 29
-    # minutes, and at SPEED_BOUND_MIN at most; KILL_RESERVE_MIN holds run_tool's two git calls of 30 s, kill_tree's
-    # two graces of 10 s, the wait for its processes and 2 s for the lists. So CARD_DONE stands within PAUSE_MIN.
+    # minutes, and at SPEED_BOUND_MIN at most, the pause's whole length less the reserve. So CARD_DONE stands within
+    # PAUSE_MIN. KILL_RESERVE_MIN holds run_tool's two git calls of 30 s, kill_tree's two graces of 10 s and the wait
+    # for its processes, with 30 s or more for what is bounded by no timeout of its own: the runner's reads between
+    # the cut's reckoning and run_tool's start, and the process lists' passes after the kill (about 1 to 2 s each).
     assert R.SPEED_NEEDS_MIN - R.KILL_RESERVE_MIN == 29.0 and R.SPEED_BOUND_MIN == 34.0
-    assert R.SPEED_BOUND_MIN <= R.PAUSE_MIN - R.KILL_RESERVE_MIN - 0.5     # nothing starts in the first half-minute
-    assert 2 * 30 + 2 * 10 + R.SURVIVOR_WAIT_S + 2 <= 60 * R.KILL_RESERVE_MIN
+    assert R.SPEED_BOUND_MIN == R.PAUSE_MIN - R.KILL_RESERVE_MIN
+    assert 60 * R.KILL_RESERVE_MIN - (2 * 30 + 2 * 10 + R.SURVIVOR_WAIT_S) >= 30
+    assert 33.3 < R.PROBE_MIN + R.SPEED_NEEDS_MIN < 33.4
     # After CARD_DONE: the settle, the one reading of Windows given up past AFTER_READ_S, 10 s for the records.
     assert R.SETTLE_S + R.AFTER_READ_S + 10 <= 60 * R.AFTER_MIN == checks.AFTER_CARD_DONE_S
     assert checks.ENDED_WAIT_S > checks.AFTER_CARD_DONE_S
@@ -82,13 +88,26 @@ def test_the_bound_holds_on_every_path():
     # One take's own latest end lies within the usual cut, and, with the start's queries answering (its 40 s alone),
     # within the least: a take that hangs is cut and read as a fault by the check itself (FAULT, LAUNCH_WAIT),
     # unless the runner's cut comes first.
-    assert R.SPEED_START_S + sum(R.SPEED_EACH_S.values()) < 60 * R.SPEED_BOUND_MIN
-    assert 40 + sum(R.SPEED_EACH_S.values()) < 60 * (R.SPEED_NEEDS_MIN - R.KILL_RESERVE_MIN)
+    least_s, usual_s = 60 * (R.SPEED_NEEDS_MIN - R.KILL_RESERVE_MIN), 60 * (R.PAUSE_MIN - 20 / 60 - R.KILL_RESERVE_MIN)
+    assert R.SPEED_START_S + sum(R.SPEED_EACH_S.values()) < usual_s           # 1,750 s against about 2,020
+    assert 40 + sum(R.SPEED_EACH_S.values()) < least_s                       # 1,510 s against 1,740
     # Expected: six takes of two gradients and about 40 s more each, 14.7 to 21.6 minutes. The least cut is 1.3
-    # times the top; the usual cut leaves room for note 3's own estimate, about 30 minutes.
+    # times the top; the usual cut (started about 20 s in) leaves room for note 3's own estimate, about 30 minutes.
     assert R.SPEED_EXPECTED_MIN == (14.7, 21.6)
     assert R.SPEED_NEEDS_MIN - R.KILL_RESERVE_MIN >= 1.3 * R.SPEED_EXPECTED_MIN[1]
-    assert R.SPEED_BOUND_MIN > 30.0 and R.MAX_TIME_STEPS == 200
+    assert usual_s > 60 * 30.0 and R.MAX_TIME_STEPS == 200
+    # Pause D's take (every launch waited for: 64.06 s on 167 time steps), scaled to 200: inside the range.
+    pause_d = R.SPEED_TAKES * (2 * R.PAUSE_D_TAKE[0] * R.MAX_TIME_STEPS / R.PAUSE_D_TAKE[1] + R.EXPECTED_TAKE_S) / 60
+    assert round(pause_d, 1) == 19.3 and R.SPEED_EXPECTED_MIN[0] <= pause_d <= R.SPEED_EXPECTED_MIN[1]
+    # A take that hangs is cut and read as a fault by the check itself (its own cut, kill and settle: 930 s, its
+    # queries answering) before the runner's cut: at the run's rate, any of the six under the least cut; at note
+    # 3's, the first five under the usual cut and the first four under the least. A later one meets the runner's.
+    each = [2 * r * t + R.EXPECTED_TAKE_S for r, t in zip(R.SECONDS_PER_TIME_STEP,
+                                                          (R.TYPICAL_TIME_STEPS, R.MAX_TIME_STEPS))]
+    hung = [[40 + (k - 1) * e + 900 + 20 + 10 for k in range(1, 7)] for e in each]
+    assert all(s < least_s for s in hung[0])
+    assert [s < usual_s for s in hung[1]] == [True] * 5 + [False]
+    assert [s < least_s for s in hung[1]] == [True] * 4 + [False] * 2
     # No reading of Windows by the poll starts within its two queries' time of the cut.
     assert 2 * checks.EVENTS_QUERY_S == 10.0 and checks.EVENTS_QUERY_S < 60 * R.KILL_RESERVE_MIN
 
@@ -116,10 +135,13 @@ def test_the_speed_checks_own_timeouts_are_the_codes():
 
 
 def note3_file(path: str) -> str:
-    """`path` at note 3's commit; the test skips where this clone lacks it (CI fetches it after its checkout of one
-    commit: .github/workflows/tests.yml, "Note 3's pinned commit")."""
+    """`path` at note 3's commit. CI fetches it after its checkout of one commit (.github/workflows/tests.yml,
+    "Note 3's pinned commit"), so there a clone without it fails the test, where its fetch failed: the gate does not
+    stay green with these tests skipped. Elsewhere (a copy without .git) the test skips."""
     has = subprocess.run(["git", "cat-file", "-e", f"{NOTE3}^{{commit}}"], cwd=ROOT, capture_output=True)
     if has.returncode:
+        if os.environ.get("CI"):
+            pytest.fail(f"note 3's commit {NOTE3} is not in this clone: CI's fetch of it failed")
         pytest.skip(f"note 3's commit {NOTE3} is not in this clone")
     return subprocess.run(["git", "show", f"{NOTE3}:{path}"], cwd=ROOT, capture_output=True, check=True,
                           encoding="utf-8").stdout
@@ -181,8 +203,30 @@ def test_note3s_code_at_51280120_is_what_the_runner_reads():
     for line in ("SETTLE_S = 10.0", 'OPEN, FAULT, STOP = "OPEN", "FAULT", "STOP"',
                  "text = f\"{time.strftime('%Y-%m-%d %H:%M:%S')}\\n{what}\\n\"", 'with open(Path(run) / LEG_OPEN, "xb")',
                  '(Path(out) / FAULT).write_text(text + "\\n", encoding="utf-8")',
-                 'with open(Path(run) / LAUNCH_WAIT, "a", encoding="utf-8") as f:\n        f.write(text + "\\n")'):
+                 'with open(Path(run) / LAUNCH_WAIT, "a", encoding="utf-8") as f:\n        f.write(text + "\\n")',
+                 # close_marks removes its OPEN before its LEG_OPEN (the runner's reading of a kill between them).
+                 '    (Path(out) / OPEN).unlink(missing_ok=True)\n    path = Path(run) / LEG_OPEN\n'
+                 '    if leg_open_is(run, text):\n        path.unlink()',
+                 # The display drivers its gate compares, as pause F's checks before the pause read them.
+                 'DRIVERS_KEY = rf"SYSTEM\\CurrentControlSet\\Control\\Class\\{DISPLAY_CLASS}"',
+                 'DRIVER_VALUES = ("DriverDesc", "DriverVersion", "DriverDate")'):
         assert line in marks, line
+    assert inspect.getsource(checks.display_drivers) in marks
+    assert (checks.DRIVERS_KEY, checks.DRIVER_VALUES) == (
+        rf"SYSTEM\CurrentControlSet\Control\Class\{local_machine.DISPLAY_CLASS}", ("DriverDesc", "DriverVersion",
+                                                                                   "DriverDate"))
+    # Its gate, as the checks before the pause read it first (f_checks.order_test_problem), LAUNCH_WAIT read in
+    # `refusal`; its fault for a stop past half a take's cut; its gradients removed after a decision only; its refusal
+    # of a chunk with no group of at most MAX_TIME_STEPS from the teaching's next on.
+    for line in ('held, began, now = record.get("display_drivers"), record.get("display_drivers_began"), drivers()',
+                 "if began != held or now != held:", "n = starts(float(ended))\n    if n != 0:",
+                 'if (a.run / "LAUNCH_WAIT").exists():',
+                 "late = stopped is not None and suspect_stop(ran_s, CUT_MIN)",
+                 'if not a.keep_gradients:\n        for way in ("old", "new"):\n'
+                 '            (a.out / f"first_{way}.pt").unlink(missing_ok=True)',
+                 "if group >= len(p.groups):", 'pass --chunk and --group", flush=True)\n            return 2'):
+        assert line in src, line
+    assert src.index('(a.out / "result.json").write_text(') < src.index('(a.out / f"first_{way}.pt").unlink(')
     machine_src = note3_file("scripts/local_machine.py")
     ways = {"old": assigned(machine_src, "COPIES_WAIT_ENV"), "new": assigned(machine_src, "COPIES_IN_QUEUE_ENV")}
     assert ways == f_readings.WAYS
@@ -323,11 +367,19 @@ def git_tree(path: Path) -> str:
     return run("rev-parse", "HEAD")
 
 
-PASS = {"verdict": "PASS", "ended": 1_797_671_896.0, "bar_for_pause_f": {"under_the_bar": True}}
+# Pause E's verdict.json as the checks before the pause read it (its end is put two hours back in each test, so that
+# the reading since it and the reading of the last hour are told apart), with the display drivers it recorded.
+DRIVERS = [{"key": "0000", "DriverDesc": "AMD Radeon(TM) Graphics", "DriverVersion": "32.0.21045.35002",
+            "DriverDate": "12-10-2026"},
+           {"key": "0001", "DriverDesc": "AMD Radeon RX 6600", "DriverVersion": "32.0.21045.35002",
+            "DriverDate": "12-10-2026"}]
+PASS = {"verdict": "PASS", "bar_for_pause_f": {"under_the_bar": True}, "display_drivers": DRIVERS,
+        "display_drivers_began": DRIVERS}
+NEWER = [{**d, "DriverVersion": "32.0.21100.1"} for d in DRIVERS]
 
 
 def verdict_json(t, body) -> None:
-    (t.order / "verdict.json").write_text(json.dumps(body))
+    (t.order / "verdict.json").write_text(json.dumps({"ended": t.ended, **body}))
 
 
 @pytest.mark.parametrize("change, refusal", [
@@ -353,6 +405,14 @@ def verdict_json(t, body) -> None:
     (lambda t: verdict_json(t, {**PASS, "ended": None}), "records no end"),
     (lambda t: verdict_json(t, {**PASS, "bar_for_pause_f": {"under_the_bar": False}}), "not timed under the bar"),
     (lambda t: verdict_json(t, {k: v for k, v in PASS.items() if k != "bar_for_pause_f"}), "not timed under the bar"),
+    # The speed check's gate on the order test, read first: the display driver it recorded, and none started since.
+    (lambda t: verdict_json(t, {**PASS, "display_drivers": None}), "could not be read (by the order test)"),
+    (lambda t: setattr(t, "drivers", None), "could not be read (now)"),
+    (lambda t: setattr(t, "drivers", NEWER), "is not the one the order test ran on"),
+    (lambda t: verdict_json(t, {**PASS, "display_drivers_began": NEWER}), "is not the one the order test ran on"),
+    (lambda t: setattr(t, "order_starts", 1), "1 start(s) of the display driver since the order test ended"),
+    (lambda t: setattr(t, "order_starts", -1), "since the order test ended at"),
+    (lambda t: setattr(t, "order_starts", -1), "(-1: the count could not be read)"),
     (lambda t: (t.tree / "new.py").write_text("y = 2\n"), "has files changed or added"),
     (lambda t: setattr(t, "commit", "0000000"), "not 0000000"),
     (lambda t: setattr(t, "wheel", {"error": "TimeoutExpired: 60 s"}), "does not serve"),
@@ -373,16 +433,46 @@ def test_preflight_refuses(tmp_path, machine, monkeypatch, change, refusal):  # 
     tree, games, order = tmp_path / "note3", tmp_path / "simple_loop", tmp_path / "order"
     games.mkdir()
     order.mkdir()
-    (order / "verdict.json").write_text(json.dumps(PASS))
     t = SimpleNamespace(run=run, w=machine, tree=tree, commit=git_tree(tree)[:8], monkeypatch=monkeypatch,
-                        python=Path(sys.executable), games=games, order=order, wheel={"checks": {"GameCore": True}})
+                        python=Path(sys.executable), games=games, order=order, wheel={"checks": {"GameCore": True}},
+                        ended=time.time() - 7200.0, drivers=DRIVERS, order_starts=0, since=[])
+    verdict_json(t, PASS)
     asked = []
     monkeypatch.setattr(checks, "wheel_status", lambda python, path: asked.append((python, path)) or t.wheel)
+    monkeypatch.setattr(checks, "display_drivers", lambda: t.drivers)
+
+    def starts(since):                          # since the order test's end, or in the last hour (`machine`)
+        t.since.append(since)
+        return t.order_starts if since <= t.ended + 1.0 else machine.starts
+
+    monkeypatch.setattr(C, "display_driver_starts_since", starts)
     if change is not None:
         change(t)
     f = checks.preflight(run, t.python, t.games, t.order, [("speed", tree, t.commit)])
     if refusal is None:
         assert f["refused"] is None and set(f["checks"]) == {"speed"} and f["checks"]["speed"]["wheel"] == t.wheel
         assert asked == [(t.python, tree)] and f["order_test"] == {"folder": str(order), "refused": None}
+        # Read since the order test's end, then over the last hour (HISTORY_S), each once.
+        assert len(t.since) == 2 and t.since[0] == t.ended and abs(t.since[1] - (time.time() - checks.HISTORY_S)) < 60
     else:
         assert refusal in (f["refused"] or ""), f["refused"]
+
+
+def test_preflight_sets_the_cards_pick_when_none_is_set(tmp_path, machine, monkeypatch):  # noqa: F811
+    """With HIP_VISIBLE_DEVICES unset, the checks set it to 1 (the RX 6600;
+    device 0 is the integrated GPU) for everything the runner starts."""
+    monkeypatch.delenv("HIP_VISIBLE_DEVICES", raising=False)
+    f = checks.preflight(tmp_path / "no_run", Path(sys.executable), tmp_path, tmp_path, [])
+    assert os.environ["HIP_VISIBLE_DEVICES"] == "1" and "no STOP file" in f["refused"]
+
+
+def test_the_launcher_starts_the_runner_on_the_card_it_names():
+    """launch_pause_f.ps1: the runner from the repository's CPU venv, with
+    HIP_VISIBLE_DEVICES=1, its --out without a trailing backslash, refused
+    while a runner of pause A, C, D, E or F lives."""
+    text = (ROOT / "training" / "metrics" / "pause_f_20261219" / "launch_pause_f.ps1").read_text(encoding="utf-8")
+    assert "$Out = $Out.TrimEnd('\\')" in text and "set HIP_VISIBLE_DEVICES=1&& " in text
+    assert "\\.venv\\Scripts\\python.exe'" in text and "training\\metrics\\pause_f_20261219\\run_pause_f.py" in text
+    for letter in "acdef":
+        assert f"*run_pause_{letter}.py*" in text, letter
+    assert text.index("$Out = $Out.TrimEnd") < text.index("$console =") < text.index("$cmd =")

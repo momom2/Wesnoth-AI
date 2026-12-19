@@ -26,8 +26,11 @@ What reads a pause's own constants is pause E's code with pause F's:
 - `preflight` is pause D's (the simple loop's folder, and the wheel the
   ROCm venv imports, which must serve note 3's code: the speed check's
   takes replay the stored games through the Rust core) with pause E's one
-  worktree, note 3's, and reads the order test's verdict.json before
-  anything reaches the card (`order_test_problem`);
+  worktree, note 3's, and reads the speed check's gate on the order test
+  before anything reaches the card (`order_test_problem`: its
+  verdict.json, the display driver against the one it recorded, read in
+  process as note 3's `display_drivers` reads it, and the starts of the
+  display driver since its end);
 - `relaunch_check` reads the speed check's own markers in its folder
   (SPEED: its OPEN and its FAULT), its own LEG_OPEN left in the run's
   folder (f_readings.is_speed_leg_open) and the runner's own end;
@@ -38,10 +41,12 @@ What reads a pause's own constants is pause E's code with pause F's:
 from __future__ import annotations
 
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from scripts.local_machine import DISPLAY_CLASS
 from training.metrics.pause_c_20261219 import checks as C
 from training.metrics.pause_c_20261219.readings import load_json
 from training.metrics.pause_d_20261219 import d_checks as D
@@ -53,6 +58,10 @@ RUNNER = "run_pause_f.py"
 # The run's tools and the pauses' own (pause E's list: pause D's 25, pause E's runner and note 3's programs, the
 # speed check among them), with pause F's runner: none may be alive outside the asking process's tree.
 RUN_TOOLS = E.RUN_TOOLS + tuple(t for t in ("run_pause_f",) if t not in E.RUN_TOOLS)
+# The display drivers the speed check's gate compares with the order test's (note 3's check_marks.py at 51280120,
+# lines 79 and 80, and `display_drivers`, copied below unchanged).
+DRIVERS_KEY = rf"SYSTEM\CurrentControlSet\Control\Class\{DISPLAY_CLASS}"
+DRIVER_VALUES = ("DriverDesc", "DriverVersion", "DriverDate")
 
 # Pause C's, D's and E's, unchanged; read here by the runner and the tests.
 clean_environ = E.clean_environ
@@ -106,15 +115,51 @@ def run_problems(run: Path) -> List[str]:
     return out
 
 
+def display_drivers() -> Optional[List[Dict[str, Optional[str]]]]:
+    """The display adapters' drivers as Windows' registry holds them: for
+    each numbered key of the display class (DRIVERS_KEY, under
+    HKEY_LOCAL_MACHINE), its name and DRIVER_VALUES (None for a value it
+    lacks, or a key that could not be opened). A driver update rewrites
+    them. Read in process: nothing waits on another program. None off
+    Windows, or when no key could be read."""
+    if sys.platform != "win32":
+        return None
+    import winreg
+    rows: List[Dict[str, Optional[str]]] = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, DRIVERS_KEY) as cls:
+            names = [winreg.EnumKey(cls, i) for i in range(winreg.QueryInfoKey(cls)[0])]
+            for name in sorted(n for n in names if n.isdigit()):
+                row: Dict[str, Optional[str]] = {"key": name}
+                try:
+                    with winreg.OpenKey(cls, name) as k:
+                        for v in DRIVER_VALUES:
+                            try:
+                                row[v] = str(winreg.QueryValueEx(k, v)[0])
+                            except OSError:
+                                row[v] = None
+                except OSError:
+                    row.update({v: None for v in DRIVER_VALUES})
+                rows.append(row)
+    except OSError:
+        return None
+    return rows or None
+
+
 def order_test_problem(order: Path) -> Optional[str]:
     """Why the order test's verdict.json in `order` does not stand for the
-    speed check as read on the CPU before anything reaches the card, or
-    None: PASS, its end recorded, and its 16 MiB copy under the run
-    session's bar (ruling (c)). The speed check's own gate reads it again
-    with the rest, which this does not mirror: the verdict from the records
-    (order_verdict.verdict), the display driver the one the order test ran
-    on, and no start of it logged since its end (speed_check.py,
-    `order_test_refusal`, lines 267 to 298 at 51280120)."""
+    speed check as read before anything reaches the card, or None: PASS,
+    its end recorded, its 16 MiB copy under the run session's bar (ruling
+    (c)), the display driver now the one it recorded before its first
+    program and after its last (`display_drivers`, note 3's
+    check_marks.display_drivers at 51280120, read in process; one that
+    cannot be read refuses), and no start of the display driver logged
+    since its end (one query of Windows' log of at most 120 s; a count not
+    read refuses). These are the speed check's own gate (speed_check.py,
+    `order_test_refusal`, lines 267 to 298 at 51280120), read first here so
+    that a refusal there does not spend the stop after the card probe; the
+    gate also reads the verdict again from the order test's records
+    (order_verdict.verdict), which this does not mirror."""
     path = order / "verdict.json"
     v = load_json(path)
     if not isinstance(v, dict) or v.get("verdict") != "PASS":
@@ -125,6 +170,20 @@ def order_test_problem(order: Path) -> Optional[str]:
     bar = v.get("bar_for_pause_f") if isinstance(v.get("bar_for_pause_f"), dict) else {}
     if bar.get("under_the_bar") is not True:
         return f"the order test's 16 MiB copy was not timed under the bar for pause F ({bar}): the speed check refuses"
+    held, began, now = v.get("display_drivers"), v.get("display_drivers_began"), display_drivers()
+    if not held or not now:
+        return (f"the display driver could not be read ({'now' if held else 'by the order test'}): the speed check "
+                f"runs only on the driver the order test read PASS on, and would refuse")
+    if began != held or now != held:
+        return (f"the display driver is not the one the order test ran on (before its first program {began}, after "
+                f"its last {held}, now {now}): the order test runs again on this driver first")
+    ended = float(v["ended"])
+    n = C.display_driver_starts_since(ended)
+    if n != 0:
+        return (f"{n} start(s) of the display driver since the order test ended at "
+                f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ended))}"
+                + (" (-1: the count could not be read)" if n < 0 else "")
+                + ": the speed check would refuse; the order test runs again on this driver first")
     return None
 
 

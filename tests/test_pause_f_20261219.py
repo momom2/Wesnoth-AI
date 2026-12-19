@@ -39,8 +39,9 @@ REAL_THEIRS = R.Pause.theirs
 # root says, and notes what it saw in seen.json in its --out. "marks" writes its LEG_OPEN in --run as speed_check.py
 # does (check_marks.open_marks: created, its second line naming the check and its folder) and its OPEN, and removes
 # both at its end (close_marks) unless "leave" (its LEG_OPEN alone with "leave_leg"); "fault" writes its FAULT and
-# appends the same text to the run's LAUNCH_WAIT (fault_marks), before its sleep with "fault_early"; "takes" appends
-# rows to takes.jsonl (a string as it stands); "result" writes result.json; "run_files" writes in --run.
+# appends the same text to the run's LAUNCH_WAIT (fault_marks), before its sleep with "fault_early"; "drop_open"
+# removes its OPEN right after its marks; "takes" appends rows to takes.jsonl (a string as it stands); "result"
+# writes result.json; "run_files" writes in --run.
 FAKE = """
 import json, os, sys, time
 from pathlib import Path
@@ -70,6 +71,8 @@ if do.get("marks"):
     with open(run / "LEG_OPEN", "xb") as f:
         f.write(leg.encode())
     (out / "OPEN").write_text("2026-12-19 11:00:00 the takes run on the card\\n")
+    if do.get("drop_open"):        # killed later with its OPEN gone and its LEG_OPEN standing (close_marks' order)
+        (out / "OPEN").unlink()
 for name, body in do.get("logs", {}).items():
     (out / name).write_text(body)
 for name, body in do.get("run_files", {}).items():
@@ -200,13 +203,17 @@ def stand_in_windows(machine, monkeypatch) -> SimpleNamespace:
     `w.probe_end` says: its rc, why, survivors and the text of its log),
     and notes in `w.probes` whether OPEN stood while it ran and the
     environment pause C's card_probe.py would be started with; it takes
-    `w.probe_s` seconds."""
+    `w.probe_s` seconds, and calls `w.probe_then` (when set) as it ends:
+    what changed on the machine while it ran."""
     machine.probe_ok, machine.probes, machine.probe_end, machine.probe_s = True, [], {}, 0.0
+    machine.probe_then = None
 
     def probe(python, log, device="cuda", timeout_s=checks.PROBE_TIMEOUT_S, script=checks.PROBE):
         machine.probes.append({"log": log.name, "open": (log.parent / checks.OPEN).exists(), "t": time.time(),
                                "env": C.probe_env()})
         time.sleep(machine.probe_s)
+        if machine.probe_then is not None:
+            machine.probe_then()
         log.parent.mkdir(parents=True, exist_ok=True)
         end = {"rc": 1, "why": "ended rc=1: differ: matmul_float16", "survivors": [], "log_text": "x\n",
                **machine.probe_end}
@@ -277,7 +284,8 @@ def test_the_probe_then_the_speed_check_under_its_own_settings(tmp_path, windows
     for k, v in {**RUNTIME, "HIP_VISIBLE_DEVICES": "1", "HIP_PATH": "C:/hip"}.items():
         monkeypatch.setenv(k, v)
     a, part = pause(tmp_path, windows)
-    assert R.Pause(a, part).run() == 0
+    # Begun 30 s before: the speed check starts with about 35.5 minutes left.
+    assert R.Pause(a, part, begun=(time.monotonic() - 30.0, time.time() - 30.0)).run() == 0
     r, speed = results(a), seen(a)
     p = r["parts"]["speed"]
     assert p["verdict"] == "ADOPT" and p["speed_decision"] == "ADOPT" and p["rc"] == 0
@@ -297,7 +305,9 @@ def test_the_probe_then_the_speed_check_under_its_own_settings(tmp_path, windows
     assert speed["argv"] == ["--run", str(a.run), "--out", str(a.out / "speed"), "--stop-prefix", "pause F",
                              "--games-run", str(a.games_run), "--rounds", "609", "1027", "--order-test",
                              str(a.order_test)]
-    assert p["cut_min"] == R.SPEED_BOUND_MIN == 34.0     # started with about 36 minutes left: its bound comes first
+    # Started with about 35.5 minutes left: cut at what is left less the reserve, under its bound (the pause's whole
+    # length less the reserve), which comes first only for a part bound tighter (test_alive_at_its_bound_...).
+    assert 33.4 < p["cut_min"] <= 33.5 < R.SPEED_BOUND_MIN == 34.0
     assert p["run_folder_before"] == {"stop": STOP_TEXT.strip(), "launch_wait": None, "leg_open": None}
     assert p["run_folder_after"]["not_ordinary"] == [] and p["run_folder_after"]["leg_open"] is None
     for name in (checks.OPEN, checks.NOT_ORDINARY, checks.FAULT):
@@ -505,9 +515,31 @@ def test_abort_stops_the_speed_check(tmp_path, windows, while_takes_ran):
     assert (a.out / checks.NOT_ORDINARY).exists() == while_takes_ran
     assert (a.run / checks.LEG_OPEN).exists() == while_takes_ran
     assert bool(checks.relaunch_check(a.out, a.run)) == while_takes_ran
+    summary = (a.out / "summary.txt").read_text()
+    assert ("LAUNCH_WAIT before the teaching goes on" in summary) == while_takes_ran
+    assert ("Nothing of this pause asks for LAUNCH_WAIT" in summary) != while_takes_ran
     if while_takes_ran:
         assert r["run_folder_after"]["leg_open_own"] is True and r["run_folder_after"]["not_ordinary"] == []
         assert "its LEG_OPEN in the run's folder" in (a.out / checks.NOT_ORDINARY).read_text()
+        assert f"the speed check's own LEG_OPEN in {a.run}" in summary
+
+
+def test_abort_with_only_its_leg_open_left_is_not_ordinary(tmp_path, windows):
+    """Killed by ABORT with its OPEN gone and its own LEG_OPEN standing (a
+    kill between check_marks.open_marks' two writes, or close_marks' two
+    removals): an end of its takes it did not read, recorded as not
+    ordinary, as --check-relaunch reads it."""
+    speed = {"touch": ["ABORT"], "sleep": 60, "marks": True, "drop_open": True}
+    a, part = pause(tmp_path, windows, speed=speed)
+    assert R.Pause(a, part).run() == 2
+    r = results(a)["parts"]["speed"]
+    assert r["verdict"] == "STOPPED" and r["run_folder_after"]["leg_open_own"] is True
+    marks = (a.out / checks.NOT_ORDINARY).read_text()
+    assert "its OPEN is gone and its LEG_OPEN in the run's folder" in marks
+    assert (a.run / checks.LEG_OPEN).is_file() and not (a.out / "speed" / checks.OPEN).exists()
+    assert any("the speed check's own LEG_OPEN" in b for b in checks.relaunch_check(a.out, a.run))
+    summary = (a.out / "summary.txt").read_text()
+    assert f"LAUNCH_WAIT before the teaching goes on: NOT_ORDINARY in {a.out}; the speed check's own LEG_OPEN" in summary
 
 
 def test_alive_at_its_bound_is_killed_as_a_fault(tmp_path, windows):
@@ -540,13 +572,13 @@ def test_alive_at_the_pauses_bound_is_killed_as_a_fault(tmp_path, windows, monke
     assert done - t0 < 0.6 * 60
 
 
-@pytest.mark.parametrize("pause_min, probed, ran", [(32.5, False, False), (33.0, True, True)])
+@pytest.mark.parametrize("pause_min, probed, ran", [(33.0, False, False), (33.5, True, True)])
 def test_it_starts_only_with_its_minutes_left(tmp_path, windows, pause_min, probed, ran):
-    """The probe and the speed check need 32.8 minutes from the probe's
-    start: in 32.5 nothing runs on the card, not even the probe, and
-    CARD_DONE stands at once; in 33 both run, the speed check cut at what
+    """The probe and the speed check need 33.3 minutes from the probe's
+    start: in 33 nothing runs on the card, not even the probe, and
+    CARD_DONE stands at once; in 33.5 both run, the speed check cut at what
     is left less the reserve, 31.5 minutes, before its bound of 34."""
-    assert 32.5 < R.PROBE_MIN + R.SPEED_NEEDS_MIN < 33.0
+    assert 33.0 < R.PROBE_MIN + R.SPEED_NEEDS_MIN < 33.5
     a, part = pause(tmp_path, windows, pause_min=pause_min)
     assert R.Pause(a, part).run() == (0 if ran else 2)
     assert bool(windows.probes) == probed and (seen(a) is not None) == ran

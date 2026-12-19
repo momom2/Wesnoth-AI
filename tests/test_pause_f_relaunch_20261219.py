@@ -8,6 +8,7 @@ of the run matched with real processes, and what pause F takes from pause
 C's, D's and E's checks unchanged. Nothing runs on a card."""
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 import threading
@@ -186,7 +187,7 @@ def test_check_relaunch_reads_the_runners_own_end(relaunch, capsys, files, says)
 @pytest.mark.parametrize("ended, probed", [
     ("2 not started: the card is the user's (a game at 90% of a GPU engine). Nothing ran", False),
     ("2 not started: the order test's verdict.json reads 'FAIL', not PASS", False),
-    ("2 stopped: speed: not started, 20.1 min left of the pause's 36 where it needs 30.5", True),
+    ("2 stopped: speed: not started, 20.1 min left of the pause's 36 where it needs 31", True),
 ])
 def test_check_relaunch_after_a_start_refused_owes_no_probe(relaunch, capsys, ended, probed):
     (relaunch.out / "runner.log").write_text("pause F started at 11:00\n")
@@ -201,6 +202,30 @@ def test_check_relaunch_after_a_start_refused_owes_no_probe(relaunch, capsys, en
         assert check(relaunch, capsys)[0] == 0 and relaunch.probes == 1
     else:
         assert code == 0 and relaunch.probes == 0 and text.startswith("clear: pause F did not start")
+
+
+def test_a_start_refused_with_a_marker_standing_is_probed_and_held(relaunch, capsys):
+    """ENDED "2 not started" owes no probe only with nothing standing: a
+    marker beside it is read as any other, after a probe."""
+    (relaunch.out / "runner.log").write_text("pause F started at 11:00\n")
+    (relaunch.out / checks.ENDED).write_text("2 not started: the order test's verdict.json reads 'FAIL'\n")
+    (relaunch.out / checks.NOT_ORDINARY).write_text("2026-12-19 11:00:00 an end not read as ordinary\n")
+    code, text = check(relaunch, capsys)
+    assert code == 4 and relaunch.probes == 1 and "NOT_ORDINARY in" in text and "clear" not in text
+
+
+def test_check_relaunch_prints_what_the_consoles_code_page_cannot(relaunch, monkeypatch):
+    """Its lines quote LAUNCH_WAIT's text, which may hold characters the
+    console's code page (cp1252, strict, when redirected to a file) cannot
+    write: they print escaped, and its exit is given (run_pause_f.safe_stdout)."""
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict", write_through=True)
+    monkeypatch.setattr(sys, "stdout", console)
+    (relaunch.run / checks.LAUNCH_WAIT).write_text("a fault \u2192 \ufffd\n", encoding="utf-8")
+    code = R.main(["--check-relaunch", "--out", str(relaunch.out), "--run", str(relaunch.run)])
+    console.flush()
+    text = raw.getvalue().decode("cp1252")
+    assert code == 0 and "note: LAUNCH_WAIT stands" in text and "\\u2192" in text and "\\ufffd" in text
 
 
 def test_check_relaunch_is_6_when_the_probe_does_not_read_right_whatever_else_stands(relaunch, capsys):

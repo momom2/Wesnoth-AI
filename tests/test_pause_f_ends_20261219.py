@@ -11,6 +11,7 @@ Nothing runs on a card."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -119,6 +120,10 @@ def test_an_end_that_may_be_the_cards_is_a_fault(tmp_path, windows, speed, why, 
         return
     blockers = checks.relaunch_check(a.out, a.run)
     assert blockers and all("LAUNCH_WAIT" in b for b in blockers)
+    summary = (a.out / "summary.txt").read_text()
+    head = "LAUNCH_WAIT before the teaching goes on: FAULT, NOT_ORDINARY"
+    wait = [x for x in summary.splitlines() if x.startswith(head)]
+    assert wait and f" in {a.out}" in wait[0] and "Nothing of this pause asks for LAUNCH_WAIT" not in summary
     (a.run / checks.LAUNCH_WAIT).write_text("pause F: the speed check faulted\n")
     assert checks.relaunch_check(a.out, a.run) == []
 
@@ -215,15 +220,114 @@ def test_the_takes_recorded_are_read_on_every_end(tmp_path, windows, rows, unrea
     ({"verdict": "OPEN"}, "recorded; the mode is not used"),
     ({"verdict": "OPEN", "old_take_spilled": True}, "an old take spilled"),
     ({"verdict": "NOT RUN"}, "the order test runs again first"),
+    ({"verdict": "NOT RUN"}, "a later stop earlier in a chunk"),
     ({"verdict": "NOT STARTED"}, "run in a later pause"),
     ({"verdict": "STOPPED"}, "run in a later pause"),
     ({"verdict": "FAULT"}, "LAUNCH_WAIT in the run's folder"),
+    ({"verdict": "FAULT", "why": "speed: Windows since the pause began: 1 start(s) of the display driver since 11:00"},
+     "the order test runs again on the new driver, in a pause of its own, before LAUNCH_WAIT is removed"),
+    ({"verdict": "FAULT", "why": f"speed: its own fault (exit 5; x): {ITS_FAULT.replace('starts 0', 'starts 2')}"},
+     "the order test runs again on the new driver"),
+    ({"verdict": "ADOPT", "old_takes_repeat": False}, "the old takes, the run's own mode, did not repeat"),
+    ({"verdict": "DO NOT ADOPT", "old_takes_repeat": False}, "LAUNCH_WAIT before the teaching goes on"),
 ])
 def test_what_the_session_does_with_each_outcome(p, says):
     """Note 3's own rule (its README, "The speed check": ADOPT, DO NOT
     ADOPT, OPEN) and its departure's draft, and what each other end asks."""
     assert says in f_readings.next_step(p)
     assert "the copies-in-queue mode is not used" in f_readings.next_step({"verdict": "DO NOT ADOPT"})
+
+
+@pytest.mark.parametrize("text, named", [
+    ("Windows since the pause began: 1 start(s) of the display driver since 11:00", True),
+    ("speed: not started: 12 start(s) of the display driver since 11:00 since the pause began", True),
+    (ITS_FAULT.replace("starts 0", "starts 1"), True),
+    # No start: a count that could not be read (-1), or the speed check's count of none.
+    ("Windows since the pause began: -1 start(s) of the display driver since 11:00 (-1: the count could not be read)",
+     False),
+    (ITS_FAULT, False),
+    (ITS_FAULT.replace("starts 0", "starts -1"), False),
+    ("1 display reset(s) since 11:00", False),
+])
+def test_a_start_of_the_display_driver_is_named_only_when_counted(text, named):
+    """The faults after which the order test runs again on the new driver
+    first (f_readings.DRIVER_STARTED): a count of starts above 0 in the
+    runner's readings or in the speed check's FAULT, and nothing else."""
+    assert bool(f_readings.DRIVER_STARTED.search(text)) is named
+    assert ("the order test runs again on the new driver" in f_readings.next_step({"verdict": "FAULT",
+                                                                                     "why": text})) is named
+
+
+def old_takes(differ: dict = None) -> list:
+    """The six takes, with the fields `differ` maps each take's number to."""
+    differ = differ or {}
+    return [take(t["take"], t["way"], **differ.get(t["take"], {})) for t in TAKES]
+
+
+@pytest.mark.parametrize("rows, repeat", [
+    (old_takes(), True),
+    (old_takes({4: {"loss_hex": "3ff4000000000001"}}), False),             # the second old take's loss
+    (old_takes({5: {"sums_hex": ["3ff0000000000001"]}}), False),           # the third old take's sums
+    (old_takes({2: {"loss_hex": "3ff4000000000001"}}), True),              # a new take's: the rule's, not this
+])
+def test_old_takes_that_do_not_repeat_are_not_ordinary(tmp_path, windows, rows, repeat):
+    """The old takes are the run's own mode (copies waited for, launches
+    not), whose loss and sums repeated to the bit in pauses C and D: when
+    they do not, it is a reading of the mode the run teaches in, recorded
+    as not ordinary (LAUNCH_WAIT, the run session to rule), whatever the
+    decision; a new take's difference is the rule's to read (exact no)."""
+    speed = {**decided("DO NOT ADOPT", exact="no", loss_and_sums_the_same=False), "takes": rows}
+    a, part = pause(tmp_path, windows, speed=speed)
+    assert R.Pause(a, part).run() == 0
+    p = results(a)["parts"]["speed"]
+    assert p["verdict"] == "DO NOT ADOPT" and p["old_takes_repeat"] is repeat
+    assert (a.out / checks.NOT_ORDINARY).is_file() != repeat
+    assert ("with an end not read as ordinary" in (a.out / checks.ENDED).read_text()) != repeat
+    summary = (a.out / "summary.txt").read_text()
+    assert ("did not repeat their loss and sums" in summary) != repeat
+    if not repeat:
+        assert "a reading of the mode the run teaches in" in (a.out / checks.NOT_ORDINARY).read_text()
+        assert any("NOT_ORDINARY in" in b for b in checks.relaunch_check(a.out, a.run))
+
+
+def test_old_takes_are_compared_on_every_end(tmp_path, windows):
+    """Two old takes recorded before a fault, their loss not the same: also
+    recorded as not ordinary, beside the fault."""
+    rows = old_takes({4: {"loss_hex": "3ff4000000000001"}})[:4]
+    speed = {"marks": True, "rc": 5, "fault": ITS_FAULT, "takes": rows, "print": "FAULT: x"}
+    a, part = pause(tmp_path, windows, speed=speed)
+    assert R.Pause(a, part).run() == 5
+    assert results(a)["parts"]["speed"]["old_takes_repeat"] is False
+    assert "did not repeat their loss and sums" in (a.out / checks.NOT_ORDINARY).read_text()
+    assert f_readings.old_takes_repeat(rows[:1]) is None
+
+
+def summary_of(tmp_path, files) -> str:
+    """summary_lines on a pause that read ADOPT, with `files` (paths under
+    the pause's folder, or "run/..." under the run's) standing."""
+    out, run = tmp_path / "out", tmp_path / "run"
+    for name, body in files.items():
+        path = run / name[4:] if name.startswith("run/") else out / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body)
+    part = {"branch": "exp/no-drain-mode", "commit": "51280120", "verdict": "ADOPT", "why": "x", "seconds": 1.0,
+            "rc": 0}
+    r = {"run": str(run), "started": "11:00", "ended": "11:20", "exit": 0, "why": "read", "parts": {"speed": part}}
+    return "\n".join(f_readings.summary_lines(out, r))
+
+
+def test_the_summary_says_what_asks_for_launch_wait(tmp_path):
+    """Each marker --check-relaunch holds on is named in the summary's
+    LAUNCH_WAIT line, alone too: the speed check's OPEN in its folder, and
+    its own LEG_OPEN in the run's; another's LEG_OPEN is not."""
+    opened = summary_of(tmp_path / "a", {"speed/OPEN": "x\n"})
+    assert f"LAUNCH_WAIT before the teaching goes on: {Path('speed') / 'OPEN'} in {tmp_path / 'a' / 'out'}" in opened
+    leg = (f"2026-12-19 11:00:00\nthe copies-in-queue speed check (training/metrics/no_drain_20261219/speed_check.py, "
+           f"out {tmp_path / 'b' / 'out' / 'speed'})\n")
+    text = summary_of(tmp_path / "b", {"run/LEG_OPEN": leg})
+    assert f"LAUNCH_WAIT before the teaching goes on: the speed check's own LEG_OPEN in {tmp_path / 'b' / 'run'}" in text
+    other = summary_of(tmp_path / "c", {"run/LEG_OPEN": "2026-12-19 11:00:00\nleg 6 (teach_legs_local.py)\n"})
+    assert "Nothing of this pause asks for LAUNCH_WAIT" in other
 
 
 def test_a_probe_that_does_not_read_right_ends_the_pause_before_the_speed_check(tmp_path, windows):
@@ -237,6 +341,9 @@ def test_a_probe_that_does_not_read_right_ends_the_pause_before_the_speed_check(
     assert (a.out / checks.CARD_DONE).is_file() and not (a.out / checks.FAULT).exists()
     assert windows.reads == [True]                  # Windows since the pause began, read after CARD_DONE
     assert any("LAUNCH_WAIT" in b for b in checks.relaunch_check(a.out, a.run))
+    summary = (a.out / "summary.txt").read_text()
+    assert f"LAUNCH_WAIT before the teaching goes on: NOT_ORDINARY in {a.out}" in summary
+    assert "Nothing of this pause asks for LAUNCH_WAIT" not in summary
 
 
 @pytest.mark.parametrize("end, why", [

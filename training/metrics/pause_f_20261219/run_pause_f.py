@@ -22,18 +22,20 @@ stopped: the GPU runtimes' variables taken out of its environment and the
 checks before the pause (f_checks.clean_environ, preflight); the card free
 of the user's programs, read failing closed, else it ends at once (exit 2,
 nothing ran); the card probe, every launch waited for; the speed check,
-started only with SPEED_NEEDS_MIN (30.5) minutes of the pause left and cut
-at SPEED_BOUND_MIN (34) or at what is left less KILL_RESERVE_MIN, whichever
-comes first (its own cuts do not bound it: SPEED_LATEST_S), its processes,
-logs and Windows' resets watched while it runs; CARD_DONE once no process
-of the pause is alive, within --pause-min (36) minutes of the runner's
-start; then one reading of Windows since the pause began, the takes it
-recorded whatever ended it (f_readings.read_takes), results.json,
-summary.txt and ENDED, within AFTER_MIN (2) more. OPEN stands while a part
-runs on the card; an end not read as ordinary goes to NOT_ORDINARY; a fault
-ends the pause at once (FAULT, exit 5). Any of the three, or the speed
-check's own OPEN, FAULT or LEG_OPEN left standing, means LAUNCH_WAIT before
-the teaching goes on (README.md, "Stops"). A file ABORT in --out stops it.
+started only with SPEED_NEEDS_MIN (31) minutes of the pause left and cut
+at SPEED_BOUND_MIN (34) or at what is left less KILL_RESERVE_MIN (2),
+whichever comes first (its own cuts do not bound it: SPEED_LATEST_S), its
+processes, logs and Windows' resets watched while it runs; CARD_DONE once
+no process of the pause is alive, within --pause-min (36) minutes of the
+runner's start; then one reading of Windows since the pause began, the
+takes it recorded whatever ended it (f_readings.read_takes, where the old
+takes, the run's own mode, not repeating their loss and sums is not
+ordinary), results.json, summary.txt and ENDED, within AFTER_MIN (2) more.
+OPEN stands while a part runs on the card; an end not read as ordinary goes
+to NOT_ORDINARY; a fault ends the pause at once (FAULT, exit 5). Any of the
+three, or the speed check's own OPEN, FAULT or LEG_OPEN left standing,
+means LAUNCH_WAIT before the teaching goes on (README.md, "Stops"). A file
+ABORT in --out stops it.
 
 Exit status: 0 the speed check gave its decision (ADOPT, OPEN or DO NOT
 ADOPT); 2 not started, the probe did not read right, or stopped; 3 no
@@ -82,9 +84,11 @@ SETTLE_S = 10.0                          # after the probe, before the resets ar
 # records after it, ENDED stands within AFTER_MIN of CARD_DONE.
 AFTER_READ_S = checks.AFTER_CARD_DONE_S - SETTLE_S - 10.0
 # The speed check is cut this much before what is left of the pause: run_tool's two git calls of at most 30 s each,
-# made before its cut's clock starts (code_version, scripts/local_machine.py), kill_tree's two graces of 10 s, and
-# SURVIVOR_WAIT_S, with 2 s for the process lists.
-KILL_RESERVE_MIN = 1.5
+# made before its cut's clock starts (code_version, scripts/local_machine.py), kill_tree's two graces of 10 s and
+# SURVIVOR_WAIT_S, 88 s; the rest (32 s) for what the runner does around them, none of it bounded by a timeout of its
+# own: the run's folder, OPEN and the process list read between the cut's reckoning and run_tool's start (Pause.tool),
+# and the process lists' passes after the kill (survivors' last, card_done's), each about 1 to 2 s.
+KILL_RESERVE_MIN = 2.0
 SURVIVOR_WAIT_S = 8.0                    # the speed check's processes are given this long to be gone after its end
 PROBE_MIN = (checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + SETTLE_S) / 60.0    # the probe, cut, ended, settled
 THEIRS_AGAIN_S = 10.0                    # the card's counters read again this much later when they say "the user's"
@@ -116,18 +120,23 @@ SPEED_LATEST_S = SPEED_START_S + SPEED_TAKES * sum(SPEED_EACH_S.values()) + SPEE
 # 9,160 s, 153 minutes: past the pause. So the runner's cut bounds it, and a cut is a fault. Expected, a take is two
 # gradients of the group (an untimed warm-up and the timed one) and about 40 s more (EXPECTED_TAKE_S): at the run's
 # own rate in the old way (SECONDS_PER_TIME_STEP's low end) on a group of the run's last size, 15 minutes for the
-# six; at note 3's 0.44 s a time step on a group of the most the check takes (MAX_TIME_STEPS), 22.
+# six; at note 3's 0.44 s a time step on a group of the most the check takes (MAX_TIME_STEPS), 22. The low end is a
+# step of the run's current code (9bb85614, departure 13), not of the takes' (note 3's tree: b4717c21's model and
+# kernels, README.md, "No call near 2 s"); on b4717c21 the run's groups of 140 to 200 time steps took 0.273 to 0.391 s
+# a time step (steps 4,211 to 4,414, median 0.326), so neither end moves. Pause D's take, every launch waited for,
+# took 64.06 s on 167 time steps (PAUSE_D_TAKE): scaled to 200, six takes in 19.3 minutes, inside the range.
 MAX_TIME_STEPS = 200                     # speed_check.py's: the next group of at most this many time steps
 SECONDS_PER_TIME_STEP = (53.46 / 164, 0.44)   # the run's step 4,522 (copies waited, layers together); note 3's figure
 TYPICAL_TIME_STEPS = 164                 # the run's step 4,522's group
 EXPECTED_TAKE_S = 40.0                   # its process's start and load, replay, reads, writes, comparisons, Windows
 SPEED_EXPECTED_MIN = tuple(round(SPEED_TAKES * (2 * r * t + EXPECTED_TAKE_S) / 60.0, 1)
                            for r, t in zip(SECONDS_PER_TIME_STEP, (TYPICAL_TIME_STEPS, MAX_TIME_STEPS)))
-# It starts only with SPEED_NEEDS_MIN left, so that its cut is at least 29 minutes, the expected top's 1.3 times;
-# and it is cut at SPEED_BOUND_MIN at most: nothing starts before the runner's first half-minute (the checks, the
-# probe and its settle took 17 to 19 s in pauses D and E), so 36 - 1.5 - 0.5. When Windows answers it starts about
-# 20 s in, cut at 34 minutes: room for note 3's own estimate ("about 30 minutes", 5 minutes a take).
-SPEED_NEEDS_MIN = 30.5
+PAUSE_D_TAKE = (64.06, 167)              # pause D's README, "Result": its old way's mean timed take, its group
+# It starts only with SPEED_NEEDS_MIN left, so that its cut is at least 29 minutes (SPEED_NEEDS_MIN less
+# KILL_RESERVE_MIN), the expected top's 1.3 times; and it is cut at SPEED_BOUND_MIN at most, the pause's whole length
+# less the reserve. When Windows answers it starts about 20 s in, cut at what is left less the reserve, about 33.7
+# minutes: room for note 3's own estimate ("about 30 minutes", 5 minutes a take).
+SPEED_NEEDS_MIN = 31.0
 SPEED_BOUND_MIN = 34.0
 
 
@@ -425,10 +434,16 @@ class Pause:
                     bad = f"{part.name}: stopped by the runner ({stopped}) after its own FAULT: {its_fault[:300]}"
                     raise Fault(bad)
                 opened = f_readings.marker(d, checks.OPEN)
-                # Killed while its takes ran: the check did not read their end, and its LEG_OPEN stays.
-                bad = None if opened is None else (f"{part.name}: stopped by the runner ({stopped}) while its takes "
-                                                   f"ran: its OPEN stands ({opened[:200]}) and its LEG_OPEN in the "
-                                                   f"run's folder, an end the speed check did not read")
+                # Killed while its takes ran: the check did not read their end, and its LEG_OPEN stays. Its own
+                # LEG_OPEN may stand with its OPEN gone: killed between creating the one and writing the other
+                # (check_marks.open_marks), or between removing the one and the other (close_marks).
+                leg = bool(after.get("leg_open_own"))
+                bad = None if opened is None and not leg else (
+                    f"{part.name}: stopped by the runner ({stopped}) while its takes ran: "
+                    + (f"its OPEN stands ({opened[:200]})" if opened is not None else "its OPEN is gone")
+                    + (" and its LEG_OPEN in the run's folder" if leg else
+                       ", its LEG_OPEN not in the run's folder")
+                    + ", an end the speed check did not read")
                 raise Halted(f"{part.name}: stopped, {stopped}")
             if rc is not None and (rc > 255 or rc < 0):
                 bad = f"{part.name}: the speed check ended with status {rc} (a crash)"
@@ -589,7 +604,11 @@ class Pause:
             if code != 5:
                 code, why = 5, f"FAULT: {fault}"
         res = self.results["parts"][part.name]
-        f_readings.read_takes(res, self.out / part.name)    # whatever ended it: informative, they decide nothing
+        # Whatever ended it: they decide nothing, but the old takes, the run's own mode, not repeating their loss and
+        # sums is a reading of that mode, not ordinary (README.md, "The takes, on every end").
+        own_mode = f_readings.read_takes(res, self.out / part.name)
+        if own_mode:
+            self.not_ordinary(own_mode)
         if code is None:
             code, why = (0, "read") if res["verdict"] in f_readings.DECISIONS else \
                 (3, f"{part.name} gave no decision ({res['verdict']})")
@@ -619,8 +638,23 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+def safe_stdout() -> None:
+    """The runner's lines print whatever characters they quote (a STOP
+    file's text, the speed check's console, LEG_OPEN's or LAUNCH_WAIT's
+    text): redirected to a file, Python writes them in the console's code
+    page (cp1252 here) with strict errors, and a character outside it would
+    make the print raise, before runner.log is written (log()), ENDED is
+    written or --check-relaunch's exit is given. They print escaped instead,
+    as note 3's check_marks.safe_stdout makes the speed check's."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     begun = (time.monotonic(), time.time())       # the pause's bound counts from here
+    safe_stdout()
     ap = parser()
     a = ap.parse_args(argv)
     if a.check_relaunch:
