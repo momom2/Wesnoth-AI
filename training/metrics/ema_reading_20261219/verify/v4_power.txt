@@ -1,0 +1,43 @@
+== update_norm squared in the 20-step windows ending at multiples of 200 (and 100) against every step
+  steps 2001-4600, windows ending at multiples of 200 (n 13): mean 0.05043 against 0.05173, difference -0.00130 +- 0.00188; x 3.0 = -0.0039 nats
+  steps 2001-4600, windows ending at multiples of 100 (n 26): mean 0.05242 against 0.05173, difference +0.00069 +- 0.00200; x 3.0 = +0.0021 nats
+  steps 1001-4600, windows ending at multiples of 200 (n 18): mean 0.05260 against 0.05289, difference -0.00029 +- 0.00170; x 3.0 = -0.0009 nats
+  steps 1001-4600, windows ending at multiples of 100 (n 36): mean 0.05410 against 0.05289, difference +0.00121 +- 0.00174; x 3.0 = +0.0036 nats
+
+-- base: flat trend, e AR(1) T 5 sd 0.0226, tie 3.0 (8000 runs): power (0.99 / 0.998 / either) and bias of the estimate
+   A1 constant                    delta 0.01: F0 0.15/0.12/0.20 (bias -0.0000/-0.0001); F1 0.32/0.37/0.46 (bias -0.0000/-0.0000); F6 0.40/0.39/0.50 (bias -0.0000/-0.0000)
+   A1 constant                    delta 0.02: F0 0.59/0.54/0.69 (bias -0.0000/-0.0001); F1 0.86/0.90/0.94 (bias -0.0000/-0.0000); F6 0.92/0.91/0.96 (bias -0.0000/-0.0000)
+   A1 constant                    delta 0.03: F0 0.94/0.92/0.97 (bias -0.0000/-0.0001); F1 1.00/1.00/1.00 (bias -0.0000/-0.0000); F6 1.00/1.00/1.00 (bias -0.0000/-0.0000)
+   A2 the average's own u         delta 0.01: F0 0.15/0.12/0.20 (bias -0.0000/-0.0001); F1 0.32/0.37/0.46 (bias -0.0000/-0.0000); F6 0.40/0.38/0.50 (bias -0.0000/-0.0000)
+   A2 the average's own u         delta 0.02: F0 0.59/0.54/0.69 (bias -0.0000/-0.0001); F1 0.88/0.90/0.95 (bias -0.0000/-0.0000); F6 0.92/0.91/0.96 (bias -0.0000/-0.0000)
+   A2 the average's own u         delta 0.03: F0 0.94/0.93/0.97 (bias -0.0000/-0.0001); F1 1.00/1.00/1.00 (bias -0.0000/-0.0000); F6 1.00/1.00/1.00 (bias -0.0000/-0.0000)
+   A3 the row's u_P               delta 0.01: F0 0.14/0.11/0.18 (bias -0.0000/-0.0001); F1 0.33/0.37/0.46 (bias -0.0000/-0.0000); F6 0.40/0.38/0.50 (bias -0.0000/-0.0000)
+   A3 the row's u_P               delta 0.02: F0 0.52/0.47/0.62 (bias -0.0000/-0.0001); F1 0.87/0.89/0.94 (bias -0.0000/-0.0000); F6 0.92/0.91/0.96 (bias -0.0000/-0.0000)
+   A3 the row's u_P               delta 0.03: F0 0.89/0.85/0.93 (bias -0.0000/-0.0001); F1 1.00/1.00/1.00 (bias -0.0000/-0.0000); F6 1.00/1.00/1.00 (bias -0.0000/-0.0000)
+   A4 delta + 3.0 (u_P - mean)    delta 0.01: F0 0.03/0.03/0.05 (bias -0.0000/-0.0001); F1 0.16/0.13/0.22 (bias -0.0000/-0.0000); F6 0.12/0.12/0.18 (bias -0.0000/-0.0000)
+   A4 delta + 3.0 (u_P - mean)    delta 0.02: F0 0.16/0.14/0.22 (bias -0.0000/-0.0001); F1 0.59/0.54/0.69 (bias -0.0000/-0.0000); F6 0.55/0.54/0.66 (bias -0.0000/-0.0000)
+   A4 delta + 3.0 (u_P - mean)    delta 0.03: F0 0.48/0.42/0.58 (bias -0.0000/-0.0001); F1 0.93/0.91/0.96 (bias -0.0000/-0.0000); F6 0.92/0.92/0.96 (bias -0.0000/-0.0000)
+
+-- base + the exponential trend's lag (net of 3.0 u, c 1593) (4000 runs): power (0.99 / 0.998 / either) and bias of the estimate
+   A1 constant                    delta 0.01: F0 0.10/0.02/0.10 (bias -0.0018/-0.0069); F1 0.22/0.07/0.24 (bias -0.0019/-0.0069); F6 0.28/0.07/0.29 (bias -0.0019/-0.0069)
+   A1 constant                    delta 0.02: F0 0.50/0.21/0.52 (bias -0.0018/-0.0069); F1 0.79/0.55/0.82 (bias -0.0019/-0.0069); F6 0.87/0.58/0.88 (bias -0.0019/-0.0069)
+   A1 constant                    delta 0.03: F0 0.91/0.70/0.92 (bias -0.0018/-0.0069); F1 0.99/0.96/0.99 (bias -0.0019/-0.0069); F6 1.00/0.97/1.00 (bias -0.0019/-0.0069)
+   A2 the average's own u         delta 0.01: F0 0.10/0.02/0.10 (bias -0.0018/-0.0069); F1 0.23/0.07/0.25 (bias -0.0019/-0.0069); F6 0.28/0.07/0.29 (bias -0.0019/-0.0069)
+   A2 the average's own u         delta 0.02: F0 0.50/0.21/0.52 (bias -0.0018/-0.0069); F1 0.81/0.55/0.84 (bias -0.0019/-0.0069); F6 0.87/0.58/0.88 (bias -0.0019/-0.0069)
+   A2 the average's own u         delta 0.03: F0 0.92/0.70/0.93 (bias -0.0018/-0.0069); F1 0.99/0.96/1.00 (bias -0.0019/-0.0069); F6 1.00/0.97/1.00 (bias -0.0019/-0.0069)
+   A3 the row's u_P               delta 0.01: F0 0.09/0.02/0.10 (bias -0.0018/-0.0069); F1 0.23/0.07/0.24 (bias -0.0019/-0.0069); F6 0.28/0.07/0.29 (bias -0.0019/-0.0069)
+   A3 the row's u_P               delta 0.02: F0 0.43/0.17/0.45 (bias -0.0018/-0.0069); F1 0.80/0.54/0.83 (bias -0.0019/-0.0069); F6 0.86/0.56/0.87 (bias -0.0019/-0.0069)
+   A3 the row's u_P               delta 0.03: F0 0.84/0.58/0.86 (bias -0.0018/-0.0069); F1 0.99/0.95/0.99 (bias -0.0019/-0.0069); F6 1.00/0.96/1.00 (bias -0.0019/-0.0069)
+   A4 delta + 3.0 (u_P - mean)    delta 0.01: F0 0.02/0.01/0.03 (bias -0.0018/-0.0069); F1 0.11/0.03/0.11 (bias -0.0019/-0.0069); F6 0.08/0.02/0.09 (bias -0.0019/-0.0069)
+   A4 delta + 3.0 (u_P - mean)    delta 0.02: F0 0.12/0.04/0.13 (bias -0.0018/-0.0069); F1 0.51/0.23/0.54 (bias -0.0019/-0.0069); F6 0.47/0.21/0.49 (bias -0.0019/-0.0069)
+   A4 delta + 3.0 (u_P - mean)    delta 0.03: F0 0.42/0.20/0.45 (bias -0.0018/-0.0069); F1 0.90/0.69/0.92 (bias -0.0019/-0.0069); F6 0.89/0.69/0.91 (bias -0.0019/-0.0069)
+
+== The draft's normal approximation at N 16 (line 169-170) against the simulated SE
+  draft d_adj sd 0.025: line 0.0133; power at 0.01/0.02/0.03 0.30/0.86/1.00
+  draft d_adj sd 0.030: line 0.0160; power at 0.01/0.02/0.03 0.21/0.70/0.97
+  draft plain sd 0.040: line 0.0213; power at 0.01/0.02/0.03 0.13/0.45/0.81
+  draft plain sd 0.046: line 0.0245; power at 0.01/0.02/0.03 0.10/0.35/0.68
+  simulated F1 sd of est 0.0057: line 0.0121; power at 0.01/0.02/0.03 0.35/0.92/1.00
+  simulated F0 sd of est 0.0085: line 0.0181; power at 0.01/0.02/0.03 0.17/0.59/0.92
+
+3.2 s

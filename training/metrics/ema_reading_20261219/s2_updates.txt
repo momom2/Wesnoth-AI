@@ -1,0 +1,67 @@
+== The probe's residual about its exponential trend against u_P (the mean update_norm^2 of the steps P-w+1..P)
+   c of the trend fitted jointly over 400..6000 (281 values), as d15_check.py
+  probes 2000-4600 (n 39), w 20: slope 3.03 +- 0.32 (t 9.5), partial r +0.85, residual sd 0.0430 -> 0.0231 (variance carried 0.71, partial r^2 0.72), c 1580
+  probes 2000-4600 (n 39), w 10: slope 2.95 +- 0.32 (t 9.2), partial r +0.84, residual sd 0.0436 -> 0.0238 (variance carried 0.70, partial r^2 0.71), c 2120
+  probes 3000-4600 (n 21), w 20: slope 3.09 +- 0.38 (t 8.2), partial r +0.89, residual sd 0.0482 -> 0.0222 (variance carried 0.79, partial r^2 0.80), c 1480
+  probes 3000-4600 (n 21), w 10: slope 2.71 +- 0.36 (t 7.5), partial r +0.88, residual sd 0.0483 -> 0.0240 (variance carried 0.75, partial r^2 0.77), c 1820
+  probes 2000-4519 (n 38), w 20: slope 3.03 +- 0.32 (t 9.4), partial r +0.85, residual sd 0.0436 -> 0.0234 (variance carried 0.71, partial r^2 0.72), c 1580
+  probes 2000-4519 (n 38), w 10: slope 3.04 +- 0.31 (t 9.7), partial r +0.86, residual sd 0.0445 -> 0.0233 (variance carried 0.72, partial r^2 0.73), c 2420
+  probes 3000-4519 (n 20), w 20: slope 3.09 +- 0.39 (t 8.0), partial r +0.89, residual sd 0.0496 -> 0.0229 (variance carried 0.79, partial r^2 0.80), c 1520
+  probes 3000-4519 (n 20), w 10: slope 2.82 +- 0.36 (t 7.9), partial r +0.89, residual sd 0.0499 -> 0.0233 (variance carried 0.78, partial r^2 0.79), c 3780
+
+== Robustness, probes 2,000-4,519 (n 38), c fixed (ema_shock.py)
+  w 20, c 1300, trend alone: slope 3.010 (se 0.325, t 9.3)
+  w 20, c 1300, + linear and quadratic time: slope 3.067 (se 0.330, t 9.3)
+  w 20, c 1700, trend alone: slope 3.034 (se 0.320, t 9.5)
+  w 20, c 1700, + linear and quadratic time: slope 3.066 (se 0.331, t 9.3)
+  w 20, c 1700: Pearson +0.84, Spearman +0.71, without 4,519 +0.80, grad_norm^2 in u's place +0.01
+  w 10, c 1300, trend alone: slope 2.786 (se 0.347, t 8.0)
+  w 10, c 1300, + linear and quadratic time: slope 3.038 (se 0.330, t 9.2)
+  w 10, c 1700, trend alone: slope 2.916 (se 0.319, t 9.1)
+  w 10, c 1700, + linear and quadratic time: slope 3.040 (se 0.330, t 9.2)
+  w 10, c 1700: Pearson +0.82, Spearman +0.73, without 4,519 +0.79, grad_norm^2 in u's place +0.04
+
+== Out of sample (ema_split.py): c 1700, fitted on the probes 2,000-3,400, predicting 3,500-4,519
+  w 20: 24 fitted, slope 2.83; 14 predicted: rms 0.0207 with u, 0.0568 with the trend alone
+      fitted on all 38 (slope 3.034): u at 4,600 0.0574, predicted 4,600 0.8088 (read 0.8108, error +0.0020); predicted 4,519 - 4,500 +0.1328 (read +0.1307)
+  w 10: 24 fitted, slope 3.47; 14 predicted: rms 0.0331 with u, 0.0568 with the trend alone
+      fitted on all 38 (slope 2.916): u at 4,600 0.0480, predicted 4,600 0.7829 (read 0.8108, error +0.0279); predicted 4,519 - 4,500 +0.1468 (read +0.1307)
+  a probe the draft did not have, 4,622 (written 2026-12-19 13:19:52): the same fit (38 probes, w 20) predicts 0.7853 from u 0.0501; it read 0.7973 (error +0.0120; the trend alone 0.7962)
+
+== The steps' own games: a step's KL (read before its own update) against u of the w steps before it
+  this session's (log to 4605), w 10: n 2605, slope 2.07 (block-bootstrap se 0.31), 50-step block r +0.50
+  this session's (log to 4605), w 20: n 2605, slope 2.22 (block-bootstrap se 0.31), 50-step block r +0.43
+  this session's (log to 4600), w 10: n 2600, slope 2.05 (block-bootstrap se 0.30), 50-step block r +0.55
+  this session's (log to 4600), w 20: n 2600, slope 2.21 (block-bootstrap se 0.31), 50-step block r +0.58
+  the review's (log to 4595), w 10: n 2395, slope 2.46 (block-bootstrap se 0.22), 50-step block r +0.73
+  the review's (log to 4595), w 20: n 2395, slope 2.83 (block-bootstrap se 0.21), 50-step block r +0.79
+  the review's (log to 4600), w 10: n 2400, slope 2.46 (block-bootstrap se 0.22), 50-step block r +0.73
+  the review's (log to 4600), w 20: n 2400, slope 2.84 (block-bootstrap se 0.19), 50-step block r +0.79
+
+== Its size: the part of the cost that varies with u (probes 2,000-4,519, w 20)
+  mean u 0.0536, 10th percentile 0.0447, minimum 0.0402: 3.0 x (mean - 10th) = 0.0267; 3.0 x (mean - min) = 0.0404
+  a line through u = 0: 3.0 x mean u at the probes 0.161 (w 10: mean 0.0520, 0.156); 3.0 x mean update_norm^2 over steps 2,001-4,600 0.0517 = 0.155
+
+== The legs: the update sizes' predicted map residuals (d15_legs.py)
+  1000: u 0.0494, the window's mean u 0.0540, difference -0.0046, x 3.0 = -0.0139 nats, x -754.9 = +10.5 Elo
+  2000: u 0.0569, the window's mean u 0.0507, difference +0.0063, x 3.0 = +0.0189 nats, x -754.9 = -14.2 Elo
+  3000: u 0.0520, the window's mean u 0.0481, difference +0.0039, x 3.0 = +0.0116 nats, x -754.9 = -8.8 Elo
+  4000: u 0.0470, the window's mean u 0.0515, difference -0.0045, x 3.0 = -0.0135 nats, x -754.9 = +10.2 Elo
+  the four-point line (windows [1.702  1.0966 0.88   0.7716], steps c-99..c+100, weighted by the matches' se): 741.0 Elo a nat, residuals [-37.5   6.1   6.2  -7.5]
+
+== The update sizes' trend (update_norm and its square)
+  steps 1-500: update_norm 0.1899, update_norm^2 0.03811
+  steps 501-1000: update_norm 0.2532, update_norm^2 0.06527
+  steps 1001-1500: update_norm 0.2394, update_norm^2 0.05835
+  steps 1501-2000: update_norm 0.2291, update_norm^2 0.05347
+  steps 2001-2500: update_norm 0.2251, update_norm^2 0.05160
+  steps 2501-3000: update_norm 0.2235, update_norm^2 0.05052
+  steps 3001-3500: update_norm 0.2198, update_norm^2 0.04901
+  steps 3501-4000: update_norm 0.2269, update_norm^2 0.05201
+  steps 4001-4500: update_norm 0.2252, update_norm^2 0.05144
+  steps 4501-4600: update_norm 0.2620, update_norm^2 0.07215
+  50-step means of update_norm from 4,101: 0.215, 0.235, 0.222, 0.258, 0.220, 0.227, 0.231, 0.211, 0.263, 0.261
+  update_norm^2 slope over 1001-4600: -7.50e-07 a step (100-step block means, se 1.0e-06); mean 0.05289
+  update_norm^2 slope over 2001-4600: +2.29e-06 a step (100-step block means, se 1.6e-06); mean 0.05173
+  update_norm^2 slope over 2001-4500: +5.39e-07 a step (100-step block means, se 1.3e-06); mean 0.05092
+  update_norm^2 slope over 3001-4600: +6.73e-06 a step (100-step block means, se 3.2e-06); mean 0.05215

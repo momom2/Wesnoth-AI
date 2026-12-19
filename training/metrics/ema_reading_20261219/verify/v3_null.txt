@@ -1,0 +1,57 @@
+S 5000; rows 0.99 5200-8200, 0.998 6000-9000; line t15 2.1314; source mean of update_norm squared 0.05173
+
+-- base: flat trend, e AR(1) T 5 sd 0.0226 (v1's fit after u), tie 3.0 (10000 runs)
+   0.99: per-row sd(d) 0.0346, sd(d_adj) 0.0246; rows 200 apart: corr of d -0.027, of d_adj +0.002; mean rho-hat -0.051, share above 0.5 0.006
+   0.998: per-row sd(d) 0.0365, sd(d_adj) 0.0229; rows 200 apart: corr of d -0.027, of d_adj +0.014; mean rho-hat -0.050, share above 0.5 0.006
+   F0 plain mean                            fires  1.1% /  0.7% / either  1.6%; mean est -0.0001 / -0.0000; sd of est 0.0084 / 0.0086; mean SE 0.0084 / 0.0089; corr of the two estimates 0.74
+   F1 registered (span u-bar, rho rule)     fires  1.7% /  2.5% / either  3.5%; mean est -0.0001 / -0.0000; sd of est 0.0057 / 0.0056; mean SE 0.0061 / 0.0057; corr of the two estimates 0.71
+   F2 rows' own u-bar, adjusted rows' SE    fires  7.7% /  9.6% / either 13.1%; mean est -0.0001 / -0.0000; sd of est 0.0084 / 0.0086; mean SE 0.0061 / 0.0056; corr of the two estimates 0.74
+   F6 the average's own mean of u           fires  2.4% /  2.3% / either  3.9%; mean est -0.0000 / -0.0000; sd of est 0.0054 / 0.0055; mean SE 0.0054 / 0.0055; corr of the two estimates 0.74
+
+-- e a pure AR(1) T 25 sd 0.0226 (the average keeps more) (5000 runs)
+   0.99: per-row sd(d) 0.0337, sd(d_adj) 0.0231; rows 200 apart: corr of d -0.038, of d_adj -0.027; mean rho-hat -0.072, share above 0.5 0.005
+   0.998: per-row sd(d) 0.0363, sd(d_adj) 0.0226; rows 200 apart: corr of d -0.038, of d_adj -0.016; mean rho-hat -0.064, share above 0.5 0.003
+   F0 plain mean                            fires  1.1% /  0.7% / either  1.5%; mean est +0.0002 / +0.0001; sd of est 0.0082 / 0.0084; mean SE 0.0082 / 0.0088; corr of the two estimates 0.73
+   F1 registered (span u-bar, rho rule)     fires  1.4% /  1.8% / either  2.8%; mean est +0.0000 / -0.0000; sd of est 0.0051 / 0.0051; mean SE 0.0057 / 0.0056; corr of the two estimates 0.69
+   F2 rows' own u-bar, adjusted rows' SE    fires  7.9% /  9.2% / either 13.0%; mean est +0.0002 / +0.0001; sd of est 0.0082 / 0.0084; mean SE 0.0057 / 0.0056; corr of the two estimates 0.73
+   F6 the average's own mean of u           fires  2.0% /  1.7% / either  3.2%; mean est -0.0000 / -0.0000; sd of est 0.0048 / 0.0049; mean SE 0.0050 / 0.0055; corr of the two estimates 0.73
+
+-- base + a slow AR(1) T 400 sd 0.020 (v1's 2-unit bound) (5000 runs)
+   0.99: per-row sd(d) 0.0359, sd(d_adj) 0.0262; rows 200 apart: corr of d -0.024, of d_adj +0.003; mean rho-hat -0.050, share above 0.5 0.005
+   0.998: per-row sd(d) 0.0395, sd(d_adj) 0.0274; rows 200 apart: corr of d +0.031, of d_adj +0.120; mean rho-hat +0.044, share above 0.5 0.016
+   F0 plain mean                            fires  1.3% /  0.8% / either  1.8%; mean est +0.0001 / -0.0000; sd of est 0.0087 / 0.0093; mean SE 0.0088 / 0.0096; corr of the two estimates 0.71
+   F1 registered (span u-bar, rho rule)     fires  2.1% /  2.5% / either  3.9%; mean est +0.0002 / +0.0001; sd of est 0.0060 / 0.0067; mean SE 0.0065 / 0.0068; corr of the two estimates 0.67
+   F2 rows' own u-bar, adjusted rows' SE    fires  7.2% /  7.0% / either 11.0%; mean est +0.0001 / -0.0000; sd of est 0.0087 / 0.0093; mean SE 0.0065 / 0.0067; corr of the two estimates 0.71
+   F6 the average's own mean of u           fires  2.7% /  2.7% / either  4.4%; mean est +0.0002 / +0.0001; sd of est 0.0058 / 0.0066; mean SE 0.0058 / 0.0066; corr of the two estimates 0.70
+
+-- base + the exponential trend net of 3.0 u (c 1593): the lag (5000 runs)
+   F0 plain mean                            fires  0.6% /  0.0% / either  0.6%; mean est -0.0019 / -0.0068; sd of est 0.0083 / 0.0087; mean SE 0.0084 / 0.0089; corr of the two estimates 0.73
+   F1 registered (span u-bar, rho rule)     fires  0.8% /  0.1% / either  0.8%; mean est -0.0019 / -0.0069; sd of est 0.0057 / 0.0057; mean SE 0.0061 / 0.0057; corr of the two estimates 0.71
+   F2 rows' own u-bar, adjusted rows' SE    fires  4.6% /  2.0% / either  5.4%; mean est -0.0019 / -0.0068; sd of est 0.0083 / 0.0087; mean SE 0.0061 / 0.0057; corr of the two estimates 0.73
+   F6 the average's own mean of u           fires  1.1% /  0.0% / either  1.1%; mean est -0.0019 / -0.0069; sd of est 0.0055 / 0.0056; mean SE 0.0054 / 0.0056; corr of the two estimates 0.74
+
+-- u drifts +2.3e-6 a step (the slope over 2,001-4,600) (5000 runs)
+   F0 plain mean                            fires  1.5% /  2.2% / either  3.0%; mean est +0.0006 / +0.0033; sd of est 0.0085 / 0.0087; mean SE 0.0085 / 0.0089; corr of the two estimates 0.74
+   F1 registered (span u-bar, rho rule)     fires  1.7% /  5.8% / either  6.7%; mean est +0.0006 / +0.0032; sd of est 0.0056 / 0.0056; mean SE 0.0064 / 0.0060; corr of the two estimates 0.70
+   F2 rows' own u-bar, adjusted rows' SE    fires  7.5% / 15.0% / either 17.6%; mean est +0.0006 / +0.0033; sd of est 0.0085 / 0.0087; mean SE 0.0063 / 0.0059; corr of the two estimates 0.74
+   F6 the average's own mean of u           fires  2.0% /  2.2% / either  3.5%; mean est -0.0001 / -0.0001; sd of est 0.0054 / 0.0055; mean SE 0.0054 / 0.0056; corr of the two estimates 0.74
+
+-- u drifts -2.0e-6 a step (5000 runs)
+   F0 plain mean                            fires  0.9% /  0.4% / either  1.1%; mean est -0.0005 / -0.0028; sd of est 0.0085 / 0.0089; mean SE 0.0084 / 0.0089; corr of the two estimates 0.74
+   F1 registered (span u-bar, rho rule)     fires  1.2% /  0.8% / either  1.8%; mean est -0.0006 / -0.0029; sd of est 0.0056 / 0.0058; mean SE 0.0063 / 0.0059; corr of the two estimates 0.71
+   F2 rows' own u-bar, adjusted rows' SE    fires  6.1% /  5.6% / either  8.9%; mean est -0.0005 / -0.0028; sd of est 0.0085 / 0.0089; mean SE 0.0062 / 0.0058; corr of the two estimates 0.74
+   F6 the average's own mean of u           fires  2.4% /  2.5% / either  4.1%; mean est +0.0000 / -0.0000; sd of est 0.0054 / 0.0056; mean SE 0.0054 / 0.0055; corr of the two estimates 0.75
+
+-- true tie 2.2, coefficient 3.0 (5000 runs)
+   F0 plain mean                            fires  1.3% /  1.0% / either  1.9%; mean est -0.0001 / -0.0002; sd of est 0.0072 / 0.0073; mean SE 0.0072 / 0.0075; corr of the two estimates 0.73
+   F1 registered (span u-bar, rho rule)     fires  2.2% /  2.4% / either  4.1%; mean est +0.0000 / +0.0000; sd of est 0.0059 / 0.0059; mean SE 0.0064 / 0.0060; corr of the two estimates 0.72
+   F2 rows' own u-bar, adjusted rows' SE    fires  3.4% /  4.4% / either  6.3%; mean est -0.0001 / -0.0002; sd of est 0.0072 / 0.0073; mean SE 0.0063 / 0.0059; corr of the two estimates 0.73
+   F6 the average's own mean of u           fires  2.7% /  2.5% / either  4.5%; mean est +0.0000 / -0.0000; sd of est 0.0057 / 0.0058; mean SE 0.0057 / 0.0058; corr of the two estimates 0.73
+
+-- true tie 3.8, coefficient 3.0 (5000 runs)
+   F0 plain mean                            fires  0.8% /  0.7% / either  1.3%; mean est -0.0002 / -0.0002; sd of est 0.0098 / 0.0103; mean SE 0.0099 / 0.0104; corr of the two estimates 0.72
+   F1 registered (span u-bar, rho rule)     fires  1.7% /  2.8% / either  3.8%; mean est -0.0001 / -0.0001; sd of est 0.0060 / 0.0061; mean SE 0.0064 / 0.0060; corr of the two estimates 0.69
+   F2 rows' own u-bar, adjusted rows' SE    fires  9.4% / 10.9% / either 15.4%; mean est -0.0002 / -0.0002; sd of est 0.0098 / 0.0103; mean SE 0.0063 / 0.0060; corr of the two estimates 0.72
+   F6 the average's own mean of u           fires  2.2% /  2.6% / either  3.9%; mean est -0.0001 / -0.0000; sd of est 0.0057 / 0.0058; mean SE 0.0057 / 0.0059; corr of the two estimates 0.73
+
+12.0 s
