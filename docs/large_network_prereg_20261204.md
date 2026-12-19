@@ -4722,3 +4722,44 @@ they raise it.
   - **Departure 13's baseline.** Its last 100 steps before the stop
     (4,315 to 4,414): 98.4 ± 2.9 ms a decision. The leg on b4717c21
     (4,211 to 4,414, 204 steps): 98.6 ± 2.2.
+- **2026-12-19, 06:49 to 06:56: pause D read, note 1 ADOPT, no fault.**
+  - **The stop.** The run stopped at step 4,414 for departure 13's move.
+    Its session said "stopped" after reading, at 06:49:01, that no
+    python process named a run tool.
+  - **The run.** The pause was launched at 06:49:23 and ran to 06:55:32,
+    exit 0. `--check-relaunch` read 0 at 06:55:37, with its probe right
+    in 2.4 s. That is 6 min 36 s of the 45 the bound allows.
+  - **Records:** `training/metrics/pause_d_20261219/` (README "Result",
+    `result/`).
+  - **No display reset, no driver start, no fault and no
+    `NOT_ORDINARY`.** The probe before the check read right in 2.5 s, in
+    float32 and float16, every element. Windows was read 34 times while
+    the check ran.
+  - **Note 1 (`fix/exact-no-copies` at 409c7857): ADOPT,** exact and
+    faster by its rule.
+    - It ran serialized: rc=0 in 339 s, against a cut of 29 min.
+    - The loss and the six sums are the same to the bit in all five
+      takes.
+    - No parameter that the old way repeats differs.
+    - `encoder.end_turn_token` is repeated by neither way: 56 float32
+      spacings between the old way's own takes. The new way's widest
+      against the first take is 16, within its bar (32, or the old
+      way's, whichever is more).
+    - 64.06 s to 63.78 s a take (0.44%). The takes of one way lie within
+      0.25 s, so the difference of 0.28 s reads "faster", by a thin
+      margin, with every launch waited for.
+
+    Chunk 150, group 20: 661 decisions, 167 time steps.
+  - **What follows.** `fix/exact-no-copies` merges into `main`. It goes
+    into the run only through a departure of its own, written before a
+    later pin move. Its gain in the run's own mode (the wait at copies
+    only) is read from the run's steps after that move.
+  - **The hold.** No pytest and no other card job ran while the pause
+    lived. This session's agents' shell commands from 06:47 to 06:57 were
+    read afterwards.
+    - One CPU job ran: the token study's refit of its tables, from
+      06:49:23 to about 06:50:40. It ran in numpy at Idle priority, one
+      process of one thread at a time.
+    - That covers the probe, which read right, and take 1, which the
+      rule does not time (its record ends at 06:51:00). The four timed
+      takes ran after it.

@@ -1,0 +1,626 @@
+"""run_pause_d.py: pause D of 2026-12-19 (README.md in this folder, its
+registration's detail): note 1's card check (fix/exact-no-copies at
+409c7857, training/metrics/exact_copies_20261219/one_group_old_new.py),
+from its own worktree, in the stop the teaching makes for departure 13's
+move. Every part on the card waits for every launch
+(AMD_SERIALIZE_KERNEL=3). It never writes in the run's folder nor in the
+check's worktree, and reads nothing of the run's pinned worktree. Start it
+detached (launch_pause_d.ps1) and wait for CARD_DONE, then ENDED, in --out:
+a runner killed mid-part leaves the check running unwatched.
+
+    set HIP_VISIBLE_DEVICES=1
+    <.venv>/python training/metrics/pause_d_20261219/run_pause_d.py --out C:/Users/<you>/wesnoth_runs/pause_d_20261219
+    <.venv>/python training/metrics/pause_d_20261219/run_pause_d.py --check-relaunch --out <the same>
+
+Pause C's runner (training/metrics/pause_c_20261219/run_pause_c.py as at
+64d6f1b4) with one part, note 1's check, in place of dq and fp16; pause C's
+checks, watch and readings are imported by their package path (d_checks.py
+says which). In order (README.md, "What runs, in order"), each step only if
+the one before it neither faulted nor stopped:
+1. the checks before the pause (d_checks.preflight);
+2. the card free of the user's programs (card_theirs, which takes counters
+   it cannot read for theirs), else the pause ends at once (exit 2, nothing
+   ran);
+3. the card probe (pause C's card_probe.py), else the pause ends before the
+   check;
+4. note 1's check, started only with NOTE1_NEEDS_MIN (30.5) minutes of the
+   pause left, and cut at NOTE1_BOUND_MIN (29): past the check's own latest
+   end, its takes cut at its own 15 minutes and every query of its own at
+   its timeout;
+5. CARD_DONE once no process of the pause is alive, within --pause-min (36)
+   minutes of the runner's start; then one reading of Windows since the
+   pause began, results.json, summary.txt and ENDED, within AFTER_MIN (2)
+   more.
+
+It reads the card's counters and Windows' display resets and starts of the
+display driver before the check, watches its processes and logs while it
+runs (pause C's watch.py) and Windows' resets and starts of the driver
+(d_checks.card_events_now, every EVENTS_EVERY_S), cuts it, reads its end
+(d_readings.py) and records. OPEN stands while a part runs on the card; an
+end not read as ordinary goes to NOT_ORDINARY; a fault ends the pause at
+once (FAULT, exit 5). Any of the three, and note 1's own OPEN or FAULT,
+means LAUNCH_WAIT before the teaching goes on (README.md, "Stops"). A file
+ABORT in --out stops the pause.
+
+Exit status: 0 the check gave its decision (ADOPT, OPEN or DO NOT ADOPT); 2
+not started, the probe did not read right, or stopped; 3 the check gave no
+decision (NOT RUN), or the runner's own error (ENDED says "the runner
+failed"); 5 a fault. --check-relaunch: 0 the teaching may start again, 4
+not yet (it prints why and what to do), 6 the card is not shown to compute:
+relaunch nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+sys.path.insert(0, str(REPO))
+
+from scripts.local_machine import ToolStopped, keep_awake, log, run_tool  # noqa: E402
+from scripts.windows_api import answer_within  # noqa: E402
+from training.metrics.pause_c_20261219 import watch  # noqa: E402
+from training.metrics.pause_c_20261219.readings import DECISIONS  # noqa: E402
+from training.metrics.pause_d_20261219 import d_checks as checks  # noqa: E402
+from training.metrics.pause_d_20261219 import d_readings  # noqa: E402
+
+HOME = Path.home()
+RUN = HOME / "wesnoth_runs" / "large_network" / "teaching"
+GAMES_RUN = HOME / "wesnoth_runs" / "simple_loop"
+ROCM = HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe"
+ROUNDS = ("609", "1027")                 # the teaching's games (its command: --rounds 609 1027)
+# The bound (README.md, "The bound"). The run's session relaunches at most 45 minutes after its "stopped"
+# (condition 5): the pause launched within 3 of it, with 1 more for the runner's start after the launch and the
+# session's noticing ENDED; CARD_DONE within PAUSE_MIN of the runner's start, ENDED within AFTER_MIN more, then the
+# relaunch check, its counters and its probe included, within RELAUNCH_MIN: 3 + 1 + 36 + 2 + 3.
+PAUSE_MIN = 36.0
+AFTER_MIN = checks.AFTER_CARD_DONE_S / 60.0
+RELAUNCH_MIN = 3.0                       # 2 x checks.COUNTERS_TIMEOUT_S, PROBE_TIMEOUT_S, its kill's graces, the lists
+SETTLE_S = 10.0                          # after the probe, before the resets are read
+# The one reading of Windows after CARD_DONE is given up past this: with SETTLE_S before it and 10 s for the
+# records after it, ENDED stands within AFTER_MIN of CARD_DONE. Windows answered it in 0.3 s on 2026-12-18.
+AFTER_READ_S = checks.AFTER_CARD_DONE_S - SETTLE_S - 10.0
+# The check is cut this much before what is left of the pause: run_tool's two git calls of at most 30 s each, made
+# before its cut's clock starts (code_version, scripts/local_machine.py; subprocess.run's timeout, which holds
+# while the real git under Git's cmd\git.exe launcher does not hang), kill_tree's two graces of 10 s, and
+# SURVIVOR_WAIT_S, with 2 s for the process lists.
+KILL_RESERVE_MIN = 1.5
+SURVIVOR_WAIT_S = 8.0                    # the check's processes are given this long to be gone after its end
+PROBE_MIN = (checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + SETTLE_S) / 60.0    # the probe, cut, ended, settled
+THEIRS_AGAIN_S = 10.0                    # the card's counters read again this much later when they say "the user's"
+POLL_S = 2.0                             # how often the running check's processes, logs and ABORT are read
+# How many of the reasons a count was not read while the check ran are kept in results.json (the rest are
+# counted, in windows_unread).
+UNREAD_KEPT = 10
+# How often the poll reads Windows' resets and starts of the driver while the check runs (d_checks.card_events_now,
+# 10 ms when Windows answers). No reading starts within its two queries' time of the check's cut, so that one given
+# up past its time cannot hold the cut back (Pause.tool).
+EVENTS_EVERY_S = 10.0
+# Note 1's check (one_group_old_new.py at 409c7857) cuts its takes at its own CUT_MIN (line 84). Its end at the
+# latest, every query of its own at its timeout, from its start: the seconds below (README.md, "The bound"), with
+# NOTE1_START_S for its interpreter's start, its imports (no torch: torch loads in its worker, inside the cut) and
+# its records. The runner's cut lies there, so the check reads its own end, its cut's included; the runner's cut
+# catches a check whose own process hangs (kill_tree's last wait has no bound, against a worker stuck in the driver).
+NOTE1_CUT_MIN = 15.0
+NOTE1_OWN_S = {
+    "its run's processes: two_steps_both_ways.tools_alive's one query (timeout 120 s)": 120.0,
+    "the user's programs: GpuYield's engines and memory (gpu_yield's defaults, 60 s each)": 120.0,
+    "run_tool's two git calls (code_version, 30 s each), before its cut's clock starts": 60.0,
+    "its takes' cut (CUT_MIN)": 60 * NOTE1_CUT_MIN,
+    # run_tool asks its poll (GpuYield.busy_now) whenever it is short of the cut, and cuts only once it answers.
+    "a poll of the user's programs begun just short of its cut: GpuYield's engines and memory again": 120.0,
+    "kill_tree's two graces of 10 s": 20.0,
+    "the display resets: display_resets_since's two queries of 120 s": 240.0,
+    "the display driver's starts: one query of 120 s": 120.0,
+}
+NOTE1_START_S = 40.0
+NOTE1_BOUND_MIN = (sum(NOTE1_OWN_S.values()) + NOTE1_START_S) / 60.0      # 29
+NOTE1_NEEDS_MIN = NOTE1_BOUND_MIN + KILL_RESERVE_MIN                          # 30.5
+
+
+class Fault(Exception):
+    """The card faulted, or may have: the pause ends here."""
+
+
+class Halted(Exception):
+    """The pause stops without a fault: ABORT, the user's programs, the
+    pause's length, the run's folder or processes changed, or the probe
+    before the check did not read right."""
+
+
+@dataclass(frozen=True)
+class Part:
+    """The check: its branch's worktree at its commit, its program, its
+    arguments after --run and --out, its bound, the least of the pause left
+    for it to start, and how its end is read (d_readings.read_note1)."""
+    name: str                            # its folder in --out (the check's own --out) and its log, <name>.log
+    branch: str
+    commit: str
+    worktree: Path
+    script: str                          # in the worktree
+    tail: Tuple[str, ...]
+    bound_min: float
+    needs_min: float
+    read: Callable[[Path, int, Dict], Dict]
+
+    def argv(self, run: Path, out: Path) -> List[str]:
+        return [self.script, "--run", str(run), "--out", str(out / self.name), *self.tail]
+
+
+def registered_part(note1: Path, games_run: Path) -> Part:
+    """Note 1's check as registered (README.md, "Note 1's check")."""
+    return Part(name=checks.NOTE1, branch="fix/exact-no-copies", commit="409c7857", worktree=note1,
+                script="training/metrics/exact_copies_20261219/one_group_old_new.py",
+                tail=("--games-run", str(games_run), "--rounds", *ROUNDS), bound_min=NOTE1_BOUND_MIN,
+                needs_min=NOTE1_NEEDS_MIN, read=d_readings.read_note1)
+
+
+def clock(t: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t))
+
+
+class Pause:
+    def __init__(self, a: argparse.Namespace, part: Part, begun: Optional[Tuple[float, float]] = None):
+        """`begun`: the runner's start (monotonic, epoch seconds), from
+        which the pause's bound counts; now when not given."""
+        self.a, self.out, self.part = a, a.out, part
+        self.begun, self.begun_epoch = begun or (time.monotonic(), time.time())
+        done_by = self.begun_epoch + 60 * a.pause_min
+        ended_by = done_by + 60 * AFTER_MIN
+        self.results: Dict = {"registration": "training/metrics/pause_d_20261219/README.md",
+                              "started": clock(self.begun_epoch), "pause_min": a.pause_min,
+                              "card_done_by": clock(done_by), "ended_by": clock(ended_by),
+                              "relaunch_checked_by": clock(ended_by + 60 * RELAUNCH_MIN), "probe_before": None,
+                              "parts": {part.name: {"branch": part.branch, "commit": part.commit,
+                                                    "worktree": str(part.worktree), "bound_min": part.bound_min,
+                                                    "needs_min": part.needs_min, "verdict": "NOT STARTED",
+                                                    "why": None}},
+                              "not_ordinary": []}
+        self.running: Optional[Dict] = None       # the check's record while it runs
+        self.seen: Dict[int, float] = {}          # each process the check started, seen under the runner: its start
+        self.before: Dict[int, float] = {}        # the processes under the runner as the check began: not its own
+        self.scanned: Dict[Path, int] = {}        # how far the poll has read each of the check's logs
+        self.events_next = self.events_until = 0.0    # when the poll reads Windows next, and none from when (monotonic)
+        # The check and its worker name it; their replay's processes do not, and are recorded in `seen` instead.
+        self.folder = (str(self.out), self.out.as_posix())
+        self.windows_read = False
+
+    def note(self, msg: str) -> None:
+        log(self.out, msg)
+
+    # ---- the card ------------------------------------------------------------
+    def theirs(self) -> Optional[str]:
+        """Why the card is the user's (checks.card_theirs, which takes
+        counters it cannot read for theirs), read once more THEIRS_AGAIN_S
+        later when the first reading says so (a tool that has just ended may
+        not have left the counters yet); None when it is free."""
+        why = checks.card_theirs()
+        if why:
+            time.sleep(THEIRS_AGAIN_S)
+            why = checks.card_theirs()
+        return why
+
+    def left_min(self) -> float:
+        """Minutes left of the pause (--pause-min from the runner's start)."""
+        return self.a.pause_min - (time.monotonic() - self.begun) / 60.0
+
+    def recheck(self, what: str) -> None:
+        """The run's folder as the checks found it, no tool of the run or of
+        another job alive, and no display reset nor start of the driver
+        since the pause began."""
+        problems = checks.run_problems(self.a.run) + [f"alive: {x}" for x in checks.tools_alive()]
+        if problems:
+            raise Halted(f"{what}: {'; '.join(problems)}")
+        history = checks.card_history(self.begun_epoch)
+        if history["display_resets"] > 0 or history["driver_starts"] > 0:
+            raise Fault(f"{what}: {history['why']} since the pause began")
+        if history["why"]:                        # a count that could not be read: nothing more is started
+            raise Halted(f"{what}: {history['why']}")
+
+    def minutes(self) -> None:
+        """Halted unless the check's minutes are left."""
+        if self.left_min() < self.part.needs_min:
+            raise Halted(f"{self.part.name}: not started, {self.left_min():.1f} min left of the pause's "
+                         f"{self.a.pause_min:g} where it needs {self.part.needs_min:g}")
+
+    def may_start(self) -> None:
+        """Returns when the check may start: its minutes left, read first
+        with no query of Windows, then the run's folder and processes as the
+        checks found them, no ABORT, the card free of the user's programs
+        (`theirs`), and its minutes left again; else Halted (or Fault, for a
+        reset since the pause began)."""
+        name = self.part.name
+        self.minutes()
+        self.recheck(f"{name}: not started")
+        if (self.out / "ABORT").exists():
+            raise Halted(f"{name}: not started, an ABORT file")
+        why = self.theirs()
+        if why:
+            raise Halted(f"{name}: not started, the card is the user's ({why})")
+        self.minutes()
+
+    def part_logs(self) -> List[Path]:
+        """The check's console and the .log files in its folder (its takes.log and its own runner.log)."""
+        return [self.out / f"{self.part.name}.log"] + sorted((self.out / self.part.name).glob("*.log"))
+
+    def poll(self) -> Optional[str]:
+        """While the check runs, every POLL_S: the processes under the
+        runner that were not there as it began, recorded (`survivors`); what
+        its logs gained, where a HIP error's text ends it at once (tool()
+        reads it as a fault); every EVENTS_EVERY_S until `events_until`,
+        Windows' display resets and starts of the driver since the pause
+        began (d_checks.card_events_now), where one ends it at once too;
+        and ABORT. The user's programs are the check's own to read (it stops
+        itself, exit 2)."""
+        if self.running is not None:
+            now = watch.processes_under(os.getpid())
+            self.seen.update({q: t for q, t in now.items() if self.before.get(q) != t})
+            hip = watch.hip_in(watch.gained(self.part_logs(), self.scanned))
+            if hip:
+                self.running["hip_seen"] = hip
+                return f"{hip}: ended at once, a fault"
+            t = time.monotonic()
+            if self.events_next <= t < self.events_until:
+                self.events_next = t + EVENTS_EVERY_S
+                unread: List[str] = []
+                events = checks.card_events_now(self.begun_epoch, unread=unread)
+                self.running["windows_reads"] = self.running.get("windows_reads", 0) + 1
+                if unread:              # the reading after CARD_DONE (strict) covers these: a record, not a fault
+                    self.running["windows_unread"] = self.running.get("windows_unread", 0) + len(unread)
+                    whys = self.running.setdefault("windows_unread_why", [])
+                    whys.extend(unread[:max(0, UNREAD_KEPT - len(whys))])
+                if events:
+                    self.running["reset_seen"] = events
+                    return f"{events}: ended at once, a fault"
+        return "an ABORT file" if (self.out / "ABORT").exists() else None
+
+    def survivors(self) -> List[str]:
+        """The processes of the pause's parts still alive (watch.survivors),
+        given SURVIVOR_WAIT_S to be gone."""
+        deadline = time.monotonic() + SURVIVOR_WAIT_S
+        while True:
+            alive = watch.survivors(self.seen, self.folder, checks.RUNNER)
+            if not alive or time.monotonic() >= deadline:
+                return alive
+            time.sleep(1.0)
+
+    def hold_open(self, what: str) -> None:
+        tmp = self.out / (checks.OPEN + ".tmp")
+        tmp.write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n{what}, on the card\n", encoding="utf-8")
+        os.replace(tmp, self.out / checks.OPEN)
+
+    def not_ordinary(self, why: str) -> None:
+        self.results["not_ordinary"].append(why)
+        with open(self.out / checks.NOT_ORDINARY, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {why}\n")
+        self.note(f"NOT ORDINARY: {why}")
+
+    def fault(self, why: str) -> None:
+        with open(self.out / checks.FAULT, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {why}\n")
+        self.note(f"FAULT: {why}")
+
+    def probe_before(self) -> None:
+        """The card probe, once, before the check (README.md, "The card
+        probe"): a fresh process, OPEN standing while it runs. An end that
+        may be the card's is a fault (watch.probe_fault). Any other end but
+        its reading right (a value that differs, or an error it named) goes
+        to NOT_ORDINARY and stops the pause (Halted): the card did not
+        compute, or the probe is broken. Windows' resets and starts of the
+        driver since the pause began, which cover the probe, are read next:
+        before the check when it read right (SETTLE_S after it), after
+        CARD_DONE when not."""
+        if self.left_min() < PROBE_MIN + self.part.needs_min:
+            why = (f"not started: {self.left_min():.1f} min left of the pause's {self.a.pause_min:g} where the probe "
+                   f"and {self.part.name} need {PROBE_MIN + self.part.needs_min:.1f}")
+            self.results["parts"][self.part.name]["why"] = why
+            raise Halted(why)
+        what = "the card probe before the check"
+        self.hold_open(what)
+        bad: Optional[str] = f"{what} ended in a way the runner did not read"
+        try:
+            path = self.out / checks.BASELINE_PROBE_LOG
+            probe = checks.run_probe(self.a.python, path)
+            self.results["probe_before"] = probe
+            self.seen.update(watch.start_times(probe.get("survivors") or []))     # CARD_DONE waits for them
+            fault = watch.probe_fault(probe, path)
+            if fault:
+                bad = f"{what}: {fault}"
+                raise Fault(bad)
+            if probe["ok"]:
+                bad = None
+                self.note(f"the card probe read right in {probe['seconds']} s ({checks.BASELINE_PROBE_LOG})")
+                time.sleep(SETTLE_S)              # a reset it caused is logged before the reads before the check
+                return
+            bad = f"{what}: {probe['why']}"
+            raise Halted(f"{what} did not read right ({probe['why']}): the card did not compute, or the probe is "
+                         f"broken. The check did not run")
+        except (Fault, Halted):
+            raise
+        except BaseException as e:
+            bad = f"{what}: the runner's own error ({type(e).__name__}: {e})"
+            raise
+        finally:
+            if bad:
+                self.not_ordinary(bad)
+            (self.out / checks.OPEN).unlink(missing_ok=True)
+
+    def tool(self) -> Dict:
+        """The check (run_tool, in its worktree, with the ROCm venv, its
+        processes and logs read at each poll), cut at its bound or at what
+        is left of the pause less KILL_RESERVE_MIN, whichever is first. Once
+        it has ended, whatever ended it: a fault if a process of it is still
+        alive; then CARD_DONE and Windows since the pause began
+        (`windows_after`); a HIP error in its console and its logs, or one
+        or a reset the poll saw; for a stop by ABORT, its own FAULT (a
+        fault), then its own OPEN; then its reading (d_readings.read_note1).
+        OPEN stands in --out while it runs; it is removed once its end is
+        read, and an end not read as ordinary is recorded (`not_ordinary`):
+        ordinary is one of the check's own ends (a decision, NOT RUN or
+        STOPPED), or the runner's stop (ABORT) before the check's takes
+        began, with no display reset, no start of the driver and no HIP
+        error."""
+        part = self.part
+        t0 = time.time()
+        res = self.results["parts"][part.name]
+        res["started"] = clock(t0)
+        cut = min(part.bound_min, self.left_min() - KILL_RESERVE_MIN)
+        res["cut_min"] = round(cut, 2)
+        self.hold_open(f"{part.name}: {part.branch} at {part.commit}")
+        bad: Optional[str] = f"{part.name} ended in a way the runner did not read"
+        try:
+            rc, stopped = None, None
+            self.before = watch.processes_under(os.getpid())
+            # run_tool's cut comes at least 60 * cut seconds from here (its clock starts after its git calls): the
+            # poll's last reading of Windows starts its two queries' time before that, and ends by the cut.
+            t = time.monotonic()
+            self.events_next, self.events_until = t, t + 60 * cut - 2 * checks.EVENTS_QUERY_S
+            self.running = res
+            try:
+                rc = run_tool(self.out, part.name, part.argv(self.a.run, self.out), f"{part.name}.log", cut,
+                              str(self.a.python), poll=self.poll, poll_s=POLL_S, cwd=part.worktree, serialize=True)
+            except ToolStopped as e:
+                stopped = e
+            finally:
+                self.running = None
+            res["rc"], res["seconds"] = rc, time.time() - t0
+            alive = self.survivors()
+            if alive:
+                res["alive_after_its_end"] = alive
+                bad = f"{part.name}: processes of it still alive after its end ({'; '.join(alive)[:400]})"
+                raise Fault(bad)
+            if not self.card_done():              # none was alive just above
+                bad = f"{part.name}: processes of the pause alive after its end: {self.results['alive_at_the_end']}"
+                raise Fault(bad)
+            after = self.windows_after()
+            if after:
+                bad = f"{part.name}: {after}"
+                raise Fault(bad)
+            seen_fault = watch.hip_error(self.part_logs()) or res.get("hip_seen") or res.get("reset_seen")
+            if seen_fault:
+                bad = f"{part.name}: {seen_fault}"
+                raise Fault(bad)
+            if stopped is not None:
+                # Stopped after it wrote its own FAULT (in its OPEN's place) and before it exited: its fault.
+                its_fault = d_readings.note1_marker(self.out / part.name, checks.FAULT)
+                if its_fault is not None:
+                    bad = f"{part.name}: stopped by the runner ({stopped}) after its own FAULT: {its_fault[:300]}"
+                    raise Fault(bad)
+                opened = d_readings.note1_marker(self.out / part.name, checks.OPEN)
+                # Killed while its takes ran: the check did not read their end (its README, "After a fault").
+                bad = None if opened is None else (f"{part.name}: stopped by the runner ({stopped}) while its takes "
+                                                   f"ran: its OPEN stands ({opened[:200]}), an end the check did "
+                                                   f"not read")
+                raise Halted(f"{part.name}: stopped, {stopped}")
+            if rc is not None and (rc > 255 or rc < 0):
+                bad = f"{part.name}: the check ended with status {rc} (a crash)"
+                raise Fault(bad)
+            if rc == 124:
+                bound = f"its bound of {part.bound_min:g} min" if cut == part.bound_min else \
+                    f"what was left of the pause's {self.a.pause_min:g} min"
+                bad = f"{part.name}: still alive at its cut of {cut:.1f} min ({bound}): killed, it may have hung"
+                raise Fault(bad)
+            reading = part.read(self.out / part.name, rc, res)
+            if reading["verdict"] == "FAULT":
+                res.update(reading)
+                bad = f"{part.name}: {reading['why']}"
+                raise Fault(bad)
+            bad = None
+            unread_n = res.get("windows_unread", 0)
+            self.note(f"{part.name}: ended rc={rc} in {time.time() - t0:.0f} s, no display reset, no driver start; "
+                      f"Windows read {res.get('windows_reads', 0)} time(s) while it ran"
+                      + (f", {unread_n} count(s) not read (results.json, windows_unread_why)" if unread_n else ""))
+            return reading
+        except (Fault, Halted):
+            raise
+        except BaseException as e:
+            bad = f"{part.name}: the runner's own error while the check ran ({type(e).__name__}: {e})"
+            raise
+        finally:
+            if bad:
+                self.not_ordinary(bad)
+            (self.out / checks.OPEN).unlink(missing_ok=True)
+
+    def run_part(self) -> None:
+        res = self.results["parts"][self.part.name]
+        try:
+            self.may_start()
+        except (Fault, Halted) as e:
+            res["why"] = str(e)
+            raise
+        try:
+            reading = self.tool()
+        except Fault as e:
+            res.update(verdict="FAULT", why=str(e))
+            raise
+        except Halted as e:
+            res.update(verdict="STOPPED", why=str(e))
+            raise
+        res.update(reading)
+        self.note(f"{self.part.name}: {res['verdict']} ({res['why']})")
+        if res["verdict"] == "STOPPED":           # the check's own stop for the user's programs: the pause ends
+            raise Halted(f"{self.part.name}: {res['why']}")
+
+    def windows_after(self) -> Optional[str]:
+        """Windows since the pause began, read once after the check (after
+        CARD_DONE, or after the pause's end when CARD_DONE could not be
+        written), covering it and every gap: SETTLE_S, then
+        checks.card_history given up past AFTER_READ_S, so that ENDED stands
+        within AFTER_MIN of CARD_DONE. A display reset, a count of them that
+        could not be read or was not read in time (counted as one), or a
+        start of the driver: the fault's text. A count of the driver's
+        starts that could not be read goes to NOT_ORDINARY. None otherwise,
+        and when called again."""
+        if self.windows_read:
+            return None
+        self.windows_read = True
+        time.sleep(SETTLE_S)
+        try:
+            history = answer_within(lambda: checks.card_history(self.begun_epoch), AFTER_READ_S,
+                                    kind="pause D's reading after CARD_DONE")
+        except Exception as e:                    # no answer in time (TimeoutError), or a query that failed
+            history = {"display_resets": -1, "driver_starts": -1,
+                       "why": f"not read within {AFTER_READ_S:g} s ({type(e).__name__}: {e})"}
+        self.results["card_since_the_pause_began"] = history
+        if history["display_resets"] != 0 or history["driver_starts"] > 0:
+            unread = " (a count of the resets that was not read counts as one)" if history["display_resets"] < 0 else ""
+            return f"Windows since the pause began: {history['why']}{unread}"
+        if history["why"]:
+            self.not_ordinary(f"Windows since the pause began: {history['why']}")
+        return None
+
+    # ---- the whole -----------------------------------------------------------
+    def card_done(self) -> bool:
+        """CARD_DONE once no process of the pause's parts is alive
+        (`survivors`): nothing of the pause holds the card from here on.
+        Written once. Not written, and False, while one is alive: a process
+        stuck in the driver may not end when it is killed."""
+        if (self.out / checks.CARD_DONE).exists():
+            return True
+        alive = self.survivors()
+        if alive:
+            self.results["alive_at_the_end"] = alive
+            self.note(f"CARD_DONE is not written: processes of the pause are alive ({'; '.join(alive)[:600]})")
+            return False
+        text_ = f"{time.strftime('%Y-%m-%d %H:%M:%S')} the pause has let the card go: no process of its parts lives"
+        (self.out / checks.CARD_DONE).write_text(text_ + "\n", encoding="utf-8")
+        self.note(text_)
+        return True
+
+    def finish(self, code: int, why: str) -> int:
+        self.results.update({"ended": time.strftime("%Y-%m-%d %H:%M:%S"), "exit": code, "why": why})
+        for p in self.results["parts"].values():
+            if p["why"] is None:
+                p["why"] = "the pause ended before it"
+        for line in d_readings.write(self.out, self.results):
+            self.note(line)
+        (self.out / checks.ENDED).write_text(f"{code} {why}\n", encoding="utf-8")
+        return code
+
+    def run(self) -> int:
+        r = self.results
+        self.note(f"pause D started at {r['started']}: CARD_DONE must stand by {r['card_done_by']} "
+                  f"({self.a.pause_min:g} min from the start, its checks included), once no process of the pause "
+                  f"is alive, ENDED by {r['ended_by']}, and --check-relaunch end by {r['relaunch_checked_by']}. No "
+                  f"CARD_DONE by its time: treat the pause as faulted (README.md, 'The bound')")
+        part = self.part
+        try:
+            pre = checks.preflight(self.a.run, self.a.python, self.a.games_run, [(part.name, part.worktree,
+                                                                                  part.commit)])
+        except Exception as e:                    # a git or a Windows query that did not answer: nothing started
+            pre = {"refused": f"the checks before the pause failed ({type(e).__name__}: {e})"}
+        r["preflight"] = pre
+        (self.out / "preflight.json").write_text(json.dumps(pre, indent=1) + "\n", encoding="utf-8")
+        if pre["refused"]:
+            return self.finish(2, f"not started: {pre['refused']}")
+        try:
+            theirs = self.theirs()
+        except Exception as e:                    # an error of the reading's own: nothing is started on an unread card
+            theirs = f"its counters could not be read ({type(e).__name__}: {e})"
+        if theirs:
+            return self.finish(2, f"not started: the card is the user's ({theirs}). Nothing ran: departure 13's "
+                                  f"move goes alone, and pause D waits for a later stop")
+        self.note(f"the checks passed and the card is free: {self.left_min():.1f} min of the pause left")
+        code, why = None, "read"
+        try:
+            self.probe_before()
+            self.run_part()
+        except Fault as e:
+            code, why = 5, f"FAULT: {e}"
+            self.fault(str(e))
+        except Halted as e:
+            code, why = 2, f"stopped: {e}"
+        except Exception as e:                    # the runner's own error: its readings so far are kept
+            import traceback
+            self.note(traceback.format_exc())
+            code, why = 3, f"the runner failed: {e!r}"
+        finally:
+            done = self.card_done()
+        # Once the pause has let the card go: Windows since it began, read once, unless the check's end read it.
+        faults = [] if done else [f"processes of the pause alive at its end, so no CARD_DONE: "
+                                  f"{'; '.join(self.results['alive_at_the_end'])[:400]}"]
+        after = self.windows_after()
+        faults += [after] if after else []
+        for fault in faults:
+            self.fault(fault)
+            if code != 5:
+                code, why = 5, f"FAULT: {fault}"
+        if code is None:
+            verdict = self.results["parts"][part.name]["verdict"]
+            code, why = (0, "read") if verdict in DECISIONS else (3, f"{part.name} gave no decision ({verdict})")
+            if self.results["not_ordinary"]:
+                why += ", with an end not read as ordinary (NOT_ORDINARY: LAUNCH_WAIT before the teaching)"
+        return self.finish(code, why)
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", type=Path, default=HOME / "wesnoth_runs" / "pause_d_20261219")
+    ap.add_argument("--run", type=Path, default=RUN, help="the teaching's folder (read only)")
+    ap.add_argument("--games-run", type=Path, default=GAMES_RUN, help="the simple loop's folder (read only)")
+    ap.add_argument("--python", type=Path, default=ROCM,
+                    help="the ROCm venv's interpreter, which runs the check and the card probe")
+    ap.add_argument("--note1-worktree", type=Path, default=HOME / "wt" / "note1")
+    ap.add_argument("--pause-min", type=float, default=PAUSE_MIN,
+                    help="the pause's bound from the runner's start to CARD_DONE: the check does not start "
+                         "without its minutes left, and is killed if still alive at it")
+    ap.add_argument("--check-relaunch", action="store_true",
+                    help="say whether the teaching may start again after the pause in --out (exit 0), what stands "
+                         "first (exit 4), or that the card is not shown to compute (exit 6); runs the card probe only")
+    return ap
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    begun = (time.monotonic(), time.time())       # the pause's bound counts from here
+    ap = parser()
+    a = ap.parse_args(argv)
+    if a.check_relaunch:
+        code, lines = checks.relaunch_status(a.out, a.run, a.python)
+        for line in lines:
+            print(line, flush=True)
+        return code
+    part = registered_part(a.note1_worktree, a.games_run)
+    for where in (a.run, a.games_run, a.note1_worktree):
+        if a.out.resolve().is_relative_to(where.resolve()):
+            ap.error(f"--out lies in {where}, which the pause reads only")
+    why = checks.prepare_out(a.out)
+    if why:
+        ap.error(why)
+    # The check's waits are its own (run_tool's tool_env); nothing of the runtime's log from outside.
+    for k in [k for k in os.environ if k.startswith("AMD_LOG")]:
+        log(a.out, f"{k}={os.environ.pop(k)} was set in the runner's environment: removed")
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"   # the check writes no bytecode in its worktree
+    checks.set_priority()                         # below normal, as the run's runner: the check inherits the class
+    keep_awake()                                  # the teaching's chain, which held the machine awake, is stopped
+    return Pause(a, part, begun).run()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
