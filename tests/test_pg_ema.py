@@ -886,3 +886,52 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     [(args, kwargs)] = built
     assert args[4].probe_every == 100
     assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)
+
+
+def test_the_averages_lines_for_the_card_reach_torch_as_its_calls_take_them(tmp_path, monkeypatch):
+    """The two lines of the averages' probe that run on the card alone, run
+    here with torch's card calls stood in for: the drain before each check
+    where copies wait (tools/pg_ema.py `_differ`: torch.cuda.synchronize on
+    the parameters' device), and torch's own fork_rng over the card's
+    generator (`fork_rng(devices=[device])`, which hands the torch.device to
+    torch.cuda.get_rng_state and set_rng_state, both of which take one:
+    torch/cuda/random.py). The card's generator is read once and put back
+    once, around the reads; each average is in the network while it is
+    read, and the weights of record are back after."""
+    import tools.pg_ema as pg_ema
+    from tools.pg_ema import TeachingEMA
+    names = ["model.a", "model.b"]
+    master = [torch.randn(3, 4), torch.randn(5)]
+    params = [torch.nn.Parameter(m.clone()) for m in master]
+    named = list(zip(names, params))
+    ema = TeachingEMA(tmp_path, names, master, 0, (0.5,), 2, [])
+    with torch.no_grad():
+        for m, p in zip(master, params):
+            m.add_(1.0)
+            p.copy_(m)
+    ema.update()
+    average = [t.clone() for t in ema.averages[0.5].average]
+    assert not all(torch.equal(a, m) for a, m in zip(average, master))
+    card, calls, told, seen = torch.device("cuda"), [], [], []
+    monkeypatch.setattr(pg_ema, "copies_wait", lambda device: True)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda device=None: calls.append(("drain", device)))
+    monkeypatch.setattr(torch.cuda, "get_rng_state",
+                        lambda device="cuda": calls.append(("read", device)) or torch.zeros(8, dtype=torch.uint8))
+    monkeypatch.setattr(torch.cuda, "set_rng_state", lambda state, device="cuda": calls.append(("put", device)))
+
+    class Network:
+        def weights_changed(self):
+            told.append(1)
+
+    def read():
+        seen.append(all(torch.equal(p.detach(), a) for p, a in zip(params, average)))
+        calls.append(("reading", None))
+        return {"teacher_kl": 0.5, "policy_ce": 1.0, "value_ce": 0.25}
+
+    assert ema.probe(2, named, Network(), read, {"teacher_kl": 0.75}, card) is None
+    cpu = params[0].device
+    assert calls == [("drain", cpu), ("read", card), ("reading", None), ("put", card), ("drain", cpu)]
+    assert seen == [True] and len(told) == 2
+    assert all(torch.equal(p.detach().view(torch.int32), m.view(torch.int32)) for p, m in zip(params, master))
+    row = json.loads((tmp_path / pg_ema.ROWS).read_text(encoding="utf-8").splitlines()[-1])
+    assert (row["step"], row["decay"], row["teacher_kl"], row["raw_teacher_kl"]) == (2, 0.5, 0.5, 0.75)
