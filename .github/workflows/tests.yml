@@ -46,6 +46,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Note 3's pinned commit
+        # tests/test_pause_e_bound_20261219.py compares pause E's mirror of
+        # note 3's rule with note 3's code at 51280120 (exp/no-drain-mode),
+        # read from the clone's objects; the checkout holds one commit.
+        # Not fetched, those tests skip, listed by name.
+        run: >-
+          git fetch --no-tags --depth=1 origin 51280120e0f53fe00dca347052f876ebbcdcb9df
+          || echo "note 3's commit not fetched: the tests that read it skip"
+
       - name: Secret scan
         # The repository is public: no token or key may land in it
         # (tools/secret_scan.py; standard library only, before any install).

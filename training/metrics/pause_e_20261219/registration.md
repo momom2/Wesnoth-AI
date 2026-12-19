@@ -17,8 +17,9 @@ as a record, as that README asks.
   `ENDED`), in a stop of its own at the first stop after departure 13's 100 steps are read, not
   while a leg's match plays. It is held to 36 minutes from the runner's start to `CARD_DONE`. Its
   detail is `training/metrics/pause_e_20261219/README.md` on `test/pause-e-20261219` at <commit>
-  (CI green, run <run>). Where the two differ, this entry stands. The result lands here and
-  there, whatever it says.
+  (CI green, run <run>; its suite fetches 51280120, so the tests that compare pause E's mirror
+  with note 3's file ran there too). Where the two differ, this entry stands. The result lands
+  here and there, whatever it says.
   - **Why.** Note 3 of the staging study, the copies-in-queue mode (`exp/no-drain-mode` at
     51280120, CI green, run 50442264704), would run the teaching with `PAL_DISABLE_SDMA=1` and
     neither `AMD_SERIALIZE_KERNEL` nor `AMD_SERIALIZE_COPY`: no copy engine, every copy between
@@ -121,9 +122,14 @@ as a record, as that README asks.
       readings no verdict reads. They are read on every end by `order_verdict.py`'s own rule
       for a record at 51280120 (`record_path`, lines 61 and 62; `json.loads`, line 109;
       `wrong_cases`, lines 65 to 72; under `k3` and `k0c3`, line 135), mirrored in
-      `e_readings.p4_ruling` and compared with note 3's file by a test: by the runner before
+      `e_readings.p4_ruling` and compared with note 3's file by tests: by the runner before
       `ENDED`, and by `--check-relaunch` every time from the records themselves, whether or not
-      `results.json` stands (whose `no_mode_read_right` holds too). `k3` read wrong, every
+      `results.json` stands (whose `no_mode_read_right` holds too; its line quotes the runner's
+      reading then and names a record unread then that reads now). `k3` is shown to read right
+      when each of its two records reads nothing wrong and passes the checks `order_verdict.py`
+      makes of a record before its rule reads it (lines 101 to 116: its run in `labels.json`
+      ended 0 with no reset and no driver start, exactly its setting, no reset counted, every
+      case run), or `verdict.json`'s P4 gives it. `k3` read wrong, every
       launch waited for, or records that do not show `k0c3` alone (one that stands but cannot
       be read, `k0c3` wrong without both of `k3`'s shown right, `verdict.json`'s P4 not held
       otherwise): no mode is shown to read right, and the relaunch `LAUNCH_WAIT` brings would
@@ -137,8 +143,9 @@ as a record, as that README asks.
       200 ms each way (the strict reading of the bar), PASS with it being the bar for pause F; any
       size not timed or cut by the guard that keeps every copy under 200 ms; P4's records on this
       end; and what stands in the run's folder. The warm-up kept apart holds for the 16 MiB
-      size's own copies only: the guard predicts a size from the slowest copy of the size before
-      it, that size's warm-up included (`order_test_more.py`, lines 425 to 427 and 459), so a
+      size's own copies only (a warm-up of its own past 200 ms still cuts it: `order_test_more.py`
+      line 443): the guard predicts a size from the slowest copy of the size before it, that
+      size's warm-up included (`order_test_more.py`, lines 425 to 427 and 459), so a
       1 MiB warm-up over 12.5 ms (or a 64 KiB one, which skips 1 MiB too) skips the 16 MiB size,
       and the bar is unmet with no 16 MiB copy measured; the summary then says so. Note 3's
       README's "no longer decides F's bar alone" is true of the 16 MiB size's own warm-up only.

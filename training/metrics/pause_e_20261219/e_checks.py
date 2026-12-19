@@ -211,7 +211,9 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
     there). But the hold, from P4's records or from results.json's
     `no_mode_read_right` (either one), stands whatever the run's folder
     holds: LAUNCH_WAIT's relaunch would run in k3, which is not shown to
-    read right, and the run session decides."""
+    read right, and the run session decides. results.json's line quotes the
+    runner's reading then (its `p4_records`' `cause`), and names a record
+    it could not read then that reads now, for the run session to weigh."""
     blockers = []
     alive = pause_alive(out)
     for line in alive:
@@ -247,8 +249,13 @@ def relaunch_check(out: Path, run: Path) -> List[str]:
     if p4["no_mode_read_right"]:
         blockers.append(f"{p4['why']} (read in {out / ORDER})")
     elif order.get("no_mode_read_right"):
+        then = order.get("p4_records") if isinstance(order.get("p4_records"), dict) else {}
+        reads_now = [n for n in (then.get("unread") or {}) if n in p4["records"]]
         blockers.append(f"{HOLD}results.json ({out / 'results.json'}) records no_mode_read_right, though P4's records "
-                        f"in {out / ORDER} do not show it now: {HOLD_TAIL}")
+                        f"in {out / ORDER} do not show it now. The runner's reading then: "
+                        f"{then.get('cause') or 'no cause recorded'}"
+                        + (f" ({', '.join(reads_now)}, unread then, read now: the run session may weigh the records "
+                           f"as they stand)" if reads_now else "") + f": {HOLD_TAIL}")
     elif p4["launch_wait"] and not waited:
         blockers.append(f"{p4['why']} (read in {out / ORDER}). Write LAUNCH_WAIT in {run} with this text (CLAUDE.md, "
                         f"'The desktop's GPU')")

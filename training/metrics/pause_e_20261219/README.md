@@ -335,15 +335,29 @@ whatever stands, on every end (`e_readings.p4_ruling`):
   the record's file (`record_path`, lines 61 and 62), read with
   `json.loads` (line 109), its cases that read wrong (`wrong_cases`, lines
   65 to 72), under `k3` and `k0c3` (line 135). `verdict.json`'s `held` and
-  `P4_wrong` are read too when it stands. A test compares the mirror with
-  note 3's file on fixture records, line for line and on what they read
-  (`test_p4s_reading_is_order_verdicts_at_51280120`, local only: CI's
-  clone lacks 51280120).
+  `P4_wrong` are read too when it stands.
+- **`k3` shown to read right** means each of its two records read with
+  nothing wrong and passing the checks `order_verdict.py`'s `_ran` makes
+  of a record before its rule reads it (lines 101 to 116; labels.json
+  read as at line 125): its run in `labels.json` ended 0 with no display
+  reset and no start of the driver, the record ran under exactly
+  `AMD_SERIALIZE_KERNEL=3`, counts no display reset, and
+  `order_test_more.py`'s ran every case (`e_readings.ran_problems`,
+  `k3_not_shown`). A program `verdict.json`'s P4 gives passed them: no P4
+  is given otherwise (lines 127 and 128). What fails is kept in
+  `results.json` (`p4_records.k3_not_shown_right`) and named in the hold.
+- **Two tests compare the mirror with note 3's file** at 51280120, read
+  from the clone's objects: on fixture records, line for line and on what
+  they read (`test_p4s_reading_is_order_verdicts_at_51280120`), and on
+  each change to a run or a record of `k3`'s against `_ran`'s problems
+  (`test_k3s_checks_of_a_record_are_order_verdicts_at_51280120`). CI
+  fetches that commit for them (`.github/workflows/tests.yml`, "Note 3's
+  pinned commit"); a clone without it skips them, by name.
 - **The hold** (`no_mode_read_right`): any record of `k3` that read wrong
   (every launch waited for); a record or `verdict.json` that stands but
   cannot be read; `k0c3` wrong without both of `k3`'s programs shown to
-  read right; or `verdict.json`'s P4 not held with readings that do not
-  show `k0c3` alone. The relaunch `LAUNCH_WAIT` brings would run in `k3`,
+  read right (above); or `verdict.json`'s P4 not held with readings that
+  do not show `k0c3` alone. The relaunch `LAUNCH_WAIT` brings would run in `k3`,
   which is not shown to read right, so `--check-relaunch` holds it (4, a
   line beginning `hold:`) whatever the run's folder holds, `LAUNCH_WAIT`
   included: whether and how the teaching goes on is the run session's to
@@ -360,7 +374,10 @@ whatever stands, on every end (`e_readings.p4_ruling`):
   whether or not `results.json` stands: a runner that died after the order
   test wrote them and before `results.json` still leaves the hold, which
   outlasts the `LAUNCH_WAIT` its missing `ENDED` asks for.
-  `results.json`'s `no_mode_read_right` holds too: either one holds.
+  `results.json`'s `no_mode_read_right` holds too: either one holds. Its
+  line quotes the runner's reading then (`p4_records.cause`), and names a
+  record it could not read then that reads now (written late by a process
+  still alive, or read at a bad moment), for the run session to weigh.
 
 ## The run's folder (ruling (b))
 
@@ -505,9 +522,11 @@ Its README, "The order test, extended", and `order_verdict.py` at
   slowest copy past the warm-up: the strict reading of "under 200 ms each
   way", the means given beside it; a size not timed or cut is not under
   it). **The warm-up kept apart holds for the 16 MiB size's own copies
-  only.** The guard predicts a size from the slowest copy of the size
-  timed before it, that size's warm-up included (`order_test_more.py`,
-  lines 425 to 427 and 459), so a 1 MiB warm-up over 12.5 ms (or a 64 KiB
+  only** (a warm-up of its own past 200 ms still cuts it:
+  `order_test_more.py` line 443 reads copy 0 too). The guard predicts a
+  size from the slowest copy of the size timed before it, that size's
+  warm-up included (`order_test_more.py`, lines 425 to 427 and 459), so a
+  1 MiB warm-up over 12.5 ms (or a 64 KiB
   one, which then skips 1 MiB too) skips the 16 MiB size, and the bar is
   unmet with no 16 MiB copy measured. Note 3's README ("After three
   reviews") says a slow first copy "no longer decides F's bar alone": true
@@ -688,7 +707,7 @@ which no pause E runs; `order_test` is in pause D's list already).
 | `order.log` | the order test's console |
 | `order\` | its own folder: `verdict.json`, `labels.json`, each program's record and log, `reduce_api.log*`, and its `OPEN` or `FAULT` |
 | `OPEN`, `NOT_ORDINARY`, `FAULT`, `CARD_DONE`, `ENDED` | as pause D's |
-| `results.json` | the verdict and its fields, P4's records (`p4_records`, `no_mode_read_right`), the run's folder before and after, the probe, Windows since the pause began, what the environment lost |
+| `results.json` | the verdict and its fields, P4's records (`p4_records`, with its `cause` and `k3_not_shown_right`, and `no_mode_read_right`), the run's folder before and after, the probe, Windows since the pause began, what the environment lost |
 | `summary.txt` | the result, with what the session does next |
 
 ## Exit status
@@ -763,6 +782,25 @@ Three gaps closed; note 3 is unchanged and still pinned at 51280120.
   says"); the summary names that skip.
 - The hold's lines now begin `hold:` (the run session's rule: relaunch
   nothing on one), and the old FAIL-only reading (`wrong_under`) is gone.
+
+## After the fifth review (2026-12-19, before it ran)
+
+Note 3 is unchanged and still pinned at 51280120.
+
+- **`k3` shown to read right** (which turns `k0c3` read wrong into
+  `LAUNCH_WAIT` rather than the hold) asked only that both of `k3`'s
+  records stand with nothing wrong. It now asks too that each pass the
+  checks `order_verdict.py` makes of a record before its rule reads it
+  (its run's exit, resets and driver starts in `labels.json`, its setting,
+  its own count of resets, every case run): a record those checks reject
+  holds, as an unread one does ("P4's records, on every end").
+- **`results.json`'s hold** quotes the runner's reading then, and names a
+  record that could not be read then and reads now; it still holds, for
+  the run session to weigh.
+- **The mirror's tests run in CI:** the suite job fetches 51280120, so the
+  two tests that read note 3's file no longer skip there.
+- The 16 MiB size's own warm-up past 200 ms still cuts it, now said beside
+  "the warm-up kept apart" ("What the result says").
 
 ## Result
 

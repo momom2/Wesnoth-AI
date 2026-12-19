@@ -127,6 +127,25 @@ def verdict(word: str = "PASS", held: dict = None, big: dict = None) -> dict:
 
 
 LABELS = {"k3": {"order_test": {"exit": 0, "seconds": 36.0, "stopped": None, "cut": False, "resets": 0, "starts": 0}}}
+# labels.json as run_order_tests.py writes it after each program (its lines 263 to 273 at 51280120) once k3's and
+# k0c3's programs ended ordinarily.
+RAN = {label: {program: dict(LABELS["k3"]["order_test"]) for program in ("order_test", "more")}
+       for label in ("k3", "k0c3")}
+SETTINGS = {"k3": {"AMD_SERIALIZE_KERNEL": "3"}, "k0c3": {"AMD_SERIALIZE_COPY": "3"}}
+
+
+def p4_record(label: str = "k3", program: str = "more", wrong: int = 0, event: int = 0, **extra) -> str:
+    """A record of order_test.py's form (`program` "order_test") or order_test_more.py's under `label`, with what
+    order_verdict.py checks of one (its settings, the others None; order_test_more.py's every case run): `wrong` of
+    its cases' trials, and `event` of its events, read wrong; `extra` laid over it."""
+    settings = {k: SETTINGS[label].get(k) for k in ("AMD_SERIALIZE_KERNEL", "AMD_SERIALIZE_COPY", "PAL_DISABLE_SDMA")}
+    r = {"label": label, "settings": settings, "display_resets": 0,
+         "cases": {"late:copy:marker:torch:1 KiB and over": {"trials": 20, "wrong": wrong},
+                   "early:fill:none:torch:under 1 KiB": {"trials": 20, "wrong": 0}},
+         "event": {"marker:16x64": {"trials": 20, "of_those_the_copy_had_not_been_made": event}}}
+    if program == "more":
+        r["cases_run"] = ["fill", "copy", "clone", "reduce", "read", "speed"]
+    return json.dumps({**r, **extra})
 
 
 def ended(word: str = "PASS", **kw) -> dict:

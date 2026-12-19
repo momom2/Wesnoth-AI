@@ -27,7 +27,7 @@ from training.metrics.pause_d_20261219 import d_checks as D  # noqa: E402
 from training.metrics.pause_e_20261219 import e_checks as checks  # noqa: E402
 from training.metrics.pause_e_20261219 import e_readings  # noqa: E402
 from training.metrics.pause_e_20261219 import run_pause_e as R  # noqa: E402
-from test_pause_e_20261219 import RUNTIME, environ_kept  # noqa: E402, F401 (autouse: the environment given back)
+from test_pause_e_20261219 import RAN, RUNTIME, environ_kept, p4_record  # noqa: E402, F401 (autouse: the environment given back)
 
 
 @pytest.fixture
@@ -209,10 +209,12 @@ def test_check_relaunch_holds_on_p4s_records_with_no_results_json(relaunch, caps
 
 
 def test_check_relaunch_asks_for_launch_wait_on_k0c3s_records_alone(relaunch, capsys):
-    """k0c3 read wrong and k3 right, read from the records with no
+    """k0c3 read wrong and k3 right (read nothing wrong, and passed
+    order_verdict.py's checks of a record), read from the records with no
     results.json and the runner's end otherwise clear: LAUNCH_WAIT, then 0."""
     (relaunch.out / "order").mkdir()
-    for name, body in {"k3.json": RIGHT, "k3.more.json": RIGHT, "k0c3.json": WRONG}.items():
+    for name, body in {"k3.json": p4_record(program="order_test"), "k3.more.json": p4_record(),
+                       "k0c3.json": p4_record("k0c3", "order_test", wrong=2), "labels.json": json.dumps(RAN)}.items():
         (relaunch.out / "order" / name).write_text(body)
     code, text = check(relaunch, capsys)
     assert code == 4 and "k0c3, the run's own mode, and none under k3" in text and "Write LAUNCH_WAIT" in text, text
@@ -230,6 +232,32 @@ def test_check_relaunch_holds_on_results_json_as_a_second_source(relaunch, capsy
             (relaunch.run / checks.LAUNCH_WAIT).write_text("pause E: hold\n")
         code, text = check(relaunch, capsys)
         assert code == 4 and any(x.startswith(e_readings.HOLD + "results.json") for x in text.splitlines()), text
+        assert "The runner's reading then: no cause recorded" in text and "read now" not in text
+
+
+def test_results_jsons_hold_says_what_the_runner_read_then(relaunch, capsys):
+    """A hold the runner recorded for a record it could not read, which
+    reads now (written later by a process still alive, or read at a bad
+    moment): results.json's line still holds, quoting the runner's reading
+    then and naming the record that reads now, for the run session to
+    weigh."""
+    order = relaunch.out / "order"
+    order.mkdir()
+    for name, body in {"k3.json": p4_record(program="order_test"), "k3.more.json": '{"cases": {"x": ',
+                       "labels.json": json.dumps(RAN)}.items():
+        (order / name).write_text(body)
+    res: dict = {}
+    then = e_readings.read_p4(res, order)
+    assert res["no_mode_read_right"] and then.startswith(e_readings.HOLD + "a record of the order test")
+    (relaunch.out / "results.json").write_text(json.dumps({"parts": {"order": res}}, default=str))
+    (order / "k3.more.json").write_text(p4_record())
+    assert not e_readings.p4_ruling(order)["no_mode_read_right"]
+    code, text = check(relaunch, capsys)
+    hold = [x for x in text.splitlines() if x.startswith(e_readings.HOLD)]
+    assert code == 4 and len(hold) == 1 and hold[0].startswith(e_readings.HOLD + "results.json"), text
+    assert f"The runner's reading then: {res['p4_records']['cause']}" in hold[0]
+    assert "k3.more.json: JSONDecodeError" in hold[0] and "(k3 more, unread then, read now: " in hold[0]
+    assert hold[0].endswith(e_readings.HOLD_TAIL)
 
 
 @pytest.mark.parametrize("ended, probed", [

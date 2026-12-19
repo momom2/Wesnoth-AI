@@ -75,9 +75,13 @@ MODE = "k0nosdma"                        # the copies-in-queue mode's setting in
 F_BYTES = 16 << 20                       # the run session's bar for pause F: this copy under its bar each way
 # P4's rule for a record, order_verdict.py's at 51280120, mirrored (nothing of note 3's worktree runs in the runner's
 # process): its settings (line 135), its programs (line 49), each record's file (record_path, lines 61 and 62), read
-# with json.loads (line 109), and its cases that read wrong (wrong_cases, lines 65 to 72).
+# with json.loads (line 109), and its cases that read wrong (wrong_cases, lines 65 to 72). And for k3 shown to read
+# right, what _ran asks of a record before the rule reads it (lines 101 to 116; `ran_problems`): labels.json (line
+# 125), k3's runtime variable (LABELS, line 47) and order_test_more.py's cases (MORE_CASES, line 50).
 P4_LABELS = ("k3", "k0c3")
 PROGRAMS = ("order_test", "more")
+K3_SETTING = {"AMD_SERIALIZE_KERNEL": "3"}
+MORE_CASES = ("fill", "copy", "clone", "reduce", "read", "speed")
 HOLD = "hold: "                          # how a line that holds the relaunch for the run session begins
 HOLD_TAIL = ("no mode is shown to read right, and the relaunch LAUNCH_WAIT brings would run in k3. Relaunch nothing: "
              "whether and how the teaching goes on is the run session's to decide (this stands whatever the run's "
@@ -259,12 +263,36 @@ def wrong_cases(record: Dict) -> Dict[str, int]:
     return bad
 
 
-def p4_records(d: Path) -> Tuple[Dict[str, Dict[str, int]], Dict[str, str]]:
+def ran_problems(runs: Dict, label: str, program: str, record, setting: Dict) -> List[str]:
+    """order_verdict._ran's checks on one record before the rule reads it
+    (lines 101 to 116 at 51280120): `runs` is labels.json, `record` the
+    record as read (None when it does not stand), `setting` the label's
+    runtime variables; [] when order_verdict.py would read it. Lines 106 to
+    108 and 110 to 116 line for line, line 109's record being the one read
+    already (`p4_records`). What it cannot read raises, as there."""
+    run = runs.get(label, {}).get(program)
+    if run is None or record is None:
+        return [f"{label} {program}: not run"]
+    problems: List[str] = []
+    if run.get("exit") != 0 or run.get("resets") or (run.get("starts") or 0) > 0:
+        problems.append(f"{label} {program}: exit {run.get('exit')}, display resets {run.get('resets')}, "
+                        f"display driver starts {run.get('starts')}")
+    seen = {k: v for k, v in record.get("settings", {}).items() if v is not None}
+    if seen != setting:
+        problems.append(f"{label} {program}: ran under {seen}, not {setting}")
+    if record.get("display_resets"):
+        problems.append(f"{label} {program}: its record counts {record['display_resets']} display resets")
+    if program == "more" and set(record.get("cases_run", ())) != set(MORE_CASES):
+        problems.append(f"{label} more: ran {record.get('cases_run')}, not every case")
+    return problems
+
+
+def p4_records(d: Path, parsed: Optional[Dict] = None) -> Tuple[Dict[str, Dict[str, int]], Dict[str, str]]:
     """Each record of k3 and k0c3 that stands in the order test's folder
     `d`, read as order_verdict.py reads one (json.loads, then
     `wrong_cases`), by its name in P4_wrong ("<label> <program>"): its cases
     that read wrong, {} for none; and each that stands but cannot be read,
-    with why."""
+    with why. Each record read is put in `parsed` by its name, when given."""
     wrong: Dict[str, Dict[str, int]] = {}
     unread: Dict[str, str] = {}
     for label in P4_LABELS:
@@ -272,10 +300,37 @@ def p4_records(d: Path) -> Tuple[Dict[str, Dict[str, int]], Dict[str, str]]:
             path, name = record_path(d, label, program), f"{label} {program}"
             try:
                 if path.exists():
-                    wrong[name] = wrong_cases(json.loads(path.read_text(encoding="utf-8")))
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                    wrong[name] = wrong_cases(record)
+                    if parsed is not None:
+                        parsed[name] = record
             except Exception as e:                # any error: the record does not show what it read
                 unread[name] = f"{path.name}: {type(e).__name__}: {e}"[:200]
     return wrong, unread
+
+
+def k3_not_shown(d: Path, parsed: Dict, said: Dict) -> List[str]:
+    """Why k3's two records are not shown to read right as order_verdict.py
+    checks a record (`ran_problems` on labels.json, read as at line 125);
+    [] when both are. A program whose reading verdict.json's P4_wrong
+    gives (`said`) passed those checks: order_verdict.py gives P4 only when
+    none failed (lines 127 and 128)."""
+    problems: List[str] = []
+    runs: Dict = {}
+    labels = Path(d) / "labels.json"
+    try:
+        runs = json.loads(labels.read_text(encoding="utf-8")) if labels.is_file() else {}
+    except Exception as e:                        # every program then reads as not run
+        problems.append(f"labels.json: {type(e).__name__}: {e}"[:200])
+    for program in PROGRAMS:
+        name = f"k3 {program}"
+        if name in said:
+            continue
+        try:
+            problems += ran_problems(runs, "k3", program, parsed.get(name), K3_SETTING)
+        except Exception as e:                    # a record or a run it cannot check: not shown right
+            problems.append(f"{name}: {type(e).__name__}: {e}"[:200])
+    return problems
 
 
 def p4_ruling(d: Path) -> Dict:
@@ -285,7 +340,9 @@ def p4_ruling(d: Path) -> Dict:
     `P4_wrong`) when it stands; a reading that either shows wrong counts.
     - `no_mode_read_right`, the hold: k3 read wrong, every launch waited
       for; a record or verdict.json that stands but cannot be read; k0c3
-      read wrong without both of k3's programs shown to read right; or
+      read wrong without both of k3's programs shown to read right (each
+      read with nothing wrong, and passing order_verdict.py's checks of a
+      record: `k3_not_shown`, kept as `k3_not_shown_right`); or
       verdict.json's P4 not held with readings that do not show k0c3
       alone. LAUNCH_WAIT's relaunch would run in k3, which is not shown to
       read right, so the run session decides.
@@ -293,9 +350,10 @@ def p4_ruling(d: Path) -> Dict:
       LAUNCH_WAIT before the teaching goes on, every leg then waiting at
       each launch (k3, which read right).
     `why`: the line for NOT_ORDINARY and --check-relaunch (a hold's begins
-    with HOLD), None when neither."""
+    with HOLD), None when neither; `cause`, its reason alone."""
     d = Path(d)
-    wrong, unread = p4_records(d)
+    parsed: Dict[str, Dict] = {}
+    wrong, unread = p4_records(d, parsed)
     said: Dict[str, Dict] = {}
     held_p4 = None
     path = d / "verdict.json"
@@ -308,9 +366,11 @@ def p4_ruling(d: Path) -> Dict:
         unread["verdict.json"] = f"verdict.json: {type(e).__name__}: {e}"[:200]
     bad = {**{k: x for k, x in said.items() if x}, **{k: x for k, x in wrong.items() if x}}
     under = {label: {k: x for k, x in bad.items() if k.split(" ")[0] == label} for label in P4_LABELS}
-    k3_right = not under["k3"] and all(f"k3 {p}" in wrong or f"k3 {p}" in said for p in PROGRAMS)
+    not_shown = k3_not_shown(d, parsed, said)
+    k3_right = not under["k3"] and not not_shown
     out = {"records": wrong, "unread": unread, "verdict_p4_held": held_p4, "wrong": bad,
-           "no_mode_read_right": False, "launch_wait": False, "why": None}
+           "k3_not_shown_right": not_shown, "no_mode_read_right": False, "launch_wait": False, "why": None,
+           "cause": None}
 
     def flat(m: Dict) -> str:
         return "; ".join(f"{k}: {x}" for k, x in m.items())[:300]
@@ -320,18 +380,20 @@ def p4_ruling(d: Path) -> Dict:
         why = (f"a record of the order test under k3 or k0c3 stands but could not be read ({flat(unread)}), so its "
                f"readings do not show k0c3 alone")
     elif under["k0c3"] and not k3_right:
-        why = (f"the order test read wrong under k0c3 ({flat(under['k0c3'])}), and k3's two readings do not both "
-               f"stand, so they do not show k0c3 alone")
+        why = (f"the order test read wrong under k0c3 ({flat(under['k0c3'])}), and k3's two readings are not both "
+               f"shown to read right as order_verdict.py checks a record ({'; '.join(not_shown)[:300]}), so they do "
+               f"not show k0c3 alone")
     elif held_p4 is False and not under["k0c3"]:
         why = f"the order test's verdict.json says P4 did not hold, and its readings do not show k0c3 alone ({said})"
     elif under["k0c3"]:
-        return {**out, "launch_wait": True,
-                "why": (f"the order test read wrong under k0c3, the run's own mode, and none under k3 "
-                        f"({flat(under['k0c3'])}): LAUNCH_WAIT before the teaching goes on (every leg then waits at "
-                        f"each launch, k3, which read right), the cause found before k0c3 is trusted again")}
+        why = (f"the order test read wrong under k0c3, the run's own mode, and none under k3 "
+               f"({flat(under['k0c3'])})")
+        return {**out, "launch_wait": True, "cause": why,
+                "why": (f"{why}: LAUNCH_WAIT before the teaching goes on (every leg then waits at each launch, k3, "
+                        f"which read right), the cause found before k0c3 is trusted again")}
     else:
         return out
-    return {**out, "no_mode_read_right": True, "why": f"{HOLD}{why}: {HOLD_TAIL}"}
+    return {**out, "no_mode_read_right": True, "cause": why, "why": f"{HOLD}{why}: {HOLD_TAIL}"}
 
 
 def read_p4(res: Dict, d: Path) -> Optional[str]:
@@ -406,7 +468,8 @@ def skip_cause(p: Dict) -> Optional[str]:
     to 427 and 459 at 51280120), so a warm-up over 12.5 ms at 1 MiB (or at
     64 KiB, which then skips 1 MiB too) skips the 16 MiB size, and the bar
     is unmet with no 16 MiB copy measured. The warm-up kept apart holds for
-    the 16 MiB size's own copies only. None when the 16 MiB copy was
+    the 16 MiB size's own copies only (a warm-up of its own past 200 ms
+    still cuts it: line 443, at copy 0 too). None when the 16 MiB copy was
     timed."""
     rows = (p.get("speed") or {}).get(MODE) or {}
     big = rows.get(str(F_BYTES)) or {}

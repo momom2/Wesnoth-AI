@@ -104,7 +104,8 @@ def test_the_order_tests_own_timeouts_are_the_codes():
 
 
 def note3_file(path: str) -> str:
-    """`path` at note 3's commit; the test skips where this clone lacks it (CI's checkout holds one commit)."""
+    """`path` at note 3's commit; the test skips where this clone lacks it (CI fetches it after its checkout of one
+    commit: .github/workflows/tests.yml, "Note 3's pinned commit")."""
     has = subprocess.run(["git", "cat-file", "-e", f"{NOTE3}^{{commit}}"], cwd=ROOT, capture_output=True)
     if has.returncode:
         pytest.skip(f"note 3's commit {NOTE3} is not in this clone")
@@ -254,6 +255,71 @@ def test_p4s_reading_is_order_verdicts_at_51280120(tmp_path):
         ruling = e_readings.p4_ruling(d)
         assert ruling["no_mode_read_right"] == any(n.startswith("k3 ") for n in wrong)
         assert ruling["launch_wait"] == (any(n.startswith("k0c3 ") for n in wrong) and not ruling["no_mode_read_right"])
+        assert ruling["k3_not_shown_right"] == []
+
+
+# Changes to one record's run in labels.json or to the record itself, each of which _ran reads as a problem, and some
+# it does not.
+RUN_CHANGES = [{}, {"exit": 1}, {"exit": None}, {"resets": 1}, {"starts": 1}, {"starts": None}, {"resets": None}]
+RECORD_CHANGES = [{}, {"settings": {}}, {"settings": {"AMD_SERIALIZE_KERNEL": "3", "PAL_DISABLE_SDMA": "1"}},
+                  {"settings": {"AMD_SERIALIZE_KERNEL": "3", "AMD_SERIALIZE_COPY": None}}, {"display_resets": 2},
+                  {"display_resets": 0}, {"cases_run": ["fill", "copy"]}, {"cases_run": None}]
+
+
+def test_k3s_checks_of_a_record_are_order_verdicts_at_51280120(tmp_path):
+    """What makes k3 shown to read right beside k0c3 read wrong
+    (e_readings.ran_problems, K3_SETTING, MORE_CASES, k3_not_shown) against
+    note 3's order_verdict.py at 51280120: the lines cited, and the same
+    problems as its _ran on each change to a run or a record of k3's, or
+    to none, and on a record or a run missing."""
+    ov = order_verdict_at_51280120()
+    src = note3_file("training/metrics/no_drain_20261219/order_verdict.py").splitlines()
+    # The lines cited (1-based): LABELS 47, MORE_CASES 50, _ran 101 to 116, labels.json 125, INCOMPLETE 127 and 128.
+    assert src[46].startswith('LABELS = {"k3": {"AMD_SERIALIZE_KERNEL": "3"},') and ov.LABELS["k3"] == e_readings.K3_SETTING
+    assert src[49].startswith("MORE_CASES = (") and ov.MORE_CASES == e_readings.MORE_CASES
+    assert src[100].strip() == "run = runs.get(label, {}).get(program)"
+    assert src[102].strip() == "if run is None or not path.is_file():"
+    assert src[103].strip() == 'problems.append(f"{label} {program}: not run")'
+    assert src[124].strip() == 'runs = json.loads(labels.read_text(encoding="utf-8")) if labels.is_file() else {}'
+    assert src[126].strip() == "if problems:" and src[127].strip() == 'return {"verdict": "INCOMPLETE", "problems": problems}'
+    # ran_problems' lines, line for line with lines 106 to 108 and 110 to 116 (their indent there, 12, is 4 here).
+    mine = inspect.getsource(e_readings.ran_problems).splitlines()
+    theirs = [x[8:] for x in src[105:108] + src[109:116]]
+    assert all(x.startswith(" " * 12) for x in src[105:108] + src[109:116])
+    k = mine.index(theirs[0])
+    assert mine[k:k + len(theirs)] == theirs
+    cases = [("run", p, c) for p in ov.PROGRAMS for c in RUN_CHANGES] + \
+        [("record", p, c) for p in ov.PROGRAMS for c in RECORD_CHANGES] + \
+        [("no run", p, {}) for p in ov.PROGRAMS] + [("no record", p, {}) for p in ov.PROGRAMS]
+    for n, (what, program, change) in enumerate(cases):
+        d = tmp_path / f"case{n}"
+        d.mkdir()
+        runs, records = {}, {}
+        for label, setting in ov.LABELS.items():
+            for prog in ov.PROGRAMS:
+                r = {**FORMS["right"], "settings": dict(setting), "cases_run": list(ov.MORE_CASES)}
+                run = {"exit": 0, "resets": 0, "starts": 0}
+                if (label, prog) == ("k3", program):
+                    if what == "run":
+                        run.update(change)
+                    elif what == "record":
+                        r.update(change)
+                        r = {k: v for k, v in r.items() if v is not None or k != "cases_run"}
+                if (label, prog, what) != ("k3", program, "no record"):
+                    ov.record_path(d, label, prog).write_text(json.dumps(r))
+                    records[f"{label} {prog}"] = r
+                if (label, prog, what) != ("k3", program, "no run"):
+                    runs.setdefault(label, {})[prog] = run
+        (d / "labels.json").write_text(json.dumps(runs))
+        theirs = [x for x in ov._ran(d, runs)[1] if x.startswith(f"k3 {program}:")]
+        ours = e_readings.ran_problems(runs, "k3", program, records.get(f"k3 {program}"), e_readings.K3_SETTING)
+        assert ours == theirs, (what, program, change, ours, theirs)
+        assert e_readings.k3_not_shown(d, records, {}) == [x for x in ov._ran(d, runs)[1] if x.startswith("k3 ")]
+        if ours:                                    # beside k0c3 read wrong, the hold, not LAUNCH_WAIT
+            bad = {**FORMS["a case"], "settings": dict(ov.LABELS["k0c3"])}
+            ov.record_path(d, "k0c3", "order_test").write_text(json.dumps(bad))
+            ruling = e_readings.p4_ruling(d)
+            assert ruling["no_mode_read_right"] and not ruling["launch_wait"] and ruling["k3_not_shown_right"] == ours
 
 
 def test_reading_p4s_records_fits_the_bound(tmp_path):

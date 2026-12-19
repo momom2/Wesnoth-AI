@@ -115,17 +115,11 @@ def test_a_fail_with_a_wrong_reading_under_k3_holds_the_relaunch_for_the_run_ses
                    for b in blockers), (standing, blockers)
 
 
-def record(wrong: int = 0, event: int = 0) -> str:
-    """A record of order_test.py's or order_test_more.py's form: `wrong` of its cases' trials, and `event` of its
-    events, read wrong."""
-    return json.dumps({"settings": {}, "cases": {"late:copy:marker:torch:1 KiB and over": {"trials": 20, "wrong": wrong},
-                                                 "early:fill:none:torch:under 1 KiB": {"trials": 20, "wrong": 0}},
-                       "event": {"marker:16x64": {"trials": 20, "of_those_the_copy_had_not_been_made": event}}})
-
-
-K3_READ_WRONG = {"k3.json": record(), "k3.more.json": record(wrong=3)}
-K0C3_ALONE = {"k3.json": record(), "k3.more.json": record(), "k0c3.json": record(event=2)}
-K3_UNREAD = {"k3.json": record(), "k3.more.json": '{"cases": {"x": {"trials": 20, '}
+record = H.p4_record                               # a record as order_test.py or order_test_more.py writes one
+K3_READ_WRONG = {"k3.json": record(program="order_test"), "k3.more.json": record(wrong=3)}
+K0C3_ALONE = {"k3.json": record(program="order_test"), "k3.more.json": record(),
+              "k0c3.json": record("k0c3", "order_test", event=2)}
+K3_UNREAD = {"k3.json": record(program="order_test"), "k3.more.json": '{"cases": {"x": {"trials": 20, '}
 THEIRS_K0NOSDMA = "k0nosdma: stopped (python.exe (pid 7) at 90% of a GPU engine) (k0nosdma.log)"
 # Ends of the order test after k3's and k0c3's programs wrote their records, none with a verdict that reads P4: the
 # user's programs, a program that could not run, INCOMPLETE, its own fault, the runner's cut, ABORT.
@@ -146,7 +140,8 @@ def test_a_reading_wrong_under_k3_holds_the_relaunch_on_every_end(tmp_path, wind
     on a stop, a refusal, INCOMPLETE, a fault or a cut as on a FAIL, the
     end's own exit kept, LAUNCH_WAIT written or not."""
     order, code, word = ENDS[end]
-    order = {**order, "logs": {**order.get("logs", {}), **(K3_READ_WRONG if records == "k3 wrong" else K3_UNREAD)}}
+    order = {**order, "logs": {**order.get("logs", {}), **(K3_READ_WRONG if records == "k3 wrong" else K3_UNREAD)},
+             "labels": H.RAN}
     a, part = pause(tmp_path, windows, order=order)
     assert R.Pause(a, dataclasses.replace(part, bound_min=0.02) if end == "cut" else part).run() == code
     p = results(a)["parts"]["order"]
@@ -166,11 +161,13 @@ def test_a_reading_wrong_under_k3_holds_the_relaunch_on_every_end(tmp_path, wind
 
 @pytest.mark.parametrize("end", list(ENDS))
 def test_a_reading_wrong_under_k0c3_alone_asks_for_launch_wait_on_every_end(tmp_path, windows, end):
-    """k0c3 (the run's own mode) read wrong and k3 right, on an end with no
-    verdict that reads P4: not ordinary, LAUNCH_WAIT before the teaching
-    goes on, no hold; --check-relaunch asks for it until it stands."""
+    """k0c3 (the run's own mode) read wrong and k3 right (its records read
+    nothing wrong and pass order_verdict.py's checks, labels.json's
+    included), on an end with no verdict that reads P4: not ordinary,
+    LAUNCH_WAIT before the teaching goes on, no hold; --check-relaunch asks
+    for it until it stands."""
     order, code, word = ENDS[end]
-    order = {**order, "logs": {**order.get("logs", {}), **K0C3_ALONE}}
+    order = {**order, "logs": {**order.get("logs", {}), **K0C3_ALONE}, "labels": H.RAN}
     a, part = pause(tmp_path, windows, order=order)
     assert R.Pause(a, dataclasses.replace(part, bound_min=0.02) if end == "cut" else part).run() == code
     p = results(a)["parts"]["order"]
@@ -192,11 +189,40 @@ def test_a_reading_wrong_under_k0c3_alone_asks_for_launch_wait_on_every_end(tmp_
 RECORDED = H.ROOT / "training" / "metrics" / "wait_cause_20261216" / "order_test"
 
 
+RAN = json.dumps(H.RAN)                            # labels.json once k3's and k0c3's programs ended ordinarily
+K3_RAN = {"k3.json": "k3", "k3.more.json": record(), "labels.json": RAN}
+K0C3_WRONG = {"k0c3.json": "k0"}                   # k0's record of 2026-12-16 standing for k0c3's, read wrong
+
+
+def ran(label: str, program: str, **run) -> str:
+    """labels.json once k3's and k0c3's programs ended, `label` `program`'s run changed by `run`."""
+    runs = json.loads(RAN)
+    runs[label][program].update(run)
+    return json.dumps(runs)
+
+
 @pytest.mark.parametrize("files, verdict_json, hold, launch_wait", [
     ({}, None, False, False),                                       # nothing recorded: nothing read
-    ({"k3.json": "k3", "k3.more.json": record()}, None, False, False),
-    ({"k3.json": "k3", "k3.more.json": record(), "k0c3.json": "k0"}, None, False, True),
-    ({"k3.json": "k3", "k3.more.json": record(), "k0c3.more.json": record(event=1)}, None, False, True),
+    (K3_RAN, None, False, False),
+    ({**K3_RAN, **K0C3_WRONG}, None, False, True),
+    ({**K3_RAN, "k0c3.more.json": record("k0c3", event=1)}, None, False, True),
+    # k0c3 wrong, and k3's records not shown right as order_verdict.py checks a record (its lines 101 to 116): no
+    # labels.json, a run of k3's not ended 0 or with a display reset or a driver start, a record under another
+    # setting, one that counts a display reset, order_test_more.py's not every case.
+    ({**K3_RAN, **K0C3_WRONG, "labels.json": None}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "labels.json": ran("k3", "more", exit=1)}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "labels.json": ran("k3", "order_test", resets=1)}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "labels.json": ran("k3", "more", starts=1)}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "labels.json": json.dumps({"k0c3": H.RAN["k0c3"]})}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "labels.json": "{trunc"}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "k3.more.json": record("k0c3")}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "k3.more.json": record(settings={"AMD_SERIALIZE_KERNEL": "3",
+                                                                "PAL_DISABLE_SDMA": "1"})}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "k3.json": record(program="order_test", display_resets=1)}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "k3.more.json": record(cases_run=["fill", "copy"])}, None, True, False),
+    ({**K3_RAN, **K0C3_WRONG, "k3.more.json": record(settings=[])}, None, True, False),
+    # The same records with k0c3 right: nothing read wrong, so nothing asked.
+    ({**K3_RAN, "k3.more.json": record("k0c3"), "labels.json": None}, None, False, False),
     ({"k3.json": "k0"}, None, True, False),                         # k3 wrong, whatever else
     ({"k3.json": "k0", "k3.more.json": record(), "k0c3.json": "k0"}, None, True, False),
     ({"k3.json": "k3", "k0c3.json": "k0"}, None, True, False),      # k0c3 wrong, k3's more not recorded
@@ -211,18 +237,28 @@ RECORDED = H.ROOT / "training" / "metrics" / "wait_cause_20261216" / "order_test
 def test_p4s_ruling_on_what_was_recorded(tmp_path, files, verdict_json, hold, launch_wait):
     """e_readings.p4_ruling on records as order_test.py and
     order_test_more.py write them (two of them read on the card on
-    2026-12-16) and on verdict.json: the hold, LAUNCH_WAIT, or neither."""
+    2026-12-16), on labels.json and on verdict.json: the hold, LAUNCH_WAIT,
+    or neither. k0c3 read wrong asks for LAUNCH_WAIT only when k3's two
+    records read nothing wrong and pass order_verdict.py's checks of a
+    record (or verdict.json's P4 gives them); else it holds, saying why."""
     d = tmp_path / "order"
     d.mkdir()
     for name, body in files.items():
-        (d / name).write_text((RECORDED / f"{body}.json").read_text() if body in ("k0", "k3") else body)
+        if body is not None:                        # None: the file does not stand
+            (d / name).write_text((RECORDED / f"{body}.json").read_text() if body in ("k0", "k3") else body)
     if verdict_json is not None:
         (d / "verdict.json").write_text(verdict_json)
     r = e_readings.p4_ruling(d)
     assert (r["no_mode_read_right"], r["launch_wait"]) == (hold, launch_wait), r
     assert (r["why"] or "").startswith(e_readings.HOLD) == hold and (r["why"] is None) == (not hold and not launch_wait)
+    assert (r["cause"] is None) == (r["why"] is None) and (r["cause"] or "") in (r["why"] or "")
     if "k0" in files.values():
         assert {"late:temporary:marker:torch:1 KiB and over": 109} in r["wrong"].values()
+    if launch_wait:
+        assert r["k3_not_shown_right"] == [], r
+    if hold and r["cause"].startswith("the order test read wrong under k0c3"):
+        assert r["k3_not_shown_right"] and "k3's two readings are not both shown to read right" in r["why"], r
+        assert r["k3_not_shown_right"][0] in r["why"]
 
 
 @pytest.mark.parametrize("order, why, appended", [
