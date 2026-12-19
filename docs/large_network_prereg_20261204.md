@@ -2236,6 +2236,13 @@ session to read it.
       - **The gain expected,** 2.5 to 4%, is at or under what these
         100 steps resolve by any of the three. It is recorded with
         its band, as resolved or not.
+    - **Read at step 4,514: it did not fire** (2026-12-19, 10:05: the
+      entry of that time in the log at this document's end). The 100
+      steps after the move read 98.1 ms a decision against 98.4
+      before: -0.4%, with a standard error of the difference of 4.2%.
+      The pin stays at 9bb85614. The gain is not resolved: the three
+      readings beside the criterion read -0.4%, -2.0% and -1.3%, each
+      inside its band.
 14. **2026-12-19 (target). The run moves to `main` at 554355c3 (0.54.6).
     The move comes at a stop of its own between steps, after departure 13's
     speed criterion is read at step 4,514 and did not fire, after pause E's
@@ -5977,3 +5984,93 @@ they raise it.
     in item 14 ("Its gate"). No such check is built.
   - **The run** teaches on 9bb85614 meanwhile: step 4,451 at 08:08, with
     `LEG_OPEN` alone of the markers.
+- **2026-12-19, 10:05: departure 13's speed criterion, read at step
+  4,514, did not fire (-0.4%, standard error of the difference 4.2%).
+  The pin stays at 9bb85614. The gain is not resolved.**
+  - **The reading as registered.** Seconds a decision as the ratio of
+    the sums, over steps that keep their layers together with the
+    copies waited for (all 100 of each window):
+    - after the move, steps 4,415 to 4,514: 98.1 ± 3.0 ms a decision
+      (107,125 decisions, 1,071 a step, 286 time steps a step; 105.1 s
+      a step);
+    - before the stop, steps 4,315 to 4,414: 98.4 ± 2.9 ms (102,510
+      decisions, 1,025 a step, 270 time steps a step; 100.9 s a
+      step);
+    - the difference: -0.3 ms a decision, -0.4%, with a standard
+      error of the difference of 4.2 ms (4.2%). That is 0.08 of a
+      standard error, on the faster side. The criterion asks for
+      slower by more than two: it did not fire, and the pin stays.
+  - **Beside it, as written before the reading** (item 13, 07:50), by
+    the token study's `adjusted_reading.py` at 4b6f9b24 (`--codes
+    b4717c21 9bb85614`, its fit on 698442d7's steps 3,112 to 4,210;
+    every counted step agrees with its row):
+    - the plain difference: -0.35%, against the study's 8.5% for two
+      standard errors (7.8 to 12.8% by where the windows lie);
+    - with each step's trunk tokens in the fit (`d+T+S1+S2`, machine
+      `none`): -1.99%, against 5.4% (6.3 to 7.7% for windows that are
+      not adjacent or share no drift; these two are split by a stop);
+    - that one times a step's apply seconds (`d+T+S1+S2`, machine
+      `apply`): -1.32%, against 2.8% (to 3.6%);
+    - the tool's four other rows: -2.01% and -1.64% (`d+T`), -2.19%
+      and -1.54% (`d+T+staged+Q`);
+    - every adjusted row reads the new code faster, by 1.3 to 2.2%,
+      and none is past its band. The expected 2.5 to 4% is neither
+      shown nor ruled out: the gain is recorded as not resolved.
+  - **Readings of the run session's own, not registered,** each step
+    matched on its decisions and time steps with its 10 nearest of
+    another stretch:
+    - the window after against the 204 steps on b4717c21 (4,211 to
+      4,414): -1.3%, standard error 2.5%;
+    - the window after against every copies-only step from 3,112 to
+      4,414 (1,303 steps): -0.3%, standard error 1.8%;
+    - the window before against every copies-only step before it:
+      +2.5%.
+  - **By a step's decisions,** ms a decision after and before, with
+    the steps counted:
+    - under 800: 81.8 (35 steps) and 84.4 (36);
+    - 800 to 1,300: 88.7 (39) and 94.1 (38);
+    - 1,300 to 2,000: 106.1 (20) and 100.2 (23);
+    - over 2,000: 131.7 (6) and 152.6 (3).
+  - **Each window's place in its process.** The window after is the
+    first 100 steps of the process started at 07:06. The window before
+    is steps 105 to 204 of the process started at 00:58. By the study
+    a process's first 100 steps read 1.4% ± 0.8% slower than its next
+    100. That is not resolved and not subtracted; if real, it leans
+    against the new code here.
+  - **Overflowed steps:** none in either window. `teach.log`'s last
+    "overflowed" line is of 00:44:04, at step 4,210.
+  - **Other work on the machine while the window after was taken**
+    (item 14's (d), applied here too):
+    - the run session tried the study's counter at 07:48, for under a
+      minute at Idle priority;
+    - it ran its commits' lint and scan at 07:15, 07:49, 07:50 and
+      08:08, some seconds each;
+    - what the improving session ran in that time is not read here.
+  - **Departure 13's other criteria, to step 4,516** (10:06):
+    - the tool took its state at step 4,414 and took no step again
+      (102 rows, none twice; no `log.retaken.jsonl`);
+    - `teach.log` since 07:06 holds 125 lines, all at INFO: the three
+      "built for gfx1032" lines, no "unavailable", no warning of
+      `windows_api` or of another kind; its five replay lines read
+      `"shadow": 0`;
+    - every step kept its layers together, and `others_mb` was read
+      at every step (905 MB at most). `own_mb` reached 3,818 MB,
+      against 3,993 MB in the window before;
+    - beyond a step's own seconds, the longest wait from one row to
+      the next was 126.9 s before step 4,501: the held-out reading
+      of step 4,500, which took 126.3 s. The next were 4.4 s, 3.9 s
+      and 3.0 s, and the median 0.76 s. So no reset query hung (one
+      would hold 120 s);
+    - Windows logged no display reset and no start of the display
+      driver since 07:06;
+    - no `STOP` and no `LAUNCH_WAIT`: `LEG_OPEN` alone.
+  - **What the run learned meanwhile** (readings):
+    - the steps' KL from the players, weighted by decisions: 0.744
+      over the window after, 0.758 over the window before;
+    - the held-out reading at step 4,500: KL 0.790, policy
+      cross-entropy 1.532, value cross-entropy 0.467 (0.784, 1.526
+      and 0.498 at step 4,400).
+  - **Next.** Pause E's stop follows this entry, as its registration
+    says: the first stop after these 100 steps are read. Departure
+    13's reading over the leg goes on to departure 14's stop (item
+    14).

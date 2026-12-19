@@ -31,16 +31,19 @@ where things stand.
     07:06; departure 13 of `docs/large_network_prereg_20261204.md`).
     Its step reads the trunk's float16 weights from a copy and its dq
     kernel pads its bins, each read exact on the card by pause C:
-    about 2.5 to 4% less time a decision by estimate, read at step
-    4,514. What the teaching computes does not change, and it waits
-    at each copy only as before. It stood from 06:48 to 07:06 for the
+    about 2.5 to 4% less time a decision by estimate. At step 4,514
+    its speed criterion did not fire (-0.4% a decision over 100
+    steps, standard error 4.2%), and the gain is not resolved (-2.0%
+    with the groups' tokens counted, inside that reading's 5.4%).
+    What the teaching computes does not change, and it waits at each
+    copy only as before. It stood from 06:48 to 07:06 for the
     move, a stop that a registered check on the card shared (pause D,
     the same document).
   - **Next for its code: note 1 alone** (departure 14 of the same
     document, written 2026-12-19, 08:08; `main` at 554355c3, 0.54.6).
     The pass's forms lose 14 card-to-card copies a time step, exact
     to the bit on the CPU and, on one group, on the card (pause D).
-    The pin moves at a stop of its own after pause E's, if departure
+    The pin moves at a stop of its own after pause E's: departure
     13's speed criterion did not fire at step 4,514. Its own speed
     reading guards against a slowdown of 10% or more: 100 steps do
     not resolve the 1.9 to 4.2% less time a step that is expected.
@@ -1148,9 +1151,12 @@ both sides, 3,200 decisive games on the same seeds:
         - Before the move the leg had taken steps 4,211 to 4,414 at
           98.6 ms a decision; the KL read 0.764 over steps 4,201 to
           4,400, after 0.744 over the 200 before.
-        - The departure's speed criterion is read at step 4,514,
-          against the 100 steps before the stop (98.4 ms a
-          decision).
+        - The departure's speed criterion, read at step 4,514, did
+          not fire: 98.1 ms a decision over the 100 steps after the
+          move against 98.4 over the 100 before the stop (-0.4%,
+          standard error 4.2%). With the groups' tokens counted the
+          difference reads -2.0%, inside its band of 5.4%: the gain
+          is not resolved.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
