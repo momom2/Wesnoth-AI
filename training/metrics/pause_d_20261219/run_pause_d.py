@@ -96,6 +96,9 @@ SURVIVOR_WAIT_S = 8.0                    # the check's processes are given this 
 PROBE_MIN = (checks.PROBE_TIMEOUT_S + 2 * checks.PROBE_GRACE_S + SETTLE_S) / 60.0    # the probe, cut, ended, settled
 THEIRS_AGAIN_S = 10.0                    # the card's counters read again this much later when they say "the user's"
 POLL_S = 2.0                             # how often the running check's processes, logs and ABORT are read
+# How many of the reasons a count was not read while the check ran are kept in results.json (the rest are
+# counted, in windows_unread).
+UNREAD_KEPT = 10
 # How often the poll reads Windows' resets and starts of the driver while the check runs (d_checks.card_events_now,
 # 10 ms when Windows answers). No reading starts within its two queries' time of the check's cut, so that one given
 # up past its time cannot hold the cut back (Pause.tool).
@@ -266,7 +269,13 @@ class Pause:
             t = time.monotonic()
             if self.events_next <= t < self.events_until:
                 self.events_next = t + EVENTS_EVERY_S
-                events = checks.card_events_now(self.begun_epoch)
+                unread: List[str] = []
+                events = checks.card_events_now(self.begun_epoch, unread=unread)
+                self.running["windows_reads"] = self.running.get("windows_reads", 0) + 1
+                if unread:              # the reading after CARD_DONE (strict) covers these: a record, not a fault
+                    self.running["windows_unread"] = self.running.get("windows_unread", 0) + len(unread)
+                    whys = self.running.setdefault("windows_unread_why", [])
+                    whys.extend(unread[:max(0, UNREAD_KEPT - len(whys))])
                 if events:
                     self.running["reset_seen"] = events
                     return f"{events}: ended at once, a fault"
@@ -424,7 +433,10 @@ class Pause:
                 bad = f"{part.name}: {reading['why']}"
                 raise Fault(bad)
             bad = None
-            self.note(f"{part.name}: ended rc={rc} in {time.time() - t0:.0f} s, no display reset, no driver start")
+            unread_n = res.get("windows_unread", 0)
+            self.note(f"{part.name}: ended rc={rc} in {time.time() - t0:.0f} s, no display reset, no driver start; "
+                      f"Windows read {res.get('windows_reads', 0)} time(s) while it ran"
+                      + (f", {unread_n} count(s) not read (results.json, windows_unread_why)" if unread_n else ""))
             return reading
         except (Fault, Halted):
             raise

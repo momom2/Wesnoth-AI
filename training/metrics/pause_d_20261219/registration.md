@@ -162,7 +162,9 @@ run), before the run's session is told to write the STOP file.
     `wt\paused`, the check from `wt\note1` with that worktree as its working folder, and the
     probe from an empty temporary folder with `-I`. The one mention of the pinned root in the
     check's code is its refusal of a checkout or an output folder under it. Nothing on either venv's
-    import path points at a checkout. The run's session may move the pin while the pause runs.
+    import path points at a checkout. The run's session may move the pin while the pause runs,
+    and installs nothing into either venv until `ENDED` (the check imports the ROCm venv's
+    torch and Rust wheel, read once before the pause; departure 13 needs no new wheel).
   - **The STOP** (condition 7). The run's session writes it between steps, its text beginning
     "pause D, 2026-12-19:", once told that this entry is on `main` and the branch's CI is green.
     The runner refuses a STOP whose text does not begin with "pause D" (a STOP the run wrote for

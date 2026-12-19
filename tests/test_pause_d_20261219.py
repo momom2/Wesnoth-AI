@@ -96,7 +96,7 @@ def stand_in_machine(monkeypatch) -> SimpleNamespace:
     card_history, which pause D's checks call, reads them in pause C's
     module. The poll's reading while the check runs (card_events_now)
     sees RESET_SEEN or EVENT_SEEN; `w.events` notes when it was asked."""
-    w = SimpleNamespace(out=None, starts=0, alive=[], reads=[], theirs=None, events=[])
+    w = SimpleNamespace(unread=[], out=None, starts=0, alive=[], reads=[], theirs=None, events=[])
 
     def resets(t0, strict=False):
         if w.out is None:
@@ -104,8 +104,10 @@ def stand_in_machine(monkeypatch) -> SimpleNamespace:
         w.reads.append((w.out / checks.CARD_DONE).exists())
         return 1 if (w.out / RESET).exists() else 0
 
-    def events(since, timeout_s=checks.EVENTS_QUERY_S):
+    def events(since, timeout_s=checks.EVENTS_QUERY_S, unread=None):
         w.events.append(time.monotonic())
+        if unread is not None and w.unread:
+            unread.extend(w.unread)
         if w.out is not None and ((w.out / RESET).exists() or (w.out / EVENT).exists()):
             return "1 display reset(s) since 10:00 (read while it ran)"
         return None
@@ -221,6 +223,28 @@ def test_the_probe_then_note1_serialized(tmp_path, windows, monkeypatch):
     assert "note1 (fix/exact-no-copies at 409c7857" in summary and "the expected reading" in summary
     assert "Nothing of this pause asks for LAUNCH_WAIT" in summary
     assert checks.relaunch_check(a.out, a.run) == []
+    ended_line = next(x for x in (a.out / "runner.log").read_text().splitlines() if "note1: ended rc=0" in x)
+    assert f"Windows read {r['parts']['note1'].get('windows_reads', 0)} time(s) while it ran" in ended_line
+    assert "not read" not in ended_line and "windows_unread" not in r["parts"]["note1"]
+
+
+def test_counts_not_read_while_note1_runs_are_recorded_not_faults(tmp_path, windows, monkeypatch):
+    """A count the poll's reading of Windows could not read (no answer in
+    time, a refusal) is passed over, the reading after CARD_DONE covering
+    the pause: it is counted in the part's record, with why (at most
+    UNREAD_KEPT of them), and named on the line of the check's end."""
+    monkeypatch.setattr(R, "EVENTS_EVERY_S", 0.0)
+    windows.unread = [f"display reset(s): TimeoutError: no answer within 5 s ({k})" for k in range(7)]
+    a, part = pause(tmp_path, windows, note1={**NOTE1_READ, "sleep": 1.5})   # lives through a few polls
+    assert R.Pause(a, part).run() == 0
+    r = results(a)["parts"]["note1"]
+    assert r["verdict"] == "OPEN" and r["windows_reads"] >= 1
+    assert r["windows_unread"] == 7 * r["windows_reads"]
+    assert len(r["windows_unread_why"]) == min(R.UNREAD_KEPT, 7 * r["windows_reads"])
+    ended_line = next(x for x in (a.out / "runner.log").read_text().splitlines() if "note1: ended rc=0" in x)
+    assert f"{r['windows_unread']} count(s) not read" in ended_line
+    for name in (checks.OPEN, checks.NOT_ORDINARY, checks.FAULT):
+        assert not (a.out / name).exists(), name
 
 
 def test_note1_is_registered_from_its_worktree_at_409c7857():
@@ -441,6 +465,10 @@ def test_the_users_programs_at_the_start_end_it_at_once(tmp_path, windows, monke
     assert R.Pause(a, part).run() == 2
     assert (a.out / checks.ENDED).read_text().startswith("2 not started: the card is the user's (a game at 90%")
     assert not windows.probes and seen(a) is None and not (a.out / checks.CARD_DONE).exists()
+    # Nothing of the pause reached the card: --check-relaunch owes no probe, so the user's programs, still on the
+    # card, do not hold the teaching's relaunch.
+    windows.theirs = "a game at 90% of a GPU engine"
+    assert R.main(["--check-relaunch", "--out", str(a.out), "--run", str(a.run)]) == 0 and not windows.probes
     assert checks.prepare_out(a.out) is None and list(a.out.glob("refused_*"))
 
 

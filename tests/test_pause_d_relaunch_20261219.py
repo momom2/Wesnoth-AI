@@ -150,6 +150,42 @@ def test_the_readings_while_note1_runs_are_the_guards_queries(monkeypatch):
     assert checks.card_events_now(t0).startswith("1 start(s) of the display driver since")
     answers.update({"System": TimeoutError("no answer within 5 s"), checks.PNP_LOG: OSError("no such log")})
     assert checks.card_events_now(t0) is None
+    unread = []
+    assert checks.card_events_now(t0, unread=unread) is None
+    assert unread == ["display reset(s): TimeoutError: no answer within 5 s",
+                      "start(s) of the display driver: OSError: no such log"]
+    answers.update({"System": None, checks.PNP_LOG: 0})
+    unread = []
+    assert checks.card_events_now(t0, unread=unread) is None and unread == ["display reset(s): no count"]
+
+
+@pytest.mark.parametrize("ended, probed", [
+    ("2 not started: the card is the user's (a game at 90% of a GPU engine). Nothing ran", False),
+    ("2 not started: no STOP file", False),
+    ("2 stopped: not started: 20.1 min left of the pause's 36 where the probe needs 32.8", True),
+])
+def test_check_relaunch_after_a_start_refused_owes_no_probe(relaunch, capsys, ended, probed):
+    """An ENDED that begins "2 not started" is written only before anything
+    reaches the card: with nothing standing and nothing alive,
+    --check-relaunch is 0 with no probe, even while the user's programs
+    hold the card. "2 stopped: not started" comes after the checks passed,
+    and its probe is still owed."""
+    (relaunch.out / "runner.log").write_text("pause D started at 03:00\n")
+    (relaunch.out / checks.ENDED).write_text(ended + "\n")
+    if probed:
+        (relaunch.out / checks.CARD_DONE).write_text("no process of its parts lives\n")
+    relaunch.theirs = "a game at 90% of a GPU engine"
+    code, text = check(relaunch, capsys)
+    if probed:
+        assert code == 4 and "the card is the user's" in text and relaunch.probes == 0
+        relaunch.theirs = None
+        code, text = check(relaunch, capsys)
+        assert code == 0 and relaunch.probes == 1
+    else:
+        assert code == 0 and relaunch.probes == 0 and text.startswith("clear: pause D did not start")
+        (relaunch.out / checks.OPEN).write_text("note1: fix/exact-no-copies at 409c7857\n")
+        code, text = check(relaunch, capsys)
+        assert code == 4 and relaunch.probes == 0 and "the card probe was not run: the card is the user's" in text
 
 
 def test_check_relaunch_is_6_when_the_probe_does_not_read_right_whatever_else_stands(relaunch, capsys):

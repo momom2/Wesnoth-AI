@@ -593,7 +593,12 @@ Departure 13's relaunch does not wait on the verdict, only on
   installed in each venv.
 - The run's folder is read, not the code that runs it.
 
-So the run's session may move the pin while the pause runs.
+So the run's session may move the pin while the pause runs. It installs
+nothing into either venv until `ENDED`: the check imports torch and the
+Rust wheel from the ROCm venv, which the checks before the pause read
+once. Departure 13 needs no new wheel: nothing under `rust/` changed
+from b4717c21 to 9bb85614, and `__phase__` is 44 at both and at
+409c7857.
 
 ### What the process list matches
 
@@ -690,7 +695,9 @@ and note 1's check (`one_group_old_new`).
        C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe training\metrics\pause_d_20261219\run_pause_d.py --check-relaunch
 
    - **0:** clear, and the card probe read right. The run's session goes
-     on with departure 13's relaunch.
+     on with departure 13's relaunch. After an `ENDED` that begins `2 not
+     started`, with nothing standing and nothing alive, it is 0 without a
+     probe: nothing of the pause reached the card.
    - **4:** something stands first, each line with what to do: a process
      of the run or of the pause alive, the runner still reading the
      check's end (run it again once `ENDED` stands), the card the user's

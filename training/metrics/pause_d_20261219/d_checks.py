@@ -77,7 +77,8 @@ EVENTS_QUERY_S = 5.0
 PNP_LOG = "Microsoft-Windows-Kernel-PnP/Configuration"    # the display driver's starts (display_driver_starts_since)
 
 
-def card_events_now(since: float, timeout_s: float = EVENTS_QUERY_S) -> Optional[str]:
+def card_events_now(since: float, timeout_s: float = EVENTS_QUERY_S,
+                    unread: Optional[List[str]] = None) -> Optional[str]:
     """While note 1's check runs (run_pause_d.py, `Pause.poll`): the display
     resets (System event 4101) and the starts of the display driver (events
     400 and 410 of PNP_LOG for the display class) since `since` (epoch
@@ -88,7 +89,9 @@ def card_events_now(since: float, timeout_s: float = EVENTS_QUERY_S) -> Optional
     when either count is above 0. None when both read 0, and when a count
     cannot be read or is not read within `timeout_s`: the reading after
     CARD_DONE (`card_history`, strict) covers the whole pause, an unread
-    count there counted as a reset."""
+    count there counted as a reset. A count not read is added to `unread`,
+    when given, with why, so that the record shows whether the watch read
+    anything (`Pause.poll`)."""
     start = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(since))
     queries = (("display reset(s)", "System", f"*[System[(EventID=4101) and TimeCreated[@SystemTime>='{start}']]]"),
                ("start(s) of the display driver", PNP_LOG,
@@ -98,7 +101,13 @@ def card_events_now(since: float, timeout_s: float = EVENTS_QUERY_S) -> Optional
     for what, channel, xpath in queries:
         try:
             n = event_count(channel, xpath, timeout_s)
-        except Exception:                       # not read in time, or an error of the reading's own: not read
+        except Exception as e:                  # not read in time, or an error of the reading's own: not read
+            if unread is not None:
+                unread.append(f"{what}: {type(e).__name__}: {e}"[:200])
+            continue
+        if n is None:
+            if unread is not None:
+                unread.append(f"{what}: no count")
             continue
         if n:
             seen.append(f"{n} {what} since {time.strftime('%H:%M', time.localtime(since))} (read while it ran)")
@@ -266,7 +275,9 @@ def relaunch_status(out: Path, run: Path, python: Path, timeout_s: float = PROBE
     log RELAUNCH_PROBE_LOG in `out`): 6 when it did not read right or did
     not finish, whatever else stands (the card is not shown to compute);
     else 4 when `relaunch_check` names something, and 0 when it names
-    nothing."""
+    nothing. After an ENDED that begins "2 not started" with nothing
+    standing and nothing alive, 0 without a probe: the pause put nothing
+    on the card."""
     deadline = time.monotonic() + ENDED_WAIT_S
     while ((out / CARD_DONE).is_file() and not (out / ENDED).is_file() and time.monotonic() < deadline
            and tools_alive((RUNNER,))):
@@ -275,6 +286,12 @@ def relaunch_status(out: Path, run: Path, python: Path, timeout_s: float = PROBE
     if pause_alive(out):
         return 4, blockers + ["the card probe was not run: a process of the run or of the pause is alive (above). "
                               "Run --check-relaunch again once none is"]
+    ended = (out / ENDED).read_text(encoding="utf-8", errors="replace").strip() if (out / ENDED).is_file() else ""
+    if ended.startswith("2 not started") and not blockers:
+        # Only the refusals before anything reached the card write it (run_pause_d.py, `Pause.run`: the checks
+        # before the pause, and the user's card at the start), so condition 4 has no part to follow.
+        return 0, [f"clear: pause D did not start ({ended[:200]}), so nothing of it ran on the card and no probe is "
+                   f"owed. The relaunch on departure 13's pin is the run's session's"]
     try:
         theirs = card_theirs()
     except Exception as e:                      # an error of the reading's own: no probe on an unread card
