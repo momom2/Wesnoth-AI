@@ -1,7 +1,7 @@
 """What the tests of the copies-in-queue mode's card checks share
 (training/metrics/no_drain_20261219): the programs loaded from their
-folder, a stopped run's folder, and the refusals both runners make before
-anything runs."""
+folder, a run's folder stopped under a pause's STOP file, and the refusals
+both runners make before anything runs."""
 from __future__ import annotations
 
 import importlib.util
@@ -19,6 +19,10 @@ def load(name):
     return module
 
 
+# A display driver as check_marks.display_drivers reads it, made up.
+DRIVERS = [{"key": "0000", "DriverDesc": "a display adapter", "DriverVersion": "1.2.3.4", "DriverDate": "1-2-2026"}]
+
+
 def listing(folder: Path):
     return sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in folder.iterdir())
 
@@ -34,11 +38,16 @@ class Card:
         return Card.busy
 
 
-def stopped_run(tmp_path: Path) -> Path:
-    """A teaching's folder with its STOP file; the card free."""
+def stop_line(prefix: str) -> str:
+    """A pause's STOP text, as the run's session writes it: "<prefix>, <date>: ..."."""
+    return f"{prefix}, 2026-12-19: the copies-in-queue mode's card check, registered on main, CI green\n"
+
+
+def stopped_run(tmp_path: Path, prefix: str = "pause E") -> Path:
+    """A teaching's folder with the pause's STOP file (`prefix`); the card free."""
     run = tmp_path / "teaching"
     run.mkdir()
-    (run / "STOP").write_text("", encoding="utf-8")
+    (run / "STOP").write_text(stop_line(prefix), encoding="utf-8")
     (run / "state.pt").write_bytes(b"x")
     Card.busy = None
     return run
@@ -65,13 +74,15 @@ def faults_in_the_run(run: Path, *texts: str) -> None:
     (run / LAUNCH_WAIT).unlink()
 
 
-def refusals(tmp_path, run, module, monkeypatch, call):
+def refusals(tmp_path, run, module, monkeypatch, call, prefix="pause E"):
     """The refusals both runners share, each before anything runs and with
-    nothing written in the run's folder: the run not stopped or its tool
-    alive, LEG_OPEN standing in the run's folder, an out folder in the
-    run's folder, under the pinned worktrees or not empty, this checkout
-    under the pinned worktrees, no GPU picked, the card the user's.
-    `call(out, pinned_root)` runs the runner."""
+    nothing written in the run's folder: the run not stopped, or stopped
+    under a STOP file that is not the pause's (`prefix`: another pause's, a
+    fault's, an empty one), or its tool alive, LEG_OPEN standing in the
+    run's folder, an out folder in the run's folder, under the pinned
+    worktrees or not empty, this checkout under the pinned worktrees, no
+    GPU picked, the card the user's. `call(out, pinned_root)` runs the
+    runner with `prefix`."""
     from scripts.teach_legs_local import LEG_OPEN
     out = tmp_path / "out"
 
@@ -80,7 +91,13 @@ def refusals(tmp_path, run, module, monkeypatch, call):
     (run / "STOP").unlink()
     before = listing(run)
     assert refused()
-    (run / "STOP").write_text("", encoding="utf-8")
+    other = "pause D" if prefix != "pause D" else "pause C"
+    for text in (stop_line(other), "a display reset during the leg to step 5000\n", "", "\ufeff" + stop_line(other),
+                 stop_line(prefix.lower())):
+        (run / "STOP").write_text(text, encoding="utf-8")
+        before = listing(run)
+        assert refused(), text
+    (run / "STOP").write_text(stop_line(prefix), encoding="utf-8")
     before = listing(run)
     monkeypatch.setattr(module, "tools_alive", lambda: ["python tools/pg_teach.py ..."])
     assert refused()

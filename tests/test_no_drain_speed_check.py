@@ -15,7 +15,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from helpers.no_drain import faults_in_the_run, listing, load, quiet, refusals  # noqa: E402
+from helpers.no_drain import DRIVERS, faults_in_the_run, listing, load, quiet, refusals, stop_line  # noqa: E402
 from helpers.no_drain import stopped_run as make_stopped_run  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
 
@@ -40,7 +40,7 @@ def check():
 
 @pytest.fixture
 def stopped_run(tmp_path):
-    return make_stopped_run(tmp_path)
+    return make_stopped_run(tmp_path, "pause F")
 
 
 # ---- the engines' reading
@@ -192,52 +192,86 @@ class _Sampler:
 
 
 def _speed_args(tmp_path, run):
-    return ["--run", str(run), "--games-run", str(tmp_path / "loop"), "--rounds", "1", "2", "--order-test",
-            str(tmp_path / "order"), "--pinned-root", str(tmp_path / "worktrees")]
+    return ["--run", str(run), "--stop-prefix", "pause F", "--games-run", str(tmp_path / "loop"), "--rounds", "1",
+            "2", "--order-test", str(tmp_path / "order"), "--pinned-root", str(tmp_path / "worktrees")]
 
 
-def _order_test_ended(tmp_path, ended=None):
+# order_verdict.verdict on a PASS whose 16 MiB copy under k0nosdma took under 200 ms each way, made up.
+PASSED = {"verdict": "PASS", "bar_for_pause_f": {"bytes": 16 << 20, "bar_ms": 200.0, "to_card_max_ms": 9.0,
+                                                 "to_host_max_ms": 11.0, "under_the_bar": True}}
+
+
+def _order_test_ended(tmp_path, ended=None, **fields):
     """The order test's verdict.json, as run_order_tests.py writes it at its
-    end (now, unless `ended`; "" for none recorded)."""
+    end (now, unless `ended`; "" for none recorded), the display driver
+    DRIVERS before its first program and after its last, unless `fields`
+    say otherwise (None: not recorded)."""
     folder = tmp_path / "order"
     folder.mkdir(exist_ok=True)
-    record = {"verdict": "PASS", "began": time.time() - 600}
+    record = {"verdict": "PASS", "began": time.time() - 600, "display_drivers_began": DRIVERS,
+              "display_drivers": DRIVERS}
     if ended != "":
         record["ended"] = time.time() if ended is None else ended
+    record.update(fields)
+    record = {k: v for k, v in record.items() if v is not None}
     (folder / "verdict.json").write_text(json.dumps(record), encoding="utf-8")
 
 
 def test_the_speed_check_does_not_start_unless_the_run_is_stopped_the_order_test_passed_and_the_card_free(
         tmp_path, check, monkeypatch, stopped_run):
-    """The refusals the order test's runner has, and: LAUNCH_WAIT standing
-    in the run's folder; an order test that did not read PASS, or not in
-    this pause on this driver: no end recorded, an end before the run's
-    STOP file was written, a start of the display driver logged since its
-    end, or a count of the starts that could not be read."""
+    """The refusals the order test's runner has (the pause's own STOP file:
+    "pause F" here), and: LAUNCH_WAIT standing in the run's folder; an
+    order test that did not read PASS on this driver (the run session's
+    rulings of 2026-12-19, 03:10, (c)): its records not PASS, its
+    verdict.json missing or not PASS, no end recorded, its 16 MiB copy
+    under k0nosdma not under 200 ms each way, the display driver not
+    recorded, not read now, or not the one it recorded before its first
+    program and after its last, a start of the display driver logged since
+    its end, or a count of the starts that could not be read. An order test
+    of an earlier stop of the run stands."""
     ran, events, asked = [], [], []
     quiet(check, monkeypatch, events)
-    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "PASS"})
+    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: PASSED)
 
-    def call(out, pinned, ended=None, driver=0):
-        _order_test_ended(tmp_path, ended)
+    def call(out, pinned, ended=None, driver=0, now=DRIVERS, **fields):
+        _order_test_ended(tmp_path, ended, **fields)
         return check.main(_speed_args(tmp_path, stopped_run)[:-1] + [str(pinned), "--out", str(out)],
-                          runner=lambda *a, **k: ran.append(a) or 0, resets=lambda t0, strict=False: 0,
-                          starts=lambda t0: asked.append(t0) or driver, sampler=_Sampler)
-    refusals(tmp_path, stopped_run, check, monkeypatch, call)
-    (stopped_run / "LAUNCH_WAIT").write_text("a driver update\n", encoding="utf-8")
-    assert call(tmp_path / "waits", tmp_path / "worktrees") == 2
-    (stopped_run / "LAUNCH_WAIT").unlink()
+                          runner=lambda *a, **k: ran.append(a) or 2, resets=lambda t0, strict=False: 0,
+                          starts=lambda t0: asked.append(t0) or driver, sampler=_Sampler, drivers=lambda: now)
+    refusals(tmp_path, stopped_run, check, monkeypatch, call, prefix="pause F")
     worktrees = tmp_path / "worktrees"
+    (stopped_run / "STOP").write_text(stop_line("pause E"), encoding="utf-8")         # the order test's pause
+    assert call(tmp_path / "pause_e", worktrees) == 2
+    (stopped_run / "STOP").write_text(stop_line("pause F"), encoding="utf-8")
+    (stopped_run / "LAUNCH_WAIT").write_text("a driver update\n", encoding="utf-8")
+    assert call(tmp_path / "waits", worktrees) == 2
+    (stopped_run / "LAUNCH_WAIT").unlink()
     del asked[:]
-    assert call(tmp_path / "no_end", worktrees, ended="") == 2 and asked == []
+    other = [{**DRIVERS[0], "DriverVersion": "1.2.3.5"}]
+    for n, kw in enumerate([{"ended": ""}, {"verdict": "NOT INFORMATIVE"}, {"display_drivers": None},
+                            {"display_drivers_began": None}, {"now": None}, {"now": other},
+                            {"display_drivers_began": other}, {"display_drivers": other, "display_drivers_began": other}]):
+        assert call(tmp_path / f"record{n}", worktrees, **kw) == 2, kw
+    assert asked == []                                   # each refused before Windows' log was asked
+    (tmp_path / "order" / "verdict.json").unlink()
+    assert check.order_test_refusal(check.argparse.Namespace(order_test=tmp_path / "order"), lambda t0: 0,
+                                    lambda: DRIVERS) is not None
     stop = (stopped_run / "STOP").stat().st_mtime
-    assert call(tmp_path / "earlier", worktrees, ended=stop - 60) == 2 and asked == []
     for driver in (1, -1):
         assert call(tmp_path / f"driver{driver}", worktrees, ended=stop + 1, driver=driver) == 2
         assert asked[-1] == stop + 1
+    for bar in ({**PASSED["bar_for_pause_f"], "under_the_bar": False}, {"under_the_bar": False, "not_timed": {}}):
+        monkeypatch.setattr(check.order_verdict, "verdict", lambda out, bar=bar: {"verdict": "PASS",
+                                                                                  "bar_for_pause_f": bar})
+        assert call(tmp_path / f"bar{len(asked)}{bar['under_the_bar']}{len(bar)}", worktrees) == 2
     monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "NOT INFORMATIVE"})
     assert call(tmp_path / "blind", worktrees) == 2
     assert ran == [] and events == []
+    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: PASSED)
+    before = listing(stopped_run)
+    # Started (its first take, which refuses here: exit 2 after it), though the order test ended before this STOP.
+    assert call(tmp_path / "earlier_stop", worktrees, ended=stop - 3600) == 2 and len(ran) == 1
+    assert asked[-2] == stop - 3600 and events == ["awake"] and listing(stopped_run) == before
 
 
 def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, check, monkeypatch, stopped_run):
@@ -263,15 +297,17 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     from scripts.teach_legs_local import LEG_OPEN
     events = []
     quiet(check, monkeypatch, events)
-    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: {"verdict": "PASS"})
+    monkeypatch.setattr(check.order_verdict, "verdict", lambda out: PASSED)
     fast = _takes([10.0, 9.0, 9.05, 10.05, 10.1, 9.1])
 
     def fake(end=None, at=None):
         def run_tool(out, name, cmd, log_name, timeout_min, python, **kw):
             take = int(cmd[cmd.index("--take") + 1])
             marker = stopped_run / LEG_OPEN
-            events.append((take, cmd, kw, (out / "OPEN").exists() and marker.exists()
-                           and f"out {out})" in marker.read_text(encoding="utf-8")))
+            written = {n for n, _, _ in listing(stopped_run)} - {n for n, _, _ in before}
+            events.append((take, cmd, kw, (out / "OPEN").exists() and marker.exists() and written == {LEG_OPEN}
+                           and f"out {out})" in marker.read_text(encoding="utf-8")
+                           and cmd[cmd.index("--stop-prefix") + 1] == "pause F"))
             if take == at and end == "stopped":
                 raise ToolStopped("a game at 80% of a GPU engine")
             if take == at and end not in (0, None):
@@ -291,7 +327,7 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     asked = []
     assert check.main(args + ["--out", str(out)], runner=fake(),
                       resets=lambda t0, strict=False: asked.append(strict) or 0, starts=lambda t0: 0,
-                      sampler=_Sampler) == 0
+                      sampler=_Sampler, drivers=lambda: DRIVERS) == 0
     assert events[0] == "awake" and all(asked) and len(asked) == 6
     takes = events[1:]
     assert [WAIT_COPIES_ONLY in cmd for _, cmd, _, _ in takes] == [True, False, False, True, True, False]
@@ -306,7 +342,7 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     # A driver count that could not be read after a take is no start (before the check, it refuses: above).
     assert check.main(args + ["--out", str(tmp_path / "kept"), "--keep-gradients"], runner=fake(),
                       resets=lambda t0, strict=False: 0, starts=lambda t0: -1 if events else 0,
-                      sampler=_Sampler) == 0
+                      sampler=_Sampler, drivers=lambda: DRIVERS) == 0
     assert len(list((tmp_path / "kept").glob("first_*.pt"))) == 2
 
     cases = [  # (the end, the take it ends, resets, starts, exit, a fault)
@@ -326,7 +362,7 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
         def start_reading(t0, v=starts, at=at):
             return v if events and events[-1][0] == at else 0
         assert check.main(args + ["--out", str(out)], runner=fake(end, at), resets=reset_reading,
-                          starts=start_reading, sampler=_Sampler) == want, n
+                          starts=start_reading, sampler=_Sampler, drivers=lambda: DRIVERS) == want, n
         assert events[-1][0] == at and not (out / "OPEN").exists() and (out / "FAULT").exists() == fault, n
         assert not (out / "result.json").exists() and all(e[3] for e in events[1:]), n
         if fault:
@@ -339,7 +375,8 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     _order_test_ended(tmp_path)
     monkeypatch.setattr(check, "CUT_MIN", 0.0)                # any stop is past half the take's cut
     assert check.main(args + ["--out", str(tmp_path / "late")], runner=fake("stopped", 2),
-                      resets=lambda t0, strict=False: 0, starts=lambda t0: 0, sampler=_Sampler) == 5
+                      resets=lambda t0, strict=False: 0, starts=lambda t0: 0, sampler=_Sampler,
+                      drivers=lambda: DRIVERS) == 5
     text = (tmp_path / "late" / "FAULT").read_text(encoding="utf-8")
     assert "take 2" in text and "past half its cut" in text
     faults_in_the_run(stopped_run, text)
@@ -348,12 +385,33 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
         raise KeyboardInterrupt
     with pytest.raises(KeyboardInterrupt):
         check.main(args + ["--out", str(tmp_path / "killed")], runner=interrupted, resets=lambda t0, strict=False: 0,
-                   starts=lambda t0: 0, sampler=_Sampler)
+                   starts=lambda t0: 0, sampler=_Sampler, drivers=lambda: DRIVERS)
     assert (tmp_path / "killed" / "OPEN").exists() and not (tmp_path / "killed" / "FAULT").exists()
     marker = (stopped_run / LEG_OPEN).read_text(encoding="utf-8").splitlines()
     assert marker[1] == f"the copies-in-queue speed check ({check.TOOL}, out {tmp_path / 'killed'})"
     (stopped_run / LEG_OPEN).unlink()
     assert listing(stopped_run) == before
+
+    # Before each take the STOP file must still be the pause's and LEG_OPEN the check's own: else no later take.
+    for n, (name, text) in enumerate([("STOP", stop_line("pause E")), (LEG_OPEN, "2026-12-19 03:00:00\nanother\n")]):
+        del events[:]
+        _order_test_ended(tmp_path)
+        inner = fake()
+
+        def changing(out, title, cmd, *a, name=name, text=text, **kw):
+            rc = inner(out, title, cmd, *a, **kw)
+            if int(cmd[cmd.index("--take") + 1]) == 2:
+                (stopped_run / name).write_text(text, encoding="utf-8")
+            return rc
+        out = tmp_path / f"held{n}"
+        assert check.main(args + ["--out", str(out)], runner=changing, resets=lambda t0, strict=False: 0,
+                          starts=lambda t0: 0, sampler=_Sampler, drivers=lambda: DRIVERS) == 2, n
+        assert [e[0] for e in events[1:]] == [1, 2] and not (out / "OPEN").exists(), n
+        assert not (out / "FAULT").exists() and not (out / "result.json").exists(), n
+        assert (stopped_run / name).read_text(encoding="utf-8") == text, n
+        assert (stopped_run / LEG_OPEN).exists() == (name == LEG_OPEN) and not (stopped_run / "LAUNCH_WAIT").exists()
+        (stopped_run / LEG_OPEN).unlink(missing_ok=True)
+        (stopped_run / "STOP").write_text(stop_line("pause F"), encoding="utf-8")
 
 
 @pytest.mark.parametrize("way, env, refused", [
@@ -378,8 +436,8 @@ def test_a_take_refuses_before_loading_anything_without_its_mode(tmp_path, check
     from scripts.local_machine import COPIES_IN_QUEUE
     for k in check.WATCHED:
         monkeypatch.delenv(k, raising=False)
-    args = ["--part", "take", "--run", str(tmp_path), "--games-run", str(tmp_path), "--rounds", "1", "1",
-            "--order-test", str(tmp_path), "--out", str(tmp_path)]
+    args = ["--part", "take", "--run", str(tmp_path), "--stop-prefix", "pause F", "--games-run", str(tmp_path),
+            "--rounds", "1", "1", "--order-test", str(tmp_path), "--out", str(tmp_path)]
     assert check.main(args) == 2
     assert check.main(args + [COPIES_IN_QUEUE, "--device", "cpu"]) == 2
     monkeypatch.setenv("PAL_DISABLE_SDMA", "1")
@@ -408,8 +466,8 @@ def test_the_takes_read_the_teachings_next_group_and_its_gradient_alike_both_way
     out.mkdir()
     for k in check.WATCHED:
         monkeypatch.delenv(k, raising=False)
-    base = ["--part", "take", "--run", str(teach), "--games-run", str(run), "--rounds", "1", "1", "--workers", "0",
-            "--order-test", str(tmp_path), "--out", str(out), "--device", "cpu"]
+    base = ["--part", "take", "--run", str(teach), "--stop-prefix", "pause F", "--games-run", str(run), "--rounds",
+            "1", "1", "--workers", "0", "--order-test", str(tmp_path), "--out", str(out), "--device", "cpu"]
     monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
     assert check.main(base + [WAIT_COPIES_ONLY, "--take", "1"]) == 0
     monkeypatch.delenv("AMD_SERIALIZE_COPY")

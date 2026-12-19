@@ -40,7 +40,7 @@ Three questions, each answered on its own:
 - faster: the new mode's mean seconds at least MIN_GAIN below the old
   mode's, and the gap larger than the spread of either way's three takes.
 
-ADOPT (proposed: departure 13 is written and takes effect on its own
+ADOPT (proposed: the mode's departure is written and takes effect on its own
 reading, README.md) when exact is `yes`, acts is not `no`, no old take's
 memory spilled either, and the new mode is faster; DO NOT ADOPT when exact
 is `no`, acts is `no` (its cause read before the mode is tried again), or

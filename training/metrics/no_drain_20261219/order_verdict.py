@@ -30,7 +30,12 @@ Informative only: under `k0`, the reads to the host of 1 KiB and over
 with an event and behind a product (predicted: some wrong, in the forms
 that do not wait first), and the others (predicted: none wrong); whether
 the reduction's fills were exercised (the API log's sub-run); the copies'
-speed under `k0c3` (the copy engine) and `k0nosdma` (the kernels' queue).
+own time each way, by size, under each setting (`speed`, a size not timed
+recorded as skipped: order_test_more.py, SKIP_MS); and against the run
+session's bar for pause F (its rulings of 2026-12-19, 03:10, (c)), the
+16 MiB copy's under `k0nosdma` (`bar_for_pause_f`: under the bar when its
+slowest copy each way took less than F_BAR_MS, and not when the size was
+not timed).
 """
 from __future__ import annotations
 
@@ -48,6 +53,9 @@ P2_CASE = "late:temporary:marker:torch:1 KiB and over"
 # 32, 128, 32 and 96 B for the trunk's 1,024, 4,096, 1,024 and 3,072 columns, so a block is 128 columns
 # (training/metrics/one_copy_staging_20261218/DESIGN.md, "The fills").
 SEMAPHORE_BYTES = (32, 96, 128)
+# The run session's bar for pause F (2026-12-19, 03:10): the order test PASS, and the 16 MiB copy under 200 ms each
+# way under k0nosdma.
+F_BYTES, F_BAR_MS = 16 << 20, 200.0
 
 
 def record_path(out: Path, label: str, program: str) -> Path:
@@ -62,6 +70,21 @@ def wrong_cases(record: Dict) -> Dict[str, int]:
         if c.get("of_those_the_copy_had_not_been_made"):
             bad[f"event:{k}"] = int(c["of_those_the_copy_had_not_been_made"])
     return bad
+
+
+def bar_for_pause_f(speed: Dict) -> Dict:
+    """The 16 MiB copy's time each way in `speed` (k0nosdma's record)
+    against F_BAR_MS: each way's mean and slowest copy (ms), and whether
+    the slowest each way was under the bar. A size not timed (skipped, or
+    no record) is not under it."""
+    row = (speed or {}).get(str(F_BYTES))
+    out: Dict = {"bytes": F_BYTES, "bar_ms": F_BAR_MS}
+    if not row or row.get("skipped"):
+        return {**out, "under_the_bar": False, "not_timed": row or "no record"}
+    ways = ("to_card", "to_host")
+    out.update({f"{w}_{k}": row.get(f"{w}_{k}") for w in ways for k in ("ms", "max_ms")})
+    slowest = [row.get(f"{w}_max_ms") for w in ways]
+    return {**out, "under_the_bar": all(isinstance(t, (int, float)) and t < F_BAR_MS for t in slowest)}
 
 
 def _ran(out: Path, runs: Dict) -> tuple:
@@ -124,7 +147,8 @@ def verdict(out: Path) -> Dict:
             "k0_reads_predicted_wrong": predicted,
             "k0_reads_others_wrong": {k: v for k, v in reads.items() if k not in predicted and v[0]},
             "reduce_fills_shown": "not run" if shown is None else "shown" if shown else "not shown",
-            "speed": {label: records[(label, "more")].get("speed") for label in ("k0c3", "k0nosdma")}}
+            "speed": {label: records[(label, "more")].get("speed") for label in LABELS},
+            "bar_for_pause_f": bar_for_pause_f(records[("k0nosdma", "more")].get("speed"))}
 
 
 def main(argv: List[str]) -> int:

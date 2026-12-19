@@ -13,12 +13,17 @@ departure can adopt it, and the departure's draft:
    (`run_order_tests.py`, `order_test_more.py`, `order_verdict.py`);
 2. the speed check, old mode against new on one group of the teaching
    (`speed_check.py`, `speed_rule.py`, `engine_share.py`);
-3. departure 13's draft, at the end.
+3. the mode's departure, drafted at the end.
 
 The two readings share `check_marks.py`: the processes that must not be
-alive when one starts, and the markers each keeps while it runs.
+alive when one starts, the run's STOP file they run under, the markers each
+keeps while it runs, and the display driver they ran on.
 
-Both readings need the run stopped. Neither has run.
+Both readings need the run stopped, each in a pause of its own. Neither has
+run. Their registered text below was changed on 2026-12-19, before either
+ran, to meet the run session's rulings of that day at 03:10 ("The run
+session's rulings for pauses E and F", below); the decision rules (P1 to
+P4, the speed rule) did not change.
 
 ## The question
 
@@ -140,11 +145,89 @@ queue first. Every host copy of the teaching's step was audited:
   `--wait-copies-only`: any end that is not an ordinary one puts the wait
   at each launch back for good. One way of waiting at a time.
 
-## The order test, extended (registered 2026-12-19, before it runs)
+## The run session's rulings for pauses E and F (2026-12-19, 03:10)
+
+They bind both readings. As the run session wrote them:
+
+> (a) Condition 1, for pauses E and F, reads: nothing unwaited runs before
+> the order test has read PASS on this driver, and any end not ordinary
+> means LAUNCH_WAIT. Why it is the run session's to allow and not the
+> user's: in the new mode the copies from the host still wait in the code
+> (to_device, copy_into) and to_host drains, so neither pause runs the old
+> walk's stages from s5L on (host copies unwaited with the copy engine on);
+> those stay the user's to allow, and no reading may turn those waits off
+> without saying so first. Also: k0 stays the LAST setting of the order
+> test, and nothing follows it on the card but the relaunch check's waited
+> probe.
+>
+> (b) The direct LEG_OPEN and LAUNCH_WAIT writes in the run's folder are
+> allowed, inside the usual pause runner (STOP "pause E, <date>:", a card
+> probe before, CARD_DONE and ENDED, --check-relaunch with a fresh probe).
+> Limits: those two files only; LEG_OPEN is written only while the run's
+> STOP with the pause's prefix stands and no LEG_OPEN stands already; a
+> check removes only the LEG_OPEN it wrote (compare its text); it never
+> removes LAUNCH_WAIT or the STOP. --check-relaunch says so when LEG_OPEN
+> or LAUNCH_WAIT stands, so the run session knows the relaunch will be
+> serialized. A LAUNCH_WAIT written this way is the run session's to
+> remove, once its cause is found and recorded.
+>
+> (c) Two stops, 45 min each from "stopped": pause E is the order test
+> alone; pause F (the speed check) is NOT built now. E's result goes to
+> the run session before F is scheduled: the verdict, and the copies' own
+> time in k0nosdma. The run session's bar for F: PASS, and the 16 MiB copy
+> under 200 ms each way in that mode. As written, speed_check.py refuses
+> unless the order test read PASS "in this pause" (its end after the run's
+> STOP was written); with two stops that must become: PASS on this driver,
+> no start of the display driver logged since, no LAUNCH_WAIT.
+>
+> (d) Pause E at the first stop after departure 13's 100 steps are read
+> (2026-12-19, late morning at the earliest); its registration on main and
+> its branch's CI green first. No pause while a leg's match plays. A
+> fault: the STOP stays, nothing is relaunched until the card computes,
+> the restart is the run session's to order.
+
+This branch builds no pause F (its runner and its entry): `speed_check.py`
+stands as registered, its gate changed as (c) says.
+
+**What changed here, and why.**
+- **k0 last** (a). The order test runs its settings in the order `k3`,
+  `k0c3`, `k0nosdma`, `k0` whatever order `--labels` gives, and the
+  reduction under the API log (`--log-reduce`) right after `k0nosdma`'s two
+  programs, no longer after `k0`'s (`run_order_tests.py`, `parts`). Before,
+  it ran last, under `k0nosdma`, after `k0`.
+- **The STOP and the run's folder** (b). Both checks take a new required
+  `--stop-prefix` ("pause E", "pause F") and start only under a STOP file
+  whose text begins with it. LEG_OPEN is created, never written over, and
+  only under that STOP with none standing; otherwise the check is not
+  started (exit 2). A check removes LEG_OPEN only when it holds the text
+  the check wrote, and nothing of it removes LAUNCH_WAIT or the STOP file
+  (`check_marks.py`). Before, LEG_OPEN went through a temporary file in the
+  run's folder and was written over by a rename, and an ordinary end
+  removed whatever LEG_OPEN stood.
+- **The speed check's gate** (c). "In this pause" is dropped. The check
+  starts on an order test that read PASS on this driver: the display
+  driver, read from Windows' registry in process, is recorded in the order
+  test's verdict.json and compared at the speed check; no start of the
+  display driver logged since the order test's end; no LAUNCH_WAIT. It also
+  refuses unless the order test's 16 MiB copy under `k0nosdma` took less
+  than 200 ms each way, the run session's bar for F (`speed_check.py`,
+  `order_test_refusal`).
+- **No copy near 2 s** (the run session's conditions for any pause: no
+  call near 2 s). The speed case times its sizes
+  smallest first and skips a size whose time, predicted from the slowest
+  copy of the size before it scaled by size, would pass 200 ms, recording
+  the skip; each way's time by size and setting goes in verdict.json
+  (informative), and so does the 16 MiB copy under `k0nosdma` against F's
+  bar. The queued work's matrix (16 MiB) and the sums' matrices (up to 32
+  MiB), which `order_test_more.py` copied from the host before any copy
+  was timed, are now made on the card (`order_test_more.py`).
+
+## The order test, extended (registered 2026-12-19, before it runs; changed the same day before it ran)
 
 `run_order_tests.py` runs, for each of `k3` (each launch waits), `k0c3`
-(the run's mode), `k0nosdma` (the new mode) and `k0` (nothing set), in a
-fresh process each:
+(the run's mode), `k0nosdma` (the new mode) and `k0` (nothing set), in
+that order, `k0` last whatever order `--labels` gives, in a fresh process
+each:
 - `training/metrics/wait_cause_20261216/order_test.py`, the copies from
   the host, as run on 2026-12-16 and -17;
 - `order_test_more.py`: the commands the new mode stops waiting at.
@@ -165,11 +248,39 @@ fresh process each:
     read to the host by `.cpu()`, `.to("cpu", float32)`, `.item()` and
     `host_copy.to_host`;
   - `speed`: the copies' own time each way at 64 KiB, 1 MiB and 16 MiB
-    (informative).
+    (informative), smallest first: a size is not timed, and its skip is
+    recorded with the time predicted, when the slowest copy of the size
+    timed before it, either way, scaled by size, would take more than
+    200 ms (`SKIP_MS`), and neither is any larger size. Each way's mean and
+    slowest copy are recorded.
+
+With `--log-reduce`, the reduction runs once more under the runtime's API
+log, under `k0nosdma`, right after that setting's two programs and before
+`k0`'s. `k0`'s two programs are the last processes, and nothing follows
+them on the card but the relaunch check's probe, whose launches wait.
 
 No kernel reads through an index, so a command out of its turn shows as a
 wrong value, not as a fault. Every operation is short: the longest is one
-2,048-square fp16 product, about 1.2 ms. A program is cut at 6 minutes.
+2,048-square fp16 product, about 1.2 ms. So that no copy comes near the
+card's 2 s, the queued work's matrix and the sums' matrices are made on
+the card by torch's generator there, so that outside the speed case no copy of
+`order_test_more.py` between the host and the card passes 1 MiB (its
+`read` case's largest), and the speed case times 16 MiB only under its
+skip rule. `order_test.py` copies its queued work's matrix (16 MiB) from
+the host once a process, as it did under all four settings on 2026-12-16
+and -17 with no display reset. A program is cut at 6 minutes.
+
+**What k0 last means.** `k0` (nothing set) is the one setting with the copy
+engine on and nothing waiting, neither a copy nor a launch: there
+`order_test.py`'s copies from the host that do not wait (its `pinned`,
+`temporary` and `held` forms, 512 B to 1 MiB, between short products) can
+overtake kernels queued before them, which P2 reads. It ran under all four
+settings on 2026-12-16 and -17 with no display reset. It is not the walk's stage `s5L`
+(`training/metrics/wait_cause_20261216/README.md`, "The staged walk"): the
+teaching's probe walk on one group with no wait after any operation, its
+copies between the host and the card included, which faulted the card.
+Neither pause runs that stage or a later one; those stay the user's to
+allow (ruling (a)).
 
 **The rule (`order_verdict.py`), written before it runs:**
 - **P1.** Under `k0nosdma`, no case of either program reads wrong, and no
@@ -188,13 +299,21 @@ wrong value, not as a fault. Every operation is short: the longest is one
   event and a product queued before them by `.cpu()` and `.to()`
   (predicted: some wrong, as the copy engine can overtake), and the other
   reads (predicted: none wrong); with `--log-reduce`, whether the sums
-  made fills of the pass's sizes (32, 96 or 128 B); the copies' speed in
-  the two modes.
+  made fills of the pass's sizes (32, 96 or 128 B); the copies' own time
+  each way by size under each setting, a size not timed recorded as
+  skipped (`speed`); and the 16 MiB copy under `k0nosdma` against the run
+  session's bar for pause F, 200 ms each way, read on each way's slowest
+  copy (`bar_for_pause_f`: not under the bar when the size was skipped).
 
 A FAIL ends the mode: it is recorded and not tried again without a cause
 found. NOT INFORMATIVE: the mode waits for a run that informs.
 
-## The speed check (registered 2026-12-19, before it runs)
+`verdict.json` also records the test's start and end (`began`, `ended`)
+and the display driver read from Windows' registry before its first
+program and after its last (`display_drivers_began`, `display_drivers`):
+what the speed check's gate reads.
+
+## The speed check (registered 2026-12-19, before it runs; its gate changed the same day before it ran)
 
 `speed_check.py` takes one group of the teaching six times, each in a
 fresh process started with its mode's settings: old (the run's mode),
@@ -229,52 +348,106 @@ reads which of the card's engines its processes keep busy.
   larger than the spread of either way's three takes. 2% is the staging
   lane's bar (DESIGN.md).
 - **ADOPT** when exact is `yes`, acts is not `no`, no old take spilled
-  either, and the new mode is faster: departure 13 below is then written.
+  either, and the new mode is faster: the mode's departure below is then
+  written.
   **DO NOT ADOPT** when exact is `no`, acts is `no` (its cause is read
   before the mode is tried again), or the new mode is slower by more than
   the spread. **OPEN** otherwise, a spill in an old take only among them
   (recorded; the mode is not used).
 
+Its gate, changed on 2026-12-19 (ruling (c)): it starts on an order test
+that read PASS on this driver, in this stop or an earlier one, with no
+start of the display driver logged since, no LAUNCH_WAIT, and the 16 MiB
+copy under `k0nosdma` under 200 ms each way ("Running them"). Before, it
+required an order test that ended after the run's STOP file was written:
+with the two readings in two stops, none would.
+
 ## Running them
 
 This document is the two readings' registration: it lands on `main` as a
 record before either runs, whatever the branch's code becomes (CLAUDE.md,
-"`exp/` branches").
+"`exp/` branches"). Each pause's own entry on `main` (its runner, its
+bound and its kill criteria, in pause D's form) is written apart, before
+its STOP file.
 
-Both in one registered pause, the speed check only after the order test
-reads PASS, about 45 minutes of the card in all (the order test about 10
-to 15, the speed check about 30). Departure 12's own 200-step reading of
-a step's seconds is recorded first, so that no reading of this mode
-overlaps the move (one factor at a time). The run's session stops the run
-with its STOP file and waits for its tool to end. Then, from a checkout of
-this branch (not the pinned worktree), under the ROCm venv:
+**Two stops, one reading each** (rulings (c) and (d)). Each is a stop of
+its own, held to 45 minutes from the run session's "stopped":
+- **pause E, the order test alone,** at the first stop after departure
+  13's 100 steps are read, once its entry is on `main` and its branch's CI
+  is green, and not while a leg's match plays. About 10 to 15 minutes of
+  the card, by estimate. Its result goes to the run session before pause F
+  is scheduled: the verdict, and the copies' own time under `k0nosdma`
+  (verdict.json's `speed` and `bar_for_pause_f`);
+- **pause F, the speed check,** is not built now. The run session's bar
+  for scheduling it: the order test PASS, and the 16 MiB copy under
+  `k0nosdma` under 200 ms each way. About 30 minutes of the card.
+
+The run's session stops the run with the pause's STOP file, its text
+beginning "pause E, <date>:" (then "pause F, <date>:"), and waits for its
+tool to end. Then, from a checkout of this branch (not the pinned
+worktree), under the ROCm venv, inside the pause's runner (a card probe
+before, `CARD_DONE` and `ENDED` after, then `--check-relaunch` with a fresh
+probe):
 
     set HIP_VISIBLE_DEVICES=1
-    python training\metrics\no_drain_20261219\run_order_tests.py --run <the teaching's folder> --out <a new folder> --log-reduce
-    python training\metrics\no_drain_20261219\speed_check.py --run <the teaching's folder> --games-run <the simple loop's folder> --rounds 609 1027 --order-test <the order test's folder> --out <another new folder>
+    python training\metrics\no_drain_20261219\run_order_tests.py --run <the teaching's folder> --stop-prefix "pause E" --out <a new folder> --log-reduce
+    python training\metrics\no_drain_20261219\speed_check.py --run <the teaching's folder> --stop-prefix "pause F" --games-run <the simple loop's folder> --rounds 609 1027 --order-test <the order test's folder> --out <another new folder>
 
-Each refuses to start unless the run is stopped and its tools gone (pause
-A's list of the run's programs, and the card checks of this folder:
+The order test's own cuts do not bound it within a pause: nine processes,
+each cut at 6 minutes, with up to 6 minutes of Windows' readings after
+each (the display resets asked twice at 120 s each, the driver's starts
+once at 120 s). Pause E's runner bounds it as a whole, and its entry gives
+the arithmetic.
+
+Each refuses to start (exit 2) unless the run is stopped under the pause's
+own STOP file (it stands and its text begins with `--stop-prefix`: a STOP
+the run wrote for a fault, or another pause's, is refused) and its tools
+are gone (pause A's list of the run's programs, the pauses' runners and
+their card probe, note 1's check, and the card checks of this folder:
 `check_marks.py`), no `LEG_OPEN` stands in the run's folder, the out
 folder is new and lies outside the run's folder and the pinned worktrees,
-the card is visible, and the user's programs do not hold it. The speed
-check also refuses while `LAUNCH_WAIT` stands in the run's folder, or
-unless the order test reads PASS in this pause on this driver: its
-`verdict.json` records its end after the run's STOP file was written,
-and no start of the display driver has been logged since. Each holds the
-machine awake, and each ends (exit 2) if the user's programs take the
-card.
+the card is visible, and the user's programs do not hold it. Each holds
+the machine awake, and each ends (exit 2) if the user's programs take the
+card. `LAUNCH_WAIT` may stand for the order test: after a start of the
+display driver it is what is run before the file is removed.
 
-While its processes run, each keeps the legs' own `LEG_OPEN` in the run's
-folder (naming the check and its out folder) beside `OPEN` in its out
-folder, and an ordinary end removes both: a check that was killed, or a
-machine that went down under it, leaves `LEG_OPEN`, which the legs' next
-start turns into `LAUNCH_WAIT`. After each process whose launches did not
-wait, it waits 10 s and reads the display resets and the starts of the
-display driver since the process began, whatever ended it: a stop for
-the user's programs is read as one only with neither logged, and only
-before half the process's cut. These two files are all a check writes in
-the run's folder.
+The speed check also refuses while `LAUNCH_WAIT` stands in the run's
+folder, or unless the order test read PASS on this driver (ruling (c)):
+- its records read PASS again (`order_verdict.py`), and its `verdict.json`
+  reads PASS with its end;
+- the display driver now, read from Windows' registry in process
+  (`check_marks.display_drivers`), is the one the order test recorded
+  before its first program and after its last (one that could not be read
+  refuses);
+- no start of the display driver has been logged since the order test's
+  end (a count that could not be read refuses);
+- its 16 MiB copy under `k0nosdma` took less than 200 ms each way, the run
+  session's bar for pause F (`bar_for_pause_f`, read on the slowest copy).
+An order test of an earlier stop stands: "in this pause" is dropped.
+
+**The run's folder** (ruling (b)). While its processes run, each check
+keeps the legs' own `LEG_OPEN` in the run's folder (naming the check and
+its out folder) beside `OPEN` in its out folder.
+- `LEG_OPEN` is created only while the pause's STOP file stands and no
+  `LEG_OPEN` does, and never written over: otherwise the check is not
+  started (exit 2, a refusal and not a fault). Before each process the
+  check reads both again; with the STOP gone or not the pause's, or
+  `LEG_OPEN` not its own, it starts no more (exit 2).
+- An ordinary end removes `OPEN`, and `LEG_OPEN` when it holds the text
+  the check wrote; another's is left standing, and the check says so. A
+  check that was killed, or a machine that went down under it, leaves
+  `LEG_OPEN`, which the legs' next start turns into `LAUNCH_WAIT`.
+- After each process whose launches did not wait, the check waits 10 s
+  and reads the display resets and the starts of the display driver since
+  the process began, whatever ended it: a stop for the user's programs is
+  read as one only with neither logged, and only before half the
+  process's cut.
+- `LEG_OPEN` and `LAUNCH_WAIT` are all a check writes in the run's folder,
+  and nothing of it removes `LAUNCH_WAIT` or the STOP file
+  (`tests/test_no_drain_marks.py` reads the code for it). The pause's
+  `--check-relaunch` says when either stands, so the run session knows the
+  relaunch will be serialized; a `LAUNCH_WAIT` written this way is the run
+  session's to remove, once its cause is found and recorded.
 
 **Exits.** The order test: 0 PASS, 1 another verdict, 2 not run or
 stopped, 5 a fault. The speed check: 0 decided (`result.json`), 2 not run
@@ -291,18 +464,21 @@ no check alive):
 3. Tell the run's session: its cause is theirs to find and record.
 4. Nothing is relaunched on the card until it computes again. After a
    fault the card's compute side may stay down until the machine
-   restarts (2026-12-16).
+   restarts (2026-12-16); the restart is the run session's to order
+   (ruling (d)).
 
 **On the CPU** (what the tests run; no card needed):
 
     python training\metrics\no_drain_20261219\order_test_more.py --label cpu --device cpu --out <file>
 
-## Departure 13 (draft, not in effect)
+## The mode's departure (draft, not in effect)
 
 To be written into `docs/large_network_prereg_20261204.md` only if the
-speed check reads ADOPT. Until then nothing below is in effect.
+speed check reads ADOPT. Until then nothing below is in effect. Its number
+is the next free one when it is written: departure 13 is the run's move to
+9bb85614.
 
-13. **(date). The teaching's legs run with their copies in the kernels'
+N. **(date). The teaching's legs run with their copies in the kernels'
     queue (`--copies-in-queue`), in `--wait-copies-only`'s place.**
     - **Why.** The speed check read the new mode (its number) faster on
       one group, with the same gradient to the bit where the card repeats
@@ -325,10 +501,11 @@ speed check reads ADOPT. Until then nothing below is in effect.
       a few seconds, the card's compute side perhaps down until a restart,
       the run stopped with the wait back.
     - **Before it takes effect.**
-      1. Departure 12's own speed reading (its 200 steps after the move)
-         is recorded, and the move lies wholly before both of D's windows
-         below: no window holds a step of the code before the move, or of
-         any other change to the run.
+      1. The speed reading of the run's last move before it (departure
+         13's, its 100 steps after the move, at this writing) is recorded,
+         and the move lies wholly before both of D's windows below: no
+         window holds a step of the code before the move, or of any other
+         change to the run.
       2. The extended order test reads PASS on the driver in use.
       3. The speed check reads ADOPT.
       4. CI green on the branch merged with `main`.
@@ -342,7 +519,7 @@ speed check reads ADOPT. Until then nothing below is in effect.
       after) / (seconds a decision before), where a step's seconds are
       `log.jsonl`'s `seconds` plus `apply_seconds`, divided by its
       `decisions`. The window before is the 200 steps before the switch,
-      all after departure 12's move; the window after starts at the
+      all after that move; the window after starts at the
       switch's first step. Both count only steps that keep their layers
       together. Its standard error is the two windows' standard errors of
       the mean in quadrature, relative to the mean before.

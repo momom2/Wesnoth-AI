@@ -35,13 +35,20 @@ settings the caller set (run_order_tests.py runs each in a fresh process):
 - read: a sum is queued behind work into a block that held other values,
   and the block is read to the host: does the host hold the sum?
 - speed (not a pass rule): the copies' own time, to the card through
-  `to_device` and back through `.cpu()`, at 64 KiB, 1 MiB and 16 MiB.
+  `to_device` and back through `.cpu()`, at 64 KiB, 1 MiB and 16 MiB,
+  smallest first. A size is not timed, and the skip is recorded, when the
+  slowest copy of the size timed before it, either way, scaled by size,
+  would take more than SKIP_MS: no copy of the test comes near the 2 s
+  past which the display driver is reset (the run session's conditions
+  for any pause: no call near 2 s).
 
 Each case runs plain and with an event recorded on the stream before the
 reader (`marker`), behind no work, one product (`big1`) or 50 small
 additions (`small50`), 20 trials a case. The sizes are order_test.py's
 (512 B to 1 MB), and 5.4 MB for `copy` (the pass's largest card-to-card
-copy, a `slice_backward`).
+copy, a `slice_backward`). The queued work's matrix and the sums' matrices
+are made on the card by torch's generator there, so that outside the speed
+case no copy between the host and the card is larger than 1 MiB.
 
     set HIP_VISIBLE_DEVICES=1
     <rocm python> order_test_more.py --label k0nosdma --out k0nosdma.more.json
@@ -73,7 +80,10 @@ COPY_ALSO = (2637, 1024)                  # fp16: 5.4 MB, the pass's largest car
 # busiest trunk calls' 2,002 to 2,305 (pause A).
 REDUCE_COLS = (1024, 4096, 1024, 3072)
 REDUCE_ROWS = (1024, 2048, 4096)
-SPEED_BYTES = (64 * 1024, 1 << 20, 16 << 20)
+SPEED_BYTES = (64 * 1024, 1 << 20, 16 << 20)    # timed smallest first
+# A size is not timed when the slowest copy of the size timed before it, scaled by size, would pass this: a tenth of
+# the 2 s past which Windows resets the display driver (the run session's conditions for any pause: no call near 2 s).
+SKIP_MS = 200.0
 CASES = ("fill", "copy", "clone", "reduce", "read", "speed")
 EXIT_NOT_RUN, EXIT_HEALTH = 3, 5
 
@@ -149,6 +159,7 @@ def main(argv=None) -> int:
             torch.cuda.synchronize(dev)
 
     g = torch.Generator().manual_seed(7)
+    on_card = torch.Generator(device=dev).manual_seed(7)      # the large matrices are made where they are read
     x, y = torch.randn(256, 256, generator=g), torch.randn(256, 256, generator=g)
     product = x.to(dev) @ y.to(dev)
     sync()                                  # read only once it is made, whatever the settings
@@ -158,7 +169,7 @@ def main(argv=None) -> int:
         return EXIT_HEALTH
 
     side = 2048 if cuda else 64
-    X = (torch.randn(side, side, generator=g) * 0.01).to(dev)
+    X = torch.randn(side, side, generator=on_card, device=dev) * 0.01
     X = X.half() if cuda else X
     Y = torch.empty_like(X)
     small = torch.zeros(64, device=dev)
@@ -337,7 +348,7 @@ def main(argv=None) -> int:
         cols = REDUCE_COLS if cuda else tuple(c // 32 for c in REDUCE_COLS)
         rows_all = REDUCE_ROWS if cuda else tuple(r // 32 for r in REDUCE_ROWS)
         for rows in rows_all:
-            mats = [(torch.randn(rows, c, generator=g) * 0.1).half().to(dev) for c in cols]
+            mats = [(torch.randn(rows, c, generator=on_card, device=dev) * 0.1).half() for c in cols]
             refs = []
             for G in mats:
                 sync()
@@ -399,12 +410,19 @@ def main(argv=None) -> int:
     print("read", {k: (v["right"], v["trials"]) for k, v in readings.items() if v["right"] != v["trials"]},
           flush=True)
 
-    # ---- speed: the copies' own time, each on an empty queue
+    # ---- speed: the copies' own time, each on an empty queue, the sizes smallest first
     speed = {}
     if "speed" in a.only:
-        for nbytes in SPEED_BYTES:
+        timed = None                                 # (bytes, the slowest copy of that size either way, ms)
+        for nbytes in sorted(SPEED_BYTES):
+            if timed is not None and timed[1] * nbytes / timed[0] > SKIP_MS:
+                speed[str(nbytes)] = {"skipped": True, "predicted_ms": timed[1] * nbytes / timed[0],
+                                      "from_bytes": timed[0], "from_ms": timed[1], "skip_ms": SKIP_MS}
+                print(f"speed: {nbytes} B not timed, {speed[str(nbytes)]['predicted_ms']:.0f} ms predicted from "
+                      f"{timed[0]} B", flush=True)
+                continue
             host = torch.ones(nbytes // 2, dtype=h16)
-            on_card = host.to(dev)
+            resident = host.to(dev)
             sync()
             times = {"to_card": [], "to_host": []}
             for _ in range(a.speed_reps):
@@ -416,13 +434,14 @@ def main(argv=None) -> int:
                 del landed
                 sync()
                 t0 = time.perf_counter()
-                back = on_card.cpu()
+                back = resident.cpu()
                 times["to_host"].append(time.perf_counter() - t0)
                 del back
             speed[str(nbytes)] = {f"{way}_{what}": v for way, ts in times.items()
-                                  for what, v in (("ms", 1000 * float(np.mean(ts))),
+                                  for what, v in (("ms", 1000 * float(np.mean(ts))), ("max_ms", 1000 * max(ts)),
                                                   ("gb_per_s", nbytes / max(float(np.mean(ts)), 1e-12) / 1e9))}
-            del host, on_card
+            timed = (nbytes, max(speed[str(nbytes)]["to_card_max_ms"], speed[str(nbytes)]["to_host_max_ms"]))
+            del host, resident
     out["speed"] = speed
     print("speed", speed, flush=True)
 

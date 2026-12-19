@@ -24,36 +24,46 @@ first take names it to the others. While the takes run, the runner reads
 which of the card's engines its processes keep busy (engine_share.py).
 
     set HIP_VISIBLE_DEVICES=1
-    <the ROCm venv>\\python training\\metrics\\no_drain_20261219\\speed_check.py --run <the teaching's folder> --games-run <the simple loop's folder> --rounds 609 1027 --order-test <the extended order test's out folder> --out <a new folder>
+    <the ROCm venv>\\python training\\metrics\\no_drain_20261219\\speed_check.py --run <the teaching's folder> --stop-prefix "pause F" --games-run <the simple loop's folder> --rounds 609 1027 --order-test <the extended order test's out folder> --out <a new folder>
 
 It refuses to start (exit 2) unless:
 - this checkout does not lie under --pinned-root, and --out lies neither
   there nor in the run's folder, and is new or empty;
-- the run is stopped: its STOP file stands and no tool of the run, nor
-  another card check, is alive (check_marks.py, RUN_TOOLS);
+- the run is stopped under the pause's own STOP file: it stands, its text
+  begins with --stop-prefix, and no tool of the run, nor another card
+  check, is alive (check_marks.py, RUN_TOOLS);
 - neither LAUNCH_WAIT nor LEG_OPEN stands in the run's folder (their cause
   is the run session's to find first);
-- the extended order test's verdict on --order-test reads PASS
-  (order_verdict.py), on this driver and in this pause: its verdict.json
-  records its end (run_order_tests.py), after the run's STOP file was
-  written, and no start of the display driver was logged since (a count
-  that could not be read refuses too);
+- the extended order test on --order-test read PASS on this driver (the
+  run session's rulings of 2026-12-19, 03:10, (c); `order_test_refusal`):
+  its records read PASS again (order_verdict.py) and its verdict.json reads
+  PASS, with its end; the display driver now is the one it recorded before
+  its first program and after its last (check_marks.display_drivers; one
+  that could not be read refuses); no start of the display driver has been
+  logged since its end (a count that could not be read refuses too); and
+  its 16 MiB copy under k0nosdma took less than 200 ms each way, the run
+  session's bar for this check (order_verdict.bar_for_pause_f). The order
+  test may have run in an earlier stop of the run;
 - the card is visible, and the machine's user's programs do not hold it
   (scripts/gpu_yield.py, GpuYield).
-It ends (exit 2) if they take the card while it runs, or a take refuses.
-It holds the machine awake while it lives. Nothing is read from the pinned
-worktree.
+It ends (exit 2) if they take the card while it runs, a take refuses, or
+before a take the STOP file is no longer the pause's or LEG_OPEN not its
+own (check_marks.marks_hold). It holds the machine awake while it lives.
+Nothing is read from the pinned worktree.
 
 While the takes run, OPEN stands in the out folder and LEG_OPEN in the
-run's (check_marks.py); an ordinary end removes both. A fault replaces
-OPEN with FAULT and writes its text in the run's LAUNCH_WAIT, so that the
-legs run with the wait at each launch until its cause is found (exit 5):
-a take that failed or was cut, a display reset or a reset count that could
-not be read, a start of the display driver (a driver count that could not
-be read is no start), each read after a take whatever ended it, a stop
-for the user's programs included; and a take stopped past half its cut
+run's (check_marks.py: created only under the pause's STOP and where none
+stands, removed only when it holds the text this check wrote); an ordinary
+end removes both. A fault replaces OPEN with FAULT and writes its text in
+the run's LAUNCH_WAIT, so that the legs run with the wait at each launch
+until its cause is found (exit 5): a take that failed or was cut, a
+display reset or a reset count that could not be read, a start of the
+display driver (a driver count that could not be read is no start), each
+read after a take whatever ended it, a stop for the user's programs
+included; and a take stopped past half its cut
 (check_marks.SUSPECT_SHARE). A check killed, or a machine that went down,
-leaves LEG_OPEN, which the legs' next start turns into LAUNCH_WAIT.
+leaves LEG_OPEN, which the legs' next start turns into LAUNCH_WAIT. Nothing
+here removes LAUNCH_WAIT or the STOP file.
 
 It prints ADOPT, OPEN or DO NOT ADOPT (speed_rule.py) and writes
 out/result.json (exit 0).
@@ -77,8 +87,8 @@ for _p in (REPO, WAIT_CAUSE, HERE):
         sys.path.insert(0, str(_p))
 
 import order_verdict  # noqa: E402
-from check_marks import (SETTLE_S, close_marks, fault_marks, marks_refusal, open_marks,  # noqa: E402
-                         suspect_stop, tools_alive)
+from check_marks import (SETTLE_S, NotStarted, close_marks, display_drivers, fault_marks,  # noqa: E402
+                         marks_hold, marks_refusal, open_marks, suspect_stop, tools_alive)
 from engine_share import EngineSampler, load, window  # noqa: E402
 from same_group_again import compare  # noqa: E402
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
@@ -254,19 +264,33 @@ def worker(a: argparse.Namespace) -> int:
     return 0
 
 
-def order_test_refusal(a: argparse.Namespace, starts=display_driver_starts_since) -> Optional[str]:
-    """Why the order test on --order-test does not stand for this pause on
-    this driver, or None (module docstring)."""
-    word = order_verdict.verdict(a.order_test).get("verdict")
-    if word != "PASS":
-        return f"the extended order test on {a.order_test} reads {word}, not PASS (order_verdict.py)"
+def order_test_refusal(a: argparse.Namespace, starts=display_driver_starts_since,
+                       drivers=display_drivers) -> Optional[str]:
+    """Why the order test on --order-test does not stand for this check, or
+    None: PASS on this driver, no start of the display driver logged since
+    its end, and its 16 MiB copy under the run session's bar (module
+    docstring). LAUNCH_WAIT is read by `refusal`."""
+    v = order_verdict.verdict(a.order_test)
+    if v.get("verdict") != "PASS":
+        return f"the extended order test on {a.order_test} reads {v.get('verdict')}, not PASS (order_verdict.py)"
     done = a.order_test / "verdict.json"
-    ended = json.loads(done.read_text(encoding="utf-8")).get("ended") if done.is_file() else None
+    record = json.loads(done.read_text(encoding="utf-8")) if done.is_file() else {}
+    if record.get("verdict") != "PASS":
+        return f"{done} reads {record.get('verdict')}, not PASS (run_order_tests.py writes it at the test's end)"
+    ended = record.get("ended")
     if not isinstance(ended, (int, float)):
         return f"{done} records no end of the order test (run_order_tests.py writes it): run it again"
-    if ended < (a.run / "STOP").stat().st_mtime:
-        return (f"the order test on {a.order_test} ended before the run's STOP file was written: it is not of this "
-                f"pause; run it again")
+    bar = v.get("bar_for_pause_f") or {}
+    if not bar.get("under_the_bar"):
+        return (f"the order test's 16 MiB copy under k0nosdma was not timed under {order_verdict.F_BAR_MS:.0f} ms each "
+                f"way, the run session's bar for this check: {bar}")
+    held, began, now = record.get("display_drivers"), record.get("display_drivers_began"), drivers()
+    if not held or not now:
+        return (f"the display driver could not be read ({'now' if held else 'by the order test'}): the check runs "
+                f"only on the driver the order test read PASS on")
+    if began != held or now != held:
+        return (f"the display driver is not the one the order test ran on (before its first program {began}, after "
+                f"its last {held}, now {now}): run it again on this driver")
     n = starts(float(ended))
     if n != 0:
         return (f"{n} start(s) of the display driver logged since the order test ended (-1: the count could not be "
@@ -274,49 +298,60 @@ def order_test_refusal(a: argparse.Namespace, starts=display_driver_starts_since
     return None
 
 
-def refusal(a: argparse.Namespace, starts=display_driver_starts_since) -> Optional[str]:
+def refusal(a: argparse.Namespace, starts=display_driver_starts_since, drivers=display_drivers) -> Optional[str]:
     """Why the check must not start, or None (module docstring)."""
     if _inside(REPO, a.pinned_root):
         return f"this checkout ({REPO}) lies under {a.pinned_root}: run it from a checkout of the branch"
     if _inside(a.out, a.run) or _inside(a.out, a.pinned_root):
         return f"{a.out} lies in the run's folder or under {a.pinned_root}: a folder of its own"
-    if not (a.run / "STOP").exists() or tools_alive():
-        return "the run is not stopped: a STOP file in its directory first, and its tool gone"
-    if (a.run / "LAUNCH_WAIT").exists():
-        return f"LAUNCH_WAIT stands in {a.run}: its cause is to be found and recorded first"
-    why = marks_refusal(a.run)
+    why = marks_refusal(a.run, a.stop_prefix)
     if why:
         return why
+    alive = tools_alive()
+    if alive:
+        return f"the run is not stopped, or a check is on the card: {alive[0]}"
+    if (a.run / "LAUNCH_WAIT").exists():
+        return f"LAUNCH_WAIT stands in {a.run}: its cause is to be found and recorded first"
     if a.out.exists() and any(a.out.iterdir()):
         return f"{a.out} is not empty"
-    return order_test_refusal(a, starts)
+    return order_test_refusal(a, starts, drivers)
 
 
-def fault(a: argparse.Namespace, end: str) -> int:
+def fault(a: argparse.Namespace, end: str, leg: str) -> int:
     """FAULT in the out folder and its text in the run's LAUNCH_WAIT
-    (check_marks.py), both markers gone."""
-    fault_marks(a.out, a.run, f"{time.strftime('%Y-%m-%d %H:%M:%S')} the copies-in-queue speed check ({TOOL}, "
-                              f"out {a.out}) ended in a fault: {end}")
+    (check_marks.py), OPEN and the check's own LEG_OPEN (`leg`) gone."""
+    note = fault_marks(a.out, a.run, f"{time.strftime('%Y-%m-%d %H:%M:%S')} the copies-in-queue speed check ({TOOL}, "
+                                     f"out {a.out}) ended in a fault: {end}", leg)
     print(f"FAULT: {end}. LAUNCH_WAIT is written in {a.run} with the text of {a.out / 'FAULT'}: leave the run's STOP "
-          f"file standing and tell the run's session (README.md, 'After a fault')")
+          f"file standing and tell the run's session (README.md, 'After a fault')" + (f" ({note})" if note else ""))
     return 5
 
 
+def _closed(a: argparse.Namespace, leg: str, line: str) -> int:
+    """An end of exit 2 after the takes began: OPEN and the check's own
+    LEG_OPEN gone, `line` said."""
+    note = close_marks(a.out, a.run, leg)
+    print(line + (f" ({note})" if note else ""))
+    return 2
+
+
 def take_cmd(a: argparse.Namespace, way: str, take: int, chunk: Optional[int], group: Optional[int]) -> List[str]:
-    cmd = [TOOL, "--part", "take", FLAG[way], "--take", str(take), "--run", str(a.run), "--games-run",
-           str(a.games_run), "--rounds", str(a.rounds[0]), str(a.rounds[1]), "--workers", str(a.workers),
-           "--out", str(a.out), "--order-test", str(a.order_test), "--pinned-root", str(a.pinned_root),
-           "--device", a.device]
+    cmd = [TOOL, "--part", "take", FLAG[way], "--take", str(take), "--run", str(a.run), "--stop-prefix",
+           a.stop_prefix, "--games-run", str(a.games_run), "--rounds", str(a.rounds[0]), str(a.rounds[1]),
+           "--workers", str(a.workers), "--out", str(a.out), "--order-test", str(a.order_test), "--pinned-root",
+           str(a.pinned_root), "--device", a.device]
     cmd += ["--chunk", str(chunk)] if chunk is not None else []
     cmd += ["--group", str(group)] if group is not None else []
     return cmd
 
 
 def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_resets_since,
-         starts=display_driver_starts_since, sampler=EngineSampler) -> int:
+         starts=display_driver_starts_since, sampler=EngineSampler, drivers=display_drivers) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run", type=Path, required=True,
                     help="the teaching's directory: read, and LEG_OPEN while the takes run (check_marks.py)")
+    ap.add_argument("--stop-prefix", required=True,
+                    help="how the pause's STOP file in --run begins (\"pause F\"): the check runs under no other")
     ap.add_argument("--games-run", type=Path, required=True, help="the simple-loop run whose rounds hold the games")
     ap.add_argument("--rounds", type=int, nargs=2, required=True, metavar=("FIRST", "LAST"))
     ap.add_argument("--order-test", type=Path, required=True, help="the extended order test's out folder")
@@ -340,7 +375,7 @@ def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_reset
             print(f"refused: a take is given {WAIT_COPIES_ONLY} or {COPIES_IN_QUEUE}", flush=True)
             return 2
         return worker(a)
-    why = refusal(a, starts)
+    why = refusal(a, starts, drivers)
     if why is None and a.device != "cpu":
         try:
             require_visible_gpu()
@@ -359,14 +394,21 @@ def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_reset
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
     keep_awake()                         # the teaching's chain, which held the machine awake, is stopped
-    open_marks(a.out, a.run, f"the copies-in-queue speed check ({TOOL}, out {a.out})",
-               "the takes run on the card, their launches not waited for. Left standing with no check alive: the "
-               "check was killed or the machine went down, a fault (README.md, 'After a fault')")
+    try:
+        leg = open_marks(a.out, a.run, a.stop_prefix, f"the copies-in-queue speed check ({TOOL}, out {a.out})",
+                         "the takes run on the card, their launches not waited for. Left standing with no check "
+                         "alive: the check was killed or the machine went down, a fault (README.md, 'After a fault')")
+    except NotStarted as e:
+        print(f"not started: {e}")
+        return 2
     engines = sampler(a.out / "engines.jsonl")
     engines.start()
     chunk, group = a.chunk, a.group
     try:
         for take, way in enumerate(ORDER, start=1):
+            why = marks_hold(a.run, a.stop_prefix, leg)
+            if why:
+                return _closed(a, leg, f"stopped before take {take}: {why}")
             t0, began = time.time(), time.monotonic()
             rc, stopped = None, None
             try:
@@ -384,15 +426,12 @@ def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_reset
             late = stopped is not None and suspect_stop(ran_s, CUT_MIN)
             if n_resets or n_starts > 0 or late or (stopped is None and rc not in (0, 2)):
                 return fault(a, f"take {take} ({way}) ended with {ended}, display resets {n_resets}, display driver "
-                                f"starts {n_starts}" + (f", past half its cut of {CUT_MIN:.0f} min" if late else ""))
+                                f"starts {n_starts}" + (f", past half its cut of {CUT_MIN:.0f} min" if late else ""),
+                             leg)
             if stopped is not None:
-                close_marks(a.out, a.run)
-                print(f"stopped at take {take} ({stopped})")
-                return 2
+                return _closed(a, leg, f"stopped at take {take} ({stopped})")
             if rc == 2:
-                close_marks(a.out, a.run)
-                print(f"take {take} ({way}) was not run (takes.log)")
-                return 2
+                return _closed(a, leg, f"take {take} ({way}) was not run (takes.log)")
             rows = [json.loads(x) for x in (a.out / "takes.jsonl").read_text(encoding="utf-8").splitlines()]
             chunk, group = rows[-1]["chunk"], rows[-1]["group"]           # the first take names the group
     finally:
@@ -407,8 +446,10 @@ def main(argv: Optional[List[str]] = None, runner=run_tool, resets=display_reset
     if not a.keep_gradients:
         for way in ("old", "new"):
             (a.out / f"first_{way}.pt").unlink(missing_ok=True)
-    close_marks(a.out, a.run)
-    print(f"exact: {d['exact']} (loss and sums the same: {d['loss_and_sums_the_same']}; differ where the old way "
+    note = close_marks(a.out, a.run, leg)
+    if note:
+        print(note)
+    print(f"exact:{d['exact']} (loss and sums the same: {d['loss_and_sums_the_same']}; differ where the old way "
           f"repeats: {d['differ_where_the_old_way_repeats'] or 'none'}; past the old way's spread: "
           f"{d['past_the_old_ways_spread'] or 'none'})")
     print(f"acts: {d['acts']} (the copy engine's busiest share in each take: {d['copy_engine_busy_pct']}; the "
