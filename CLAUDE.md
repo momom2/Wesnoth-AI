@@ -276,6 +276,9 @@ The user's, with dates. Ask before acting against one.
   - `hip_kernels.py`, `hip_attention_grad.py` and `hip_elementwise.py`: the
     RX 6600's kernels.
   - `host_copy.py`: the passes' copies of host data to the device.
+  - `fp16_weights.py`: the packed trunk's linears read their float16
+    weights from the model's frozen copy under the passes' float16
+    autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.

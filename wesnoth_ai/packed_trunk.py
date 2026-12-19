@@ -590,27 +590,50 @@ class Segments(NamedTuple):
 
 
 def _layer(layer: nn.TransformerEncoderLayer, x: torch.Tensor, index,
-           distance: Optional[DistanceTerm] = None) -> torch.Tensor:
-    """One encoder layer on the packed tokens (post-norm, no dropout)."""
-    x = layer.norm1(x + _self_attention(layer.self_attn, x, index, distance))
-    return layer.norm2(x + layer.linear2(layer.activation(layer.linear1(x))))
+           distance: Optional[DistanceTerm] = None, casts=None) -> torch.Tensor:
+    """One encoder layer on the packed tokens (post-norm, no dropout).
+    `casts`: an autocast block's float16 weights (wesnoth_ai/fp16_weights.py,
+    `RegionCasts`), which the linears read in place of their parameters;
+    None for the parameters."""
+    x = layer.norm1(x + _self_attention(layer.self_attn, x, index, distance, casts))
+    return layer.norm2(x + _linear(layer.linear2, layer.activation(_linear(layer.linear1, x, casts)), casts))
+
+
+def _linear(module: nn.Linear, x: torch.Tensor, casts) -> torch.Tensor:
+    if casts is None:
+        return module(x)
+    return F.linear(x, *_pair(module.weight, module.bias, casts))
+
+
+def _pair(weight: torch.Tensor, bias: Optional[torch.Tensor], casts):
+    """A linear's (weight, bias): the parameters, or as `casts` gives them.
+    The order in which the two nodes are made changes no bit, though
+    autocast casts the bias first on the CPU wheel (a C++ argument pack's
+    order is the compiler's): each node feeds its own parameter's gradient
+    alone, and the nodes of one parameter keep their order in the graph.
+    Both orders read the same in tests/test_fp16_weights.py (2026-12-18)."""
+    if casts is None:
+        return weight, bias
+    return casts(weight), casts(bias)
 
 
 def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_seqlens: torch.Tensor,
                         cu_host: List[int], max_len: int, table: Optional[torch.Tensor],
-                        places: Optional[torch.Tensor]) -> torch.Tensor:
+                        places: Optional[torch.Tensor], casts=None) -> torch.Tensor:
     """`_layer` as a checkpoint runs it: everything on the device comes in
     as a tensor argument, which the step's own checkpoint then recomputes,
     so a layer's checkpoint holds nothing on the device between its two
     forwards. The distance term is built here, one a layer: what a kernel
-    keeps on the term is then the same in a layer's two forwards."""
+    keeps on the term is then the same in a layer's two forwards. A
+    recomputation runs after the autocast block of `casts` has closed, and
+    takes autocast's casts as autocast's own block of it would."""
     distance = None if table is None else DistanceTerm(table, places)
-    return _layer(layer, x, Segments(cu_seqlens, cu_host, max_len), distance)
+    return _layer(layer, x, Segments(cu_seqlens, cu_host, max_len), distance, casts)
 
 
 def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
                  index: PackedIndex, distance: Optional[DistanceTerm] = None,
-                 recompute_layers_from: Optional[int] = None) -> torch.Tensor:
+                 recompute_layers_from: Optional[int] = None, casts=None) -> torch.Tensor:
     """The encoder stack on the packed [total, d] tensor. The layers'
     dropouts are omitted: identities in eval mode, and a network trained
     on this path (tools/sequence_train.py --packed-trunk) trains without
@@ -625,33 +648,34 @@ def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
     layer's forward is recomputed in the backward pass
     (torch.utils.checkpoint, which nests inside a caller's own): one
     layer's activations are held at a time, for one forward more. The
-    token count decides, so a forward and its recomputation agree."""
+    token count decides, so a forward and its recomputation agree.
+    `casts`: as `_layer` takes it."""
     if recompute_layers_from is not None and x.shape[0] >= recompute_layers_from and torch.is_grad_enabled():
         table, places = (None, None) if distance is None else (distance.table, distance.places)
         for layer in encoder.layers:
             # No random draw in a layer, so no generator state to keep.
             x = checkpoint(_layer_from_tensors, layer, x, index.cu_seqlens, index.cu_host, index.max_len,
-                           table, places, use_reentrant=False, preserve_rng_state=False)
+                           table, places, casts, use_reentrant=False, preserve_rng_state=False)
     else:
         for layer in encoder.layers:
-            x = _layer(layer, x, index, distance)
+            x = _layer(layer, x, index, distance, casts)
     return x if encoder.norm is None else encoder.norm(x)
 
 
 def _self_attention(mha: nn.MultiheadAttention, x: torch.Tensor,
-                    index: PackedIndex, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
+                    index: PackedIndex, distance: Optional[DistanceTerm] = None, casts=None) -> torch.Tensor:
     """F.multi_head_attention_forward's self-attention path on packed
     tokens (torch 2.5.1 torch/nn/functional.py: _in_projection_packed
     5501-5510, head split 6274-6276, scaled_dot_product_attention 6278,
     out projection 6285). Under bf16 autocast the two linears run in
     bf16, so the kernel receives bf16 q, k, v as the padded path's
-    scaled_dot_product_attention does."""
+    scaled_dot_product_attention does. `casts`: as `_layer` takes it."""
     total, E = x.shape
     heads = mha.num_heads
-    qkv = F.linear(x, mha.in_proj_weight, mha.in_proj_bias).view(total, 3, heads, E // heads)
+    qkv = F.linear(x, *_pair(mha.in_proj_weight, mha.in_proj_bias, casts)).view(total, 3, heads, E // heads)
     q, k, v = qkv.unbind(1)                    # [total, heads, head_dim], unit-stride last dim
     ctx = packed_attention(q, k, v, index, distance)
-    return F.linear(ctx.reshape(total, E), mha.out_proj.weight, mha.out_proj.bias)
+    return F.linear(ctx.reshape(total, E), *_pair(mha.out_proj.weight, mha.out_proj.bias, casts))
 
 
 # ---------------------------------------------------------------------
@@ -777,13 +801,19 @@ class PackedTrunkWeights:
     their shapes static under dynamic=True (torch 2.5.1
     torch/_dynamo/utils.py:2307-2311, config.force_parameter_static_shapes).
     `refresh` copies the encoder's current values in place, so the
-    compiled graph's guards see the same tensors."""
+    compiled graph's guards see the same tensors. `sources`: each
+    parameter of the encoder and its version counter when the copy was
+    last made (`holds`). `halves`: the views of the copy that
+    wesnoth_ai/fp16_weights.py reads, made at their first read after each
+    build or refresh."""
     layers: List[LayerWeights]
     final_norm: Optional[Tuple[torch.Tensor, torch.Tensor]]
     dtype: torch.dtype
     device: torch.device
     version: int
     norm_dtype: torch.dtype = torch.float32
+    sources: Tuple[Tuple[torch.Tensor, int], ...] = ()
+    halves: Optional[dict] = None
 
     @classmethod
     def build(cls, encoder: nn.TransformerEncoder, dtype: torch.dtype, device: torch.device,
@@ -798,7 +828,7 @@ class PackedTrunkWeights:
         final = None if encoder.norm is None else (
             copy(encoder.norm.weight, norm_dtype, None),
             copy(encoder.norm.bias, norm_dtype, None))
-        return cls(layers, final, dtype, device, version, norm_dtype)
+        return cls(layers, final, dtype, device, version, norm_dtype, _sources(encoder))
 
     def refresh(self, encoder: nn.TransformerEncoder, version: int) -> None:
         with torch.no_grad():
@@ -810,6 +840,33 @@ class PackedTrunkWeights:
                 self.final_norm[0].copy_(encoder.norm.weight)
                 self.final_norm[1].copy_(encoder.norm.bias)
         self.version = version
+        self.sources = _sources(encoder)
+        self.halves = None
+
+    def holds(self, encoder: nn.TransformerEncoder) -> bool:
+        """Whether the copy was made from `encoder`'s parameters as they
+        stand: the same tensors, none written in place since. Every
+        in-place write (an optimizer's, `copy_`, `load_state_dict`'s) moves
+        a tensor's version counter; a write through `.data` does not."""
+        now = list(encoder.parameters())
+        return len(now) == len(self.sources) and all(
+            p is q and p._version == v for p, (q, v) in zip(now, self.sources))
+
+    def linears(self, encoder: nn.TransformerEncoder) -> List[Tuple[torch.Tensor, torch.Tensor]]:
+        """(parameter, its copy) for each linear weight and bias of
+        `encoder`, the in-projection's copy in its [3, heads, head_dim, ...]
+        shape."""
+        return [(src, dst) for layer, entries in zip(encoder.layers, self.layers)
+                for k, ((src, _, _), dst) in enumerate(zip(_layer_sources(layer, self.dtype), entries))
+                if k in _LINEAR_ENTRIES and src is not None]
+
+
+# Where LayerWeights holds the linears' weights and biases (the norms' are the others).
+_LINEAR_ENTRIES = (0, 1, 2, 3, 6, 7, 8, 9)
+
+
+def _sources(encoder: nn.TransformerEncoder) -> Tuple[Tuple[torch.Tensor, int], ...]:
+    return tuple((p, p._version) for p in encoder.parameters())
 
 
 # ---------------------------------------------------------------------
