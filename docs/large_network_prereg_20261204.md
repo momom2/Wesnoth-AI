@@ -7415,3 +7415,37 @@ they raise it.
     two standard errors for such a difference are about 5% (2.8% with
     the apply term), so a share of a few percent is not excluded.
   - Change 7 stands as written: both windows before are read.
+- **2026-12-19, 21:34: the test of item 15's change 1 is written and
+  merged, and departure 15's pin is 94794db3 (0.56.0).**
+  - **Who wrote it.** The run session, on `test/ema-swap-row`:
+    edac6880 and one commit more, b6a8c680, which changes
+    `tests/test_pg_ema.py` alone. The improving session's agents run
+    no test from step 4,901 to step 5,100 (change 7).
+  - **What it reads,** card-like on the CPU: the line each average
+    gave through the probe's writes is, to the bit, the reading of a
+    network built anew from that average's kept checkpoint. It is read
+    at step 4, and at step 8 in a teaching gone on from its state.
+  - **Its second case** keeps the float16 copy as the raw probe left
+    it while the averages are read. No average's line is then its
+    network's reading. So the averages are read through the copy, and
+    the test would see a copy not made again after a write.
+  - **CI.** Run 50532999743 on b6a8c680 was green in both jobs at
+    21:15. The merge into `main`, 94794db3, has a run of its own,
+    50534785135, green in both jobs at 21:33.
+  - **The pin is that merge.** It is the merge of `test/ema-swap-row`,
+    which holds `feature/chain-ema-on` at edac6880, and not of that
+    branch by name. Read at the merge:
+    - `tools/pg_ema.py`, `tools/pg_teach.py`,
+      `wesnoth_ai/weight_ema.py` and the chain's script are edac6880's
+      to the byte;
+    - against 554355c3, nothing else differs under `tools/`,
+      `scripts/`, `wesnoth_ai/`, `rust/`, `configs/`, `main.py` or the
+      chain's folder but `wesnoth_ai/__init__.py` and the chain's
+      README;
+    - the chain's script holds `--ema-decays 0.99 0.998` at `:279`.
+  - **Beside the run.** The test's own run took 12 seconds at Idle
+    priority, from 20:59:12, before step 4,901. Inside steps 4,901 to
+    5,000: lint and the secret scan at 21:16 and at this entry, seconds
+    each.
+  - The move itself stays as item 15 has it: at the fifth leg's end,
+    in a stop of its own, after its checks.
