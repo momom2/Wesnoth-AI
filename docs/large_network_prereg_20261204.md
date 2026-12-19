@@ -7449,7 +7449,7 @@ they raise it.
     each.
   - The move itself stays as item 15 has it: at the fifth leg's end,
     in a stop of its own, after its checks.
-- **2026-12-19, 23:30: what holds the student back, an analysis (no
+- **2026-12-19, 23:15: what holds the student back, an analysis (no
   reading of the card, nothing in the run changed).** The improving
   session's note `training/metrics/gap_levers_20261219/levers.md`, with
   three analyses beside it (the run's curves and its gradients' noise,
