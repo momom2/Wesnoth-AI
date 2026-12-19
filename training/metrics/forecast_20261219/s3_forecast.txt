@@ -1,0 +1,86 @@
+data: steps 1..4530
+
+== 1. centred windows ==
+  901-1100: 1.7020
+  1901-2100: 1.0966
+  2901-3100: 0.8800
+  3901-4100: 0.7716
+  latest 200 (4331-4530): 0.7562
+  3801-4000: 0.7956 (n=200)
+  4001-4200: 0.7444 (n=200)
+  4201-4400: 0.7643 (n=200)
+  4301-4500: 0.7453 (n=200)
+  4401-4530: 0.7474 (n=130)
+
+== 2. the map from the KL to the match ==
+  legs 1-4 (x scatter 0.0): slope 741.0 +- 45.4 Elo a nat; chi2 1.23 on 2 dof (p 0.540); residuals [-37.5   6.1   6.2  -7.5]
+  legs 2-4 (x scatter 0.0): slope 701.2 +- 61.7 Elo a nat; chi2 0.32 on 1 dof (p 0.569); residuals [-3.   5.8 -3.6]
+  legs 3-4 (x scatter 0.0): slope 614.9 +- 163.8 Elo a nat; chi2 0.00 on 0 dof (p nan); residuals [-0.  0.]
+  legs 2-3 (x scatter 0.0): slope 741.5 +- 93.9 Elo a nat; chi2 0.00 on 0 dof (p nan); residuals [0. 0.]
+  legs 1-4 (x scatter 0.019): slope 754.9 +- 55.2 Elo a nat; chi2 0.73 on 2 dof (p 0.695); residuals [-26.4   8.7   5.8  -9.4]
+  legs 2-4 (x scatter 0.019): slope 703.3 +- 84.2 Elo a nat; chi2 0.16 on 1 dof (p 0.693); residuals [-2.4  5.8 -3.8]
+  legs 3-4 (x scatter 0.019): slope 614.9 +- 223.8 Elo a nat; chi2 0.00 on 0 dof (p nan); residuals [-0.  0.]
+  legs 2-3 (x scatter 0.019): slope 741.5 +- 131.4 Elo a nat; chi2 0.00 on 0 dof (p nan); residuals [ 0. -0.]
+  two-point legs 2-3: dKL 0.2167, dElo 160.6: 741.5 Elo a nat, se 93.9 (matches) / 131.4 (with the windows' scatter)
+  two-point legs 3-4: dKL 0.1084, dElo 66.6: 614.9 Elo a nat, se 163.8 (matches) / 223.8 (with the windows' scatter)
+  two-point legs 2-4: dKL 0.3250, dElo 227.3: 699.3 Elo a nat, se 61.7 (matches) / 84.6 (with the windows' scatter)
+  two-point legs 1-2: dKL 0.6054, dElo 492.1: 812.9 Elo a nat, se 92.9 (matches) / 99.7 (with the windows' scatter)
+  -- the fourth point against the map of legs 2 to 3 --
+  entry's x (1.096, 0.881) and 3,901-4,100: slope 747.2; map gives -16.2 at x4=0.7716; match -31.3; residual -15.1; z -0.62 (matches' se) / -0.42 (with windows' scatter); se line 20.9
+  recomputed windows: slope 741.5; map gives -17.6 at x4=0.7716; match -31.3; residual -13.7; z -0.57 (matches' se) / -0.38 (with windows' scatter); se line 20.7
+  entry's x and 3,801-4,000 (0.7956): slope 747.2; map gives -34.1 at x4=0.7956; match -31.3; residual +2.8; z +0.12 (matches' se) / +0.08 (with windows' scatter); se line 18.9
+
+== 3. the KL to step 5,000 ==
+  100-step means from 1,001 to 4500: 35 points
+  power, free floor: params [0.3622 1.4562 0.9199] se [0.0807 0.0631 0.1054]; 100-step rms resid 0.0295; 200-step scatter 0.0243 on 17 windows
+     curve at the 4,000 centred window 0.7644 (observed 0.7716); latest 200 on the curve 0.7287 (observed 0.7562)
+     centred window at 5,000: 0.6905 (parameter se 0.0162); at 6,000: 0.6402 (se 0.0201); 0.49 reached at 14078.757903253612
+  power, floor 0: params [1.7541 0.6089] se [0.0199 0.0133]; 100-step rms resid 0.0336; 200-step scatter 0.0296 on 17 windows
+     curve at the 4,000 centred window 0.7486 (observed 0.7716); latest 200 on the curve 0.7040 (observed 0.7562)
+     centred window at 5,000: 0.6544 (parameter se 0.0084); at 6,000: 0.5863 (se 0.0088); 0.49 reached at 8122.172541985601
+  log-log line (floor 0): b 0.5898 a 1.7247; centred 5,000 0.6637; 0.48 at 8747
+  -- the slope-decay form --
+  entry's data: leg slopes per 1,000 steps [-0.6054, -0.2167, -0.1105]
+  as at step 3,949 (reconstruction of the entry): q 2.056 +- 0.034; floor 0.4660; centred 5,000 0.7063; 6,000 0.6646; at 24,600 0.5111; MC: floor median 0.466 (16-84%: 0.449 to 0.481), centred 5,000 0.7063 +- 0.0019 (20000 draws with q>1)
+     entry check: match at 5,000 on the 747 map from (0.881, -97.9): +32.5; at 24,600: +178.4; floor +212.1
+  now: leg slopes per 1,000 steps [-0.6054, -0.2167, -0.1084, -0.0357] at [1500.5, 2500.5, 3500.5, 4215.5]
+  now, legs 2 to 5 so far: q 2.549 +- 0.441; floor 0.6315; centred 5,000 0.7334; 6,000 0.7085; at 24,600 0.6403; MC: floor median 0.630 (16-84%: 0.535 to 0.679), centred 5,000 0.7323 +- 0.0072 (19996 draws with q>1)
+  now, legs 2 to 4 only (from the 4,000 window): q 2.029 +- 0.013; floor 0.4492; centred 5,000 0.7029; 6,000 0.6598; at 24,600 0.4989; MC: floor median 0.449 (16-84%: 0.443 to 0.455), centred 5,000 0.7029 +- 0.0006 (20000 draws with q>1)
+  now, legs 3 to 5 so far: q 3.283 +- 1.007; floor 0.6846; centred 5,000 0.7377; 6,000 0.7198; at 24,600 0.6860; MC: floor median 0.685 (16-84%: 0.588 to 0.720), centred 5,000 0.7364 +- 0.0080 (19756 draws with q>1)
+
+== 4. the prediction for the step-5,000 match ==
+  power, free floor [('all4', 0.019)]: x5 0.6905: +39.3; sd 28.6 (map 17.5, curve 12.2, scatter 14.3, match 12.5)
+  power, floor 0 [('all4', 0.019)]: x5 0.6544: +66.5; sd 27.7 (map 19.0, curve 6.4, scatter 14.3, match 12.5)
+  slope decay (legs 2-5) [('all4', 0.019)]: x5 0.7334: +6.9; sd 25.3 (map 15.7, curve 5.5, scatter 14.3, match 12.5)
+  flat at the latest 200-step mean [('all4', 0.019)]: x5 0.7562: -10.3; sd 24.1 (map 14.9, curve 0.0, scatter 14.3, match 12.5)
+  power, free floor [('2to4', 0.019)]: x5 0.6905: +29.5; sd 30.0 (map 20.9, curve 11.4, scatter 13.4, match 12.5)
+  power, floor 0 [('2to4', 0.019)]: x5 0.6544: +54.8; sd 30.4 (map 23.5, curve 5.9, scatter 13.4, match 12.5)
+  slope decay (legs 2-5) [('2to4', 0.019)]: x5 0.7334: -0.7; sd 26.1 (map 17.9, curve 5.1, scatter 13.4, match 12.5)
+  flat at the latest 200-step mean [('2to4', 0.019)]: x5 0.7562: -16.7; sd 24.6 (map 16.4, curve 0.0, scatter 13.4, match 12.5)
+  power, free floor [('3to4', 0.019)]: x5 0.6905: +18.6; sd 38.0 (map 32.4, curve 10.0, scatter 11.7, match 12.5)
+  power, floor 0 [('3to4', 0.019)]: x5 0.6544: +40.7; sd 43.8 (map 40.0, curve 5.2, scatter 11.7, match 12.5)
+  slope decay (legs 2-5) [('3to4', 0.019)]: x5 0.7334: -7.8; sd 29.6 (map 23.8, curve 4.4, scatter 11.7, match 12.5)
+  flat at the latest 200-step mean [('3to4', 0.019)]: x5 0.7562: -21.9; sd 26.0 (map 19.5, curve 0.0, scatter 11.7, match 12.5)
+  power, free floor [('all4', 0.0)]: x5 0.6905: +36.3; sd 25.5 (map 12.4, curve 12.0, scatter 14.1, match 12.5)
+  power, floor 0 [('all4', 0.0)]: x5 0.6544: +63.0; sd 24.1 (map 13.7, curve 6.2, scatter 14.1, match 12.5)
+  slope decay (legs 2-5) [('all4', 0.0)]: x5 0.7334: +4.5; sd 22.4 (map 10.9, curve 5.3, scatter 14.1, match 12.5)
+  flat at the latest 200-step mean [('all4', 0.0)]: x5 0.7562: -12.4; sd 21.4 (map 10.2, curve 0.0, scatter 14.1, match 12.5)
+
+  -- conditional form: match = a + b * x, x the 4,901-5,100 window when read --
+  [('all4', 0.019)]: match = +560.5 -754.9 * x; at x=0.70 +32.1, 0.72 +17.0, 0.74 +1.9, 0.76 -13.2; x for the target 195.6: 0.483
+  [('2to4', 0.019)]: match = +515.1 -703.3 * x; at x=0.70 +22.8, 0.72 +8.7, 0.74 -5.3, 0.76 -19.4; x for the target 195.6: 0.454
+  [('3to4', 0.019)]: match = +443.1 -614.9 * x; at x=0.70 +12.7, 0.72 +0.4, 0.74 -11.9, 0.76 -24.2; x for the target 195.6: 0.403
+
+  -- separation of the curves at 5,000 and 6,000 --
+  power, free floor vs slope decay (legs 2-5) at 5000: dKL -0.0429 (-2.26 window scatters); [('all4', 0.019)] dElo -32.4 = -2.59 match se; with both readings' noise -1.70
+  power, free floor vs slope decay (legs 2-5) at 5000: dKL -0.0429 (-2.26 window scatters); [('3to4', 0.019)] dElo -26.4 = -2.11 match se; with both readings' noise -1.54
+  power, free floor vs slope decay (legs 2-5) at 6000: dKL -0.0683 (-3.59 window scatters); [('all4', 0.019)] dElo -51.5 = -4.12 match se; with both readings' noise -2.71
+  power, free floor vs slope decay (legs 2-5) at 6000: dKL -0.0683 (-3.59 window scatters); [('3to4', 0.019)] dElo -42.0 = -3.36 match se; with both readings' noise -2.45
+  power, floor 0 vs slope decay (legs 2-5) at 5000: dKL -0.0789 (-4.15 window scatters); [('all4', 0.019)] dElo -59.6 = -4.77 match se; with both readings' noise -3.13
+  power, floor 0 vs slope decay (legs 2-5) at 5000: dKL -0.0789 (-4.15 window scatters); [('3to4', 0.019)] dElo -48.5 = -3.88 match se; with both readings' noise -2.84
+  power, floor 0 vs slope decay (legs 2-5) at 6000: dKL -0.1222 (-6.43 window scatters); [('all4', 0.019)] dElo -92.3 = -7.38 match se; with both readings' noise -4.85
+  power, floor 0 vs slope decay (legs 2-5) at 6000: dKL -0.1222 (-6.43 window scatters); [('3to4', 0.019)] dElo -75.2 = -6.01 match se; with both readings' noise -4.39
+  power, floor 0 vs power, free floor at 5000: dKL -0.0360 (-1.90 window scatters); [('all4', 0.019)] dElo -27.2 = -2.18 match se; with both readings' noise -1.43
+  power, floor 0 vs power, free floor at 5000: dKL -0.0360 (-1.90 window scatters); [('3to4', 0.019)] dElo -22.2 = -1.77 match se; with both readings' noise -1.30
+  power, floor 0 vs power, free floor at 6000: dKL -0.0539 (-2.84 window scatters); [('all4', 0.019)] dElo -40.7 = -3.26 match se; with both readings' noise -2.14
+  power, floor 0 vs power, free floor at 6000: dKL -0.0539 (-2.84 window scatters); [('3to4', 0.019)] dElo -33.2 = -2.65 match se; with both readings' noise -1.94

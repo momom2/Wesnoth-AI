@@ -1,0 +1,11 @@
+== free-floor power law and exponential by the data's last step ==
+  to 4200: pl c 0.312 -> x(4901-5100) 0.6801; ex -> 0.7295; latest 200 (4331-4530) obs 0.7562 vs pl 0.7243
+  to 4300: pl c 0.338 -> x(4901-5100) 0.6854; ex -> 0.7309; latest 200 (4331-4530) obs 0.7562 vs pl 0.7285
+  to 4400: pl c 0.363 -> x(4901-5100) 0.6907; ex -> 0.7325; latest 200 (4331-4530) obs 0.7562 vs pl 0.7326
+  to 4500: pl c 0.362 -> x(4901-5100) 0.6905; ex -> 0.7290; latest 200 (4331-4530) obs 0.7562 vs pl 0.7325
+
+== alternative centrals on the four-point map ==
+  ex and slope decay (per-step mean), midpoint: x 0.7319 +- 0.0247: +8.0 +- 31.0
+  pl corrected by its mean hindcast error +0.0414: x 0.7319 +- 0.0456: +8.0 +- 42.4
+  ex with its hindcast rms 0.0216 as the curve sd: x 0.7290 +- 0.0216: +10.2 +- 29.7
+  draft's central with pl's hindcast rms 0.0456 for pl: x 0.7120 +- 0.0428: +23.1 +- 41.0

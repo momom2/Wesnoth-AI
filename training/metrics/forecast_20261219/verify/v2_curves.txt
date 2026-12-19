@@ -1,0 +1,48 @@
+== fits on 100-step means 1,001-4,500 placed at their last step ==
+points 35
+pl: p [0.3622 1.4562 0.9199] se [0.0808 0.0631 0.1054]; x(4901-5100) 0.6905 sd mc 0.0164 dm 0.0137; x(4801-5000) 0.6966 (+0.0061); 100-step rms 0.0295, lag-1 autocorr +0.07; 200-step scatter 0.0243 on 17 windows (dof-corrected), rms 0.0220
+    0.4834 reached (curve = 100-step mean ending at t) at 14915
+    0.48 reached (curve = 100-step mean ending at t) at 15383
+    0.49 reached (curve = 100-step mean ending at t) at 14079
+pl0: p [1.7541 0.6089] se [0.0199 0.0133]; x(4901-5100) 0.6544 sd mc 0.0083 dm 0.0085; x(4801-5000) 0.6625 (+0.0080); 100-step rms 0.0336, lag-1 autocorr +0.32; 200-step scatter 0.0296 on 17 windows (dof-corrected), rms 0.0278
+    0.4834 reached (curve = 100-step mean ending at t) at 8306
+    0.48 reached (curve = 100-step mean ending at t) at 8402
+    0.49 reached (curve = 100-step mean ending at t) at 8123
+ex: p [6.9990000e-01 1.0613000e+00 1.1264676e+03] se [1.67000e-02 1.91000e-02 6.18018e+01]; x(4901-5100) 0.7290 sd mc 0.0116 dm 0.0116; x(4801-5000) 0.7318 (+0.0027); 100-step rms 0.0265, lag-1 autocorr -0.09; 200-step scatter 0.0201 on 17 windows (dof-corrected), rms 0.0182
+    0.4834 reached (curve = 100-step mean ending at t) at None
+    0.48 reached (curve = 100-step mean ending at t) at None
+    0.49 reached (curve = 100-step mean ending at t) at None
+
+== same, placed at the block's middle ==
+pl: x(4901-5100) 0.6896
+pl0: x(4901-5100) 0.6566
+ex: x(4901-5100) 0.7290
+
+== fits on 200-step means 901-4500 (alternative data) ==
+pl: p [0.3025 1.4888 0.8392]
+pl0: p [1.7547 0.6088]
+ex: p [6.9790000e-01 1.0597000e+00 1.1377028e+03]
+
+== hindcast: fit 1,001-4,000, forecast 4,001-4,500 ==
+pl: forecast 0.7370 (param sd 0.0230); obs 0.7488; obs-fc +0.0119 = +0.99 x 0.012; with param sd +0.46
+pl0: forecast 0.7124 (param sd 0.0090); obs 0.7488; obs-fc +0.0364 = +3.03 x 0.012; with param sd +2.43
+ex: forecast 0.7651 (param sd 0.0131); obs 0.7488; obs-fc -0.0163 = -1.35 x 0.012; with param sd -0.91
+
+== hindcast at the true horizon: fit 1,001-3,500, forecast the window 3,901-4,100 (500+ steps out) ==
+pl: forecast 0.7225; obs 0.7716; obs-fc +0.0491 = +2.58 x 0.019
+pl0: forecast 0.7216; obs 0.7716; obs-fc +0.0500 = +2.63 x 0.019
+ex: forecast 0.7587; obs 0.7716; obs-fc +0.0129 = +0.68 x 0.019
+
+== slope decay ==
+legs 2-5: slopes/1000 [-0.6054 -0.2167 -0.1084 -0.0357]; q 2.549; floor 0.6315; x(4901-5100) 0.7349
+legs 2-4 (level at the 4,000 window): q 2.029; floor 0.4492; x(4901-5100) 0.7055
+legs 3-5: q 3.283; floor 0.6846; x 0.7390
+MC window noise 0.019, 20000 draws: {'ok': 14318, 'qle1': 0, 'pos': 5682}
+  q>1 only: median 0.7234 mean 0.7223 sd 0.0262 16-84 0.6955-0.7488; point estimate's percentile 67%
+  floors (q>1): median 0.551, 16-84 0.310-0.693; share of all draws with a floor above 0.4834: 0.45; below: 0.26; no floor 0.28
+  q>1 and q<=1 kept: median 0.7234 mean 0.7223 sd 0.0262 16-84 0.6955-0.7488
+
+== the scatter of a 200-step window from per-step noise ==
+  2001-3000: per-step sd (first differences) 0.1126; implied 200-step mean sd 0.0088; lag-1 autocorr about a 51-step running mean +0.27
+  3001-4000: per-step sd (first differences) 0.1054; implied 200-step mean sd 0.0082; lag-1 autocorr about a 51-step running mean +0.23
+  3501-4500: per-step sd (first differences) 0.1046; implied 200-step mean sd 0.0082; lag-1 autocorr about a 51-step running mean +0.19
