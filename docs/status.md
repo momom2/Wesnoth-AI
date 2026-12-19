@@ -48,6 +48,9 @@ where things stand.
     13's speed criterion did not fire at step 4,514. Its own speed
     reading guards against a slowdown of 10% or more: 100 steps do
     not resolve the 1.9 to 4.2% less time a step that is expected.
+  - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
+    averages of the weights probed beside the probe on its held-out
+    games. It reaches the run only through a departure of its own.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one

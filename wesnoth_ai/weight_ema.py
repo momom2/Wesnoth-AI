@@ -1,18 +1,22 @@
 """An exponential moving average of a network's trained weights (Polyak
 averaging in its exponential form), read in place of the weights for an
-evaluation (tools/sequence_train.py `--weight-ema`).
+evaluation. Two users: tools/sequence_train.py `--weight-ema`, and the
+teaching's reading of its averaged weights (tools/pg_ema.py).
 
 After each applied optimizer step t (0 first), every parameter's average
 moves toward the parameter by 1 - d_t, with
 
-    d_t = min(decay, (1 + t) / (10 + t))
+    d_t = min(decay, (1 + t) / (warmup + t))
 
-the warm-up of TensorFlow's `tf.train.ExponentialMovingAverage` with
-`num_updates`: the first steps weigh more, so the average does not carry
-the initialization (at decay 0.998 over 2,000 steps, a plain average would
-keep 2% of it). The average is float32 and changes no weight: `applied()`
-puts it into the parameters for the length of a block and restores the
-training weights exactly after it.
+By default warmup is 10, the warm-up of TensorFlow's
+`tf.train.ExponentialMovingAverage` with `num_updates`: the first steps
+weigh more, so the average does not carry the initialization (at decay
+0.998 over 2,000 steps, a plain average would keep 2% of it). At warmup 2
+(the teaching's) the average is the plain mean of every weight since it
+began, the first included, until d_t reaches the decay, at
+t = (2 decay - 1) / (1 - decay). The average is float32 and changes no
+weight: `applied()` puts it into the parameters for the length of a block
+and restores the training weights exactly after it.
 """
 from __future__ import annotations
 
@@ -22,21 +26,28 @@ from typing import Dict, Sequence, Tuple
 import torch
 
 
+def scheduled_decay(decay: float, warmup: float, t: int) -> float:
+    """d_t of the module docstring: the decay of update t (0 first)."""
+    return min(decay, (1.0 + t) / (warmup + t))
+
+
 class WeightEMA:
     """The average of `named` (namespaced names and parameters, the
     trainer's order)."""
 
-    def __init__(self, named: Sequence[Tuple[str, torch.nn.Parameter]], decay: float):
+    def __init__(self, named: Sequence[Tuple[str, torch.nn.Parameter]], decay: float, warmup: float = 10.0):
         if not 0.0 < decay < 1.0:
             raise ValueError(f"an average's decay is in (0, 1), got {decay}")
-        self.decay = float(decay)
+        if not warmup > 0.0:
+            raise ValueError(f"an average's warm-up is positive (at 1 or less there is none), got {warmup}")
+        self.decay, self.warmup = float(decay), float(warmup)
         self.names = [n for n, _ in named]
         self.params = [p for _, p in named]
         self.updates = 0
         self.average = [p.detach().float().clone() for p in self.params]
 
     def decay_at(self, t: int) -> float:
-        return min(self.decay, (1.0 + t) / (10.0 + t))
+        return scheduled_decay(self.decay, self.warmup, t)
 
     @torch.no_grad()
     def update(self) -> None:

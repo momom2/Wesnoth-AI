@@ -6164,3 +6164,206 @@ they raise it.
   - **The hold.** No pytest, no card job and no CPU job of this session
     ran while the pause lived; its agents were building on other branches
     under a rule of no local process but git and ruff.
+- **2026-12-19, 11:10: a forecast of the fifth leg's match, written before it plays**
+  (`log.jsonl` read to step 4,530, 10:37:11; at the 104.5 s a step of
+  steps 4,416 to 4,519, held-out reading included, step 5,000 comes
+  about 00:15 on 2026-12-20, later by departure 14's stop near step
+  4,619 and by pause F's if it is registered before then: the entry of
+  10:24 schedules pause F's stop after departure 14's 100 steps, once
+  it is registered and read, and it is not registered at this writing;
+  the match reads about 70 minutes after). It is information, not a
+  stopping rule: nothing ends the teaching (departure 3). The
+  arithmetic is in `training/metrics/forecast_20261219/`
+  (`s1_windows` to `s7_fixes`, `.py` and `.txt`, read from a frozen
+  copy of the log's step, decisions and `teacher_kl`, `kl_rows.csv`;
+  an independent check of it in `verify/`, `v1` to `v4`).
+  - **The windows, recomputed** (the KL on each step's own games, means
+    over 200 steps weighted by decisions, steps c-99 to c+100):
+    - 901 to 1,100: 1.702; 1,901 to 2,100: 1.097; 2,901 to 3,100: 0.880;
+      3,901 to 4,100: 0.772, complete since step 4,100. The latest 200,
+      steps 4,331 to 4,530: 0.756.
+    - The entry of 16:00 read 1.703, 1.096 and 0.881. Its words' own
+      windows, 900 to 1,100 with both ends (201 steps), give those three
+      to the digit (1.7026, 1.0964, 0.8806). Its 747 Elo a nat divides
+      the matches' unrounded gap by the rounded windows' (160.64 / 0.215
+      = 747.2); on the unrounded 201-step windows it is 744.4. Its 813
+      reads 811.7 on those windows. The map below uses the 200-step
+      windows: on the 201-step ones it moves by 0.1 Elo at the KLs read
+      here.
+    - The entry of 18:26's 200-step means (0.912 to 0.796) and 100-step
+      means (0.854 to 0.797) are reproduced, and so is departure 13's
+      0.744 and 0.758 (the entry of 10:05).
+  - **The map from the KL to the match, on four points** (the matches and
+    their standard errors from `legs.json`):
+    - **A straight line weighted by the matches' standard errors:** 741
+      ± 45 Elo a nat, χ² 1.23 on 2 degrees of freedom (p 0.54), residuals
+      -37.5, +6.1, +6.2 and -7.5 Elo. With each window's scatter of 0.019
+      also carried through the slope: 755 ± 55, χ² 0.73 (p 0.70). That
+      line is the map used below: **match = 560.5 - 754.9 × KL**.
+    - **Legs 3 to 4 alone:** 615 ± 164 Elo a nat (66.6 Elo over 0.108;
+      ± 224 with the two windows' scatter). **Legs 2 to 4:** 701 ± 62,
+      χ² 0.32 on 1 (703 ± 84 with the scatter).
+    - **The fourth point fits the 747 map.** From (0.881, -97.9) the map
+      puts step 4,000 at -97.94 + 747.2 × (0.881 - 0.7716) = -16.2. The
+      match read -31.3, 15 Elo under: 0.6 of a standard deviation (the
+      line's 20.9 from the two matches it rests on, and this match's
+      12.3). The entry of 18:26 read it +3 Elo over with the window of
+      steps 3,801 to 4,000 (0.796). The centred window reads lower,
+      0.772, because the KL fell to 0.747 over steps 4,001 to 4,100.
+  - **The KL to step 5,000** (the centred window, steps 4,901 to 5,100,
+    on each curve). The curves are fitted to the 35 100-step means of
+    steps 1,001 to 4,500, each placed at its last step: on the data of
+    16:00 that placing gives its free floor (0.279 against "0.27") and
+    its 0.48 at step 11,283 (against "about 11,300").
+    - **A power law, free floor:** floor 0.36 ± 0.08 (0.28 at 16:00),
+      exponent 0.92: **0.690 ± 0.016** at step 5,000. Its floor has
+      risen as data came in: 0.31, 0.34, 0.36 and 0.36 on data to steps
+      4,200, 4,300, 4,400 and 4,500.
+    - **A power law, floor 0:** 0.654 ± 0.008. It runs 0.027 under the
+      KL of steps 4,001 to 4,500 (0.749), inside its own data.
+    - **The slope's own decay:** the slope of the KL over each leg,
+      between the centred windows at its ends, fitted as a power of the
+      step on log axes (|slope| = A t^-q) and summed onward. The entry of
+      16:00 did not keep its arithmetic. On its own figures (1.703,
+      1.096, 0.881, and 0.785 at step 4,000) this form gives q 2.17 ±
+      0.10, a floor of 0.531 (16 to 84%: 0.49 to 0.56; the entry: 0.55
+      ± 0.07), +17 Elo at step 5,000 (the entry: about +20), and +141 at
+      step 24,600 (a KL of 0.561). The entry's "at most about +128" is
+      not reproduced: at a floor of 0.55 itself its map reads
+      -97.9 + 747 × (0.881 - 0.55) = +149. Today, legs 2 to 5 so far
+      (slopes -0.605, -0.217, -0.108 and -0.036 a 1,000 steps, the last
+      from the 4,000 window to the latest): q 2.55, floor 0.63,
+      **0.735** at step 5,000 (the mean of its level over steps 4,901 to
+      5,100). The fifth leg's slope is smaller than its own noise: its
+      two windows' scatter is 0.019 × √2 = 0.027 over 430 steps, 0.062 a
+      1,000 steps, against a slope of 0.036. Redrawing each window by
+      ± 0.019 (20,000 draws): in 29% of them the fifth leg's slope comes
+      out at 0 or above, the KL flat or rising, which this form cannot
+      fit (no draw gives q ≤ 1). The falling draws alone read 0.723 ±
+      0.026 (16 to 84%: 0.696 to 0.749), the point estimate at their
+      67th percentile. With the rising draws carried flat at their drawn
+      latest level, all draws read a median of 0.737, **± 0.032** (16 to
+      84%: 0.703 to 0.771), the spread used below.
+    - **An exponential** (the slope shrinks by a fixed factor a step):
+      floor 0.700 ± 0.017, **0.729 ± 0.012** at step 5,000. Its floor has
+      held as data came in: 0.714, 0.700, 0.702, 0.705 and 0.700 on data
+      to steps 4,000, 4,200, 4,300, 4,400 and 4,500.
+    - **The scatter of the 200-step means** about the fits (17 windows
+      from step 1,001): 0.024 about the free-floor power law, 0.030
+      about floor 0, 0.020 about the exponential. The 0.019 of 16:00 is
+      used below; 0.024 would add 2 Elo to the deviation.
+    - **A hindcast at the forecast's own horizon.** Each form is fitted
+      to the 100-step means of steps 1,001 to T and forecasts the window
+      of steps T+401 to T+600, centred 500 steps past its data as
+      today's window is past step 4,500, for T = 2,500 to 3,900 by 200
+      (eight windows that do not overlap; the fits share their data, so
+      the eight are not independent). Observed minus forecast, mean
+      (rms):
+      - the free-floor power law +0.041 (0.046), under the KL at all
+        eight, by 0.6 to 4.0 window scatters;
+      - floor 0 +0.036 (0.041), under at all eight;
+      - the exponential +0.007 (0.022), under at five of eight;
+      - the slope's decay +0.005 (0.036), under at five of eight;
+      - no change from the latest 200 steps -0.073 (0.080), over at all
+        eight.
+
+      The two power laws have run under the KL at this horizon; the
+      exponential and the slope's decay have not, and the exponential's
+      rms is about the window's own scatter and its spread together
+      (√(0.019² + 0.012²) = 0.022).
+  - **The prediction for step 5,000: about +8 Elo, one standard
+    deviation about 31.**
+    - The KL at step 5,000 is taken midway between the two forms whose
+      hindcast at this horizon has about no mean error, the exponential
+      (0.729 ± 0.012) and the slope's decay (0.735 ± 0.032): **0.732 ±
+      0.025** (half their gap with their own spreads:
+      √(0.0030² + (0.0116² + 0.0324²)/2) = 0.0245). The free-floor power
+      law corrected by its mean hindcast error gives the same KL
+      (0.6905 + 0.0414 = 0.7319).
+    - On the map: 560.54 - 754.89 × 0.7320 = **+8.0**. The deviation adds
+      the map's line at that KL (15.8), the KL's (754.9 × 0.0245 =
+      18.5), the window's scatter (754.9 × 0.019 = 14.3) and the match's
+      own 12.5: √(15.8² + 18.5² + 14.3² + 12.5²) = **30.9**.
+    - The window's scatter is kept here and in the map's test below as a
+      conservative choice. The steps' own sampling noise is about a
+      fifth of its variance (0.008 to 0.009 of its 0.019, from the
+      steps' first differences over steps 2,001 to 4,500); the rest is
+      slower fluctuation or the curves' misfit. Without the term the
+      deviation here is 27.3, and the test's band ± 40 at x = 0.732
+      (± 39 to ± 43 over x from 0.76 to 0.69) instead of ± 50.
+    - Midway between the two curves the entry of 16:00 named, the
+      free-floor power law (0.690) and the slope's decay (0.735), the
+      match would read +22.5 ± 35.9, or ± 42.5 with the power law's
+      hindcast rms (0.046) as its curve term. That midpoint leans on a
+      curve that ran under the KL at all eight origins of the hindcast,
+      by 0.041 on average (about 31 Elo on the map).
+    - By curve, on the same map: the free-floor power law +39 ± 29,
+      floor 0 +66 ± 28, the slope's decay +6 ± 35, the exponential +10
+      ± 26. On the map of legs 2 to 4 alone the central value reads +0,
+      on legs 3 to 4 alone -7.
+    - **The map's own test is read against the KL when it is known.**
+      With x the window of steps 4,901 to 5,100 (read at step 5,100,
+      about four hours after the match starts; the window 4,801 to 5,000,
+      read as it starts, sits 0.003 to 0.008 higher on these curves, 2 to
+      6 Elo), the map says 560.5 - 754.9 x, one deviation about 25 (the
+      line, the window's scatter and the match). **A reading more than
+      50 Elo from 560.5 - 754.9 x says the straight map of legs 1 to 4
+      does not hold:** at x = 0.732, above +58 or below -42; at 0.71,
+      above +75 or below -25; at 0.75, above +44 or below -56.
+    - Before the KL is read, a reading outside -54 to +70 (two
+      deviations) is off the forecast, through the curve or the map.
+  - **What the step-5,000 match tells apart** (the map's slope, 754.9;
+    the match's own standard error, 12.5):
+    - **The floor-0 power law from the slope's decay: at about two
+      deviations.** 0.080 of KL apart, 61 Elo: 4.9 of the match's
+      standard errors, 3.2 with the window's scatter at step 5,000, 1.9
+      with the curves' own spreads too.
+    - **The free-floor power law from the slope's decay: not by the
+      match alone.** 0.045 apart, 34 Elo: 2.7 of the match's standard
+      errors, 1.8 with the window's scatter, 1.0 with the curves'
+      spreads.
+    - **The exponential from the slope's decay: no.** 0.006 apart, 4.5
+      Elo: 0.4 of the match's standard error. The central value rests on
+      both.
+    - The KL itself tells the power laws from the slope's decay first:
+      2.3 (free floor) and 4.2 (floor 0) window scatters apart in the
+      window of steps 4,901 to 5,100, and the floor-0 law already runs
+      0.027 under steps 4,001 to 4,500.
+    - The entry of 16:00 put this match at about +50 to +70 on the power
+      law and about +20 on the slope's decay.
+  - **The target, +195.6,** is a KL of 0.483 on the four-point map (0.49
+    on legs 2 to 3). The free-floor power law reaches it about step
+    15,000 (11,300 for 0.48 at 16:00), the floor-0 law about step 8,350.
+    The exponential never (floor 0.700 ± 0.017). The slope's decay never
+    on its point estimate (floor 0.63), but its floor is loose: over the
+    redraws its median is 0.552 (16 to 84%: 0.315 to 0.691) among the
+    falling draws, and of all draws 45% put it above 0.483, 26% below
+    it, and 29% give no fit.
+  - **What is not in the prediction.**
+    - **The decode.** The leg's match is the leg's `pi.pt` sampling at
+      temperature 1 with end_turn offset 0 (`raw:t1`) against the
+      reference at its pinned decode (`raw:t0+eo-1.5`), fp16, 800
+      decisive games from seed 900000 (`matches.log`). The map ties the
+      KL to that match only: it says nothing of the network at the
+      reference's decode.
+    - **Departures 12 and 13, and 14 if it comes by step 4,900 as
+      written:** what is taught does not change. Departure 12's step is
+      bit for bit 698442d7's; departure 13's makes the same operations in
+      the same order as b4717c21's, the same to the bit wherever the card
+      repeats itself (`encoder.end_turn_token`'s gradient within 32
+      float32 spacings); departure 14's makes the same values and the
+      same gradient as 9bb85614's. Matches from the fifth leg on pool
+      with legs 1 to 4 (items 12, 13 and 14). No term is put in for them.
+    - **The server.** The fifth match is the first on 0.52.12's server,
+      departure 12's reading of it (0 to 2 games killed expected, against
+      15 in each of the matches at steps 2,000 to 4,000). The killed
+      games fell by their slot's place in the server's order, not by
+      length or outcome (item 12), so no shift is put in.
+    - **The stops,** departure 14's near step 4,619 and pause F's if it
+      is registered before step 5,000: the tool goes on from its saved
+      state, as at each stop so far (no step taken again, the entries of
+      10:05 and 10:24).
+    - **The held-out probe** (0.921 at step 4,519, after 0.790 at 4,500):
+      one reading, the crash barrier, not used.
+    - **A bend in the map.** The line holds on four points, but it must
+      bend before the KL reaches 0 (+560 there).
