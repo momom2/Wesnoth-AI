@@ -781,3 +781,10 @@ could not be read with what the branch held, and the branch gained both:
   process has logged a step) and a spill at two readings in a row past it
   by more than 64 MB. It writes in its own folder only, and names no
   program of the run on its command line.
+- **The stop's timing** (`stop_at_step.py`). The departure's stop falls
+  inside a leg, at a step the tool reaches on its own, so its STOP must
+  land after one step's row of `log.jsonl` and before the next's: the
+  tool reads the file after each step and ends at the one it was taking.
+  The program reads `log.jsonl`'s last row every 5 seconds at Idle
+  priority and writes the STOP once the asked step's row is there; a row
+  seen late is said so (exit 4), and a STOP written by another is left.
