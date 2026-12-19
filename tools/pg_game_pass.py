@@ -310,7 +310,9 @@ class GamePass:
         if isinstance(mems, _HeldMemories):
             mems = mems.on(self.device)
         sink: List[dict] = []
-        with torch.autocast(self.device.type, dtype=self.autocast, enabled=self.autocast is not None):
+        # Under float16 the trunk's linears read their float16 weights from a copy made once a change of the
+        # weights, not cast in each forward: the same gradient to the bit (wesnoth_ai/fp16_weights.py).
+        with self.model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
             streams = self.encoder.embed_staged(staged)
             with self.model.keeping_head_inputs(sink):
                 out = self.model.forward_embedded(streams, memory=mems, packed=self.config.packed)

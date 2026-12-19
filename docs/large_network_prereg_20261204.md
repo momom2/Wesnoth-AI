@@ -1579,6 +1579,625 @@ session to read it.
       calls them; step 7 starts under its own departure.
     - **What stands:** everything else, departure 11's copies-only wait
       included.
+    - **In effect from step 4,211** (2026-12-19, 00:58: the entry of
+      that time in the log at this document's end).
+13. **2026-12-19 (target). The run moves to `main` at 9bb85614 (0.54.0),
+    at a stop between steps after step 4,410 and by step 4,900: the
+    teaching's step reads the trunk's float16 weights from a copy and its
+    dq kernel pads its bins, each read exact on the card by pause C, and
+    together about 2.5 to 4% less time a decision by estimate; Windows'
+    readings are bounded where they hang; the legs no longer ride out a
+    match's own stops.**
+    - **What the teaching computes does not change.** Its step makes
+      the same operations in the same order as b4717c21's, and its
+      groups, its optimizer and its saves are b4717c21's: by
+      construction, by test on the CPU (the same to the bit), and on the
+      card for each of the two changes to the step (pause C: its
+      registration of 2026-12-19, 00:41, and its result, the entry of
+      00:47 to 00:57). On the card that is the same to the bit wherever
+      the card repeats itself. The card does not repeat
+      `encoder.end_turn_token`'s gradient from one take to the next
+      either way, and there it stays within its bar of 32 float32
+      spacings (below). The rest changes what the tool writes in
+      `teach.log`, what the runners do on paths the run has not taken
+      since 2026-12-17, and code step 7 will run.
+    - **The trunk's float16 weights come from a copy**
+      (`feature/fp16-trunk-weights`; pause C read it ADOPT).
+      - Before, under the float16 autocast each linear of the trunk cast
+        its float32 weight and bias to float16 in each of a time step's
+        two forwards (the step is recomputed in the backward): 151.0M
+        weights cast twice a time step. Now the linears read the float16
+        values from the model's frozen copy of the trunk, the one the
+        probe's fused loop already reads (`WesnothModel._weight_copy`),
+        through a node that stands where autocast's cast stood
+        (`wesnoth_ai/fp16_weights.py`). The step enters it at
+        `tools/pg_game_pass.py:302` (`WesnothModel.autocast_with_copy`,
+        `wesnoth_ai/model.py:1278`), its one caller.
+      - The copy is made again at a step's first forward whenever a
+        parameter moved (`PackedTrunkWeights.holds`,
+        `wesnoth_ai/packed_trunk.py:846`) or the weights' version did
+        (`tools/pg_teach.py:511`). Its values are the casts' by the same
+        conversion; its node's backward casts the gradient to float32 as
+        autocast's cast does; the float32 weights stay on the card and
+        take the gradient in `.grad`. It is read only in a block opened
+        outside any other autocast block, as the step's is, or in a
+        checkpoint's recomputation; anywhere else the trunk takes
+        autocast's casts (`reads_copy`).
+      - Exact on the CPU, by test (`tests/test_fp16_weights.py`): every
+        parameter's gradient is autocast's to the bit, over three steps
+        with the weights written between them, with the layers together
+        and in turn, and in the teaching itself (six steps: every
+        gradient and the saved state the same).
+      - Exact on the card (pause C: chunk 143, group 21, 4 game-sides,
+        507 decisions, 130 time steps, the layers together, every launch
+        waited for, against d14dfc12's code): the loss and the six sums
+        the same in all five paired takes; no parameter that the old way
+        repeats differed; `encoder.end_turn_token` within 32 float32
+        spacings by the new way, 16 by the old, inside its bar of 32.
+      - Its time there: 58.05 s a take the old way, 56.07 the new, 3.4%
+        less, the takes of one way within 0.22 s; in processes of their
+        own, 63.14 and 60.91 s.
+      - Its memory there, Windows' count of the process after one take:
+        3,423 MB the old way, which had made the probe's copy first as
+        the teaching's process has from its first probe on, and 3,134 the
+        new. Torch's peak allocated 2,766 and 2,485 MB, reserved 2,996 and
+        2,708. What this does to the levels is under "The card's memory".
+      - When the copy is made changes: at a process's first step and at
+        each step after, where the old code made it at the probe only,
+        every 100 steps, up to 100 steps into a process. A refresh is
+        about 150 copies on the card once a step (96 conversions of the
+        linears to float16, the layer norms' float32 weights), not once a
+        time step. Pause C's paired process made the copy at most once,
+        so its time leaves the refresh out.
+      - The probe reads the same copy, made at the same values: its
+        readings do not change.
+    - **The dq kernel's bins are padded by one float**
+      (`fix/dq-serialized`, which holds `fix/dq-bins-padding`; pause C
+      read it ADOPT).
+      - One declaration in the attention's backward with the distance
+        term: a thread's bins of dS are rows of 65 floats, not 64
+        (`wesnoth_ai/hip_attention_grad.py:163`). The lanes that bin into
+        one entry (all 32 at a token that stands nowhere: the 64 memory
+        slots, the global token and the end_turn token) fall in 32 banks
+        of shared memory, not in one. The arithmetic and the order of
+        every sum are unchanged, and the kernels without the term keep
+        their `Bn[1][1]`.
+      - Exact on the card (pause C, step 3,880's committed group: 933
+        decisions over 236 time steps, every launch waited for): dq, D
+        and the table's gradient equal the old kernel's to the bit at
+        every time step at both head sizes; the checked-out backward's
+        self-test passed; the ten kernels without the term compile to the
+        instructions they had (`same_code.py`); `tests/test_hip_kernels.py`
+        and `tests/test_hip_distance.py` passed on the card, 43 tests.
+        The kernel's indices were checked on the host first (474
+        launches, 1,896 checks, no violation) and on the card at each
+        launch (1,418 checks, none).
+      - Its time there, the kernel alone: 0.939, 0.944, 0.938, 0.939 and
+        0.938 of the old kernel's at the teaching's head size (16 heads of
+        64), and about 0.89 at 32x12.
+      - Rows of 67 read faster still. That is a reading, not a verdict:
+        they are not in this move and would need a check of their own.
+      - Each process builds and self-tests the kernel at its first
+        backward, as before (`wesnoth_ai/hip_distance.py:172`). Should
+        either fail, the steps take the per-segment reference with a
+        warning in `teach.log` (`hip_distance.py:183`,
+        `wesnoth_ai/packed_trunk.py:519`, `_segment_sdpa` with the
+        distance term as a float mask): a correct computation, but not
+        the kernel's bits (its sums run in another order), and many
+        times slower. The reading after the move checks the build line
+        (kill criteria).
+    - **The two together were not read.** Pause C read each against the
+      code it was cut from (dq: 1b4a86c5; fp16: d14dfc12), not both at
+      once nor on b4717c21. They touch disjoint parts of the step, the
+      source of the linears' float16 weights in the forward and one
+      kernel's shared memory in the backward, and each makes the same
+      operations in the same order as the code it replaces, so their
+      composition does: by construction, not read.
+    - **No call near 2 s.** The dq launches pause C timed on step
+      3,880's group at the teaching's head size, the new kernel's among
+      them, took at most 4.4 ms (`result/dq/result.json`,
+      `longest_launch_ms`). The work goes as the square of a time step's
+      tokens (the dq check's README). Taking those 4.4 ms at the group's
+      mean of 1,676 tokens a time step, the heaviest time step of the 14
+      chunks counted (3,542 staged tokens; results of step 5,
+      2026-12-14) needs about 20 ms. The copy's refresh is about 150
+      calls, the largest a conversion of 4,096 x 1,024 to float16 (the
+      fp16 check's README). Both are far below the 2 s at which the
+      display resets.
+    - **The first steps on the new code wait at copies only, as the run
+      does: no serialized stretch comes first.** Pause C's takes waited for
+      every launch, so neither change has run on the card in the run's
+      mode. What that mode leaves unordered is a copy between host and card
+      against the kernels queued before it (departure 11, and the order
+      test of 2026-12-16), and neither change adds or moves one.
+      - The float16 copy is made on the card from the card's own float32
+        weights (`PackedTrunkWeights.build` and `refresh`: conversions on
+        the device), after the step's update has reached the card through
+        `wesnoth_ai/host_copy.py`, which waits (`Teaching._apply`). Only
+        the linears' weights and biases are read from it; the layer norms
+        read their parameters.
+      - Making it is not new to that mode. The old code made or refreshed
+        the same copy at each probe (`_run_hip_fp16_trunk`, through the
+        same `_weight_copy`): 17 probes in processes that waited at copies
+        only, between steps 2,600 and 4,210, with no fault. It is now made
+        again at each step.
+      - The padding is one declaration of the kernel's shared memory. Every
+        index valid in rows of 64 floats is valid in rows of 65, and pause
+        C checked the indices on the host and on the card.
+      - A serialized stretch first would cost a second stop, and would show
+        the composed step with every launch waited for: what each change
+        showed in pause C, not what the run's mode adds. A fault in the
+        run's mode writes `LAUNCH_WAIT` either way (kill criteria).
+    - **Windows' readings are bounded where they hang**
+      (`fix/teach-followups`, 17e89d0d, 0.53.8, CI run 50343187272 green
+      on 62120b1f).
+      - A call into Windows that does not answer in time is given up and
+        left running, with a warning; while two of one kind still hang, the
+        next of that kind is refused at once (`scripts/windows_api.py:57`,
+        `STUCK_CALLS`; `answer_within`, :122). On a reading that answers,
+        the calls are b4717c21's but for one case: when PDH's fill answers
+        `PDH_MORE_DATA` (instances came between the sizing and the fill),
+        the array is sized again from a null buffer, where b4717c21 filled
+        again at the size the failed fill returned (`_formatted`). The
+        answer is the same.
+      - The teaching's reset guard (`scripts/teach_local.py:49`) counts a
+        refusal as a hang. So a second hang anywhere in a process's life,
+        the first not ended, stops the run as a reset does: exit 5, and
+        `LAUNCH_WAIT` under `--wait-copies-only`. Before, it took two hangs
+        in one check. How often a reset query hangs in the run is not known
+        from a line: at b4717c21 a hung one leaves none. It would show in
+        the time from one step's line to the next beyond the step's own
+        seconds, where the guard runs and a hung query holds 120 s: over
+        the 78 such times of steps 4,212 to 4,289 (03:03; none there
+        follows a probe) the longest is 4.7 s and the median 0.8 s, so no
+        reset query has hung on b4717c21. The in-process memory reading has
+        answered at every step since it came in, at step 4,211 with
+        b4717c21: 79 steps to step 4,289 (no `others_mb` of None in
+        `log.jsonl`). Both counts are given again at the move.
+        `teach.log`'s one "no reading of the card", at step 2,994 on
+        2026-12-17, was PowerShell's.
+      - A reset query that fails part way counts the events it read
+        before its error, with a warning, where it read as none.
+      - A refused memory reading reads as no reading. In the teaching that
+        is `card_memory`'s None (`tools/pg_teach.py:138`): the process
+        ends for room (exit 7) and the next takes its layers in turn, as
+        after a failed reading before. In the runners' yield checks it
+        reads as no memory held, and the engines' time decides alone, as a
+        hung reading read before; a third hung reading is no longer
+        waited for.
+      - PDH's sizing of a counter's array is bounded at 8 tries.
+      - `teach.log`: a chunk's replay line comes after its workers are
+        closed; the probe's games get a replay line at a process's first
+        probe (`pg_teach.py:526-535`); the line of a log rewritten at a
+        restart says what it moved or dropped. The rows of `log.jsonl` and
+        `probe.jsonl` are unchanged.
+      - Read beside the card before the move:
+        `training/metrics/pdh_beside_hip_20261218`, from 62120b1f (this
+        branch's head), in a process holding a ROCm context and 1,024 MB
+        (2026-12-18, 18:45:33): 2,000 memory readings, none missing,
+        0.82 ms at most, each finding the process's own memory; 40 reset
+        readings, 11.2 ms at most, none counted. Exit 0.
+      - Tests: `tests/test_windows_api.py` (no call made while two hang;
+        the sizing bound; a partial count), `tests/test_gpu_yield.py`,
+        `tests/test_pg_teach.py` (a refused reset query stops the
+        teaching; the order of the replay lines; the log's rewrite).
+    - **Code moved, not changed.** `value_cross_entropy` and
+      `lambda_weights` moved from `tools/pg_game_pass.py` into
+      `wesnoth_ai/pg_loss.py`, and `REPLAY_TALLIES` from
+      `tools/pg_teach.py` into `tools/pg_positions.py` with
+      `disagreements`: each body the same, compared by its source on
+      2026-12-19. `scripts/match_local.py`'s two sides moved into
+      `scripts/match_sides.py`, the same definitions but one word of a
+      docstring. The loop pass's partial saves and the loop's play moved
+      too (idle until step 7, below).
+    - **The runners** (`fix/runners-followups`, 116e802a, 0.53.11, CI run
+      50360726842 green on 753c11ab). Against b4717c21 the legs, the
+      match and the small loop differ only after a start of the display
+      driver, at a match's own stops, in one line of `runner.log`, and in
+      the small loop's default play cut.
+      - **The legs do not ride out a match's own stops**
+        (`scripts/teach_legs_local.py:432`; `OWN_STOPS`,
+        `scripts/match_local.py:117`): exit 2 (a STOP file in its folder)
+        and exit 5 (a display reset, or its own `DRIVER_ENDS_MAX`-th end
+        at a start of the driver). After either, they no longer ask
+        Windows for the driver's starts. A match's exit 5 with a start in
+        the window now stops the run, where the match was played again;
+        its exit 2 is recorded as it is. The small loop already did both,
+        and is unchanged there.
+      - **The match itself, after a start of the display driver:** at its
+        `DRIVER_ENDS_MAX`-th end in a row it writes STOP, exits 5 and is
+        not fitted, where it exited 1 and was fitted; a STOP file found
+        while the driver settles gives exit 2, not fitted, where it gave
+        exit 1, fitted. No runner rides out again an end that followed one
+        of the match's own ride-outs, so no start is ridden out twice.
+      - **The legs read the match's driver ends from its `warnings.log`**
+        (the lines `result.json`'s `driver_ends` holds) and write
+        `LAUNCH_WAIT` for them however the match ended, an end with no
+        status and exits 2 and 5 included. The text is unchanged.
+      - **When the legs stop at a match, `LAUNCH_WAIT` names that stop
+        first:** a reset's reason as before, or "the match at step X
+        stopped itself (rc 5)" with the match's STOP text. When the
+        match's own STOP stands, the run's STOP names it and says to
+        delete both.
+      - **One line of `runner.log`:** at the `DRIVER_ENDS_MAX`-th end in
+        a row, `DriverRideout.ended` (`scripts/local_machine.py:212`) says
+        the part does not run again, where it said it runs again. The
+        other lines, `warnings.log` and the STOP texts are unchanged.
+      - Tests: `tests/test_driver_rideout.py` (five new: the legs do not
+        play again a match that stopped itself; `LAUNCH_WAIT` names the
+        stop first; the wait comes back however such a match ended; inside
+        the legs and inside the loop, a match is not played again for a
+        start it rode out), `tests/test_match_local.py` (the match stops as
+        at a reset after its ends in a row; a STOP found while the driver
+        settles).
+    - **The legs' matches compute what they did.** The server
+      (`tools/serve_loop.py`) and the match's command are unchanged since
+      b4717c21. A forward outside the copy's block calls the trunk as
+      before (`WesnothModel._trunk_options`), the frozen copy the fused
+      loop serves holds the same values (it also keeps its parameters'
+      version counters now, which no forward reads), and the dq kernel
+      runs only in a backward, which a match never takes. Matches from
+      this leg on pool with legs 1 to 4; the fifth leg's match is still
+      departure 12's reading of the server. Its games record the new
+      version as their code (`tools/elo_eval_game.py:464`).
+    - **Carried but idle until step 7:** the float16 copy in the loop's
+      pass (`tools/pg_game_pass.py --fp16 --packed-trunk`), which runs no
+      probe and so holds the copy (302 MB) from its first time step where
+      it held the casts during each step: the same peak is expected, and
+      is read from step 7's first rounds (`peak_memory_mb`), not here. The
+      pass's partial saves in `tools/pg_partial.py`: a save from before
+      the move would be refused for its code version, and none exists.
+      The small loop's count of driver ends per set of games, and its
+      default play cut (a game killed at 35 minutes where 60), which step
+      7's command does not reach: it passes `--play-cut-min 120`, so
+      `--per-game-timeout-min 60` and `--time-budget-min 110.0` as before
+      (`scripts/simple_loop_play.py:48`). Step 7 starts under its own
+      departure.
+    - **The Rust core does not change.** `rust/` is the same at 9bb85614 as
+      at b4717c21 (`git diff --quiet b4717c21 9bb85614 -- rust/`), the
+      phase stays 44, and no wheel is installed. `tools/kernel_status.py`
+      then reads as at b4717c21: "phase 44 | source 44 | adapter 44 |
+      current" (read in the repository's venv on 2026-12-19 at a scratch
+      merge of the three branches into 2b5af877, whose code is 9bb85614's
+      but for the version; the ROCm venv is read at the move).
+      `fix/rust-dead-exports` is not in this pin: it waits for the move
+      after this one.
+    - **The command line is unchanged.** No option of
+      `scripts/teach_legs_local.py`, `scripts/teach_local.py`,
+      `tools/pg_teach.py` or `scripts/match_local.py` was added, removed
+      or changed (one help text was). The chain starts the legs' runner
+      with the flags it passes today.
+    - **The card's memory.**
+      - **No level reads what the teaching holds itself.** The choice of
+        the layers reads what the other programs hold (`Teaching._layers`,
+        `tools/pg_teach.py:445-464`, from `card_memory`, :138-149, which
+        leaves the tool's process out), and so do the runners' levels
+        (`GpuYield.busy_now`, `scripts/gpu_yield.py:273`, with the run's
+        process tree left out, `scripts/local_machine.py:438`). `own_mb`
+        is recorded in `log.jsonl` and decides nothing. So no level
+        moves; what the tool holds changes only the room each level
+        leaves.
+      - **The layers kept together** (every step since 3,112): a step
+        holds about what departure 9 counted. Its level of 3,700 MB
+        counted on 3,975 MB for the heaviest step kept together, from a
+        pass of group 27 in a process of its own, which held autocast's
+        casts through the step and, by its record, no probe's copy (the
+        entry of 2026-12-14, 14:09: torch
+        2,760 MB allocated, 3,702 MB in Windows' count; the formula's
+        1.185 and 432 MB carried it to 3,542 tokens). The new code holds
+        the copy in the casts' place: in pause C's paired process the
+        old way's first take, before any copy, peaked at 2,477 MB
+        allocated and the new way's at 2,484 (takes 1 and 2).
+        - The about 290 MB the new code saves (pause C, in processes of
+          their own: 2,485 against 2,766 MB at torch's peak, 3,134
+          against 3,423 MB in Windows' count) is against the old code
+          once it has made the probe's copy. Departure 9 did not count
+          that copy, and the run held it from each process's first
+          probe on. `own_mb` has read up to 4,070 MB (from step 2,763,
+          in a process whose first probe was at step 2,600), above the
+          3,975.
+        - So the levels stay; raising them would be a departure of its
+          own.
+      - **The layers in turn** (a process started for room while the
+        other programs hold 3,400 MB or more): not read on the card. Such
+        a process now makes the copy at its first step, where the old
+        code made it at its first probe. Before that probe it may hold up
+        to 302 MB more than the old code (the layers' backward sets its
+        peak, and the copy is held through it); after it, no more (the
+        fp16 check's README, "Layers in turn"). Of the steps from 1,813
+        on, whose lines in `log.jsonl` record the choice, 36 were taken
+        in turn (1,964 to 1,999; read to step 4,235), none after a
+        probe, at 2,429 to 2,557 MB (departure 10's check 2).
+        - **Departure 10's kill criterion is restated:** a process in
+          turn after a restart for room that holds more than 3,021 MB
+          (its 2,719 MB and the copy's 302) puts every step back in turn,
+          and is recorded. At 2,719 MB the copy alone could fire it.
+        - **The runner's level of 5,100 MB** counts on 2,569 MB for a step
+          in turn (8,176 - 2,569 - 500 = 5,107: results of step 5,
+          2026-12-14). With the copy, up to 2,871 MB: about 200 MB of
+          margin under the card's 8,176 rather than 500, for such a
+          process before its first probe, as the old code already left
+          after one. Departure 9's exposure applies: Windows moves memory
+          off the card and the step slows, which is no fault. The level
+          stays at 5,100 MB.
+      - **The matches** hold what they held: the match's 4,650 MB
+        stands.
+    - **What it should gain, and the source of each figure.**
+      - The float16 copy: 3.4% of one group's time with every launch
+        waited for (pause C). In the run's mode the casts' launches did
+        not wait, and the audit's estimate of the casts' own time on the
+        card, from bandwidth, is 9 to 10 ms of about 368 ms a time step,
+        2.4 to 2.7% (the fp16 check's README, "What changed"). The
+        refresh once a step moves about 0.9 GB on the card: a few
+        milliseconds a step, by estimate.
+      - The padded bins: 0.94 of the dq kernel's own time at the
+        teaching's head size, serialized. Its share of a step is not
+        read. The serialized profile of 2026-12-15 puts the attention's
+        backward, dq and dk/dv together, at 8.5 s of 87.6 s, so the
+        padding gains at most 0.6% of a step, and less, since dq is one
+        of the two kernels.
+      - Together, about 2.5 to 4% less time a decision, an estimate. The
+        run's own reading below is the gain of all of it at once, in the
+        run's mode; it does not apportion it.
+    - **The speed reading, and the number that decides.** Read from
+      `log.jsonl`, as departure 11 read its own: seconds a decision as
+      the ratio of the sums, R = (the steps' `seconds` summed) / (their
+      `decisions` summed). It is taken over the first 100 steps after the
+      move that keep their layers together, against the last 100 steps
+      before it that do.
+      - **Only steps of the copies-only mode count.** A step enters
+        either window only if the run of the tool that took it is named
+        "copies waited for" in `runner.log` and no `LAUNCH_WAIT` stood.
+        `log.jsonl`'s rows do not record the wait. A serialized step
+        takes about 30% longer (departure 11: 126.1 against 97.2 ms a
+        decision on one driver). A serialized stretch pauses the count
+        and does not enter the reading.
+      - **The standard error** of each window is that of its ratio: sqrt(Σ
+        (s_i − R·d_i)² / (n(n − 1))) / mean(d), where s_i and d_i are a
+        step's seconds and decisions and n = 100. That of the difference is
+        the two combined in quadrature.
+      - Slower after the move by more than two standard errors of the
+        difference: the pin moves back to b4717c21 at the next stop
+        between steps, recorded under this departure, and the cause is
+        read before the changes are proposed again. b4717c21 is the code
+        the run has run, and going back to it needs no new commit. The
+        Windows and runner changes go back with it, and come again at
+        the next move, with the step's changes or apart once the cause
+        is found. A pin that kept them without the step's changes would
+        be new code, with its own CI and its own departure.
+      - Otherwise the pin stays, within two standard errors either way
+        included: what is taught is the same, so the move has no other
+        cost.
+      - The gain is recorded with its standard error either way. Over the
+        last 100 such steps before departure 12's move (4,111 to 4,210),
+        92.6 ± 1.8 ms a decision, and over the 100 before them (4,011 to
+        4,110, the same code) 96.2 ± 2.1. Two standard errors of a
+        difference are then about 5.1 to 5.5 ms, 5.5 to 5.9% of a
+        decision's time. Those two windows of one code differ by 3.7 ms
+        (4.0%), inside that band. The 2.5 to 4% expected is below the
+        reading's resolution, so a gain of that size is recorded as not
+        resolved. (The
+        mean of the steps' own ratios, another estimate and not departure
+        11's, reads 89.1 ± 1.4 ms on 4,111 to 4,210, with two standard
+        errors of a difference of about 3.9 ms, 4.4%: also above the
+        gain expected.)
+      - **Read also over every such step of the fifth leg,** as a reading
+        and not a criterion: the steps from 4,211 to the stop against those
+        from the relaunch to step 5,000, by the same estimator, recorded
+        when the leg ends. With a stop near step 4,500, about 290 steps
+        before and 500 after, two standard errors of the difference come to
+        about 3% (from the 1.8 and 2.1 ms of the two windows of 100 steps
+        above), the size of the gain expected.
+      - **Nothing in the rows sharpens it** (read on 2026-12-19, before the
+        move). A step's seconds fitted on its time steps and its decisions
+        leave 16 to 18% of a step unexplained (fitted on steps 3,811 to
+        3,910 and on 4,011 to 4,110), and the two windows of one code above
+        then differ by -3.5 ± 2.6%, no closer than by the ratio. What sets
+        a step's time beyond its size, the tokens of its time steps, is not
+        in `log.jsonl`.
+      - Departure 12's own speed criterion is read on its 200 steps
+        (4,211 to 4,410), all before this move.
+    - **One factor at a time.** Each change to the step has its own
+      registered number and verdict: pause C's rules for dq and for the
+      float16 copy, each read on the card against the code it was cut
+      from. The reading in the run is a joint guard on time only, not a
+      verdict on either. The Windows changes in the tool run outside a
+      step's `seconds`: the layers' reading and the reset guard come
+      before and after `next(gradients)`, whose `seconds` the row
+      records (`tools/pg_teach.py:594-603`). The runners run in
+      processes of their own beside it.
+    - **Before the move, the run's session checks:**
+      1. The pin is 9bb85614 itself, the merge of
+         `feature/fp16-trunk-weights` and the last of the three merges this
+         move carries (`git log --first-parent origin/main`:
+         `test/pause-c-20261219`, `fix/dq-serialized`, and it). What `main`
+         holds above it, this departure and pause D's registration among
+         it, is not the run's code: the worktree is moved to the commit by
+         its hash.
+      2. CI green on the pin, lint and both tiers: run 50416817017 on
+         9bb85614, success, both jobs (`suite`, which runs `ruff check .`
+         and `pytest -m ""`, and `shell`), read again by the run's session
+         on 2026-12-19.
+      3. The tool ended at the STOP (`runner.log`: "the tool stopped (exit
+         2)"), no program of the run alive, no `LAUNCH_WAIT` or `LEG_OPEN`,
+         and no display reset or driver start since the leg began.
+      4. The pinned worktree clean at b4717c21 (`git status --porcelain
+         -uno` empty), moved by `git checkout --detach 9bb85614` with the
+         run stopped, and clean at the pin after.
+      5. `rust/` unchanged from b4717c21 to the pin, and
+         `tools/kernel_status.py` from the pinned worktree reading "phase
+         44 | source 44 | adapter 44 | current" in both venvs. No wheel
+         is installed.
+    - **The stop and the relaunch.**
+      - The stop comes between steps after step 4,410, where departure
+        12's speed criterion is read, so that departure 12's 200 steps
+        after its move and this departure's 100 steps before its own lie
+        on b4717c21.
+      - It comes by step 4,900, so that this departure's 100 steps after
+        the move are read before the leg ends at step 5,000. Steps taken
+        in turn or serialized do not count, so with any of them the
+        latest stop is earlier by as many.
+      - A stop past that point is allowed: the reading then runs on into
+        the sixth leg, after the fifth leg's match, and its entry says
+        so.
+      - Pause D (note 1's card check) may share this stop under its own
+        registration and the run's session's seven conditions: the STOP's
+        text then begins "pause D, 2026-12-19:", and if a program of the
+        user's works on the card at the stop the move goes alone and the
+        pause waits. Note 1's check runs from its own worktree and refuses
+        a checkout under the pinned root (its README, "Running it"), so
+        the pin may move while it runs. Without pause D the STOP's text
+        begins "departure 13, 2026-12-19:".
+      - The relaunch comes once checks 1 to 5 hold, and, if pause D ran,
+        after its `ENDED` and its relaunch check reading 0. The run's
+        session then deletes its STOP file, since the tool runs nothing
+        while one stands (`tools/pg_teach.py:573-575`) and the runner
+        starts no part (`scripts/teach_legs_local.py:486`). Then it
+        starts the restart task, which refuses while a runner is alive.
+    - **Read after the relaunch:**
+      - `runner.log`'s leg line names the code as 9bb85614, with no
+        "+dirty", and "copies waited for".
+      - `teach.log` of the first process: "hip distance attention
+        forward: built for gfx1032" and "backward: built for gfx1032",
+        and no "unavailable"; no warning of `windows_api`; the replay
+        lines with no "not 0".
+      - The tool took its state and went on from the step it saved, in
+        the same chunk. A STOP saves at the stop, so no step is taken
+        again and no `log.retaken.jsonl` is expected.
+      - `own_mb` on the steps kept together: a reading, not a criterion.
+        - Windows' count follows torch's pool, not its peak. In pause C's
+          seven takes it read torch's reserved memory plus 426 to 427 MB.
+          The pool only grows in a process (`own_mb` never fell from one
+          step to the next within a process, steps 1,813 to 4,235), and
+          the largest group so far sets it.
+        - So the about 290 MB saved shows in torch's peak (pause C) and
+          may not show in `own_mb`. In the run the probes have not moved
+          it: across each probe a process made from step 2,600 to 4,200,
+          it moved by 0 to 64 MB.
+        - The b4717c21 process read 3,132 MB on steps 4,212 to 4,214,
+          3,260 from 4,215 and 3,389 from 4,230 (read to step 4,235),
+          all before its first probe, as its groups grew. The new
+          process's is compared with that one's at a like number of
+          steps into the process and a like largest group so far
+          (`time_steps`), not at a like group alone.
+      - The 100 steps of the speed reading.
+    - **Kill criteria.**
+      - **Which departure a failure belongs to.** Departure 12's first
+        criterion covers the fifth leg's steps from 4,211 up to this
+        departure's stop: a failure there sends the pin back to
+        698442d7, as departure 12 says. From this departure's relaunch
+        on, a failure is this departure's: the pin goes back to
+        b4717c21, and the cause is found first. If the cause found lies
+        in what departure 12 moved, the pin goes on back to 698442d7
+        under departure 12.
+      - The tool refuses its state at the restart, or a step after the
+        move fails in a way it did not before: the pin goes back to
+        b4717c21, and the cause is found before the move is tried
+        again.
+      - The first process after the move logs no "backward: built for
+        gfx1032", or logs "unavailable" for the distance attention: the
+        new kernel did not build or failed its self-test, and the steps
+        would run the per-segment reference. The run is stopped with a
+        STOP file, the pin goes back to b4717c21, and the cause is found.
+      - The speed reading, on its copies-only steps, slower by more than
+        two standard errors of the difference: the pin goes back at the
+        next stop (above).
+      - A display reset, a HIP error, a failed leg, or any other end that
+        is not an ordinary one: the runner writes `LAUNCH_WAIT` as
+        departure 11 says, and the run goes on serialized until the cause
+        is found and recorded; its serialized steps stay out of the speed
+        reading. A cause in the moved code also sends the pin back to
+        b4717c21.
+      - An exit 5 on a reset query that hung (the STOP's text: "the
+        display-reset check gave no count twice") with no event 4101 in
+        Windows' System log is a hung query of Windows, and not the card's:
+        it is recorded as such, with the warnings of `windows_api` in
+        `teach.log`, and the run's session then removes `LAUNCH_WAIT` and
+        starts the run again.
+      - Departure 10's, as restated above: a process in turn after a
+        restart for room above 3,021 MB.
+      - Departure 12's second and third criteria stand for its own
+        readings: its 200 steps after its move (4,211 to 4,410), and
+        the steps taken again after its restart (none: it saved at the
+        stop).
+    - **Going back** is a checkout of b4717c21 in the pinned worktree at
+      a stop, and a relaunch. Nothing saved changes form: `Teaching.save`,
+      `state.pt`, `config.json` and the rows of `log.jsonl` are
+      b4717c21's, and the copy and the kernel are made in each process
+      and saved nowhere.
+    - **What is not shown.**
+      - The two step changes together on the card, and on b4717c21's
+        code: the same operations in the same order by construction, not
+        read.
+      - What either gains in the run's mode, apart: the 100 steps read
+        their sum.
+      - The copy with the layers in turn, and the copy's refresh once a
+        step: neither was in pause C's takes.
+      - The copy in the loop's pass (step 7).
+      - The dq kernel's share of a step; rows of 67.
+      - The refused and partial Windows readings and the runners' new
+        stops on a driver start: tested on the CPU with fakes only. No
+        driver start since 2026-12-17, and no failed memory reading since
+        the in-process reading came in at step 4,211.
+    - **Note 1 (`fix/exact-no-copies`) is not in this move:** its card
+      check runs as pause D, registered apart, and if it reads ADOPT its
+      forms reach the run at a later pin move under a departure of their
+      own.
+    - **Every file the move changes**, against b4717c21 (by a static
+      reading of the imports and of the scripts named in the code, from the
+      chain, `training/metrics/large_network_20261204/chain_20261207.py`,
+      unchanged, and the legs' runner, at a scratch merge of the pin; 152
+      files reached):
+      - What the teaching computes, the same operations in the same order:
+        `wesnoth_ai/fp16_weights.py` (new), `wesnoth_ai/model.py`,
+        `wesnoth_ai/packed_trunk.py` and `tools/pg_game_pass.py` (`_step`),
+        from `feature/fp16-trunk-weights`;
+        `wesnoth_ai/hip_attention_grad.py`, from `fix/dq-serialized`.
+      - Around the step, in the teaching's tool and its guard:
+        `scripts/windows_api.py`, `scripts/teach_local.py` (its docstring;
+        its behaviour through `windows_api`), `tools/pg_teach.py` (the
+        replay lines), `tools/pg_positions.py` and `wesnoth_ai/pg_loss.py`
+        (code moved in), `tools/pg_game_pass.py` (code moved out), from
+        `fix/teach-followups`.
+      - The runners, the chain's process included, and the matches:
+        `scripts/gpu_yield.py` (its docstring; its behaviour through
+        `windows_api`), from `fix/teach-followups`;
+        `scripts/teach_legs_local.py`, `scripts/local_machine.py`,
+        `scripts/match_local.py` and `scripts/match_sides.py` (new, moved),
+        from `fix/runners-followups`.
+      - Idle until step 7: `tools/pg_partial.py` and
+        `tools/pg_game_pass.py` (`run`), from `fix/teach-followups`;
+        `scripts/simple_loop_local.py` and `scripts/simple_loop_play.py`
+        (new), from `fix/runners-followups`; the copy in the loop's pass.
+      - The version alone: `wesnoth_ai/__init__.py`, which a match's
+        games record as their code and the loop pass's partial save
+        checks.
+      - Nothing the run executes: `tools/diff_replay.py` (a docstring
+        paragraph and a help text), from `fix/teach-followups`; 16 test
+        files;
+        `README.md`, `CLAUDE.md`, `BACKLOG.md`, `docs/status.md` and this
+        document; and 58 files under `training/metrics/`: pause A's,
+        pause C's, the dq and fp16 checks', the in-process readings',
+        the staging study's, the advancement reading's, and the count of
+        command kinds.
+    - **What stands:** the levels (3,400 and 3,700 MB for the layers,
+      5,100 for the runner, 4,650 and the cap of 8 for a match), the legs
+      of 1,000 steps, the groups, the learning rate, the probe every 100
+      steps, the matches' players, decode, 800 decisive games and 20-minute
+      limit, departure 11's wait at each copy only, and departure 12's
+      readings.
+    - **Whose text this is.** The improving session drafted it, with a
+      review of its own. The run's session read it against the code at
+      9bb85614 and the run's logs before writing it here (2026-12-19, 02:58
+      to 03:08): the files changed (20 outside the documents, the tests and
+      the records), `rust/`, the CI run, the line references, the two speed
+      windows, the steps taken in turn, the build lines' wording in
+      `teach.log`, that only the trunk's linears read the copy, and that a
+      step's update moves the weights' version, so that the copy is made
+      again (`Teaching._apply`, `tools/pg_teach.py:511`). It fixed the pin
+      at 9bb85614, and added the reading over the whole leg, the count of
+      hung reset queries, the reason for no serialized stretch and the
+      handling of a hung query.
 
 ## Results
 
@@ -3532,3 +4151,574 @@ they raise it.
     beside a ROCm context, every one answered (0.8 ms at most) and each
     seeing the process's own memory, 40 readings of the resets, none
     counted. Departure 12 stands as written.
+- **2026-12-19, written at 00:41: pause C, two card checks in departure 12's stop, registered
+  before it runs** (drafted on 2026-12-18).
+  About 20 minutes of the card, in the stop the run makes for departure 12's move, before the
+  fifth leg's match. It is held to 36 minutes from the runner's start to `CARD_DONE`. Its detail is
+  `training/metrics/pause_c_20261219/README.md` on `test/pause-c-20261219` at cd06afed (CI green,
+  run 50410560607). Where the two differ, this entry stands. The result lands here and there,
+  whatever it says.
+  - **Why.** Departure 13 may carry two changes to the teaching's step, each only once a card
+    check reads it exact:
+    - the dq kernel's padded bins (R5 of the audit of 2026-12-18; `fix/dq-serialized` at
+      79c2da0e, which holds `fix/dq-bins-padding`'s bf8a1577);
+    - the trunk's float16 weights read from a copy (R8; `feature/fp16-trunk-weights` at
+      1b213ef2).
+
+    Both need the card with the teaching stopped, so they ride departure 12's stop rather than
+    cost one of their own.
+  - **What runs.** This session launches `run_pause_c.py` detached (`launch_pause_c.ps1`, the
+    repository's CPU venv) within 4 minutes of the run's session's "stopped". In order:
+    - **The checks before the pause:** the pause's own STOP file; no `LAUNCH_WAIT` or
+      `LEG_OPEN`; no tool of the run alive; no display reset or driver start in the last hour;
+      each check's worktree at its commit and clean; and the wheel the ROCm venv imports
+      serving each. Each git call (20 s) and each run of `kernel_status.py` (60 s) is ended
+      with its whole process tree past its timeout.
+    - **The user's programs,** from Windows' counters: the engines' time and the card's memory,
+      each query given up past 20 s.
+      - An engine at 25% or more, or 3,600 MB held by other programs, is the user's.
+      - In the runner's own readings, a counter that cannot be read counts as the user's too.
+        `scripts/gpu_yield.py` reads one that failed as no use and no memory, so a reading
+        with no process on the engines or no adapter is taken as the user's.
+      - A reading that says the user's is taken again 10 s later, and the second reading
+        decides.
+      - If the card is theirs, the pause ends at once with nothing on the card. Departure 12's
+        move then goes alone, and pause C waits for a later stop.
+    - **The card probe** (below).
+    - **dq:** `dq_bins.py card --cut-min 8` from `C:\Users\momom2\wt\dq2`, on step 3,880's
+      committed group. Cut at 14 minutes; about 5 expected. Ended at once if its kernels' tests
+      skip for want of the card (below, "How dq's ends are read").
+    - **fp16:** `one_group_both_ways.py --rounds 609 1027` from `C:\Users\momom2\wt\fp16`, on
+      the group the teaching takes next. It starts only with 20 minutes of the pause left and
+      the card free of the user's programs, and is cut at what is left less 1.5. About 12
+      expected.
+    - **`CARD_DONE`,** once no process of the pause is alive. Then, on the CPU, one reading of
+      Windows since the pause began, and `ENDED` within 2 minutes.
+
+    Before each check, in order: its minutes left (read before any query of Windows); the run's
+    folder and processes as the checks found them; no display reset or driver start since the
+    pause began; no `ABORT`; the user's programs; its minutes again.
+  - **Every launch is waited for; nothing of pause C runs unserialized.**
+    - The probe, both checks and every process they start run with `AMD_SERIALIZE_KERNEL=3` and
+      without `AMD_SERIALIZE_COPY`. That comes from `run_tool`'s `serialize=True`, and from the
+      probe's own environment, which the probe checks and refuses otherwise.
+    - dq refuses (exit 2) unless all three of its parts would wait at every launch. Its
+      timing's process and its tests' pytest each refuse any other mode.
+  - **The dq kernel's indices are checked on the host before it is launched,** in `dq_bins.py
+    card` at 79c2da0e:
+    - `dq_bounds.host_check`, through `host_bounds` (`dq_bins.py` line 474), runs on the exact
+      group, shapes and sources the card will launch (8 kernels on 474 launches), before
+      anything is compiled or launched. Step 3,880's committed reading: 1,896 checks, no index
+      out of bounds.
+    - On the card, `dq_bounds.Guard` checks each dq launch on its own arguments just before it
+      is made: the timing's (line 302), the checked-out backward's self-test (line 368) and the
+      kernels' tests (`dq_guard_plugin.py`).
+    - The timing refuses, before its first dq launch, a compiled kernel whose static shared
+      memory is under what its source declares (line 398).
+    - Any of these refusals is dq's exit 2, read as NOT RUN: no verdict, an ordinary end, and
+      fp16 runs. That holds while the statuses of dq's parts beside the refusal are a
+      refusal's own. A crash's status or a cut beside it is a fault, and any other status is
+      NOT READ.
+  - **No call near 2 s.**
+    - dq's timing makes no launch whose extrapolated time passes 100 ms. One that takes longer
+      ends the timing (exit 3, no verdict).
+    - fp16's calls are the teaching's own, less the casts.
+    - The probe's largest call is a 64 x 48 by 48 x 32 product.
+  - **The card probe** (`card_probe.py`).
+    - **What it does.** A fresh ROCm process (`-I`, an empty temporary folder, every launch
+      waited for) computes, in float32 and float16, a product, an elementwise op and row sums of
+      whole numbers made on the device, all under 2,048. It reads them back once and compares
+      them bit for bit with exact integer arithmetic on the CPU.
+    - **Its cut.** Past 120 s its process tree is ended (terminate, 5 s, kill, 5 s), with no wait
+      past that. A process that would not end is named.
+    - **In the runner,** once, before the first check. Its log is read once it has ended. If it
+      does not read right, no check runs:
+      - a fault (exit 5) when its end may be the card's: a process that would not end, a HIP
+        error's text in its log, no end within 120 s, a status none of its own (0, 1, 2), or a
+        display reset or driver start since the pause began;
+      - otherwise a stop, exit 2, with `NOT_ORDINARY`.
+    - **In `--check-relaunch`,** afresh, after the last part and after the user's programs are
+      read. It never runs on a card that is theirs or whose counters were not read. With it, a
+      step that fails after the relaunch is the new code's and not the pause's.
+  - **What decides.** Each check's own rule, written on its branch before it runs:
+    - **dq:** rows of 65 are adopted when all three hold:
+      - its kernels' tests pass, and `same_code.py` reads the ten kernels without the term
+        identical;
+      - dq, D and the table's gradient equal the old kernel's to the bit at every time step at
+        both head sizes, and the checked-out backward's self-test passes;
+      - the new kernel's total is below the old one's at each of 5 repeats at 64x16.
+    - **fp16:**
+      - ADOPT when it is exact on the card (the loss and the six sums the same in all five
+        paired takes, and each parameter within what the old way repeats) and faster by more
+        than two takes of one way differ;
+      - DO NOT ADOPT when it is not exact, or slower by as much;
+      - OPEN otherwise.
+    - **How dq's ends are read beyond its exits:**
+      - a test of its kernels skipped for want of the card is NOT READ. The kernels' library
+        catches its errors, a HIP error among them, and logs them where pytest's capture hides
+        them. Tests that all skip end 0, and dq would then go on to its timing on the card, so
+        the runner reads the skip lines as pytest prints them at its end and ends dq at once.
+        Before the timing's first launch come dq's reading of the display resets, two git
+        calls, the timing process's start, torch's import and three compiles. The runner looks
+        every 2 s, so it ends dq before that launch in the usual course, without a guarantee.
+        `results.json` records whether the timing's process had been started
+        (`timing_started`);
+      - its tests cut at 8 minutes are a fault once their pytest ran: seen by the runner, which
+        looks every 2 s, or shown by output after the line of the machine's pytest lock;
+      - cut while they waited for that lock, with neither, they are NOT READ.
+    - **What the verdicts do.** ADOPT lets the change go into departure 13's pin move, which needs
+      its branch merged and its own departure. Anything else keeps it out, with the reading
+      recorded. The verdicts do not hold up departure 12's relaunch.
+  - **Kill criteria (pause A's).**
+    - **A fault ends the pause at once** (exit 5, `FAULT`). Nothing more runs on the card, and
+      the run's session is told. A fault is any of:
+      - a display reset or a start of the display driver, during or between the parts, or since
+        the pause began in the one reading after `CARD_DONE`. A count of the resets that cannot
+        be read, or is not read within 100 s, counts as one;
+      - a HIP error's text in a part's console or logs, "returned hipError" included. In dq's and
+        fp16's logs it is read every 2 s while the check runs, and the check is ended on sight.
+        The probe's log is read once the probe has ended (at most 120 s and its kill). In the
+        kernels' tests, which run with `-q` and without `-x`, a failed test's text reaches the
+        log only in pytest's report as it ends, after the other tests have run;
+      - a crash's status, or a check's exit 5;
+      - a part still alive at its cut (it may have hung);
+      - a process of a part still alive 8 s after its end. `CARD_DONE` is then not written;
+      - the probe's end that may be the card's;
+      - an end of dq's read as a fault.
+    - **After a fault.** The run's session relaunches nothing until the card is shown to compute.
+      If its compute side is down, the restart of the machine is the run's session's to order,
+      not this session's.
+    - **An end that is none of the check's own** (NOT READ) stops the pause too: no later part
+      starts on the card (exit 3).
+    - **The user's programs.** At the start, the pause ends at once with nothing on the card
+      (exit 2). Before dq or fp16, that check does not start and the pause ends (exit 2, no
+      fault). In both places the runner's reading takes counters it cannot read for the user's.
+      During a check, the check reads them itself and stops itself when they take the card (its
+      exit 2, read as STOPPED), and the pause ends there. That reading, `scripts/gpu_yield.py`'s
+      own, takes a counter it cannot read for a free card.
+    - **`OPEN` stands while a part runs on the card;** `NOT_ORDINARY` records every end not read
+      as ordinary. Any of `FAULT`, `NOT_ORDINARY` or `OPEN` left standing means `LAUNCH_WAIT` in
+      the run's folder before the teaching goes on. The run then goes on serialized until the
+      cause is found and recorded.
+  - **The relaunch check** (`run_pause_c.py --check-relaunch`, after `ENDED` and before the STOP
+    file goes):
+    - 0: clear, and a fresh card probe read right;
+    - 4: something stands first, each line with what to do. A process of the run or of the
+      pause alive, or a card that is the user's or whose counters were not read, gives 4 with no
+      probe run. `OPEN`, `NOT_ORDINARY` or `FAULT` gives 4 once the probe has read right;
+    - 6: the probe did not read right or did not finish. The card is not shown to compute, and
+      nothing is relaunched. When the probe runs, 6 comes before 4.
+  - **The bound** (condition 5). The pause is launched within 4 minutes of the run's session's
+    "stopped"; `CARD_DONE` stands within 36 minutes of the launch, `ENDED` within 2 more, and
+    `--check-relaunch` has ended within 3 of `ENDED`: 45 minutes. `runner.log`'s line `pause C
+    started at` names the three times.
+    - Every query has its timeout. With every one at its timeout, the checks before the pause
+      take 10.6 minutes and the reads before dq 21.9, so dq does not start (it needs 15.5) and
+      `CARD_DONE` follows at once.
+    - `run_tool`'s own two git calls (`scripts/local_machine.py`, unchanged here) hold their 30 s
+      only while the real git under Git's launcher does not hang. A hang there holds the runner
+      before a part starts, with nothing of the pause on the card.
+    - With no `CARD_DONE` by its time, the pause is treated as faulted. At 75 minutes with no
+      word, the run's session relaunches on b4717c21 if no program of the pause is alive, and
+      otherwise messages this session and waits.
+  - **The pinned worktree** (condition 6). No part of the pause reads it: the runner, dq and
+    fp16 run from their own worktrees, and the probe from an empty temporary folder with `-I`. No
+    code of theirs names it, and nothing on either venv's import path points at it. The run's
+    session may move the pin to b4717c21 while the pause runs.
+  - **The STOP** (condition 7). The run's session writes it between steps, its text beginning
+    "pause C, 2026-12-19:", once told that this entry is on `main` and the branch's CI is green.
+    The runner refuses a STOP whose text does not begin with "pause C" (a STOP the run wrote for
+    a fault is not a pause).
+  - **What it does not show.** Each change is read against the code it was cut from (dq:
+    1b4a86c5; fp16: d14dfc12), with every launch waited for, not the two together nor on
+    departure 12's pin. What each is worth in the run's own mode (waits at copies only) is read
+    from the run's own steps after departure 13.
+- **2026-12-19, 00:47 to 00:57: pause C read, both changes ADOPT, no
+  fault.** The run stopped at step 4,210 for departure 12's move (its
+  session's "stopped" at 00:47:13). The pause was launched at 00:47:42
+  and ran from 00:47:43 to 00:56:33, exit 0. `--check-relaunch` read 0
+  at 00:56:44, with its probe right in 2.4 s. The run taught again on
+  b4717c21 from 00:58:08. Records: `training/metrics/pause_c_20261219/`
+  (README "Result", `result/`).
+  - **No display reset, no driver start, no fault and no
+    `NOT_ORDINARY`.** The probe before the checks read right in 2.6 s,
+    in float32 and float16, every element.
+  - **dq (`fix/dq-serialized` at 79c2da0e): ADOPT,** every condition of
+    its rule:
+    - the kernels' 43 tests passed, none skipped;
+    - `same_code.py` read the 10 kernels without the term as identical;
+    - dq, D and the table's gradient are the same to the bit at every
+      time step at both head sizes;
+    - the new kernel's time over the old one's is 0.938 to 0.944 at
+      64x16 and 0.888 to 0.897 at 32x12, over 5 repeats each;
+    - the host check before any launch made 1,896 checks over 474
+      launches, and the guard 1,418 on the card, with no violation.
+
+    Rows of 67 read faster still. That is a reading, not a verdict.
+  - **fp16 trunk weights (`feature/fp16-trunk-weights` at 1b213ef2):
+    ADOPT,** exact and faster:
+    - the loss and the six sums are the same in all five paired takes;
+    - no parameter that the old way repeats differs;
+    - `encoder.end_turn_token` is repeated by neither way, at 16 and 32
+      float32 spacings, within its bar of 32;
+    - 58.05 s to 56.07 s a take (3.4%), the takes of one way within
+      0.22 s;
+    - the process's own memory falls from 3,423 MB to 3,134 MB.
+
+    Chunk 143, group 21: 507 decisions, 130 time steps.
+  - **What follows.** Both branches merge into `main`. Each goes into
+    the run only through departure 13, written before the pin moves.
+    What they gain in the run's own mode (the wait at copies only) is
+    read from the run's steps after that move. Each was read here with
+    every launch waited for.
+  - **A breach of the pause's hold, on the CPU.** At 00:51:46, during
+    fp16's takes, one of this session's CPU-only agents ran a pytest of
+    2 s (`tests/test_host_copy.py`, `tests/test_teach_local.py`, at Idle
+    priority on 4 threads). Its guard printed the pause's folder but did
+    not stop. It touched neither the card nor the run's folder. Its
+    process names `teach_local`, but the pause's process checks run
+    before each part, and none ran in those 2 s. Against takes of 56 to
+    58 s, whose four timed takes lie within 0.22 s of their way, its
+    effect on the timing is too small to read.
+  - **A refused start, not the pause's.** The run's first relaunch, at
+    00:57:28, was refused ("a runner is alive"). The cause was a pytest
+    run of `tests/test_teach_legs_local.py` started at 00:57:20 by one
+    of this session's CPU-only agents. That agent's guard waited for
+    the pause's `ENDED` and not for the relaunch, so the test ran
+    during it. The run's launcher matches the tool's name on that
+    command line. The second start launched at 00:58:06.
+- **2026-12-19, 00:58: departure 12 is in effect from step 4,211. The
+  run's code is b4717c21 (0.53.3).**
+  - **The stop.** The STOP file was written at 00:43:39, on the word
+    that pause C (the entry above) was registered and its CI green.
+    Read before it: no program of the user's at work on the card (the
+    other programs held 1,157 MB of it, with no engine time), and no
+    display reset since 18:26 the day before. The tool saved at step
+    4,210 (4,362,991 decisions taught, in chunk 143) and ended, and
+    the runner at 00:47:13. No `LAUNCH_WAIT` or `LEG_OPEN` stood.
+  - **The move.** With the run stopped, the pinned worktree went from
+    698442d7 to b4717c21 by `git checkout --detach` (00:48), clean
+    before and after. `tools/kernel_status.py` there reads the wheel
+    at phase 44, current, in both venvs. No wheel was installed.
+  - **The relaunch.** Pause C ended at 00:56:33 and its relaunch check
+    read 0. Read again before the STOP file went (00:57): the pause's
+    folder holds `ENDED` and `CARD_DONE` and none of `OPEN`,
+    `NOT_ORDINARY` or `FAULT`; no program of the run or of the pause
+    was alive; there was no display reset; the other programs held
+    896 MB of the card. The runner started the leg again at 00:58:08
+    ("code b4717c21, copies waited for"). The run stood 11 minutes.
+  - **The restart task refused a first start** (00:57:28, "a runner
+    is alive"): its launcher found four python processes whose
+    command lines named a runner. They were not the run's, whose
+    logs show no start between 00:47:13 and 00:58:06, and they were
+    gone half a minute later. What they were is not identified at
+    this writing. The second start launched at 00:58:06.
+  - **The first kill criterion has not fired.** The tool took its
+    state and went on from step 4,211 in chunk 143, with the layers
+    kept together.
+    Steps 4,211 to 4,216 took 83.5 ms a decision (4,571 decisions),
+    with the layers kept together on all six, no warning and no "no
+    reading of the card" in `teach.log`, and no display reset. From
+    one step's line to the next, 0.65 s lay outside the step over
+    their five gaps, against 2.55 s over the 197 gaps before the move
+    that hold no held-out reading; the apply took 0.75 s, against
+    1.00. Six steps are few: the 200-step reading decides.
+    It stands for the rest of the leg.
+  - **The second is read at step 4,410.** The 200 steps before the
+    move (4,011 to 4,210) took 98.9 s a step at 1,048 decisions a
+    step, 94.4 ms a decision, and 102.3 s from one step's line to the
+    next (`log.jsonl`'s `time`), of which 3.9 s outside the step, the
+    two held-out readings among them. The apply took 1.00 s.
+  - **The third has nothing to read.** The tool saved at the stop, so
+    no step was taken again, and there is no `log.retaken.jsonl`.
+  - **The leg before the move, on 698442d7.** Steps 4,001 to 4,210:
+    219,520 decisions at 94.3 ms a decision, the layers kept together
+    on all 210. The KL read 0.747 over steps 4,001 to 4,100 and 0.742
+    over 4,101 to 4,200, after 0.796 over the fourth leg's last 200.
+- **2026-12-19, 03:08: departure 13 is written (item 13 under
+  "Departures"), and the refused start of 00:57:28 is explained.**
+  - **Departure 13** moves the run to 9bb85614 (0.54.0) at a stop between
+    steps after step 4,410, where departure 12's speed criterion is read
+    first. The run teaches on b4717c21 meanwhile: step 4,289 at 03:03, with
+    no `STOP` and no `LAUNCH_WAIT`.
+  - **The refused start** (the entry of 00:58, which could not say what the
+    four python processes were): a test run of the improving session's,
+    started at 00:57:20 on the legs' runner's tests
+    (`tests/test_teach_legs_local.py`), whose name the restart task's
+    launcher reads as a runner alive. It ran on the CPU alone, and touched
+    neither the card nor the run's folder. That session now keeps its tests
+    that name a run tool out of the minutes around a stop, and its guards
+    wait for the relaunch.
+- **2026-12-19, written at 03:18: pause D, note 1's card check in departure 13's stop,
+  registered before it runs.**
+  About 10 minutes of the card (about 12 from the launch to `ENDED`), in the stop the run makes
+  for departure 13's move. It is held to 36 minutes from the runner's start to `CARD_DONE`. Its
+  detail is
+  `training/metrics/pause_d_20261219/README.md` on `test/pause-d-20261219` at 1b9b63a0 (CI
+  green, run 50428658372). Where the two differ, this entry stands. The result lands here and there,
+  whatever it says.
+  - **Why.** Note 1 of the one-copy-staging study (`fix/exact-no-copies` at 409c7857, CI green,
+    run 50391699308) removes 14 card-to-card copies a time step from the whole-game pass, in
+    three forms that are exact by construction and, on the CPU, by test. Its card check,
+    `training/metrics/exact_copies_20261219/one_group_old_new.py`, needs the card with the
+    teaching stopped, so it rides departure 13's stop rather than cost one of its own. Its
+    reading decides nothing about departure 13: a change it reads exact reaches the run only at a
+    later pin move, through a departure of its own written first (its README, "The departure's
+    text").
+  - **What runs.** This session launches `run_pause_d.py` detached (`launch_pause_d.ps1`, the
+    repository's CPU venv) within 3 minutes of the run's session's "stopped". It is pause C's
+    runner with one part, and imports pause C's checks, watch and readings unchanged. In order:
+    - **The checks before the pause:** the pause's own STOP file; no `LAUNCH_WAIT` or
+      `LEG_OPEN`; no tool of the run, nor a runner of pause C or D, nor note 1's check alive; no
+      display reset or driver start in the last hour; note 1's worktree (`wt\note1`) at
+      409c7857 and clean; and the wheel the ROCm venv imports serving it. Each git call (20 s)
+      and the run of `kernel_status.py` (60 s) is ended with its whole process tree past its
+      timeout.
+    - **The user's programs,** from Windows' counters: the engines' time and the card's memory,
+      each query given up past 20 s. An engine at 25% or more, or 3,600 MB held by other
+      programs, is theirs, and so are counters that cannot be read. If the card is theirs, the
+      pause ends at once with nothing on the card, departure 13's move goes alone, and pause D
+      waits for a later stop.
+    - **The card probe,** a fresh process (pause C's `card_probe.py`, with `-I`, from an empty
+      temporary folder), started only with 32.8 minutes of the pause left. It computes a product,
+      an elementwise map and row sums in float32 and float16 on whole numbers each type holds
+      exactly, and compares them bit for bit with the CPU's. If it does not read right, the
+      check does not run.
+    - **Note 1's check,** from its worktree with the ROCm venv, started only with 30.5 minutes
+      left and the card free of the user's programs, and cut at 29 minutes:
+      `one_group_old_new.py --run <the run's folder> --out <the pause's folder>\note1
+      --games-run <the simple loop's folder> --rounds 609 1027`. It differentiates the group the
+      teaching takes next from the run's saved state in five takes in one process (old, new,
+      old, old, new), its takes cut at its own 15 minutes. About 10 minutes. While it runs, the
+      runner reads its logs for a HIP error's text every 2 s, and Windows' display resets and
+      starts of the display driver since the pause began every 10 s, in its own process through
+      the event log's API (the teaching's guard's way, 3 to 12 ms a reading on the desktop, the
+      same counts as PowerShell's); either kills the check on sight.
+    - **`CARD_DONE`,** once no process of the pause is alive. Then on the CPU one reading of
+      Windows since the pause began, given up past 100 s, the records and `ENDED`, within 2
+      minutes.
+  - **Every launch is waited for** (condition 1). The probe and the check run with
+    `AMD_SERIALIZE_KERNEL=3` and without `AMD_SERIALIZE_COPY`, whatever the runner inherits: the
+    runner starts the check through `run_tool(..., serialize=True)`, the check starts its worker
+    the same way, and the worker refuses (exit 2) unless the setting is there before torch
+    loads. Nothing passes `--wait-copies-only`. No call comes near 2 s: the check's calls are the
+    teaching's own pass on one group of at most 200 time steps.
+  - **What decides: note 1's own rule** (its README, "The decision rule", written before it
+    runs). Exact: the loss and the six sums the same to the bit in all five takes; no parameter
+    the old way repeats to the bit differs in any bit; a parameter the old way does not repeat,
+    and `encoder.end_turn_token`, no wider in the new way than in the old (for the token, than
+    32 spacings or the old way's, whichever is more), else exactness is open. Faster: the new
+    way's mean over its two timed takes below the old way's by more than the takes of one way
+    differ. ADOPT if exact and faster, DO NOT ADOPT if not exact, OPEN otherwise.
+    - **Expected: OPEN, exact with the speed not resolved.** With every launch waited for, the
+      copies removed are among the cheap commands. The speed is read in the run's own mode after
+      a pin move, by the departure's own rule.
+    - **What the verdicts do.** ADOPT, or OPEN read exact with the speed not resolved: the change
+      may go into a later pin move, with its branch merged and its departure written first. OPEN
+      with exactness open: run once more, in a pause of its own; open twice, it stays out. OPEN
+      and slower: not moved in on it, the cause read first. DO NOT ADOPT: it stays out, and the
+      cause is found. NOT RUN, NOT STARTED or STOPPED: run in a later pause. The verdict does not
+      hold up departure 13's relaunch.
+  - **How its ends are read.** Exit 0 with a decision in its `result.json`: that decision. Exit
+    2: STOPPED when it says the card is the user's ("not started, the card is the user's" or
+    "stopped ("), otherwise NOT RUN (a refusal, its worker's refusal, takes out of order; the
+    pause's exit 3). A fault: its exit 5 or its `FAULT` (also when the runner's `ABORT` stopped it
+    after it wrote its `FAULT`), its own `OPEN` left standing after its end, and any end none of
+    its own (exit 0 with no decision, any other status), as its README's "After a fault" reads
+    them. `ABORT` before its takes began is an ordinary stop; during them, a stop recorded as not
+    ordinary (its takes' end unread), so `LAUNCH_WAIT` goes in.
+  - **Kill criteria (pause A's)** (conditions 2 and 3).
+    - **A fault ends the pause at once** (exit 5, `FAULT`). Nothing more runs on the card, and
+      the run's session is told. A fault is any of:
+      - a display reset or a start of the display driver since the pause began, read before the
+        check, while it runs (every 10 s, the check ended on sight), or in the one reading after
+        `CARD_DONE`. In that last reading, a count of the resets that cannot be read, or is not
+        read within 100 s, counts as one. Before the check, a count that cannot be read stops
+        the pause (exit 2, no fault); while it runs, one not read within 5 s is passed over. The
+        reading after `CARD_DONE` covers both;
+      - a HIP error's text in the check's console or logs, read every 2 s while it runs, the
+        check ended on sight; in the probe's log, read once the probe has ended;
+      - a crash's status; the check still alive at its cut (it may have hung); a process of it
+        still alive 8 s after its end (`CARD_DONE` is then not written);
+      - the probe's end that may be the card's;
+      - an end of the check's read as a fault (above).
+    - **After a fault.** The STOP file stays. The run's session relaunches nothing until the card
+      is shown to compute. If its compute side is down, the restart of the machine is the run's
+      session's to order, not this session's.
+    - **The user's programs.** At the start, the pause ends at once with nothing on the card
+      (exit 2). Before the check, it does not start and the pause ends (exit 2, no fault). In both
+      places the runner takes counters it cannot read for the user's. During the check, it reads
+      them itself (every 30 s) and stops its takes when they take the card (its exit 2, read as
+      STOPPED).
+    - **`OPEN` stands while a part runs on the card;** `NOT_ORDINARY` records every end not read
+      as ordinary, `ABORT` during the check's takes included. Any of `FAULT`, `NOT_ORDINARY` or
+      `OPEN` left standing in the pause's folder, the check's own `FAULT` or `OPEN` in
+      `note1\`, or a runner that started and is gone with no `ENDED`, or with `ENDED` but no
+      `CARD_DONE` where the start was not refused, means `LAUNCH_WAIT` in the run's folder
+      before the teaching goes on, written with the text `--check-relaunch` prints. The run then
+      goes on serialized until the cause is found and recorded.
+  - **The relaunch check** (condition 4; `run_pause_d.py --check-relaunch`, after `ENDED` and
+    before the STOP file goes):
+    - 0: clear, and a fresh card probe read right. After an `ENDED` beginning `2 not started`,
+      with no marker standing and no process of the run or the pause alive, 0 with no probe:
+      nothing of the pause reached the card, so the user's programs do not hold the relaunch;
+    - 4: something stands first, each line with what to do. A process of the run or of the
+      pause alive, or a card that is the user's or whose counters were not read, gives 4 with no
+      probe run. A marker above, the runner's unread end among them, gives 4 once the probe has
+      read right;
+    - 6: the probe did not read right or did not finish. The card is not shown to compute, and
+      nothing is relaunched. When the probe runs, 6 comes before 4.
+  - **The bound** (condition 5). The pause is launched within 3 minutes of the run's session's
+    "stopped", with 1 more for the runner's start after the launch (seconds) and this
+    session's noticing `ENDED` (it watches for it every few seconds); `CARD_DONE` stands within
+    36 minutes of the runner's start, `ENDED` within 2 more, and `--check-relaunch`, started on
+    `ENDED`, has ended within 3 more: 3 + 1 + 36 + 2 + 3 = 45 minutes. `runner.log`'s line
+    `pause D started at` names the three times. A test asserts the arithmetic from the code.
+    - The check's cut, 29 minutes, lies past its own latest end with every query of its own at
+      its timeout: its process list (120 s), the user's programs before its takes (120 s) and in
+      a poll begun just short of its cut (120 s), its `run_tool`'s git calls (60 s), its takes'
+      cut (15 minutes), its kill's graces (20 s), Windows after its takes (240 s and 120 s), and
+      40 s for its start and records. The runner keeps 1.5 minutes beside the cut for its own
+      `run_tool`'s git calls, the kill and the process lists, so the check starts only with
+      30.5 minutes left. The runner's readings of Windows while the check runs add nothing: none
+      starts within 10 s (its two queries of 5 s) of the cut.
+    - With every query answering just short of its timeout, the checks and the user's programs
+      take 9.8 minutes, leaving 26.2: the probe and the check need 32.8, so neither runs, and
+      `CARD_DONE` follows at once. A query that does not answer by its timeout refuses the start
+      there (the card's counters read failing closed, as the user's): the pause ends `2 not
+      started` with nothing on the card. When Windows answers, the check starts about a minute
+      in.
+    - `run_tool`'s own two git calls (`scripts/local_machine.py`, unchanged) hold their 30 s only
+      while the real git under Git's launcher does not hang. A hang there holds the runner before
+      the check starts, with nothing of the pause on the card.
+    - With no `CARD_DONE` by its time, the pause is treated as faulted (an `ENDED` beginning `2
+      not started` aside: nothing ran on the card, and no `CARD_DONE` comes).
+    - At 75 minutes with no word, the run's session does not relaunch on the process list
+      alone. If a program of the pause is alive (a python process naming `run_pause_d`,
+      `one_group_old_new`, `card_probe` or `pause_d_20261219`), it messages this session and
+      waits. Otherwise it runs `run_pause_d.py --check-relaunch` itself, from `wt\paused` with
+      the repository's CPU venv, and follows its exit: 0, relaunch; 4 for a marker (the pause's
+      or note 1's `OPEN`, `NOT_ORDINARY` or `FAULT`, or the runner's unread end), `LAUNCH_WAIT`
+      with the printed text, then run it again and relaunch on 0; 4 for a process alive or the
+      user's card, wait and run it again; 6, relaunch nothing, the STOP stays, and a restart is
+      its own to order.
+  - **The pinned worktree** (condition 6). No part of the pause reads it: the runner runs from
+    `wt\paused`, the check from `wt\note1` with that worktree as its working folder, and the
+    probe from an empty temporary folder with `-I`. The one mention of the pinned root in the
+    check's code is its refusal of a checkout or an output folder under it. Nothing on either venv's
+    import path points at a checkout. The run's session may move the pin while the pause runs,
+    and installs nothing into either venv until `ENDED` (the check imports the ROCm venv's
+    torch and Rust wheel, read once before the pause; departure 13 needs no new wheel).
+  - **The STOP** (condition 7). The run's session writes it between steps, its text beginning
+    "pause D, 2026-12-19:", once told that this entry is on `main` and the branch's CI is green.
+    The runner refuses a STOP whose text does not begin with "pause D" (a STOP the run wrote for
+    a fault is not a pause, and pause C's is not pause D's).
+  - **The hold.** Until the teaching has started again, no other session's card job or pytest
+    runs, and no python process names the pause's folder or one of the 25 names the runner's
+    process list matches (`d_checks.RUN_TOOLS`, the README's "What the process list matches":
+    the run's tools, the earlier checks', the card probe, pause A's, C's and D's runners and note
+    1's check). In pause C, two pytest runs of this session's agents breached the hold.
+  - **What it does not show.** The gradient and the time with every launch waited for, on one
+    group, not the run's mode. Note 1's branch holds departure 12's pin (b4717c21) but not the
+    dq kernel's rows of 65 nor the trunk's float16 copy, so its forms are read against
+    departure 12's code, not on departure 13's pin. The loop's pass is not read.
+- **2026-12-19, 06:50: departure 12's speed criterion, read at step
+  4,410, fired as written (+5.0%, standard error 2.5%, against its
+  3%). No cost of the move is found in it: the window after drew
+  heavier groups. The run is stopped at step 4,414 for departure 13's
+  move.**
+  - **The reading as registered.** Steps 4,211 to 4,410 against 4,011
+    to 4,210, all 400 with the layers together and copies waited for.
+    - A step's seconds: 100.8 against 98.9 (+1.9%), on groups of 1,020
+      against 1,048 decisions.
+    - Seconds a decision (the ratio of the sums): 98.8 ± 2.2 ms
+      against 94.4 ± 1.4, +4.6%, standard error 2.8%.
+    - "With the same group sizes" is read in three bins of a step's
+      decisions, a third of the steps in each: +5.0%, standard error
+      2.5% (2,000 resamplings of the steps; in four bins +4.8% ± 2.4%,
+      in five +5.0% ± 2.3%). Under 776 decisions: 83.5 against 83.2 ms
+      a decision. From 776 to 1,167: 91.4 against 88.5. Over 1,167:
+      108.9 against 101.5.
+  - **What the move did change reads as expected.** Between a step's
+    end and the next one's start (Windows' memory reading, the reset
+    guard, the apply): 0.94 s against 2.55 s, over the gaps that
+    follow no held-out reading. The apply itself: 0.73 against 1.00 s.
+    None of it is in a step's `seconds`. No reset query hung (the
+    longest such gap is 4.7 s), no memory reading failed (204 rows of
+    204 carry one), and all 204 steps kept their layers together.
+  - **The cause, looked for before a verdict.**
+    - The code that a step's `seconds` time is the same at both pins.
+      `GamePass.group_gradients` (`tools/pg_game_pass.py`), which the
+      teaching reads a group at a time, is the same line for line at
+      698442d7 and b4717c21; the move's changes in that file are in
+      `run`, the loop's pass, which the teaching does not call. No
+      file under it changed: `pg_positions.py`, `pg_pass.py`,
+      `pg_loss_scale.py`, the model, the packed trunk, the kernels,
+      the encoder, `host_copy.py`. `wesnoth_ai/game_core.py` now
+      raises on a command kind it does not know, where it passed over
+      it; nothing was raised.
+    - Both windows are a fresh process's first steps (4,001 to 4,210
+      from 18:48 on 2026-12-18, 4,211 to 4,414 from 00:59).
+    - Against the 1,099 steps since copies-only began again (3,112 to
+      4,210), each step read against its 10 nearest in decisions and
+      time steps: under 800 decisions -0.4%, 800 to 1,300 +0.3%, 1,300
+      to 2,000 +0.8%, and the 8 steps over 2,000 decisions +23.4%.
+      Together +2.9%, standard error 1.8% (not a registered reading).
+    - Two of those 8, steps 4,255 and 4,278 (178 and 177 ms a
+      decision), raised the process's memory mark, to 3,865 and then
+      3,993 MB. They were heavier than any group of the window before,
+      whose process never passed 3,696 MB in 210 steps, and as heavy
+      as the heaviest of steps 3,398 to 4,000 (3,987 MB, reached after
+      350 steps). What a group needs of the card's memory is set by
+      the group and the pass's code, and that code is the same.
+    - A step that raises its process's mark is the heaviest group
+      that process has met. The 25 such steps of the four processes
+      since step 3,112 (both pins) read +26% together against their
+      nearest in size among the steps that raised none: -20% to +23%
+      within a process's first ten steps, +8% to +69% later, when a
+      new mark takes a heavier group. The time follows the group's
+      weight.
+    - On one code, the window before read -3.3% (standard error 1.4%)
+      against the 899 steps before it, by the same comparison: the
+      fastest stretch of the record. Two stretches of 200 steps differ
+      by about 3% with nothing changed.
+  - **The verdict.** The criterion fired, and its text asks for the
+    move's cost. None is found: the timed code is the same, the small
+    and middle groups take the same time, and the excess is in a few
+    heavy groups that the window before did not draw. The pin does not
+    go back to 698442d7.
+    - What the rows cannot show is a group's make-up itself (its
+      tokens a time step): they hold its decisions and time steps
+      only, and at the same decisions a step over 2,000 takes 81 to
+      211 ms a decision. So "heavier groups" rests on the memory
+      marks and on the comparison on one code, not on a count.
+    - The 3% line was finer than two windows of 200 steps resolve
+      (standard error 2.5%): the criterion's flaw, the run's
+      session's. Departure 13's is written against two standard
+      errors of the difference.
+  - **Criteria 1 and 3.** No refusal and no new failure from step
+    4,211 to 4,414. No step was taken again (both stops were STOP
+    files, and there is no `log.retaken.jsonl`), so the third has
+    nothing to read.
+  - **The leg so far** (readings). KL from the players, 200-step means
+    weighted by decisions: 0.7956 (3,801 to 4,000), 0.7444 (4,001 to
+    4,200), 0.7643 (4,201 to 4,400). Held out: 0.805 (step 4,200),
+    0.753 (4,210), 0.885 (4,300), 0.784 (4,400), 0.818 (4,414); single
+    readings swung as much before (0.886, 0.979, 0.927, 0.821, 0.902
+    at steps 3,400 to 3,800).
+  - **The stop.** The STOP was written at 06:46:05 ("pause D,
+    2026-12-19: note 1's card check in departure 13's stop"). The tool
+    ended at 06:48:48 after step 4,414 (exit 2), the runner and the
+    chain after it, with no `LAUNCH_WAIT` and no `LEG_OPEN` left, and
+    no display reset or driver start in Windows' logs since the leg
+    began. Pause D started on the card at 06:49.
+  - **Departure 13's checks before the move, all passed.** The target
+    is 9bb85614 and its CI run 50416817017 is green. The pinned
+    worktree was clean at b4717c21, was moved at 06:49:35 and is clean
+    at 9bb85614. `rust/` is unchanged, and the installed wheel reads
+    phase 44, current, in both venvs; nothing was installed. The
+    relaunch and departure 13's "in effect" line follow in their own
+    entry.
+  - **Departure 13's baseline.** Its last 100 steps before the stop
+    (4,315 to 4,414): 98.4 ± 2.9 ms a decision. The leg on b4717c21
+    (4,211 to 4,414, 204 steps): 98.6 ± 2.2.

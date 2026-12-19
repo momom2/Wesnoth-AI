@@ -8,8 +8,11 @@ archived verbatim at `docs/archive/backlog_20260904.md`.
 
 The audit of 2026-12-18 ranked what could speed the larger network's
 teaching without changing what it computes. Departure 12
-(`docs/large_network_prereg_20261204.md`) carries its first changes;
-pause C reads two more for a departure 13. Left open:
+(`docs/large_network_prereg_20261204.md`) carries its first changes.
+Pause C read two more ADOPT on the card on 2026-12-19: the dq kernel's
+distance bins in rows of 65 (0.53.17) and the trunk's float16 weights
+read from a copy (0.54.0). Both reach the run only through departure 13,
+written before its pin moves. Left open:
 
 - **Fewer drains in the teaching's step** (the one-copy staging study,
   `training/metrics/one_copy_staging_20261218/DESIGN.md`). One staged
@@ -22,12 +25,26 @@ pause C reads two more for a departure 13. Left open:
     exact forms (`torch.where` in `wesnoth_ai/own_loss.py`'s
     `_log_softmax_masked`, `.squeeze(1)` at `wesnoth_ai/pg_loss.py:75`,
     `torch.maximum(..., out=)` at `tools/pg_game_pass.py:353`): 1.9 to
-    4.2% of a step by the study's model. Its
-    test must run the pass's own functions on the suite's games.
+    4.2% of a step by the study's model. Built on `fix/exact-no-copies`
+    (CI green), bit-identical on the CPU on the pass's own functions;
+    its card check (`training/metrics/exact_copies_20261219/`) is not
+    run yet. If note 3 goes in first, note 1 gains almost nothing by
+    the model, and it is weighed again after.
   - **Note 3:** a mode in which fills and card-to-card copies do not
     drain: about 4.7%. It changes departure 11's mode, so it needs its
     own departure, an audit of the pass's host copies, and the order
-    test.
+    test. Studied on 2026-12-19: no setting spares only the fills and
+    card-to-card copies, and the one safe form is `PAL_DISABLE_SDMA=1`
+    with no copy wait, where the runtime makes no copy engine and every
+    copy runs in the kernels' queue between barriers. By the model that
+    gains 2.6 to 8.4% after the copies' own cost, which no one has
+    read yet. Built on `exp/no-drain-mode` (CI green, off by default);
+    its extended order test and speed check
+    (`training/metrics/no_drain_20261219/`) wait for a registered
+    pause.
+- **The dq kernel's bins in rows of 67:** pause C's timing read them
+  faster still than rows of 65. That is a reading, not a verdict; a
+  change to 67 needs its own check.
 - **The attention kernel at head size 64, retiled** (the audit's R15):
   3 to 9% by estimate, several days of HIP work, not bit-exact. Not
   started.

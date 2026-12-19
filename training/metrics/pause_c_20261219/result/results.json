@@ -1,0 +1,244 @@
+{
+ "registration": "training/metrics/pause_c_20261219/README.md",
+ "started": "2026-12-19 00:47:43",
+ "pause_min": 36.0,
+ "card_done_by": "2026-12-19 01:23:43",
+ "ended_by": "2026-12-19 01:25:43",
+ "relaunch_checked_by": "2026-12-19 01:28:43",
+ "probe_before": {
+  "ok": true,
+  "rc": 0,
+  "seconds": 2.6,
+  "why": null,
+  "reading": {
+   "ok": true,
+   "device": "cuda",
+   "pid": 5668,
+   "isolated": true,
+   "cwd": "C:\\Users\\momom2\\AppData\\Local\\Temp\\pause_c_probe_x7trcu23",
+   "waits": {
+    "AMD_SERIALIZE_KERNEL": "3",
+    "AMD_SERIALIZE_COPY": null,
+    "HIP_VISIBLE_DEVICES": "1"
+   },
+   "torch": "2.14.0+rocm10.1.0",
+   "hip": "7.16.26385",
+   "card": "AMD Radeon RX 6600",
+   "checks": {
+    "matmul_float32": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float32": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float32": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    },
+    "matmul_float16": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float16": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float16": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    }
+   },
+   "seconds": 2.193
+  },
+  "log": "C:\\Users\\momom2\\wesnoth_runs\\pause_c_20261219\\card_probe.log",
+  "survivors": []
+ },
+ "parts": {
+  "dq": {
+   "branch": "fix/dq-serialized",
+   "commit": "79c2da0e",
+   "worktree": "C:\\Users\\momom2\\wt\\dq2",
+   "bound_min": 14.0,
+   "needs_min": 15.5,
+   "verdict": "ADOPT",
+   "why": "every condition of its rule holds",
+   "started": "2026-12-19 00:48:01",
+   "cut_min": 14.0,
+   "pytest_seen": "2026-12-19 00:48:13",
+   "rc": 0,
+   "seconds": 43.605841875076294,
+   "ended": "adopt the checked-out kernel: True; rows of 67 better still: True",
+   "same_code": {
+    "rc": 0,
+    "kernels": 10,
+    "all_identical": true
+   },
+   "tests": {
+    "rc": 0,
+    "display_resets": 0,
+    "refused": null
+   },
+   "timing": {
+    "rc": 0,
+    "display_resets": 0,
+    "refused": null
+   },
+   "conditions": {
+    "1 the kernels' tests pass": true,
+    "1 same_code: the kernels without the term compile as at --old-ref": true,
+    "2 new_bit_identical": true,
+    "2 checked_out_backward_self_test": true,
+    "3 below the old kernel at 64x16 at every repeat": true
+   },
+   "adopt_new": true,
+   "rows_of_67_better_still": true,
+   "waits": {
+    "AMD_SERIALIZE_KERNEL": "3",
+    "AMD_SERIALIZE_COPY": null
+   },
+   "bounds": {
+    "launches": 474,
+    "checks": 1896,
+    "violations": 0,
+    "refused": null
+   },
+   "bounds_on_the_card": {
+    "checks": 1418,
+    "violations": 0
+   },
+   "refused": {},
+   "new_over_old_by_repeat": {
+    "64x16": [
+     0.9389798066428863,
+     0.9441997680952251,
+     0.9375536813542666,
+     0.9391106048491129,
+     0.9375958209815172
+    ],
+    "32x12": [
+     0.8974948112355643,
+     0.8939733362201286,
+     0.8882405849696653,
+     0.8951162668560891,
+     0.8939410281949407
+    ]
+   },
+   "tests_summary": "43 passed in 8.99s",
+   "tests_skipped_without_the_card": [],
+   "tests_waited_for_the_pytest_lock": false,
+   "tests_pytest_seen": "2026-12-19 00:48:13"
+  },
+  "fp16": {
+   "branch": "feature/fp16-trunk-weights",
+   "commit": "1b213ef2",
+   "worktree": "C:\\Users\\momom2\\wt\\fp16",
+   "bound_min": null,
+   "needs_min": 20.0,
+   "verdict": "ADOPT",
+   "why": "exact: yes; speed: faster",
+   "started": "2026-12-19 00:48:57",
+   "cut_min": 33.25,
+   "rc": 0,
+   "seconds": 444.65022826194763,
+   "exact": "yes",
+   "speed": "faster",
+   "time_saved": 0.03414590728657618,
+   "seconds_old": 58.05268939999223,
+   "seconds_new": 56.070427650003694,
+   "seconds_within_a_way": 0.2157420000003185,
+   "loss_and_sums_the_same": true,
+   "differ_where_the_old_way_repeats": [],
+   "differ_wider_than_the_old_way": [],
+   "token_row_wider_than_its_bar": [],
+   "own_mb": {
+    "old": 3422.83984375,
+    "new": 3133.71484375
+   },
+   "peak_allocated_mb": {
+    "old": 2766.41064453125,
+    "new": 2485.18408203125
+   },
+   "peak_reserved_mb": {
+    "old": 2996.0,
+    "new": 2708.0
+   },
+   "group": {
+    "chunk": 143,
+    "group": 21,
+    "game_sides": 4,
+    "decisions": 507,
+    "time_steps": 130
+   }
+  }
+ },
+ "not_ordinary": [],
+ "preflight": {
+  "time": "2026-12-19 00:47:43",
+  "refused": null,
+  "stop_file": "pause C, 2026-12-19: the stop for departure 12's pin move (698442d7 to b4717c21) and for the registered pause C on the card (docs/large_network_prereg_20261204.md, the entry of 2026-12-19 at 00:41). Written by the run's session at 00:43:39; that session removes it and starts the run again.",
+  "tools_alive": [],
+  "teaching_last_step": {
+   "step": 4210,
+   "chunk": 143,
+   "group": 20,
+   "seconds": 99.08558569999877,
+   "layers_together": true,
+   "others_mb": 898.07421875,
+   "own_mb": 3695.89453125,
+   "time": "2026-12-19 00:44:55"
+  },
+  "checks": {
+   "dq": {
+    "worktree": "C:\\Users\\momom2\\wt\\dq2",
+    "head": "79c2da0eaed37da74ee29b55992b3ee96eedb0a6",
+    "wheel": {
+     "checks": {
+      "GameCore": true,
+      "wheel_current": true
+     },
+     "wheel_phase": 44,
+     "source_phase": 44,
+     "adapter_phase": 44,
+     "wheel_source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec",
+     "source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec"
+    }
+   },
+   "fp16": {
+    "worktree": "C:\\Users\\momom2\\wt\\fp16",
+    "head": "1b213ef27dc947c8c365c7c6c601a9644fdea241",
+    "wheel": {
+     "checks": {
+      "GameCore": true,
+      "wheel_current": true
+     },
+     "wheel_phase": 44,
+     "source_phase": 44,
+     "adapter_phase": 44,
+     "wheel_source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec",
+     "source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec"
+    }
+   }
+  },
+  "card_last_hour": {
+   "display_resets": 0,
+   "driver_starts": 0,
+   "why": null
+  }
+ },
+ "card_since_the_pause_began": {
+  "display_resets": 0,
+  "driver_starts": 0,
+  "why": null
+ },
+ "ended": "2026-12-19 00:56:33",
+ "exit": 0,
+ "why": "read"
+}
