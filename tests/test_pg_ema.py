@@ -811,3 +811,78 @@ def test_the_averages_are_off_unless_their_decays_are_given(tmp_path, monkeypatc
         ([], EMA_PROBE_EVERY), ([], EMA_PROBE_EVERY), ([], EMA_PROBE_EVERY), ([0.99, 0.998], EMA_PROBE_EVERY),
         ([0.9], 0)]
     assert EMA_PROBE_EVERY % 100 == 0                          # the run's probe cadence divides it
+
+
+def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path, monkeypatch):
+    """The chain's teaching command (training/metrics/large_network_20261204/
+    chain_20261207.py, `teaching`) names the averages at 0.99 and 0.998, and
+    the teaching gets them as named, probed at the cadence's default: the
+    legs runner reserves none of the tool's flags and hands them on after
+    its own `--` (scripts/teach_legs_local.py, `teach`), the desktop's runner
+    hands the tool what follows its `--` (scripts/teach_local.py), and the
+    tool refuses none of them. A refusal would end the leg with argparse's
+    status 2, which the legs runner reads as the tool's stop on request. The
+    card's policy and the display resets are not this test's: the leg runs
+    at once, in this process."""
+    import os
+
+    import scripts.teach_legs_local as legs_runner
+    import scripts.teach_local as desk_runner
+    import tools.eval_provenance as provenance
+    import tools.pg_teach as pt
+    from scripts.local_machine import COPIES_WAIT_ENV, SERIALIZE_ENV, WAIT_COPIES_ONLY
+    from tools.pg_ema import EMA_PROBE_EVERY
+    from training.metrics.large_network_20261204 import chain_20261207 as chain
+    teach, chained, leg_cmds, tool_argvs, built = tmp_path / "teach", [], [], [], []
+
+    class Taught:
+        def __init__(self, *args, **kwargs):
+            built.append((args, kwargs))
+
+        def run(self, **kwargs):
+            return 0
+
+    def leg(out, name, cmd, log_name, timeout_min, python, **kw):
+        leg_cmds.append((name, cmd, python))
+        return desk_runner.main(cmd[1:])
+
+    class OneLeg(legs_runner.Legs):
+        settle_s = 0.0
+
+        def __init__(self, args, tool_args):
+            super().__init__(args, tool_args, runner=leg, resets=lambda t0: 0)
+
+        def run(self):
+            return self.teach(1000)
+
+    def part(self, name, python, cmd, env=None):
+        chained.append((name, python, cmd))
+        return legs_runner.main(cmd[1:])
+    real_main = pt.main
+    monkeypatch.setattr(chain, "TEACH", teach)
+    monkeypatch.setattr(chain.Chain, "run", part)
+    for module in (legs_runner, desk_runner):
+        monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
+    monkeypatch.setattr(legs_runner, "below_normal_priority", lambda: None)
+    monkeypatch.setattr(legs_runner, "keep_awake", lambda: None)
+    monkeypatch.setattr(legs_runner, "Legs", OneLeg)
+    monkeypatch.setattr(legs_runner, "run_match", lambda out, name, cmd, log_name, cut, python, runner, **kw:
+                        runner(out, name, cmd, log_name, cut, python))
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):     # recorded, so what the desktop's runner sets here is put back
+        monkeypatch.setenv(k, os.environ.get(k, ""))
+    monkeypatch.setattr(pt, "main", lambda argv, guard=None: tool_argvs.append(list(argv)) or real_main(argv, guard))
+    monkeypatch.setattr(pt, "Teaching", Taught)
+    monkeypatch.setattr(pt, "round_games", lambda run, first, last: ({}, {}))
+    monkeypatch.setattr(provenance, "file_sha256", lambda path: "0" * 64)
+
+    assert chain.Chain(tmp_path).teaching() == 0
+    [(name, python, cmd)] = chained
+    assert name == "6_teaching" and python == chain.TOOLS and cmd[0] == "scripts/teach_legs_local.py"
+    tool_args = cmd[cmd.index("--") + 1:]
+    [(name, leg_cmd, python)] = leg_cmds
+    assert name == "leg to step 1000" and python == chain.ROCM
+    assert leg_cmd[:leg_cmd.index("--")] == [legs_runner.TOOL, WAIT_COPIES_ONLY]
+    assert tool_argvs == [tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]]
+    [(args, kwargs)] = built
+    assert args[4].probe_every == 100
+    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)

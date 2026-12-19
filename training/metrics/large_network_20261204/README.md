@@ -115,4 +115,8 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   leaves a marker and a line in `wesnoth_runs/chain_20261207/`. It runs
   from a worktree pinned at the launch's commit and is started by
   `wesnoth_runs/tools/launch_chain_20261207.ps1`, which is outside the
-  repository like the simple loop's `relaunch_main.ps1`.
+  repository like the simple loop's `relaunch_main.ps1`. Its teaching
+  keeps two averages of the weights, at decays 0.99 and 0.998
+  (`--ema-decays`), as a reading on the probe's games every 200 steps
+  (`tools/pg_ema.py`). They reach the run only with the departure whose
+  stop moves its pin to a commit that holds the flag.
