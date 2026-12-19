@@ -34,9 +34,11 @@ where things stand.
     (pause D): 1.9 to 4.2% less time a step by the staging study's
     model. What the teaching computes does not change, and it waits
     at each copy only as before. It stood for 56 seconds at step
-    4,622 for the move. Its speed reading at step 4,722 guards
-    against a slowdown of 10% or more: 100 steps do not resolve the
-    gain expected.
+    4,622 for the move. At step 4,722 its speed criterion did not
+    fire: 5.4% less time a decision over its first 100 steps
+    (standard error 3.6%), and 0.5 to 0.6% less with the groups'
+    tokens counted, inside that reading's 5 to 8%. No slowdown; the
+    gain is not resolved.
   - **Steps 4,415 to 4,622 ran on 0.54.0 (9bb85614)** (departure 13
     of the same document, 2026-12-19, 07:06 to 13:20).
     Its step reads the trunk's float16 weights from a copy and its dq

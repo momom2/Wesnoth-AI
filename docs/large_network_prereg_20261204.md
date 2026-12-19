@@ -3084,6 +3084,12 @@ session to read it.
         E's. Its ruling: the paired takes' gate ("Its gate" above).
     - **In effect from step 4,623** (2026-12-19, 13:21: the entry of
       13:25 in the log at this document's end).
+    - **Read at step 4,722: it did not fire** (2026-12-19, 15:59: the
+      entry of 16:06 in the log at this document's end). The new code
+      read 5.4% less time a decision over its first 100 steps (90.3 ±
+      1.8 ms against 95.4 ± 2.9), most of it the groups' own: 0.5 to
+      0.6% less with the groups' tokens counted. No slowdown; the gain
+      is not resolved. The pin stays at 554355c3.
 15. **2026-12-19 (target: the fifth leg's end, step 5,000). The run
     moves to the merge of `feature/chain-ema-on` into `main`. The
     chain's teaching command gains `--ema-decays 0.99 0.998`: the
@@ -7072,3 +7078,87 @@ they raise it.
   - **Pause F's stop** comes after departure 14's reading is
     recorded, at step 4,900 or before, when the teaching's next group
     is not among its chunk's last 7.
+- **2026-12-19, 16:06: departure 14's speed criterion, read at step
+  4,722, did not fire. The pin stays at 554355c3. The run is stopped
+  for pause F since 16:02.**
+  - **The reading.** Seconds a decision, as the ratio of the sums:
+    - after, steps 4,623 to 4,722 (13:22:22 to 15:59:05): 90.3 ± 1.8
+      ms a decision (102,493 decisions, 1,025 a step, 265 time steps
+      a step; 92.5 s a step);
+    - before, steps 4,523 to 4,622: 95.4 ± 2.9 ms (107,629 decisions,
+      1,076 a step, 285 time steps a step; 102.7 s a step);
+    - the difference: -5.2 ms, -5.40%, with one standard error of the
+      difference at 3.56% (-1.52 standard errors).
+  - **The line.** Slower by more than the larger of the formula's two
+    standard errors of the difference (7.1%) and 10%: so 10%. The
+    step-token study's own two standard errors across a stop are 8.5
+    to 12%. The new code read faster, so the criterion did not fire
+    by either figure.
+  - **Overflowed steps.** None in the window after. One in the window
+    before, step 4,541. Without it the window before reads 94.8 ± 2.9
+    ms over 99 steps, and the difference -4.78% (standard error
+    3.57%).
+  - **With the groups' tokens counted** (the improving session's
+    `adjusted_reading.py` at 4b6f9b24, `--codes 9bb85614 554355c3`),
+    the row `d+T+S1+S2`:
+    - the model fitted on 9bb85614's own steps 4,415 to 4,519: -0.45%
+      with no machine term, -1.17% with the apply's time;
+    - the default fit, steps 3,112 to 4,210 on 698442d7: -0.63% and
+      -2.05%.
+    - The other rows, in the same order of fits: `d+T` -0.87% and
+      -1.82% with no machine term, -13.60% and -2.55% with the
+      apply's (the first of these is a fit of 105 steps with one
+      more term, and is not read); `d+T+staged+Q` -0.46% and -0.55%,
+      then -0.70% and -1.95%.
+    - Read by the study's two standard errors (5 to 8% across a stop
+      with no machine term; 2.8 to 3.7% with the apply's, and only
+      for the fit on 9bb85614's steps), none is resolved. Most of
+      the plain -5.4% is the groups' own: the window after took 265
+      time steps a step against 285.
+  - **So:** no slowdown. The gain that the staging study's model
+    expects (1.9 to 4.2% less time a step) is not resolved by 100
+    steps, as the departure said before the reading.
+  - **Each window's place in its process.** After: the first 100
+    steps of the process started at 13:20:57. Before: steps 4 to 103
+    of the process started at 10:19:46.
+  - **Other work on the machine.**
+    - The run session's, during the window before: lint and the
+      secret scan at 10:25; its readings and the token counter from
+      13:15 to 13:17.
+    - The run session's, during the window after: lint and the secret
+      scan at 13:27 and at 14:44 (two commits); a read-only reviewer
+      from 14:17 to 14:38 (git reads only); reads of the logs.
+    - The improving session's: one CPU job of its own was alive at
+      16:02, after the window (the process list). The times of its
+      jobs over both windows are asked of it and not received at this
+      writing.
+  - **The other criteria held over the 100 steps.**
+    - `teach.log` of the process: 124 lines, all at INFO; the three
+      "built for gfx1032" lines, no "unavailable"; five replay lines,
+      each with a shadow of 0; no "overflowed".
+    - `log.jsonl`: 100 rows, none twice, every step with its layers
+      together; no `others_mb` of None (939 MB at most); the tool's
+      own memory at most 3,889 MB (3,800 in the window before).
+    - The longest time between two steps' lines beyond the step: 199
+      s before the first (the process's start), 127 s before step
+      4,701 (the probe), then 4.1 s at most.
+    - No display reset and no start of the display driver since
+      13:20. No `LAUNCH_WAIT`.
+  - **Departure 13's fifth-leg reading, run again to step 4,622** as
+    departure 14 cut it (`--windows 4211-4414 4415-4622`, the default
+    fit): plain -2.17% (the formula's standard error 2.97%);
+    `d+T+S1+S2` -2.03% with no machine term and -1.35% with the
+    apply's; `d+T` -4.50% and -4.14%; `d+T+staged+Q` -2.16% and
+    -1.50%. These are the figures read to step 4,619. By the study's
+    bands for 200-step windows (8.0% plain, 4.2% adjusted): not
+    resolved.
+  - **The run's progress.** The steps' KL from the players, weighted
+    by decisions, in 200-step means: 0.7643 (4,201 to 4,400) and
+    0.7623 (4,401 to 4,600); 0.7029 over the 122 steps from 4,601 to
+    4,722, a window not yet whole. The probe read 0.797 at step 4,622
+    and 0.758 at 4,700.
+  - **The stop for pause F.** The run's session wrote the STOP at
+    16:02:49, with text beginning "pause F, 2026-12-19:", after the
+    token counts were taken. The last group taken was then group 4
+    of chunk 161's 30, so the next was well within the rule (at most
+    22). The tool ended at 16:05:20, its state saved at step 4,724.

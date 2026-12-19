@@ -34,9 +34,10 @@ step 4,623 (departure 14, 2026-12-19). Left open:
     faster with every launch waited for (63.78 against 64.06 s a take,
     the takes of one way within 0.25 s). Merged at 0.54.5, and in the
     run from step 4,623 (departure 14, 2026-12-19, 13:21). Its speed in
-    the run's mode is read at step 4,722 as a guard against a slowdown:
-    100 steps do not resolve its gain. Note 3's gain is then read on
-    top of note 1's.
+    the run's mode, read at step 4,722: no slowdown (5.4% less time a
+    decision, 0.5 to 0.6% less with the groups' tokens counted), and
+    its gain is not resolved by 100 steps. Note 3's gain is then read
+    on top of note 1's.
   - **Note 3:** a mode in which fills and card-to-card copies do not
     drain: about 4.7%. It changes departure 11's mode, so it needs its
     own departure, an audit of the pass's host copies, and the order
