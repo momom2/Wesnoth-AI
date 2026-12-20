@@ -510,6 +510,37 @@ session names.
   - **About 150 or more:** much of the motion is directed. A lower rate
     now would slow it, so lever 2 becomes a decay timed to the stored
     games' end.
+- **The reading (2026-12-20, 23:06:53 to 23:06:54 local; the run's last
+  logged step 5,302 throughout): about 22 at every pair, so the weights
+  mostly jitter.** Levers 1 and 2 move up, as registered.
+
+  | Legs | Distance | Steps | rms `update_norm` | Path length | Ratio to √steps × rms | At the step norm 0.229 over 1,000 steps | Distance over path |
+  |---|---|---|---|---|---|---|---|
+  | 2,000 to 3,000 | 21.73 | 1,000 | 0.2260 | 224.3 | 3.04 | 22.0 | 0.097 |
+  | 3,000 to 4,000 | 21.27 | 1,000 | 0.2247 | 223.4 | 2.99 | 21.7 | 0.095 |
+  | 4,000 to 5,000 | 21.78 | 1,000 | 0.2299 | 227.4 | 2.99 | 21.7 | 0.096 |
+
+  - It reads below the no-curvature noise of 30 to 32, by about a third.
+    By the caveat above, that is curvature pulling the jitter back in
+    stiff directions; it does not by itself exclude a small persistent
+    part, which curvature would shorten too.
+  - It does not change from one pair to the next: the motion's character
+    is the same from step 2,000 to step 5,000.
+  - **By group** (the distance's parts, summed as the step's norm): the
+    trunk 21.2, 20.8 and 21.3, about 95% of the square; the value head
+    2.3, 2.4 and 2.7; the memory's write 2.8, 2.7 and 2.8; the encoder
+    2.4, 2.0 and 1.7; the weapon head 1.2, 1.2 and 1.1; the target
+    projection 1.1, 1.2 and 1.1; the rest under 0.6. The belief head
+    reads 0.0: the teaching gives it no loss, so Adam never moves it.
+  - The weights' norm is 798.5, 798.9 and 799.2 at steps 3,000, 4,000
+    and 5,000.
+  - Code and output: `d1_distance.py` and `d1_distance.json` in the
+    calibration reading's folder (`training/metrics/calibration_20261219/`
+    once recorded; registered there as D1 before the reading). It read
+    the four legs' `pi.pt` (`weights_only=True`), 188 trained tensors,
+    on the CPU at Idle priority on 4 threads, through that folder's
+    guard (GO from step 5,300 logged); the three pairs took 0.3 to 0.5 s
+    each.
 
 **D2. The distance from the weights to their average** (from step 6,000).
 - **What.** ‖`legs/step_006000/pi.pt` − `ema/step_006000/pi_ema_0.99.pt`‖,

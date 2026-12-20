@@ -37,7 +37,10 @@ where things stand.
     KL: the gap is the teaching's or the student's. What holds it back,
     an analysis of the run's logs and code (no bug; underfit, its steps
     mostly noise; the levers ranked):
-    `training/metrics/gap_levers_20261219/levers.md`.
+    `training/metrics/gap_levers_20261219/levers.md`. Its reading D1
+    (2026-12-20) bears that out: over each 1,000 steps from 2,000 to
+    5,000 the weights moved about 22 on its scale, under the 30 to 32
+    that pure jitter reads, so they mostly jitter.
   - **Its code is 0.54.6 (554355c3) from step 4,623** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note
