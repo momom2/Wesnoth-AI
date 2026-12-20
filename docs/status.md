@@ -88,10 +88,12 @@ where things stand.
     `--copies-in-queue` there, and the legs' runner reads the display
     driver before each start of the tool in the mode. The run's
     pinned code does not hold it. The mode reaches the run only
-    through a departure of its own, after departure 15 and no
-    earlier than step 5,600; its draft is
-    `training/metrics/no_drain_20261219/d16_draft.md`. Record:
-    `training/metrics/pause_f_20261219/`.
+    through a departure of its own, after departure 15: departure
+    16, written on 2026-12-20, moves the run to `main` at 8727e953
+    in a stop of its own at step 5,600 (step 6,400 if a line of
+    departure 15 fires first, or if the move is not made). Its
+    draft is `training/metrics/no_drain_20261219/d16_draft.md`.
+    Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one

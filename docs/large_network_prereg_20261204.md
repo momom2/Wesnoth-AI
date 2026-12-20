@@ -3393,10 +3393,211 @@ session to read it.
         the sixteenth at step 8,400. The mode's departure comes no
         earlier than step 5,600. The pin (94794db3), the checks, the
         lines, the rule and the kill criteria stand as written.
+    - **Change 9 (2026-12-20, 20:57, at step 5,225, before any
+      400-step read): how line (f)'s cause is read.**
+      - **Why.** The line is 11.3 GB at a 400-step read, the
+        estimate's 10.3 GB and 1 GB. A crossing is recorded and its
+        cause read, and the flag is dropped only when the cause is
+        the averages', private bytes rising with each probe or save
+        (`d15_draft.md:116`).
+        - The tool's private bytes are sampled every five minutes
+          since 20:17. They read 11,458 and 11,243 MB in the start's
+          first minutes, then 10,249, 9,617 and 10,557 MB from 20:27
+          to 20:37.
+        - Since the first save of `state.pt` and `ema.pt`
+          (20:39:58) the 3 samples to 20:52 lie between
+          11,596 and 11,796 MB: about 1.5 GB above the
+          three before it.
+        - So one save put the level above the line, and the line
+          alone cannot tell a level from a rise.
+      - **What a rise is.** The samples' mean over steps 5,501 to
+        5,599 above their mean over steps 5,251 to 5,349 by more
+        than 640 MB, one copy of the weights. Some fourteen saves
+        and the averages' probe at step 5,400 lie between the two
+        windows. The first save and the first probe (step 5,200, at
+        20:14) lie before both.
+      - **At step 5,600.**
+        - Above the line with a rise: the cause is taken as the
+          averages', and the stop is departure 15's (item 16, "If a
+          line of departure 15 fires").
+        - Above the line with no rise: the level is recorded as the
+          estimate's error and (f) moves nothing. The samples go on
+          in the next process, read the same way at the next
+          400-step read.
+      - **Not settled:** what keeps the bytes after the save. The
+        averages are held in host memory (`d15_draft.md:114-115`)
+        and `ema.pt` is written from them
+        (`tools/pg_ema.py:260-280`).
     - **In effect from step 5,201** (2026-12-20, 20:09: the entry of
       20:19 in the log at this document's end). The run stood at
       step 5,200 from 07:19 to 20:09 for it, 12 hours 50 minutes,
       because the run's session could not act in that time.
+16. **2026-12-20 (target: step 5,600, the end of departure 15's first
+    400-step window). The run moves to `main` at 8727e953 (0.57.0), the
+    merge of `feature/chain-copies-in-queue`: the teaching's legs run
+    with their copies in the kernels' queue.**
+    - **What it does.**
+      - The chain's teaching command gives the legs' runner
+        `--copies-in-queue --order-test <pause E's verdict as the
+        pin tracks it>` in `--wait-copies-only`'s place.
+      - The tool then runs with `PAL_DISABLE_SDMA=1` alone. The
+        runtime makes no copy engine, every copy runs in the kernels'
+        queue between two barriers, and the runtime waits at no copy
+        and no launch.
+      - The passes' copies from the host still wait in code, and
+        their reads from the card drain the queue first
+        (`wesnoth_ai/host_copy.py`).
+      - What is taught does not change.
+    - **Why.** In departure 11's mode every memory command drains the
+      card's queue before and after itself, the 52 fills and
+      card-to-card copies of each time step among them, and each
+      drain leaves the card idle while the host records the next
+      stretch.
+      - Pause F read the mode 5.25% faster on one group (35.64
+        against 37.62 s a take), with the loss and the six sums the
+        same to the bit in all six takes.
+      - Pause E's order test read the mode's order right on this
+        driver: none wrong of 22,440 checks.
+      - In the run that is about 4.2 to 5.3% of a step's `seconds`,
+        which 100 steps do not resolve.
+    - **Its detail is the improving session's draft,**
+      `training/metrics/no_drain_20261219/d16_draft.md` at 8727e953:
+      what the mode is, the guards in code, the files, the waits, the
+      driver, the stop, the speed reading, the checks, the readings
+      after and the kill criteria. Where the two differ, this item
+      stands.
+    - **What the run's session read.**
+      - The draft, whole, on 2026-12-20.
+      - At the branch's head, 859886cc: `scripts/mode_driver.py`
+        whole; the fix commit's changes to the legs' runner, the
+        chain's script and CLAUDE.md; the runner's changed test and
+        the chain-level test.
+      - On 2026-12-19 a read-only reviewer of the session's read the
+        branch at 7d9b907b against departure 15's code: no process
+        runs on the card in a mode other than the one intended, and
+        the passes are unchanged outside the mode. Of its findings
+        the session required four fixes to the reading of the
+        display driver, made at 859886cc:
+        1. a refused reading writes `LAUNCH_WAIT` and never the
+           anchor;
+        2. only a clean reading moves the anchor, whose driver is
+           always the order test's;
+        3. the chain reads the verdict tracked in its own checkout,
+           so at the pin;
+        4. any error in the reading runs that start serialized, with
+           a warning.
+      - On the machine: the runner's reading once, against a scratch
+        folder (2026-12-20, 03:31): the tracked verdict stands, the
+        installed driver is its driver, no start logged since.
+    - **The pin: `main` at 8727e953 (0.57.0),** the session's merge of
+      859886cc, with a green CI run of its own (50670671280, both
+      jobs). The branch's run on 859886cc was 50568668424.
+    - **The run session's choices** (the draft marks each).
+      - **The stop: one of its own at S_m = 5,600,** written by
+        `scripts/stop_at_step.py` once step 5,599's row is logged.
+        The tool ends at step 5,600 after its probes in the old mode.
+      - **If a line of departure 15 fires over its first window, or
+        the move is not made at 5,600: step 6,400,** a stop of its
+        own in the seventh leg, on the same conditions. Never a STOP
+        standing while a leg's match plays.
+      - **The speed line:** slower by more than the larger of the
+        formula's two standard errors of the difference and 10%, the
+        first 100 counting steps after the relaunch against the
+        first 100 of the process the stop ends (steps 5,201 to 5,300
+        if one process runs to the stop).
+      - **The spill reading** runs from step 5,300's row, with the
+        margin of 64 MB over two readings in a row.
+      - **The user** is told in the session's reports, in plain
+        terms, with the default taken (the rulings of 2026-12-07 and
+        2026-12-16). CLAUDE.md's rule on the legs' wait is changed by
+        the session at the move.
+    - **The run session's changes to the draft.**
+      1. **The stop has a fallback.** On 2026-12-20 the run stood
+         12 hours 50 minutes at a planned stop because the session
+         could not act. So a program of the session's starts with
+         the stop's program. If, 30 minutes after the run's programs
+         have ended, the STOP is still this departure's, the pinned
+         worktree is still clean at 94794db3, and no `LAUNCH_WAIT`,
+         `LEG_OPEN` or program of the run stands, it removes the STOP
+         and starts the restart task. The run then goes on as it
+         was, and the move waits for step 6,400. The session's first
+         act at the stop is to switch that program off, and it
+         touches nothing before it has read that the program ended.
+      2. **Check 4 is read from the pinned worktree,** once it is at
+         the pin and before the relaunch, with a scratch folder as
+         the run's. A refusal there means the worktree goes back to
+         94794db3 and the run is started again as it was.
+      3. **Departure 15's line (f) at this stop** is read as item
+         15's change 9 says. Above its line with a rise, the stop is
+         departure 15's and this move waits for step 6,400. Above
+         its line with no rise, it does not move this stop.
+      4. **Beside both windows of the speed reading,** the session's
+         own readers are listed with the draft's: its watchers of
+         the logs (a read a minute at most), its sampler of the
+         tool's private bytes (a read every five minutes), and the
+         fallback's look every 30 s from the STOP on.
+      5. **The same driver installed again** is refused while its
+         start stays in Windows' log, which is circular and holds
+         some weeks of events. `LAUNCH_WAIT` is not removed before
+         the order test owed has read PASS (CLAUDE.md), so the log
+         rolling over does not by itself bring the mode back.
+    - **Before the move, at the stop and after it:** the draft's
+      checks 1 to 12, "The relaunch" and "Read after the relaunch",
+      with the changes above. In short:
+      - departure 15 is in effect, its (h) reading is recorded and
+        did not fire, and none of its kill criteria stands open;
+      - the pin, its CI and its files: between 94794db3 and the pin
+        the code folders differ in the mode's nine files and the
+        version, and `rust/` in nothing;
+      - the display driver is pause E's, no start of it is logged
+        since pause E's end, and no `LAUNCH_WAIT` stands;
+      - the tool ended at the STOP with its probes at 5,600, no
+        program of the run alive, no `LEG_OPEN`, no display reset or
+        driver start since its leg line, read twice;
+      - the worktree clean at 94794db3, moved by `git checkout
+        --detach`, clean at the pin, the chain's script holding both
+        flags; the wheel's phase read in both venvs;
+      - no runtime setting of the eight the mode refuses in the
+        restart task's or the user's environment;
+      - the spill reading alive, and each program dry-run first;
+      - after the relaunch: the leg line's code and "copies in the
+        kernels' queue", `mode_driver.json`, no "refused:" line, the
+        copy engine at 0 in the mode's first six readings, the first
+        steps' readings against their spread, the first averages'
+        probe in the mode at step 5,800, then the 100 steps.
+    - **Kill criteria:** the draft's. From this relaunch on a failure
+      is read under this departure first.
+      - A card fault in the mode (a display reset, a failed leg or
+        launch, a stall): the STOP and `LAUNCH_WAIT` stay until the
+        card probe reads right and Windows' log is read. The pin
+        goes back to 94794db3, and the run goes on serialized until
+        the cause is found and recorded.
+      - Departure 15's exit 5 after the relaunch: the same, with the
+        averages on. A cause in the averages' code is departure
+        15's.
+      - A spill out of the card's memory, or the copy engine busy
+        in the mode: the pin back at the next stop, or a STOP and
+        `LAUNCH_WAIT` with the tool's environment read.
+      - A step taken again whose readings differ from its first
+        taking's, like for like, beyond the bit for the losses and
+        the loss scale or beyond 1e-12 relative for `grad_norm`: the
+        pin back at the next stop.
+      - The speed line: the pin back at the next stop, the cause
+        read.
+      - A new display driver, or a start of the same one: the legs
+        run serialized under `LAUNCH_WAIT` until the extended order
+        test has read PASS on it in a pause of its own, its verdict
+        is tracked on `main` with a green run, and the pin moves to
+        that commit as a numbered departure.
+    - **Going back** is a checkout of 94794db3 at a stop. The mode
+      changes no file the tool saves.
+    - **What stands:** departure 15's averages, its lines and its
+      rule, with its counting steps taken in the mode from step
+      5,601 (the draft's change 1); the reset guard; the layers',
+      the runner's and the match's levels; `LAUNCH_WAIT`'s rules.
+    - **Not shown before it runs:** the mode over a leg and on the
+      run's heavier groups; a spill in the mode; the averages' probe
+      in the mode; the mode's gain in the run.
 
 ## Results
 
@@ -7693,3 +7894,27 @@ they raise it.
     and the match did not follow it. The KL went on falling (0.685
     over steps 5,001 to 5,200); the held-out KL reads 0.742 at step
     5,100 and 0.728 at step 5,200.
+- **2026-12-20, 20:57: departure 16 is written (item 16): the
+  copies-in-queue mode, at a stop of its own at step 5,600.** Written
+  at step 5,225.
+  - **The pin** is `main` at 8727e953 (0.57.0), the run session's merge
+    of `feature/chain-copies-in-queue` at 859886cc, with its own
+    green CI run (50670671280).
+  - **The draft** is the improving session's
+    (`training/metrics/no_drain_20261219/d16_draft.md`), read whole
+    by the run's session, with five changes of the session's: a
+    fallback that starts the run again as it was when the session
+    does not act within 30 minutes of the stop; check 4 read from
+    the pinned worktree; departure 15's line (f) read as its change
+    9 says; the session's own readers listed; and the log that
+    holds a driver's start.
+  - **Departure 15's line (f)** gains its change 9, written before
+    any 400-step read. The tool's private bytes read 11,596 to
+    11,796 MB in the 3 samples since the first save of
+    `ema.pt` (20:39:58), above the line's 11,300 MB, against 9,617
+    to 10,557 MB in the three before it. A rise is the samples'
+    mean over steps 5,501 to 5,599 above that over steps 5,251 to
+    5,349 by more than 640 MB. A level with no rise moves nothing.
+    The machine has 34 GB free.
+  - **Next:** departure 15's (h) at step 5,300; then the spill
+    reading and the stop's program start, with the fallback.
