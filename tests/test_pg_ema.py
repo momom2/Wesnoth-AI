@@ -895,7 +895,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     import scripts.teach_local as desk_runner
     import tools.eval_provenance as provenance
     import tools.pg_teach as pt
-    from scripts.local_machine import COPIES_WAIT_ENV, SERIALIZE_ENV, WAIT_COPIES_ONLY
+    from scripts.local_machine import COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, COPIES_WAIT_ENV, SERIALIZE_ENV
     from tools.pg_ema import EMA_PROBE_EVERY
     from training.metrics.large_network_20261204 import chain_20261207 as chain
     teach, chained, leg_cmds, tool_argvs, built = tmp_path / "teach", [], [], [], []
@@ -933,7 +933,8 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     monkeypatch.setattr(legs_runner, "Legs", OneLeg)
     monkeypatch.setattr(legs_runner, "run_match", lambda out, name, cmd, log_name, cut, python, runner, **kw:
                         runner(out, name, cmd, log_name, cut, python))
-    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV):     # recorded, so what the desktop's runner sets here is put back
+    # Recorded, so that what the desktop's runner sets here is put back.
+    for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV, *COPIES_IN_QUEUE_ENV):
         monkeypatch.setenv(k, os.environ.get(k, ""))
     monkeypatch.setattr(pt, "main", lambda argv, guard=None: tool_argvs.append(list(argv)) or real_main(argv, guard))
     monkeypatch.setattr(pt, "Teaching", Taught)
@@ -946,7 +947,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     tool_args = cmd[cmd.index("--") + 1:]
     [(name, leg_cmd, python)] = leg_cmds
     assert name == "leg to step 1000" and python == chain.ROCM
-    assert leg_cmd[:leg_cmd.index("--")] == [legs_runner.TOOL, WAIT_COPIES_ONLY]
+    assert leg_cmd[:leg_cmd.index("--")] == [legs_runner.TOOL, COPIES_IN_QUEUE]
     assert tool_argvs == [tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]]
     [(args, kwargs)] = built
     assert args[4].probe_every == 100

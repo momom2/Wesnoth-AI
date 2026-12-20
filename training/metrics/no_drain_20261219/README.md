@@ -756,3 +756,92 @@ included.
   not changed: its reads do not go through `to_host`, and its
   `fingerprint` reads host tensors with `.numpy()`, which the read scan
   would flag.
+
+## The departure's pin after review (2026-12-19, evening)
+
+The draft of departure 16 (the mode in the run, after departure 15) was
+reviewed before it was entered. Two of its kill criteria and conditions
+could not be read with what the branch held, and the branch gained both:
+- **The driver at each start of the tool.** Pause E's PASS holds for the
+  driver it ran on (ruling (c)). The legs' runner read the driver only
+  when a part failed at a start of it, so a driver installed while no tool
+  ran (while the user's programs held the card, at a stop, across a
+  restart of the machine) went unread until the next failure. Under
+  `--copies-in-queue` the runner now takes `--order-test` (the chain gives
+  pause E's folder) and reads the driver and its starts before each start
+  of the tool, against the later of the order test's end and its own last
+  reading (`mode_driver.json` in the run's folder). A new driver, or a
+  start logged since, writes `LAUNCH_WAIT` naming `run_order_tests.py`,
+  and the start runs serialized (`scripts/teach_legs_local.py`, "The
+  driver the copies-in-queue mode runs on"). `display_drivers` moved from
+  `check_marks.py` to `scripts/local_machine.py`, which both read.
+- **The spill reading** (`spill_watch.py`): the teaching tool's shared
+  memory on the card, read every 10 minutes at Idle priority from outside
+  the run, with a baseline per process (its first reading once the
+  process has logged a step) and a spill at two readings in a row past it
+  by more than 64 MB. It writes in its own folder only, and names no
+  program of the run on its command line.
+- **The stop's timing** (`scripts/stop_at_step.py`, outside this folder:
+  its programs write nothing in the run's folder but `LEG_OPEN` and
+  `LAUNCH_WAIT`'s line, `tests/test_no_drain_marks.py`). The departure's stop falls
+  inside a leg, at a step the tool reaches on its own, so its STOP must
+  land after one step's row of `log.jsonl` and before the next's: the
+  tool reads the file after each step and ends at the one it was taking.
+  The program reads `log.jsonl`'s last row every 5 seconds at Idle
+  priority and writes the STOP once the asked step's row is there; a row
+  seen late is said so (exit 4), and a STOP written by another is left.
+
+## The reading of the driver after the run session's review (2026-12-20)
+
+The run session asked four fixes of the reading before the branch can be
+a pin candidate; each is in the branch with its tests
+(`tests/test_mode_driver.py`, and the changed driver's test in
+`tests/test_teach_legs_local.py`):
+1. **No anchor before `LAUNCH_WAIT`.** The reading wrote
+   `mode_driver.json` and only then returned, and the runner wrote
+   `LAUNCH_WAIT` after: a runner that died between the two left the new
+   driver as the anchor with no file, and the next start ran the mode on
+   it. A refused reading now writes nothing (`scripts/mode_driver.py`,
+   `read`), so no path writes the anchor when `LAUNCH_WAIT` is owed.
+2. **The anchor moves only on a clean reading** (the anchor's driver, no
+   start since). Every answered reading used to become the anchor, a new
+   driver's included. Now a new driver is refused at every start, the
+   file removed by hand or not, and this runner's own reading counts only
+   when it holds the order test's driver and a time after the test's end
+   (one the old code wrote on a new driver is ignored).
+3. **The verdict is read from the tracked copy.** The chain named
+   `wesnoth_runs\pause_e_20261219\order`; it now names
+   `training/metrics/pause_e_20261219/result/order` under its own
+   checkout's root (`MODE_ORDER_TEST`), the same content. With fix 2, a
+   new driver means serialized legs until an order test's verdict on it
+   is tracked at a new pin.
+4. **No crash before the leg's `try`.** Any error of the reading (the
+   anchor or `LAUNCH_WAIT` that cannot be written, a value no check
+   foresaw) runs that start serialized with a warning in `warnings.log`
+   and `runner.log`, writes no `LAUNCH_WAIT` of its own, and the leg goes
+   on (`scripts/teach_legs_local.py`, `driver_reading`). Every JSON value
+   is checked for its type (a bool is not a number, a driver list is a
+   non-empty list of objects), so the verdict whose drivers were a number,
+   which raised before, is now an order test that does not stand.
+
+A review of the fixes changed three things more:
+- **What lifts a refusal.** A start of the display driver logged since
+  the anchor, on the same driver, is refused at every later start as a
+  new driver is: the anchor keeps its time, so only a verdict that ended
+  after that start clears it, and the tracked verdict, though it read
+  PASS on that driver, ended before. `LAUNCH_WAIT`'s line said "a
+  verdict.json that reads PASS on this driver", which that verdict
+  already does; it now asks for one that reads PASS on the driver then
+  installed and ended after the last start logged (for the chain, a
+  fresh order test tracked at a new pin; `scripts/mode_driver.py`,
+  `AGAIN`).
+- **A number no float holds** (an integer of 400 digits in either file)
+  raised in the type check instead of reading as absent, so a hand-edited
+  `mode_driver.json` would have serialized every start for good. It now
+  reads as absent.
+- **The warning cannot fail.** It is written to the two logs directly and
+  printed to stderr with characters the console's encoding lacks escaped,
+  since the runner's log printed first and a print can fail on such a
+  character. The reading and its warning moved into
+  `scripts/mode_driver.py` (`ModeDriver.before_start`), beside the
+  reading.

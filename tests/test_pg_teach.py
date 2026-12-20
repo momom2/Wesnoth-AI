@@ -557,113 +557,47 @@ def test_a_fresh_network_has_the_shape_asked_and_nothing_of_its_source(tmp_path)
         main(argv)
 
 
-def test_the_desktops_guard_names_a_display_reset_and_the_runner_needs_the_gpu_picked(monkeypatch):
-    from scripts.teach_local import ResetGuard, main
-    assert ResetGuard(resets=lambda since: 0)() is None
-    why = ResetGuard(resets=lambda since: 2)()
-    assert "2 display-driver reset(s)" in why and "the teaching" in why
-    monkeypatch.delenv("HIP_VISIBLE_DEVICES", raising=False)
-    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
-    with pytest.raises(SystemExit, match="HIP_VISIBLE_DEVICES"):
-        main(["--keep-awake", "--", "--start", "x"])
+@needs_core
+def test_the_steps_reads_to_the_host_go_through_the_guard(tmp_path, monkeypatch):
+    """Every read of a teaching step from the device to main memory goes
+    through `to_host`, which drains the device's queue first in the
+    copies-in-queue mode and leaves the read to torch under the runs'
+    modes (tests/test_host_copy.py): the memories a recomputed step holds
+    for its second forward, one read a recomputed time step, and each
+    parameter's mean gradient in the step's apply, one read a parameter;
+    and at the start, the weights of record and the state's other entries.
+    Their values are torch's own."""
+    import functools
 
+    import tools.pg_game_pass as game_pass
+    import tools.pg_teach as teach
+    from wesnoth_ai.host_copy import to_host
+    read = []
 
-def test_the_guard_reads_the_resets_in_this_process_with_the_runners_answers(monkeypatch):
-    """`display_resets`, the guard's reading unless it is given another,
-    asks the System log for event 4101 since the guard began, to the second
-    in UTC. Its answers are display_resets_since's when not strict: the
-    count; none for a query that gives no count; a query that hangs asked
-    again once, and RESET_CHECK_TIMED_OUT after two."""
-    import scripts.teach_local as tl
-    from scripts.local_machine import RESET_CHECK_TIMED_OUT
-    asked, answers = [], []
-
-    def count(channel, query, timeout_s):
-        asked.append((channel, query, timeout_s))
-        answer = answers.pop(0)
-        if answer == "hang":
-            raise TimeoutError("no answer")
-        return answer
-    monkeypatch.setattr(tl, "event_count", count)
-    t0 = 1_800_000_000.7
-    answers[:] = [3]
-    assert tl.display_resets(t0) == 3
-    assert asked == [("System", "*[System[(EventID=4101) and TimeCreated[@SystemTime>='2027-01-15T08:00:00.000Z']]]",
-                      120.0)]
-    for given, read in (([None], 0), (["hang", 2], 2), (["hang", "hang"], RESET_CHECK_TIMED_OUT)):
-        answers[:] = given
-        assert tl.display_resets(t0) == read and not answers
-    assert tl.ResetGuard()._resets is tl.display_resets
-
-
-def test_a_reset_query_refused_while_two_hang_reads_as_hung_and_stops_the_teaching(monkeypatch):
-    """Through windows_api's bound on hung calls: a query that hangs once
-    is asked again and counts. A later check whose query hangs too, the
-    first not having ended, has its second asking refused without being
-    made: RESET_CHECK_TIMED_OUT, a reason for the guard, after two hangs
-    in the process's life where display_resets_since needs two in one
-    check. Once the hung queries end, the check counts again."""
-    import threading
-
-    import scripts.teach_local as tl
-    from scripts import windows_api
-    from scripts.local_machine import RESET_CHECK_TIMED_OUT
-    kind, release, answers, made = "test-reset-query", threading.Event(), [], []
-
-    def query():
-        made.append(answer := answers.pop(0))
-        return release.wait(30.0) if answer == "hang" else answer
-    monkeypatch.setattr(tl, "event_count", lambda channel, xpath, timeout_s: windows_api.answer_within(query, 0.1, kind))
-    try:
-        answers[:] = ["hang", 0]
-        assert tl.display_resets(0.0) == 0 and made == ["hang", 0]
-        answers[:], made[:] = ["hang", 1], []
-        assert tl.display_resets(0.0) == RESET_CHECK_TIMED_OUT and made == ["hang"] and answers == [1]
-        assert tl.ResetGuard()() == "the display-reset check gave no count twice after the teaching"
-        assert made == ["hang"]                     # refused twice, neither made
-    finally:
-        release.set()
-        for t in [t for t in threading.enumerate() if t.name == kind]:
-            t.join(5.0)
-    answers[:] = [1]
-    assert windows_api.stuck_calls(kind) == 0 and tl.display_resets(0.0) == 1
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows' System log")
-def test_the_guards_reading_counts_what_get_winevent_counts():
-    """On the desktop: the display resets of the last year, read in this
-    process and through PowerShell, are the same count."""
-    import time
-
-    from scripts.local_machine import display_resets_since
-    from scripts.teach_local import display_resets
-    t0 = time.time() - 365 * 86400
-    assert display_resets(t0) == display_resets_since(t0)
-
-
-def test_the_desktops_runner_sets_the_waits_before_the_tool_loads(monkeypatch):
-    """Each launch waits for the card (SERIALIZE_ENV), or under
-    --wait-copies-only each copy does and a launch does not; a setting of
-    the caller's does not stand beside either."""
-    import os
-
-    import scripts.teach_local as runner
-    import tools.pg_teach as tool
-    from scripts.local_machine import WAIT_COPIES_ONLY
-    seen = []
-    monkeypatch.setattr(runner, "require_visible_gpu", lambda: None)
-    monkeypatch.setattr(tool, "main", lambda argv, guard=None: seen.append(
-        (argv, os.environ.get("AMD_SERIALIZE_KERNEL"), os.environ.get("AMD_SERIALIZE_COPY"))) or 0)
-    monkeypatch.delenv("AMD_SERIALIZE_KERNEL", raising=False)
-    monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
-    assert runner.main(["--", "--start", "x"]) == 0
-    monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
-    monkeypatch.delenv("AMD_SERIALIZE_COPY", raising=False)
-    assert runner.main([WAIT_COPIES_ONLY, "--", "--start", "x"]) == 0
-    assert seen == [(["--start", "x"], "3", None), (["--start", "x"], None, "3")]
-    with pytest.raises(SystemExit):                       # the flag cut short is refused, not read as no flag
-        runner.main([WAIT_COPIES_ONLY[:-5], "--", "--start", "x"])
-    assert len(seen) == 2
+    def recorded(where):
+        def to_host_(t, dtype=None, copy=False):
+            read.append((where, tuple(t.shape), dtype))
+            return to_host(t, dtype, copy)
+        return to_host_
+    monkeypatch.setattr(game_pass, "to_host", recorded("pass"))
+    monkeypatch.setattr(teach, "to_host", recorded("teaching"))
+    monkeypatch.setattr(teach, "GamePassConfig", functools.partial(game_pass.GamePassConfig, recompute=True))
+    games, run = _run_dir(tmp_path, 1)
+    start = _fresh(tmp_path, games)
+    t = _teaching(tmp_path / "teach", start, run, 1, streams=2)
+    fixed = sum(len(v) for v in t._fixed.values())
+    assert len(read) == fixed + len(t.named) and {w for w, _, _ in read} == {"teaching"}
+    assert [d for _, _, d in read[fixed:]] == [torch.float32] * len(t.named)
+    del read[:]
+    stepped = []
+    apply = t._apply
+    monkeypatch.setattr(t, "_apply", lambda grad, decisions: stepped.append(len(grad)) or apply(grad, decisions))
+    assert t.run(steps=1) == 0 and len(stepped) == 1
+    row = _log(tmp_path / "teach")[0]
+    memories = [s for w, s, _ in read if w == "pass"]
+    assert len(memories) == row["time_steps"] and all(len(s) == 3 for s in memories)
+    means = [(s, d) for w, s, d in read if w == "teaching"]
+    assert len(means) == stepped[0] and {d for _, d in means} == {torch.float32}
 
 
 @needs_core

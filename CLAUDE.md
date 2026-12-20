@@ -227,7 +227,9 @@ The user's, with dates. Ask before acting against one.
 - **In the pg tools, host data reaches the card through
   `wesnoth_ai/host_copy.py`,** where a copy waits for the card. A walk
   whose copies did not wait faulted the card once its launches did not
-  wait either (`training/metrics/wait_cause_20261216/README.md`).
+  wait either (`training/metrics/wait_cause_20261216/README.md`). Their
+  reads from the card go through its `to_host`, which waits for the card
+  where the runtime's settings do not.
 - **The teaching's legs may wait at each copy only**
   (`scripts/teach_legs_local.py --wait-copies-only`:
   `AMD_SERIALIZE_COPY=3` in the other setting's place). Any end of the
@@ -239,6 +241,20 @@ The user's, with dates. Ask before acting against one.
   after. Stop such a run with a STOP file:
   a runner that is killed, and a restart of the machine, write the file
   too.
+- **`--copies-in-queue` is a second way for the legs** (`PAL_DISABLE_SDMA=1`
+  alone: no copy engine, no wait at a copy or a launch), under the same
+  `LAUNCH_WAIT` rules. It is used only once a departure adopts it, after
+  its order test and speed check
+  (`training/metrics/no_drain_20261219/README.md`). It runs only on the
+  display driver its order test read PASS on (`--order-test`; the chain
+  names the `verdict.json` tracked at its pin,
+  `training/metrics/pause_e_20261219/result/order`): each start of the
+  tool reads the driver first, and a new one, or a start of the display
+  driver logged since the anchor (the same driver installed again),
+  writes `LAUNCH_WAIT`. The anchor never moves on such a reading, so the
+  legs run serialized, the file removed or not, until a fresh order
+  test's verdict on the driver then installed, ended after that start,
+  is tracked at a new pin.
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
   logged. The legs' runner, the simple loop's and a match read it from
@@ -247,7 +263,9 @@ The user's, with dates. Ask before acting against one.
   each launch: they write `LAUNCH_WAIT`, whose text names the driver, also
   when a match played on after one. Run the order test on the new driver
   before removing the file
-  (`training/metrics/wait_cause_20261216/README.md`, "Running them").
+  (`training/metrics/wait_cause_20261216/README.md`, "Running them";
+  under `--copies-in-queue` the extended one, its verdict tracked at a new
+  pin, as above).
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
@@ -275,7 +293,8 @@ The user's, with dates. Ask before acting against one.
   - `trainer.py`: REINFORCE and AlphaZero-style steps.
   - `hip_kernels.py`, `hip_attention_grad.py` and `hip_elementwise.py`: the
     RX 6600's kernels.
-  - `host_copy.py`: the passes' copies of host data to the device.
+  - `host_copy.py`: the passes' copies of host data to the device, and
+    their reads back (`to_host`).
   - `fp16_weights.py`: the packed trunk's linears read their float16
     weights from the model's frozen copy under the passes' float16
     autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).
@@ -307,7 +326,9 @@ The user's, with dates. Ask before acting against one.
 - **`scripts/`, the runners:**
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds; `simple_loop_play.py`, a round's games), `teach_legs_local.py`
-    and `teach_local.py` (the larger network's teaching), `match_local.py`
+    and `teach_local.py` (the larger network's teaching; `mode_driver.py`,
+    the display driver its copies-in-queue mode runs on; `stop_at_step.py`,
+    a STOP written after a given step's row), `match_local.py`
     (`match_sides.py`, its two sides), `local_machine.py`,
     `gpu_yield.py`, `windows_api.py` (read in process: the card's memory
     counters, for every runner's yield check and the teaching's choice of

@@ -35,10 +35,18 @@ larger network's own games until their parts are read (departure 6 of the
 larger network's registration, 2026-12-14). A step of the teaching
 starts keeping its layers together under 3,400 MB, which is faster and
 takes more of the card, and the steps after it go on under 3,700 MB
-(departures 9 and 10, 2026-12-14). The teaching waits for the card at each
-copy between the host and the card and not at each launch, until anything
-goes wrong (scripts/teach_legs_local.py, "The wait for the card";
-departure 11).
+(departures 9 and 10, 2026-12-14). The teaching's copies go in the
+kernels' queue, and the runtime waits at no copy and no launch, until
+anything goes wrong (scripts/teach_legs_local.py, "The wait for the card";
+training/metrics/no_drain_20261219/README.md, the copies-in-queue mode), and
+only on the display driver of the order test whose verdict.json this
+checkout tracks: pause E's, PASS on 2026-12-19
+(training/metrics/pause_e_20261219/result/order). On another driver, or
+after a start of the display driver logged since the anchor, the legs run
+serialized until an order test's verdict on the driver then installed,
+ended after that start, is tracked at a new pin (scripts/mode_driver.py,
+AGAIN; scripts/teach_legs_local.py, "The driver the copies-in-queue mode
+runs on").
 """
 from __future__ import annotations
 
@@ -57,7 +65,7 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    SERIALIZE_ENV, WAIT_COPIES_ONLY, display_resets_since, keep_awake, log, require_visible_gpu,
+    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu,
 )
 
 HOME = Path.home()
@@ -70,6 +78,12 @@ LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
 PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
+# The order test the teaching's copies-in-queue mode runs on: pause E's, PASS on 2026-12-19, its verdict.json
+# as tracked in this checkout (the same content as the one in the runs' folder), so that the verdict the mode
+# runs on is the run's pin's. Another driver, or a start of the display driver logged since the anchor, runs
+# the legs serialized until an order test's verdict on the driver then installed, ended after that start, is
+# tracked here at a new pin (scripts/mode_driver.py, AGAIN).
+MODE_ORDER_TEST = REPO / "training" / "metrics" / "pause_e_20261219" / "result" / "order"
 
 LAST_ROUND, END_ROUND = 1027, 1040
 STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins
@@ -270,8 +284,8 @@ class Chain:
         part = "6_teaching"
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
-            "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake", WAIT_COPIES_ONLY]
-            + YIELD_TEACH + [
+            "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake", COPIES_IN_QUEUE,
+            "--order-test", str(MODE_ORDER_TEST)] + YIELD_TEACH + [
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",

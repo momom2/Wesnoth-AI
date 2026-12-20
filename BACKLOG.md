@@ -65,7 +65,11 @@ step 4,623 (departure 14, 2026-12-19). Left open:
     departure and its branch, `feature/chain-copies-in-queue` (the
     chain's flag, a reading of the display driver before each start of
     the tool in the mode, the spill reading and the stop's timing; CI
-    green), went to the run session on 2026-12-19.
+    green), went to the run session on 2026-12-19. The branch is in
+    `main` since 0.57.0 (2026-12-20), with the run session's four
+    fixes to the driver's reading; the draft is
+    `training/metrics/no_drain_20261219/d16_draft.md`. The run does
+    not use the mode before item 16 is entered and takes effect.
 - **The dq kernel's bins in rows of 67:** pause C's timing read them
   faster still than rows of 65. That is a reading, not a verdict; a
   change to 67 needs its own check.

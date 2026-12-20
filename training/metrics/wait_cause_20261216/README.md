@@ -310,3 +310,9 @@ On the driver of 2026-12-17 (`order_test_driver_20261217/`, 14:52 to
 14:54) it reads as it did the day before: none wrong under `k3`, `k0c3`
 and `k0nosdma`; under `k0`, 120 of 4,800 `late` wrong (109 before), all
 in the same case; the fix's form none of 2,280; no display reset.
+
+If the legs run with their copies in the kernels' queue
+(`--copies-in-queue`, once a departure adopts it), the order test after
+an update is the extended one, which runs this test and the commands that
+mode stops waiting at
+(`training/metrics/no_drain_20261219/README.md`, "Running them").

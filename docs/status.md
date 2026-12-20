@@ -83,9 +83,15 @@ where things stand.
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
     and sums the same to the bit and no fault. It changed nothing in
-    the run, which stood 12.5 minutes at step 4,724. The mode needs
-    a departure of its own, after departure 15 and no earlier than
-    step 5,600. Record: `training/metrics/pause_f_20261219/`.
+    the run, which stood 12.5 minutes at step 4,724. The mode's code
+    is in `main` since 0.57.0: the chain's teaching command names
+    `--copies-in-queue` there, and the legs' runner reads the display
+    driver before each start of the tool in the mode. The run's
+    pinned code does not hold it. The mode reaches the run only
+    through a departure of its own, after departure 15 and no
+    earlier than step 5,600; its draft is
+    `training/metrics/no_drain_20261219/d16_draft.md`. Record:
+    `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one

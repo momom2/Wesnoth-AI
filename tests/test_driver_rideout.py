@@ -111,7 +111,7 @@ class Tools:
         return 0
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(tmp_path, flag):
     """The match ran an attempt again by itself after a start of the
     display driver and ended well: its reading stands, the end is in the
@@ -121,7 +121,7 @@ def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(t
     for name, ends in (("driver", ["2026-12-18 12:00:00 match attempt 1 ended rc=1 as Windows configured or "
                                    "started the display driver (2 such event(s))"]), ("none", [])):
         args = tl.parse_args(["--out", str(tmp_path / name), "--leg-steps", "10", "--python", "gpu-python",
-                              "--tools-python", "cpu-python", *flag])
+                              "--tools-python", "cpu-python", *_with_order_test(flag, tmp_path)])
         args.out.mkdir(parents=True)
         tools = Tools(ends)
         legs = tl.Legs(args, ["--start", "fresh.pt"], runner=tools, resets=lambda t0: 0)
@@ -129,7 +129,7 @@ def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(t
         assert legs.run() == 0 and (legs.out / "ENDED").exists() and not (legs.out / "STOP").exists()
         assert [n for n, _ in tools.calls] == ["leg to step 10", "match at step 10", "leg to step 20"]
         assert [(r["step"], r["complete"]) for r in json.loads((legs.out / "legs.json").read_text(encoding="utf-8"))] == [(10, True)]
-        waits = [cmd[1:cmd.index("--")] == [tl.WAIT_COPIES_ONLY] for n, cmd in tools.calls if n.startswith("leg")]
+        waits = [cmd[1:cmd.index("--")] == list(flag) != [] for n, cmd in tools.calls if n.startswith("leg")]
         if not ends:
             assert waits == [bool(flag)] * 2 and not (legs.out / "warnings.log").exists()
             assert not (legs.out / tl.LAUNCH_WAIT).exists()
@@ -175,9 +175,17 @@ class MatchEnds(Tools):
         return self.rc
 
 
+def _with_order_test(flag, folder):
+    """`flag`, with the order test's folder that --copies-in-queue goes with
+    (scripts/teach_legs_local.py, parse_args). The driver the mode runs on
+    is not read here: with a stand-in for the resets, a runner reads it only
+    when given stand-ins of its own (tests/test_teach_legs_local.py)."""
+    return (*flag, "--order-test", str(folder / "order")) if tl.COPIES_IN_QUEUE in flag else tuple(flag)
+
+
 def _legs(tmp_path, tools, starts, *flag, resets=lambda t0: 0):
     args = tl.parse_args(["--out", str(tmp_path), "--leg-steps", "10", "--python", "gpu-python",
-                          "--tools-python", "cpu-python", *flag])
+                          "--tools-python", "cpu-python", *_with_order_test(flag, tmp_path)])
     args.out.mkdir(parents=True, exist_ok=True)
     legs = tl.Legs(args, ["--start", "fresh.pt"], runner=tools, resets=resets, driver_starts=starts)
     legs.poll_s, legs.settle_s, legs.driver_quiet_s = 0.01, 0.0, 0.0
@@ -245,7 +253,7 @@ def test_launch_wait_names_the_stop_at_a_match_before_the_starts_it_rode_out(tmp
     assert (legs.out / "STOP").read_text(encoding="utf-8") == stop[cause] + "\n"
 
 
-@pytest.mark.parametrize("flag", [(), (tl.WAIT_COPIES_ONLY,)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
 def test_a_match_stopped_after_it_rode_out_a_start_puts_the_wait_back_however_it_ended(tmp_path, flag):
     """The match played an attempt again after a start of the driver, then
     its tool was stopped and a STOP file ended the legs' wait for the card:
