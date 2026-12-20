@@ -1,0 +1,37 @@
+2026-12-19 15:53:15,057 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 15:53:15,194 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-19 15:53:44,524 k1_read INFO group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 27.2 s
+2026-12-19 15:54:56,168 k1_read INFO group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 71.6 s
+2026-12-19 15:58:16,581 k1_read INFO group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 200.4 s
+2026-12-19 16:00:27,489 k1_read INFO group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 130.9 s
+2026-12-19 16:00:27,705 k1_read INFO s1040 (probe): 15 game-sides, 4956 decisions; teacher_kl 0.1071, policy_ce 0.8492, value_ce 0.3310; load 0 s, replay 2 s, read 430 s; peak 1.0 GB -> readings.jsonl
+2026-12-19 16:00:28,021 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 16:00:56,684 k1_read INFO group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 26.3 s
+2026-12-19 16:02:16,633 k1_read INFO group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 79.9 s
+2026-12-19 16:02:49,781 k1_read INFO group 3 dropped: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching; read again once the guard opens
+2026-12-19 16:02:49,781 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:03:49,781 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:04:49,782 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:05:49,783 k1_guard INFO guard: waiting before group 3 of 4: no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:06:49,783 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:07:49,784 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:08:49,785 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:09:49,786 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:10:49,787 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:11:49,788 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:12:49,788 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:13:49,789 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:14:49,790 k1_guard INFO guard: waiting before group 3 of 4: a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:15:49,790 k1_guard INFO guard: waiting before group 3 of 4: no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:16:49,791 k1_guard INFO guard: waiting before group 3 of 4: no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:17:49,792 k1_guard INFO guard: waiting before group 3 of 4: no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching (sleep 60 s)
+2026-12-19 16:18:49,793 k1_guard INFO guard clear after 960 s; going on with group 3 of 4
+2026-12-19 16:22:17,788 k1_read INFO group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 208.0 s
+2026-12-19 16:24:29,239 k1_read INFO group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 131.5 s
+2026-12-19 16:24:29,417 k1_read INFO s1039 (probe): 15 game-sides, 4956 decisions; teacher_kl 0.1056, policy_ce 0.8477, value_ce 0.3310; load 0 s, replay 2 s, read 1439 s; peak 1.0 GB -> readings.jsonl
+2026-12-19 16:24:29,723 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 16:24:58,772 k1_read INFO group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 26.9 s
+2026-12-19 16:26:17,184 k1_read INFO group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 78.4 s
+2026-12-19 16:29:43,845 k1_read INFO group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 206.7 s
+2026-12-19 16:31:56,429 k1_read INFO group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 132.6 s
+2026-12-19 16:31:56,607 k1_read INFO s1024 (probe): 15 game-sides, 4956 decisions; teacher_kl 0.0973, policy_ce 0.8394, value_ce 0.3310; load 0 s, replay 2 s, read 445 s; peak 1.0 GB -> readings.jsonl

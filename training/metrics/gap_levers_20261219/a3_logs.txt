@@ -1,0 +1,55 @@
+log rows 4926, steps 1..4926; probe rows 67, last at 4900
+
+## Groups (steps 2,001 on)
+decisions a step: mean 1032, median 949, p10/p90 [497.5, 1701.5], sum 5110721 over all steps
+game-sides a step: {1: 17, 2: 34, 3: 60, 4: 2815}
+time steps a group: median 241; decisions / time step 3.79
+
+## Time (last 500 steps)
+seconds a step mean 100.3, ms a decision 95.1, apply_seconds mean 0.744 (0.74% of seconds)
+
+## The update against Adam's noise-only level
+steps 101-1000: update_norm mean 0.2309; RMS of the per-weight step / lr 0.183 (pure noise, steady state: 0.229; pure signal: 1)
+steps 1001-2000: update_norm mean 0.2342; RMS of the per-weight step / lr 0.185 (pure noise, steady state: 0.229; pure signal: 1)
+steps 2001-3000: update_norm mean 0.2243; RMS of the per-weight step / lr 0.177 (pure noise, steady state: 0.229; pure signal: 1)
+steps 3001-4000: update_norm mean 0.2234; RMS of the per-weight step / lr 0.177 (pure noise, steady state: 0.229; pure signal: 1)
+steps 4001-4926: update_norm mean 0.2282; RMS of the per-weight step / lr 0.180 (pure noise, steady state: 0.229; pure signal: 1)
+trunk share of the update's square, steps 4,001 on: 0.954
+
+## The gradient's norm against the group's decisions (E|g_B|^2 = |G|^2 + tr(S)/B)
+loss_scale values (steps 2,001 on): {2048.0: 1236, 4096.0: 1684, 8192.0: 6}
+steps 2001-4926 (4 game-sides, n 2815): |G|^2 43.825 +- 2.201, tr(S) 944 +- 1681 (per decision), trend -10.499/1000 steps; B_noise = tr(S)/|G|^2 = 22 decisions; mean |g|^2 44.934
+   mean |g|^2 by decisions tertile: 595 dec: 49.158; 960 dec: 41.511; 1556 dec: 44.129
+steps 3001-4926 (4 game-sides, n 1848): |G|^2 39.712 +- 2.309, tr(S) -409 +- 1762 (per decision), trend -5.789/1000 steps; B_noise = tr(S)/|G|^2 = -10 decisions; mean |g|^2 39.232
+   mean |g|^2 by decisions tertile: 594 dec: 42.442; 957 dec: 36.209; 1560 dec: 39.044
+steps 4001-4926 (4 game-sides, n 887): |G|^2 37.198 +- 2.989, tr(S) -1056 +- 2312 (per decision), trend -3.801/1000 steps; B_noise = tr(S)/|G|^2 = -28 decisions; mean |g|^2 35.971
+   mean |g|^2 by decisions tertile: 597 dec: 36.622; 970 dec: 35.236; 1581 dec: 36.052
+
+## The players' mean surprisal on the taught games (policy_ce - teacher_kl = -mean logged logp)
+steps 1-1000: 0.7311 nats a decision (weighted); teacher_kl 2.7572
+steps 1001-2000: 0.7285 nats a decision (weighted); teacher_kl 1.3723
+steps 2001-3000: 0.7294 nats a decision (weighted); teacher_kl 0.9792
+steps 3001-4000: 0.7275 nats a decision (weighted); teacher_kl 0.8159
+steps 4001-4926: 0.7256 nats a decision (weighted); teacher_kl 0.7423
+
+## Probes (held-out games, the same 4,956 decisions each time)
+step 4600: teacher_kl 0.8108, policy_ce 1.5529, ce-kl 0.74207, value_ce 0.4808, time 2026-12-19 12:42:50
+step 4622: teacher_kl 0.7973, policy_ce 1.5394, ce-kl 0.74207, value_ce 0.4720, time 2026-12-19 13:19:52
+step 4700: teacher_kl 0.7582, policy_ce 1.5002, ce-kl 0.74207, value_ce 0.5167, time 2026-12-19 15:26:01
+step 4724: teacher_kl 0.7738, policy_ce 1.5159, ce-kl 0.74207, value_ce 0.6235, time 2026-12-19 16:05:10
+step 4800: teacher_kl 0.7417, policy_ce 1.4838, ce-kl 0.74207, value_ce 0.5525, time 2026-12-19 18:42:32
+step 4900: teacher_kl 0.7537, policy_ce 1.4958, ce-kl 0.74207, value_ce 0.5464, time 2026-12-19 21:16:24
+
+## The gradient's norm by game-sides in the group (steps 2,001 on)
+1 game-side(s): n 17, mean |g|^2 213.15 (median 182.94), mean decisions 135, mean time steps 135
+2 game-side(s): n 34, mean |g|^2 74.57 (median 46.18), mean decisions 649, mean time steps 354
+3 game-side(s): n 60, mean |g|^2 56.45 (median 34.98), mean decisions 1268, mean time steps 474
+4 game-side(s): n 2815, mean |g|^2 44.93 (median 25.04), mean decisions 1037, mean time steps 268
+fit |g|^2 = a + b/sides + c/decisions + trend: a -7.87 +- 5.94, b 211.24 +- 27.07, c -259.08 +- 1088.89, trend -10.56 +- 1.15
+  so a game-side's noise tr(S_side) ~ b = 211.2; at 4 sides it is 52.8 of the mean |g|^2 46.5
+
+## Robust view: 4-side groups, |g|^2 medians and log-scale fit against 1/decisions
+steps 2001+ by decisions quintile (mean decisions: |g|^2): 511: med 25.6 mean 49.3; 754: med 26.5 mean 46.7; 956: med 23.2 mean 40.5; 1208: med 23.3 mean 40.7; 1755: med 26.3 mean 47.5
+   log|g|^2 slope on 1/D 87 +- 34: c ~ slope x |g|^2 = 2234 +- 884; so at D = 1,000 the per-decision part is 2.23 +- 0.88 of |g|^2 ~ 25.7
+steps 4001+ by decisions quintile (mean decisions: |g|^2): 514: med 19.4 mean 37.2; 756: med 19.0 mean 35.3; 966: med 21.8 mean 36.3; 1229: med 17.2 mean 32.1; 1780: med 25.1 mean 39.3
+   log|g|^2 slope on 1/D 8 +- 62: c ~ slope x |g|^2 = 178 +- 1316; so at D = 1,000 the per-decision part is 0.18 +- 1.32 of |g|^2 ~ 21.3

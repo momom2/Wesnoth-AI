@@ -1,0 +1,22 @@
+logged: line through steps 3,926-4,925 -0.0564 ± 0.0214 nats a 1,000 steps; window 4,726-4,925 0.7238 ± 0.0139; 4,726-4,925 minus 3,726-3,925 -0.0655 ± 0.0195
+  (errors: the trend plus residuals drawn in blocks of 50 steps from steps 2,501-4,925)
+
+-- fitted to 1,001-4,500 (the forecast's data), 35 blocks --
+  form                floor     slope of its line 3,926-4,925   its window 4,726-4,925 (logged - form)   its difference of windows   at 5,000 (window 4,901-5,100)
+  exponential         0.700     -0.0459 (-0.5 SE)              0.7355 (-0.0118, -0.8 SE)          -0.0508 (-0.8 SE)        0.7304
+  power, free floor   0.362     -0.0776 (+1.0 SE)              0.7046 (+0.0192, +1.4 SE)          -0.0814 (+0.8 SE)        0.6935
+  power, floor 0      0         -0.0980 (+1.9 SE)              0.6729 (+0.0509, +3.7 SE)          -0.1020 (+1.9 SE)        0.6584
+
+-- fitted to 1,001-4,900, 39 blocks --
+  form                floor     slope of its line 3,926-4,925   its window 4,726-4,925 (logged - form)   its difference of windows   at 5,000 (window 4,901-5,100)
+  exponential         0.698     -0.0465 (-0.5 SE)              0.7342 (-0.0104, -0.8 SE)          -0.0514 (-0.7 SE)        0.7290
+  power, free floor   0.409     -0.0737 (+0.8 SE)              0.7141 (+0.0097, +0.7 SE)          -0.0774 (+0.6 SE)        0.7036
+  power, floor 0      0         -0.0970 (+1.9 SE)              0.6835 (+0.0402, +2.9 SE)          -0.1009 (+1.8 SE)        0.6691
+
+-- the warmup out: a shifted power law c + a (t + t0)^-p over the 100-step means of steps 101-4,900 --
+  floor 0.437 ± 0.177, exponent 1.75, shift 1154; rms 0.0982; rms from 1,001 0.0494; slope at 4,800 -0.0715 a 1,000 steps; at 5,000 0.6661
+  two exponentials from 101: floor -149.428 ± 1096880.264, time constants 868 and 11361713; rms 0.0798; slope at 4,800 -0.0295; at 5,000 0.7382
+
+-- the value head's held-out cross-entropy (decision-weighted, 500-step windows) --
+      1-  500: 0.9434    501- 1000: 0.6785   1001- 1500: 0.6119   1501- 2000: 0.6005   2001- 2500: 0.5646   2501- 3000: 0.5457   3001- 3500: 0.5316   3501- 4000: 0.5304   4001- 4500: 0.5394   4501- 4925: 0.5548
+  line through 3,926-4,925: +0.0373 a 1,000 steps

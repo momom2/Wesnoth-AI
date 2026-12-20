@@ -1,0 +1,62 @@
+1. sanity: the CPU's float32 reading against probe.jsonl's (the card, float16 autocast)
+   leg3000: 15 vs 15 game-sides, 4956 vs 4956 decisions; teacher_kl 0.98170 vs 0.98166 (+4.3e-05), policy_ce 1.72377 vs 1.72373 (+4.2e-05), value_ce 0.47217 vs 0.47216 (+8.1e-06); CPU read 2026-12-19 18:55:47, card read 2026-12-17 08:28:16
+   leg4000: 15 vs 15 game-sides, 4956 vs 4956 decisions; teacher_kl 0.82865 vs 0.82860 (+5.8e-05), policy_ce 1.57072 vs 1.57066 (+5.8e-05), value_ce 0.43813 vs 0.43812 (+6.0e-06); CPU read 2026-12-19 15:50:39, card read 2026-12-18 17:19:16
+2. repeats: a network read again in another process (k1_pair's passes) against its readings.jsonl row
+   pair s1040-s1039 (16:49): s1040 against its row of 16:00: 0.0e+00; s1039 against its row of 16:24: 0.0e+00
+   pair s1040-s1024 (16:57): s1040 against its row of 16:00: 0.0e+00; s1024 against its row of 16:31: 0.0e+00
+   pair s1040-s0960 (17:05): s1040 against its row of 16:00: 0.0e+00; s0960: its row is this reading
+   pair s1040-s0864 (17:12): s1040 against its row of 16:00: 0.0e+00; s0864: its row is this reading
+   pair s1040-s0736 (17:20): s1040 against its row of 16:00: 0.0e+00; s0736: its row is this reading
+   pair s1040-s0608 (17:28): s1040 against its row of 16:00: 0.0e+00; s0608: its row is this reading
+   pair s1040-s0992 (17:35): s1040 against its row of 16:00: 0.0e+00; s0992: its row is this reading
+   pair s1040-s0800 (17:43): s1040 against its row of 16:00: 0.0e+00; s0800: its row is this reading
+   pair s1040-s0672 (17:50): s1040 against its row of 16:00: 0.0e+00; s0672: its row is this reading
+   pair s1040-leg3000 (18:55): s1040 against its row of 16:00: 0.0e+00; leg3000: its row is this reading
+   pair s1040-leg4000 (20:16): s1040 against its row of 16:00: 0.0e+00; leg4000 against its row of 15:50: 0.0e+00
+   largest difference over the 14 repeats (teacher_kl, policy_ce, value_ce): 0.0e+00
+3. K_teacher (probe teacher_kl of the stored small networks), the maps there
+   rounds 736-1040 (registered span (k1_prereg.md)): 8 networks s0736, s0800, s0864, s0960, s0992, s1024, s1039, s1040
+     mean 0.0899, sd 0.0179, min 0.0601 (s0800), max 0.1071 (s1040)
+     their matches: 7 of 8, +171.4 to +209.6 (mean +190.3); no match: ['s1039']
+     the probe-scale map (Elo = 529.0 -656.5 KL, chi2 5.78) at the mean: +470; the forecast's map: +493
+     the mean with its error clustered by game (the networks share the games): 0.0899 +- 0.0214
+   rounds 736-1024 (epoch-14 part, secondary): 6 networks s0736, s0800, s0864, s0960, s0992, s1024
+     mean 0.0844, sd 0.0174, min 0.0601 (s0800), max 0.1056 (s0992)
+     their matches: 6 of 6, +171.4 to +203.5 (mean +187.1); no match: []
+     the probe-scale map (Elo = 529.0 -656.5 KL, chi2 5.78) at the mean: +474; the forecast's map: +497
+     the mean with its error clustered by game (the networks share the games): 0.0844 +- 0.0196
+   the probe-scale map puts +195.6 at KL 0.508; the forecast's map at 0.483 (its step-game windows)
+   the legs' local slopes on the probe's scale, Elo a nat: 1000-2000: 788; 2000-3000: 706; 3000-4000: 435
+   the chord from step 4000 (0.8286, -31.3) to the teachers' point (0.0899, +195.6): 307.2 Elo a nat; on it KL 0.483 reads +74.8 and 0.51 reads +66.6
+   all 10 small networks read: 0.0561 to 0.1071; their matches +161.7 to +209.6
+4. by action kind: the student's KL against the small networks' range (decisions)
+   move (3089): leg4000 1.120, leg3000 1.271; rounds 736-1040 0.074 to 0.141 (mean 0.113); all small networks 0.074 to 0.157
+   recruit (397): leg4000 0.756, leg3000 1.009; rounds 736-1040 0.026 to 0.239 (mean 0.090); all small networks -0.001 to 0.239
+   attack (1135): leg4000 0.250, leg3000 0.312; rounds 736-1040 -0.003 to 0.040 (mean 0.019); all small networks -0.006 to 0.040
+   end_turn (335): leg4000 0.193, leg3000 0.551; rounds 736-1040 -0.024 to 0.195 (mean 0.113); all small networks -0.024 to 0.195
+5. pairs (k1_pair.py): the checks over every row, the entropies
+   11 rows, 54516 decisions in all: largest |mass - 1| 6.0e-07, largest logged-logp difference 9.5e-07, steps whose masks differed 0
+   H(s1040) 0.7469; the players' logged H 0.7241
+      s1039: H 0.7473; KL(s1040||B) 0.00003, KL(B||s1040) 0.00003
+      s1024: H 0.7572; KL(s1040||B) 0.00508, KL(B||s1040) 0.00510
+      s0960: H 0.7464; KL(s1040||B) 0.04757, KL(B||s1040) 0.04381
+      s0864: H 0.7820; KL(s1040||B) 0.06485, KL(B||s1040) 0.05991
+      s0736: H 0.6710; KL(s1040||B) 0.17563, KL(B||s1040) 0.13490
+      s0608: H 0.8075; KL(s1040||B) 0.18130, KL(B||s1040) 0.18925
+      s0992: H 0.7717; KL(s1040||B) 0.02661, KL(B||s1040) 0.02597
+      s0800: H 0.7220; KL(s1040||B) 0.08869, KL(B||s1040) 0.07911
+      s0672: H 0.7743; KL(s1040||B) 0.13197, KL(B||s1040) 0.12730
+    leg3000: H 1.7544; KL(s1040||B) 0.97300, KL(B||s1040) 2.67416
+    leg4000: H 1.5450; KL(s1040||B) 0.82159, KL(B||s1040) 2.02949
+6. the probe's latest rows (probe.jsonl, card float16): step, teacher_kl, time
+   4000 0.8286 (12-18 17:19); 4100 0.8214 (12-18 21:40); 4200 0.8047 (12-19 00:23); 4210 0.7528 (12-19 00:47); 4300 0.8848 (12-19 03:27); 4400 0.7839 (12-19 06:27); 4414 0.8175 (12-19 06:48); 4500 0.7903 (12-19 09:33); 4519 0.9210 (12-19 10:13); 4600 0.8108 (12-19 12:42); 4622 0.7973 (12-19 13:19); 4700 0.7582 (12-19 15:26); 4724 0.7738 (12-19 16:05); 4800 0.7417 (12-19 18:42)
+7. the student's paired difference to each small network (leg4000 - net, same decisions)
+   0.722 to 0.773
+8. k2_redo.py's independent re-runs (the unmodified TeachPass.read) against k1's rows
+   s0800 on game_s0696_s0696b_s1_100697076 (20:26): 2 sides, 1309 decisions; teacher_kl 0.106698 against k1's rows 0.106698 (+1.7e-07); logged logp within 5.0e-08; teacher_kl - policy_ce - mean logged logp -1.0e-06; the probe's games as k1's: True; 101 s
+   s1040 on game_s0979_s0979b_s1_100980036 (20:37): 2 sides, 348 decisions; teacher_kl 0.052664 against k1's rows 0.052664 (+2.4e-07); logged logp within 5.0e-08; teacher_kl - policy_ce - mean logged logp -5.5e-08; the probe's games as k1's: True; 18 s
+9. the run's time a decision (log.jsonl: the steps' seconds over their decisions) around these readings
+   steps 4623-4726 (13:22 to 16:23, 104 steps, layers kept together [True]): 90.4 ms a decision
+   steps 4728-4823 (16:26 to 19:17, 96 steps, layers kept together [True]): 97.7 ms a decision
+   steps 4824-4870 (19:18 to 20:29, 47 steps, layers kept together [True]): 91.8 ms a decision
+   steps 4871-4880 (20:29 to 20:41, 10 steps, layers kept together [True]): 92.5 ms a decision

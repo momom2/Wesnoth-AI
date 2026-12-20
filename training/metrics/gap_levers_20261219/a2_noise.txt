@@ -1,0 +1,43 @@
+steps 2001-3500: |g|^2 by game-sides a step
+   1 game-sides:    7 steps, decisions mean     54, |g|^2 mean  185.34, median  181.55
+   2 game-sides:   20 steps, decisions mean    438, |g|^2 mean   86.91, median   51.92
+   3 game-sides:   25 steps, decisions mean   1355, |g|^2 mean   60.27, median   27.00
+   4 game-sides: 1448 steps, decisions mean   1036, |g|^2 mean   51.64, median   29.66
+   4 game-sides, by decisions:
+         0- 400:   49 steps, |g|^2 mean   35.51, median   25.29; x decisions:     8500
+       400- 700:  303 steps, |g|^2 mean   65.73, median   36.28; x decisions:    20651
+       700-1000:  426 steps, |g|^2 mean   46.48, median   27.81; x decisions:    23236
+      1000-1500:  462 steps, |g|^2 mean   46.91, median   26.25; x decisions:    31711
+      1500-2600:  208 steps, |g|^2 mean   55.97, median   34.37; x decisions:    60585
+   |g|^2 quantiles 50/90/99%: 30.37 / 134.73 / 290.46; max 591.9
+steps 3501-4926: |g|^2 by game-sides a step
+   1 game-sides:   10 steps, decisions mean    192, |g|^2 mean  232.62, median  197.77
+   2 game-sides:   14 steps, decisions mean    951, |g|^2 mean   56.94, median   38.66
+   3 game-sides:   35 steps, decisions mean   1205, |g|^2 mean   53.72, median   49.96
+   4 game-sides: 1367 steps, decisions mean   1038, |g|^2 mean   37.83, median   21.28
+   4 game-sides, by decisions:
+         0- 400:   46 steps, |g|^2 mean   40.11, median   22.79; x decisions:     7775
+       400- 700:  293 steps, |g|^2 mean   40.20, median   20.65; x decisions:    11599
+       700-1000:  408 steps, |g|^2 mean   35.49, median   20.05; x decisions:    16773
+      1000-1500:  415 steps, |g|^2 mean   34.54, median   19.48; x decisions:    23056
+      1500-2600:  205 steps, |g|^2 mean   45.27, median   27.90; x decisions:    50333
+   |g|^2 quantiles 50/90/99%: 22.70 / 99.39 / 202.61; max 499.7
+
+KL per decision less KL with every step equal, by 500-step window:
+   steps    1- 500: per decision 3.3056, per step 3.2128, gap +0.0928
+   steps  501-1000: per decision 2.2221, per step 2.1503, gap +0.0718
+   steps 1001-1500: per decision 1.5272, per step 1.4708, gap +0.0564
+   steps 1501-2000: per decision 1.2152, per step 1.1710, gap +0.0442
+   steps 2001-2500: per decision 1.0298, per step 0.9969, gap +0.0329
+   steps 2501-3000: per decision 0.9284, per step 0.8973, gap +0.0310
+   steps 3001-3500: per decision 0.8249, per step 0.7970, gap +0.0279
+   steps 3501-4000: per decision 0.8068, per step 0.7707, gap +0.0361
+   steps 4001-4500: per decision 0.7488, per step 0.7203, gap +0.0285
+   steps 4501-4926: per decision 0.7347, per step 0.7049, gap +0.0298
+
+the probe's value readings (value_ce, value_se; the players' logged se):
+   2000:0.524/0.696  2100:0.587/0.821  2200:0.540/0.730  2232:0.583/0.813  2240:0.589/0.813  2261:0.483/0.638  2300:0.487/0.650  2393:0.492/0.654  2396:0.487/0.647  2400:0.483/0.641  2491:0.510/0.685  2495:0.502/0.664  2500:0.508/0.676  2504:0.558/0.768  2600:0.532/0.723  2700:0.476/0.640  2800:0.509/0.689  2900:0.465/0.611  3000:0.472/0.621  3100:0.483/0.635  3111:0.505/0.687  3200:0.484/0.653  3300:0.558/0.769  3400:0.492/0.666  3500:0.585/0.815  3600:0.547/0.750  3700:0.457/0.602  3800:0.504/0.681  3900:0.501/0.674  4000:0.438/0.582  4100:0.653/0.927  4200:0.472/0.634  4210:0.491/0.663  4300:0.514/0.692  4400:0.498/0.670  4414:0.514/0.699  4500:0.467/0.620  4519:0.510/0.690  4600:0.481/0.641  4622:0.472/0.627  4700:0.517/0.703  4724:0.623/0.886  4800:0.552/0.776  4900:0.546/0.746
+   players' logged se on the probe: [0.432]
+   policy_ce on the probe at 0: 5.144; KL at 0 4.402; entropy-like term policy_ce - KL = 0.7421 (the players' mean -logp on the probe)
+
+value head update norm, steps 3,001 on: median 0.0171

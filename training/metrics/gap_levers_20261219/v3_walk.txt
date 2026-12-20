@@ -1,0 +1,8 @@
+case                         r      D/naive  D at sim's r   D at the run's step norm  X(0.99 avg) at run's step
+gauss                        0.229     4.47          40.9                    32.4           6.7
+v lag (var -25%/1000)        0.201     4.47          35.9                    32.4           6.7
+8% dead                      0.220     4.42          38.9                    32.1           6.7
+v lag + 8% dead              0.193     4.43          34.1                    32.1           6.7
+anti 0.2                     0.185     4.33          32.1                    31.4           6.5
+anti 0.35                    0.152     4.14          25.1                    30.0           6.2
+naive sqrt(1000) x 0.2292 = 7.2; steady drift 1000 x 0.2292 = 229

@@ -1,0 +1,16 @@
+2026-12-19 18:57:38,236 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 18:57:38,423 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-19 18:58:07,263 k1_pair INFO s1040: group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 26.3 s
+2026-12-19 18:59:32,743 k1_pair INFO s1040: group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 85.5 s
+2026-12-19 19:03:13,998 k1_pair INFO s1040: group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 221.3 s
+2026-12-19 19:05:31,930 k1_pair INFO s1040: group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 137.9 s
+2026-12-19 19:05:31,945 k1_pair INFO s1040: readings.jsonl holds it already; its row is not written again
+2026-12-19 19:05:31,948 k1_pair INFO s1040: teacher_kl 0.1071 over 4956 decisions; laws kept 19.1 MB; logp check 2.38e-07, mass 1.000000..1.000000; 474 s
+2026-12-19 19:05:32,701 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-19 19:09:58,078 k1_pair INFO leg4000: group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 262.8 s
+2026-12-19 19:22:44,898 k1_pair INFO leg4000: group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 766.8 s
+2026-12-19 19:56:19,133 k1_pair INFO leg4000: group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 2014.2 s
+2026-12-19 20:16:41,688 k1_pair INFO leg4000: group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 1222.6 s
+2026-12-19 20:16:41,690 k1_pair INFO leg4000: readings.jsonl holds it already; its row is not written again
+2026-12-19 20:16:41,872 k1_pair INFO s1040 vs leg4000: 4956 decisions; KL(a||b) 0.82159, KL(b||a) 2.02949; H_a 0.7469, H_b 1.5450, H_player 0.7241; teacher_kl a 0.1071, b 0.8287; checks {"a": {"logp_max_abs": 2.384185791015625e-07, "mass_min": 0.9999995231628418, "mass_max": 1.0000004768371582}, "b": {"logp_max_abs": 4.76837158203125e-07, "mass_min": 0.9999995827674866, "mass_max": 1.0000003576278687}}; 4270 s
+2026-12-19 20:16:41,872 k1_pair INFO leg2000: not started, the time is past 2000

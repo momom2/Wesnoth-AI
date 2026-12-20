@@ -1,0 +1,72 @@
+decisions 4956; |probe d - pair d_b| max 5.00e-08
+
+## The players (logged)
+mean H 0.7241; mean -logp 0.7421 (+- 0.0152); varentropy E[(logp + H)^2] 0.810
+collision mass sum p^2: mean 0.6453 +- 0.0047 -> label noise 1 - sum p^2 = 0.3547; Renyi bound mean(1 - exp(-H)) 0.4372
+  H < 0.01: 0.099 of decisions, 0.000 of the entropy
+  H < 0.1: 0.206 of decisions, 0.007 of the entropy
+  H < 0.5: 0.399 of decisions, 0.084 of the entropy
+  H < 1.0: 0.678 of decisions, 0.375 of the entropy
+  H < 2.0: 0.983 of decisions, 0.940 of the entropy
+by kind: decisions, mean H, 1 - sum p^2, share of all label noise, share of entropy
+  attack    1135  H 0.322  gini 0.154  noise share 0.099  entropy share 0.102
+  move      3089  H 0.869  gini 0.435  noise share 0.764  entropy share 0.748
+  recruit    397  H 1.039  gini 0.461  noise share 0.104  entropy share 0.115
+  end_turn   335  H 0.377  gini 0.171  noise share 0.033  entropy share 0.035
+
+## Calibration: cross-entropy against the players' actions vs the network's own entropy
+(CE - H(q) is the derivative of the CE in a common inverse temperature of the laws, to first order:
+ > 0 the law is sharper than its errors warrant, < 0 flatter)
+s1040    all: CE 0.8492, H(q) 0.7469, CE - H +0.1022 +- 0.0149, KL from the players 0.1071
+   attack  : CE 0.320, H(q) 0.329, CE - H -0.009 +- 0.017, H(player) 0.322, KL 0.031
+   move    : CE 1.045, H(q) 0.895, CE - H +0.150 +- 0.021, H(player) 0.869, KL 0.131
+   recruit : CE 1.143, H(q) 1.030, CE - H +0.114 +- 0.061, H(player) 1.039, KL 0.067
+   end_turn: CE 0.486, H(q) 0.462, CE - H +0.025 +- 0.044, H(player) 0.377, KL 0.195
+leg4000  all: CE 1.5707, H(q) 1.5450, CE - H +0.0257 +- 0.0198, KL from the players 0.8287
+   attack  : CE 0.539, H(q) 0.716, CE - H -0.177 +- 0.021, H(player) 0.322, KL 0.250
+   move    : CE 2.034, H(q) 1.893, CE - H +0.141 +- 0.029, H(player) 0.869, KL 1.120
+   recruit : CE 1.832, H(q) 1.783, CE - H +0.049 +- 0.075, H(player) 1.039, KL 0.756
+   end_turn: CE 0.485, H(q) 0.861, CE - H -0.376 +- 0.032, H(player) 0.377, KL 0.193
+
+## Where the student's extra entropy sits (leg4000 H - player H), by the player's entropy
+  player H in [0, 0.01):   490 dec., player H 0.003, student H 0.155, excess +0.152 (share of all excess 0.018), KL 0.042, student q(a) 0.967, player p(a) 1.000
+  player H in [0.01, 0.1):   529 dec., player H 0.042, student H 0.676, excess +0.634 (share of all excess 0.082), KL 0.283, student q(a) 0.806, player p(a) 0.984
+  player H in [0.1, 0.5):   956 dec., player H 0.291, student H 1.337, excess +1.046 (share of all excess 0.246), KL 0.689, student q(a) 0.538, player p(a) 0.865
+  player H in [0.5, 1.0):  1387 dec., player H 0.752, student H 1.729, excess +0.976 (share of all excess 0.333), KL 0.933, student q(a) 0.333, player p(a) 0.591
+  player H in [1.0, 2.0):  1511 dec., player H 1.343, student H 2.171, excess +0.828 (share of all excess 0.307), KL 1.223, student q(a) 0.174, player p(a) 0.350
+  player H in [2.0, 99):    83 dec., player H 2.574, student H 3.222, excess +0.649 (share of all excess 0.013), KL 1.638, student q(a) 0.063, player p(a) 0.144
+  total excess +0.8209; corr(excess, KL per decision) 0.332; corr(excess, exact KL(s1040||student)) 0.476
+by legal count:
+  n in [1, 10):   105, player H 0.095, student H 0.190, KL 0.031
+  n in [10, 50):   147, player H 0.569, student H 0.815, KL 0.330
+  n in [50, 150):   585, player H 0.667, student H 1.220, KL 0.530
+  n in [150, 400):  1498, player H 0.726, student H 1.529, KL 0.852
+  n in [400, 100000):  2621, player H 0.770, student H 1.722, KL 0.942
+
+## Logit-space gradient second moments a decision (one flat softmax over the legal set)
+sum q^2 at its lower bound exp(-H_q): soft |q-p|^2 0.111, hard E|q-e_a|^2 0.465, label noise 0.355 = 0.76 of the hard second moment
+plug-in (players' ratio 1.15): soft |q-p|^2 0.148, hard E|q-e_a|^2 0.503, label noise 0.355 = 0.71 of the hard second moment
+sum q^2 at its upper bound max q: soft |q-p|^2 0.591, hard E|q-e_a|^2 0.946, label noise 0.355 = 0.37 of the hard second moment
+(mean sum p q estimate 0.4328; mean exp(-H_q) 0.3308; mean max-q bound 0.8116)
+
+## The nearest stored network as a soft target: bias by rounds apart
+KL(s1040||s1024) recomputed 0.00508; power through 1 and 16 rounds: exponent 1.85
+KL at 8 rounds: 0.00141 (power), 0.00254 (linear); mean over a player's offset 0..8 from the nearest stored: 0.00050 (power), 0.00127 (linear)
+power law's check at 48 rounds: 0.0388 against the measured 0.0266
+
+## Calibration by state-level bins (the player's entropy, the legal count), leg4000
+(by the logged action's kind above, the bins select on the outcome and are not a calibration reading)
+  player H in [0, 0.1):  1019, CE 0.202, H(q) 0.426, CE - H -0.224 +- 0.018
+  player H in [0.1, 0.5):   956, CE 1.024, H(q) 1.337, CE - H -0.312 +- 0.038
+  player H in [0.5, 1.0):  1387, CE 1.702, H(q) 1.729, CE - H -0.026 +- 0.039
+  player H in [1.0, 99):  1594, CE 2.659, H(q) 2.226, CE - H +0.434 +- 0.043
+  n in [1, 50):   252, CE 0.592, H(q) 0.555, CE - H +0.037 +- 0.056
+  n in [50, 150):   585, CE 1.213, H(q) 1.220, CE - H -0.007 +- 0.047
+  n in [150, 400):  1498, CE 1.583, H(q) 1.529, CE - H +0.054 +- 0.036
+  n in [400, 100000):  2621, CE 1.738, H(q) 1.722, CE - H +0.016 +- 0.029
+overall CE - H +0.0257, standard error clustered by the 15 game-sides 0.0328
+
+## The step readings' KL estimate with the logged entropy as a control variate
+  c = 0 (today's teacher_kl): mean 0.8287, sd a decision 1.328, sd of a 1,000-decision mean if independent 0.0420
+  c = 1 (mean -log q - mean H): mean 0.8466, sd a decision 1.421, sd of a 1,000-decision mean if independent 0.0449
+  c = 0.34 (the best): mean 0.8348, sd a decision 1.292, sd of a 1,000-decision mean if independent 0.0409

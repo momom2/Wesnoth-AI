@@ -1,0 +1,109 @@
+2026-12-08 17:27:18 leg to step 1000: scripts/teach_local.py -- ... (cut at 6000 min, teach.log; code 8198ecc5, serialized)
+2026-12-08 22:25:58 leg to step 1000: the GPU yielded to the user (other programs hold 3,432 MB of the card's memory): stopped
+2026-12-08 22:37:32 leg to step 1000: the GPU has been quiet for 10 min after 12 min of waiting: the tool runs
+2026-12-08 22:37:32 leg to step 1000: scripts/teach_local.py -- ... (cut at 6000 min, teach.log; code 8198ecc5, serialized)
+2026-12-09 16:18:08 leg to step 1000: the GPU yielded to the user (other programs hold 3,377 MB of the card's memory): stopped
+2026-12-09 17:16:58 leg to step 1000: the GPU has been quiet for 10 min after 59 min of waiting: the tool runs
+2026-12-09 17:16:58 leg to step 1000: scripts/teach_local.py -- ... (cut at 6000 min, teach.log; code 8198ecc5, serialized)
+2026-12-09 19:35:42 leg to step 1000: the GPU yielded to the user (other programs hold 3,301 MB of the card's memory): stopped
+2026-12-09 21:16:29 leg to step 1000: the GPU has been quiet for 10 min after 101 min of waiting: the tool runs
+2026-12-09 21:16:29 leg to step 1000: scripts/teach_local.py -- ... (cut at 6000 min, teach.log; code 8198ecc5, serialized)
+2026-12-10 09:58:22 match at step 1000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 8198ecc5, unserialized)
+2026-12-10 10:38:13 match at step 1000: -750.7 +- 54.0 Elo against the reference (10 of 800 decisive games), 1057260 decisions taught
+2026-12-10 10:38:16 leg to step 2000: scripts/teach_local.py -- ... (cut at 6000 min, teach.log; code 8198ecc5, serialized)
+2026-12-10 14:23:05 leg to step 2000: the GPU yielded to the user (other programs hold 3,363 MB of the card's memory): stopped
+2026-12-10 14:31:29 leg to step 2000: the GPU is in use again (other programs hold 3,438 MB of the card's memory): waiting
+2026-12-10 14:32:29 leg to step 2000: a STOP file: stopped while waiting for the GPU
+2026-12-10 14:46:21 leg to step 2000: not started, the GPU is the user's (other programs hold 3,748 MB of the card's memory): waiting
+2026-12-10 15:14:45 leg to step 2000: the GPU is in use again (other programs hold 3,590 MB of the card's memory): waiting
+2026-12-10 16:24:07 leg to step 2000: the GPU has been quiet for 10 min after 98 min of waiting: the tool runs
+2026-12-10 16:24:08 leg to step 2000: scripts/teach_local.py -- ... (cut at 5376 min, teach.log; code d1634c4b, serialized)
+2026-12-10 16:27:17 leg to step 2000: the GPU yielded to the user (other programs hold 3,397 MB of the card's memory): stopped
+2026-12-10 16:44:06 leg to step 2000: the GPU is in use again (other programs hold 3,318 MB of the card's memory): waiting
+2026-12-10 16:54:37 leg to step 2000: the GPU has been quiet for 10 min after 27 min of waiting: the tool runs
+2026-12-10 16:54:37 leg to step 2000: scripts/teach_local.py -- ... (cut at 5376 min, teach.log; code d1634c4b, serialized)
+2026-12-10 17:29:21 leg to step 2000: the GPU yielded to the user (other programs hold 3,405 MB of the card's memory): stopped
+2026-12-10 17:44:03 leg to step 2000: the GPU is in use again (pid 4 at 54% of a GPU engine): waiting
+2026-12-10 23:32:45 leg to step 2000: the GPU has been quiet for 10 min after 363 min of waiting: the tool runs
+2026-12-10 23:32:46 leg to step 2000: scripts/teach_local.py -- ... (cut at 5376 min, teach.log; code d1634c4b, serialized)
+2026-12-11 09:33:25 leg to step 2000: the GPU yielded to the user (pid 11684 at 100% of a GPU engine): stopped
+2026-12-12 00:33:23 leg to step 2000: the GPU has been quiet for 10 min after 900 min of waiting: the tool runs
+2026-12-12 00:33:23 leg to step 2000: scripts/teach_local.py -- ... (cut at 5376 min, teach.log; code d1634c4b, serialized)
+2026-12-12 11:19:01 leg to step 2000: the GPU yielded to the user (other programs hold 3,498 MB of the card's memory): stopped
+2026-12-12 11:28:29 leg to step 2000: the GPU is in use again (other programs hold 3,786 MB of the card's memory): waiting
+2026-12-13 13:39:02 leg to step 2000: the GPU is in use again (other programs hold 4,196 MB of the card's memory): waiting
+2026-12-14 09:32:52 leg to step 2000: a STOP file: stopped while waiting for the GPU
+2026-12-14 10:48:53 leg to step 2000: scripts/teach_local.py -- ... (cut at 1866 min, teach.log; code 104ba3eb, serialized)
+2026-12-14 14:08:57 the tool stopped (exit 2) on the way to step 2000
+2026-12-14 14:25:08 leg to step 2000: scripts/teach_local.py -- ... (cut at 1476 min, teach.log; code 104ba3eb, serialized)
+2026-12-14 16:32:57 the tool stopped (exit 2) on the way to step 2000
+2026-12-14 16:39:09 leg to step 2000: scripts/teach_local.py -- ... (cut at 1194 min, teach.log; code 104ba3eb, serialized)
+2026-12-14 17:05:24 the tool stopped (exit 2) on the way to step 2000
+2026-12-14 17:05:43 leg to step 2000: scripts/teach_local.py -- ... (cut at 1128 min, teach.log; code 0bf10427, serialized)
+2026-12-14 22:33:29 the tool ended for the card's room on the way to step 2000: starting it again
+2026-12-14 22:33:32 leg to step 2000: scripts/teach_local.py -- ... (cut at 222 min, teach.log; code 0bf10427, serialized)
+2026-12-15 00:15:06 match at step 2000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 0bf10427, unserialized)
+2026-12-15 01:19:49 match at step 2000: -258.6 +- 15.8 Elo against the reference (147 of 800 decisive games), 2091296 decisions taught
+2026-12-15 01:19:52 leg to step 3000: scripts/teach_local.py -- ... (cut at 6000 min, teach.log; code 0bf10427, serialized)
+2026-12-15 08:56:52 the tool ended for the card's room on the way to step 3000: starting it again
+2026-12-15 08:57:06 leg to step 3000: not started, the GPU is the user's (pid 30288 at 41% of a GPU engine): waiting
+2026-12-15 10:02:05 leg to step 3000: the GPU is in use again (pid 30288 at 42% of a GPU engine): waiting
+2026-12-15 10:32:10 leg to step 3000: the GPU has been quiet for 10 min after 95 min of waiting: the tool runs
+2026-12-15 10:32:10 leg to step 3000: scripts/teach_local.py -- ... (cut at 4686 min, teach.log; code 0bf10427, serialized)
+2026-12-15 10:32:20 the tool stopped (exit 2) on the way to step 3000
+2026-12-15 10:37:54 leg to step 3000: scripts/teach_local.py -- ... (cut at 4686 min, teach.log; code 0bf10427, serialized)
+2026-12-15 11:16:07 the tool stopped (exit 2) on the way to step 3000
+2026-12-15 11:17:50 leg to step 3000: scripts/teach_local.py -- ... (cut at 4608 min, teach.log; code 0bf10427, serialized)
+2026-12-15 11:39:53 the tool stopped (exit 2) on the way to step 3000
+2026-12-15 11:40:24 leg to step 3000: scripts/teach_local.py -- ... (cut at 4560 min, teach.log; code 0bf10427, serialized)
+2026-12-15 12:31:14 the tool stopped (exit 2) on the way to step 3000
+2026-12-15 12:35:12 leg to step 3000: scripts/teach_local.py -- ... (cut at 4434 min, teach.log; code 0bf10427, serialized)
+2026-12-15 14:11:03 leg to step 3000: the GPU yielded to the user (pid 21992 at 95% of a GPU engine): stopped
+2026-12-15 15:55:30 leg to step 3000: a STOP file: stopped while waiting for the GPU
+2026-12-15 16:01:06 leg to step 3000: scripts/teach_local.py -- ... (cut at 4200 min, teach.log; code 0bf10427, serialized)
+2026-12-15 19:01:30 the tool ended for the card's room on the way to step 3000: starting it again
+2026-12-15 19:01:44 leg to step 3000: not started, the GPU is the user's (pid 27156 at 36% of a GPU engine): waiting
+2026-12-16 00:11:44 leg to step 3000: a STOP file: stopped while waiting for the GPU
+2026-12-16 00:17:09 leg to step 3000: scripts/teach_local.py -- ... (cut at 3678 min, teach.log; code 0bf10427, serialized)
+2026-12-16 00:39:10 the tool stopped (exit 2) on the way to step 3000
+2026-12-16 10:43:43 leg to step 3000: scripts/teach_local.py -- ... (cut at 3642 min, teach.log; code 0bf10427, serialized)
+2026-12-16 10:53:27 the tool stopped (exit 2) on the way to step 3000
+2026-12-16 11:12:45 leg to step 3000: scripts/teach_local.py -- ... (cut at 3624 min, teach.log; code 0bf10427, serialized)
+2026-12-16 14:19:56 leg to step 3000: the GPU yielded to the user (pid 22492 at 100% of a GPU engine): stopped
+2026-12-16 14:40:32 leg to step 3000: a STOP file: stopped while waiting for the GPU
+2026-12-16 14:53:43 leg to step 3000: not started, the GPU is the user's (pid 22492 at 38% of a GPU engine): waiting
+2026-12-16 16:05:12 leg to step 3000: the GPU has been quiet for 10 min after 71 min of waiting: the tool runs
+2026-12-16 16:05:13 leg to step 3000: scripts/teach_local.py --wait-copies-only ... (cut at 3060 min, teach.log; code 86506121, copies waited for)
+2026-12-16 16:35:15 the tool stopped (exit 2) on the way to step 3000
+2026-12-16 17:06:32 leg to step 3000: scripts/teach_local.py -- ... (cut at 3054 min, teach.log; code 1dc38da7, serialized)
+2026-12-16 17:17:20 the tool stopped (exit 2) on the way to step 3000
+2026-12-16 17:49:57 leg to step 3000: scripts/teach_local.py -- ... (cut at 3030 min, teach.log; code 1dc38da7, serialized)
+2026-12-16 18:15:20 the tool stopped (exit 2) on the way to step 3000
+2026-12-16 18:16:23 leg to step 3000: scripts/teach_local.py --wait-copies-only ... (cut at 2976 min, teach.log; code 1dc38da7, copies waited for)
+2026-12-17 08:14:55 the tool ended for the card's room on the way to step 3000: starting it again
+2026-12-17 08:14:58 leg to step 3000: scripts/teach_local.py --wait-copies-only ... (cut at 60 min, teach.log; code 1dc38da7, copies waited for)
+2026-12-17 08:28:27 match at step 3000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 1dc38da7, unserialized)
+2026-12-17 09:39:37 match at step 3000: -97.9 +- 12.8 Elo against the reference (290 of 800 decisive games), 3119391 decisions taught
+2026-12-17 09:39:40 leg to step 4000: scripts/teach_local.py --wait-copies-only ... (cut at 6000 min, teach.log; code 1dc38da7, copies waited for)
+2026-12-17 12:24:40 LAUNCH_WAIT written (the leg to step 4000 ended rc=1 while its launches did not wait): every leg runs serialized from here
+2026-12-17 12:24:40 STOPPED: the leg to step 4000 ended rc=1
+2026-12-17 13:59:19 leg to step 4000: scripts/teach_local.py -- ... (cut at 5418 min, teach.log; code 1dc38da7, serialized)
+2026-12-17 14:52:25 the tool stopped (exit 2) on the way to step 4000
+2026-12-17 14:54:44 leg to step 4000: scripts/teach_local.py --wait-copies-only ... (cut at 5334 min, teach.log; code 698442d7, copies waited for)
+2026-12-17 23:12:00 leg to step 4000: the GPU yielded to the user (Wrath.exe (pid 8868) at 84% of a GPU engine): stopped
+2026-12-18 00:06:41 leg to step 4000: the GPU has been quiet for 10 min after 55 min of waiting: the tool runs
+2026-12-18 00:06:41 leg to step 4000: scripts/teach_local.py --wait-copies-only ... (cut at 5334 min, teach.log; code 698442d7, copies waited for)
+2026-12-18 17:19:30 match at step 4000: scripts/match_local.py --label ... (cut at 480 min, matches.log; code 698442d7, unserialized)
+2026-12-18 18:26:06 match at step 4000: -31.3 +- 12.3 Elo against the reference (364 of 800 decisive games), 4143471 decisions taught
+2026-12-18 18:26:06 STOP found: not starting the next part; delete it to resume
+2026-12-18 18:46:27 leg to step 5000: scripts/teach_local.py --wait-copies-only ... (cut at 6000 min, teach.log; code 698442d7, copies waited for)
+2026-12-19 00:47:13 the tool stopped (exit 2) on the way to step 5000
+2026-12-19 00:58:08 leg to step 5000: scripts/teach_local.py --wait-copies-only ... (cut at 4740 min, teach.log; code b4717c21, copies waited for)
+2026-12-19 06:48:48 the tool stopped (exit 2) on the way to step 5000
+2026-12-19 07:06:04 leg to step 5000: scripts/teach_local.py --wait-copies-only ... (cut at 3516 min, teach.log; code 9bb85614, copies waited for)
+2026-12-19 10:13:14 the tool stopped (exit 2) on the way to step 5000
+2026-12-19 10:19:48 leg to step 5000: scripts/teach_local.py --wait-copies-only ... (cut at 2886 min, teach.log; code 9bb85614, copies waited for)
+2026-12-19 13:20:01 the tool stopped (exit 2) on the way to step 5000
+2026-12-19 13:20:59 leg to step 5000: scripts/teach_local.py --wait-copies-only ... (cut at 2268 min, teach.log; code 554355c3, copies waited for)
+2026-12-19 16:05:20 the tool stopped (exit 2) on the way to step 5000
+2026-12-19 16:17:54 leg to step 5000: scripts/teach_local.py --wait-copies-only ... (cut at 1656 min, teach.log; code 554355c3, copies waited for)

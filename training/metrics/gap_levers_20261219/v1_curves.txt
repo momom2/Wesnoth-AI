@@ -1,0 +1,82 @@
+rows 4926 cut rows 4925 contiguous True
+decisions taught to 4925: 5109948
+
+[A] windows (decision-weighted teacher_kl)
+  901-1100: 1.7020
+  1901-2100: 1.0966
+  2901-3100: 0.8800
+  3901-4100: 0.7716
+  3726-3925: 0.7893
+  4326-4525: 0.7544
+  4526-4725: 0.7351
+  4726-4925: 0.7238
+  4726-4925 minus 3726-3925: -0.0655
+  100-step blocks from 4001: [0.747, 0.742, 0.765, 0.764, 0.726, 0.796, 0.709, 0.721, 0.716, 0.719]
+
+[B] slope a 1,000 steps (weighted LS, block bootstrap 50)
+  2926-3925: raw -0.0883 ± 0.0192   length-adj -0.0934 ± 0.0163
+  3426-4425: raw -0.0779 ± 0.0308   length-adj -0.0804 ± 0.0274
+  3926-4925: raw -0.0564 ± 0.0205   length-adj -0.0699 ± 0.0240
+  4426-4925: raw -0.1063 ± 0.0475   length-adj -0.1089 ± 0.0537
+
+[C] fits to 100-step block means from 1,001
+  to 4500: exp floor 0.700 tau 1126 rms 0.0265 at5000 0.730 slope4800 -0.032 win4726-4925 0.7356
+           pow-free floor 0.362 p 0.92 rms 0.0295 at5000 0.693 slope4800 -0.066 win 0.7045
+           pow-0 p 0.61 rms 0.0336 at5000 0.658 slope4800 -0.086 win 0.6727
+  to 4900: exp floor 0.698 tau 1134 rms 0.0272 at5000 0.729 slope4800 -0.033 win4726-4925 0.7341
+           pow-free floor 0.410 p 0.98 rms 0.0303 at5000 0.704 slope4800 -0.062 win 0.7140
+           pow-0 p 0.59 rms 0.0369 at5000 0.669 slope4800 -0.085 win 0.6834
+  logged window 4726-4925 (unweighted mean of per-step? no: decision-weighted): 0.7238
+
+[D] |g|^2 by game-sides
+  3501-4926: 1:n=10 mean=232.6 med=197.8  2:n=14 mean=56.9 med=38.7  3:n=35 mean=53.7 med=50.0  4:n=1366 mean=37.9 med=21.3
+  2001-4926: 1:n=17 mean=213.2 med=182.9  2:n=34 mean=74.6 med=46.2  3:n=60 mean=56.4 med=35.0  4:n=2814 mean=44.9 med=25.0
+  4-side 3501+: dec 0-400: n=46 mean |g|^2 40.1 median 22.8
+  4-side 3501+: dec 400-700: n=293 mean |g|^2 40.2 median 20.7
+  4-side 3501+: dec 700-1000: n=407 mean |g|^2 35.6 median 20.1
+  4-side 3501+: dec 1000-1500: n=415 mean |g|^2 34.5 median 19.5
+  4-side 3501+: dec 1500-2600: n=205 mean |g|^2 45.3 median 27.9
+  A3 OLS |g|^2 = a + b/sides + c/dec + trend: [  -8.2  211.2 -257.5  -10.5] SE [   5.9   27.1 1089.     1.2]
+  block-bootstrap SE: [  10.6   46.5 1428.5    1.7]
+  same without 1-side groups: [ 13.5 124.4 -58.6 -10.5]
+  4-side median |g|^2 2001+: 25.0  mean: 44.9
+
+[E] Adam's normalised update r = update_norm / (lr sqrt N)
+  1001-2000: mean update_norm 0.2342  r(mean) 0.185  r(rms) 0.187  trunk r^2 (N1=139.5M) 0.0386  trunk share of u^2 0.962
+  2001-3000: mean update_norm 0.2243  r(mean) 0.177  r(rms) 0.179  trunk r^2 (N1=139.5M) 0.0351  trunk share of u^2 0.960
+  3001-4000: mean update_norm 0.2234  r(mean) 0.177  r(rms) 0.178  trunk r^2 (N1=139.5M) 0.0347  trunk share of u^2 0.958
+  4001-4925: mean update_norm 0.2282  r(mean) 0.180  r(rms) 0.183  trunk r^2 (N1=139.5M) 0.0365  trunk share of u^2 0.955
+  3001-4925: mean update_norm 0.2257  r(mean) 0.178  r(rms) 0.180  trunk r^2 (N1=139.5M) 0.0355  trunk share of u^2 0.956
+  sqrt((1-b1)/(1+b1)) = 0.2294
+  observed mean update_norm 3926-4925: 0.2292; naive sqrt(1000)*u = 7.2; momentum-corrected sqrt(1000*19)*u = 31.6; lr sqrt(N T) = 40.0
+  mean |g|^2 2001-3000: 57.8  median 33.2
+  mean |g|^2 3001-4000: 43.6  median 24.1
+  mean |g|^2 4001-4925: 37.4  median 22.1
+
+[F] probe
+  probe 3000: teacher_kl 0.9817 value_ce 0.472 value_se 0.621
+  probe 4000: teacher_kl 0.8286 value_ce 0.438 value_se 0.582
+  probe 4500: teacher_kl 0.7903 value_ce 0.467 value_se 0.620
+  probe 4600: teacher_kl 0.8108 value_ce 0.481 value_se 0.641
+  probe 4700: teacher_kl 0.7582 value_ce 0.517 value_se 0.703
+  probe 4800: teacher_kl 0.7417 value_ce 0.552 value_se 0.776
+  probe 4900: teacher_kl 0.7537 value_ce 0.546 value_se 0.746
+  value_ce since 2261: min 0.438 max 0.653 n 39
+  probe trend from 3000: slope -0.1081/1000, resid sd 0.0358, rms of successive diffs 0.0553, lag-1 corr -0.28, n 20
+  probe ~ trend + u_P (from 3000): coef on u_P 2.64 ± 0.38; mean u_P 0.0525; 10th pct 0.0445; coef*mean 0.139; coef*(mean-p10) 0.021
+
+[G] per-decision minus per-step KL by 500-step window
+  2001-2500: per-dec 1.0298 per-step 0.9969 diff +0.0329
+  2501-3000: per-dec 0.9284 per-step 0.8973 diff +0.0310
+  3001-3500: per-dec 0.8249 per-step 0.7970 diff +0.0279
+  3501-4000: per-dec 0.8068 per-step 0.7707 diff +0.0361
+  4001-4500: per-dec 0.7488 per-step 0.7203 diff +0.0285
+  4501-4925: per-dec 0.7351 per-step 0.7053 diff +0.0298
+
+[H] value_ce of the steps, 500-step windows from 2001
+  2001-2500: 0.5646
+  2501-3000: 0.5457
+  3001-3500: 0.5316
+  3501-4000: 0.5304
+  4001-4500: 0.5394
+  4501-4925: 0.5548

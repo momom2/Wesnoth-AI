@@ -1,0 +1,432 @@
+{
+ "registration": "training/metrics/pause_f_20261219/README.md",
+ "run": "C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching",
+ "started": "2026-12-19 16:05:39",
+ "pause_min": 36.0,
+ "card_done_by": "2026-12-19 16:41:39",
+ "ended_by": "2026-12-19 16:43:39",
+ "relaunch_checked_by": "2026-12-19 16:46:39",
+ "probe_before": {
+  "ok": true,
+  "rc": 0,
+  "seconds": 2.2,
+  "why": null,
+  "reading": {
+   "ok": true,
+   "device": "cuda",
+   "pid": 30300,
+   "isolated": true,
+   "cwd": "C:\\Users\\momom2\\AppData\\Local\\Temp\\pause_c_probe_6nbeuad7",
+   "waits": {
+    "AMD_SERIALIZE_KERNEL": "3",
+    "AMD_SERIALIZE_COPY": null,
+    "HIP_VISIBLE_DEVICES": "1"
+   },
+   "torch": "2.14.0+rocm10.1.0",
+   "hip": "7.16.26385",
+   "card": "AMD Radeon RX 6600",
+   "checks": {
+    "matmul_float32": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float32": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float32": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    },
+    "matmul_float16": {
+     "equal": true,
+     "elements": 2048,
+     "differ": 0
+    },
+    "elementwise_float16": {
+     "equal": true,
+     "elements": 3072,
+     "differ": 0
+    },
+    "row_sums_float16": {
+     "equal": true,
+     "elements": 64,
+     "differ": 0
+    }
+   },
+   "seconds": 1.881
+  },
+  "log": "C:\\Users\\momom2\\wesnoth_runs\\pause_f_20261219\\card_probe.log",
+  "survivors": []
+ },
+ "parts": {
+  "speed": {
+   "branch": "exp/no-drain-mode",
+   "commit": "73269ce1",
+   "worktree": "C:\\Users\\momom2\\wt\\note3",
+   "bound_min": 34.0,
+   "needs_min": 31.0,
+   "verdict": "ADOPT",
+   "why": "exact: yes; acts: yes; speed: faster",
+   "started": "2026-12-19 16:05:57",
+   "cut_min": 33.7,
+   "run_folder_before": {
+    "stop": "pause F, 2026-12-19: note 3's speed check on the run's code",
+    "launch_wait": null,
+    "leg_open": null
+   },
+   "windows_reads": 58,
+   "rc": 0,
+   "seconds": 584.4260377883911,
+   "run_folder_after": {
+    "stop": "pause F, 2026-12-19: note 3's speed check on the run's code",
+    "launch_wait": null,
+    "leg_open": null,
+    "leg_open_own": null,
+    "launch_wait_added": null,
+    "launch_wait_is_its_fault": null,
+    "not_ordinary": []
+   },
+   "decision": {
+    "decision": "ADOPT",
+    "exact": "yes",
+    "acts": "yes",
+    "speed": "faster",
+    "loss_and_sums_the_same": true,
+    "differ_where_the_old_way_repeats": [],
+    "past_the_old_ways_spread": [],
+    "not_repeated_by_the_old_way": {
+     "encoder.end_turn_token": 555.0
+    },
+    "differ_in_any_take": [
+     "encoder.end_turn_token"
+    ],
+    "copy_engine_busy_pct": {
+     "old": [
+      1.0300415401584,
+      1.28245796619717,
+      10.6840595097999
+     ],
+     "new": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "shared_rise_mb": {
+     "old": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "new": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "old_take_spilled": false,
+    "seconds": {
+     "old": [
+      37.666731400066055,
+      37.571844100020826,
+      37.611391000042204
+     ],
+     "new": [
+      35.65426859998843,
+      35.62714099994628,
+      35.641303799988236
+     ]
+    },
+    "seconds_old": 37.61665550004303,
+    "seconds_new": 35.64090446664098,
+    "seconds_within_a_way": 0.0948873000452295,
+    "time_saved": 0.05252330402950863,
+    "min_gain": 0.02,
+    "parts": {
+     "old_gradient_s": 37.356111433337595,
+     "old_reads_s": 0.18170313335334262,
+     "old_writes_s": 0.07884093335208793,
+     "new_gradient_s": 35.362685566651635,
+     "new_reads_s": 0.19465576665243134,
+     "new_writes_s": 0.08356313333691408
+    }
+   },
+   "exact": "yes",
+   "acts": "yes",
+   "speed": "faster",
+   "old_take_spilled": false,
+   "speed_decision": "ADOPT",
+   "its_open_left": false,
+   "its_fault": null,
+   "its_leg_open_left": false,
+   "takes": [
+    {
+     "take": 1,
+     "way": "old",
+     "settings": {
+      "AMD_SERIALIZE_COPY": "3"
+     },
+     "reads_wait": false,
+     "state_step": 4724,
+     "chunk": 161,
+     "group": 8,
+     "game_sides": 4,
+     "decisions": 473,
+     "time_steps": 130,
+     "seconds": 37.666731400066055,
+     "gradient_s": 37.40375320002204,
+     "reads_s": 0.1842879000469111,
+     "writes_s": 0.0786902999971062,
+     "warm_up_s": 39.97433880000608,
+     "replay_seconds": 2.966775899985805,
+     "loss_hex": "000000e044cf8940",
+     "sums_hex": [
+      "a05de2f5feec7540",
+      "a7b4698749db1a40",
+      "e76fd5d2b48c7140",
+      "85f8e2125c788440",
+      "004011db58426d40",
+      "e5bb85e2a0b37340"
+     ],
+     "finite": true,
+     "others_mb": 922.640625,
+     "time": "2026-12-19 16:07:26",
+     "under_its_ways_settings": true
+    },
+    {
+     "take": 2,
+     "way": "new",
+     "settings": {
+      "PAL_DISABLE_SDMA": "1"
+     },
+     "reads_wait": true,
+     "state_step": 4724,
+     "chunk": 161,
+     "group": 8,
+     "game_sides": 4,
+     "decisions": 473,
+     "time_steps": 130,
+     "seconds": 35.65426859998843,
+     "gradient_s": 35.3798919999972,
+     "reads_s": 0.1909694999922067,
+     "writes_s": 0.08340709999902174,
+     "warm_up_s": 37.84094389999518,
+     "replay_seconds": 2.6510432999930345,
+     "loss_hex": "000000e044cf8940",
+     "sums_hex": [
+      "a05de2f5feec7540",
+      "a7b4698749db1a40",
+      "e76fd5d2b48c7140",
+      "85f8e2125c788440",
+      "004011db58426d40",
+      "e5bb85e2a0b37340"
+     ],
+     "finite": true,
+     "others_mb": 922.59375,
+     "time": "2026-12-19 16:09:00",
+     "under_its_ways_settings": true,
+     "bits_differ_from_the_first_old": 1
+    },
+    {
+     "take": 3,
+     "way": "new",
+     "settings": {
+      "PAL_DISABLE_SDMA": "1"
+     },
+     "reads_wait": true,
+     "state_step": 4724,
+     "chunk": 161,
+     "group": 8,
+     "game_sides": 4,
+     "decisions": 473,
+     "time_steps": 130,
+     "seconds": 35.62714099994628,
+     "gradient_s": 35.34956040000543,
+     "reads_s": 0.1941083999699913,
+     "writes_s": 0.08347219997085631,
+     "warm_up_s": 37.93644380004844,
+     "replay_seconds": 2.637758800003212,
+     "loss_hex": "000000e044cf8940",
+     "sums_hex": [
+      "a05de2f5feec7540",
+      "a7b4698749db1a40",
+      "e76fd5d2b48c7140",
+      "85f8e2125c788440",
+      "004011db58426d40",
+      "e5bb85e2a0b37340"
+     ],
+     "finite": true,
+     "others_mb": 922.59375,
+     "time": "2026-12-19 16:10:35",
+     "under_its_ways_settings": true,
+     "bits_differ_from_the_first_old": 1,
+     "bits_differ_from_the_first_new": 1
+    },
+    {
+     "take": 4,
+     "way": "old",
+     "settings": {
+      "AMD_SERIALIZE_COPY": "3"
+     },
+     "reads_wait": false,
+     "state_step": 4724,
+     "chunk": 161,
+     "group": 8,
+     "game_sides": 4,
+     "decisions": 473,
+     "time_steps": 130,
+     "seconds": 37.571844100020826,
+     "gradient_s": 37.30728569999337,
+     "reads_s": 0.18555180000839755,
+     "writes_s": 0.07900660001905635,
+     "warm_up_s": 39.930420999997295,
+     "replay_seconds": 2.672256199992262,
+     "loss_hex": "000000e044cf8940",
+     "sums_hex": [
+      "a05de2f5feec7540",
+      "a7b4698749db1a40",
+      "e76fd5d2b48c7140",
+      "85f8e2125c788440",
+      "004011db58426d40",
+      "e5bb85e2a0b37340"
+     ],
+     "finite": true,
+     "others_mb": 922.59375,
+     "time": "2026-12-19 16:12:14",
+     "under_its_ways_settings": true,
+     "bits_differ_from_the_first_old": 1,
+     "bits_differ_from_the_first_new": 1
+    },
+    {
+     "take": 5,
+     "way": "old",
+     "settings": {
+      "AMD_SERIALIZE_COPY": "3"
+     },
+     "reads_wait": false,
+     "state_step": 4724,
+     "chunk": 161,
+     "group": 8,
+     "game_sides": 4,
+     "decisions": 473,
+     "time_steps": 130,
+     "seconds": 37.611391000042204,
+     "gradient_s": 37.35729539999738,
+     "reads_s": 0.1752697000047192,
+     "writes_s": 0.07882590004010126,
+     "warm_up_s": 40.00427400000626,
+     "replay_seconds": 2.5754799999995157,
+     "loss_hex": "000000e044cf8940",
+     "sums_hex": [
+      "a05de2f5feec7540",
+      "a7b4698749db1a40",
+      "e76fd5d2b48c7140",
+      "85f8e2125c788440",
+      "004011db58426d40",
+      "e5bb85e2a0b37340"
+     ],
+     "finite": true,
+     "others_mb": 922.59375,
+     "time": "2026-12-19 16:13:53",
+     "under_its_ways_settings": true,
+     "bits_differ_from_the_first_old": 1,
+     "bits_differ_from_the_first_new": 1
+    },
+    {
+     "take": 6,
+     "way": "new",
+     "settings": {
+      "PAL_DISABLE_SDMA": "1"
+     },
+     "reads_wait": true,
+     "state_step": 4724,
+     "chunk": 161,
+     "group": 8,
+     "game_sides": 4,
+     "decisions": 473,
+     "time_steps": 130,
+     "seconds": 35.641303799988236,
+     "gradient_s": 35.358604299952276,
+     "reads_s": 0.19888939999509603,
+     "writes_s": 0.0838101000408642,
+     "warm_up_s": 37.83217980002519,
+     "replay_seconds": 2.642385800019838,
+     "loss_hex": "000000e044cf8940",
+     "sums_hex": [
+      "a05de2f5feec7540",
+      "a7b4698749db1a40",
+      "e76fd5d2b48c7140",
+      "85f8e2125c788440",
+      "004011db58426d40",
+      "e5bb85e2a0b37340"
+     ],
+     "finite": true,
+     "others_mb": 922.59375,
+     "time": "2026-12-19 16:15:28",
+     "under_its_ways_settings": true,
+     "bits_differ_from_the_first_old": 1,
+     "bits_differ_from_the_first_new": 1
+    }
+   ],
+   "takes_unread": null,
+   "takes_in_order": true,
+   "old_takes_repeat": true
+  }
+ },
+ "not_ordinary": [],
+ "environment_removed": [],
+ "preflight": {
+  "time": "2026-12-19 16:05:39",
+  "refused": null,
+  "stop_file": "pause F, 2026-12-19: note 3's speed check on the run's code",
+  "tools_alive": [],
+  "teaching_last_step": {
+   "step": 4724,
+   "chunk": 161,
+   "group": 5,
+   "seconds": 78.19251269998495,
+   "layers_together": true,
+   "others_mb": 922.59375,
+   "own_mb": 3888.65234375,
+   "time": "2026-12-19 16:03:08"
+  },
+  "order_test": {
+   "folder": "C:\\Users\\momom2\\wesnoth_runs\\pause_e_20261219\\order",
+   "refused": null
+  },
+  "checks": {
+   "speed": {
+    "worktree": "C:\\Users\\momom2\\wt\\note3",
+    "head": "73269ce18f7fb6dca64647cba20ed878a393d830",
+    "wheel": {
+     "checks": {
+      "GameCore": true,
+      "wheel_current": true
+     },
+     "wheel_phase": 44,
+     "source_phase": 44,
+     "adapter_phase": 44,
+     "wheel_source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec",
+     "source_hash": "68ef51853c1fc848d3710d0195905db00b6693cf890e54a576768adb1d85d9ec"
+    }
+   }
+  },
+  "card_last_hour": {
+   "display_resets": 0,
+   "driver_starts": 0,
+   "why": null
+  }
+ },
+ "card_since_the_pause_began": {
+  "display_resets": 0,
+  "driver_starts": 0,
+  "why": null
+ },
+ "ended": "2026-12-19 16:15:53",
+ "exit": 0,
+ "why": "read"
+}

@@ -1,0 +1,17 @@
+2026-12-19 16:05:39 pause F started at 2026-12-19 16:05:39: CARD_DONE must stand by 2026-12-19 16:41:39 (36 min from the start, its checks included), once no process of the pause is alive, ENDED by 2026-12-19 16:43:39, and --check-relaunch end by 2026-12-19 16:46:39. No CARD_DONE by its time: treat the pause as faulted (README.md, 'The bound')
+2026-12-19 16:05:42 the checks passed and the card is free: 35.9 min of the pause left
+2026-12-19 16:05:45 the card probe read right in 2.2 s (card_probe.log)
+2026-12-19 16:05:57 speed: training/metrics/no_drain_20261219/speed_check.py --run ... (cut at 34 min, speed.log; code 73269ce1, unserialized)
+2026-12-19 16:15:42 2026-12-19 16:15:42 the pause has let the card go: no process of its parts lives
+2026-12-19 16:15:53 speed: ended rc=0 in 596 s, no display reset, no driver start; Windows read 58 time(s) while it ran
+2026-12-19 16:15:53 speed: ADOPT (exact: yes; acts: yes; speed: faster)
+2026-12-19 16:15:53 pause F, 2026-12-19 16:05:39 to 2026-12-19 16:15:53: exit 0 (read)
+2026-12-19 16:15:53 the card probe before the speed check: read right in 2.2 s
+2026-12-19 16:15:53 speed (exp/no-drain-mode at 73269ce1, rc=0 in 584 s): ADOPT: exact: yes; acts: yes; speed: faster. Next: the result goes to the run's session; the mode's departure, drafted in note 3's README ('The mode's departure'), may then be written into the prereg, and takes effect only on its own conditions ('Before it takes effect')
+2026-12-19 16:15:53   speed: exact yes (loss and sums the same in all six takes: True; differ where the old way repeats: none; past the old way's spread: none; not repeated by the old way: {'encoder.end_turn_token': 555.0})
+2026-12-19 16:15:53   speed: acts yes (the copy engine's busiest share in each take: {'old': [1.0300415401584, 1.28245796619717, 10.6840595097999], 'new': [0.0, 0.0, 0.0]}; the takes' rise in the main memory the card reads through, MB: {'old': [0.0, 0.0, 0.0], 'new': [0.0, 0.0, 0.0]}; an old take spilled: False)
+2026-12-19 16:15:53   speed: speed faster: seconds a take old [37.666731400066055, 37.571844100020826, 37.611391000042204], new [35.65426859998843, 35.62714099994628, 35.641303799988236] (means 37.62 and 35.64; +5.25% saved, the bar 2%; takes of one way within 0.09 s); each way's parts, s: {'old_gradient_s': 37.356111433337595, 'old_reads_s': 0.18170313335334262, 'old_writes_s': 0.07884093335208793, 'new_gradient_s': 35.362685566651635, 'new_reads_s': 0.19465576665243134, 'new_writes_s': 0.08356313333691408}
+2026-12-19 16:15:53   speed: the group: chunk 161, group 8, 130 time steps, 473 decisions, 4 game sides, from the state at step 4724
+2026-12-19 16:15:53   speed: the takes recorded (6 of 6): take 1 old 37.67 s (gradient 37.40, reads 0.18, writes 0.08) under {'AMD_SERIALIZE_COPY': '3'}; take 2 new 35.65 s (gradient 35.38, reads 0.19, writes 0.08) under {'PAL_DISABLE_SDMA': '1'}; take 3 new 35.63 s (gradient 35.35, reads 0.19, writes 0.08) under {'PAL_DISABLE_SDMA': '1'}; take 4 old 37.57 s (gradient 37.31, reads 0.19, writes 0.08) under {'AMD_SERIALIZE_COPY': '3'}; take 5 old 37.61 s (gradient 37.36, reads 0.18, writes 0.08) under {'AMD_SERIALIZE_COPY': '3'}; take 6 new 35.64 s (gradient 35.36, reads 0.20, writes 0.08) under {'PAL_DISABLE_SDMA': '1'}. Each under its way's settings alone: yes; in the registered order: yes
+2026-12-19 16:15:53 the run's folder after the speed check: no LEG_OPEN, no LAUNCH_WAIT
+2026-12-19 16:15:53 Nothing of this pause asks for LAUNCH_WAIT (--check-relaunch, with its probe, before the STOP file goes)

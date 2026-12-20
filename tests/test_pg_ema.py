@@ -9,7 +9,8 @@ teaching with its state whole; a teaching gone on from its state keeps the
 same averages, and starts them again, saying why, when ema.pt cannot go on;
 a file of the averages that cannot be written sets them aside and the
 teaching goes on; the averages' lines fall at their steps; each average is a
-checkpoint the players load. The averages' decays here are 0.5 and 0.75,
+checkpoint the players load, and card-like its line is the reading of a
+network built from that checkpoint. The averages' decays here are 0.5 and 0.75,
 which bind within a few updates (at the run's, an eight-step teaching stays
 in the plain mean, where both are the same)."""
 from __future__ import annotations
@@ -756,6 +757,70 @@ def test_an_average_is_a_checkpoint_the_players_load(tmp_path):
         reading = TeachPass((encoder, model), {g: t.records[g] for g in t.probe_games},
                             {g: t.players[g] for g in t.probe_games}, CPU, config, "probe").read()
         assert [reading[k] for k in READING] == [rows[d][k] for k in READING], d
+
+
+@needs_core
+@pytest.mark.parametrize("stale", [False, True], ids=["copy-made-again", "copy-left-stale"])
+def test_card_like_an_averages_line_is_the_reading_of_a_network_built_from_it(tmp_path, monkeypatch, stale):
+    """Card-like (the pass under the float16 autocast, its trunk reading the
+    float16 copy of its weights, recomputed, the loss scaled), after updates:
+    the line each average gave through the probe's writes is, to the bit, the
+    reading of a network built anew from that average's kept checkpoint,
+    which never held other weights, on the same games in a pass of its own.
+    At step 4, and at step 8 in a teaching gone on from its state. So the
+    float16 copy the trunk read while an average was read was that
+    average's, made again after each write. Left stale: with the copy kept
+    as the raw probe left it while the averages are read (the writes not
+    told, and the copy's own check answering that it holds), no average's
+    line is its network's reading. So the averages are read through the copy,
+    and a copy not made again would show here."""
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_pass import load_network
+    from tools.pg_teach import TeachPass
+    from wesnoth_ai.model import WesnothModel
+    from wesnoth_ai.packed_trunk import PackedTrunkWeights
+    games, run = _run_dir(tmp_path, ROUNDS)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    init, changed, holds = GamePass.__init__, WesnothModel.weights_changed, PackedTrunkWeights.holds
+    inside = _inside(monkeypatch)
+
+    def card(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        self.autocast, self.recompute = torch.float16, True
+        self.model.recompute_layers_from = self.config.recompute_layers_from
+
+    def untold(self):
+        if not inside:
+            changed(self)
+
+    def unchecked(self, encoder):
+        return True if inside else holds(self, encoder)
+    monkeypatch.setattr(GamePass, "__init__", card)
+    if stale:
+        monkeypatch.setattr(WesnothModel, "weights_changed", untold)
+        monkeypatch.setattr(PackedTrunkWeights, "holds", unchecked)
+    t = _taught(out, start, run, fp16=True)
+    assert t.run(steps=4) == 0
+    steps = (4,)
+    if not stale:
+        assert _taught(out, start, run, fp16=True).run(steps=4) == 0
+        steps = (4, 8)
+    raw = {r["step"]: r for r in _log(out, "probe.jsonl")}
+    lines = _log(out, "probe_ema.jsonl")
+    rows = {(r["step"], r["decay"]): r for r in lines}
+    assert [(r["step"], r["decay"]) for r in lines] == [(s, d) for s in (0, *steps) for d in DECAYS]
+    c = t.config
+    assert c.fp16
+    config = GamePassConfig(streams=c.streams, group_decisions=c.group_decisions, slots=c.slots, workers=0,
+                            fp16=c.fp16, packed=c.packed, verify=True, recompute_layers_from=None)
+    for step in steps:
+        for d in DECAYS:
+            encoder, model = load_network(out / "ema" / f"step_{step:06d}" / f"pi_ema_{d}.pt", CPU)
+            reading = TeachPass((encoder, model), {g: t.records[g] for g in t.probe_games},
+                                {g: t.players[g] for g in t.probe_games}, CPU, config, "probe").read()
+            line, built = [rows[step, d][k] for k in READING], [reading[k] for k in READING]
+            assert (line != built) if stale else (line == built), (step, d)
+            assert built != [raw[step][k] for k in READING], (step, d)       # other weights than those of record
 
 
 def test_the_teaching_refuses_the_averages_settings_before_it_writes_anything(tmp_path):

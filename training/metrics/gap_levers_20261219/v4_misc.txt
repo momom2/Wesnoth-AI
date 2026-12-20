@@ -1,0 +1,20 @@
+probe value_ce from 3000: slope +0.009 ± 0.020 a 1,000 steps (n 20), values [0.472, 0.483, 0.484, 0.558, 0.492, 0.585, 0.547, 0.457, 0.504, 0.501, 0.438, 0.653, 0.472, 0.514, 0.498, 0.467, 0.481, 0.517, 0.552, 0.546]
+probe value_ce from 4000: slope +0.022 ± 0.070 a 1,000 steps (n 10), values [0.438, 0.653, 0.472, 0.514, 0.498, 0.467, 0.481, 0.517, 0.552, 0.546]
+probe value_se from 3000: slope +0.018 ± 0.033 a 1,000 steps (n 20), values [0.621, 0.635, 0.653, 0.769, 0.666, 0.815, 0.75, 0.602, 0.681, 0.674, 0.582, 0.927, 0.634, 0.692, 0.67, 0.62, 0.641, 0.703, 0.776, 0.746]
+probe value_se from 4000: slope +0.034 ± 0.115 a 1,000 steps (n 10), values [0.582, 0.927, 0.634, 0.692, 0.67, 0.62, 0.641, 0.703, 0.776, 0.746]
+
+legs: step, Elo ± SE, probe KL, step window (centred 200) KL
+  1000: -750.7 ± 54.0  probe 1.8336  window 1.7020
+  2000: -258.6 ± 15.8  probe 1.2093  window 1.0966
+  3000: -97.9 ± 12.8  probe 0.9817  window 0.8800
+  4000: -31.3 ± 12.3  probe 0.8286  window 0.7716
+  1000->2000: dElo +492.1 ± 56.2; Elo/nat on probes 788, on windows 813
+  2000->3000: dElo +160.6 ± 20.3; Elo/nat on probes 706, on windows 741
+  3000->4000: dElo +66.6 ± 17.7; Elo/nat on probes 435, on windows 615
+
+probe minus centred 100-step window, recent probes:
+  4500: probe 0.7903  window 0.7652  offset +0.0251
+  4600: probe 0.8108  window 0.7508  offset +0.0601
+  4700: probe 0.7582  window 0.7116  offset +0.0466
+  4800: probe 0.7417  window 0.7203  offset +0.0215
+probe steps not at multiples of 100 from 3000: [3111, 4210, 4414, 4519, 4622, 4724]

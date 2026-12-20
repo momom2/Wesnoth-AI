@@ -1,0 +1,22 @@
+== A. The value head's held-out cross-entropy ==
+  line through 2926-3925: +0.0077 ± 0.0213 a 1,000 steps
+  line through 3426-4425: +0.0076 ± 0.0283 a 1,000 steps
+  line through 3926-4925: +0.0373 ± 0.0194 a 1,000 steps
+  length-adjusted, 3,926-4,925: +0.0348 ± 0.0204
+  value_ce against log(decisions per side): coefficient +0.0063
+
+== B. Jumps at process starts net of the update sizes ==
+  per-step coefficient on u20 (mean squared update_norm of the 20 steps before): 2.41
+  starts: 32, mean +0.0061 ± 0.0053, sd 0.0302; placebo: 75, mean +0.0010, sd 0.0201
+  starts with no other start within 100 steps: 8 [1391, 3398, 4001, 4211, 4415, 4520, 4623, 4725]; sd 0.0283, mean -0.0124
+  net of u, at the pins and mode switches: 1813 -0.0149; 1964 +0.0317; 2000 +0.0439; 2475 +0.0322; 2505 -0.0028; 3112 +0.0229; 4211 +0.0455; 4415 -0.0358; 4623 -0.0198
+
+== C. The noise scale in game-sides, as a bound (a1_noise2's model a + c/k, normalised) ==
+  B_simple = c / a in game-sides: a <= 0 in 92% of 2,000 draws; 2.5%, 5%, 16% points 41, 107, nan game-sides (x 259 decisions a side: 10,552, 27,730, nan decisions)
+
+== D. The update against the initial weights' scale ==
+  a layer's matrices and biases: sum of squares 3585.4; the LayerNorm gains 2048
+  the 12 layers' matrices: norm 207.4
+  the 12 layers' matrices and gains: norm 260.0
+  the trunk's rms update over steps 3,926-4,925: 0.2266: 8.71e-04 to 1.09e-03 of that norm a step
+  over 1,000 steps: 7.2 if the steps were independent, 227 if they all pointed one way (path length)

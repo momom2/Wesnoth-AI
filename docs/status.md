@@ -20,13 +20,24 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 4,000 steps on 2026-12-18 at 17:17 (4,143,471
-    decisions, at chunk 136 of the stored games' 838). Against the
+  - It had taken 5,000 steps on 2026-12-20 at 00:17 (5,190,532
+    decisions, at chunk 170 of the stored games' 838). Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
-    -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000 and **-31.3 ±
-    12.3 after 4,000** (364 of 800 decisive games). A forecast written
-    before that match said about -25, one standard deviation about 25.
-    The small network's matches of the same form average +195.6.
+    -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000, -31.3 ± 12.3
+    after 4,000 and **-4.3 ± 12.3 after 5,000** (395 of 800 decisive
+    games). A forecast written before that match said about +8, one
+    standard deviation about 31. The small network's matches of the
+    same form average +195.6.
+  - **How far the student is from its teachers** (2026-12-19,
+    `training/metrics/players_kl_20261219/`): on the probe's held-out
+    games, the stored small networks of rounds 736 to 1040 read a KL
+    from the players of 0.090 ± 0.021, and the student 0.829 at step
+    4,000, with a law about twice as spread (entropy 1.55 against
+    0.75). The players' disagreement does not explain the student's
+    KL: the gap is the teaching's or the student's. What holds it back,
+    an analysis of the run's logs and code (no bug; underfit, its steps
+    mostly noise; the levers ranked):
+    `training/metrics/gap_levers_20261219/levers.md`.
   - **Its code is 0.54.6 (554355c3) from step 4,623** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note
@@ -54,18 +65,21 @@ where things stand.
     4,519, for another (pause E: PASS, no fault).
   - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
     averages of the weights probed beside the probe on its held-out
-    games. It reaches the run only through a departure of its own:
-    departure 15 (written 2026-12-19) would switch it on at the
-    fifth leg's end, step 5,000, in a stop of its own. Two averages
-    are read every 200 steps, for about 1.5 to 1.7% more time by
-    the draft's estimate, and nothing taught changes.
+    games. The chain's teaching command names two decays since
+    0.56.0 (`--ema-decays 0.99 0.998`). The run's pinned code does
+    not hold that yet: departure 15 (written 2026-12-19) moves the
+    run to it at step 5,200, in a stop of its own. Its stop at the
+    fifth leg's end was missed: the run session's watcher ended at
+    the match's end, not at its start. Two averages are read every
+    200 steps, for about 1.5 to 1.7% more time by the draft's
+    estimate, and nothing taught changes.
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
     and sums the same to the bit and no fault. It changed nothing in
     the run, which stood 12.5 minutes at step 4,724. The mode needs
     a departure of its own, after departure 15 and no earlier than
-    step 5,400.
+    step 5,600. Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
     against 2.6 s), the legs' matches served in turn, and one
@@ -1212,6 +1226,20 @@ both sides, 3,200 decisive games on the same seeds:
         - The leg started again at 16:17:52 on 554355c3, copies
           waited for, at step 4,725. No step was taken again.
         - Departure 15's stop comes next, at the fifth leg's end.
+      - **Read on 2026-12-20 at 01:35: the fifth leg's match.**
+        - **The match at step 5,000 reads -4.3 ± 12.3 Elo** (395 of
+          800 decisive games), from -31.3 (364 of 800) at step 4,000.
+          The forecast written before it said about +8, with one
+          standard deviation of about 31
+          (`docs/large_network_prereg_20261204.md`, the entry of
+          2026-12-19, 11:10).
+        - The KL from the players on each step's own games, in
+          200-step means, reads 0.744, 0.764, 0.762, 0.715 and 0.705
+          over steps 4,001 to 5,000.
+        - The leg took 27.8 hours of steps at 95.6 ms a decision.
+        - **Departure 15's stop was missed at the leg's end** and
+          comes at step 5,200 (the same document, item 15, change
+          8). The sixth leg began at 01:32:45 on 554355c3.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

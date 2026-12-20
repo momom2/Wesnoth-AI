@@ -1,0 +1,24 @@
+level (running median of grad_norm^2 over 4-side groups): at 1,500 43.89 at 3,000 27.59 at 4,800 22.88
+
+== Normalised grad_norm^2 (1 = the local 4-side median); 95% block-bootstrap intervals ==
+ steps 1,001-4,925, all groups ( 3925 steps; 157 of fewer than 4 sides )
+  a + b/B (B in thousands of decisions): a +1.455 [+1.315, +1.601]; b +0.292 [+0.206, +0.386]
+  a + c/k: a -0.437 [-1.001, +0.130]; c +8.819 [+6.613, +10.936]
+  a + c/k + b/B: a -0.442 [-1.190, +0.295]; c +8.843 [+5.631, +12.096]; b -0.001 [-0.089, +0.099]
+  a + c/k + e log(decisions per side/250): a -0.439 [-1.029, +0.163]; c +8.829 [+6.555, +11.054]; e +0.006 [-0.128, +0.127]
+  4-side groups only: a + b/B: a +1.730 [+1.594, +1.866]; b +0.042 [-0.042, +0.143]
+  4-side groups only: a + e log(decisions per side/250): a +1.778 [+1.704, +1.859]; e -0.012 [-0.142, +0.123]
+  a + c/k: the part that does not average down, a / (mean square at 4 sides) = -0.247 [-0.568, +0.073]; its 97.5% bound gives noise/signal at 4 sides >= 12.6
+  a + c/k + b/B: the part that does not average down, a / (mean square at 4 sides) = -0.250 [-0.678, +0.168]; its 97.5% bound gives noise/signal at 4 sides >= 5.0
+  a + c/k + e log n: the part that does not average down, a / (mean square at 4 sides) = -0.248 [-0.585, +0.091]; its 97.5% bound gives noise/signal at 4 sides >= 10.0
+
+== By kind of group (normalised mean square, steps 1,001-4,925) ==
+  1 sides:   26 steps, mean decisions    109, decisions per side   109, mean normalised |g|^2 8.979 ± 0.932
+  2 sides:   42 steps, mean decisions    632, decisions per side   316, mean normalised |g|^2 2.992 ± 0.494
+  3 sides:   89 steps, mean decisions   1367, decisions per side   456, mean normalised |g|^2 2.320 ± 0.225
+  4 sides: 3768 steps, mean decisions   1035, decisions per side   259, mean normalised |g|^2 1.779 ± 0.033
+  4 sides, 0-150 decisions per side:  574 steps, mean normalised |g|^2 1.958 ± 0.089
+  4 sides, 150-250 decisions per side: 1477 steps, mean normalised |g|^2 1.745 ± 0.051
+  4 sides, 250-350 decisions per side: 1002 steps, mean normalised |g|^2 1.587 ± 0.059
+  4 sides, 350-500 decisions per side:  556 steps, mean normalised |g|^2 1.884 ± 0.091
+  4 sides, 500-2000 decisions per side:  159 steps, mean normalised |g|^2 2.280 ± 0.216

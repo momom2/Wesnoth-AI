@@ -45,14 +45,27 @@ step 4,623 (departure 14, 2026-12-19). Left open:
     card-to-card copies, and the one safe form is `PAL_DISABLE_SDMA=1`
     with no copy wait, where the runtime makes no copy engine and every
     copy runs in the kernels' queue between barriers. By the model that
-    gains 2.6 to 8.4% after the copies' own cost, which no one has
-    read yet. Built on `exp/no-drain-mode` (CI green, off by default);
-    its extended order test (`training/metrics/no_drain_20261219/`)
-    read PASS in pause E on 2026-12-19: nothing wrong in 22,440 checks
-    in the mode, and the 16 MiB copy at 2.12 ms to the card at the
-    slowest (`training/metrics/pause_e_20261219/`, "Result"). Its speed
-    check is pause F, scheduled by the run session after departure 14's
-    100 steps.
+    gains 2.6 to 8.4% after the copies' own cost. Built on
+    `exp/no-drain-mode` (CI green, off by default); its extended order
+    test (`training/metrics/no_drain_20261219/`) read PASS in pause E on
+    2026-12-19: nothing wrong in 22,440 checks in the mode, and the
+    16 MiB copy at 2.12 ms to the card at the slowest
+    (`training/metrics/pause_e_20261219/`, "Result"). Its speed check
+    read ADOPT in pause F the same afternoon, on the run's code after
+    departure 14 (note 3 at 73269ce1): 5.25% less time a take (35.64
+    against 37.62 s on one group of 130 time steps, the takes of one
+    way within 0.09 s), the loss and sums the same to the bit in all six
+    takes, and the copy engine idle in the mode
+    (`training/metrics/pause_f_20261219/`, "Result"). It reaches the
+    run only through its own departure (the next free number, 16 at
+    this writing), the run session's to write. The run session ruled
+    at 16:22 that departure 15 goes first and the mode's move comes no
+    earlier than 400 steps after it, at a stop of its own: step 5,600,
+    since departure 15's stop moved to step 5,200. The draft of that
+    departure and its branch, `feature/chain-copies-in-queue` (the
+    chain's flag, a reading of the display driver before each start of
+    the tool in the mode, the spill reading and the stop's timing; CI
+    green), went to the run session on 2026-12-19.
 - **The dq kernel's bins in rows of 67:** pause C's timing read them
   faster still than rows of 65. That is a reading, not a verdict; a
   change to 67 needs its own check.
@@ -65,12 +78,13 @@ step 4,623 (departure 14, 2026-12-19). Left open:
   every step, probed beside the probe on its held-out games
   (probe_ema.jsonl) and exported as `pi_ema_<decay>.pt` beside pi.pt,
   with a copy kept where probed. Off unless `--ema-decays` names some.
-  Departure 15 (written 2026-12-19) would switch it on in the run at
-  step 5,000.
+  Departure 15 (written 2026-12-19) switches it on in the run at
+  step 5,200.
   The teaching's trajectory, logs, state.pt and pi.pt are the same to
   the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
   run only through a departure of the run session: the chain's command
-  gains `--ema-decays 0.99 0.998` at a stop, with its cost (about 1.3%
+  names `--ema-decays 0.99 0.998` on `main` since 0.56.0, and the run's
+  pin moves to it at a stop, with its cost (about 1.3%
   of the card, two held-out readings every 200 steps), its new stop
   (exit 5 if the card's weights differ from the weights of record
   around a reading) and the reading's quantities registered. Why it is

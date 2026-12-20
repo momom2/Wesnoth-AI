@@ -1,0 +1,81 @@
+== A. Windows (decision-weighted means of each step's own reading) ==
+centred 200-step windows, steps c-99..c+100 (the forecast's form):
+  c=1000: KL 1.7020  policy_ce 2.4236  value_ce 0.6222  decisions taught at c 1,057,260
+  c=2000: KL 1.0966  policy_ce 1.8274  value_ce 0.5822  decisions taught at c 2,091,296
+  c=3000: KL 0.8800  policy_ce 1.6096  value_ce 0.5239  decisions taught at c 3,119,391
+  c=4000: KL 0.7716  policy_ce 1.4947  value_ce 0.5255  decisions taught at c 4,143,471
+100-step blocks from 4,001 (KL, policy_ce, value_ce, decisions in block):
+  4001-4100: 0.7472 1.4705 0.5405 104,591
+  4101-4200: 0.7416 1.4514 0.5504 102,303
+  4201-4300: 0.7651 1.4987 0.5227 100,830
+  4301-4400: 0.7635 1.4938 0.5668 107,139
+  4401-4500: 0.7262 1.4585 0.5149 101,862
+  4501-4600: 0.7961 1.5252 0.5271 108,708
+  4601-4700: 0.7092 1.4282 0.5668 102,414
+  4701-4800: 0.7206 1.4528 0.5495 110,260
+  4801-4900: 0.7159 1.4336 0.5573 98,111
+  4901-4925: 0.7187 1.4492 0.6246 30,259
+  latest 200 (4,726-4,925): KL 0.7238; 200 before (4,526-4,725): 0.7351; 4,326-4,525: 0.7544
+
+== B. Composition: the reading against the group's length (steps 1,001-4,925) ==
+residual from the exponential trend ~ log(decisions per side) + (sides<4): coefficients [-1.0296  0.1782  0.1325], weighted R^2 0.435
+per-step residual sd (decision-weighted) 0.1421; after the length terms 0.1064
+  decisions per side 0-120: 351 steps, mean residual -0.1275
+  decisions per side 120-200: 1067 steps, mean residual -0.1052
+  decisions per side 200-300: 1318 steps, mean residual -0.0647
+  decisions per side 300-450: 854 steps, mean residual +0.0061
+  decisions per side 450-2000: 335 steps, mean residual +0.1602
+
+== C. Fits to 100-step means (each at its block's last step; x = step or decisions taught) ==
+decisions a step over steps 3,926-4,925: 1041.8
+-- from step 1 (warmup in): 49 blocks
+   steps     exponential        floor 0.725 ± 0.023    tau 927          at 5,000 0.741  slope at 4,800 -0.0212 a 1,000 steps  rms 0.0831
+   steps     power, free floor  floor -9.858 ± 8.633   exponent 0.08    at 5,000 0.530  slope at 4,800 -0.1660 a 1,000 steps  rms 0.1768
+   steps     power, floor 0     floor 0                exponent 0.44    at 5,000 0.817  slope at 4,800 -0.0770 a 1,000 steps  rms 0.2672
+   decisions exponential        floor 0.720 ± 0.023    tau 979637       at 5,000 0.738  slope at 4,800 -0.0229 a 1,000 steps  rms 0.0823
+   decisions power, free floor  floor -12.160 ± 12.294 exponent 0.06    at 5,000 0.526  slope at 4,800 -0.1697 a 1,000 steps  rms 0.1757
+   decisions power, floor 0     floor 0                exponent 0.44    at 5,000 0.822  slope at 4,800 -0.0771 a 1,000 steps  rms 0.2700
+-- from step 101 (warmup out): 48 blocks
+   steps     exponential        floor 0.736 ± 0.022    tau 893          at 5,000 0.750  slope at 4,800 -0.0186 a 1,000 steps  rms 0.0799
+   steps     power, free floor  floor -1.773 ± 0.813   exponent 0.27    at 5,000 0.581  slope at 4,800 -0.1336 a 1,000 steps  rms 0.1462
+   steps     power, floor 0     floor 0                exponent 0.53    at 5,000 0.734  slope at 4,800 -0.0834 a 1,000 steps  rms 0.1799
+   decisions exponential        floor 0.731 ± 0.022    tau 946978       at 5,000 0.745  slope at 4,800 -0.0204 a 1,000 steps  rms 0.0797
+   decisions power, free floor  floor -2.146 ± 1.006   exponent 0.24    at 5,000 0.574  slope at 4,800 -0.1391 a 1,000 steps  rms 0.1483
+   decisions power, floor 0     floor 0                exponent 0.53    at 5,000 0.742  slope at 4,800 -0.0835 a 1,000 steps  rms 0.1875
+-- from step 1,001 (the forecast's start): 39 blocks
+   steps     exponential        floor 0.698 ± 0.014    tau 1133         at 5,000 0.729  slope at 4,800 -0.0328 a 1,000 steps  rms 0.0272
+   steps     power, free floor  floor 0.409 ± 0.062    exponent 0.98    at 5,000 0.704  slope at 4,800 -0.0623 a 1,000 steps  rms 0.0303
+   steps     power, floor 0     floor 0                exponent 0.59    at 5,000 0.669  slope at 4,800 -0.0848 a 1,000 steps  rms 0.0369
+   decisions exponential        floor 0.696 ± 0.014    tau 1176834      at 5,000 0.728  slope at 4,800 -0.0335 a 1,000 steps  rms 0.0273
+   decisions power, free floor  floor 0.984 ± inf      exponent 402.06  at 5,000 0.984  slope at 4,800 +0.0000 a 1,000 steps  rms 0.2623
+   decisions power, floor 0     floor 0                exponent 0.60    at 5,000 0.668  slope at 4,800 -0.0860 a 1,000 steps  rms 0.0370
+-- from 1,001 to 4,500 (the forecast's data): 35 blocks
+   steps     exponential        floor 0.700 ± 0.017    tau 1126         at 5,000 0.730  slope at 4,800 -0.0323 a 1,000 steps  rms 0.0265
+   steps     power, free floor  floor 0.362 ± 0.081    exponent 0.92    at 5,000 0.693  slope at 4,800 -0.0659 a 1,000 steps  rms 0.0295
+   steps     power, floor 0     floor 0                exponent 0.61    at 5,000 0.658  slope at 4,800 -0.0856 a 1,000 steps  rms 0.0336
+   decisions exponential        floor 0.698 ± 0.017    tau 1171332      at 5,000 0.729  slope at 4,800 -0.0331 a 1,000 steps  rms 0.0267
+   decisions power, free floor  floor 0.360 ± 0.081    exponent 0.93    at 5,000 0.692  slope at 4,800 -0.0669 a 1,000 steps  rms 0.0296
+   decisions power, floor 0     floor 0                exponent 0.62    at 5,000 0.657  slope at 4,800 -0.0868 a 1,000 steps  rms 0.0336
+
+== D. The slope now: weighted line through each step's reading, block bootstrap (blocks of 50 steps) ==
+  steps 2926-3925 (raw            ): -0.0883 ± 0.0227 nats a 1,000 steps
+  steps 2926-3925 (length-adjusted): -0.0945 ± 0.0199 nats a 1,000 steps
+  steps 3426-4425 (raw            ): -0.0779 ± 0.0294 nats a 1,000 steps
+  steps 3426-4425 (length-adjusted): -0.0816 ± 0.0249 nats a 1,000 steps
+  steps 3926-4925 (raw            ): -0.0564 ± 0.0228 nats a 1,000 steps
+  steps 3926-4925 (length-adjusted): -0.0738 ± 0.0243 nats a 1,000 steps
+  steps 4426-4925 (raw            ): -0.1063 ± 0.0724 nats a 1,000 steps
+  steps 4426-4925 (length-adjusted): -0.1094 ± 0.0708 nats a 1,000 steps
+  steps 4526-4925 (raw            ): -0.1390 ± 0.1394 nats a 1,000 steps
+  steps 4526-4925 (length-adjusted): -0.1542 ± 0.1388 nats a 1,000 steps
+  steps 2926-3925: 1,022,874 decisions taught; slope a million decisions -0.0924
+  steps 3926-4925: 1,041,765 decisions taught; slope a million decisions -0.0708
+
+== E. The slope each registered floor implies at the latest level ==
+level 4,726-4,925 0.7238 (centre 4,825.5); 3,726-3,925 0.7893; difference over 1,000 steps -0.0655
+  exponential floor 0.700: tau from the two windows 756 steps, slope now -0.0314 a 1,000 steps
+  exponential floor 0.683: tau from the two windows 1044 steps, slope now -0.0391 a 1,000 steps
+  exponential floor 0.717: tau from the two windows 422 steps, slope now -0.0160 a 1,000 steps
+  power-law floor 0.36: exponent from the two windows 0.71, slope now -0.0537 a 1,000 steps
+  power-law floor 0.50: exponent from the two windows 1.11, slope now -0.0513 a 1,000 steps
+  power-law floor 0.63: exponent from the two windows 2.28, slope now -0.0443 a 1,000 steps

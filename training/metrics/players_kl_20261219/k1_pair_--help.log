@@ -1,0 +1,13 @@
+usage: k1_pair.py [-h] [--game GAME] [--start-by START_BY] a b [b ...]
+
+The exact KL between two networks' joint legal laws at the teaching probe's
+decisions: how far two networks disagree on the same positions.
+
+positional arguments:
+  a
+  b                    read in turn against A's laws
+
+options:
+  -h, --help           show this help message and exit
+  --game GAME          one probe game only (a check)
+  --start-by START_BY  start no network at or past this local time (HHMM)

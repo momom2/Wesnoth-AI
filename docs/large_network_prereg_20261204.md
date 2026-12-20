@@ -3326,6 +3326,69 @@ session to read it.
       move:** a tool on `main`, with a test, that computes the rule's
       statistic from the run's own files, before the first counted
       row (step 5,200).
+    - **Change 7 (2026-12-19, 20:51, before step 4,901 is taken):
+      (h) is read against a second window before too.**
+      - **Why.** The window before as registered, steps 4,725 to
+        4,824 (16:20 to 19:18), read 97.5 ± 3.0 ms a decision.
+        Departure 14's window after (4,623 to 4,722) read 90.3 ±
+        1.8, and steps 4,825 to 4,885 read 91.7 ± 3.4. CPU jobs of
+        the improving session's ran beside every step of the window
+        (the players' KL entry of 20:50). Its groups were heavier
+        too: 1,087 decisions and 292 time steps a step, against
+        1,025 and 265 before it and 947 and 249 after. So the jobs'
+        share of the rise is not established. A window before made
+        slower by them would hide a slowdown of the same size.
+      - **The second window before: steps 4,901 to 5,000,** the last
+        100 steps of the same process, read with the same estimator.
+      - **(h) fires if the window after is slower than either window
+        before** by more than its line: the larger of the formula's
+        two standard errors of that difference and 10%. Both
+        readings are recorded whatever they say.
+      - **What the second window costs.** It is not a process's
+        first 100 steps, so the age effect of departure 14's (c),
+        +1.44 ± 0.77% if real, does not cancel against it. With no
+        change the window after would read slower by about that
+        much, which is small against the line.
+      - **Beside the run from step 4,901 to step 5,100:** no CPU job
+        of the project's sessions but short ones, each recorded with
+        its times: a targeted test of minutes, and this session's
+        reads of the logs. Its checks at the move run while the
+        match plays or the run is stopped.
+    - **Change 8 (2026-12-20, 01:38, at step 5,003): the stop is at
+      step 5,200, not at the fifth leg's end.**
+      - **Why.** The STOP was to be written once the leg's match had
+        started. The run session's watcher ended at the match's end
+        and not at its start. So no STOP stood when the match ended
+        at 01:32, and the runner began the sixth leg on 554355c3.
+        The error is the run session's; nothing in the run failed.
+      - **Why not at once, and why not the next leg's end.** The
+        averages are probed at multiples of 200 steps only
+        (`TeachingEMA.due`, `tools/pg_ema.py`). A process started at
+        another step takes their first probe after up to 199
+        updates, and not before any step with none, which is why S
+        was a probe step. The next leg's end, the fallback written
+        above, gives the same conditions 800 steps later.
+      - **The stop: S = 5,200, one of its own.** A program of the run
+        session's writes the STOP once step 5,199's row is logged,
+        with text beginning "departure 15," and the day's date. The
+        tool reads it after step 5,200, takes the raw probe there and
+        ends. If the STOP lands a step late, the run goes on with
+        554355c3 and the stop is taken at step 5,400 the same way.
+      - **(h)'s windows, by the definitions above.** The window
+        before is the first 100 counting steps of the process the
+        stop ends: steps 5,001 to 5,100. Change 7's second window is
+        that process's last 100 steps: 5,101 to 5,200. The window
+        after is the first 100 counting steps after the relaunch.
+        Steps 4,725 to 4,824 and 4,901 to 5,000 are no longer (h)'s;
+        they read 97.5 ± 3.0 and 96.3 ± 2.7 ms a decision.
+      - **Beside the run from step 5,001 to step 5,300:** no CPU job
+        of the project's sessions but short ones, each recorded with
+        its times.
+      - **What moves with it.** The first 400-step window is steps
+        5,201 to 5,600. The first counted row is at step 5,400 and
+        the sixteenth at step 8,400. The mode's departure comes no
+        earlier than step 5,600. The pin (94794db3), the checks, the
+        lines, the rule and the kill criteria stand as written.
 
 ## Results
 
@@ -7223,3 +7286,309 @@ they raise it.
       changes there, and that change is the run session's to make
       and to say to the user in plain terms, not the improving
       session's.
+- **2026-12-19, 16:05 to 16:16: pause F read, note 3's speed check
+  ADOPT (5.25% less time a take, exact), no fault.**
+  - **The stop.** The run stopped at step 4,724 (16:05:20), under the
+    STOP "pause F, 2026-12-19: note 3's speed check on the run's code",
+    written by the run's session at 16:02:49 (the entry of 16:06).
+  - **The run.** The pause was launched at 16:05:39, 19 s after the
+    tool's end, and ran to 16:15:53, exit 0 (read). `CARD_DONE` stood
+    at 16:15:42. `--check-relaunch` read 0 at 16:16:15, with its probe
+    right in 2.4 s ("clear"). That is 10 min 55 s from the tool's end
+    of the 45 the bound allows.
+  - **Records:** `training/metrics/pause_f_20261219/` (README "Result",
+    `result/`), on `test/pause-f-20261219` at 035fb1ba (CI green, run
+    50504446985). `result/` holds the runner's `results.json`,
+    `summary.txt`, `runner.log` and `relaunch_probe.log`, and the speed
+    check's `speed/result.json`, `takes.jsonl` and `engines.jsonl`,
+    each read for machine facts first and copied whole.
+  - **No display reset, no driver start, no fault and no
+    `NOT_ORDINARY`.** The checks before the pause passed with 35.9 min
+    left, the speed check's gate on pause E's order test among them. The
+    probe before the check read right in 2.2 s, in float32 and float16,
+    every element. Windows was read 58 times while the check ran, and
+    once after `CARD_DONE`. The run's folder: the STOP the same before
+    and after, and no `LAUNCH_WAIT` or `LEG_OPEN` left.
+  - **The speed check (`exp/no-drain-mode` at 73269ce1): ADOPT,** rc=0
+    in 584 s against a cut of 33.7 min. Six takes, each a fresh process
+    under its way's settings alone, in the registered order (old, new,
+    new, old, old, new), on chunk 161's group 8 from the state at step
+    4,724: 4 game-sides, 473 decisions, 130 time steps. By note 3's rule
+    (the entry of 14:20, "What decides"):
+    - *exact: yes.* The loss and the six sums are the same to the bit in
+      all six takes, and 185 of the 186 parameters in all nine
+      comparisons. `encoder.end_turn_token`, the token row every
+      position reads, is not repeated by the old way itself (65 and 83
+      of its 1,024 elements differ between its takes, by up to 555
+      float32 spacings, at most 1.1e-11), and the new takes differ from
+      the first old by no more (up to 555), so the rule sets it aside.
+      That spread is wider in spacings than pause C's 16 and pause D's
+      56: recorded, not part of the rule.
+    - *acts: yes.* The copy engine's busiest share over the timed
+      gradient: 1.0, 1.3 and 10.7% in the old takes, 0 in each new take.
+      No spill: the takes' use of the main memory the card reads through
+      rose by 0 MB over every take.
+    - *faster.* Seconds a take: old 37.67, 37.57 and 37.61 (mean 37.62);
+      new 35.65, 35.63 and 35.64 (mean 35.64). 5.25% saved, against the
+      bar of 2%; the takes of one way within 0.09 s, the gap 1.98 s. The
+      gradient carries it (37.36 to 35.36 s, 5.34% less); the reads and
+      writes took 0.26 s in the old way and 0.28 s in the new. The
+      untimed warm-up gradients read the same 5.25%.
+  - **The takes** were recorded 6 of 6, and the old takes repeated their
+    loss and sums to the bit, as in pauses C and D: that reading asks
+    for nothing.
+  - **What it does not show:** the run in the mode over a leg (one group
+    of 130 time steps, six times); faults of the mode over longer runs;
+    another driver than pause E's; the card's room over a leg (the takes
+    reached 2,957 MB of the card, the run's own process 3,889 MB at step
+    4,724); and the refresh of departure 13's float16 copy after a
+    step's writes, untimed in both ways, which waits in the old way only.
+  - **The hold.** No pytest and no card job of the improving session
+    ran while the pause lived. One CPU job of its was alive: the
+    players' KL reading (`k1_read.py`, at Idle priority, naming no tool
+    of the run), held by its guard while the run's tool was down; its
+    CPU time did not move over 10 s read at the pause's start. The
+    session's agents ran under a rule of no local process but git, ruff
+    and plain reads of text.
+  - **What follows.** The result went to the run's session at about
+    16:17, and the teaching started again at 16:17:54 on 554355c3,
+    copies waited for. Nothing in the pause changed the run. By ADOPT,
+    the mode may reach the run through a departure of its own, the next
+    free number (16 at this writing), the run session's to write. Its
+    order is the run session's ruling of 16:22 (the entry above):
+    departure 15 first, at the fifth leg's end (S = 5,000), and the
+    mode's move no earlier than step 5,400, at a stop of its own. The
+    improving session's draft of that departure, with
+    `feature/chain-copies-in-queue` (the chain's flag, a reading of the
+    display driver before each start of the tool in the mode, the spill
+    reading and the stop's timing), goes to the run session with this
+    record; note 3's own conditions ("Before it takes effect", lines 570
+    to 588 of its README at 73269ce1) still bind it.
+- **2026-12-19, 20:50: the players' KL to teacher-level networks is about
+  0.09, not 0.48. The players' disagreement does not explain the
+  student's KL floor.** (`training/metrics/players_kl_20261219/`,
+  registered in its `k1_prereg.md` at 14:51.)
+  - **What was read.** The teaching's own probe pass (`TeachPass.read`;
+    the 8 held-out games, 15 game-sides, 4,956 decisions), on the CPU in
+    float32, with a stored simple-loop network in the student's place. Ten
+    networks were read, rounds 608 to 1040, and the student at steps 3,000
+    and 4,000.
+  - **Sanity.** The student at step 4,000 reads 0.82865 against
+    `probe.jsonl`'s 0.82860 (+5.8e-5), and step 3,000 reads +4.3e-5.
+    Repeats are the same to the bit. An independent re-run through the
+    unmodified `TeachPass.read` agrees within 2.4e-7.
+  - **The result.**
+    - K_teacher, the mean over rounds 736 to 1040 (8 networks, the
+      registered span), is **0.090 ± 0.021**, with the 8 between 0.060 and
+      0.107. All ten read 0.056 to 0.107, and their matches run +161.7 to
+      +209.6.
+    - The student reads 0.829 at step 4,000, which is 0.72 to 0.77 above
+      every small network on the same decisions.
+    - It is far above them on moves (1.12 against 0.07 to 0.14), recruits
+      (0.76 against 0.03 to 0.24) and attacks (0.25 against 0.04 at most),
+      and within their range on end_turn.
+    - Its law is about twice as spread: entropy 1.55 against s1040's 0.75.
+  - **The players disagree by the rounds between them.** The exact KL
+    between s1040 and a stored network is 0.00003 at 1 round apart, 0.027
+    at 48, 0.089 at 240 and 0.18 at 430.
+  - **What it says about the forecast.**
+    - The forecast's 0.483 (about 0.51 on the probe's scale) was where the
+      student's straight map meets +195.6, not a teacher's KL. At the
+      teachers' 0.09 that map would read +470, but they play +171 to +210,
+      so the map bends below the student's range. Where is not measured.
+    - The legs' local slopes already shrink (788, 706, 435 Elo a nat). If
+      that goes on, teacher level needs a KL below 0.483, not above it.
+    - The way out that the question offered is closed: a single network
+      reads 0.056 on these decisions. A floor near 0.70, if real, is the
+      teaching's or the student's, not the stored games'. The forecast's
+      caution that the teaching may flatten below its teachers is neither
+      confirmed nor refuted.
+  - **What it does not show.**
+    - 0.09 is not the student's floor: a mixture, or a network that reads
+      the player's era from the game, could go lower.
+    - Among the teachers, KL does not track Elo.
+    - The map below 0.83 is unmeasured.
+    - These are 8 games, with players from rounds 678 to 1000.
+  - **Beside the run** (for departure 15's (h), "any CPU job of the
+    project's sessions while either window's steps were taken"). This
+    reading's CPU jobs (torch on the CPU, Idle priority, 4 threads, no
+    card) ran 14:32 to 16:02:49 and 16:18:49 to 20:16:41, and twice
+    briefly after (20:24 to 20:26 and 20:37). Departure 15's window
+    before, steps 4,725 to 4,824 (16:18 to 19:17), lies wholly in that
+    span. The run read 90.4 ms a decision over steps 4,623 to 4,726
+    (with leg4000's reading at 14:45 to 15:50), 97.7 over 4,728 to 4,823
+    and 91.8 over 4,824 to 4,870 (with leg4000's pair reading), its
+    layers kept together throughout (README, "Conduct"). Similar loads
+    sit on both sides of the 97.7 without such a rise, so this work's
+    share of it is not established. No CPU job of the improving
+    session's is planned for departure 15's window after (steps 5,001
+    to 5,100).
+- **2026-12-19, 20:51: departure 15's speed line (h) gains a second
+  window before, steps 4,901 to 5,000 (item 15, change 7).** Written at
+  step 4,887, before any step of that window is taken.
+  - The window before as registered (4,725 to 4,824) read 97.5 ± 3.0
+    ms a decision, against 90.3 ± 1.8 over departure 14's window after
+    and 91.7 ± 3.4 over steps 4,825 to 4,885. The improving session's
+    CPU jobs ran beside all of it (the players' KL entry of 20:50),
+    and its groups were heavier. Which of the two made it slower is
+    not established.
+  - (h) now fires if the first 100 steps after the relaunch are slower
+    than either window before by more than its line.
+  - From step 4,901 to step 5,100 no CPU job of the project's sessions
+    runs beside the run but short ones, each recorded with its times.
+- **2026-12-19, 20:52: with the steps' tokens counted, departure 15's slow
+  window before reads the same as the window before it.** Steps 4,725
+  to 4,824 against steps 4,623 to 4,722, both on 554355c3 with the
+  layers together.
+  - Plain: 8.0% more time a decision (standard error 4.0%).
+  - With tokens counted (`adjusted_reading.py` at 4b6f9b24, its default
+    fit, `--windows 4623-4722 4725-4824`): +0.7% without the apply
+    term and -0.2% with it (`d+T+S1+S2`); +0.9% and +0.0%
+    (`d+T+staged+Q`); +4.1% and +3.6% (`d+T`).
+  - So the window's heavier groups account for its rise. No share of
+    the improving session's CPU jobs is read in it. The token study's
+    two standard errors for such a difference are about 5% (2.8% with
+    the apply term), so a share of a few percent is not excluded.
+  - Change 7 stands as written: both windows before are read.
+- **2026-12-19, 21:34: the test of item 15's change 1 is written and
+  merged, and departure 15's pin is 94794db3 (0.56.0).**
+  - **Who wrote it.** The run session, on `test/ema-swap-row`:
+    edac6880 and one commit more, b6a8c680, which changes
+    `tests/test_pg_ema.py` alone. The improving session's agents run
+    no test from step 4,901 to step 5,100 (change 7).
+  - **What it reads,** card-like on the CPU: the line each average
+    gave through the probe's writes is, to the bit, the reading of a
+    network built anew from that average's kept checkpoint. It is read
+    at step 4, and at step 8 in a teaching gone on from its state.
+  - **Its second case** keeps the float16 copy as the raw probe left
+    it while the averages are read. No average's line is then its
+    network's reading. So the averages are read through the copy, and
+    the test would see a copy not made again after a write.
+  - **CI.** Run 50532999743 on b6a8c680 was green in both jobs at
+    21:15. The merge into `main`, 94794db3, has a run of its own,
+    50534785135, green in both jobs at 21:33.
+  - **The pin is that merge.** It is the merge of `test/ema-swap-row`,
+    which holds `feature/chain-ema-on` at edac6880, and not of that
+    branch by name. Read at the merge:
+    - `tools/pg_ema.py`, `tools/pg_teach.py`,
+      `wesnoth_ai/weight_ema.py` and the chain's script are edac6880's
+      to the byte;
+    - against 554355c3, nothing else differs under `tools/`,
+      `scripts/`, `wesnoth_ai/`, `rust/`, `configs/`, `main.py` or the
+      chain's folder but `wesnoth_ai/__init__.py` and the chain's
+      README;
+    - the chain's script holds `--ema-decays 0.99 0.998` at `:279`.
+  - **Beside the run.** The test's own run took 12 seconds at Idle
+    priority, from 20:59:12, before step 4,901. Inside steps 4,901 to
+    5,000: lint and the secret scan at 21:16 and at this entry, seconds
+    each.
+  - The move itself stays as item 15 has it: at the fifth leg's end,
+    in a stop of its own, after its checks.
+- **2026-12-19, 23:15: what holds the student back, an analysis (no
+  reading of the card, nothing in the run changed).** The improving
+  session's note `training/metrics/gap_levers_20261219/levers.md`, with
+  three analyses beside it (the run's curves and its gradients' noise,
+  `a1_curves.md`; the teaching's code and configuration, `a2_audit.md`;
+  the target and the optimizer, `a3_theory.md`) and a verification
+  (`v1_*` to `v4_*`), all from copies of `log.jsonl` and `probe.jsonl`
+  to step 4,925 and the code at the run's pin, in short plain-Python
+  jobs listed with their times in its `jobs.log`.
+  - **No defect in what is taught.** The loss, the gradient's sign and
+    scale, the masks, the memory's gradient and the data order match the
+    registration; two chunks re-dealt to the decision match the run's
+    counts.
+  - **The student is underfit and its steps are mostly noise.** Every
+    parameter group's normalised Adam update sits at or below what pure
+    noise gives (0.135 to 0.196 against 0.229); the share of the trunk's
+    whitened gradient that persists over about 10 steps is at most 0.037
+    to 0.041. A step's noise falls mostly with its game-sides, not its
+    decisions (in groups of 4 game-sides |g|^2 is flat across a 3.4-fold
+    range of decisions), though how much falls with decisions is not
+    settled (9 to 28%). The held-out KL moves with the recent update
+    sizes on the steps' own games (2.45 +- 0.39 nats per unit of the
+    20-step mean squared update), as on the probe (3.0).
+  - **The curve still falls, more slowly:** 0.056 +- 0.021 a 1,000 steps
+    over steps 3,926 to 4,925 (0.070 to 0.074 with the groups' lengths
+    taken out), against 0.088 to 0.095 over the 1,000 before. The 395
+    steps the forecast did not see fall between its exponential (floor
+    0.70) and its free-floor power law (floor about 0.41); the floor-0
+    power law is off by 3.7 SE.
+  - **Ruled out:** the players' disagreement, the network's capacity,
+    the supply of games (5.1M of 25.5M stored decisions used), and
+    overfitting.
+  - **The levers, ranked.** (0) More steps, which run. (1) An average of
+    the recent weights, which departure 15 measures from step 5,000; its
+    verdict at step 8,200 sets the order of the rest, and nothing that
+    changes the steps should land before it. (2) A decaying learning
+    rate, measured first in a fork of 200 to 300 steps on a copy of the
+    state (6 to 9 hours of the card), the user's to weigh. (3) More
+    game-sides a step: lever 2 in another form. (4) The trunk's form or
+    the move head: weak evidence, the user's. Soft targets from a stored
+    network's law are out by the user's answer of 2026-12-09 (this
+    document, the entry of that day) and kept only as a record.
+  - **Readings that sort the list, none changing the run** (each the
+    run session's to schedule): D1, how far the weights moved between
+    legs' checkpoints (about a minute on the CPU after step 5,100;
+    pure noise reads about 32, a small persistent part 45 to 95, mostly
+    directed motion 150 or more); D2, the distance from the weights to
+    their 0.99 average, from step 6,000; D3, the KL by factor (actor,
+    type, target, weapon) against s1040; D4, Adam's second moments from
+    `state.pt` at a stop; D5, readings the logs lack (the cosine of
+    successive updates, per-kind `teacher_kl` in the step rows); D6,
+    re-fits at each leg's end.
+  - **Beside the gap:** the value head's probe `value_ce` has stayed
+    0.44 to 0.65 since step 2,261 (0.546 at 4,900, against s1040's
+    0.331). It does not compete with the policy in the trunk (its row is
+    detached), but step 7 weighs each decision by about z - v, so its
+    error matters there.
+- **2026-12-20, 01:32: the fifth leg's match reads -4.3 ± 12.3 Elo,
+  inside its forecast.**
+  - **The fifth leg ended at 00:17** at step 5,000: 5,190,532
+    decisions, 1,047,061 of them in the leg, at chunk 170 of the
+    stored games' 838.
+  - **Its match reads -4.3 ± 12.3 Elo** against the reference: 395 of
+    800 decisive games won, 1 without a result left out (the network
+    sampling at temperature 1 against the reference's pinned decode,
+    fp16). The fourth leg's read -31.3 ± 12.3 (364 of 800). It took
+    75 minutes (00:18 to 01:32).
+  - **The match's killed games:** 1 ended at its 20-minute limit, and
+    7 were stopped with its worker and played again.
+  - **Against the forecast** (the entry of 2026-12-19, 11:10: about
+    +8, one standard deviation about 31, off it outside -54 to +70):
+    12 Elo under it, 0.4 of a deviation.
+  - **Against the map, so far.** The registered test reads the KL over
+    steps 4,901 to 5,100, which is complete at step 5,100. Over steps
+    4,801 to 5,000 the KL reads 0.705, where the map says +28
+    (560.5 - 754.9 × 0.705): the match is 32 Elo under it, inside the
+    test's 50. The forecast took a KL of 0.732 ± 0.025 at step 5,000.
+    So the KL came in lower than forecast and the match did not come
+    in higher.
+  - **The KL on each step's own games, in 200-step means weighted by
+    decisions,** from steps 3,801 to 4,000 on: 0.796, 0.744, 0.764,
+    0.762, 0.715, 0.705. In 100-step means over the leg: 0.747, 0.742,
+    0.765, 0.764, 0.726, 0.796, 0.709, 0.721, 0.716, 0.696.
+  - **The held-out games** (the crash barrier; the players read 0.742
+    and 0.432), at steps 4,100 to 5,000 by hundreds:
+    - the KL from the players: 0.821, 0.805, 0.885, 0.784, 0.790,
+      0.811, 0.758, 0.742, 0.754 and 0.733;
+    - the policy cross-entropy: 1.563, 1.547, 1.627, 1.526, 1.532,
+      1.553, 1.500, 1.484, 1.496 and 1.475, from 5.144 at the start:
+      83% of the way to the players;
+    - the value's squared error: 0.927, 0.634, 0.692, 0.670, 0.620,
+      0.641, 0.703, 0.776, 0.746 and 0.728, from 1.009.
+  - **The leg's time:** 27.8 hours of steps in 29.9 of clock
+    (2026-12-18, 18:26, to 2026-12-20, 00:17), 95.6 ± 0.8 ms a
+    decision, a step's layers kept together on every one. In it: the
+    stops of departures 12, 13 and 14 and of the checks on the card
+    (their entries above).
+- **2026-12-20, 01:38: departure 15's stop was missed at the fifth
+  leg's end and comes at step 5,200 (item 15, change 8).** Written at
+  step 5,003.
+  - The run session's watcher ended at the match's end, not at its
+    start, so no STOP stood and the sixth leg began at 01:32:45 on
+    554355c3. Nothing in the run failed.
+  - The stop moves to the next step at which the averages are probed
+    before any step of the new process, step 5,200, and (h)'s windows
+    to steps 5,001 to 5,100 and 5,101 to 5,200 before it.
+  - The window of steps 4,901 to 5,000, which change 7 had made (h)'s
+    second, read 96.3 ± 2.7 ms a decision.

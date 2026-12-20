@@ -1,0 +1,54 @@
+rows 4926, steps 1..4926, decisions 5,110,721, shadow rows 0
+
+1. decisions a step, steps 3,001 on:
+   mean 1034, median 946, 10% 496, 90% 1711, min 31, max 2586
+   steps of    0- 500 decisions:  10.2% of steps,   3.4% of decisions,  10.2% of the objective
+   steps of  500-1000 decisions:  44.3% of steps,  32.6% of decisions,  44.3% of the objective
+   steps of 1000-2000 decisions:  39.9% of steps,  51.7% of decisions,  39.9% of the objective
+   steps of 2000-3000 decisions:   5.6% of steps,  12.2% of decisions,   5.6% of the objective
+   a decision's weight, largest over smallest: 83.4; decisions a step at equal weight (the mean): 1034; the objective's effective decisions a step if each step were weighted by its decisions: same; Kish ESS of the per-decision weights over these steps: 745 a step
+
+2. the step gradient's squared norm against 1/decisions (least squares, by window):
+   steps 1001-2000 vs 1/decisions : |G|^2  67.405 ± 3.793, S    12910.0 ± 1581.9, B_noise = S/|G|^2 =       192 decisions (mean a step 1034); mean |g|^2 85.547
+   steps 1001-2000 vs 1/time steps: |G|^2  59.969 ± 6.026, S     5355.5 ± 1077.5, B_noise = S/|G|^2 =        89 time steps (mean a step 273); mean |g|^2 85.547
+   steps 1001-2000 vs 1/game-sides: |G|^2 -12.022 ± 11.027, S      373.6 ± 40.6, B_noise = S/|G|^2 =       inf game-sides (mean a step 4); mean |g|^2 85.547
+   steps 2001-3000 vs 1/decisions : |G|^2  47.769 ± 2.698, S     7483.8 ± 1288.7, B_noise = S/|G|^2 =       157 decisions (mean a step 1028); mean |g|^2 57.805
+   steps 2001-3000 vs 1/time steps: |G|^2  43.217 ± 4.303, S     3089.3 ± 796.6, B_noise = S/|G|^2 =        71 time steps (mean a step 270); mean |g|^2 57.805
+   steps 2001-3000 vs 1/game-sides: |G|^2  -0.402 ± 9.036, S      225.4 ± 34.1, B_noise = S/|G|^2 =       inf game-sides (mean a step 4); mean |g|^2 57.805
+   steps 3001-4000 vs 1/decisions : |G|^2  34.865 ± 2.113, S     6541.1 ± 1044.4, B_noise = S/|G|^2 =       188 decisions (mean a step 1024); mean |g|^2 43.601
+   steps 3001-4000 vs 1/time steps: |G|^2  35.305 ± 3.331, S     1747.8 ± 614.1, B_noise = S/|G|^2 =        50 time steps (mean a step 271); mean |g|^2 43.601
+   steps 3001-4000 vs 1/game-sides: |G|^2 -12.345 ± 6.584, S      216.4 ± 24.7, B_noise = S/|G|^2 =       inf game-sides (mean a step 4); mean |g|^2 43.601
+   steps 4001-5000 vs 1/decisions : |G|^2  29.136 ± 1.693, S     6116.1 ± 801.7, B_noise = S/|G|^2 =       210 decisions (mean a step 1045); mean |g|^2 37.397
+   steps 4001-5000 vs 1/time steps: |G|^2  29.852 ± 2.737, S     1607.9 ± 509.3, B_noise = S/|G|^2 =        54 time steps (mean a step 276); mean |g|^2 37.397
+   steps 4001-5000 vs 1/game-sides: |G|^2  -8.440 ± 5.105, S      176.2 ± 19.0, B_noise = S/|G|^2 =       inf game-sides (mean a step 4); mean |g|^2 37.397
+
+3. update norm over lr * sqrt(parameters) (Adam with a gradient of pure noise reads about sqrt((1-b1)/(1+b1)) = 0.229; a steady gradient reads 1):
+   trunk            151,154,688 parameters: median 0.174 (10% 0.159, 90% 0.204)
+   actor_head             1,025 parameters: median 0.135 (10% 0.087, 90% 0.204)
+   target_proj        2,097,152 parameters: median 0.137 (10% 0.110, 90% 0.181)
+   memory_initial        65,536 parameters: median 0.186 (10% 0.149, 90% 0.256)
+   memory_slots          65,536 parameters: median 0.196 (10% 0.176, 90% 0.230)
+   memory_write       3,147,776 parameters: median 0.157 (10% 0.137, 90% 0.196)
+   all 159,959,355: median 0.173
+
+4. the probe (same games every time):
+   steps: 3000:0.982 3100:0.906 3111:0.907 3200:0.922 3300:0.915 3400:0.886 3500:0.979 3600:0.927 3700:0.821 3800:0.902 3900:0.838 4000:0.829 4100:0.821 4200:0.805 4210:0.753 4300:0.885 4400:0.784 4414:0.818 4500:0.790 4519:0.921 4600:0.811 4622:0.797 4700:0.758 4724:0.774 4800:0.742 4900:0.754
+   from step 3,000: 26 probes, a line falls 0.096 a 1,000 steps; scatter about it 0.044; successive differences: rms 0.065, largest |d| 0.132
+   value: probe value_ce at 0 / 1000 / 2000 / 3000 / 4000 / last: 3.839 / 0.615 / 0.524 / 0.472 / 0.438 / 0.546 (step 4900)
+   value squared error on the probe, last: 0.746 against the players' logged 0.432
+
+5. step KL against decisions a step, steps 3,001 on:
+      0- 500:  197 steps, KL mean 0.691 (decision-weighted 0.693), value_ce 0.605
+    500-1000:  853 steps, KL mean 0.710 (decision-weighted 0.712), value_ce 0.518
+   1000-2000:  769 steps, KL mean 0.781 (decision-weighted 0.787), value_ce 0.538
+   2000-3000:  107 steps, KL mean 0.955 (decision-weighted 0.958), value_ce 0.566
+   steps 4001-4926: KL per step (each step equal) 0.7132; per decision 0.7423
+   loss scale: values [1024.0, 2048.0, 4096.0, 8192.0]; 9 falls and 11 rises over 4926 steps
+
+6. the steps' value readings by window (decision-weighted):
+   steps 1-500: value_ce 0.943, value_se 1.033, players' logged se 0.538, KL 3.306, grad norm 10.252, update norm 0.190
+   steps 501-1000: value_ce 0.679, value_se 0.965, players' logged se 0.553, KL 2.222, grad norm 9.501, update norm 0.253
+   steps 1001-2000: value_ce 0.606, value_se 0.840, players' logged se 0.551, KL 1.372, grad norm 7.969, update norm 0.234
+   steps 2001-3000: value_ce 0.555, value_se 0.761, players' logged se 0.540, KL 0.979, grad norm 6.637, update norm 0.224
+   steps 3001-4000: value_ce 0.531, value_se 0.723, players' logged se 0.532, KL 0.816, grad norm 5.783, update norm 0.223
+   steps 4001-4926: value_ce 0.547, value_se 0.749, players' logged se 0.522, KL 0.742, grad norm 5.383, update norm 0.228

@@ -1,0 +1,56 @@
+== A. grad_norm^2 = a + b/B in windows of 300 steps (B = the group's decisions) ==
+window       steps  mean B   a=|G|^2 (16-84%)          b=tr(Sigma) (16-84%)      b/a = B_simple (16-84%)   noise/signal at mean B
+  101-  400   300    1047   147.684 (131.397,164.533)      -3915 ( -14256,   4388)       -27 (   -88,     32)    -0.03
+  401-  700   300    1051   108.123 (98.450,121.262)      20828 (  13469,  25187)       193 (   113,    251)     0.18
+  701- 1000   300    1085    85.106 (76.478,96.772)      25352 (  18471,  29948)       298 (   198,    389)     0.27
+ 1001- 1300   300    1021    60.845 (51.271,69.880)      21576 (  15985,  28137)       355 (   235,    539)     0.35
+ 1301- 1600   300    1042    80.614 (69.733,90.497)       8965 (   3126,  15557)       111 (    35,    216)     0.11
+ 1601- 1900   300    1037    58.700 (51.683,67.827)      12609 (   6124,  16827)       215 (    93,    321)     0.21
+ 1901- 2200   300    1018    67.819 (62.575,75.689)       5175 (    327,   7301)        76 (     4,    114)     0.07
+ 2201- 2500   300    1046    43.867 (39.320,47.902)       9333 (   8059,  10886)       213 (   169,    268)     0.20
+ 2501- 2800   300    1040    39.577 (35.380,45.231)       7062 (   3601,   9124)       178 (    84,    251)     0.17
+ 2801- 3100   300    1016    41.639 (31.946,45.942)       7379 (   4302,  15047)       177 (    95,    472)     0.17
+ 3101- 3400   300    1030    42.105 (38.061,45.980)        402 (   -760,   1900)        10 (   -17,     49)     0.01
+ 3401- 3700   300    1019    35.279 (21.687,40.742)       6872 (   2699,  18312)       195 (    67,    844)     0.19
+ 3701- 4000   300    1017    28.905 (24.943,38.185)      11385 (   4664,  13793)       394 (   124,    539)     0.39
+ 4001- 4300   300    1026    35.527 (33.053,39.355)       2423 (   -121,   3397)        68 (    -3,    100)     0.07
+ 4301- 4600   300    1059    22.947 (20.545,26.636)       8573 (   6494,   9713)       374 (   251,    457)     0.35
+ 4601- 4900   300    1036    31.280 (27.033,41.561)       5122 (  -3428,   7909)       164 (   -85,    288)     0.16
+ 4901- 4925    25    1210    39.716 (28.426,55.695)       3197 (  -7002,   6257)        80 (  -138,    220)     0.07
+
+== B. The same in 1,000-step windows, with a length term and with the game-sides ==
+steps 1001-2000: a 67.405 b 12910 b/a 192 | 4 sides only: a 77.164 b 3944 b/a 51 | with log length: a -63.477 b 16620 c +23.063
+     a + c/k + b/B: a -2.837 (-28.877,21.778) c 327.111 (214.135,444.461) b 2102 (-1892,6481); groups of fewer than 4 sides: 46
+steps 2001-3000: a 47.769 b 7484 b/a 157 | 4 sides only: a 51.737 b 3495 b/a 68 | with log length: a 12.360 b 8653 c +6.211
+     a + c/k + b/B: a 1.674 (-14.101,19.135) c 215.017 (135.983,286.131) b 449 (-1958,3352); groups of fewer than 4 sides: 33
+steps 3001-4000: a 34.865 b 6541 b/a 188 | 4 sides only: a 42.225 b 14 b/a 0 | with log length: a -40.337 b 9186 c +13.167
+     a + c/k + b/B: a -13.845 (-33.014,10.429) c 224.474 (128.209,299.285) b -449 (-1938,2221); groups of fewer than 4 sides: 39
+steps 3926-4925: a 28.295 b 7346 b/a 260 | 4 sides only: a 38.634 b -1766 b/a -46 | with log length: a -82.730 b 10976 c +19.436
+     a + c/k + b/B: a -19.840 (-29.328,-9.390) c 230.213 (181.203,272.671) b -1386 (-3363,631); groups of fewer than 4 sides: 41
+
+== C. Binned: mean grad_norm^2 by group size, steps 3,926-4,925, against the window's a + b/B ==
+  B    0- 300:   29 steps, mean B    156, mean |g|^2  82.977 ± 16.153, fit  75.271; sides 2.31
+  B  300- 500:   73 steps, mean B    415, mean |g|^2  34.391 ± 4.212, fit  45.994; sides 3.99
+  B  500- 700:  159 steps, mean B    607, mean |g|^2  38.925 ± 3.581, fit  40.388; sides 4.0
+  B  700- 900:  188 steps, mean B    797, mean |g|^2  35.491 ± 2.782, fit  37.514; sides 4.0
+  B  900-1100:  163 steps, mean B    992, mean |g|^2  37.122 ± 2.817, fit  35.696; sides 4.0
+  B 1100-1300:  137 steps, mean B   1192, mean |g|^2  31.266 ± 2.903, fit  34.458; sides 4.0
+  B 1300-1600:  116 steps, mean B   1441, mean |g|^2  33.099 ± 3.340, fit  33.392; sides 4.0
+  B 1600-2000:   79 steps, mean B   1776, mean |g|^2  42.296 ± 5.009, fit  32.431; sides 3.9
+  B 2000-2700:   56 steps, mean B   2286, mean |g|^2  54.268 ± 8.895, fit  31.508; sides 3.79
+  fit: a 28.295, b 7346
+  3-side groups against 4-side groups of the same decisions (B 1,800-2,600), steps 1,001-4,925:
+    3 sides: 51 steps, mean B 2217, decisions per side 739, mean |g|^2 72.302 ± 10.704
+    4 sides: 272 steps, mean B 2113, decisions per side 528, mean |g|^2 66.578 ± 5.050
+  1- and 2-side groups (short leftovers) against 4-side groups of B under 400, steps 1,001-4,925:
+    1 sides: 25 steps, mean B 59, mean |g|^2 271.54, a+b/B of steps 3,926-4,925 at their B 161.45
+    2 sides: 31 steps, mean B 137, mean |g|^2 89.96, a+b/B of steps 3,926-4,925 at their B 86.28
+    4 sides: 127 steps, mean B 334, mean |g|^2 49.59, a+b/B of steps 3,926-4,925 at their B 50.95
+
+== D. The same quantity per game-side: |g|^2 against 1/k at fixed decisions per side ==
+  groups of 4 sides hold 3768 of 3925 steps after 1,000
+
+== E. The trend of the intercept and slope (300-step windows) ==
+  windows from 1,001: a from 22.947 to 80.614 ; b from 402 to 21575
+  log a against log step from 1,001: exponent -0.65
+  log b against log step from 1,001: exponent -0.95

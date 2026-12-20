@@ -1,0 +1,25 @@
+records 44, decisions 23235 (both sides of self-play games: each a taught side)
+players: mean H 0.7407, mean -logp 0.7422, sum p^2 0.6434 -> label noise 0.3566
+  H < 0.1: 0.211 of decisions; H < 0.5: 0.396
+  attack   0.225 of decisions, H 0.309, gini 0.146, entropy share 0.094
+  move     0.615 of decisions, H 0.904, gini 0.442, entropy share 0.750
+  recruit  0.092 of decisions, H 1.009, gini 0.458, entropy share 0.126
+  end_turn 0.068 of decisions, H 0.329, gini 0.143, entropy share 0.030
+
+the exactly known parts (mean over decisions):
+  slot split (end / recruits / units): entropy 0.0630 (0.085 of H), gini 0.0388
+  attack share of the sampled unit:    entropy 0.0169 (0.023 of H), gini 0.0103
+  together: 0.108 of the players' entropy; the rest, 0.6608 nats, is which unit or recruit, and where
+
+by round (records' players' mean H, label noise):
+  round 610:  2366 dec., H 0.855, 1 - sum p^2 0.396
+  round 650:  1225 dec., H 0.721, 1 - sum p^2 0.350
+  round 690:  3102 dec., H 0.790, 1 - sum p^2 0.372
+  round 730:  2587 dec., H 0.726, 1 - sum p^2 0.345
+  round 770:  2563 dec., H 0.658, 1 - sum p^2 0.323
+  round 810:  1343 dec., H 0.716, 1 - sum p^2 0.343
+  round 850:  1530 dec., H 0.699, 1 - sum p^2 0.347
+  round 890:  2261 dec., H 0.733, 1 - sum p^2 0.362
+  round 930:  2196 dec., H 0.747, 1 - sum p^2 0.360
+  round 970:  2464 dec., H 0.722, 1 - sum p^2 0.352
+  round 1010:  1598 dec., H 0.740, 1 - sum p^2 0.360
