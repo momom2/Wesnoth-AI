@@ -19,6 +19,9 @@ from scripts import teach_legs_local as tl  # noqa: E402
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import RESET_CHECK_TIMED_OUT, ToolStopped  # noqa: E402
 from scripts.mode_driver import MODE_DRIVER  # noqa: E402
+from helpers.driver_readings import DRIVER, NEW_DRIVER  # noqa: E402
+from helpers.driver_readings import readings as _readings  # noqa: E402
+from helpers.driver_readings import write_verdict as _order_test  # noqa: E402
 
 TOOL_ARGS = ["--start", "fresh.pt", "--run", "loop", "--rounds", "609", "1027", "--lr", "1e-4", "--warmup", "100",
              "--seed", "20261204", "--group-decisions", "2600", "--probe-every", "100", "--device", "cuda",
@@ -807,24 +810,6 @@ def test_one_way_of_waiting_at_a_time(tmp_path):
             tl.parse_args(base + alone)
 
 
-DRIVER = [{"key": "0001", "DriverDesc": "a display adapter", "DriverVersion": "1.2.3.4", "DriverDate": "1-2-2026"}]
-NEW_DRIVER = [{**DRIVER[0], "DriverVersion": "1.2.3.5", "DriverDate": "2-2-2026"}]
-
-
-def _order_test(folder: Path, drivers, ended: float, verdict="PASS", began="same"):
-    """An order test's verdict.json, as run_order_tests.py writes it at its end."""
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "verdict.json").write_text(json.dumps({
-        "verdict": verdict, "began": ended - 240.0, "ended": ended, "display_drivers": drivers,
-        "display_drivers_began": drivers if began == "same" else began}), encoding="utf-8")
-
-
-def _readings(values):
-    """A reading's stand-in: `values` in the order asked, the last one again after."""
-    values = list(values)
-    return lambda *a: values.pop(0) if len(values) > 1 else values[0]
-
-
 def _mode(tmp_path, fake, drivers, starts, asked=None, ended=1000.0):
     """The runner under --copies-in-queue, its order test PASS on DRIVER
     and ended at `ended`; `asked` collects the times the starts are
@@ -856,23 +841,35 @@ def test_a_driver_installed_while_no_tool_ran_puts_the_launches_wait_back(tmp_pa
     """A driver installed between two starts (while the user's programs
     held the card, at a stop, across a restart of the machine) ends no
     tool: the next start reads it, runs serialized and writes LAUNCH_WAIT
-    naming the extended order test; the new driver becomes the anchor.
-    Once that test has read PASS on it and the file is removed, the
-    starts run in the mode again. A start logged with the same driver (a
-    driver installed again) is read the same way."""
-    fake = FakeTools(elo=lambda step: 0.0)
-    legs = _mode(tmp_path / "new", fake, [DRIVER, NEW_DRIVER], [0, 2, 0])
+    naming the extended order test. The anchor stays the order test's
+    driver (scripts/mode_driver.py: only a clean reading moves it), so
+    with the file removed by hand the next start is refused again; the
+    starts run in the mode again once the order test's verdict.json names
+    the new driver. A start logged with the same driver (a driver
+    installed again) is read the same way."""
+    fake, now, count = FakeTools(elo=lambda step: 0.0), [DRIVER], [0]
+    _order_test(tmp_path / "new" / "order", DRIVER, 1000.0)
+    legs = _legs(tmp_path / "new", fake, tl.COPIES_IN_QUEUE, drivers=lambda: now[0], mode_starts=lambda t0: count[0])
     assert legs.teach(10) == 0 and not (legs.out / tl.LAUNCH_WAIT).exists()
+    anchor = (legs.out / MODE_DRIVER).read_bytes()
+    now[0], count[0] = NEW_DRIVER, 2
     assert legs.teach(20) == 0                                  # the driver changed since the first start
     why = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
     assert "is not the one of this runner's reading at" in why and "2 start(s) of the display driver" in why
     assert "the order test is owed on this driver (training/metrics/no_drain_20261219/run_order_tests.py)" in why
-    assert json.loads((legs.out / MODE_DRIVER).read_text(encoding="utf-8"))["drivers"] == NEW_DRIVER
+    assert (legs.out / MODE_DRIVER).read_bytes() == anchor
     assert legs.teach(30) == 0                                  # serialized while the file stands, nothing added
     assert (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8") == why
-    (legs.out / tl.LAUNCH_WAIT).unlink()                        # the order test read PASS on the new driver
+    (legs.out / tl.LAUNCH_WAIT).unlink()                        # removed by hand with no order test on the new driver
     assert legs.teach(40) == 0
-    assert _waits(fake) == [True, False, False, True]
+    assert (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8") == why
+    assert (legs.out / MODE_DRIVER).read_bytes() == anchor
+    _order_test(tmp_path / "new" / "order", NEW_DRIVER, time.time() - 1.0)   # it read PASS on the new driver
+    (legs.out / tl.LAUNCH_WAIT).unlink()
+    count[0] = 0
+    assert legs.teach(50) == 0
+    assert _waits(fake) == [True, False, False, False, True]
+    assert json.loads((legs.out / MODE_DRIVER).read_text(encoding="utf-8"))["drivers"] == NEW_DRIVER
     assert "is not the one" in (legs.out / "warnings.log").read_text(encoding="utf-8")
 
     fake = FakeTools(elo=lambda step: 0.0)

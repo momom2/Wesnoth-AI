@@ -96,23 +96,41 @@ start has been logged for DRIVER_QUIET_MIN minutes.
 **The driver the copies-in-queue mode runs on.** The mode's order test
 read PASS on one driver: --order-test names its folder, whose
 verdict.json (written at the test's end) holds the verdict, the end and
-the driver read before its first program and after its last. A driver
-installed while no tool runs (while the user's programs hold the card,
-at a stop, across a restart of the machine) ends no tool, so under
---copies-in-queue each start of the tool first reads the driver from
-Windows' registry and the starts of the display driver logged since the
-anchor: the later of the order test's end and this runner's last such
-reading (mode_driver.json in --out; scripts/mode_driver.py).
+the driver read before its first program and after its last. The chain
+names the copy tracked in its own checkout, so the verdict the mode runs
+on is the one at the run's pin. A driver installed while no tool runs
+(while the user's programs hold the card, at a stop, across a restart of
+the machine) ends no tool, so under --copies-in-queue each start of the
+tool first reads the driver from Windows' registry and the starts of the
+display driver logged since the anchor: the order test's driver, since
+the later of its end and this runner's last clean reading
+(mode_driver.json in --out; scripts/mode_driver.py).
 - Another driver than the anchor's, or a start logged since it, writes
   LAUNCH_WAIT naming the order test owed (or adds that line to the file
-  when it stands without it), and the start runs serialized. The driver
-  now becomes the anchor: once the order test has read PASS on it and
-  the file is removed, the starts run in the mode again, as after a
-  start the tool ended at.
+  when it stands without it), and the start runs serialized. Such a
+  reading writes nothing else: the anchor stays the order test's driver
+  and its time, so every later start is refused the same way,
+  LAUNCH_WAIT removed or not, until --order-test names a verdict.json
+  that reads PASS on the driver then installed and that ended after the
+  last start of the display driver logged (for the chain: a fresh order
+  test, tracked at a new pin). This holds for the same driver installed
+  again too: the verdict the chain names read PASS on it, but ended
+  before the start. LAUNCH_WAIT's line says so (scripts/mode_driver.py,
+  AGAIN).
+- Only a clean reading (the anchor's driver, no start since) is written
+  to mode_driver.json, and never when LAUNCH_WAIT is owed: a runner that
+  dies between a refused reading and LAUNCH_WAIT leaves the anchor as it
+  was, and the next start refuses again. A clean reading while
+  LAUNCH_WAIT stands for another cause is written all the same, which is
+  harmless: it names the order test's driver.
 - An order test that does not read PASS on one driver writes
   LAUNCH_WAIT.
 - A reading that gives no answer runs that start serialized, with no
   LAUNCH_WAIT and the anchor where it was: the next start reads again.
+- A reading that fails with an error (mode_driver.json that cannot be
+  written, LAUNCH_WAIT that cannot be written, anything unforeseen) runs
+  that start serialized with a warning in warnings.log and runner.log,
+  writes no LAUNCH_WAIT of its own, and the leg goes on.
 
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
@@ -312,33 +330,17 @@ class Legs:
         path.unlink()
 
     # ---- the driver the copies-in-queue mode runs on -------------------------
-    def driver_wait(self, why: str) -> None:
-        """LAUNCH_WAIT for a start that the mode's order test does not stand
-        for: written, or `why` added to it as a line of its own when the
-        file stands without it, so that the order test owed is named in it
-        whatever stood before."""
-        log(self.out, why, name="warnings.log")
-        path = self.out / LAUNCH_WAIT
-        if not path.exists():
-            self.wait_back(why, whatever_the_option=True)
-        elif why not in path.read_text(encoding="utf-8", errors="replace"):
-            with open(path, "a", encoding="utf-8") as f:
-                f.write(why + "\n")
-            log(self.out, f"{LAUNCH_WAIT} stands; added to it: {why}")
-
     def driver_reading(self) -> Optional[str]:
         """Under --copies-in-queue, before a start of the tool: why this
         start does not run in the mode, or None (module docstring, "The
-        driver the copies-in-queue mode runs on"; scripts/mode_driver.py)."""
+        driver the copies-in-queue mode runs on";
+        scripts/mode_driver.py, ModeDriver.before_start, which raises no
+        Exception: any error of the reading refuses the start with a
+        warning)."""
         if self.mode_driver is None:
             return None
-        why, owed = self.mode_driver.read()
-        if owed:
-            self.driver_wait(f"{why}: {self.owed}")
-        elif why:
-            log(self.out, why)
-            log(self.out, why, name="warnings.log")
-        return why
+        return self.mode_driver.before_start(self.owed, self.out / LAUNCH_WAIT,
+                                             lambda why: self.wait_back(why, whatever_the_option=True))
 
     # ---- a part on the card -------------------------------------------------
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None,
@@ -364,8 +366,8 @@ class Legs:
           again as it was.
         - Under UNWAITED_LAUNCHES' flags the tool's launches do not wait,
           unless LAUNCH_WAIT stands, or under --copies-in-queue the reading
-          of the driver (`driver_reading`) refuses this start: the flag is
-          taken out of `cmd` then. Any end
+          of the driver (`driver_reading`, which raises nothing) refuses
+          this start: the flag is taken out of `cmd` then. Any end
           that this method has not read as an ordinary one writes
           LAUNCH_WAIT (`wait_back`; module docstring, "The wait for the
           card"). LEG_OPEN stands while the launches do not wait, and is

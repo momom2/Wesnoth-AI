@@ -39,9 +39,14 @@ takes more of the card, and the steps after it go on under 3,700 MB
 kernels' queue, and the runtime waits at no copy and no launch, until
 anything goes wrong (scripts/teach_legs_local.py, "The wait for the card";
 training/metrics/no_drain_20261219/README.md, the copies-in-queue mode), and
-only on the display driver pause E's order test read PASS on, or one read
-PASS on since (scripts/teach_legs_local.py, "The driver the copies-in-queue
-mode runs on").
+only on the display driver of the order test whose verdict.json this
+checkout tracks: pause E's, PASS on 2026-12-19
+(training/metrics/pause_e_20261219/result/order). On another driver, or
+after a start of the display driver logged since the anchor, the legs run
+serialized until an order test's verdict on the driver then installed,
+ended after that start, is tracked at a new pin (scripts/mode_driver.py,
+AGAIN; scripts/teach_legs_local.py, "The driver the copies-in-queue mode
+runs on").
 """
 from __future__ import annotations
 
@@ -73,8 +78,12 @@ LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
 PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
-# The order test the teaching's copies-in-queue mode runs on: pause E's, PASS on 2026-12-19 (its verdict.json).
-MODE_ORDER_TEST = RUNS / "pause_e_20261219" / "order"
+# The order test the teaching's copies-in-queue mode runs on: pause E's, PASS on 2026-12-19, its verdict.json
+# as tracked in this checkout (the same content as the one in the runs' folder), so that the verdict the mode
+# runs on is the run's pin's. Another driver, or a start of the display driver logged since the anchor, runs
+# the legs serialized until an order test's verdict on the driver then installed, ended after that start, is
+# tracked here at a new pin (scripts/mode_driver.py, AGAIN).
+MODE_ORDER_TEST = REPO / "training" / "metrics" / "pause_e_20261219" / "result" / "order"
 
 LAST_ROUND, END_ROUND = 1027, 1040
 STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins

@@ -246,8 +246,15 @@ The user's, with dates. Ask before acting against one.
   `LAUNCH_WAIT` rules. It is used only once a departure adopts it, after
   its order test and speed check
   (`training/metrics/no_drain_20261219/README.md`). It runs only on the
-  display driver its order test read PASS on (`--order-test`): each start
-  of the tool reads the driver first, and a new one writes `LAUNCH_WAIT`.
+  display driver its order test read PASS on (`--order-test`; the chain
+  names the `verdict.json` tracked at its pin,
+  `training/metrics/pause_e_20261219/result/order`): each start of the
+  tool reads the driver first, and a new one, or a start of the display
+  driver logged since the anchor (the same driver installed again),
+  writes `LAUNCH_WAIT`. The anchor never moves on such a reading, so the
+  legs run serialized, the file removed or not, until a fresh order
+  test's verdict on the driver then installed, ended after that start,
+  is tracked at a new pin.
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
   logged. The legs' runner, the simple loop's and a match read it from
@@ -256,7 +263,9 @@ The user's, with dates. Ask before acting against one.
   each launch: they write `LAUNCH_WAIT`, whose text names the driver, also
   when a match played on after one. Run the order test on the new driver
   before removing the file
-  (`training/metrics/wait_cause_20261216/README.md`, "Running them").
+  (`training/metrics/wait_cause_20261216/README.md`, "Running them";
+  under `--copies-in-queue` the extended one, its verdict tracked at a new
+  pin, as above).
 - **Serve matches in fp16** (`--infer-fp16` with `--shared-inference`):
   bf16 matmuls run at a fifth of fp16's rate on this card.
 - **CPU diagnostics beside a run** go at Idle priority on at most 4
