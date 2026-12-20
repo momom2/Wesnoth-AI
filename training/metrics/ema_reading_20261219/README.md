@@ -27,6 +27,7 @@ each of its findings did to the rule, the scripts and the draft.
 | `s3_lag.py` / `.txt` | The four exponential trends (alone and net of 3.0 u) and their slopes now and later, the steps' 200-step means' slope, the schedule (mean age, effective iterates), the counted rows by S, each decay's lag over them (exact and as age x slope), what an average keeps of an AR(1) and of the logged u, the expected size and the 0.998 - 0.99 difference. | 6, 15, 134-136, 164-173, 187-191, 194, 232, 238, 475, 499-500, 503, 505 |
 | `s4_rule.py` / `.txt` | The line (t15, and 2.35's tail), the trend-only noise model's figures for d (exact covariances, as the review's `ema_model.py`), the noise left after u (GLS), and a simulation of the rule under the null and at d = 0.01, 0.02, 0.03, for each form of the control variate's centre and for the registered rule R, in twelve scenarios; the benefit's shapes; the line that holds both decays to 2.5%; R's line in nats and Elo and the lag in its standard errors. | 7, 143-145, 149-152, 169, 178, 180-186, 194, 214-215, 472-473, 476-483, 501 |
 | `s5_costs.py` / `.txt` | The window 4,381-4,580 (seconds, apply_seconds, wall), the lines (a), (c), (e), the saves' times, the bytes, the stored games' legs, the match's cost and power, the map, when the counted rows come. | 15, 59-66, 90, 100-111, 174, 188, 191, 197-201, 209, 240, 280, 284, 334, 454, 456, 458, 497-498, 502, 504 |
+| `ema_rule.py` | Not a reproduction: the rule's tool, which computes the registered statistic from the run's own files at each leg's end and at the N-th counted row ("The rule's tool", below; its test `tests/test_ema_rule.py`). | 127-153, 180, 192-193, 212-220, 388-389 |
 | `run_low.cmd` | Runs one script at Idle priority on one thread: `cmd //c run_low.cmd s1_noise.py s1_noise.txt` (called by its full path; s0 takes the run's folder as a third argument). | - |
 | `verify/` | The independent check (its own `run_idle.cmd`, `vcommon.py`, `vsim.py`, `v1` to `v6` with their outputs). | 379, 397, 403 |
 
@@ -220,6 +221,113 @@ Across the other scenarios (`s4_rule.txt`), over both decays: R fires 1.6
 to 3.1% without the lag and 0.7 to 1.2% with it; F1 fires 7.2% when u
 rises 2.3e-6 a step (9.3% with a true tie of 3.8 as well), F6 at 2.131
 3.6%, R 2.4%.
+
+## The rule's tool
+
+`ema_rule.py` computes R and every reading the draft records beside it
+from the teaching's own files, as item 15 asks ("a tool on `main`, with a
+test, that computes the rule's statistic from the run's own files, before
+the first counted row"). Its test is `tests/test_ema_rule.py` (fast tier,
+no torch).
+
+**How to run it**, from the repository's root with the repository's
+`.venv` (numpy only; no torch, no scipy):
+
+    .venv/Scripts/python.exe training/metrics/ema_reading_20261219/ema_rule.py \
+        --run C:/Users/momom2/wesnoth_runs/large_network/teaching --json <a path outside the run's folder>
+
+`--start` (default 5,200, item 15's change 8) and `--n` (default 16) are
+the registered values; `--start` is checked against the first row of each
+decay in `probe_ema.jsonl`. `--exit5-step P` (repeatable) names a probe
+step that ended in an exit 5, which these files cannot show (below).
+
+**What it reads.** `log.jsonl` (`update_norm` of every step),
+`probe.jsonl` (the raw probe) and `probe_ema.jsonl` (the averages' rows),
+each read whole by one `read_text` call, which opens and closes the file at
+once. A last line cut short is left out, as `tools/pg_teach.py` `_rows`
+leaves it (the tool may be writing it). It opens no `.pt` file. Rows of
+steps taken again are not in these files (a start moves them to
+`*.retaken.jsonl`, `Teaching._trim`), and it does not read those; a row
+carrying `retaken` is refused. One exception: after a pin back to
+554355c3, whose start moves only `log.jsonl`'s and `probe.jsonl`'s later
+rows off (d15_draft.md line 360), `probe_ema.jsonl` keeps the averages'
+rows of the steps being taken again. A row past `probe.jsonl`'s last step
+is such a row: it is passed over, listed under "passed over", and enters
+no figure (item 15: "The counted rows' rule passes over them"). Once the
+old tool has taken that step again, its new raw row differs from the
+row's `raw_teacher_kl`, and the row is counted out as a retaken line's.
+
+**What it computes,** per row of an average at step P:
+- d = the raw row's `teacher_kl` minus the average's (draft line 138);
+- u_P = the mean of `update_norm`² over steps P - 19 to P, both included
+  (line 139; `ema_common.u_windows`);
+- ū_P = `ema_common.u_bar_own(u, start_step, P, decay)` (line 140). Its
+  weights (`ema_weights`) are `WeightEMA`'s: the average starts as a copy of
+  the weights of step S' (`wesnoth_ai/weight_ema.py:47`) and update t lerps
+  it toward the next step's weights by 1 - min(β, (1 + t)/(2 + t))
+  (`:29-31`, `:52-57`, warm-up `tools/pg_ema.py:90`). The test checks
+  them against that rule run on scalars, and checks the two source lines
+  it copies;
+- d_adj = d - 3.0 (u_P - ū_P) (line 141);
+- whether the row counts (lines 127-133, 153): `updates` ≥ 2/(1 - β)
+  (200 at 0.99, 1,000 at 0.998, counted from the row's own `start_step`);
+  `raw_teacher_kl` equal to `probe.jsonl`'s; the `policy_ce` difference
+  within 1e-5 of the `teacher_kl` difference (a row that is not is void);
+  not a step given as `--exit5-step`;
+- the row against the raw probes' line over ±500 steps (line 216), marked
+  `*` while the probes do not yet reach P + 500.
+
+Per decay, on its first N counted rows: the mean of d_adj, its sd/√n, ρ̂
+(the lag-1 autocorrelation, as `s4_rule.py` `rho_rule`) and, if ρ̂ > 0.5,
+the standard error times √((1 + ρ̂)/(1 − ρ̂)); the line 2.35 SE and whether
+the mean exceeds it. Before the N-th counted row the report says
+"recorded, not acted on"; at it, "read at the 16th counted row (step P)"
+and whether it fires. Rows counted after the N-th are listed and enter no
+figure of the rule (one look, line 193).
+
+Recorded beside it (lines 212-220): the plain mean of d with its SE; the
+earlier centre, ū one mean of `update_norm`² from the first counted row's
+step - 19 to the last (`s4_rule.py` F1), its mean d_adj and SE, its gap to
+R (3.0 × (that ū − the rows' mean ū_P)) and `update_norm`²'s slope over
+the span from 100-step block means (as `s2_updates.py`); the local-line
+reading; `value_ce`'s paired difference; each row's `mean_age` and
+`effective_iterates`; d(0.998) − d(0.99) over the steps counted for both
+(the 0.99 average's `teacher_kl` minus the 0.998's), plain and adjusted;
+the probe's tie to u (slope, SE, partial r, the trend's scale) on the raw
+probes from 2,000 and from 3,000, as `s2_updates.py`'s first block; ρ̂.
+The switch-in rows: each row at 0 updates against the raw row to the bit,
+and the two decays' rows at a step where both hold the same average.
+
+**What it cannot read from these files:** which probe steps ended in an
+exit 5 (`teach.log`'s `PG_TEACH_STOPPED` line and the STOP file: an exit
+5 after the probe still writes the rows), the cost lines (a) to (h), and
+the match.
+
+**What it refuses** (exit 3 and one line on stderr): a file missing or
+with no row; a line that is not JSON before the last; a row marked
+`retaken`; two rows of one step in `log.jsonl` or `probe.jsonl`, or of
+one (step, decay) in `probe_ema.jsonl`; a decay other than 0.99 and
+0.998; a first row whose `start_step` is not `--start`; an average's row
+with no raw row at its step while `probe.jsonl` holds later rows (not a
+step taken again: the tool probes every cadence step it takes, and writes
+the raw row before the averages', `tools/pg_teach.py:559` before `:592`),
+or past `probe.jsonl`'s last row while `log.jsonl` runs past its step (a
+pin back cuts the two back together);
+`updates` other than its step less its
+`start_step`, or a `mean_age` and `effective_iterates` that are not the
+schedule's at warm-up 2 (the weighting it rebuilds would not be the
+run's); a step missing from `log.jsonl` among the 20 of a row's u_P or in
+its average's span (from `start_step` - 19); a `--json` inside the run's
+folder. It writes nothing in the run's folder.
+
+**When it is safe against the live run.** At any time between steps,
+except in the minutes around a stop or a relaunch. The reads hold each
+file open for milliseconds, but at every start `Teaching._trim` rewrites
+`log.jsonl`, `probe.jsonl` and `probe_ema.jsonl` by a rename, and on
+Windows a reader that holds one open makes that rename fail (item 15,
+change 4, for `ema.pt`). Its command line names the folder and this
+script, neither of which names a tool of the run. On stand-in folders of
+8,800 steps it takes under half a second.
 
 ## What the verification changed
 
