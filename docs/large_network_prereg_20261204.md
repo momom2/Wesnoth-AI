@@ -7918,3 +7918,86 @@ they raise it.
     The machine has 34 GB free.
   - **Next:** departure 15's (h) at step 5,300; then the spill
     reading and the stop's program start, with the fallback.
+- **2026-12-20, 23:13: departure 15's speed line (h) does not fire
+  at step 5,300.** Written at step 5,308.
+  - **The window after,** steps 5,201 to 5,300, every step with its
+    layers together, the other programs at 921 MB at most: 94.9 ±
+    2.1 ms a decision (104,320 decisions, 275 time steps a step).
+    - Against steps 5,001 to 5,100 (95.2 ± 2.9): 0.3 ms less,
+      -0.3%. Two standard errors of the difference are 7.2 ms
+      (7.5%), so the line is the 10%: 9.5 ms.
+    - Against steps 5,101 to 5,200 (96.1 ± 2.9): 1.2 ms less,
+      -1.2%. Two standard errors are 7.2 ms; the line is 9.6 ms.
+  - **With the steps' tokens counted** (`adjusted_reading.py` at
+    4b6f9b24, its default fit, the `d+T+S1+S2` row with machine
+    `none`; run 23:02 to 23:06 at Idle priority, 3 processes): +0.5%
+    against steps 5,001 to 5,100 and +0.2% against 5,101 to 5,200,
+    inside that reading's 5 to 8%. The rows with the apply term
+    read -1.4% and -2.0% and are not read here: the averages'
+    update is in the apply, so its code differs between the
+    windows.
+  - **The optimizer's step** (b) reads 0.79 s, against 0.72 and
+    0.70 s before: +0.08 and +0.09 s, under the draft's +0.15 to
+    +0.3 s.
+  - **One group ran twice in the window.** The loss scale doubles
+    after a process's 200 groups with no overflow
+    (`tools/pg_loss_scale.py`), which came at step 5,200: steps
+    5,201 to 5,209 ran at 4,096. Step 5,210's group overflowed at
+    it and ran again at 2,048, and its row reads 148 ms a decision.
+    The windows before ran at 2,048 and hold no such group.
+  - **Beside the run over steps 5,201 to 5,300,** short jobs only.
+    - The improving session's, as it reported them: one read by
+      `ema_rule.py` at 20:39:15 (0.26 s, in step 5,211); and a
+      search of files on one thread at normal priority, about
+      21:00 to 21:02:40, under steps 5,228 and 5,229. Those steps
+      read 381 and 335 ms a time step, inside the window's spread
+      (median 338; a tenth of its steps under 280 and a tenth over
+      423). Without them the window reads 95.0 ± 2.2 ms a
+      decision, 0.2% and 1.1% under the windows before.
+    - The run session's: the commits of 20:37 and 20:57 (git, ruff,
+      the secret scan), dry runs of its fallback on a scratch
+      folder (seconds each), the sample of the tool's private
+      bytes every five minutes, and its reads of the logs.
+  - **The tool's private bytes** (line (f), read at step 5,600 as
+    change 9 says). Of the 35 samples since the start, one every
+    five minutes, 29 read 11.2 to 12.2 GB and 6 read 9.2 to 10.6
+    GB (20:27 to 20:37, 21:22, 22:02 and 22:42).
+    - Read every two seconds from 23:07 to 23:12, they held 11.8
+      to 12.1 GB through steps 5,303 to 5,305 and 5,307. In step
+      5,306 they fell by 1.56 GB 45 s into the step and stayed
+      there for its last 38 s, read 1.0 GB lower again at its
+      end, and were back at 12.0 GB as the next step began.
+    - So a low reading is a part of some steps, and the level
+      most samples read is about 12 GB, 0.7 GB above the line.
+      What the tool frees in those steps is not read yet.
+    - Change 9's "one save put the level above the line" is not
+      supported: the two samples before the low ones of 20:27 to
+      20:37 read 11,458 and 11,243 MB, before any save. Its rule
+      stands as written.
+    - One sample does not give a level: the process before's
+      single 9,096 MB may have been such a low reading.
+    - From 23:11 a second sampler reads the bytes every 5 s until
+      the stop, to say which steps read low and when. It ends at
+      the STOP, before the window after of departure 16's speed
+      reading.
+  - **Started at 23:05, after step 5,300's row** (item 16), each
+    after a dry run on the CPU (23:03 to 23:04).
+    - The spill reading (`spill_watch.py`, the pin's to the byte; a
+      reading every ten minutes at Idle priority, to step 6,000).
+      Its first row, at step 5,301, reads 116.9 MB of shared memory
+      for the tool, which is its baseline, and the copy engine at
+      0.25%. A reading took 6 and 8 s, not the second the draft
+      gives.
+    - The stop's program (`scripts/stop_at_step.py --step 5599`,
+      the pin's to the byte). Its STOP's text begins "departure 16,
+      2026-12-21:". On a scratch copy of the log's last rows it
+      wrote its STOP 3 s after a row appended by hand, and refused
+      to start with a STOP standing or the step logged.
+    - The fallback (item 16, the session's change 1). It waits for
+      that STOP and the end of the run's programs, then 30 minutes.
+      It read the run's programs alive and the pinned worktree
+      clean at 94794db3.
+  - CI on cef84fe9 (item 16's commit) is green: run 50672694196.
+  - **Next:** the averages' first counted row at step 5,400; the
+    stop at step 5,600, with departure 15's first 400-step window
+    read there.

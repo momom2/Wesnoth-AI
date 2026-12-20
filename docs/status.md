@@ -41,7 +41,7 @@ where things stand.
     (2026-12-20) bears that out: over each 1,000 steps from 2,000 to
     5,000 the weights moved about 22 on its scale, under the 30 to 32
     that pure jitter reads, so they mostly jitter.
-  - **Its code is 0.54.6 (554355c3) from step 4,623** (2026-12-19,
+  - **Steps 4,623 to 5,200 ran on 0.54.6 (554355c3)** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note
     1), exact to the bit on the CPU and, on one group, on the card
@@ -96,6 +96,9 @@ where things stand.
     in a stop of its own at step 5,600 (step 6,400 if a line of
     departure 15 fires first, or if the move is not made). Its
     draft is `training/metrics/no_drain_20261219/d16_draft.md`.
+    The program that writes the stop runs since 23:05 on
+    2026-12-20, with one that starts the run again as it was if
+    the run's session has not acted 30 minutes after the stop.
     Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
@@ -1271,9 +1274,10 @@ both sides, 3,200 decisive games on the same seeds:
           the raw row at step 5,200 to the last figure. No step was
           taken again.
         - Steps 5,001 to 5,100 read 95.2 ± 2.9 ms a decision and
-          steps 5,101 to 5,200 read 96.1 ± 2.9: the speed line reads
-          the first 100 steps after the relaunch against both, at
-          step 5,300.
+          steps 5,101 to 5,200 read 96.1 ± 2.9. **The speed line
+          did not fire at step 5,300:** steps 5,201 to 5,300 read
+          94.9 ± 2.1, 0.3% and 1.2% less time, against a line of
+          10% (+0.5% and +0.2% with the groups' tokens counted).
         - The fifth leg's match read 45 Elo under the KL's map,
           inside the map's test of 50.
 
