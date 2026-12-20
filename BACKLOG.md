@@ -60,7 +60,8 @@ step 4,623 (departure 14, 2026-12-19). Left open:
     run only through its own departure (the next free number, 16 at
     this writing), the run session's to write. The run session ruled
     at 16:22 that departure 15 goes first and the mode's move comes no
-    earlier than step 5,400, at a stop of its own. The draft of that
+    earlier than 400 steps after it, at a stop of its own: step 5,600,
+    since departure 15's stop moved to step 5,200. The draft of that
     departure and its branch, `feature/chain-copies-in-queue` (the
     chain's flag, a reading of the display driver before each start of
     the tool in the mode, the spill reading and the stop's timing; CI
@@ -77,8 +78,8 @@ step 4,623 (departure 14, 2026-12-19). Left open:
   every step, probed beside the probe on its held-out games
   (probe_ema.jsonl) and exported as `pi_ema_<decay>.pt` beside pi.pt,
   with a copy kept where probed. Off unless `--ema-decays` names some.
-  Departure 15 (written 2026-12-19) would switch it on in the run at
-  step 5,000.
+  Departure 15 (written 2026-12-19) switches it on in the run at
+  step 5,200.
   The teaching's trajectory, logs, state.pt and pi.pt are the same to
   the bit with it on the CPU (`tests/test_pg_ema.py`). It reaches the
   run only through a departure of the run session: the chain's command

@@ -3354,6 +3354,41 @@ session to read it.
         its times: a targeted test of minutes, and this session's
         reads of the logs. Its checks at the move run while the
         match plays or the run is stopped.
+    - **Change 8 (2026-12-20, 01:38, at step 5,003): the stop is at
+      step 5,200, not at the fifth leg's end.**
+      - **Why.** The STOP was to be written once the leg's match had
+        started. The run session's watcher ended at the match's end
+        and not at its start. So no STOP stood when the match ended
+        at 01:32, and the runner began the sixth leg on 554355c3.
+        The error is the run session's; nothing in the run failed.
+      - **Why not at once, and why not the next leg's end.** The
+        averages are probed at multiples of 200 steps only
+        (`TeachingEMA.due`, `tools/pg_ema.py`). A process started at
+        another step takes their first probe after up to 199
+        updates, and not before any step with none, which is why S
+        was a probe step. The next leg's end, the fallback written
+        above, gives the same conditions 800 steps later.
+      - **The stop: S = 5,200, one of its own.** A program of the run
+        session's writes the STOP once step 5,199's row is logged,
+        with text beginning "departure 15," and the day's date. The
+        tool reads it after step 5,200, takes the raw probe there and
+        ends. If the STOP lands a step late, the run goes on with
+        554355c3 and the stop is taken at step 5,400 the same way.
+      - **(h)'s windows, by the definitions above.** The window
+        before is the first 100 counting steps of the process the
+        stop ends: steps 5,001 to 5,100. Change 7's second window is
+        that process's last 100 steps: 5,101 to 5,200. The window
+        after is the first 100 counting steps after the relaunch.
+        Steps 4,725 to 4,824 and 4,901 to 5,000 are no longer (h)'s;
+        they read 97.5 ± 3.0 and 96.3 ± 2.7 ms a decision.
+      - **Beside the run from step 5,001 to step 5,300:** no CPU job
+        of the project's sessions but short ones, each recorded with
+        its times.
+      - **What moves with it.** The first 400-step window is steps
+        5,201 to 5,600. The first counted row is at step 5,400 and
+        the sixteenth at step 8,400. The mode's departure comes no
+        earlier than step 5,600. The pin (94794db3), the checks, the
+        lines, the rule and the kill criteria stand as written.
 
 ## Results
 
@@ -7506,3 +7541,54 @@ they raise it.
     0.331). It does not compete with the policy in the trunk (its row is
     detached), but step 7 weighs each decision by about z - v, so its
     error matters there.
+- **2026-12-20, 01:32: the fifth leg's match reads -4.3 ± 12.3 Elo,
+  inside its forecast.**
+  - **The fifth leg ended at 00:17** at step 5,000: 5,190,532
+    decisions, 1,047,061 of them in the leg, at chunk 170 of the
+    stored games' 838.
+  - **Its match reads -4.3 ± 12.3 Elo** against the reference: 395 of
+    800 decisive games won, 1 without a result left out (the network
+    sampling at temperature 1 against the reference's pinned decode,
+    fp16). The fourth leg's read -31.3 ± 12.3 (364 of 800). It took
+    75 minutes (00:18 to 01:32).
+  - **The match's killed games:** 1 ended at its 20-minute limit, and
+    7 were stopped with its worker and played again.
+  - **Against the forecast** (the entry of 2026-12-19, 11:10: about
+    +8, one standard deviation about 31, off it outside -54 to +70):
+    12 Elo under it, 0.4 of a deviation.
+  - **Against the map, so far.** The registered test reads the KL over
+    steps 4,901 to 5,100, which is complete at step 5,100. Over steps
+    4,801 to 5,000 the KL reads 0.705, where the map says +28
+    (560.5 - 754.9 × 0.705): the match is 32 Elo under it, inside the
+    test's 50. The forecast took a KL of 0.732 ± 0.025 at step 5,000.
+    So the KL came in lower than forecast and the match did not come
+    in higher.
+  - **The KL on each step's own games, in 200-step means weighted by
+    decisions,** from steps 3,801 to 4,000 on: 0.796, 0.744, 0.764,
+    0.762, 0.715, 0.705. In 100-step means over the leg: 0.747, 0.742,
+    0.765, 0.764, 0.726, 0.796, 0.709, 0.721, 0.716, 0.696.
+  - **The held-out games** (the crash barrier; the players read 0.742
+    and 0.432), at steps 4,100 to 5,000 by hundreds:
+    - the KL from the players: 0.821, 0.805, 0.885, 0.784, 0.790,
+      0.811, 0.758, 0.742, 0.754 and 0.733;
+    - the policy cross-entropy: 1.563, 1.547, 1.627, 1.526, 1.532,
+      1.553, 1.500, 1.484, 1.496 and 1.475, from 5.144 at the start:
+      83% of the way to the players;
+    - the value's squared error: 0.927, 0.634, 0.692, 0.670, 0.620,
+      0.641, 0.703, 0.776, 0.746 and 0.728, from 1.009.
+  - **The leg's time:** 27.8 hours of steps in 29.9 of clock
+    (2026-12-18, 18:26, to 2026-12-20, 00:17), 95.6 ± 0.8 ms a
+    decision, a step's layers kept together on every one. In it: the
+    stops of departures 12, 13 and 14 and of the checks on the card
+    (their entries above).
+- **2026-12-20, 01:38: departure 15's stop was missed at the fifth
+  leg's end and comes at step 5,200 (item 15, change 8).** Written at
+  step 5,003.
+  - The run session's watcher ended at the match's end, not at its
+    start, so no STOP stood and the sixth leg began at 01:32:45 on
+    554355c3. Nothing in the run failed.
+  - The stop moves to the next step at which the averages are probed
+    before any step of the new process, step 5,200, and (h)'s windows
+    to steps 5,001 to 5,100 and 5,101 to 5,200 before it.
+  - The window of steps 4,901 to 5,000, which change 7 had made (h)'s
+    second, read 96.3 ± 2.7 ms a decision.
