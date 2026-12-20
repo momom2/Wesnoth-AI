@@ -72,7 +72,11 @@ where things stand.
     fifth leg's end was missed: the run session's watcher ended at
     the match's end, not at its start. Two averages are read every
     200 steps, for about 1.5 to 1.7% more time by the draft's
-    estimate, and nothing taught changes.
+    estimate, and nothing taught changes. The rule's statistic is
+    computed from the run's own files by
+    `training/metrics/ema_reading_20261219/ema_rule.py` (0.56.5, with
+    its test; the folder's README, "The rule's tool"): read once at
+    each decay's 16th counted row, step 8,400 at 0.99.
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
