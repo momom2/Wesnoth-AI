@@ -3326,6 +3326,10 @@ session to read it.
       move:** a tool on `main`, with a test, that computes the rule's
       statistic from the run's own files, before the first counted
       row (step 5,200).
+      - Delivered on 2026-12-20, before any counted row:
+        `training/metrics/ema_reading_20261219/ema_rule.py`, with its
+        test, on `main` at aa1d592f (0.56.5). The first counted row is
+        at step 5,400 (change 8).
     - **Change 7 (2026-12-19, 20:51, before step 4,901 is taken):
       (h) is read against a second window before too.**
       - **Why.** The window before as registered, steps 4,725 to
@@ -3389,6 +3393,10 @@ session to read it.
         the sixteenth at step 8,400. The mode's departure comes no
         earlier than step 5,600. The pin (94794db3), the checks, the
         lines, the rule and the kill criteria stand as written.
+    - **In effect from step 5,201** (2026-12-20, 20:09: the entry of
+      20:19 in the log at this document's end). The run stood at
+      step 5,200 from 07:19 to 20:09 for it, 12 hours 50 minutes,
+      because the run's session could not act in that time.
 
 ## Results
 
@@ -7592,3 +7600,96 @@ they raise it.
     to steps 5,001 to 5,100 and 5,101 to 5,200 before it.
   - The window of steps 4,901 to 5,000, which change 7 had made (h)'s
     second, read 96.3 ± 2.7 ms a decision.
+- **2026-12-20, 20:19: departure 15 is in effect from step 5,201,
+  and the run stood 12 hours 50 minutes at step 5,200 for it.**
+  - **The stop.** The run session's program wrote the STOP at
+    07:15:04, after step 5,199's row. The tool took step 5,200
+    (07:17:00) and its held-out reading (KL 0.728), saved, and ended
+    at 07:19:03 by its ordinary path ("PG_TEACH_STOP at step 5200",
+    5,403,233 decisions taught; the runner: "the tool stopped (exit
+    2)" at 07:19:11).
+  - **Why it stood until 20:09.** The move's checks and its relaunch
+    were the run session's to make by hand, and that session could
+    not act from about 07:15 to 20:00 (its usage limit). Nothing in
+    the run failed. The cost is about 450 steps of teaching, at 102 s
+    a step. The next planned stop gets a program that starts the run
+    again as it was when the session has not acted within a set time.
+  - **The checks, read at 20:08.**
+    - The run ended at the STOP: no program of it alive, no
+      `LAUNCH_WAIT` and no `LEG_OPEN`. No display reset and no start
+      of the display driver is logged since the leg line of 01:32:45
+      (read at 20:08 before the move and again at 20:16).
+    - Departure 14's speed criterion had been read and did not fire
+      (the entry of 2026-12-19, 16:06).
+    - The run's folder held no `ema.pt`, `probe_ema.jsonl`,
+      `pi_ema_*.pt` or `ema/`, and `probe.jsonl` held the raw row at
+      step 5,200.
+    - The worktree was clean at 554355c3. It was moved by `git
+      checkout --detach 94794db3` at 20:08:58 and is clean at the
+      pin, where the chain's script holds the flag
+      (`chain_20261207.py:279`) and the code folders differ from
+      554355c3's in the six files of item 15.
+    - `tools/kernel_status.py` reads "phase 44 | source 44 | adapter
+      44 | current" in both venvs. No wheel was installed.
+    - Change 6: on the CPU in the ROCm venv (torch 2.14.0), with
+      nothing on the card, `torch._foreach_lerp_` and
+      `WeightEMA.update` read the values worked by hand.
+  - **The windows before, for (h)** (change 8), every step with its
+    layers together, the other programs at 939 MB at most:
+    - steps 5,001 to 5,100: 95.2 ± 2.9 ms a decision (106,600
+      decisions, 286 time steps a step, the optimizer's step 0.72 s);
+    - steps 5,101 to 5,200: 96.1 ± 2.9 ms a decision (106,101
+      decisions, 277 time steps a step, the optimizer's step 0.70 s).
+  - **Beside the run over steps 5,001 to 5,200,** short jobs only:
+    - the run session's: the commit of 01:38 (git, ruff, the secret
+      scan), a dry run of the stop's program (01:39 to 01:40,
+      seconds), the stop's program and the leg's watcher (a file read
+      every 2 s and every few minutes), and one read of the display
+      driver by the mode's code (03:31:11 to 03:31:12);
+    - the improving session's, as it reported them: torch-free tests
+      at 01:44:42 to 01:44:45 and 01:46:29 to 01:46:31, a `git
+      worktree add` about 01:46, file and git reads by its agents,
+      and its guard's reads every 15 minutes.
+  - **The relaunch.** The STOP was removed at 20:09:38, its text
+    checked, and the restart task started alone ("launched: return
+    0" at 20:09:45).
+    - The leg line (20:09:46) reads "code 94794db3, copies waited
+      for", and the chain's command holds `--ema-decays 0.99 0.998`.
+    - The tool took its state at step 5,200. Its log holds the two
+      expected warnings ("the EMA at decay 0.99 [0.998] starts from
+      the weights of record at step 5200: no ema.pt") and no other,
+      and the three build lines.
+    - **The averages' first rows, at 0 updates, equal the raw row at
+      step 5,200 in every figure** (KL 0.7280812029036768, policy
+      cross-entropy 1.4701517323120625, value cross-entropy
+      0.5271756396747023, squared error 0.7290411162748692). They
+      took 125 s and 121 s, and the write and check 0.25 s against
+      line (d)'s 5 s.
+    - Step 5,201 was logged at 20:15:52 (1,022 decisions in 109 s),
+      its layers kept together, the other programs at 904 MB.
+  - **The tool's private bytes** read 11,310 MB at 20:16, at step
+    5,201, six minutes after its start. The process before the last
+    read 9,096 MB at step 4,906, five hours after its start; the
+    last one was not read. The draft expected about 10.3 GB, and
+    line (f) is 11.3 GB at a 400-step read.
+    - Written now, before that read at step 5,600: the line is read
+      as 11,300 MB in this reading's unit (1 MB = 1,048,576 bytes),
+      the stricter of the two readings of "11.3 GB".
+    - The bytes are sampled every five minutes until then, to see
+      whether they rise with the probes or the saves.
+  - **Next:** (h) at step 5,300 against both windows before; the
+    first counted row at step 5,400; the first 400-step window, steps
+    5,201 to 5,600.
+- **2026-12-20, 20:19: the map's test on the fifth leg's match: 45
+  Elo under the map, inside its 50.**
+  - The test (the entry of 2026-12-19, 11:10): with x the KL on the
+    steps' own games over steps 4,901 to 5,100, weighted by
+    decisions, a match more than 50 Elo from 560.5 - 754.9 x says
+    the straight map fails.
+  - x reads 0.689, so the map says +40.3. The match read -4.3 ±
+    12.3: 44.6 under it. The test does not fire, by 5 Elo.
+  - The match read under the forecast (+8) and further under the
+    map at the KL that came (+40): the KL fell faster than forecast
+    and the match did not follow it. The KL went on falling (0.685
+    over steps 5,001 to 5,200); the held-out KL reads 0.742 at step
+    5,100 and 0.728 at step 5,200.

@@ -66,13 +66,15 @@ where things stand.
   - **The EMA reading (R11) is in `main` at 0.55.0,** off by default:
     averages of the weights probed beside the probe on its held-out
     games. The chain's teaching command names two decays since
-    0.56.0 (`--ema-decays 0.99 0.998`). The run's pinned code does
-    not hold that yet: departure 15 (written 2026-12-19) moves the
-    run to it at step 5,200, in a stop of its own. Its stop at the
-    fifth leg's end was missed: the run session's watcher ended at
-    the match's end, not at its start. Two averages are read every
-    200 steps, for about 1.5 to 1.7% more time by the draft's
-    estimate, and nothing taught changes. The rule's statistic is
+    0.56.0 (`--ema-decays 0.99 0.998`). **The run holds it from step
+    5,201** (departure 15, 2026-12-20, 20:09; its code is 94794db3,
+    0.56.0). Two averages are read every 200 steps, for about 1.5
+    to 1.7% more time by the draft's estimate, and nothing taught
+    changes. Their first rows, before any step, equal the raw row
+    to the last figure. The run stood at step 5,200 from 07:19 to
+    20:09 for the move, 12 hours 50 minutes: the move was the run
+    session's to make by hand, and it could not act in that time.
+    Nothing in the run failed. The rule's statistic is
     computed from the run's own files by
     `training/metrics/ema_reading_20261219/ema_rule.py` (0.56.5, with
     its test; the folder's README, "The rule's tool"): read once at
@@ -1244,6 +1246,25 @@ both sides, 3,200 decisive games on the same seeds:
         - **Departure 15's stop was missed at the leg's end** and
           comes at step 5,200 (the same document, item 15, change
           8). The sixth leg began at 01:32:45 on 554355c3.
+      - **2026-12-20, 20:09: the run's code is 0.56.0 (94794db3)
+        from step 5,201** (departure 15: the averages of the weights
+        as a reading).
+        - The tool ended at the STOP at 07:19:03, at step 5,200, by
+          its ordinary path. The run then stood until 20:09:45, 12
+          hours 50 minutes: the run's session could not act in that
+          time. About 450 steps of teaching were not taken.
+        - The checks read clean at 20:08: no fault, no display reset
+          and no start of the display driver since the leg began.
+        - The leg started again at 20:09:46 on 94794db3, copies
+          waited for. The averages' first rows, at 0 updates, equal
+          the raw row at step 5,200 to the last figure. No step was
+          taken again.
+        - Steps 5,001 to 5,100 read 95.2 ± 2.9 ms a decision and
+          steps 5,101 to 5,200 read 96.1 ± 2.9: the speed line reads
+          the first 100 steps after the relaunch against both, at
+          step 5,300.
+        - The fifth leg's match read 45 Elo under the KL's map,
+          inside the map's test of 50.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
@@ -1348,9 +1369,10 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 554355c3 (0.54.6)
-  since 2026-12-19, 13:20 (9bb85614, 0.54.0, from 06:49 that day;
-  b4717c21, 0.53.3, from 00:48; 698442d7, 0.52.7, before).
+  `wesnoth_runs\worktrees\run-20261207`, detached at 94794db3 (0.56.0)
+  since 2026-12-20, 20:08 (554355c3, 0.54.6, from 2026-12-19, 13:20;
+  9bb85614, 0.54.0, from 06:49 that day; b4717c21, 0.53.3, from
+  00:48; 698442d7, 0.52.7, before).
   Its launcher (`wesnoth_runs\tools\launch_chain_20261207.ps1`), which
   the restart task runs too, starts it there. A change merged into
   `main` reaches the run only when the run is stopped, the worktree is
@@ -1374,6 +1396,10 @@ both sides, 3,200 decisive games on the same seeds:
     13:20,** at a stop between steps 4,622 and 4,623: the pass's
     forms without 14 card-to-card copies a time step (note 1). What
     the teaching computes does not change.
+  - **Departure 15 moved it to 94794db3 (0.56.0) on 2026-12-20 at
+    20:08,** at a stop between steps 5,200 and 5,201: two averages
+    of the weights are kept and read every 200 steps. What is taught
+    does not change.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).
