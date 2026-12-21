@@ -1,0 +1,389 @@
+{
+ "go": "the runner ended after the leg's match, and the run stands",
+ "go_time": "2026-12-21 18:49:03",
+ "last_logged_step": 6000,
+ "not_copied": {},
+ "d2": {
+  "update_rms": 0.2315879242523753,
+  "update_rows": 200,
+  "trained_tensors": 188,
+  "averages": {
+   "0.99": {
+    "distance": 5.067242223522803,
+    "groups": {
+     "encoder": 0.38341364142933265,
+     "trunk": 4.972930631673791,
+     "actor_head": 0.0035988138892352234,
+     "type_head": 0.008236333472610524,
+     "target_proj": 0.2854041996624701,
+     "weapon_head": 0.3094575074247746,
+     "value_head": 0.41556064445282376,
+     "belief_head": 0.0,
+     "memory_initial": 0.11866341199371379,
+     "memory_slots": 0.10122709291516482,
+     "memory_write": 0.6523647678543213
+    },
+    "trunk_share_of_square": 0.9631223757171442,
+    "decay": 0.99,
+    "updates": 800,
+    "start_step": 5200,
+    "mean_age": 98.95686035054153,
+    "x": 5.010617340834084
+   },
+   "0.998": {
+    "distance": 10.641593608134954,
+    "groups": {
+     "encoder": 0.8135663630350294,
+     "trunk": 10.42053805318354,
+     "actor_head": 0.00958086041880762,
+     "type_head": 0.014815260075603813,
+     "target_proj": 0.5526039993093461,
+     "weapon_head": 0.7020154197778343,
+     "value_head": 1.0659797040284282,
+     "belief_head": 0.0,
+     "memory_initial": 0.2559251384738556,
+     "memory_slots": 0.2188836299818254,
+     "memory_write": 1.3949130481635936
+    },
+    "trunk_share_of_square": 0.9588859351234503,
+    "decay": 0.998,
+    "updates": 800,
+    "start_step": 5200,
+    "mean_age": 362.4274314180014,
+    "x": 10.52267705291594
+   }
+  },
+  "bars_failed": [],
+  "seconds": 0.8,
+  "words": "under 6.0: shorter than every case in v3_walk.txt; the weights come back toward their average within about 100 steps (curvature or cancellation at that span)"
+ },
+ "written": "2026-12-21 18:49:08",
+ "d4": {
+  "counts": {
+   "groups": {
+    "trunk": {
+     "coords": 151162880,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 67849,
+     "eps10_share_of_with_gradient": 0.00044884696560425414,
+     "eps10_active": 14498,
+     "eps10_share_of_moving": 0.00010242023363780429,
+     "idle": 9608819,
+     "active": 141554061,
+     "idle_share": 0.06356599583178092,
+     "floor": 0.004441598982754336,
+     "idle_less_floor_share": 0.059406731511450796,
+     "r_all": 0.17383586351441788,
+     "r_active": 0.17963903627969566,
+     "skipped_share": 0.0,
+     "u_norm_full": 2137.2826391609387,
+     "u_norm_any": 2137.2826391609387
+    },
+    "actor_head": {
+     "coords": 1025,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": 0.0,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 5,
+     "active": 1020,
+     "idle_share": 0.004878048780487805,
+     "floor": 0.0063892571201465,
+     "idle_less_floor_share": -0.0014800412317555417,
+     "r_all": 0.1245741321453266,
+     "r_active": 0.12487908152686311,
+     "skipped_share": 0.0,
+     "u_norm_full": 3.9883182244845163,
+     "u_norm_any": 3.9883182244845163
+    },
+    "type_head": {
+     "coords": 2050,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": 0.0,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 6,
+     "active": 2044,
+     "idle_share": 0.002926829268292683,
+     "floor": 0.006710025488690632,
+     "idle_less_floor_share": -0.0037635571214066593,
+     "r_all": 0.11873517847655518,
+     "r_active": 0.11890931892101672,
+     "skipped_share": 0.0,
+     "u_norm_full": 5.375963852753458,
+     "u_norm_any": 5.375963852753458
+    },
+    "target_proj": {
+     "coords": 2097152,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": 0.0,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 12219,
+     "active": 2084933,
+     "idle_share": 0.005826473236083984,
+     "floor": 0.005560587840118457,
+     "idle_less_floor_share": 0.00029828401219287193,
+     "r_all": 0.1430706247853097,
+     "r_active": 0.14348924677464822,
+     "skipped_share": 0.0,
+     "u_norm_full": 207.18839597934314,
+     "u_norm_any": 207.18839597934314
+    },
+    "weapon_head": {
+     "coords": 1381636,
+     "no_state": 0,
+     "v_zero": 66625,
+     "eps10": 801,
+     "eps10_share_of_with_gradient": 0.0006091203799816124,
+     "eps10_active": 794,
+     "eps10_share_of_moving": 0.0006098338394800591,
+     "idle": 79642,
+     "active": 1301994,
+     "idle_share": 0.05764325770318666,
+     "floor": 0.006926857752095579,
+     "idle_less_floor_share": 0.05111568659756844,
+     "r_all": 0.11181794795006972,
+     "r_active": 0.11518708617359462,
+     "skipped_share": 0.0,
+     "u_norm_full": 131.4341855465862,
+     "u_norm_any": 131.4341855465862
+    },
+    "value_head": {
+     "coords": 1101875,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": 0.0,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 23354,
+     "active": 1078521,
+     "idle_share": 0.021194781622234826,
+     "floor": 0.007318342717387864,
+     "idle_less_floor_share": 0.014031549580578671,
+     "r_all": 0.1078637685452947,
+     "r_active": 0.1090253069055031,
+     "skipped_share": 0.0,
+     "u_norm_full": 113.22485010955494,
+     "u_norm_any": 113.22485010955494
+    },
+    "belief_head": {
+     "coords": 1025,
+     "no_state": 1025,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": null,
+     "eps10_active": 0,
+     "eps10_share_of_moving": null,
+     "idle": 1025,
+     "active": 0,
+     "idle_share": 1.0,
+     "floor": 0.0,
+     "idle_less_floor_share": 1.0,
+     "r_all": 0.0,
+     "r_active": null,
+     "skipped_share": 1.0,
+     "u_norm_full": 0.0,
+     "u_norm_any": 0.0
+    },
+    "memory_initial": {
+     "coords": 65536,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": 0.0,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 334,
+     "active": 65202,
+     "idle_share": 0.005096435546875,
+     "floor": 0.004430530297261102,
+     "idle_less_floor_share": 0.0006884851617123657,
+     "r_all": 0.179628339808727,
+     "r_active": 0.18008782409096888,
+     "skipped_share": 0.0,
+     "u_norm_full": 45.98485499103411,
+     "u_norm_any": 45.98485499103411
+    },
+    "memory_slots": {
+     "coords": 65536,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 0,
+     "eps10_share_of_with_gradient": 0.0,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 268,
+     "active": 65268,
+     "idle_share": 0.00408935546875,
+     "floor": 0.003916316885524349,
+     "idle_less_floor_share": 0.00018905379509882815,
+     "r_all": 0.2033164091834331,
+     "r_active": 0.20373340159271563,
+     "skipped_share": 0.0,
+     "u_norm_full": 52.049000750958875,
+     "u_norm_any": 52.049000750958875
+    },
+    "memory_write": {
+     "coords": 3147776,
+     "no_state": 0,
+     "v_zero": 0,
+     "eps10": 388,
+     "eps10_share_of_with_gradient": 0.0001232616297983084,
+     "eps10_active": 384,
+     "eps10_share_of_moving": 0.00012293609820033076,
+     "idle": 24202,
+     "active": 3123574,
+     "idle_share": 0.007688603000975927,
+     "floor": 0.004786968988902994,
+     "idle_less_floor_share": 0.0029384391162065914,
+     "r_all": 0.1660364569186861,
+     "r_active": 0.16667844781374125,
+     "skipped_share": 0.0,
+     "u_norm_full": 294.581430790657,
+     "u_norm_any": 294.581430790657
+    },
+    "encoder": {
+     "coords": 932864,
+     "no_state": 0,
+     "v_zero": 281600,
+     "eps10": 6686,
+     "eps10_share_of_with_gradient": 0.010266190055031446,
+     "eps10_active": 0,
+     "eps10_share_of_moving": 0.0,
+     "idle": 347006,
+     "active": 585858,
+     "idle_share": 0.3719791952524698,
+     "floor": 0.003767064907452162,
+     "idle_less_floor_share": 0.3696134001177555,
+     "r_all": 0.1678510248262586,
+     "r_active": 0.2118053658232587,
+     "skipped_share": 1.9209659714599344e-05,
+     "u_norm_full": null,
+     "u_norm_any": 162.11871920884522
+    }
+   },
+   "whole": {
+    "coords": 159959355,
+    "no_state": 1025,
+    "v_zero": 348225,
+    "eps10": 75724,
+    "eps10_active": 15676,
+    "idle": 10096880,
+    "idle_share": 0.06312153484239794,
+    "floor_count": 674955.6788939704,
+    "f": 0.05890198995304795,
+    "r_all": 0.17248437172076306,
+    "r_active": 0.17820014360143774,
+    "skipped_share": 6.519906259937095e-06,
+    "u_norm_all": null
+   },
+   "t_max": 6000,
+   "tensors_below_step": [
+    [
+     "encoder.sight_feat_proj.weight",
+     5965
+    ],
+    [
+     "encoder.sight_feat_proj.bias",
+     5965
+    ]
+   ],
+   "tensors_above_step": []
+  },
+  "split": {
+   "r_bar": 0.18310958906314995,
+   "r_moving": 0.1887529119862401,
+   "idle_part": 0.12297390256225774,
+   "active_part": 0.8770260974377423
+  },
+  "update_rms": 0.2315879242523753,
+  "update_rows": 200,
+  "logged_bar": {
+   "ok": true,
+   "checks": {
+    "trunk": {
+     "state": 0.2137282639160939,
+     "logged": 0.21372825886551422,
+     "relative": 2.3630846494098772e-08,
+     "ok": true
+    },
+    "actor_head": {
+     "state": 0.00039883182244845167,
+     "logged": 0.0003988317056142074,
+     "relative": 2.9294121460323705e-07,
+     "ok": true
+    },
+    "type_head": {
+     "state": 0.0005375963852753458,
+     "logged": 0.0005375966303906903,
+     "relative": 4.559465789305627e-07,
+     "ok": true
+    },
+    "target_proj": {
+     "state": 0.020718839597934316,
+     "logged": 0.020718839223438645,
+     "relative": 1.8075127981189373e-08,
+     "ok": true
+    },
+    "weapon_head": {
+     "state": 0.013143418554658622,
+     "logged": 0.013143417362360894,
+     "relative": 9.07144386190093e-08,
+     "ok": true
+    },
+    "value_head": {
+     "state": 0.011322485010955494,
+     "logged": 0.011322485431727349,
+     "relative": 3.716249911699721e-08,
+     "ok": true
+    },
+    "belief_head": {
+     "state": 0.0,
+     "logged": 0.0,
+     "relative": 0.0,
+     "ok": true
+    },
+    "memory_initial": {
+     "state": 0.004598485499103412,
+     "logged": 0.004598485133177323,
+     "relative": 7.957535542933943e-08,
+     "ok": true
+    },
+    "memory_slots": {
+     "state": 0.005204900075095888,
+     "logged": 0.005204886275003401,
+     "relative": 2.651372529199435e-06,
+     "ok": true
+    },
+    "memory_write": {
+     "state": 0.0294581430790657,
+     "logged": 0.02945814301481048,
+     "relative": 2.181238058287992e-09,
+     "ok": true
+    }
+   },
+   "beside": {
+    "encoder": {
+     "state": 0.016211871920884524,
+     "logged": 0.016211852838491816,
+     "why": "a tensor that skipped a step: the state's number may hold an earlier step's update; not compared"
+    }
+   }
+  },
+  "bars_failed": [],
+  "seconds": 1.5,
+  "words": {
+   "eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed",
+   "idle": "f = 5.89% of the coordinates idle less the floor; r\u0304 0.1831 over steps 5,801-6,000 (step 6,000 alone: r_all 0.1725, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 12% and the moving ones 88% (r_M 0.1888): idle coordinates are a minor part of it"
+  }
+ }
+}

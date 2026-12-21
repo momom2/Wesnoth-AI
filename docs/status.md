@@ -49,14 +49,23 @@ where things stand.
     less often than round 1040's network, and 83% of the gap lies in
     moves, a little more in which hex than which unit (D3: not heavy
     on the hex as registered).
-    D2 and D4, the weights' distance to their 0.99 average and what
-    Adam's state says of the steps' shortfall, are registered for the
-    step-6,000 stop (`training/metrics/d2d4_20261221/prereg.md`,
-    2026-12-21; three read-only reviews changed its reader before any
-    reading, 0.57.15 and 0.57.16). Its reader runs from its own worktree
-    (`wt\d24code`) at Idle priority, copies its inputs out of the run's
-    folder once the runner has ended after the leg's match, reads only
-    the copies, and changes nothing in the run.
+    D2 and D4, read at the step-6,000 stop as registered
+    (2026-12-21, 18:49, from copies made after the runner ended;
+    `training/metrics/d2d4_20261221/prereg.md`, "Result"), with no bar
+    failed:
+    - **D2:** the weights sit 5.01 on D1's scale from their 0.99
+      average. That is shorter than every case the registration lists
+      (pure noise 6.7, mildly cancelling gradients 6.2 to 6.5), so they
+      come back toward their average within about 100 steps, by
+      curvature or cancellation.
+    - **D4:** Adam's ε is not a cap. 6.31% of the coordinates have
+      almost stopped moving (5.89% after removing those a moving one
+      would show by chance). They carry 12% of the gap between the
+      update's size and pure noise's, a minor part. The rest is in the
+      coordinates that move.
+    - Neither had a registered rule for levers.md's order, and neither
+      points against it (the improving session's reading): an average
+      of the weights first, then a lowered learning rate.
   - **Steps 4,623 to 5,200 ran on 0.54.6 (554355c3)** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note

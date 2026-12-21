@@ -1,0 +1,38 @@
+D2 and D4 at step 6,000 (prereg.md), written 2026-12-21 18:49:08
+
+== D2 ==
+  update_norm rms over 5,801-6,000: 0.2316
+  to the 0.99 average: 5.0672, X 5.01; the trunk's share of the square 0.963; its mean age 99.0 steps (800 updates since step 5200)
+    groups: encoder 0.3834, trunk 4.9729, actor_head 0.0036, type_head 0.0082, target_proj 0.2854, weapon_head 0.3095, value_head 0.4156, belief_head 0.0000, memory_initial 0.1187, memory_slots 0.1012, memory_write 0.6524
+  to the 0.998 average: 10.6416, X 10.52; the trunk's share of the square 0.959; its mean age 362.4 steps (800 updates since step 5200)
+    groups: encoder 0.8136, trunk 10.4205, actor_head 0.0096, type_head 0.0148, target_proj 0.5526, weapon_head 0.7020, value_head 1.0660, belief_head 0.0000, memory_initial 0.2559, memory_slots 0.2189, memory_write 1.3949
+  words (0.99): under 6.0: shorter than every case in v3_walk.txt; the weights come back toward their average within about 100 steps (curvature or cancellation at that span)
+
+== D4 ==
+  coordinates 159,959,355: no state 1,025, v = 0 348,225, sqrt(v_hat) < 10 eps 75,724 (of them moving 15,676), idle 10,096,880 (6.31%); floor count 674,956; f 5.89%
+  r_bar 0.1831 over 5,801-6,000, r_M 0.1888 (pure noise 0.229); of the shortfall, idle 12.2%, moving 87.7%; step 6,000 alone: r_all 0.1725, r_active 0.1782 (no words); steps not taken 0.00%; t_max 6000; tensors that skipped a step 2
+    trunk: 151,162,880 coords; idle 6.36% (less floor 5.94%); eps10 of the moving 0.010% (of those with a gradient 0.045%); r_all 0.1738, r_active 0.1796; steps not taken 0.00%
+    actor_head: 1,025 coords; idle 0.49% (less floor -0.15%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 0.1246, r_active 0.1249; steps not taken 0.00%
+    type_head: 2,050 coords; idle 0.29% (less floor -0.38%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 0.1187, r_active 0.1189; steps not taken 0.00%
+    target_proj: 2,097,152 coords; idle 0.58% (less floor 0.03%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 0.1431, r_active 0.1435; steps not taken 0.00%
+    weapon_head: 1,381,636 coords; idle 5.76% (less floor 5.11%); eps10 of the moving 0.061% (of those with a gradient 0.061%); r_all 0.1118, r_active 0.1152; steps not taken 0.00%
+    value_head: 1,101,875 coords; idle 2.12% (less floor 1.40%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 0.1079, r_active 0.1090; steps not taken 0.00%
+    belief_head: 1,025 coords; idle 100.00% (less floor 100.00%); eps10 of the moving - (of those with a gradient -); r_all 0.0000, r_active -; steps not taken 100.00%
+    memory_initial: 65,536 coords; idle 0.51% (less floor 0.07%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 0.1796, r_active 0.1801; steps not taken 0.00%
+    memory_slots: 65,536 coords; idle 0.41% (less floor 0.02%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 0.2033, r_active 0.2037; steps not taken 0.00%
+    memory_write: 3,147,776 coords; idle 0.77% (less floor 0.29%); eps10 of the moving 0.012% (of those with a gradient 0.012%); r_all 0.1660, r_active 0.1667; steps not taken 0.00%
+    encoder: 932,864 coords; idle 37.20% (less floor 36.96%); eps10 of the moving 0.000% (of those with a gradient 1.027%); r_all 0.1679, r_active 0.2118; steps not taken 0.00%
+  the state gives the logged step: PASS
+    trunk: state 0.213728, logged 0.213728, relative 2.36e-08
+    actor_head: state 0.000399, logged 0.000399, relative 2.93e-07
+    type_head: state 0.000538, logged 0.000538, relative 4.56e-07
+    target_proj: state 0.020719, logged 0.020719, relative 1.81e-08
+    weapon_head: state 0.013143, logged 0.013143, relative 9.07e-08
+    value_head: state 0.011322, logged 0.011322, relative 3.72e-08
+    belief_head: state 0.000000, logged 0.000000, relative 0.00e+00
+    memory_initial: state 0.004598, logged 0.004598, relative 7.96e-08
+    memory_slots: state 0.005205, logged 0.005205, relative 2.65e-06
+    memory_write: state 0.029458, logged 0.029458, relative 2.18e-09
+    beside, encoder: state 0.016212, logged 0.016212 (a tensor that skipped a step: the state's number may hold an earlier step's update; not compared)
+  words, eps: ε at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (ε is not a cap) is confirmed
+  words, idle: f = 5.89% of the coordinates idle less the floor; r̄ 0.1831 over steps 5,801-6,000 (step 6,000 alone: r_all 0.1725, no words on it); of r̄'s shortfall below 0.229, the idle coordinates carry 12% and the moving ones 88% (r_M 0.1888): idle coordinates are a minor part of it

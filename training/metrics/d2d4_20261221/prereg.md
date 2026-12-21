@@ -383,3 +383,109 @@ per group (`wesnoth_ai.param_groups.group_of`):
 
    The reader armed at 0.57.15 was stopped before any reading and armed
    again from the worktree moved to 0.57.16.
+
+## Result (2026-12-21, read at 18:49)
+
+The reader ran from the worktree at 0.57.16 (edce21d4). Its guard gave
+GO at 18:49:03, once the runner had ended after the step-6,000 leg's
+match and the run stood for pause G. It copied its four inputs in 2.7 s,
+read the guard again after the copies (GO), read the copies on the CPU
+at Idle priority on 4 threads, deleted them, and ended at 18:49:08. No
+bar failed. Its output is `d24.json`, `d24.txt` and `d24_read.log` in
+this folder. `d24_read_0.57.15.log` is the reader armed at 0.57.15, which
+was stopped while it waited, before any reading (item 4 above).
+
+**D2: X = 5.01, "under 6.0".**
+- u, the root mean square of `update_norm` over steps 5,801 to 6,000:
+  0.2316 (200 of 200 rows).
+- The distance to the 0.99 average: 5.067, so X = 5.067 / 0.2316 ×
+  0.229 = 5.01. The trunk holds 0.963 of its square. The average has
+  taken 800 updates since step 5,200, with a mean age of 99.0 steps
+  (at its steady state).
+- **The words, as registered:** shorter than every case in
+  `v3_walk.txt`. The weights come back toward their average within
+  about 100 steps (curvature or cancellation at that span).
+- X is 0.99 from the nearest line (6.0), so it is not read at a line,
+  and the rule does not call for a second reading at step 7,000.
+- **Reported, with no words:** the distance to the 0.998 average is
+  10.642, X 10.52, with a mean age of 362.4 steps after 800 updates (not
+  at its steady state), and the trunk holds 0.959 of its square. The
+  references are for the 0.99 average's span only.
+
+**D4: ε is not a cap, and idle coordinates are a minor part of the
+shortfall.**
+- **Counts,** over 159,959,355 trained coordinates:
+  - No state: 1,025. This is the belief head, which the teaching never
+    gives a gradient.
+  - v = 0: 348,225.
+  - √v̂ < 10 ε: 75,724, of which 15,676 are moving.
+  - Idle (|û| < 1e-3): 10,096,880 (6.31%). The floor is 674,956, so
+    f = 5.89%.
+  - Steps not taken: 0.00% of the whole. The encoder's `sight_feat_proj`
+    weight and bias took 5,965 of the 6,000 steps (35 skipped each), and
+    the belief head's tensors took none.
+- **The bar "the state gives the logged step": PASS.** Every group in
+  the bar matches `log.jsonl`'s `update_norms` at step 6,000 within a
+  relative 2.7e-6, against the bar's 1e-3. These are the groups whose
+  tensors all took step 6,000, and the belief head, which stays in as
+  the registration's no-state case (its update and its logged one are
+  both 0). The encoder, which holds the two tensors that skipped steps,
+  is listed beside, as registered.
+- **ε:** count 3 is under 1% of every group's moving coordinates. The
+  largest share is the weapon head's, at 0.061%. **A2's finding (ε is
+  not a cap) is confirmed.**
+- **Idle coordinates:**
+  - r̄ = 0.1831 over steps 5,801 to 6,000, and r_M = r̄ / √(1 − f) =
+    0.1888.
+  - Of the shortfall 0.229 − r̄ = 0.0459, the idle coordinates carry
+    12.2% (r_M − r̄) and the moving ones 87.7% (0.229 − r_M).
+  - **The words, as registered:** idle coordinates are a minor part of
+    it (the band from 5% to 20%).
+  - Step 6,000 alone reads r_all 0.1725 and r_active 0.1782, with no
+    words.
+- **Reported, with no words:**
+  - The encoder's coordinates are 37.2% idle (36.96% less its floor),
+    against 6.4% for the trunk and under 6% for every other group that
+    gets a gradient (the belief head gets none and is all idle). Of
+    those with a gradient, 1.03% are under 10 ε, but none of its moving
+    ones are.
+  - Of the encoder's 347,006 idle coordinates, 281,600 (30% of the
+    encoder) never had a gradient in 6,000 steps (v = 0). Why was not
+    examined.
+
+**What the two bear on (the session's reading, not registered).** These
+are levers.md's levers 1 and 2: an average of the weights, and a lowered
+learning rate. Both are the user's to act on.
+- D2 reads the jitter's size directly at the averages' span:
+  - At the 1,000-step span, D1's 22 is less than every simulated walk
+    with no curvature (30 to 32 for noise, about 25 with strongly
+    cancelling gradients).
+  - At the 100-step span, D2's 5.01 is less than every case in
+    `v3_walk.txt`. It is about as far as `lv_adam_walk.txt`'s strongly
+    cancelling walk, which reads about 5.0 at this scale (2.9 × 0.1812
+    / 0.104).
+  - That walk's r of 0.104 is far below this window's r̄ of 0.183. That
+    is levers.md's reason (D1) for reading the shortfall as curvature
+    rather than cancellation.
+  - D2's registered words leave curvature or cancellation open, and D5's
+    cosine would read the cancellation.
+- D4 finds no large cause among those it counts:
+  - ε is at least 1/11 of the denominator for under 1% of every group's
+    moving coordinates (15,676 in all; at most 0.061%, in the weapon
+    head);
+  - the idle coordinates, including those that never had a gradient,
+    carry 12.2% of the update's shortfall from pure noise's size, a
+    minor part;
+  - the state reproduces the logged step.
+- The rest of the shortfall is in the coordinates that move. This
+  reading does not split it among v's lag behind a falling gradient
+  scale, cancellation between successive gradients, and gradients that
+  lapsed for under about 50 steps. D5's cosine of successive updates
+  would read the cancellation.
+- Neither reading had a registered rule for levers.md's order, and
+  neither points against it: an average of the weights first, then a
+  lowered learning rate.
+- Next come the result of pause G's match of the 0.998 average (playing
+  since 18:49:40), then departure 15's verdict at step 8,400 at decay
+  0.99. levers.md's 8,200 predated the stop at step 5,200 and is
+  corrected there.

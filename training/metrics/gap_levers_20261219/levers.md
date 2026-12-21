@@ -28,9 +28,10 @@ in "Changes after verification" at the end.
      extrapolation. It bounds nothing, in either direction.
 3. **The coming reading sets the order.** Departure 15's averages measure
    the first lever from step 5,000, for about 1.5% of the card. Their
-   verdict comes at step 8,200, about four days after the relaunch, and it
-   sets the order of the rest. Nothing that changes the steps should land
-   in the run before then.
+   verdict comes at step 8,400 (first written 8,200, before departure
+   15's start moved from step 5,000 to 5,200), about four days after the
+   relaunch, and it sets the order of the rest. Nothing that changes the
+   steps should land in the run before then.
 4. **The other levers are weaker, or out.**
    - A bigger batch is the same lever as a lower rate, in another form.
    - The evidence for changing the architecture is weak.
@@ -125,8 +126,10 @@ limits stated.
 
 - **First the cheapest to measure, then the likeliest to matter.**
 - **One factor at a time** (CLAUDE.md:57-58). Departure 15's counted rows
-  assume the steps stay as they are until step 8,200 at decay 0.99 and
-  step 9,000 at 0.998 (A3 §2.3; `d15_draft.md:187-190`). So no lever that
+  assume the steps stay as they are until step 8,400 at decay 0.99 and
+  step 9,200 at 0.998 (first written 8,200 and 9,000, before departure
+  15's start moved from step 5,000 to 5,200; A3 §2.3;
+  `d15_draft.md:187-190`). So no lever that
   changes the run's steps lands before then. A reading, or a fork on a
   copy of the state, leaves the run's steps unchanged.
 - **Proxies are crash barriers, never verdicts** (CLAUDE.md:59-60). Every
@@ -557,6 +560,21 @@ session names.
 - **Registered 2026-12-21** with D4, for the step-6,000 stop, before its
   files existed: `training/metrics/d2d4_20261221/prereg.md` (the scale, the
   words by X, the sanity bars).
+- **Read 2026-12-21 (18:49): X = 5.01, "under 6.0".** The distance to the
+  0.99 average is 5.067 at u = 0.2316, and the trunk holds 0.963 of its
+  square. No bar failed, and X is 0.99 from the nearest line.
+  - The registered words: shorter than every case in `v3_walk.txt`, so
+    the weights come back toward their average within about 100 steps
+    (curvature or cancellation at that span).
+  - Not registered: with D1's 22 at the 1,000-step span, the weights
+    travel less there than every simulated walk with no curvature.
+  - At the 100-step span they travel less than every case in
+    `v3_walk.txt`, and about as far as the strongly cancelling walk of
+    `lv_adam_walk.txt` (about 5.0). The run's r of 0.18 rules that walk
+    (r 0.104) out as the main cause (D1 above).
+  - The 0.998 average reads X 10.52, with no words (mean age 362 steps,
+    not at its steady state).
+  - The registration's "Result" has the full reading.
 
 **D3. The KL by factor** (actor, type, target, weapon).
 - **What.** The student against s1040, from a small change to `k1_pair`,
@@ -606,6 +624,21 @@ session names.
   few minutes while the tool runs, so it is copied only once the runner
   has ended after the leg's match and the run stands (the registration's
   change 2, after a review: not at the tool's end, as first written).
+- **Read 2026-12-21 (18:49): ε is not a cap (A2 C confirmed), and idle
+  coordinates are a minor part of the shortfall.** No bar failed, and the
+  state gives the logged step within a relative 2.7e-6.
+  - Count 3 is under 1% of every group's moving coordinates (at most
+    0.061%, in the weapon head).
+  - 6.31% of the coordinates are idle; less the floor, f = 5.89%.
+  - Of r̄'s shortfall below 0.229 (r̄ = 0.1831 over steps 5,801 to
+    6,000), the idle coordinates carry 12.2% and the moving ones 87.7%
+    (r_M = 0.1888).
+  - So most of the shortfall is in the coordinates that move. This
+    reading does not split it among v's lag, cancellation and lapsed
+    gradients; D5's cosine would read the cancellation.
+  - Reported with no words: the encoder is 37% idle, 30% of it never
+    had a gradient (v = 0); why was not examined. The belief head has
+    no state (it gets no gradient).
 
 **D5. Readings the logs lack** (A1 §4).
 - **What.** The cosine of successive updates, per-group gradient norms,
@@ -652,8 +685,10 @@ step 6,000, and D6 at each leg's end.
 - A null does not show that a decay gains nothing (A3 §2.3).
 
 **When.**
-- Decay 0.99's 16th counted row comes at step 8,200, about four days after
-  the relaunch. Decay 0.998's comes at step 9,000 (`d15_draft.md:187-190`).
+- Decay 0.99's 16th counted row comes at step 8,400, about four days after
+  the relaunch. Decay 0.998's comes at step 9,200 (`d15_draft.md:187-190`,
+  which gives 8,200 and 9,000 for a start at step 5,000; the start moved
+  to step 5,200).
 - It is one look: the records at legs' ends before then are not acted on
   (`d15_draft.md:193`).
 
@@ -786,7 +821,7 @@ D1 sorts in the same direction and arrives earlier, at step 5,100.
 | 1. An average as `pi.pt`, for the legs' matches or for step 7's start | The network played; what step 7 trains from | The user's, by the run session's registration (prereg:3224-3226) |
 | 2. A paired cool-down fork on the desktop | Nothing in the run (a stop of 6 to 9 h) | Put to the user with its cost and the default taken (no fork before departure 15's verdict); the run session registers it if it runs |
 | 2. The same fork on a rented box | Nothing in the run | The user's (money; "Desktop only", prereg:86) |
-| 2. A rate schedule in the run | The steps | The user's, by the run session's registration (prereg:3224-3226; the rate was the session's choice "for the user to overrule", prereg:204-206), after step 8,200 |
+| 2. A rate schedule in the run | The steps | The user's, by the run session's registration (prereg:3224-3226; the rate was the session's choice "for the user to overrule", prereg:204-206), after step 8,400 |
 | 3. More game-sides a step | The steps | The run session's registration, put to the user with the default taken; no ruling names it (prereg:204-206) |
 | 3. Windows of game-sides | The memory's gradient | The user's to weigh (prereg:36-37) |
 | 4. A pre-norm trunk, or the move head | The architecture | The user's (CLAUDE.md:527) |

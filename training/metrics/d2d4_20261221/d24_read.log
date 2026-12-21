@@ -1,0 +1,14 @@
+11:05:02 imported from C:\Users\momom2\wt\d24code: torch 2.14.1+cpu, d24_math from C:\Users\momom2\wt\d24code\training\metrics\d2d4_20261221
+11:05:02 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\wesnoth_runs\large_network\teaching, output C:\Users\momom2\wt\d24code\training\metrics\d2d4_20261221)
+11:05:02 WAIT: no step_006000 match folder yet
+17:36:03 WAIT: runner.log has no step-6000 match line yet
+18:49:03 GO: the runner ended after the leg's match, and the run stands
+18:49:03 log.jsonl read: 6,000 rows, the last step 6000
+18:49:04 state.pt copied in 1.2 s
+18:49:04 legs/step_006000/pi.pt copied in 0.5 s
+18:49:05 ema/step_006000/pi_ema_0.99.pt copied in 0.5 s
+18:49:05 ema/step_006000/pi_ema_0.998.pt copied in 0.5 s
+18:49:05 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
+18:49:06 D2: {"update_rms": 0.2315879242523753, "update_rows": 200, "trained_tensors": 188, "bars_failed": [], "seconds": 0.8, "words": "under 6.0: shorter than every case in v3_walk.txt; the weights come back toward their average within about 100 steps (curvature or cancellation at that span)"}
+18:49:08 D4: {"split": {"r_bar": 0.18310958906314995, "r_moving": 0.1887529119862401, "idle_part": 0.12297390256225774, "active_part": 0.8770260974377423}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = 5.89% of the coordinates idle less the floor; r\u0304 0.1831 over steps 5,801-6,000 (step 6,000 alone: r_all 0.1725, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 12% and the moving ones 88% (r_M 0.1888): idle coordinates are a minor part of it"}}
+18:49:08 done
