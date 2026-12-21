@@ -3458,6 +3458,12 @@ session to read it.
       20:19 in the log at this document's end). The run stood at
       step 5,200 from 07:19 to 20:09 for it, 12 hours 50 minutes,
       because the run's session could not act in that time.
+    - **Its second window, steps 5,601 to 6,000, fired no line**
+      (2026-12-21, 17:29: the entry of 17:45 in the log). The
+      averages took 1.34% of the steps' seconds and 1.49% with
+      their other costs. Line (f) reads no rise by 38 MB: the
+      tool's lowest level creeps up within a process, and the
+      seventh leg's five pairs of probes are read for its cause.
 16. **2026-12-20 (target: step 5,600, the end of departure 15's first
     400-step window). The run moves to `main` at 8727e953 (0.57.0), the
     merge of `feature/chain-copies-in-queue`: the teaching's legs run
@@ -3638,6 +3644,10 @@ session to read it.
       200 steps before it, one standard error 1.6%: note 3's number
       D, a reading that decides nothing. The averages' check of the
       card's weights passed in the mode at step 5,800.
+    - **Over its first 400 steps** (2026-12-21, 17:29: the entry of
+      17:45 in the log) D reads 4.2% less time a decision, one
+      standard error 1.5%. No spill and no step taken again to the
+      leg's end.
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -3701,6 +3711,10 @@ session to read it.
       windows end before the leg's: steps 5,201 to 5,600, steps 5,601
       to 5,700, the first averages' probe in the mode at step 5,800
       and the spill reading to step 6,000.
+    - **Written before any fit is read** (2026-12-21, 17:45, while
+      the leg's match plays; the entry of that time in the log):
+      the decay is 0.998 and the plain gap at step 6,000 is 0.1238
+      nats, so the expected Δ is +35 to +54 Elo.
 
 ## Results
 
@@ -8554,3 +8568,139 @@ they raise it.
   - **Still to read,** at step 6,000: D at 400 steps after, with
     the tokens' reading; departure 15's second window; the spill
     reading's rows by process. Then the leg's match and pause G.
+- **2026-12-21, 17:45: the sixth leg's steps ended at step 6,000 and
+  its match plays; pause G's STOP stands.** Over the mode's first 400
+  steps D reads 4.2% less time a decision. Departure 15's second
+  window fires no line. Nothing in the run changes.
+  - **The leg's end.** Step 6,000 was logged at 17:29:37 (6,219,820
+    decisions taught, chunk 204 of the stored games' 838). Its
+    probes ended at 17:35:42 and the tool ended at its limit. The
+    runner started the leg's match at 17:35:55 (label `t006000`,
+    800 decisive games). The session's program wrote the STOP at
+    17:36:05, ten seconds after the match's start line; its text
+    begins "ema match, 2026-12-21:". `legs/step_006000/pi.pt` and
+    both files of `ema/step_006000/` stand. No `LAUNCH_WAIT`.
+  - **D at 400 steps after** (as the entry of 12:25 words it):
+    - Before, steps 5,401 to 5,600: 88.86 ± 1.08 ms a decision
+      (200 of 200 steps).
+    - After, steps 5,601 to 6,000 (all 400 keep their layers
+      together; logged 07:12 to 17:29): 85.15 ± 0.79 ms.
+    - **D = +0.042, standard error 0.015** (2.8 of them): 4.2%
+      less time a decision. By note 3's own rule that reads
+      "kept"; in the run it is a reading.
+    - **Its second 200 steps read less than its first:** +0.028
+      over steps 5,801 to 6,000 (86.41 ± 1.28 ms, standard error
+      0.019) against +0.056 over 5,601 to 5,800, each against the
+      same 200 before. The two halves are 1.3 standard errors
+      apart once the overflowed step is left out.
+    - **Overflowed steps:** one before (step 5,417) and one after:
+      step 5,811, a group of 2,159 decisions and 766 time steps run
+      again as the loss scale went from 4,096 back to 2,048 (211.6
+      ms a decision). Without both: D = +0.042, standard error
+      0.014.
+    - **The groups were alike:** 1,024.9 decisions and 269.7 time
+      steps a step after, against 1,017.9 and 268.0 before (0.7%
+      and 0.6% more).
+    - **By the ratio of the sums** (`seconds` plus
+      `apply_seconds`): 89.02 ms after against 92.16 before, 3.4%
+      less.
+    - **With the tokens counted:** not made yet. It is CPU work,
+      and none is run beside a match (a game slowed past its 20
+      minutes would be lost). It is made after the relaunch.
+    - **Beside its second 200 steps:** the run session's commit of
+      12:22 (git, ruff, the secret scan) and its readers, and the
+      improving session's reader, as the entry of 12:25 lists.
+  - **The steps' readings,** the mode's 400 steps' means against
+    the 200 before: policy CE 1.354 against 1.373; KL from the
+    players 0.636 against 0.657; value CE 0.528 against 0.533;
+    `grad_norm` 4.79 against 4.89; update norm 0.228 against 0.236.
+    The raw probe read a KL from the players of 0.7490 at step
+    5,900 and 0.6772 at step 6,000 (0.7016 at step 5,600).
+  - **The spill reading to the leg's end,** by process:
+    - the old way's (48 readings, 23:04 to 06:57, steps 5,301 to
+      5,598): baseline 116.9 MB, largest `own_shared_mb` 116.9 MB,
+      the copy engine above 0 in all 48 (0.89% at most);
+    - the mode's (62 readings, 07:17 to 17:29, steps 5,603 to
+      6,000): baseline 114.8 MB, largest `own_shared_mb` 114.8 MB,
+      the copy engine at 0.0 in all 62.
+    - One reading between the two (07:07) found no tool.
+    - **No spill.** The tool held 3,742 MB of the card at most in
+      the mode, and the other programs 900 to 928 MB. No step was
+      taken again (no `log.retaken.jsonl`).
+  - **Departure 15's second window, steps 5,601 to 6,000** (400 of
+    400 counting steps, 36,173 s of steps): no line fires.
+    - (a) The averages' four rows took 486 s, 1.34% of the steps'
+      seconds (line 2%).
+    - (d) The writes and checks took 0.57 s at step 5,800 and 0.46
+      s at step 6,000 (line 2 s).
+    - (c) `ema.pt` was saved 20 times, 18.0 s in all, 1.3 s at the
+      slowest.
+    - (e) The whole added time is 486 + 400 x 0.088 + 18 = 539 s,
+      1.49% (line 2.5%). With the mode's own `apply_seconds`
+      (0.805 s a step, +0.102 over steps 5,101 to 5,200): 545 s,
+      1.51%.
+    - (f) The five-minute samples read 12,760 MB at 17:26 (step
+      5,998), above the line of 11,300 MB, and 9,874 MB at 17:31,
+      in the probes of step 6,000. **Read as change 10 says, there
+      is no rise, by 38 MB.** The spans are the first window's,
+      400 steps later in the new process:
+      - from step 5,705's row to step 5,801's, the lowest
+        five-second reading is 9,211 MB (12:12, in the probes of
+        step 5,800);
+      - from step 5,900's row to the tool's end, 9,813 MB (17:30,
+        in the probes of step 6,000);
+      - +602 MB, where a rise is more than 640 MB. So the level
+        is recorded as the estimate's error and (f) moves nothing.
+      - One sample is left out: 2,069 MB at 17:35:48, as the
+        process closed.
+    - **Beside (f), deciding nothing, and not explained: the
+      lowest level creeps up within a process.**
+      - Through the averages' probes the tool held 9,215 MB at
+        step 5,800 and 9,875 MB at step 6,000: +660 MB. In the
+        process before, 9,585 MB at step 5,400 and 10,015 MB at
+        step 5,600: +430 MB.
+      - A new process starts lower again: 9,215 MB at step 5,800
+        after 10,015 MB at step 5,600.
+      - By its code the averages' probe and save keep no tensor
+        from one call to the next (`tools/pg_ema.py` at the pin:
+        `_differ` reads one parameter at a time, `_write` copies
+        into the card, `save` writes the averages it holds).
+      - So what creeps is not established: the allocator's
+        fragments, or something the tool keeps.
+      - **What is read for it:** the seventh leg is one process of
+        1,000 steps with five pairs of the averages' probes (6,200
+        to 7,000). The five-second sampler runs through it and the
+        level held through each pair is read. A creep that goes on
+        with each pair is read as (f)'s cause, the averages' or
+        the tool's; one that levels off is the allocator's.
+    - Change 9's means, beside: 11,407 MB over steps 5,651 to
+      5,749 (29 samples) and 12,359 MB over 5,901 to 5,999 (32
+      samples), +952 MB.
+    - Not covered, as change 10 says: the samples' highest level
+      was 12,939 MB (13:02). The top is flat over the last 200
+      steps (the 95th percentile of each 50 steps: 12,884, 12,832,
+      12,879 and 12,868 MB). The machine had 33.0 to 33.3 GB free
+      while the last steps were taken.
+    - No exit 5, no error of the averages' probe and no
+      `PG_EMA_SET_ASIDE` in the tool's log.
+  - **The averages' fourth counted row** (step 6,000, 800 updates):
+    KL from the players 0.5657 at decay 0.99 and 0.5534 at decay
+    0.998, against 0.6772 for the weights of record. Their check of
+    the card's weights passed (0.23 s a row).
+  - **Pause G, written before any fit is read** (item 17 and
+    `training/metrics/ema_match_20261221/prereg.md`):
+    - **The decay is 0.998:** the lower KL at step 6,000 (0.5534
+      against 0.5657, 0.0123 apart, more than the 0.005 inside
+      which 0.99 is taken). Its file is
+      `ema/step_006000/pi_ema_0.998.pt` (800 updates, mean age 362
+      steps).
+    - **The plain gap at step 6,000:** 0.6772 − 0.5534 = 0.1238
+      nats (0.1115 at decay 0.99). At 282 to 435 Elo a nat the
+      expected Δ is +35 to +54 Elo. The registration's forecast is
+      about +40, standard deviation about 25, and its line is
+      2·SE(Δ), about 35.
+    - **The leg's match's forecast,** written before it
+      (`training/metrics/forecast_20261221/`): about +6 Elo,
+      standard deviation about 22.
+  - **Next:** the leg's match's result (about 19:15), then pause
+    G's match; the tokens' reading of D after the relaunch.

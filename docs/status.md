@@ -103,8 +103,11 @@ where things stand.
     games the average at decay 0.99 reads a KL from the players of
     0.598, where the weights it averages read 0.734. The third, at
     step 5,800, the first in the copies-in-queue mode: 0.576 against
-    0.698, with its check of the card's weights passed. Nothing is
-    acted on before the sixteenth row. A match of the average kept at
+    0.698, with its check of the card's weights passed. The fourth,
+    at step 6,000: 0.566 against 0.677. Nothing is acted on before
+    the sixteenth row. Over steps 5,601 to 6,000 the averages cost
+    1.5% of the steps' time, and no line of theirs fired. A match of
+    the average kept at
     step 6,000 against the reference, beside the leg's own match, is
     registered as a reading of its own
     (`training/metrics/ema_match_20261221/prereg.md`, 2026-12-21). **The
@@ -131,7 +134,8 @@ where things stand.
     steps do not resolve a gain of 5%. **Over its first 200 steps**
     (12:10) it took 5.6% less time a decision than the 200 steps
     before it (standard error 1.6%), on groups of like size: a
-    reading that decides nothing, and agrees. The departure's draft is
+    reading that decides nothing, and agrees. Over its first 400
+    (17:29): 4.2% less (standard error 1.5%). The departure's draft is
     `training/metrics/no_drain_20261219/d16_draft.md`.
     Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
@@ -1388,6 +1392,35 @@ both sides, 3,200 decisive games on the same seeds:
         - The loss scale went up to 4,096 at step 5,801; the last
           two times a group overflowed within ten steps and it came
           back to 2,048.
+      - **2026-12-21, 17:29: the sixth leg's steps ended at step
+        6,000,** and its match plays since 17:35. The run stands
+        after it for the match of the averaged weights (pause G).
+        - **The mode's first 400 steps** took 85.15 ± 0.79 ms a
+          decision against 88.86 ± 1.08 for the 200 steps before
+          the move: 4.2% less, standard error 1.5%. Its second 200
+          steps read 2.8% less and its first 5.6%. One group
+          overflowed at step 5,811, as expected. The reading with
+          the groups' tokens counted is made after the relaunch.
+        - **No spill to the leg's end:** the copy engine read 0 in
+          all 62 readings of the mode's process. No step was taken
+          again.
+        - **The averages' second window (5,601 to 6,000) fired no
+          line:** 1.34% of the steps' seconds for their probes,
+          1.49% with their other costs.
+        - **The tool's host memory:** its lowest level through the
+          averages' probes was 9,215 MB at step 5,800 and 9,875 MB
+          at step 6,000. The rule reads a rise above 640 MB and
+          found 602: no rise, by 38 MB. The same creep shows in the
+          process before (+430 MB), and each new process starts
+          lower. The averages' code keeps nothing between probes,
+          so the cause is not established. The seventh leg's five
+          pairs of probes are read for it. The machine has 33 GB
+          free, and a leg's process is new.
+        - **Before the averaged weights' match is read:** it plays
+          the average at decay 0.998 (the lower KL at step 6,000:
+          0.5534 against 0.5657). The probe's gap there is 0.1238
+          nats, which the registration's map reads as +35 to +54
+          Elo over the leg's own match.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

@@ -72,7 +72,8 @@ step 4,623 (departure 14, 2026-12-19). Left open:
     from step 5,601** (departure 16, 2026-12-21, 07:09). Its speed
     line did not fire at step 5,700: 9.4% less time a decision, 5.4
     to 5.9% with the groups' tokens counted. Over its first 200
-    steps: 5.6% less than the 200 before (standard error 1.6%).
+    steps: 5.6% less than the 200 before (standard error 1.6%); over
+    its first 400: 4.2% less (1.5%). No spill to step 6,000.
 - **The dq kernel's bins in rows of 67:** pause C's timing read them
   faster still than rows of 65. That is a reading, not a verdict; a
   change to 67 needs its own check.
