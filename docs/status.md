@@ -91,7 +91,11 @@ where things stand.
     counted row, at step 5,400** (2026-12-21): on the held-out
     games the average at decay 0.99 reads a KL from the players of
     0.598, where the weights it averages read 0.734. Nothing is
-    acted on before the sixteenth row.
+    acted on before the sixteenth row. A match of the average kept at
+    step 6,000 against the reference, beside the leg's own match, is
+    registered as a reading of its own
+    (`training/metrics/ema_match_20261221/prereg.md`, 2026-12-21); the
+    run session decides whether to play it.
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
