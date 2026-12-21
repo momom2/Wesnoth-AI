@@ -8704,3 +8704,71 @@ they raise it.
       standard deviation about 22.
   - **Next:** the leg's match's result (about 19:15), then pause
     G's match; the tokens' reading of D after the relaunch.
+- **2026-12-21, 18:52: the sixth leg's match reads +32.2 ± 12.3 Elo,
+  its first reading above the reference; pause G's match plays.**
+  - **The sixth leg ended at 17:29** at step 6,000: 6,219,820
+    decisions, 1,029,288 of them in the leg, at chunk 204 of the
+    stored games' 838.
+  - **Its match reads +32.2 ± 12.3 Elo** against the reference: 437
+    of 800 decisive games won, 1 without a result left out (the
+    network sampling at temperature 1 against the reference's pinned
+    decode, fp16). The fifth leg's read -4.3 ± 12.3 (395 of 800). It
+    took 72 minutes (17:35 to 18:48).
+  - **The match's killed games:** 1 ended at its 20-minute limit, and
+    7 were stopped with its worker and played again.
+  - **The legs' matches so far:** -750.7, -258.6, -97.9, -31.3, -4.3
+    and +32.2. The sixth leg gained 36.5 ± 17.4 Elo, the fifth
+    27.0 ± 17.4.
+  - **Against the forecast** (`training/metrics/forecast_20261221/`:
+    about +6, one standard deviation about 22, two deviations -37 to
+    +49): 26 Elo over it, 1.2 deviations.
+  - **Against the forecast's line, so far.** Its test reads the KL
+    over steps 5,901 to 6,100, which is complete at step 6,100. Over
+    steps 5,801 to 6,000 the KL reads 0.674, where the line says +0.5
+    (219.5 - 325.0 × 0.674): the match is 32 Elo over it, where the
+    forecast's table gives one deviation of about 17 at that KL. The
+    forecast took a KL of 0.656 ± 0.040. So the KL came in higher
+    than forecast and the match came in higher too.
+  - **The KL on each step's own games, in 200-step means weighted by
+    decisions,** from steps 4,801 to 5,000 on: 0.705, 0.685, 0.664,
+    0.679, 0.653, 0.674. In 100-step means over the leg: 0.682, 0.688,
+    0.679, 0.649, 0.692, 0.667, 0.662, 0.643, 0.670, 0.677.
+  - **The held-out games** (the crash barrier; the players read 0.742
+    and 0.432), at steps 5,100 to 6,000 by hundreds:
+    - the KL from the players: 0.742, 0.728, 0.739, 0.734, 0.767,
+      0.702, 0.723, 0.698, 0.749 and 0.677;
+    - the policy cross-entropy: 1.484, 1.470, 1.481, 1.476, 1.509,
+      1.444, 1.465, 1.440, 1.491 and 1.419, from 5.144 at the start:
+      85% of the way to the players;
+    - the value's squared error: 0.657, 0.729, 0.669, 0.868, 0.658,
+      0.782, 0.612, 0.678, 0.722 and 0.625, from 1.009.
+  - **The leg's time:** 26.4 hours of steps in 39.9 of clock
+    (2026-12-20, 01:32, to 2026-12-21, 17:29), 88.3 ± 0.5 ms a
+    decision, a step's layers kept together on every one. By the
+    code it ran on: 91.1 ± 1.2 ms over steps 5,001 to 5,200
+    (554355c3), 90.0 ± 0.8 over 5,201 to 5,600 (94794db3, the
+    averages) and 85.2 ± 0.8 over 5,601 to 6,000 (8727e953, the
+    copies in the kernels' queue). In it: the stops of departures 15
+    and 16 (their entries above), the first of 12 hours 50 minutes.
+  - **Pause G's checks, read at 18:48 to 18:49,** before the match of
+    the averaged weights (item 17):
+    - the program that starts the run again by itself was switched
+      off first (its off file at 18:48:47, "gave way" at 18:49:14);
+    - the leg's match is complete in `legs.json` (800 decisive games),
+      `ema/step_006000/pi_ema_0.998.pt` is there, and the tool's log
+      holds no `PG_EMA_SET_ASIDE`;
+    - no `LAUNCH_WAIT` and no `LEG_OPEN`, no display reset and no
+      start of the display driver logged since 07:00, and the other
+      programs held 917 MB of the card.
+  - **The averaged weights' match plays since 18:49:40** (label
+    `e006000`, decay 0.998: the leg's command with its label,
+    checkpoint and folder changed, cut at 115 minutes). Its wrapper's
+    dry run passed every check first. The program that starts the run
+    again 20 minutes after the match's end runs since 18:50.
+  - **The improving session's reader of D2 and D4**
+    (`training/metrics/d2d4_20261221/prereg.md`) copied the run's
+    files at 18:49:03 to 18:49:05, after the runner's end, and was
+    done at 18:49:08, before the match started. Nothing of it ran
+    beside the match.
+  - **Next:** the averaged match's result (about 20:05) and its Δ
+    against 2·SE(Δ), then the relaunch.

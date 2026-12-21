@@ -20,16 +20,15 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 5,000 steps on 2026-12-20 at 00:17 (5,190,532
-    decisions, at chunk 170 of the stored games' 838). Against the
+  - It had taken 6,000 steps on 2026-12-21 at 17:29 (6,219,820
+    decisions, at chunk 204 of the stored games' 838). Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
     -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000, -31.3 ± 12.3
-    after 4,000 and **-4.3 ± 12.3 after 5,000** (395 of 800 decisive
-    games). A forecast written before that match said about +8, one
-    standard deviation about 31. The forecast of the sixth leg's match,
-    written before it plays (2026-12-21,
-    `training/metrics/forecast_20261221/`): about +6, one standard
-    deviation about 22. The small network's matches of the
+    after 4,000, -4.3 ± 12.3 after 5,000 and **+32.2 ± 12.3 after
+    6,000** (437 of 800 decisive games), its first reading above the
+    reference. A forecast written before that match
+    (`training/metrics/forecast_20261221/`) said about +6, one
+    standard deviation about 22. The small network's matches of the
     same form average +195.6.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
@@ -1421,6 +1420,19 @@ both sides, 3,200 decisive games on the same seeds:
           0.5534 against 0.5657). The probe's gap there is 0.1238
           nats, which the registration's map reads as +35 to +54
           Elo over the leg's own match.
+      - **Read on 2026-12-21 at 18:52: the sixth leg's match.**
+        - **The match at step 6,000 reads +32.2 ± 12.3 Elo** (437 of
+          800 decisive games), from -4.3 (395 of 800) at step 5,000:
+          the first reading above the reference. The forecast
+          written before it said about +6, with one standard
+          deviation of about 22
+          (`training/metrics/forecast_20261221/`).
+        - The KL from the players on each step's own games, in
+          200-step means, reads 0.685, 0.664, 0.679, 0.653 and 0.674
+          over steps 5,001 to 6,000.
+        - The leg took 26.4 hours of steps at 88.3 ms a decision.
+        - **The averaged weights' match plays since 18:49** (pause
+          G), its checks passed. The run starts again after it.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
