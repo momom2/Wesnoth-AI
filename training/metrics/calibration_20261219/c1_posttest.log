@@ -1,0 +1,101 @@
+PASS  s1040: sanity PASS on stand-ins: []
+PASS  s1040: form (a)'s tau* 1.091 near 1.0: KL at 1 0.1699, at tau* 0.1654, C 0.027
+PASS  s1040: forms (a) and (b) agree on tau*: +0.0e+00
+PASS  s1040: form (c) differs from (a) at tau 0.6: KL (a) 0.4222, (c) 0.4106
+PASS  s1040: KL at tau 1 from the laws equals the rows': +1.3e-10
+PASS  s1040: each form's grid from the stored laws is the rows', within its bar: {"a": "1.7e-10", "b": "2.3e-10", "c": "1.3e-10"}
+PASS  s1040: (a) held against (b) at every decision, under the bar: 960 of 960; lq 6.0e-07, H 1.4e-07
+PASS  s1040: every tempered law sums to 1
+PASS  leg4000: sanity PASS on stand-ins: []
+PASS  leg4000: form (a)'s tau* 0.643 near 0.6: KL at 1 0.1011, at tau* 0.0033, C 0.967
+PASS  leg4000: forms (a) and (b) agree on tau*: +0.0e+00
+PASS  leg4000: form (c) differs from (a) at tau 0.6: KL (a) 0.0059, (c) 0.0146
+PASS  leg4000: KL at tau 1 from the laws equals the rows': +9.7e-11
+PASS  leg4000: each form's grid from the stored laws is the rows', within its bar: {"a": "1.8e-10", "b": "1.7e-10", "c": "2.9e-10"}
+PASS  leg4000: (a) held against (b) at every decision, under the bar: 960 of 960; lq 4.9e-07, H 1.1e-07
+PASS  leg4000: every tempered law sums to 1
+PASS  s1040's C under 0.1: 0.027
+PASS  leg4000's C past 0.25: 0.967
+PASS  a check past its bar reads FAIL
+PASS  (a) against (b) 1e-3 apart at one decision reads FAIL
+PASS  (a) and (b) held at no decision reads FAIL
+PASS  the rows' grid 2e-6 nats from the laws' at tau 0.7 reads FAIL (form a): 2.0e-06
+PASS  best taus of (a) and (b) 2e-3 apart read FAIL
+PASS  the code changed by the network's end reads FAIL
+PASS  code that differs from HEAD reads FAIL
+PASS  read_c(0.3, 0.01, 0.6, 0.02) reads 'too flat': too flat: part of its KL is calibration
+PASS  read_c(0.3, 0.04, 0.6, 0.02) reads 'between': between the registered lines
+PASS  read_c(0.3, 0.01, 0.75, 0.04) reads 'between': between the registered lines
+PASS  read_c(0.05, 0.01, 0.95, 0.02) reads 'ranking': the gap is ranking
+PASS  read_c(0.05, 0.03, 0.95, 0.02) reads 'between': between the registered lines
+PASS  read_c(0.3, 0.01, 0.9, 0.02) reads 'no registered': C at or past 0.25 with tau* at or above 0.8: no registered reading
+PASS  read_c(0.05, nan, 0.95, 0.02) reads 'between': between the registered lines
+PASS  read_g(-0.03, 0.01) reads 'within': within 0.05 of s1040's, or above: its greedy play may be near teacher level
+PASS  read_g(-0.03, 0.02) reads 'between': between the registered lines
+PASS  read_g(-0.2, 0.02) reads 'more than': more than 0.15 below s1040's: it is not
+PASS  read_g(-0.2, 0.03) reads 'between': between the registered lines
+PASS  read_g(0.02, 0.05) reads 'between': between the registered lines
+PASS  relative to s1040: C less its, tau* over its, paired by game: +0.250 +- 2.3e-17, 0.667 +- 4.3e-03
+leg5000: not read: a stand-in: the window ended (the run's step 5380, 2026-12-20 02:06:05)
+
+== s1040: 960 decisions, 6 game-sides; pass teacher_kl 0.16993; sanity PASS 
+  against cpu: teacher_kl 0.1699495519416936, pass_minus_cpu -2.00e-05, a_minus_cpu -2.00e-05, b_minus_cpu -2.00e-05, c_minus_cpu -2.00e-05
+  code: HEAD 0000000000000000000000000000000000000000, digest dddddddddddd (1 files); read None to None, the run's steps None to None
+  checks: worst H_a_vs_b 1.4e-07, d_vs_pass_sides 0.0e+00, logp_a1_vs_pass_rel 2.0e-07, logp_b1_vs_pass 2.0e-07, logp_c_path_vs_factors 2.0e-07, logp_factors_vs_pass 2.0e-07, lq_a_vs_b 6.0e-07, mass_a_raw 5.0e-07, mass_a_tau 5.0e-07, mass_b_raw 5.0e-07, mass_b_tau 5.0e-07, mass_c_tau 5.0e-07, mass_factors 5.0e-07, sampler_law_vs_its_log 1.0e-15; counts {"ab_compared": 960}
+  tau:                      1.0             0.9             0.8             0.7             0.6             0.5             0.4
+  KL (a):       0.1699 +- 0.0299 0.1886 +- 0.0296 0.2283 +- 0.0301 0.3001 +- 0.0322 0.4222 +- 0.0367 0.6273 +- 0.0454 0.9797 +- 0.0608
+  entropy (a):           1.6250          1.5003          1.3619          1.2099          1.0451          0.8699          0.6884
+  KL (b):       0.1699 +- 0.0299 0.1886 +- 0.0296 0.2283 +- 0.0301 0.3001 +- 0.0322 0.4222 +- 0.0367 0.6273 +- 0.0454 0.9797 +- 0.0608
+  entropy (b):           1.6250          1.5003          1.3619          1.2099          1.0451          0.8699          0.6884
+  KL (c):       0.1699 +- 0.0299 0.1876 +- 0.0295 0.2254 +- 0.0301 0.2940 +- 0.0324 0.4106 +- 0.0378 0.6064 +- 0.0479 0.9434 +- 0.0655
+  entropy (c):           1.6250          1.5047          1.3720          1.2267          1.0693          0.9010          0.7242
+  the players' own entropy at these decisions: 1.5481
+  best tau (a): 1.091 +- 0.031; KL there 0.1654 +- 0.0304, at 1 0.1699; C 0.027 +- 0.019; entropy at 1 1.6250, at tau* 1.7268; the grid from the laws vs the rows: 2.0e-10
+  best tau (b): 1.091 +- nan; KL there 0.1654 +- nan, at 1 0.1699; C 0.027 +- nan; entropy at 1 1.6250, at tau* 1.7268; the grid from the laws vs the rows: 1.5e-10
+  best tau (c): 1.087 +- 0.034; KL there 0.1658 +- 0.0304, at 1 0.1699; C 0.024 +- 0.019; the grid from the laws vs the rows: 9.6e-11
+  G (raw:t0): 0.4469 +- 0.0203; the network's own probability of that action 0.4735
+  G (raw:t0+eo-1.5): 0.4469 +- 0.0203; the network's own probability of that action 0.4735
+  by the logged action's kind: decisions; KL (a) at 1, at tau*(a); G; G at the offset
+      attack:   243; 0.1607, 0.1575; 0.4650; 0.4650
+        move:   247; 0.2173, 0.2078; 0.4089; 0.4089
+     recruit:   221; 0.0958, 0.0917; 0.4842; 0.4842
+    end_turn:   249; 0.1978, 0.1964; 0.4337; 0.4337
+  the greedy action's kind (columns) by the logged action's (rows): attack 243 0 0 0; move 0 247 0 0; recruit 0 0 221 0; end_turn 0 0 0 249
+
+== leg4000: 960 decisions, 6 game-sides; pass teacher_kl 0.10111; sanity PASS 
+  against cpu: teacher_kl 0.10112682933628687, pass_minus_cpu -2.00e-05, a_minus_cpu -2.00e-05, b_minus_cpu -2.00e-05, c_minus_cpu -2.00e-05
+  code: HEAD 0000000000000000000000000000000000000000, digest dddddddddddd (1 files); read None to None, the run's steps None to None
+  checks: worst H_a_vs_b 1.1e-07, d_vs_pass_sides 0.0e+00, logp_a1_vs_pass_rel 2.0e-07, logp_b1_vs_pass 2.0e-07, logp_c_path_vs_factors 2.0e-07, logp_factors_vs_pass 2.0e-07, lq_a_vs_b 4.9e-07, mass_a_raw 5.0e-07, mass_a_tau 5.0e-07, mass_b_raw 5.0e-07, mass_b_tau 5.0e-07, mass_c_tau 5.0e-07, mass_factors 5.0e-07, sampler_law_vs_its_log 1.0e-15; counts {"ab_compared": 960}
+  tau:                      1.0             0.9             0.8             0.7             0.6             0.5             0.4
+  KL (a):       0.1011 +- 0.0145 0.0611 +- 0.0132 0.0282 +- 0.0118 0.0071 +- 0.0101 0.0059 +- 0.0079 0.0381 +- 0.0048 0.1301 +- 0.0026
+  entropy (a):           1.5759          1.4460          1.3030          1.1478          0.9820          0.8089          0.6329
+  KL (b):       0.1011 +- 0.0145 0.0611 +- 0.0132 0.0282 +- 0.0118 0.0071 +- 0.0101 0.0059 +- 0.0079 0.0381 +- 0.0048 0.1301 +- 0.0026
+  entropy (b):           1.5759          1.4460          1.3030          1.1478          0.9820          0.8089          0.6329
+  KL (c):       0.1011 +- 0.0145 0.0635 +- 0.0139 0.0329 +- 0.0134 0.0141 +- 0.0128 0.0146 +- 0.0120 0.0478 +- 0.0107 0.1398 +- 0.0084
+  entropy (c):           1.5759          1.4510          1.3139          1.1652          1.0057          0.8377          0.6640
+  the players' own entropy at these decisions: 0.9703
+  best tau (a): 0.643 +- 0.009; KL there 0.0033 +- 0.0089, at 1 0.1011; C 0.967 +- 0.082; entropy at 1 1.5759, at tau* 1.0543; the grid from the laws vs the rows: 9.4e-11
+  best tau (b): 0.643 +- nan; KL there 0.0033 +- nan, at 1 0.1011; C 0.967 +- nan; entropy at 1 1.5759, at tau* 1.0543; the grid from the laws vs the rows: 1.6e-10
+  best tau (c): 0.650 +- 0.004; KL there 0.0112 +- 0.0124, at 1 0.1011; C 0.889 +- 0.105; the grid from the laws vs the rows: 2.0e-10
+  G (raw:t0): 0.6333 +- 0.0168; the network's own probability of that action 0.4936
+  G (raw:t0+eo-1.5): 0.6333 +- 0.0168; the network's own probability of that action 0.4936
+  by the logged action's kind: decisions; KL (a) at 1, at tau*(a); G; G at the offset
+      attack:   229; 0.0760, -0.0081; 0.6332; 0.6332
+        move:   251; 0.1361, 0.0090; 0.6414; 0.6414
+     recruit:   238; 0.0826, -0.0080; 0.6303; 0.6303
+    end_turn:   242; 0.1068, 0.0193; 0.6281; 0.6281
+  the greedy action's kind (columns) by the logged action's (rows): attack 229 0 0 0; move 0 251 0 0; recruit 0 0 238 0; end_turn 0 0 0 242
+
+== the same greedy action, by pair (raw:t0; at the offset), clustered by game
+  s1040 / leg4000: 960 decisions; 0.0073 +- 0.0010; 0.0073 +- 0.0010
+
+== the registered readings (prereg.md, as change 7 amends them; a line is read when the point and its 2-SE interval agree): information for the run session, never a verdict
+  s1040 (the baseline): C (a) 0.027 +- 0.019, tau* 1.091 +- 0.031: every other network's C lines are read on its own (its C is under 0.1)
+  leg4000: C (a) 0.967 +- 0.082, tau* 0.643 +- 0.009: too flat: part of its KL is calibration  [registered]
+  leg4000: C less s1040's +0.941 +- 0.101, tau* over s1040's 0.589 +- 0.025: too flat: part of its KL is calibration
+  leg4000: G (raw:t0) less s1040's, same decisions: +0.1865 +- 0.0235: within 0.05 of s1040's, or above: its greedy play may be near teacher level
+  leg4000: G (at the offset) less s1040's, same decisions: +0.1865 +- 0.0235: within 0.05 of s1040's, or above: its greedy play may be near teacher level
+
+PASS  the summary prints every part
+PASS  torch was not imported
+40 of 40 cases pass

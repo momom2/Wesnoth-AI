@@ -1,0 +1,11 @@
+PASS sums_hold
+PASS hex_only_worse_reads_heavy
+PASS actor_only_worse_reads_not_heavy
+PASS one_game_reads_no_line
+PASS leg5000_decides
+PASS refuses_a_kl_off_its_reading
+PASS refuses_other_decisions
+PASS refuses_without_s1040
+PASS refuses_a_place_outside_its_law
+PASS refuses_a_network_without_a_reading
+10 of 10 pass

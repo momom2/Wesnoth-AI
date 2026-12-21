@@ -1,0 +1,97 @@
+summed from 2026-12-20 23:12:49, the run's last logged step 5308
+
+== s1040: 351 decisions, 2 game-sides; pass teacher_kl 0.17093; sanity PASS 
+  against the players' KL folder's game rows: worst decision 5.00e-08
+  code: HEAD 159da4b0cec1538849884380a9d09c8e85deea54, digest a2e8ebb27ef6 (310 files); read 2026-12-20 23:07:23 to 2026-12-20 23:07:56, the run's steps 5303 to 5304
+  checks: worst H_a_vs_b 1.1e-07, d_vs_pass_sides 0.0e+00, logp_a1_vs_pass 4.8e-07, logp_a1_vs_pass_rel 3.3e-07, logp_b1_vs_pass 3.3e-07, logp_c_path_vs_factors 2.4e-07, logp_factors_vs_pass 2.4e-07, lq_a_vs_b 7.6e-07, mass_a_raw 3.9e-07, mass_a_tau 8.9e-16, mass_b_raw 3.3e-07, mass_b_tau 8.9e-16, mass_c_tau 3.6e-07, mass_factors 3.6e-07, sampler_law_vs_its_log 1.8e-15; counts {"ab_compared": 351, "eo_changes_greedy": 7}
+  tau:                      1.0             0.9             0.8             0.7             0.6             0.5             0.4
+  KL (a):       0.1709 +- 0.0000 0.1989 +- 0.0000 0.2427 +- 0.0000 0.3096 +- 0.0000 0.4110 +- 0.0000 0.5682 +- 0.0000 0.8230 +- 0.0000
+  entropy (a):           0.7414          0.6700          0.5976          0.5241          0.4493          0.3733          0.2966
+  KL (b):       0.1709 +- 0.0000 0.1989 +- 0.0000 0.2427 +- 0.0000 0.3096 +- 0.0000 0.4110 +- 0.0000 0.5682 +- 0.0000 0.8230 +- 0.0000
+  entropy (b):           0.7414          0.6700          0.5976          0.5241          0.4493          0.3733          0.2966
+  KL (c):       0.1709 +- 0.0000 0.1970 +- 0.0000 0.2384 +- 0.0000 0.3019 +- 0.0000 0.3991 +- 0.0000 0.5506 +- 0.0000 0.7978 +- 0.0000
+  entropy (c):           0.7414          0.6727          0.6022          0.5298          0.4554          0.3790          0.3011
+  the players' own entropy at these decisions: 0.7454
+C:\Users\momom2\wt\audit_20261218\calibration_20261219\c1_calc.py:131: RuntimeWarning: Mean of empty slice
+  base = float(logged[sel].mean())
+C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Lib\site-packages\numpy\_core\_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+C:\Users\momom2\wt\audit_20261218\calibration_20261219\c1_calc.py:134: RuntimeWarning: Mean of empty slice
+  return base + float(nll(beta)[sel].mean())
+  best tau (a): 1.270 +- nan; KL there 0.1453 +- nan, at 1 0.1709; C 0.150 +- nan; entropy at 1 0.7414, at tau* 0.9314; the grid from the laws vs the rows: 2.1e-10
+  best tau (b): 1.270 +- nan; KL there 0.1453 +- nan, at 1 0.1709; C 0.150 +- nan; entropy at 1 0.7414, at tau* 0.9314; the grid from the laws vs the rows: 1.4e-09
+  best tau (c): 1.267 +- nan; KL there 0.1475 +- nan, at 1 0.1709; C 0.137 +- nan; the grid from the laws vs the rows: 3.2e-08
+  G (raw:t0): 0.6752 +- 0.0000; the network's own probability of that action 0.7289
+  G (raw:t0+eo-1.5): 0.6581 +- 0.0000; the network's own probability of that action 0.7212
+  by the logged action's kind: decisions; KL (a) at 1, at tau*(a); G; G at the offset
+      attack:    71; -0.0014, 0.0223; 0.9437; 0.9437
+        move:   219; 0.2412, 0.1948; 0.5799; 0.5799
+     recruit:    35; 0.0642, 0.0744; 0.6000; 0.6000
+    end_turn:    26; 0.1931, 0.1602; 0.8462; 0.6154
+  the greedy action's kind (columns) by the logged action's (rows): attack 68 3 0 0; move 6 206 5 2; recruit 1 4 30 0; end_turn 1 3 0 22
+
+== s1024: 351 decisions, 2 game-sides; pass teacher_kl 0.15862; sanity PASS 
+  against the players' KL folder's game rows: worst decision 5.00e-08
+  code: HEAD 159da4b0cec1538849884380a9d09c8e85deea54, digest a2e8ebb27ef6 (310 files); read 2026-12-20 23:07:56 to 2026-12-20 23:08:27, the run's steps 5304 to 5304
+  checks: worst H_a_vs_b 1.1e-07, d_vs_pass_sides 0.0e+00, logp_a1_vs_pass 3.5e-07, logp_a1_vs_pass_rel 3.0e-07, logp_b1_vs_pass 3.0e-07, logp_c_path_vs_factors 4.2e-07, logp_factors_vs_pass 3.0e-08, lq_a_vs_b 8.3e-07, mass_a_raw 3.0e-07, mass_a_tau 1.0e-15, mass_b_raw 3.0e-07, mass_b_tau 1.1e-15, mass_c_tau 3.6e-07, mass_factors 3.0e-07, sampler_law_vs_its_log 8.9e-16; counts {"ab_compared": 351, "eo_changes_greedy": 7}
+  tau:                      1.0             0.9             0.8             0.7             0.6             0.5             0.4
+  KL (a):       0.1586 +- 0.0000 0.1841 +- 0.0000 0.2251 +- 0.0000 0.2883 +- 0.0000 0.3851 +- 0.0000 0.5356 +- 0.0000 0.7807 +- 0.0000
+  entropy (a):           0.7511          0.6789          0.6058          0.5316          0.4563          0.3799          0.3030
+  KL (b):       0.1586 +- 0.0000 0.1841 +- 0.0000 0.2251 +- 0.0000 0.2883 +- 0.0000 0.3851 +- 0.0000 0.5356 +- 0.0000 0.7807 +- 0.0000
+  entropy (b):           0.7511          0.6789          0.6058          0.5316          0.4563          0.3799          0.3030
+  KL (c):       0.1586 +- 0.0000 0.1823 +- 0.0000 0.2207 +- 0.0000 0.2807 +- 0.0000 0.3734 +- 0.0000 0.5188 +- 0.0000 0.7569 +- 0.0000
+  entropy (c):           0.7511          0.6814          0.6101          0.5369          0.4618          0.3848          0.3063
+  the players' own entropy at these decisions: 0.7454
+  best tau (a): 1.243 +- nan; KL there 0.1377 +- nan, at 1 0.1586; C 0.132 +- nan; entropy at 1 0.7511, at tau* 0.9238; the grid from the laws vs the rows: 1.7e-10
+  best tau (b): 1.243 +- nan; KL there 0.1377 +- nan, at 1 0.1586; C 0.132 +- nan; entropy at 1 0.7511, at tau* 0.9238; the grid from the laws vs the rows: 2.8e-09
+  best tau (c): 1.237 +- nan; KL there 0.1400 +- nan, at 1 0.1586; C 0.118 +- nan; the grid from the laws vs the rows: 3.2e-08
+  G (raw:t0): 0.6752 +- 0.0000; the network's own probability of that action 0.7258
+  G (raw:t0+eo-1.5): 0.6581 +- 0.0000; the network's own probability of that action 0.7180
+  by the logged action's kind: decisions; KL (a) at 1, at tau*(a); G; G at the offset
+      attack:    71; 0.0065, 0.0276; 0.9296; 0.9296
+        move:   219; 0.2285, 0.1885; 0.5753; 0.5753
+     recruit:    35; 0.0163, 0.0356; 0.6571; 0.6571
+    end_turn:    26; 0.1772, 0.1480; 0.8462; 0.6154
+  the greedy action's kind (columns) by the logged action's (rows): attack 68 3 0 0; move 6 205 6 2; recruit 1 4 30 0; end_turn 1 3 0 22
+
+== leg4000: 351 decisions, 2 game-sides; pass teacher_kl 0.74536; sanity PASS 
+  against the players' KL folder's game rows: worst decision 5.00e-08
+  code: HEAD 159da4b0cec1538849884380a9d09c8e85deea54, digest a2e8ebb27ef6 (310 files); read 2026-12-20 23:08:27 to 2026-12-20 23:12:42, the run's steps 5304 to 5308
+  checks: worst H_a_vs_b 1.6e-07, d_vs_pass_sides 0.0e+00, logp_a1_vs_pass 4.9e-07, logp_a1_vs_pass_rel 2.9e-07, logp_b1_vs_pass 3.9e-07, logp_c_path_vs_factors 3.6e-07, logp_factors_vs_pass 2.4e-07, lq_a_vs_b 8.1e-07, mass_a_raw 2.9e-07, mass_a_tau 8.9e-16, mass_b_raw 2.9e-07, mass_b_tau 1.0e-15, mass_c_tau 4.8e-07, mass_factors 3.0e-07, sampler_law_vs_its_log 1.8e-15; counts {"ab_compared": 351, "eo_changes_greedy": 12}
+  tau:                      1.0             0.9             0.8             0.7             0.6             0.5             0.4
+  KL (a):       0.7454 +- 0.0000 0.7614 +- 0.0000 0.8030 +- 0.0000 0.8803 +- 0.0000 1.0104 +- 0.0000 1.2235 +- 0.0000 1.5805 +- 0.0000
+  entropy (a):           1.4750          1.3001          1.1303          0.9661          0.8075          0.6551          0.5092
+  KL (b):       0.7454 +- 0.0000 0.7614 +- 0.0000 0.8030 +- 0.0000 0.8803 +- 0.0000 1.0104 +- 0.0000 1.2235 +- 0.0000 1.5805 +- 0.0000
+  entropy (b):           1.4750          1.3001          1.1303          0.9661          0.8075          0.6551          0.5092
+  KL (c):       0.7454 +- 0.0000 0.7644 +- 0.0000 0.8060 +- 0.0000 0.8801 +- 0.0000 1.0035 +- 0.0000 1.2059 +- 0.0000 1.5469 +- 0.0000
+  entropy (c):           1.4750          1.3242          1.1730          1.0211          0.8687          0.7162          0.5641
+  the players' own entropy at these decisions: 0.7454
+  best tau (a): 1.031 +- nan; KL there 0.7445 +- nan, at 1 0.7454; C 0.001 +- nan; entropy at 1 1.4750, at tau* 1.5306; the grid from the laws vs the rows: 3.3e-10
+  best tau (b): 1.031 +- nan; KL there 0.7445 +- nan, at 1 0.7454; C 0.001 +- nan; entropy at 1 1.4750, at tau* 1.5306; the grid from the laws vs the rows: 1.4e-09
+  best tau (c): 1.069 +- nan; KL there 0.7420 +- nan, at 1 0.7454; C 0.004 +- nan; the grid from the laws vs the rows: 4.5e-08
+  G (raw:t0): 0.5185 +- 0.0000; the network's own probability of that action 0.5711
+  G (raw:t0+eo-1.5): 0.5157 +- 0.0000; the network's own probability of that action 0.5635
+  by the logged action's kind: decisions; KL (a) at 1, at tau*(a); G; G at the offset
+      attack:    71; 0.3016, 0.3078; 0.8169; 0.8310
+        move:   219; 0.9978, 0.9938; 0.3881; 0.3973
+     recruit:    35; 0.6023, 0.5989; 0.4857; 0.4857
+    end_turn:    26; 0.0237, 0.0333; 0.8462; 0.6923
+  the greedy action's kind (columns) by the logged action's (rows): attack 64 5 0 2; move 9 194 6 10; recruit 0 6 29 0; end_turn 1 3 0 22
+
+== the same greedy action, by pair (raw:t0; at the offset), clustered by game
+  s1040 / s1024: 351 decisions; 0.9487 +- 0.0000; 0.9487 +- 0.0000
+  s1040 / leg4000: 351 decisions; 0.5954 +- 0.0000; 0.5897 +- 0.0000
+  s1024 / leg4000: 351 decisions; 0.6011 +- 0.0000; 0.5954 +- 0.0000
+
+== the registered readings (prereg.md, as change 7 amends them; a line is read when the point and its 2-SE interval agree): information for the run session, never a verdict
+  s1040 (the baseline): C (a) 0.150 +- nan, tau* 1.270 +- nan: every other network's C lines are read relative to it (its C is 0.1 or more)
+  s1024: C (a) 0.132 +- nan, tau* 1.243 +- nan: between the registered lines
+  s1024: C less s1040's -0.018 +- nan, tau* over s1040's 0.978 +- nan: between the registered lines  [registered]
+  s1024: G (raw:t0) less s1040's, same decisions: +0.0000 +- 0.0000: within 0.05 of s1040's, or above: its greedy play may be near teacher level
+  s1024: G (at the offset) less s1040's, same decisions: +0.0000 +- 0.0000: within 0.05 of s1040's, or above: its greedy play may be near teacher level
+  leg4000: C (a) 0.001 +- nan, tau* 1.031 +- nan: between the registered lines
+  leg4000: C less s1040's -0.149 +- nan, tau* over s1040's 0.812 +- nan: between the registered lines  [registered]
+  leg4000: G (raw:t0) less s1040's, same decisions: -0.1567 +- 0.0000: more than 0.15 below s1040's: it is not
+  leg4000: G (at the offset) less s1040's, same decisions: -0.1425 +- 0.0000: between the registered lines
+
+summed until 2026-12-20 23:12:49 (1 s), the run's last logged step 5308

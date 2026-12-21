@@ -1,0 +1,14 @@
+2026-12-20 23:07:21,135 c1_read INFO start: mode game, networks ['s1040', 's1024', 'leg4000']
+2026-12-20 23:07:21,254 c1_read INFO code: HEAD 159da4b0cec1538849884380a9d09c8e85deea54, digest a2e8ebb27ef6 (310 files)
+2026-12-20 23:07:22,707 c1_read INFO the reference's end_turn offset -1.5
+2026-12-20 23:07:23,918 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-20 23:07:24,318 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-20 23:07:56,028 k1_pair INFO s1040: group 1 of 1: 2 game-sides, 351 decisions, 210 steps in 31.5 s
+2026-12-20 23:07:56,410 c1_pass INFO s1040 (game): 351 decisions; pass teacher_kl 0.17093; KL at tau 1: a 0.17093 b 0.17093 c 0.17093; best tau: a 1.270 (KL 0.1453, C 0.150), b 1.270, c 1.267 (KL 0.1475); G 0.6752, G(eo) 0.6581; sanity PASS []; 32 s
+2026-12-20 23:07:56,705 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-20 23:08:27,400 k1_pair INFO s1024: group 1 of 1: 2 game-sides, 351 decisions, 210 steps in 30.5 s
+2026-12-20 23:08:27,757 c1_pass INFO s1024 (game): 351 decisions; pass teacher_kl 0.15862; KL at tau 1: a 0.15862 b 0.15862 c 0.15862; best tau: a 1.243 (KL 0.1377, C 0.132), b 1.243, c 1.237 (KL 0.1400); G 0.6752, G(eo) 0.6581; sanity PASS []; 31 s
+2026-12-20 23:08:28,476 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-20 23:12:42,408 k1_pair INFO leg4000: group 1 of 1: 2 game-sides, 351 decisions, 210 steps in 253.6 s
+2026-12-20 23:12:42,811 c1_pass INFO leg4000 (game): 351 decisions; pass teacher_kl 0.74536; KL at tau 1: a 0.74536 b 0.74536 c 0.74536; best tau: a 1.031 (KL 0.7445, C 0.001), b 1.031, c 1.069 (KL 0.7420); G 0.5185, G(eo) 0.5157; sanity PASS []; 255 s
+2026-12-20 23:12:42,824 c1_read INFO done at 23:12:42; the run's step 5308

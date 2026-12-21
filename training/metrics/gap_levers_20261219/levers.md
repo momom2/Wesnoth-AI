@@ -535,8 +535,8 @@ session names.
   - The weights' norm is 798.5, 798.9 and 799.2 at steps 3,000, 4,000
     and 5,000.
   - Code and output: `d1_distance.py` and `d1_distance.json` in the
-    calibration reading's folder (`training/metrics/calibration_20261219/`
-    once recorded; registered there as D1 before the reading). It read
+    calibration reading's folder (`training/metrics/calibration_20261219/`;
+    registered there as D1 before the reading). It read
     the four legs' `pi.pt` (`weights_only=True`), 188 trained tensors,
     on the CPU at Idle priority on 4 threads, through that folder's
     guard (GO from step 5,300 logged); the three pairs took 0.3 to 0.5 s
@@ -561,6 +561,20 @@ session names.
 - **What it gives.** Whether the moves' gap lies in which unit moves or in
   which hex it goes to. Only an answer heavy on the hex would give lever 4
   a reason.
+- **Read 2026-12-21: not heavy on the hex.** It was read from the
+  calibration reading's rows, which hold each factor's law, with no
+  change to `k1_pair`. Its rule was registered there before the
+  students' rows existed (`training/metrics/calibration_20261219/prereg.md`,
+  "D3 from the stored rows" and "Result").
+  - leg5000's gap to s1040 is 0.626 ± 0.051 nats a decision, and moves
+    hold 0.519 of it (83%). Of the moves' gap, which hex holds 57% and
+    which unit 41%.
+  - The hex's share is S_hex 0.571 ± 0.016, short of the line (S_hex −
+    2 SE ≥ 0.6). The ratio Q of the hex's cross-entropy ratio to the
+    unit's is 1.379 ± 0.051, past its line (1.25). Both were needed.
+  - So D3 gives lever 4 no reason, and it stays last on weak evidence.
+  - The same reading says the gap is ranking, not calibration: no
+    temperature lowers the students' KL (C 0.001 ± 0.002 at step 5,000).
 
 **D4. Adam's second moments** (minutes, from `state.pt` at a stop).
 - **What.** The share of `exp_avg_sq` under 10 ε, and of coordinates that

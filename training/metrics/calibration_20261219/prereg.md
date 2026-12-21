@@ -809,3 +809,161 @@ Idle priority, 4 threads) after the probe's summary has written
 `d3_factors.json`. Before the probe's rows of the students exist, it is
 tested only on the one-game rows (`--mode game`), after this section is
 written.
+
+## Result (2026-12-21, 02:10 local; the run's last logged step 5,417)
+
+Written after the probe, its summary and D3 ran as registered. Every
+number below is from `c1_sum.txt` and `d3_factors.txt` in this folder.
+
+### In short
+
+- **Every network read PASS on every sanity bar**, leg5000 included (it
+  ran after the guard held it ten minutes at steps 5,399 and 5,400).
+- **C1: the students' gap is ranking, not calibration.** No temperature
+  lowers their KL from the players:
+  - leg4000: C 0.000 ± 0.001, tau* 1.014 ± 0.018;
+  - leg5000: C 0.001 ± 0.002, tau* 1.024 ± 0.023.
+
+  The line "C + 2 SE < 0.10: the gap is ranking" is read for every
+  network. s1040's C is 0.057 ± 0.021, under 0.10, so each network's
+  lines are read on its own C, as change 7 registered.
+- **Their laws are twice as spread as the players', and that spread is
+  not a temperature.** leg5000's entropy is 1.43 at the players'
+  decisions, the players' own 0.72. Sharpening it raises its KL: 0.733 at
+  tau 1, 0.786 at 0.8, 0.982 at 0.6. The extra spread is mass on actions
+  the players do not take, not a too-flat law over the right ones.
+- **G: the greedy decode picks the players' action 0.14 less often than
+  s1040's.** leg5000 reads 0.566 ± 0.018 against s1040's 0.706 ± 0.012;
+  on the same decisions the difference is −0.140 ± 0.013 (leg4000:
+  −0.155 ± 0.008). Both lie between the registered lines (neither within
+  0.05 nor past −0.15 with two standard errors). At the reference's
+  offset: −0.137 ± 0.013 and −0.152 ± 0.009.
+- **So this reading recommends no PURE match at the reference's decode.**
+  Nothing in it says the student's greedy or low-temperature play is
+  stronger than its `raw:t1` leg matches show.
+- **The control, s1024 against s1040:** C 0.041 ± 0.019, tau* 1.102 ±
+  0.030; G +0.0004 ± 0.0014 (within 0.05: near teacher level, as
+  expected of a teacher). Its greedy action is s1040's at 97.3% of the
+  decisions; the students' at 62 to 63%.
+- **D3, the registered reading (leg5000's): not heavy on the hex.** At
+  moves S_hex is 0.571 ± 0.016, short of its line (S_hex − 2 SE ≥ 0.6),
+  while Q is 1.379 ± 0.051, past its own (Q − 2 SE ≥ 1.25). Both are
+  needed, so **D3 gives lever 4 no reason, and lever 4 stays last on
+  weak evidence.** leg4000 reads the same way (S_hex 0.572 ± 0.014, Q
+  1.439 ± 0.068).
+
+### Where the student's gap lies (D3, leg5000 against s1040)
+
+The gap is 0.626 ± 0.051 nats a decision (KL 0.733 less s1040's 0.107).
+By the kind of the logged action, each kind's part of that gap:
+
+| Kind | Decisions | Part of the gap | Share | Within the kind |
+|---|---|---|---|---|
+| move | 3,089 | 0.519 ± 0.039 | 83% | which unit 41%, which hex 57%, move or attack 1.5% |
+| attack | 1,135 | 0.062 ± 0.005 | 10% | which unit 35%, move or attack 32%, weapon 24%, target 9% |
+| recruit | 397 | 0.043 ± 0.015 | 7% | which unit type (the actor's recruit slot) 56%, the hex 44% |
+| end_turn | 335 | 0.002 ± 0.004 | 0% | |
+
+(The factors are the sampler's, `wesnoth_ai/action_sampler.py`
+`ActionPriors`: the actor, then for a unit the type, ATTACK or MOVE,
+its target and its weapon; for a recruit slot, the hex.)
+
+- At moves the student's cross-entropy is 1.56 times s1040's on which
+  unit moves and 2.15 times on which hex it goes to.
+- **From leg4000 to leg5000** the gap fell 0.096 nats a decision, and
+  moves carry all of it (0.616 to 0.519). Attacks went from 0.050 to
+  0.062 and recruits from 0.055 to 0.043. Neither change is read: their
+  unpaired errors are about 0.009 and 0.020, and nothing about them was
+  registered.
+- C1's KL by kind says the same (leg5000 against s1040, at tau 1):
+  moves 0.963 against 0.131, recruits 0.609 against 0.068, attacks
+  0.301 against 0.031, end_turn 0.220 against 0.195.
+
+### Sanity, in figures
+
+- **Bar 1:** for s1040, s1024 and leg4000, forms (a), (b) and (c) at
+  tau 1 reproduce the CPU readings within 3e-8 nats (bar 1e-4), with
+  4,956 decisions and 15 game-sides each. leg5000 has no CPU row and is
+  held to the card (bar 2).
+- **Bar 2:** leg4000 reads 5.8e-5 above probe.jsonl's step-4,000 row and
+  leg5000 1.5e-5 above step 5,000's (bar 0.005, float16 on the card
+  against float32 here).
+- **Bars 3 to 11:** PASS for each network; `c1_sum.txt`'s "checks" lines
+  hold the worst figure of each. Bar 8 compared (a) and (b) at all 4,956
+  decisions (`ab_compared`), so none was set aside for a factor that
+  underflowed.
+- **D3's checks:** each network's `kl_a` at tau 1 within 2.9e-8 of its
+  reading, and its factors summing to its KL less s1040's within 3.1e-8
+  (bar 1e-6).
+- **Recorded, not failing:** the offset changes the greedy action at 88
+  (s1040), 86 (s1024), 132 (leg4000) and 149 (leg5000) of 4,956
+  decisions.
+
+### A flaw of the text, not of the numbers
+
+D3's line "most of the gap" names the factor with the largest part. For
+s1024, whose gap to s1040 is negative (−0.0098 ± 0.0053), it names
+`type`, the only factor with a positive part; that means nothing. The
+registered reading is leg5000's, whose gap is positive.
+
+### The jobs, for departure 15's first window (steps 5,201 to 5,600)
+
+CPU only, Idle priority, 4 threads, through this folder's guard;
+`jobs.log` holds them.
+
+| Job | Local time | The run's steps |
+|---|---|---|
+| D1 (`d1_distance.cmd`) | 2026-12-20 23:06:50 to 23:06:55 | 5,302 |
+| The one-game check (`c1_read.cmd --game s0678`) | 23:07:21 to 23:12:43 | 5,303 to 5,308 |
+| Its summary (`c1_sum.cmd --mode game`) | 23:12:49 (1 s) | 5,308 |
+| The probe (`c1_read.cmd`) | 23:12:57 to 2026-12-21 02:06:51 | 5,308 to 5,416 |
+| (held by the guard) | 01:36:43 to 01:46:43 | 5,399 and 5,400 |
+| D3's tests and its one-game run (`d3_tests.cmd`, `d3_factors.cmd --mode game`) | 23:44, seconds | about 5,330 |
+| The summary (`c1_sum.cmd`) | 02:07:07 to 02:07:46 | 5,416 to 5,417 |
+| D3 (`d3_factors.cmd`) | 02:08:00 (0.7 s) | 5,417 |
+
+The run session's own jobs beside them, by its notes: its token-counted
+reading 23:02:35 to 23:06:30 and a memory sampler 23:06:58 to 23:11:54
+(2026-12-20), three host tests 01:49 to 01:55 and a third sampler from
+01:55 (2026-12-21).
+
+### Files
+
+- **Code:** `c1_*.py`, `d1_distance.py`, `d3_factors.py`, with the `.cmd`
+  wrappers. The wrappers' `K1_REPO` was a clean worktree of `main` at
+  159da4b0 (`c1_code.py` read its digest, a2e8ebb27ef6, 310 files, at
+  every network's start and end), removed after this record. To run
+  again, check out 159da4b0 into a worktree and point `K1_REPO` at it.
+- **Tests:** `c1_guardtest.py` (56 of 56), `c1_posttest.py` (40 of 40)
+  and `d3_factorstest.py` (10 of 10), with their logs.
+- **Results:** `c1_checks.jsonl` and `c1_readings.jsonl` (each network's
+  row), `c1_sum.txt` and `c1_sum_--mode_game.txt`, `d1_distance.json`,
+  `d3_factors.txt` and `.json` (and `_game`), the logs, `jobs.log` and
+  `c1_state_polls.log`.
+- **The per-decision rows:** `c1_rows/game_*.json` and
+  `c1_rows/probe_*.json.gz`.
+- **Not tracked: the stored laws** (`c1_rows/<mode>_<net>.npz`, 1.9 MB a
+  one-game file and 30 MB a probe file), which C1's grid bar and D3
+  read. The reading writes them again from the same code and
+  checkpoints, deterministically on the CPU. Their sha256:
+
+      ce9bfd4bf18a0a3e9f0b456c6a1ec2ca2acab9e80a4993d156f637cd045f64a8  game_leg4000.npz
+      a607b9f8d336709dded1b544962a3bfd5dff589c229307b1a8f20ead849adc5a  game_s1024.npz
+      13034fdb0dfab0cb0196679f6a1d57afe36897cc3d19b8e8b8f5d24ff51dcded  game_s1040.npz
+      42f6c01f0023278ae780b1dd35d89b5a5567125fe0989d6de774a699cb308510  probe_leg4000.npz
+      8a66a46119b7d9e47a38a090ad9048b2bec644625fe2ed2f5fde583a7e7f170a  probe_leg5000.npz
+      f12f7a6d8d81c3d87e43d1ef9c1814cfd1b8dbf3dc296eb2dd2b6c011ee4291c  probe_s1024.npz
+      fbbca32e8a7c3378600fed99538740d18d34421e1da3fed000819105b2451694  probe_s1040.npz
+
+### What it means for the run (information only)
+
+- Nothing about the decode would recover strength: the student's extra
+  spread costs KL at every temperature, and its greedy play is not near
+  its teachers'.
+- The gap is where play is hardest to copy, moves, a little more in
+  which hex than in which unit, and not enough on the hex to make the
+  architecture a reason.
+- With D1 (the weights mostly jitter) and departure 15's first counted
+  row (the average of the weights reads 0.136 nats below the weights of
+  record at step 5,400), it points at the steps' noise rather than at
+  the decode or the architecture.

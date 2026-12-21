@@ -1,0 +1,78 @@
+PASS  last logged 5,299 (5,300 being taken): got 'wait', want 'wait'
+PASS  last logged 5,300 (5,301 being taken): got 'go', want 'go'
+PASS  last logged 5,579 (5,580 being taken): got 'go', want 'go'
+PASS  last logged 5,580 (5,581 being taken): got 'end', want 'end'
+PASS  last logged 5,580 with a STOP: got 'end', want 'end'
+PASS  5,580 read, then LEG_OPEN gone: END from the step read: got 'end', want 'end'
+PASS  5,580 never read (no LEG_OPEN): WAIT, not END: got ('wait', None), want ('wait', None)
+PASS  5,450 without LEG_OPEN: got 'wait', want 'wait'
+PASS  5,450 with a STOP: got 'wait', want 'wait'
+PASS  5,450 with LAUNCH_WAIT: got 'wait', want 'wait'
+PASS  5,450, pause folder without ENDED: got 'wait', want 'wait'
+PASS  5,450, pause folder with ENDED: got 'go', want 'go'
+PASS  5,450 not yet written by the process: WAIT, log.jsonl never opened: got ('wait', None, 0), want ('wait', None, 0)
+PASS  LEG_OPEN and no log.jsonl: got 'wait', want 'wait'
+PASS  log.jsonl with no step: got 'wait', want 'wait'
+PASS  last logged 5,400 (the averages' probe): got 'wait', want 'wait'
+PASS  5,450 without probe_ema.jsonl: got 'wait', want 'wait'
+PASS  5,580 without probe_ema.jsonl: END first: got 'end', want 'end'
+PASS  the old window's first step (5,100 logged) with the averages: got 'wait', want 'wait'
+PASS  5,349 logged, the relaunch's process of 49 steps since a start at 5,300: got 'wait', want 'wait'
+PASS  5,300 logged, the relaunch's 100 steps with one of them apart: got 'wait', want 'wait'
+PASS  5,300 logged, the relaunch's process with its first 100 steps: got 'go', want 'go'
+PASS  5,300 logged, the stop missed: one process since 5,001, no averages: got 'wait', want 'wait'
+2026-12-20 02:06:03,886 c1_guard INFO guard: waiting before a group: no probe_ema.jsonl in C:\Users\momom2\wt\audit_20261218\calibration_20261219\c1_test\tmpou_zdnra\run_averages: departure 15's averages have not been probed (sleep 60 s)
+2026-12-20 02:06:03,888 c1_guard INFO guard clear after 60 s; going on with a group
+PASS  wait_clear without the averages: sleeps once, goes on once they are probed: got 60.0, want 60.0
+PASS  last logged 5,401: got 'go', want 'go'
+PASS  last logged 5,399 (the step before the averages' probe): got 'wait', want 'wait'
+PASS  last logged 5,398: got 'go', want 'go'
+PASS  a new process at 5,350 with 10 steps: got ('wait', 10), want ('wait', 10)
+PASS  a new process with 99 counting steps: got 'wait', want 'wait'
+PASS  a new process with 100 counting steps: got 'go', want 'go'
+PASS  100 steps, one with its layers apart: got 'wait', want 'wait'
+PASS  101 steps, one with its layers apart: got 'go', want 'go'
+PASS  50 old steps and 60 new ones: got 'wait', want 'wait'
+PASS  100 counting steps 150 KB from the end (the tail read again, longer): got 'go', want 'go'
+PASS  the 100th counting step logged: WAIT, then GO: got ('wait', 'go'), want ('wait', 'go')
+PASS  summary at 5,651, its process past its 100 steps: got 'go', want 'go'
+PASS  summary at 5,651, a new process of 50 steps: got 'wait', want 'wait'
+PASS  summary at 5,299: got 'wait', want 'wait'
+PASS  summary at 5,580 (the steps before the stop): got 'wait', want 'wait'
+PASS  summary at 5,600: got 'wait', want 'wait'
+PASS  summary at 5,579: got 'go', want 'go'
+PASS  a row being written after step 5,450: got 5450, want 5450
+PASS  a last row with no step: got 5450, want 5450
+PASS  the last step 90 KB from the end (the tail read again, longer): got 5350, want 5350
+PASS  an empty log.jsonl: got None, want None
+PASS  blocked() at GO: got None, want None
+PASS  blocked() at WAIT gives why: got True, want True
+PASS  blocked() at END raises WindowOver: got 'raised', want 'raised'
+2026-12-20 02:06:04,077 c1_guard INFO guard: waiting before a stand-in group: the run's step 5299 is logged: its step 5300 is before the window's first step 5301 (sleep 60 s)
+2026-12-20 02:06:04,078 c1_guard INFO guard: waiting before a stand-in group: the run's step 5299 is logged: its step 5300 is before the window's first step 5301 (sleep 60 s)
+2026-12-20 02:06:04,083 c1_guard INFO guard clear after 120 s; going on with a stand-in group
+PASS  wait_clear before the window: sleeps 60 s twice, then goes on at 5,300 logged: got (120.0, [60.0, 60.0]), want (120.0, [60.0, 60.0])
+2026-12-20 02:06:04,090 c1_guard INFO guard: waiting before a group: a STOP file stands in C:\Users\momom2\wt\audit_20261218\calibration_20261219\c1_test\tmpou_zdnra\run_stop (sleep 60 s)
+2026-12-20 02:06:04,093 c1_guard INFO guard clear after 60 s; going on with a group
+PASS  wait_clear with a STOP: sleeps once, goes on once it is gone: got 60.0, want 60.0
+PASS  wait_clear past the window raises WindowOver without sleeping: got ('raised', []), want ('raised', [])
+      why: the run's step 5580 is logged: its step 5581 is past the window's last step 5580
+PASS  the step read again only after 10 s: got (5450, 5450, 5451), want (5450, 5450, 5451)
+PASS  the lock taken: got None, want None
+PASS  the lock holds this process: got 12788, want 12788
+PASS  the lock refused while a live reading holds it: got True, want True
+PASS  the lock released: got False, want False
+2026-12-20 02:06:04,135 c1_record WARNING a lock of a process no longer alive is removed: {'pid': 2147483644, 'started': 'a stand-in', 'args': [], 'alive': False}
+PASS  a lock of a process no longer alive: taken over: got None, want None
+PASS  a lock not whole: refused: got True, want True
+PASS  no one-game check: refused: got True, want True
+PASS  leg4000's check FAIL: refused: got True, want True
+PASS  all PASS, a later 'not read' row: open: got None, want None
+PASS  a later FAIL of s1024: refused: got True, want True
+      the code at C:\Users\momom2\wt\c1code: HEAD 159da4b0cec1538849884380a9d09c8e85deea54, digest a2e8ebb27ef6, 310 files, changes [], core ['__init__.py', 'wesnoth_core.pyd'], read in 0.10 s
+PASS  the code's identity: a digest of its files, and the installed core: got (64, True, True), want (64, True, True)
+PASS  the same code reads the same: got None, want None
+PASS  a changed digest reads as changed: got True, want True
+PASS  torch was not imported: got False, want False
+66 of 66 cases pass
+the real run, read only: ('wait', "no probe_ema.jsonl in C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching: departure 15's averages have not been probed"); the summary: ('wait', "no probe_ema.jsonl in C:\\Users\\momom2\\wesnoth_runs\\large_network\\teaching: departure 15's averages have not been probed"); step 5016

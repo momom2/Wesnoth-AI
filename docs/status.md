@@ -40,7 +40,13 @@ where things stand.
     `training/metrics/gap_levers_20261219/levers.md`. Its reading D1
     (2026-12-20) bears that out: over each 1,000 steps from 2,000 to
     5,000 the weights moved about 22 on its scale, under the 30 to 32
-    that pure jitter reads, so they mostly jitter.
+    that pure jitter reads, so they mostly jitter. The calibration
+    reading (2026-12-21, `training/metrics/calibration_20261219/`):
+    the gap is ranking, not calibration (no temperature lowers the
+    student's KL), its greedy decode picks the players' action 0.14
+    less often than round 1040's network, and 83% of the gap lies in
+    moves, a little more in which hex than which unit (D3: not heavy
+    on the hex as registered).
   - **Steps 4,623 to 5,200 ran on 0.54.6 (554355c3)** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note

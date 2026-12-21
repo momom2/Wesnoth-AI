@@ -1,0 +1,101 @@
+2026-12-19 22:06:17 reading: wait (the run's step 4924 is logged: its step 4925 is before the window's first step 5101); summary: wait; the run's last logged step 4924
+2026-12-19 22:21:17 reading: wait (the run's step 4934 is logged: its step 4935 is before the window's first step 5101); summary: wait; the run's last logged step 4934
+2026-12-19 22:36:18 reading: wait (the run's step 4945 is logged: its step 4946 is before the window's first step 5101); summary: wait; the run's last logged step 4945
+2026-12-19 22:51:18 reading: wait (the run's step 4951 is logged: its step 4952 is before the window's first step 5101); summary: wait; the run's last logged step 4951
+2026-12-19 23:06:18 reading: wait (the run's step 4959 is logged: its step 4960 is before the window's first step 5101); summary: wait; the run's last logged step 4959
+2026-12-19 23:21:18 reading: wait (the run's step 4967 is logged: its step 4968 is before the window's first step 5101); summary: wait; the run's last logged step 4967
+2026-12-19 23:36:18 reading: wait (the run's step 4976 is logged: its step 4977 is before the window's first step 5101); summary: wait; the run's last logged step 4976
+2026-12-19 23:51:18 reading: wait (the run's step 4984 is logged: its step 4985 is before the window's first step 5101); summary: wait; the run's last logged step 4984
+2026-12-20 00:06:19 reading: wait (the run's step 4993 is logged: its step 4994 is before the window's first step 5101); summary: wait; the run's last logged step 4993
+2026-12-20 00:21:19 reading: wait (no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 00:36:19 reading: wait (no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 00:51:19 reading: wait (no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 01:06:19 reading: wait (no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 01:21:19 reading: wait (no LEG_OPEN in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 01:36:19 reading: wait (the run's step 5001 is logged: its step 5002 is before the window's first step 5101); summary: wait; the run's last logged step 5001
+2026-12-20 01:51:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5009
+2026-12-20 02:06:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5016
+2026-12-20 02:21:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5024
+2026-12-20 02:36:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5030
+2026-12-20 02:51:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5039
+2026-12-20 03:06:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5049
+2026-12-20 03:21:20 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5061
+2026-12-20 03:36:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5069
+2026-12-20 03:51:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5079
+2026-12-20 04:06:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5089
+2026-12-20 04:21:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5099
+2026-12-20 04:36:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5108
+2026-12-20 04:51:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5118
+2026-12-20 05:06:21 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5128
+2026-12-20 05:21:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5135
+2026-12-20 05:36:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5142
+2026-12-20 05:51:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5153
+2026-12-20 06:06:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5157
+2026-12-20 06:21:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5165
+2026-12-20 06:36:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5175
+2026-12-20 06:51:22 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5184
+2026-12-20 07:06:23 reading: wait (no probe_ema.jsonl in C:\Users\momom2\wesnoth_runs\large_network\teaching: departure 15's averages have not been probed); summary: wait; the run's last logged step 5192
+2026-12-20 07:21:23 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 07:36:23 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 07:51:23 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 08:06:23 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 08:21:23 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 08:36:23 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 08:51:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 09:06:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 09:21:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 09:36:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 09:51:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 10:06:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 10:21:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 10:36:24 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 10:51:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 11:06:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 11:21:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 11:36:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 11:51:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 12:06:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 12:21:25 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 12:36:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 12:51:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 13:06:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 13:21:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 13:36:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 13:51:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 14:06:26 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 14:21:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 14:36:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 14:51:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 15:06:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 15:21:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 15:36:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 15:51:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 16:06:27 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 16:21:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 16:36:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 16:51:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 17:06:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 17:21:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 17:36:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 17:51:28 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 18:06:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 18:21:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 18:36:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 18:51:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 19:06:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 19:21:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 19:36:29 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 19:51:30 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 20:06:30 reading: wait (a STOP file stands in C:\Users\momom2\wesnoth_runs\large_network\teaching); summary: wait; the run's last logged step None
+2026-12-20 20:21:30 reading: wait (the run's step 5204 is logged: its step 5205 is before the window's first step 5301); summary: wait; the run's last logged step 5204
+2026-12-20 20:36:30 reading: wait (the run's step 5211 is logged: its step 5212 is before the window's first step 5301); summary: wait; the run's last logged step 5211
+2026-12-20 20:51:30 reading: wait (the run's step 5220 is logged: its step 5221 is before the window's first step 5301); summary: wait; the run's last logged step 5220
+2026-12-20 21:06:30 reading: wait (the run's step 5229 is logged: its step 5230 is before the window's first step 5301); summary: wait; the run's last logged step 5229
+2026-12-20 21:21:30 reading: wait (the run's step 5238 is logged: its step 5239 is before the window's first step 5301); summary: wait; the run's last logged step 5238
+2026-12-20 21:36:31 reading: wait (the run's step 5245 is logged: its step 5246 is before the window's first step 5301); summary: wait; the run's last logged step 5245
+2026-12-20 21:51:31 reading: wait (the run's step 5257 is logged: its step 5258 is before the window's first step 5301); summary: wait; the run's last logged step 5257
+2026-12-20 22:06:31 reading: wait (the run's step 5266 is logged: its step 5267 is before the window's first step 5301); summary: wait; the run's last logged step 5266
+2026-12-20 22:21:31 reading: wait (the run's step 5274 is logged: its step 5275 is before the window's first step 5301); summary: wait; the run's last logged step 5274
+2026-12-20 22:36:31 reading: wait (the run's step 5284 is logged: its step 5285 is before the window's first step 5301); summary: wait; the run's last logged step 5284
+2026-12-20 22:51:31 reading: wait (the run's step 5294 is logged: its step 5295 is before the window's first step 5301); summary: wait; the run's last logged step 5294
+2026-12-20 23:06:31 reading: go (the run's step 5302 is logged; its process holds its first 100 counting steps); summary: go; the run's last logged step 5302

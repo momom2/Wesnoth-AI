@@ -1,0 +1,41 @@
+2026-12-20 23:12:57,003 c1_read INFO start: mode probe, networks ['s1040', 's1024', 'leg4000', 'leg5000']
+2026-12-20 23:12:57,126 c1_read INFO code: HEAD 159da4b0cec1538849884380a9d09c8e85deea54, digest a2e8ebb27ef6 (310 files)
+2026-12-20 23:12:58,577 c1_read INFO the reference's end_turn offset -1.5
+2026-12-20 23:12:59,806 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-20 23:13:00,105 replay_dataset INFO Loaded 356 unit types from unit_stats.json
+2026-12-20 23:13:32,369 k1_pair INFO s1040: group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 29.8 s
+2026-12-20 23:15:12,922 k1_pair INFO s1040: group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 100.6 s
+2026-12-20 23:19:19,187 k1_pair INFO s1040: group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 246.3 s
+2026-12-20 23:21:51,657 k1_pair INFO s1040: group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 152.5 s
+2026-12-20 23:21:55,689 c1_pass INFO s1040 (probe): 4956 decisions; pass teacher_kl 0.10712; KL at tau 1: a 0.10712 b 0.10712 c 0.10712; best tau: a 1.126 (KL 0.1010, C 0.057), b 1.126, c 1.127 (KL 0.1015); G 0.7056, G(eo) 0.6939; sanity PASS []; 532 s
+2026-12-20 23:21:56,107 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-20 23:22:29,353 k1_pair INFO s1024: group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 30.9 s
+2026-12-20 23:24:13,937 k1_pair INFO s1024: group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 104.6 s
+2026-12-20 23:28:19,540 k1_pair INFO s1024: group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 245.6 s
+2026-12-20 23:30:53,123 k1_pair INFO s1024: group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 153.6 s
+2026-12-20 23:30:56,791 c1_pass INFO s1024 (probe): 4956 decisions; pass teacher_kl 0.09732; KL at tau 1: a 0.09732 b 0.09732 c 0.09732; best tau: a 1.102 (KL 0.0933, C 0.041), b 1.102, c 1.100 (KL 0.0938); G 0.7060, G(eo) 0.6955; sanity PASS []; 537 s
+2026-12-20 23:30:57,625 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-20 23:35:30,709 k1_pair INFO leg4000: group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 270.8 s
+2026-12-20 23:48:08,610 k1_pair INFO leg4000: group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 757.9 s
+2026-12-21 00:21:38,019 k1_pair INFO leg4000: group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 2009.4 s
+2026-12-21 00:42:10,370 k1_pair INFO leg4000: group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 1232.4 s
+2026-12-21 00:42:14,452 c1_pass INFO leg4000 (probe): 4956 decisions; pass teacher_kl 0.82865; KL at tau 1: a 0.82865 b 0.82865 c 0.82865; best tau: a 1.014 (KL 0.8285, C 0.000), b 1.014, c 1.036 (KL 0.8277); G 0.5508, G(eo) 0.5416; sanity PASS []; 4273 s
+2026-12-21 00:42:15,332 encoder INFO encoder vocab frozen at 237 unit types and 7 factions
+2026-12-21 00:46:41,567 k1_pair INFO leg5000: group 1 of 4: 3 game-sides, 489 decisions, 202 steps in 263.6 s
+2026-12-21 00:59:39,290 k1_pair INFO leg5000: group 2 of 4: 4 game-sides, 941 decisions, 259 steps in 777.7 s
+2026-12-21 01:33:25,171 k1_pair INFO leg5000: group 3 of 4: 4 game-sides, 2203 decisions, 714 steps in 2025.9 s
+2026-12-21 01:36:43,386 k1_pair INFO leg5000: group 4 dropped: the run's step 5399 is logged: the averages' probe of step 5400 runs before step 5401; read again once the guard opens
+2026-12-21 01:36:43,386 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5399 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:37:43,388 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5399 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:38:43,390 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5399 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:39:43,393 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:40:43,395 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:41:43,398 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:42:43,400 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:43:43,401 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:44:43,404 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:45:43,407 c1_guard INFO guard: waiting before leg5000: group 4 of 4: the run's step 5400 is logged: the averages' probe of step 5400 runs before step 5401 (sleep 60 s)
+2026-12-21 01:46:43,409 c1_guard INFO guard clear after 600 s; going on with leg5000: group 4 of 4
+2026-12-21 02:06:46,840 k1_pair INFO leg5000: group 4 of 4: 4 game-sides, 1323 decisions, 366 steps in 1203.4 s
+2026-12-21 02:06:50,466 c1_pass INFO leg5000 (probe): 4956 decisions; pass teacher_kl 0.73300; KL at tau 1: a 0.73300 b 0.73300 c 0.73300; best tau: a 1.024 (KL 0.7325, C 0.001), b 1.024, c 1.033 (KL 0.7322); G 0.5660, G(eo) 0.5567; sanity PASS []; 5072 s
+2026-12-21 02:06:50,617 c1_read INFO done at 02:06:50; the run's step 5416

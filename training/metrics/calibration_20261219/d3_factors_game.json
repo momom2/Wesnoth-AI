@@ -1,0 +1,627 @@
+{
+ "mode": "game",
+ "kl_tau1": {
+  "s1040": 0.17093434715099715,
+  "s1024": 0.15862331170940172,
+  "leg4000": 0.7453634656695156
+ },
+ "checks": {
+  "kl_s1040": 1.7245826072764814e-08,
+  "kl_s1024": 2.6289610044472056e-08,
+  "kl_leg4000": 6.86573065067364e-09,
+  "sum_s1024": 9.043783976911413e-09,
+  "sum_leg4000": 1.0380095560869051e-08
+ },
+ "nets": {
+  "s1024": {
+   "total": {
+    "value": -0.012311044485379402,
+    "se": NaN
+   },
+   "factors": {
+    "actor": {
+     "gap": {
+      "value": -0.019163465658517287,
+      "se": NaN
+     },
+     "share": {
+      "value": 1.5566076201963062,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 0.9673895939364028,
+      "se": NaN
+     },
+     "ce_net": 0.5684853241524553,
+     "ce_s1040": 0.5876487898109727,
+     "decisions": 351
+    },
+    "type": {
+     "gap": {
+      "value": -9.615713760884945e-05,
+      "se": NaN
+     },
+     "share": {
+      "value": 0.007810640090127665,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 0.9944147903312681,
+      "se": NaN
+     },
+     "ce_net": 0.020721383064376604,
+     "ce_s1040": 0.02083776635851697,
+     "decisions": 290
+    },
+    "target": {
+     "gap": {
+      "value": 0.006713391706438641,
+      "se": NaN
+     },
+     "share": {
+      "value": -0.5453145518571935,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 1.0193466297619211,
+      "se": NaN
+     },
+     "ce_net": 0.38201666946637847,
+     "ce_s1040": 0.37476620642342473,
+     "decisions": 325
+    },
+    "weapon": {
+     "gap": {
+      "value": 0.00023518660430809463,
+      "se": NaN
+     },
+     "share": {
+      "value": -0.019103708429240286,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 1.045587720240655,
+      "se": NaN
+     },
+     "ce_net": 0.026666986991220793,
+     "ce_s1040": 0.025504303919218804,
+     "decisions": 71
+    }
+   },
+   "kinds": {
+    "attack": {
+     "decisions": 71,
+     "gap_per_decision": {
+      "value": 0.007913217652815989,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": 0.0016006793542733197,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": 0.0049873053729901215,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.6302499933406159,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.0491911116628332,
+        "se": NaN
+       },
+       "ce_net": 0.10637361693216407,
+       "ce_s1040": 0.10138631155917396
+      },
+      "type": {
+       "gap_per_decision": {
+        "value": 0.001667302230768181,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.21069839146593636,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.0321075871255145,
+        "se": NaN
+       },
+       "ce_net": 0.05359590789803278,
+       "ce_s1040": 0.051928605667264593
+      },
+      "target": {
+       "gap_per_decision": {
+        "value": 9.592697705569739e-05,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.012122373131182728,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.027810447276088,
+        "se": NaN
+       },
+       "ce_net": 0.003545241405672513,
+       "ce_s1040": 0.0034493144286168154
+      },
+      "weapon": {
+       "gap_per_decision": {
+        "value": 0.0011626830720019889,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.14692924206226501,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.045587720240655,
+        "se": NaN
+       },
+       "ce_net": 0.026666986991220793,
+       "ce_s1040": 0.025504303919218804
+      }
+     }
+    },
+    "move": {
+     "decisions": 219,
+     "gap_per_decision": {
+      "value": -0.012759775815017563,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": -0.007961227645267369,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": -0.02101466813211081,
+        "se": NaN
+       },
+       "share": {
+        "value": 1.646946501001819,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 0.9713747058434178,
+        "se": NaN
+       },
+       "ce_net": 0.7131146657765379,
+       "ce_s1040": 0.7341293339086488
+      },
+      "type": {
+       "gap_per_decision": {
+        "value": -0.0006946557702522695,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.05444106388097331,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 0.9354294388354866,
+        "se": NaN
+       },
+       "ce_net": 0.010063432090908165,
+       "ce_s1040": 0.010758087861160434
+      },
+      "target": {
+       "gap_per_decision": {
+        "value": 0.008949548087345516,
+        "se": NaN
+       },
+       "share": {
+        "value": -0.7013875648827923,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.0179751487429942,
+        "se": NaN
+       },
+       "ce_net": 0.5068340560435654,
+       "ce_s1040": 0.49788450795621986
+      }
+     }
+    },
+    "recruit": {
+     "decisions": 35,
+     "gap_per_decision": {
+      "value": -0.04784174963549179,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": -0.004770544835447899,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": -0.0589742822772158,
+        "se": NaN
+       },
+       "share": {
+        "value": 1.2326949312377418,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 0.9117662714074555,
+        "se": NaN
+       },
+       "ce_net": 0.6094127758006964,
+       "ce_s1040": 0.6683870580779122
+      },
+      "target": {
+       "gap_per_decision": {
+        "value": 0.011132532641724018,
+        "se": NaN
+       },
+       "share": {
+        "value": -0.23269493123774176,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.031127740363658,
+        "se": NaN
+       },
+       "ce_net": 0.3687727760922696,
+       "ce_s1040": 0.35764024345054557
+      }
+     }
+    },
+    "end_turn": {
+     "decisions": 26,
+     "gap_per_decision": {
+      "value": -0.01592934334565563,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": -0.001179951358937454,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": -0.01592934334565563,
+        "se": NaN
+       },
+       "share": {
+        "value": 1.0,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 0.9722008936690743,
+        "se": NaN
+       },
+       "ce_net": 0.557087039124692,
+       "ce_s1040": 0.5730163824703477
+      }
+     }
+    }
+   },
+   "S_hex": {
+    "value": -0.7013875648827923,
+    "se": NaN
+   },
+   "Q": {
+    "value": 1.0479737042968549,
+    "se": NaN
+   },
+   "reading": {
+    "readable": false,
+    "heavy_on_the_hex": false,
+    "most_of_the_gap": "target",
+    "most_of_the_move_gap": "target",
+    "says": "no line is read: S_hex or Q, or its error, is not a number (one game gives no error)"
+   }
+  },
+  "leg4000": {
+   "total": {
+    "value": 0.574429128898614,
+    "se": NaN
+   },
+   "factors": {
+    "actor": {
+     "gap": {
+      "value": 0.17308708388212693,
+      "se": NaN
+     },
+     "share": {
+      "value": 0.3013201719313865,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 1.2945417175755665,
+      "se": NaN
+     },
+     "ce_net": 0.7607358736930996,
+     "ce_s1040": 0.5876487898109727,
+     "decisions": 351
+    },
+    "type": {
+     "gap": {
+      "value": 0.023903561629556192,
+      "se": NaN
+     },
+     "share": {
+      "value": 0.041612725446893456,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 2.3884190695609915,
+      "se": NaN
+     },
+     "ce_net": 0.04976931853773843,
+     "ce_s1040": 0.02083776635851697,
+     "decisions": 290
+    },
+    "target": {
+     "gap": {
+      "value": 0.35942623401018037,
+      "se": NaN
+     },
+     "share": {
+      "value": 0.6257103199124476,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 2.0357933188149153,
+      "se": NaN
+     },
+     "ce_net": 0.7629465391544196,
+     "ce_s1040": 0.37476620642342473,
+     "decisions": 325
+    },
+    "weapon": {
+     "gap": {
+      "value": 0.018012249376750493,
+      "se": NaN
+     },
+     "share": {
+      "value": 0.031356782709272446,
+      "se": NaN
+     },
+     "ratio": {
+      "value": 4.491429233003951,
+      "se": NaN
+     },
+     "ce_net": 0.1145507761901966,
+     "ce_s1040": 0.025504303919218804,
+     "decisions": 71
+    }
+   },
+   "kinds": {
+    "attack": {
+     "decisions": 71,
+     "gap_per_decision": {
+      "value": 0.3030375340265677,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": 0.06129819064355073,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": 0.10148978851439129,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.33490831041904384,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 2.0010206205712193,
+        "se": NaN
+       },
+       "ce_net": 0.20287610007356524,
+       "ce_s1040": 0.10138631155917396
+      },
+      "type": {
+       "gap_per_decision": {
+        "value": 0.0804568822501788,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.2655013759553793,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 2.5493749777475387,
+        "se": NaN
+       },
+       "ce_net": 0.1323854879174434,
+       "ce_s1040": 0.051928605667264593
+      },
+      "target": {
+       "gap_per_decision": {
+        "value": 0.03204439099101979,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.10574396697740558,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 10.290075362561156,
+        "se": NaN
+       },
+       "ce_net": 0.035493705419636604,
+       "ce_s1040": 0.0034493144286168154
+      },
+      "weapon": {
+       "gap_per_decision": {
+        "value": 0.0890464722709778,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.2938463466481712,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 4.491429233003951,
+        "se": NaN
+       },
+       "ce_net": 0.1145507761901966,
+       "ce_s1040": 0.025504303919218804
+      }
+     }
+    },
+    "move": {
+     "decisions": 219,
+     "gap_per_decision": {
+      "value": 0.7565188099853599,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": 0.47201600964898527,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": 0.2003906318686154,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.26488519415993544,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.2729636626855603,
+        "se": NaN
+       },
+       "ce_net": 0.9345199657772641,
+       "ce_s1040": 0.7341293339086488
+      },
+      "type": {
+       "gap_per_decision": {
+        "value": 0.012226993115121137,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.016162179913752246,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 2.1365396223676365,
+        "se": NaN
+       },
+       "ce_net": 0.02298508097628157,
+       "ce_s1040": 0.010758087861160434
+      },
+      "target": {
+       "gap_per_decision": {
+        "value": 0.5439011850016235,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.7189526259263124,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 2.0924244002575993,
+        "se": NaN
+       },
+       "ce_net": 1.0417856929578433,
+       "ce_s1040": 0.49788450795621986
+      }
+     }
+    },
+    "recruit": {
+     "decisions": 35,
+     "gap_per_decision": {
+      "value": 0.5381498207612562,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": 0.0536616630388717,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": 0.40188991042253164,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.7467993018264432,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.6012832019492578,
+        "se": NaN
+       },
+       "ce_net": 1.0702769685004438,
+       "ce_s1040": 0.6683870580779122
+      },
+      "target": {
+       "gap_per_decision": {
+        "value": 0.13625991033872456,
+        "se": NaN
+       },
+       "share": {
+        "value": 0.2532006981735569,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 1.3809971412167616,
+        "se": NaN
+       },
+       "ce_net": 0.49390015378927016,
+       "ce_s1040": 0.35764024345054557
+      }
+     }
+    },
+    "end_turn": {
+     "decisions": 26,
+     "gap_per_decision": {
+      "value": -0.16938091484271567,
+      "se": NaN
+     },
+     "gap_in_total": {
+      "value": -0.012546734432793753,
+      "se": NaN
+     },
+     "factors": {
+      "actor": {
+       "gap_per_decision": {
+        "value": -0.16938091484271567,
+        "se": NaN
+       },
+       "share": {
+        "value": 1.0,
+        "se": NaN
+       },
+       "ratio": {
+        "value": 0.7044047604494436,
+        "se": NaN
+       },
+       "ce_net": 0.403635467627632,
+       "ce_s1040": 0.5730163824703477
+      }
+     }
+    }
+   },
+   "S_hex": {
+    "value": 0.7189526259263124,
+    "se": NaN
+   },
+   "Q": {
+    "value": 1.6437424426108362,
+    "se": NaN
+   },
+   "reading": {
+    "readable": false,
+    "heavy_on_the_hex": false,
+    "most_of_the_gap": "target",
+    "most_of_the_move_gap": "target",
+    "says": "no line is read: S_hex or Q, or its error, is not a number (one game gives no error)"
+   }
+  }
+ }
+}
