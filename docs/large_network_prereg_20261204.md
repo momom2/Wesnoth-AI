@@ -8772,3 +8772,37 @@ they raise it.
     beside the match.
   - **Next:** the averaged match's result (about 20:05) and its Δ
     against 2·SE(Δ), then the relaunch.
+
+- **2026-12-21, 21:05: pause G's match was cut short at 19:11 and is
+  not read. The run stood 2 hours 12 minutes, and teaches again from
+  step 6,001 (21:00:34), as it was.**
+  - **What happened.** The averaged weights' match (label `e006000`)
+    had 220 of its 800 results at 19:10:54, the last line of its log.
+    Its processes were background tasks of the run session, and so
+    was the program due to start the run again 20 minutes after the
+    match's end. They ended when that session was closed at about
+    19:11. Nothing then held the machine awake, and it slept from
+    about 19:43 to 20:51.
+  - **The cause is not the card.** No display reset was logged, and
+    no start of the display driver since the mode's anchor. There is
+    no `LAUNCH_WAIT`, since a program ended from outside writes none,
+    so the cause was read first, as item 17 asks for an end that is
+    not ordinary.
+  - **The relaunch.** The leg's match is complete in `legs.json` (800
+    decisive games), and there was no `LEG_OPEN` or `LAUNCH_WAIT`.
+    Pause G's STOP was removed at 21:00 and the training's scheduled
+    task started. The leg to step 7,000 began at 21:00:34 on 8727e953
+    in the copies-in-queue mode, and step 6,001 was logged at
+    21:01:40.
+  - **No result for the averaged match.** 220 results of 800 are not
+    a reading, since the registration fits 800 decisive games. Its
+    games stay in `matches/ema_006000/`. The match is dropped at step
+    6,000, by item 17's "dropped at the session's word".
+  - **From now on one session runs the run and does the rest** (the
+    user, 2026-12-21). Playing the same match at a later leg's end, on
+    that leg's average, is a change to item 17, written before it
+    takes effect.
+  - **Lesson.** A program the run depends on runs outside the session
+    that starts it. The run's chain is started by its scheduled task,
+    and the D2/D4 reader was started through Windows' process
+    creation. Pause G's programs were tasks of the session itself.

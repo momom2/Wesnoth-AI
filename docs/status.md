@@ -121,7 +121,12 @@ where things stand.
     (`training/metrics/ema_match_20261221/prereg.md`, 2026-12-21). **The
     run session took it** that day (pause G, item 17 of the larger
     network's document): the run stands for it after the leg's match,
-    about 70 minutes of teaching. Nothing trained changes.
+    about 70 minutes of teaching. Nothing trained changes. **Its match
+    was cut at 19:11 with 220 of 800 results and is not read:** it
+    was a background task of the run session, which was closed then.
+    The run stood from 18:48 to 21:00 and teaches again from step
+    6,001, as it was. One session runs the run from now on (the user,
+    2026-12-21).
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
