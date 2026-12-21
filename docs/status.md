@@ -50,6 +50,14 @@ where things stand.
     less often than round 1040's network, and 83% of the gap lies in
     moves, a little more in which hex than which unit (D3: not heavy
     on the hex as registered).
+    D2 and D4, the weights' distance to their 0.99 average and what
+    Adam's state says of the steps' shortfall, are registered for the
+    step-6,000 stop (`training/metrics/d2d4_20261221/prereg.md`,
+    2026-12-21; three read-only reviews changed its reader before any
+    reading, 0.57.15 and 0.57.16). Its reader runs from its own worktree
+    (`wt\d24code`) at Idle priority, copies its inputs out of the run's
+    folder once the runner has ended after the leg's match, reads only
+    the copies, and changes nothing in the run.
   - **Steps 4,623 to 5,200 ran on 0.54.6 (554355c3)** (2026-12-19,
     13:21; departure 14 of `docs/large_network_prereg_20261204.md`).
     The pass's forms lose 14 card-to-card copies a time step (note
