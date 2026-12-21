@@ -358,8 +358,8 @@ UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_l
 # README, "The runtime's source").
 COPIES_WAIT_ENV = {"AMD_SERIALIZE_COPY": "3"}
 WAIT_COPIES_ONLY = "--wait-copies-only"
-# The copies in the kernels' queue (training/metrics/no_drain_20261219, not in
-# effect before a departure adopts it): with PAL_DISABLE_SDMA=1 the runtime
+# The copies in the kernels' queue (training/metrics/no_drain_20261219; the
+# run's legs since departure 16): with PAL_DISABLE_SDMA=1 the runtime
 # makes no copy engine, so every copy between the host and the card is made in
 # the kernels' own queue between two barriers, and no command waits for the
 # queue; wesnoth_ai/host_copy.py drains it before each read from the card. A

@@ -636,7 +636,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                             "launch, until LAUNCH_WAIT stands in --out (module docstring)")
     waits.add_argument(COPIES_IN_QUEUE, action="store_true",
                        help="the tool's copies go in the kernels' queue, and it waits at no copy and no launch, "
-                            "until LAUNCH_WAIT stands (training/metrics/no_drain_20261219: not yet adopted)")
+                            "until LAUNCH_WAIT stands (the run's legs since departure 16: "
+                            "training/metrics/no_drain_20261219)")
     ap.add_argument("--order-test", type=Path, default=None, metavar="DIR",
                     help=f"with {COPIES_IN_QUEUE}: the folder of the order test the mode runs on, whose "
                          "verdict.json names its driver (module docstring, \"The driver the copies-in-queue mode "

@@ -529,6 +529,11 @@ no check alive):
 
 ## The mode's departure (draft, not in effect)
 
+**2026-12-21: the mode is in the run from step 5,601,** as departure 16
+(`docs/large_network_prereg_20261204.md`, item 16, which stands in this
+draft's place; its speed line did not fire at step 5,700). The draft
+below is kept as it was registered.
+
 To be written into `docs/large_network_prereg_20261204.md` only if the
 speed check reads ADOPT. Until then nothing below is in effect. Its number
 is the next free one when it is written: departure 13 is the run's move to

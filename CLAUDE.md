@@ -241,13 +241,15 @@ The user's, with dates. Ask before acting against one.
   after. Stop such a run with a STOP file:
   a runner that is killed, and a restart of the machine, write the file
   too.
-- **`--copies-in-queue` is a second way for the legs** (`PAL_DISABLE_SDMA=1`
-  alone: no copy engine, no wait at a copy or a launch), under the same
-  `LAUNCH_WAIT` rules. It is used only once a departure adopts it, after
-  its order test and speed check
-  (`training/metrics/no_drain_20261219/README.md`). It runs only on the
-  display driver its order test read PASS on (`--order-test`; the chain
-  names the `verdict.json` tracked at its pin,
+- **The run's legs use `--copies-in-queue`** (`PAL_DISABLE_SDMA=1` alone:
+  no copy engine, no wait at a copy or a launch), under the same
+  `LAUNCH_WAIT` rules, since the larger network's departure 16
+  (`docs/large_network_prereg_20261204.md`, item 16; the mode's order
+  test and speed check: `training/metrics/no_drain_20261219/README.md`).
+  `--wait-copies-only` is the way back, at a stop and by a numbered
+  departure. The mode runs only on the display driver its order test
+  read PASS on (`--order-test`; the chain names the `verdict.json`
+  tracked at its pin,
   `training/metrics/pause_e_20261219/result/order`): each start of the
   tool reads the driver first, and a new one, or a start of the display
   driver logged since the anchor (the same driver installed again),

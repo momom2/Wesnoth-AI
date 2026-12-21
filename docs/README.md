@@ -133,9 +133,9 @@ The desktop's runners need `HIP_VISIBLE_DEVICES` (the card's index,
 `AMD_SERIALIZE_KERNEL=3` themselves for the tools that run serialized,
 or `AMD_SERIALIZE_COPY=3` in its place for a tool whose command carries
 `--wait-copies-only`, or `PAL_DISABLE_SDMA=1` in its place for one whose
-command carries `--copies-in-queue` (`tool_env`; the mode is not in
-effect before a departure adopts it,
-`training/metrics/no_drain_20261219/README.md`), so none is set by hand
+command carries `--copies-in-queue` (`tool_env`; the run's legs use the
+mode since departure 16, `docs/large_network_prereg_20261204.md`,
+item 16), so none is set by hand
 for a runner.
 
 The box scripts read the Hugging Face settings (`HF_TOKEN`, `HF_REPO`,

@@ -19,8 +19,8 @@ Everything after `--` is the tool's. What the desktop adds:
   queue (PAL_DISABLE_SDMA=1 in the other's place). A start whose
   environment is not exactly that before torch loads is refused (exit 3,
   which scripts/teach_legs_local.py reads as a failed leg: LAUNCH_WAIT
-  and a STOP file). It is not in effect before a departure adopts it
-  (training/metrics/no_drain_20261219/README.md);
+  and a STOP file). The run's legs use it since departure 16
+  (docs/large_network_prereg_20261204.md, item 16);
 - --keep-awake holds the machine awake while the run lives;
 - a display-driver reset (Windows System event 4101) since the run began
   stops it before the next step is taken: the tool saves the state of the
