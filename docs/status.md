@@ -7,9 +7,9 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-18.
+Last updated 2026-12-21.
 
-## Now (2026-12-19)
+## Now (2026-12-21)
 
 The sections below are the record, oldest first within each. This is
 where things stand.

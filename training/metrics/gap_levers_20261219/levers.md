@@ -601,10 +601,11 @@ session names.
   So r cannot separate cancellation from v's lag and idle coordinates.
   D4 counts the idle coordinates, and D5's cosine of successive updates
   reads cancellation.
-- **Registered 2026-12-21** with D2, for the step-6,000 stop (the tool's
-  end, before the leg's match): `training/metrics/d2d4_20261221/prereg.md`.
-  `state.pt` is saved every few minutes while the tool runs, so it is
-  copied only once the tool has ended and the run stands.
+- **Registered 2026-12-21** with D2, for the step-6,000 stop:
+  `training/metrics/d2d4_20261221/prereg.md`. `state.pt` is saved every
+  few minutes while the tool runs, so it is copied only once the runner
+  has ended after the leg's match and the run stands (the registration's
+  change 2, after a review: not at the tool's end, as first written).
 
 **D5. Readings the logs lack** (A1 §4).
 - **What.** The cosine of successive updates, per-group gradient norms,
