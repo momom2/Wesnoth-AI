@@ -101,7 +101,9 @@ where things stand.
     each decay's 16th counted row, step 8,400 at 0.99. **Its first
     counted row, at step 5,400** (2026-12-21): on the held-out
     games the average at decay 0.99 reads a KL from the players of
-    0.598, where the weights it averages read 0.734. Nothing is
+    0.598, where the weights it averages read 0.734. The third, at
+    step 5,800, the first in the copies-in-queue mode: 0.576 against
+    0.698, with its check of the card's weights passed. Nothing is
     acted on before the sixteenth row. A match of the average kept at
     step 6,000 against the reference, beside the leg's own match, is
     registered as a reading of its own
@@ -126,7 +128,10 @@ where things stand.
     decision against 94.9 for the old way's first 100, 9.4% less,
     and 5.4 to 5.9% less once the groups' sizes are counted, as
     pause F's 5.25%. The line is a guard against a slowdown: 100
-    steps do not resolve a gain of 5%. The departure's draft is
+    steps do not resolve a gain of 5%. **Over its first 200 steps**
+    (12:10) it took 5.6% less time a decision than the 200 steps
+    before it (standard error 1.6%), on groups of like size: a
+    reading that decides nothing, and agrees. The departure's draft is
     `training/metrics/no_drain_20261219/d16_draft.md`.
     Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
@@ -1361,6 +1366,28 @@ both sides, 3,200 decisive games on the same seeds:
           mode took.
         - The steps' losses and norms read as before the move. No
           fault, no marker, no step taken again.
+      - **2026-12-21, 12:10: the averages' probe read clean in the
+        mode at step 5,800, and the mode's first 200 steps took 5.6%
+        less time a decision.**
+        - The probe's check that the card holds the weights of
+          record, bit for bit, passed before and after the averages
+          were written: what each step copies to the card in the
+          kernels' queue lands whole.
+        - **The averages' third counted row:** KL from the players
+          0.5758 at decay 0.99 and 0.5652 at decay 0.998, against
+          0.6979 for the weights of record.
+        - Steps 5,601 to 5,800 took 83.89 ± 0.92 ms a decision
+          against 88.86 ± 1.08 for steps 5,401 to 5,600: 5.6% less,
+          standard error 1.6%. The two windows' groups were alike
+          (0.9% more decisions after). It is note 3's number, kept
+          as a reading: the same number has read as far as 2.6
+          standard errors from 0 between windows of one code.
+        - The copy engine read 0 at each of the mode's 31 readings,
+          with no memory moved off the card. No fault, no marker,
+          no step taken again.
+        - The loss scale went up to 4,096 at step 5,801; the last
+          two times a group overflowed within ten steps and it came
+          back to 2,048.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

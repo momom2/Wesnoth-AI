@@ -3633,6 +3633,11 @@ session to read it.
       steps took 9.4% less time a decision than the old way's first
       100, and 5.4 to 5.9% less with the groups' tokens counted.
       The pin stays at 8727e953.
+    - **Over its first 200 steps** (2026-12-21, 12:10: the entry of
+      12:25 in the log) it took 5.6% less time a decision than the
+      200 steps before it, one standard error 1.6%: note 3's number
+      D, a reading that decides nothing. The averages' check of the
+      card's weights passed in the mode at step 5,800.
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -8461,3 +8466,91 @@ they raise it.
   - **CLAUDE.md's rule on the legs' wait,** and the lines that said
     the mode was not yet adopted, are changed in the commit after
     this one: the mode is the run's.
+- **2026-12-21, 12:25: the averages' probe reads clean in the mode at
+  step 5,800, and the mode's first 200 steps took 5.6% less time a
+  decision.** Neither reading decides; the pin stays at 8727e953.
+  - **The averages' probe in the mode** (step 5,800, 12:12 to 12:16,
+    the first since the move):
+    - **Its check passed, both times.** The card's weights are read
+      back and compared with the weights of record bit for bit,
+      before the averages are written and after the weights of
+      record are written back. No exit 5, no `PG_EMA_SET_ASIDE`,
+      and the tool went on to step 5,801. So the 640 MB that the
+      last step copied to the card in the kernels' queue landed
+      whole (item 16's draft, "the averages' check").
+    - `swap_seconds` 0.287, against 0.258 at step 5,400 and 0.299
+      at step 5,600 in the old way (departure 15's line (d): 2 s).
+    - The two averages' rows took 121.66 and 121.64 s (121.64 and
+      121.66 s at step 5,600), and the raw probe 121.67 s (121.66):
+      a probe takes the same time in the mode.
+    - **The third counted row:** KL from the players 0.5758 at
+      decay 0.99 and 0.5652 at decay 0.998, against 0.6979 for the
+      weights of record (0.5817, 0.5791 and 0.7016 at step 5,600).
+      Nothing is acted on before the sixteenth row.
+    - The raw probe at step 5,800 (12:12): KL from the players
+      0.6979, policy CE 1.4400, value CE 0.4979.
+  - **D at 200 steps after,** note 3's number as the draft's (e)
+    words it: a step's `seconds` plus `apply_seconds` over its
+    `decisions`, each window's mean of those per-step ratios, the
+    two windows' standard errors of the mean in quadrature.
+    - Before, steps 5,401 to 5,600 (all 200 keep their layers
+      together; logged 01:46 to 07:00): 88.86 ± 1.08 ms a decision.
+    - After, steps 5,601 to 5,800 (all 200; logged 07:12 to
+      12:10): 83.89 ± 0.92 ms.
+    - **D = +0.056, standard error 0.016** (3.5 of them): 5.6%
+      less time a decision. By note 3's own rule that reads
+      "kept"; in the run it is a reading.
+    - **Its two halves agree:** +0.057 over steps 5,601 to 5,700
+      (standard error 0.020) and +0.055 over steps 5,701 to 5,800
+      (0.018), each against the same 200 before.
+    - **The groups were alike:** 205,481 decisions and 53,737 time
+      steps after, against 203,576 and 53,599 before (0.9% and
+      0.3% more). So counting the tokens cannot move it far. That
+      reading is made once, at 400 steps after.
+    - **Overflowed steps:** one before (step 5,417, its group run
+      again as the loss scale went from 4,096 to 2,048), none
+      after (2,048 throughout). Without step 5,417: D = +0.052,
+      standard error 0.016.
+    - **By the ratio of the sums,** `seconds` alone, as the speed
+      line reads: 86.13 ± 1.40 ms after against 91.38 ± 1.56
+      before, 5.7% less. Against the whole process before (steps
+      5,201 to 5,600, 92.83 ± 1.14 ms): 7.2% less.
+    - **Why it does not decide** (the draft's (e)): on the run's
+      pairs of 200 steps of one code this number read as far as
+      2.6 standard errors from 0. So 3.5 is a sign and not a
+      proof. It agrees with pause F's 5.25% on one group and with
+      the first 100 steps' 5.4 to 5.9% with tokens counted.
+    - **Beside the window before:** the improving session's CPU
+      slot, allowed to step 5,579's row (logged 06:21), whose
+      record holds its jobs' times, and the run session's readers
+      (the entry of 01:58). The 179 steps inside the slot's span
+      read 88.32 ± 1.07 ms and the 21 after it 93.51 ± 4.73: no
+      slowdown shows in the span.
+    - **Beside the window after:** what the entry of 09:48 lists,
+      and from 11:05 the improving session's D2 and D4 reader (Idle
+      priority; it looks at the run's log once a minute until the
+      stop of step 6,000).
+  - **The mode holds.** The spill reading's 31 readings of the
+    mode's process (07:17 to 12:18, steps 5,603 to 5,802): the copy
+    engine at 0.0 in each, and `own_shared_mb` at its baseline,
+    114.8 MB, in each. The tool held 3,742 MB of the card at most.
+    No spill.
+  - **The steps' readings,** the mode's 200 steps' means against
+    the 200 before: policy CE 1.347 against 1.373; KL from the
+    players 0.630 against 0.657; value CE 0.519 against 0.533;
+    `grad_norm` 4.71 against 4.89; update norm 0.227 against 0.236.
+  - **No marker and no warning:** no `LAUNCH_WAIT`, no
+    `log.retaken.jsonl` and no `warnings.log` stand; `teach.log`
+    holds no warning, no overflow line and no `PG_EMA_SET_ASIDE`
+    since the relaunch.
+  - **The loss scale went to 4,096 at step 5,801,** after 200 steps
+    at 2,048 with no overflow. The last two times at 4,096 a group
+    overflowed at the tenth step (5,210, from 5,201) and at the
+    eighth (5,417, from 5,410). So one overflowed step is likely
+    inside D's 400 steps after and departure 15's second window,
+    and is read there.
+  - CI is green on 116d532c (run 50763801248) and on a925b8cc (run
+    50779648148).
+  - **Still to read,** at step 6,000: D at 400 steps after, with
+    the tokens' reading; departure 15's second window; the spill
+    reading's rows by process. Then the leg's match and pause G.
