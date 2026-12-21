@@ -3625,6 +3625,9 @@ session to read it.
     - **Not shown before it runs:** the mode over a leg and on the
       run's heavier groups; a spill in the mode; the averages' probe
       in the mode; the mode's gain in the run.
+    - **In effect from step 5,601** (2026-12-21, 07:09: the entry of
+      07:18 in the log at this document's end). The run stood at
+      step 5,600 from 07:06 to 07:09 for it.
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -8188,3 +8191,145 @@ they raise it.
   is taken** (item 17, pause G). Written at step 5,429. Its programs
   are tested off the card; the STOP's program and its fallback start
   after the stop of step 5,600, from the pin the run then holds.
+- **2026-12-21, 07:18: departure 16 is in effect from step 5,601.**
+  Written at step 5,603. The run teaches on `main` at 8727e953
+  (0.57.0), its copies in the kernels' queue.
+  - **The stop.** The program printed "2026-12-21 06:59:15: STOP
+    written after step 5599's row: the tool ends at step 5600" and
+    ended with exit 0. The fallback was switched off at 06:59:30
+    ("gave way: the off file stands before any stop"), before
+    anything else. The tool took step 5,600 (07:00:25), its raw
+    probe (to 07:02:27) and the averages' two (to 07:06:31), saved,
+    and ended at 07:06:34 by its ordinary path ("the tool stopped
+    (exit 2)", 07:06:43).
+  - **Departure 15's first 400-step window** (5,201 to 5,600: all
+    400 steps kept their layers together; 37,747 s of steps, 94.4 s
+    a step). No line fired.
+    - (a) The averages' rows took 487 s, 1.29% of the steps'
+      seconds, against a line of 2%.
+    - (d) The swap took 0.52 s at step 5,400 and 0.60 s at step
+      5,600, against a line of 2 s.
+    - (b) `apply_seconds` reads 0.791 s over steps 5,201 to 5,300,
+      against 0.715 s (5,001 to 5,100) and 0.703 s (5,101 to
+      5,200): +0.076 and +0.088 s a step.
+    - (c) `ema.pt` was saved 21 times, 18.2 s in all, 1.2 s at the
+      slowest.
+    - (e) The whole added time is 487 + 400 x 0.088 + 18 = 540 s,
+      1.43% of the steps' seconds, against a line of 2.5%.
+    - (f) The last five-minute sample reads 12,890 MB (06:59, step
+      5,599), above the line of 11,300 MB. **Read as change 10
+      says, there is no rise:** the lowest five-second reading from
+      step 5,500's row to the tool's end is 9,746 MB (06:29, step
+      5,583), against 9,583 MB before: +163 MB, where a rise is
+      more than 640 MB. So the level is recorded as the estimate's
+      error, and (f) moves nothing.
+      - One sample is left out of that reading: 2,042 MB at
+        07:06:37, three seconds after the tool's own end line, as
+        the process closed. With it the reading is no rise too.
+      - Change 9's means, recorded beside and deciding nothing:
+        11,721 MB over steps 5,251 to 5,349 (32 samples) and 12,371
+        MB over 5,501 to 5,599 (33 samples), +649 MB. Under change
+        9 that would have read a rise, by 9 MB. Change 10 replaced
+        it at step 5,408, before its window began, because that
+        mean moves with what the allocator keeps.
+      - A step's lowest reading was under 10,500 MB in 15 of 95
+        steps before and in 2 of 101 after, and the median of all
+        samples was 12,109 MB before and 12,546 MB after. So the
+        allocator handed memory back less often; what the tool
+        holds did not grow.
+      - Not covered, as change 10 says: the samples' highest level
+        was 13,286 MB, and the machine had 33.3 GB free at 06:59.
+    - (h) did not fire at step 5,300 (the entry of 23:13 on
+      2026-12-20).
+    - No exit 5, no error of the averages' probe and no
+      `PG_EMA_SET_ASIDE` in the tool's log.
+  - **The averages' second counted row** (step 5,600, 400 updates):
+    KL from the players 0.5817 at decay 0.99 (mean age 97 steps)
+    and 0.5791 at decay 0.998 (not counted before 1,000 updates),
+    against 0.7016 for the weights of record. Value CE 0.4776 and
+    0.4728, against 0.5609. Nothing is acted on before the
+    sixteenth row.
+  - **The checks before the move** (the draft's 1 to 12), each read
+    at the stop:
+    1. Departure 15 is in effect, its (h) is recorded and did not
+       fire, and no line fired over its first window (above).
+    2. `git diff --stat 94794db3 8727e953` over the run's folders
+       lists the ten files and no other (+703 -73). `rust/` does
+       not differ. The tracked verdict is one blob (02ae16fb) at
+       both.
+    3. CI is green on 8727e953: run 50670671280, both jobs.
+    4. The driver's reading, by the runner's own code from the
+       pinned worktree at the pin, a scratch folder as the run's
+       (07:08:52): the tracked verdict reads PASS, ended 2026-12-19
+       10:18:16; the driver now is the verdict's, before its first
+       program and after its last; no start of the display driver
+       is logged since; the reading is clean. No `mode_driver.json`
+       stood in the run's folder.
+    5. Read at the tool's end (07:06:59) and again before the
+       relaunch (07:09:15): the tool ended at the STOP, its probes
+       at 5,600 in `probe.jsonl` and `probe_ema.jsonl`; no program
+       of the run alive; no `LAUNCH_WAIT` and no `LEG_OPEN`; no
+       display reset since the leg's line, and no start of the
+       display driver since pause E's end.
+    6. The pinned worktree was clean at 94794db3, was moved by
+       `git checkout --detach 8727e953` at 07:08:25, and is clean
+       there. The chain names the mode's flag at `:287` (the
+       constant `COPIES_IN_QUEUE`: `--copies-in-queue`,
+       `scripts/local_machine.py:369`), `--order-test` at `:288`,
+       `MODE_ORDER_TEST` at `:86` and `--ema-decays 0.99 0.998` at
+       `:293`. The worktree holds the verdict.
+    7. `tools/kernel_status.py` from the pinned worktree reads
+       "phase 44 | source 44 | adapter 44 | current" in both venvs.
+       No wheel was installed.
+    8. None of the runtime's eight settings is set for the user or
+       the machine, or named in the restart task's scripts
+       (07:00:16).
+    9. Over steps 5,201 to 5,600: the longest times between two
+       steps' lines beyond the step's own are the probes' (366 s
+       at 5,401, 124 s at 5,301, 122 s at 5,501), then 7 s. No row
+       has an `others_mb` of None; the other programs held 900 to
+       930 MB of the card. The spill reading's 48 rows of the
+       process (steps 5,301 to 5,598): baseline 116.9 MB, largest
+       `own_shared_mb` 116.9 MB, the copy engine busy at every
+       reading (0.37% at the mean, 0.89% at most), the tool's
+       memory on the card 3,722 to 3,851 MB.
+    10. Pause F's result is on `main` (df0ea15e).
+    11. The spill reading was alive, its last row 121 s old.
+    12. The user is told in `docs/status.md` and in the run
+        session's report.
+  - **The relaunch.** The STOP was removed at 07:09:22, its text
+    read first, and the restart task started ("launched: return 0"
+    at 07:09:28).
+    - `runner.log`, 07:09:30: "leg to step 6000:
+      scripts/teach_local.py --copies-in-queue ... (cut at 2400
+      min, teach.log; code 8727e953, copies in the kernels'
+      queue)".
+    - `mode_driver.json` holds the verdict's driver and 07:09:30.
+      No `warnings.log` stands.
+    - `teach.log` since its header: no "refused:", the three "built
+      for gfx1032" lines, no "unavailable", no warning, no "another
+      source", no "not 0". The averages go on from `ema.pt`, 400
+      updates since step 5,200 at each decay.
+    - The tool went on in chunk 191 from step 5,601, its layers
+      kept together (the other programs held 902 MB). No
+      `log.retaken.jsonl`.
+    - Steps 5,601 and 5,602 took 200 s for 2,004 decisions and 108
+      s for 1,368.
+  - **The window before, for the speed line:** steps 5,201 to
+    5,300, the first 100 of their process, 94.9 +- 2.1 ms a
+    decision (the entry of 23:13 on 2026-12-20). The window after
+    is steps 5,601 to 5,700.
+  - **Still to read:** the copy engine at 0 in the mode's first six
+    spill readings; the speed line at step 5,700; the averages'
+    probe in the mode at step 5,800; the spill reading to the
+    leg's end.
+  - **Beside the run from the relaunch,** all of the run session's
+    and all reading only: the spill reading (every 10 minutes),
+    two samplers of the tool's private bytes (every 5 minutes and
+    every 5 s), a watcher of the leg, a waiter for step 5,700, and
+    pause G's STOP program with its fallback (item 17), started at
+    07:15. The improving session said it runs nothing from step
+    5,500 through this departure's first 100 steps.
+  - **CLAUDE.md's rule on the legs' wait,** and the lines that say
+    the mode is not yet adopted, are changed once the speed line
+    is read, whichever way it reads.

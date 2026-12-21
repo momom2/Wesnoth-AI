@@ -68,8 +68,9 @@ step 4,623 (departure 14, 2026-12-19). Left open:
     green), went to the run session on 2026-12-19. The branch is in
     `main` since 0.57.0 (2026-12-20), with the run session's four
     fixes to the driver's reading; the draft is
-    `training/metrics/no_drain_20261219/d16_draft.md`. The run does
-    not use the mode before item 16 is entered and takes effect.
+    `training/metrics/no_drain_20261219/d16_draft.md`. **In the run
+    from step 5,601** (departure 16, 2026-12-21, 07:09). Its speed
+    line is read at step 5,700.
 - **The dq kernel's bins in rows of 67:** pause C's timing read them
   faster still than rows of 65. That is a reading, not a verdict; a
   change to 67 needs its own check.

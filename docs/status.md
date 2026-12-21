@@ -108,16 +108,15 @@ where things stand.
     the run, which stood 12.5 minutes at step 4,724. The mode's code
     is in `main` since 0.57.0: the chain's teaching command names
     `--copies-in-queue` there, and the legs' runner reads the display
-    driver before each start of the tool in the mode. The run's
-    pinned code does not hold it. The mode reaches the run only
-    through a departure of its own, after departure 15: departure
-    16, written on 2026-12-20, moves the run to `main` at 8727e953
-    in a stop of its own at step 5,600 (step 6,400 if a line of
-    departure 15 fires first, or if the move is not made). Its
-    draft is `training/metrics/no_drain_20261219/d16_draft.md`.
-    The program that writes the stop runs since 23:05 on
-    2026-12-20, with one that starts the run again as it was if
-    the run's session has not acted 30 minutes after the stop.
+    driver before each start of the tool in the mode. **The run
+    holds the mode from step 5,601** (departure 16, 2026-12-21,
+    07:09; its code is 8727e953, 0.57.0): the runtime waits at no
+    copy and no launch, and the copies run in the kernels' queue.
+    Nothing taught changes. The run stood three minutes at step
+    5,600 for the move. Its speed line is read at step 5,700, as a
+    guard against a slowdown: 100 steps cannot resolve a gain of
+    5%. The departure's draft is
+    `training/metrics/no_drain_20261219/d16_draft.md`.
     Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
     2026-12-19, 00:58 to 06:48): less time between steps (0.9 s
@@ -1311,6 +1310,31 @@ both sides, 3,200 decisive games on the same seeds:
           change 10).
         - The fifth leg's match read 45 Elo under the KL's map,
           inside the map's test of 50.
+      - **2026-12-21, 07:09: the run's code is 0.57.0 (8727e953)
+        from step 5,601** (departure 16: the copies in the kernels'
+        queue).
+        - The tool ended at the STOP at 07:06:34, at step 5,600, by
+          its ordinary path, and the leg started again at 07:09:30.
+          The run stood three minutes.
+        - **Departure 15's first 400 steps fired none of its
+          lines.** The averages cost 1.29% of the steps' time
+          (line 2%) and 1.43% with their saves and the optimizer's
+          step (line 2.5%).
+        - **The tool's host memory read above its line with no
+          rise.** The last sample read 12.9 GB against 11.3 GB. On
+          the lowest readings, which show what the tool holds, it
+          read 9,746 MB after step 5,500 against 9,583 MB before:
+          +163 MB, where a rise is more than 640 MB. The rest is
+          freed memory that the allocator hands back late.
+        - **The averages' second counted row** (step 5,600): KL
+          from the players 0.5817 at decay 0.99 and 0.5791 at
+          decay 0.998, against 0.7016 for the weights of record.
+        - The checks read clean at 07:09: no fault, no display
+          reset and no start of the display driver since the leg
+          began; the display driver is the one the mode's order
+          test read PASS on.
+        - The leg's line reads "copies in the kernels' queue" on
+          8727e953. No step was taken again.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
@@ -1415,8 +1439,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 94794db3 (0.56.0)
-  since 2026-12-20, 20:08 (554355c3, 0.54.6, from 2026-12-19, 13:20;
+  `wesnoth_runs\worktrees\run-20261207`, detached at 8727e953 (0.57.0)
+  since 2026-12-21, 07:08 (94794db3, 0.56.0, from 2026-12-20, 20:08;
+  554355c3, 0.54.6, from 2026-12-19, 13:20;
   9bb85614, 0.54.0, from 06:49 that day; b4717c21, 0.53.3, from
   00:48; 698442d7, 0.52.7, before).
   Its launcher (`wesnoth_runs\tools\launch_chain_20261207.ps1`), which
@@ -1446,6 +1471,10 @@ both sides, 3,200 decisive games on the same seeds:
     20:08,** at a stop between steps 5,200 and 5,201: two averages
     of the weights are kept and read every 200 steps. What is taught
     does not change.
+  - **Departure 16 moved it to 8727e953 (0.57.0) on 2026-12-21 at
+    07:08,** at a stop between steps 5,600 and 5,601: the legs'
+    copies run in the kernels' queue, and the runtime waits at no
+    copy and no launch. What is taught does not change.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).
