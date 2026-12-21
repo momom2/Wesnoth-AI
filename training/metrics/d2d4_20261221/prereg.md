@@ -164,5 +164,13 @@ per group (`wesnoth_ai.param_groups.group_of`):
 - `d24_read.py`: waits on the guard, reads, writes `d24.json` and
   `d24.txt`.
 - `d24_read.cmd`: Idle priority, 4 threads, the repository's CPU venv.
-- `d24_test.py` and `d24_tests.cmd`: the guard and the counts on a fake
-  run folder and a small Adam.
+- `d24_checks.py` and `d24_checks.cmd`: the guard and the counts on a
+  fake run folder and a small Adam; their output is `d24_checks.log`.
+
+## Changes before any reading
+
+1. 2026-12-21, 0.57.12: `d24_test.py` and `d24_tests.cmd` became
+   `d24_checks.py` and `d24_checks.cmd`. The old name matched pytest's
+   `*_test.py`, so CI's suite collected the script, which exits when
+   `D24_REPO` is not set, and main's run 50743725909 failed. Nothing
+   read, computed or decided changes.

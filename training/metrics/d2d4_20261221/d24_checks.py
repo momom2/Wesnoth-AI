@@ -1,6 +1,6 @@
 """Tests of d24_guard.py and d24_math.py: a fake run folder for the guard,
 and a small torch Adam for D4's counts and the logged-step bar. A plain
-script (no pytest): run through d24_tests.cmd, which sets D24_REPO."""
+script (no pytest): run through d24_checks.cmd, which sets D24_REPO."""
 from __future__ import annotations
 
 import math
@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 REPO = os.environ.get("D24_REPO")
 if not REPO:
-    raise SystemExit("D24_REPO is not set: run through d24_tests.cmd")
+    raise SystemExit("D24_REPO is not set: run through d24_checks.cmd")
 sys.path.insert(0, REPO)
 
 import d24_guard  # noqa: E402

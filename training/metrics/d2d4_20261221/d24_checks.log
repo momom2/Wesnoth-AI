@@ -1,0 +1,42 @@
+ok   mid-leg: WAIT (no step_006000 match folder yet)
+ok   copy, no match: WAIT (no step_006000 match folder yet)
+ok   match, no STOP: WAIT (no STOP stands)
+ok   match and STOP: GO (the tool ended at the leg's end and the run stands)
+ok   no average's copy: WAIT (the average's kept copy does not stand)
+ok   state.pt after the copy: WAIT (state.pt was written after the legs' copy)
+ok   back to GO
+ok   LEG_OPEN again: END (LEG_OPEN stands with the leg's match folder: a later leg has started)
+ok   log.jsonl after the copy: END (log.jsonl was written after the legs' copy: a later leg has started)
+ok   back to GO again
+ok   the deadline: END (the deadline 2026-12-22 12:00 has passed)
+ok   wait_go: GO after 2 sleeps, said ['17:00:00 WAIT: no STOP stands', "17:00:00 GO: the tool ended at the leg's end and the run stands"]
+ok   state_mark (1, 1797838982413141200)
+ok   no state: {'coords': 10, 'no_state': 10, 'v_zero': 0, 'eps10': 0, 'eps10_share_of_with_gradient': None, 'idle': 10, 'idle_share': 1.0, 'floor': 0.0, 'idle_less_floor_share': 1.0, 'r_all': 0.0, 'r_active': None, 'u_norm_full': 0.0}
+ok   v = 0 rows: 80
+ok   idle includes v = 0: 81
+ok   t_max 200
+ok   below: [('model.value_head.w', 199)]
+ok   a tensor below the step leaves its group and the whole out of the bar
+ok   the logged bar: {'trunk': 2.2416392069233987e-07, 'belief_head': 0.0, 'memory_slots': 2.3188429079677852e-07}, beside ['value_head']
+ok   value_head beside the bar
+ok   trunk r_active 0.2325 near 0.229
+ok   the floor's formula
+ok   a row 1% off fails the bar
+ok   the whole's bar: {'state': 0.010694930612796085, 'logged': 0.01069493280660708, 'relative': 2.0512620653000277e-07, 'ok': True}
+ok   eps10 and v = 0 counted: 1, 1
+ok   distance 0.473523
+ok   scaled: 2.0 / 0.2 × 0.229
+ok   D2 words at 5.99
+ok   D2 words at 6.0
+ok   D2 words at 6.99
+ok   D2 words at 7.0
+ok   D2 words at 10.99
+ok   D2 words at 11.0
+ok   D4 idle words at 0.0499: f = 4.99%, 2% to 5%: idle coordinates are a minor part of r's shortfall
+ok   D4 idle words at 0.05: f = 5.00%, 5% or more: idle coordinates are a material part of r's shortfall below 0.229
+ok   D4 idle words at 0.0199: f = 1.99%, under 2%: idle coordinates are not a part of r's shortfall; it is v's lag or cancellation, which D5's cosine would separate
+ok   D4 idle words at 0.02: f = 2.00%, 2% to 5%: idle coordinates are a minor part of r's shortfall
+ok   NOISE_R
+ok   the summary formats
+ok   the summary of an END
+0 failed
