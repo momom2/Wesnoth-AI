@@ -26,7 +26,10 @@ where things stand.
     -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000, -31.3 ± 12.3
     after 4,000 and **-4.3 ± 12.3 after 5,000** (395 of 800 decisive
     games). A forecast written before that match said about +8, one
-    standard deviation about 31. The small network's matches of the
+    standard deviation about 31. The forecast of the sixth leg's match,
+    written before it plays (2026-12-21,
+    `training/metrics/forecast_20261221/`): about +6, one standard
+    deviation about 22. The small network's matches of the
     same form average +195.6.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
