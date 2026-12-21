@@ -11,7 +11,8 @@ so that a relaunch's first act (its STOP removed, LEG_OPEN, a leg's line)
 finds the file held for one chunk at most; then reads the guard again with
 every input's size and time unchanged, and reads only the copies: D2 from
 the legs' copy and the 0.99 average's, D4 from the state's. The copies are
-deleted at the end, whatever happens. Writes d24.json and d24.txt in its
+deleted at the end on every path the process lives through (a killed
+reader's are removed at its next start). Writes d24.json and d24.txt in its
 output folder (this one by default), nothing else; its log goes to
 d24_read.log through the wrapper. A reading that fails is written as such,
 beside the other.
@@ -67,6 +68,12 @@ def _f(x, fmt: str) -> str:
     return "-" if x is None else format(x, fmt)
 
 
+def _pct(x) -> str:
+    """A share truncated to 0.1%, so that it never prints past a band's
+    threshold (5%, 20%, 50%) it is under."""
+    return "-" if x is None else f"{math.floor(1000 * x) / 10:.1f}%"
+
+
 def summary(r: dict) -> str:
     lines = [f"D2 and D4 at step {STEP:,} (prereg.md), written {r.get('written')}"]
     if r.get("ended"):
@@ -110,7 +117,7 @@ def summary(r: dict) -> str:
             s = d4.get("split") or {}
             lines.append(f"  r_bar {_f(s.get('r_bar'), '.4f')} over {U_FIRST:,}-{U_LAST:,}, r_M"
                          f" {_f(s.get('r_moving'), '.4f')} (pure noise 0.229); of the shortfall, idle"
-                         f" {_f(s.get('idle_part'), '.1%')}, moving {_f(s.get('active_part'), '.1%')}; step"
+                         f" {_pct(s.get('idle_part'))}, moving {_f(s.get('active_part'), '.1%')}; step"
                          f" {STEP:,} alone: r_all {w['r_all']:.4f}, r_active {_f(w['r_active'], '.4f')} (no words);"
                          f" steps not taken {w['skipped_share']:.2%}; t_max {d4['counts']['t_max']};"
                          f" tensors that skipped a step {len(d4['counts']['tensors_below_step'])}")
@@ -159,7 +166,10 @@ def guarded_copy(src: Path, dst: Path, guard: d24_guard.Guard) -> Optional[str]:
     it stopped (and the source closed), or None once it is all copied."""
     with open(src, "rb") as fi, open(dst, "wb") as fo:
         while True:
-            r = guard.read()
+            try:
+                r = guard.read()
+            except OSError as e:              # the guard's error, never the copy's: nothing is read
+                return f"the guard's reading failed during the copy of {src.name}: {e!r}"
             if r.outcome != "GO":
                 return f"the guard read {r.outcome} during the copy of {src.name}: {r.why}"
             buf = fi.read(CHUNK)
@@ -174,6 +184,9 @@ def copy_inputs(guard: d24_guard.Guard, run: Path, scratch: Path,
     path made is appended to `made` for the cleanup), the ones not copied
     with why, and why nothing may be read (the guard or an input moved)."""
     scratch.mkdir(parents=True, exist_ok=True)
+    for stale in sorted(scratch.glob("d24_*.pt*")):   # left by a reader killed before its cleanup
+        say(f"removing a stale copy: {stale.name}")
+        stale.unlink()
     copies, missing, marks = {}, {}, {}
     for key, rel in INPUTS.items():
         src = run / rel
@@ -195,7 +208,10 @@ def copy_inputs(guard: d24_guard.Guard, run: Path, scratch: Path,
             continue
         say(f"{rel} copied in {time.time() - t0:.1f} s")
         copies[key], marks[key] = dst, (src, mark0)
-    again = guard.read()
+    try:
+        again = guard.read()
+    except OSError as e:
+        return {}, missing, f"the guard's reading failed after the copies: {e!r}"
     say(f"the guard after the copies: {again.outcome} ({again.why})")
     if again.outcome != "GO":
         return {}, missing, f"the guard read {again.outcome} after the copies: {again.why}"
@@ -292,6 +308,13 @@ def read_d4(rows: Dict[int, dict], copies: Dict[str, Path], missing: Dict[str, s
     update_rms, update_rows, first_gap = window(rows)
     if first_gap is not None:
         bars.append(f"log.jsonl lacks step {first_gap} (r̄'s window)")
+    if len(lrs) == 1:
+        lr_state = next(iter(lrs))
+        other = [s for s in range(U_FIRST, U_LAST + 1)
+                 if s in rows and not math.isclose(float(rows[s].get("lr", math.nan)), lr_state, rel_tol=1e-9)]
+        if other:
+            bars.append(f"{len(other)} rows of r̄'s window have another learning rate than the state's {lr_state}"
+                        f" (first: step {other[0]})")
     split = None
     if len(lrs) == 1 and update_rows:
         split = d24_math.shortfall_parts(d24_math.window_r(update_rms, lrs.pop(), counts["whole"]["coords"]),
@@ -386,6 +409,10 @@ def main() -> int:
                 p.unlink(missing_ok=True)
             except OSError as e:
                 say(f"could not remove {p}: {e}")
+        try:
+            scratch.rmdir()                       # only if empty; a leftover is said, not forced
+        except OSError:
+            pass
     say("done")
     return status
 

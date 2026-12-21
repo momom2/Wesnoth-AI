@@ -11,6 +11,8 @@ import math
 from typing import Dict, List, Mapping, Optional, Sequence
 
 import torch
+from tools.pg_adam_step import group_norms, norm, squares
+from wesnoth_ai.param_groups import group_of
 
 BETA1, BETA2, EPS = 0.9, 0.999, 1e-8
 IDLE = 1e-3                  # |û| under this: idle (about 50 steps without a gradient)
@@ -35,7 +37,6 @@ def tensors(ck: Mapping, names: Sequence[str]) -> Dict[str, torch.Tensor]:
 
 def distance(a: Mapping[str, torch.Tensor], b: Mapping[str, torch.Tensor], names: Sequence[str]) -> Dict:
     """‖b − a‖ over `names`, with its groups, summed as the logs sum."""
-    from tools.pg_adam_step import group_norms, norm, squares
     for n in names:
         if a[n].shape != b[n].shape:
             raise ValueError(f"{n}: shapes {tuple(a[n].shape)} and {tuple(b[n].shape)}")
@@ -99,7 +100,6 @@ def adam_counts(opt_state: Mapping, names: Sequence[str], sizes: Mapping[str, in
     order. û is torch's Adam step divided by the learning rate, computed in
     torch's order (torch/optim/adam.py, `_single_tensor_adam`): the
     denominator √v / √(1 − β2^t) + ε, then m over it, over 1 − β1^t."""
-    from wesnoth_ai.param_groups import group_of
     ids: List[int] = [i for g in opt_state["param_groups"] for i in g["params"]]
     if len(ids) != len(names):
         raise ValueError(f"the state holds {len(ids)} parameters, the names {len(names)}")
@@ -259,8 +259,9 @@ def d4_words(counts: Dict, split: Mapping) -> Dict[str, str]:
         idle_words = (f"{head}; the idle coordinates carry all of r̄'s shortfall below 0.229, and the moving ones "
                       f"read above pure noise (r_M {split['r_moving']:.4f})")
     else:
-        share = (f"{head}; of r̄'s shortfall below 0.229, the idle coordinates carry {part:.0%} and the moving "
-                 f"ones {split['active_part']:.0%} (r_M {split['r_moving']:.4f})")
+        pct = math.floor(100 * part)          # truncated, so the printed share never sits past a band it is under
+        share = (f"{head}; of r̄'s shortfall below 0.229, the idle coordinates carry {pct}% and the moving "
+                 f"ones {100 - pct}% (r_M {split['r_moving']:.4f})")
         if part >= 0.5:
             idle_words = f"{share}: idle coordinates carry most of it"
         elif part >= 0.2:

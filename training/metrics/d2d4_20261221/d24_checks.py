@@ -345,14 +345,21 @@ def math_tests() -> None:
 R_TARGET = 0.21          # the dry run's r̄, under 0.229 by more than MIN_GAP, so that D4 splits
 
 
-def tiny_run(run: Path, ema_updates: int = 800, bad_leg: bool = False, bad_998: bool = False):
+IDLE_SHARE = 0.05        # the dry run's coordinates that never get a gradient, so that f is clearly positive
+
+
+def tiny_run(run: Path, ema_updates: int = 800, bad_leg: bool = False, bad_998: bool = False,
+             bad_lr_row: bool = False):
     """A fake run folder at the step-6,000 stop, its checkpoints a tiny
     network's in the run's layout, its state an Adam whose last step was
     step 6,000, and its log's row 6,000 that step's update. Rows 5,801 to
     5,999 alternate between two update norms chosen so that the window's r̄
     is R_TARGET (its mean differs from its root mean square); rows before
-    5,801 are ten times larger, so a shifted window reads otherwise.
-    Returns the files' marks and the expected window."""
+    5,801 are ten times larger, so a shifted window reads otherwise. The
+    largest tensor's first IDLE_SHARE of all coordinates never get a
+    gradient (v = 0), so that f is about IDLE_SHARE; with bad_lr_row, row
+    5,900 carries another learning rate. Returns the files' marks and the
+    expected window."""
     import torch
     from tools.pg_adam_step import group_norms, norm, squares
     from tools.pg_ema import schedule_facts
@@ -369,12 +376,16 @@ def tiny_run(run: Path, ema_updates: int = 800, bad_leg: bool = False, bad_998: 
     master = [p.detach().clone().float().requires_grad_(True) for _, p in named]
     lr = 1e-4
     opt = torch.optim.Adam(master, lr=lr, betas=(0.9, 0.999), eps=1e-8, maximize=True)
+    big = max(range(len(master)), key=lambda i: master[i].numel())
+    n_idle = min(master[big].numel(), int(IDLE_SHARE * sum(q.numel() for q in master)))
     for step in range(3):
         if step == 2:                                   # the last step is step 6,000
             for st in opt.state.values():
                 st["step"] = torch.tensor(5999.0)
-        for p in master:
+        for i, p in enumerate(master):
             p.grad = torch.randn_like(p) * 1e-3
+            if i == big:
+                p.grad.view(-1)[:n_idle] = 0.0
         before = [p.detach().clone() for p in master]
         opt.step()
     sums = squares({n: p.detach() - b for n, p, b in zip(names, master, before)})
@@ -395,7 +406,7 @@ def tiny_run(run: Path, ema_updates: int = 800, bad_leg: bool = False, bad_998: 
     norms[6000] = u6000
     with open(run / "log.jsonl", "w", encoding="utf-8") as f:
         for s in range(5700, 6001):
-            r = {"step": s, "lr": lr, "update_norm": norms[s]}
+            r = {"step": s, "lr": 2 * lr if (bad_lr_row and s == 5900) else lr, "update_norm": norms[s]}
             if s == 6000:
                 r["update_norms"] = group_norms(sums)
             f.write(json.dumps(r) + "\n")
@@ -435,12 +446,16 @@ def tiny_run(run: Path, ema_updates: int = 800, bad_leg: bool = False, bad_998: 
     return {p: p.stat().st_mtime_ns for p in run.rglob("*") if p.is_file()}, expect
 
 
-def dry_run(name: str, **kw) -> dict:
+def dry_run(name: str, stale: bool = False, **kw) -> dict:
     import d24_read
     with tempfile.TemporaryDirectory() as d:
         base = Path(d)
         run, scratch, out = base / "run", base / "scratch", base / "out"
         out.mkdir()
+        if stale:                                       # a killed reader's leftovers
+            scratch.mkdir()
+            (scratch / "d24_state.pt.tmp").write_bytes(b"x" * 100)
+            (scratch / "d24_leg.pt").write_bytes(b"y" * 100)
         marks, expect = tiny_run(run, **kw)
         saved = {k: os.environ.get(k) for k in ("D24_RUN", "D24_SCRATCH", "D24_OUT", "D24_POLL_S")}
         os.environ.update(D24_RUN=str(run), D24_SCRATCH=str(scratch), D24_OUT=str(out), D24_POLL_S="0")
@@ -455,9 +470,10 @@ def dry_run(name: str, **kw) -> dict:
         result = json.loads((out / "d24.json").read_text(encoding="utf-8"))
         text = (out / "d24.txt").read_text(encoding="utf-8")
         left = sorted(p.name for p in scratch.iterdir()) if scratch.exists() else []
+        gone = not scratch.exists()
         after = {p: p.stat().st_mtime_ns for p in run.rglob("*") if p.is_file()}
     check(status == 0, f"{name}: main() returned {status}")
-    check(left == [], f"{name}: the copies are deleted ({left})")
+    check(left == [] and gone, f"{name}: the copies and their folder are deleted ({left})")
     check(after == marks, f"{name}: no file of the run's written")
     return {"result": result, "text": text, "expect": expect}
 
@@ -465,7 +481,7 @@ def dry_run(name: str, **kw) -> dict:
 def dry_runs() -> None:
     import d24_math
     from tools.pg_ema import schedule_facts
-    r = dry_run("dry run")
+    r = dry_run("dry run", stale=True)
     d2, d4, ex = r["result"].get("d2", {}), r["result"].get("d4", {}), r["expect"]
     print(r["text"], flush=True)
     check(not d2.get("bars_failed") and "0.99" in d2.get("averages", {}) and d2.get("words"),
@@ -486,6 +502,13 @@ def dry_runs() -> None:
     check(w.get("coords") == ex["coords"] and math.isclose(r_bar, R_TARGET, rel_tol=1e-6)
           and sp.get("idle_part") is not None and all(math.isclose(sp[k], want[k]) for k in want),
           f"dry run: D4's split on the window's r̄ {r_bar:.4f} ({sp}; r_all {w.get('r_all')})")
+    check(w.get("f", 0) > 0.03 and (sp.get("idle_part") or 0) > 0.01
+          and "idle coordinates are a material part" in (d4.get("words") or {}).get("idle", ""),
+          f"dry run: f {w.get('f')} positive, the idle part {sp.get('idle_part')} and its band's words")
+    r = dry_run("another lr in the window", bad_lr_row=True)
+    d4 = r["result"].get("d4", {})
+    check(any("another learning rate" in b for b in d4.get("bars_failed", [])) and not d4.get("words"),
+          f"a window row with another lr: D4's bar fails, no words ({d4.get('bars_failed')})")
     r = dry_run("young average", ema_updates=300)
     d2 = r["result"].get("d2", {})
     check(any("mean age" in b for b in d2.get("bars_failed", [])) and not d2.get("words"),
@@ -508,11 +531,13 @@ def copy_tests() -> None:
     import d24_read
 
     class FlipGuard:
-        def __init__(self, go: int) -> None:
-            self.go, self.calls = go, 0
+        def __init__(self, go: int, raise_after: bool = False) -> None:
+            self.go, self.calls, self.raise_after = go, 0, raise_after
 
         def read(self):
             self.calls += 1
+            if self.calls > self.go and self.raise_after:
+                raise PermissionError(13, "in use")
             return d24_guard.Reading("GO" if self.calls <= self.go else "WAIT", "no STOP stands")
 
     saved = d24_read.CHUNK
@@ -527,6 +552,9 @@ def copy_tests() -> None:
             os.replace(dst, src)                              # the source was closed: a rename onto it works
             check(src.stat().st_size == 20, "the source is closed once the copy stops")
             src.write_bytes(bytes(range(50)))
+            why = d24_read.guarded_copy(src, dst, FlipGuard(go=1, raise_after=True))
+            check(why is not None and "guard's reading failed" in why,
+                  f"a guard reading that raises stops the copy as the guard's, not the copy's ({why})")
             g = FlipGuard(go=100)
             check(d24_read.guarded_copy(src, dst, g) is None and dst.read_bytes() == bytes(range(50))
                   and g.calls == 6, f"a whole copy reads the guard before each chunk and at the end ({g.calls})")
@@ -546,6 +574,14 @@ def summary_test() -> None:
     check("not read" in d24_read.summary({"written": "now", "ended": "the deadline"}), "the summary of an END")
     text = d24_read.summary({"written": "now", "d2": {"error": "ValueError('x')"}, "d4": {"not_read": "y"}})
     check("not read: ValueError" in text and "not read: y" in text, "the summary of failed readings")
+    check(d24_read._pct(0.4996) == "49.9%" and d24_read._pct(0.49999) == "49.9%" and d24_read._pct(0.5) == "50.0%",
+          "the summary's shares are truncated")
+    import d24_math
+    w = {"f": 0.03, "r_all": 0.25, "skipped_share": 0.0}
+    for part, want in ((0.4996, "carry 49% and the moving ones 51%"), (0.0499, "carry 4% "), (0.05, "carry 5% ")):
+        words = d24_math.d4_words({"groups": {}, "whole": w}, {"r_bar": 0.18, "r_moving": 0.19, "idle_part": part,
+                                                               "active_part": 1 - part})["idle"]
+        check(want in words, f"D4's printed share truncated at {part}: {words}")
 
 
 if __name__ == "__main__":

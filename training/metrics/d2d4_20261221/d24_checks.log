@@ -18,7 +18,7 @@ ok   stopped while waiting for the GPU, then STOP found: WAIT (runner.log has no
 ok   STOP found twice: GO
 ok   the deadline: END (the deadline 2026-12-22 12:00 has passed)
 ok   wait_go: GO after 2 sleeps, said ['17:00:00 WAIT: no STOP stands', "17:00:00 GO: the runner ended after the leg's match, and the run stands"]
-ok   mark (1, 1797842568461448400)
+ok   mark (1, 1797843934105202400)
 ok   no legs' copy: WAIT (the legs' copy does not stand)
 ok   no pi.pt: WAIT (pi.pt does not stand)
 ok   back to GO after the files stand again
@@ -88,28 +88,35 @@ ok   D4 ε words on the moving coordinates: past 1% of a group's moving coordina
 ok   NOISE_R, STEP_NORM
 ok   the copy stops at the first WAIT, after 2 chunks (the guard read WAIT during the copy of state.pt: no STOP stands, 20 bytes)
 ok   the source is closed once the copy stops
+ok   a guard reading that raises stops the copy as the guard's, not the copy's (the guard's reading failed during the copy of state.pt: PermissionError(13, 'in use'))
 ok   a whole copy reads the guard before each chunk and at the end (6)
-ok   preflight: a copy outside D24_REPO (this copy (C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221) is not inside D24_REPO (C:\Users\momom2\AppData\Local\Temp\tmpom2kggir): launch the pinned worktree's d24_read.cmd)
-ok   preflight: no runner.log (C:\Users\momom2\AppData\Local\Temp\tmpom2kggir\runner.log does not stand)
+ok   preflight: a copy outside D24_REPO (this copy (C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221) is not inside D24_REPO (C:\Users\momom2\AppData\Local\Temp\tmptlvyomvr): launch the pinned worktree's d24_read.cmd)
+ok   preflight: no runner.log (C:\Users\momom2\AppData\Local\Temp\tmptlvyomvr\runner.log does not stand)
 ok   preflight: passes in the repository
 ok   the summary of an END
 ok   the summary of failed readings
-10:41:10 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
-10:41:10 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmp8ixlri2f\run, output C:\Users\momom2\AppData\Local\Temp\tmp8ixlri2f\out)
-10:41:10 GO: the runner ended after the leg's match, and the run stands
-10:41:10 log.jsonl read: 301 rows, the last step 6000
-10:41:10 state.pt copied in 0.0 s
-10:41:10 legs/step_006000/pi.pt copied in 0.0 s
-10:41:10 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
-10:41:10 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
-10:41:10 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
-10:41:10 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": [], "seconds": 0.0, "words": "11 or more: a constant part of 0.01 or more, at odds with D1's 22 (under pure noise's 30 to 32); said so, not explained away"}
-10:41:10 D4: {"split": {"r_bar": 0.21, "r_moving": 0.21, "idle_part": 0.0, "active_part": 1.0}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = -0.01% of the coordinates idle less the floor; r\u0304 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.8618, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 0% and the moving ones 100% (r_M 0.2100): idle coordinates are not a part of it; it is in the coordinates that move: v's lag, cancellation (D5's cosine would separate it), gradients that lapsed for under about 50 steps, or \u03b5's damping"}}
-10:41:10 done
+ok   the summary's shares are truncated
+ok   D4's printed share truncated at 0.4996: f = 3.00% of the coordinates idle less the floor; r̄ 0.1800 over steps 5,801-6,000 (step 6,000 alone: r_all 0.2500, no words on it); of r̄'s shortfall below 0.229, the idle coordinates carry 49% and the moving ones 51% (r_M 0.1900): idle coordinates are a material part of it
+ok   D4's printed share truncated at 0.0499: f = 3.00% of the coordinates idle less the floor; r̄ 0.1800 over steps 5,801-6,000 (step 6,000 alone: r_all 0.2500, no words on it); of r̄'s shortfall below 0.229, the idle coordinates carry 4% and the moving ones 96% (r_M 0.1900): idle coordinates are not a part of it; it is in the coordinates that move: v's lag, cancellation (D5's cosine would separate it), gradients that lapsed for under about 50 steps, or ε's damping
+ok   D4's printed share truncated at 0.05: f = 3.00% of the coordinates idle less the floor; r̄ 0.1800 over steps 5,801-6,000 (step 6,000 alone: r_all 0.2500, no words on it); of r̄'s shortfall below 0.229, the idle coordinates carry 5% and the moving ones 95% (r_M 0.1900): idle coordinates are a minor part of it
+11:03:56 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
+11:03:56 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmpb07axc80\run, output C:\Users\momom2\AppData\Local\Temp\tmpb07axc80\out)
+11:03:56 GO: the runner ended after the leg's match, and the run stands
+11:03:56 log.jsonl read: 301 rows, the last step 6000
+11:03:56 removing a stale copy: d24_leg.pt
+11:03:56 removing a stale copy: d24_state.pt.tmp
+11:03:56 state.pt copied in 0.0 s
+11:03:56 legs/step_006000/pi.pt copied in 0.0 s
+11:03:56 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
+11:03:56 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
+11:03:56 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
+11:03:56 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": [], "seconds": 0.0, "words": "11 or more: a constant part of 0.01 or more, at odds with D1's 22 (under pure noise's 30 to 32); said so, not explained away"}
+11:03:56 D4: {"split": {"r_bar": 0.21, "r_moving": 0.2154431455356824, "idle_part": 0.28648134398328384, "active_part": 0.7135186560167162}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = 4.99% of the coordinates idle less the floor; r\u0304 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.7881, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 28% and the moving ones 72% (r_M 0.2154): idle coordinates are a material part of it"}}
+11:03:56 done
 ok   dry run: main() returned 0
-ok   dry run: the copies are deleted ([])
+ok   dry run: the copies and their folder are deleted ([])
 ok   dry run: no file of the run's written
-D2 and D4 at step 6,000 (prereg.md), written 2026-12-21 10:41:10
+D2 and D4 at step 6,000 (prereg.md), written 2026-12-21 11:03:56
 
 == D2 ==
   update_norm rms over 5,801-6,000: 0.0044
@@ -120,8 +127,8 @@ D2 and D4 at step 6,000 (prereg.md), written 2026-12-21 10:41:10
   words (0.99): 11 or more: a constant part of 0.01 or more, at odds with D1's 22 (under pure noise's 30 to 32); said so, not explained away
 
 == D4 ==
-  coordinates 43,803: no state 0, v = 0 0, sqrt(v_hat) < 10 eps 0 (of them moving 0), idle 7 (0.02%); floor count 12; f -0.01%
-  r_bar 0.2100 over 5,801-6,000, r_M 0.2100 (pure noise 0.229); of the shortfall, idle 0.0%, moving 100.0%; step 6,000 alone: r_all 2.8618, r_active 2.8620 (no words); steps not taken 0.00%; t_max 6000; tensors that skipped a step 0
+  coordinates 43,803: no state 0, v = 0 2,190, sqrt(v_hat) < 10 eps 0 (of them moving 0), idle 2,197 (5.02%); floor count 12; f 4.99%
+  r_bar 0.2100 over 5,801-6,000, r_M 0.2154 (pure noise 0.229); of the shortfall, idle 28.6%, moving 71.4%; step 6,000 alone: r_all 2.7881, r_active 2.8608 (no words); steps not taken 0.00%; t_max 6000; tensors that skipped a step 0
     trunk: 8,768 coords; idle 0.02% (less floor -0.01%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.8389, r_active 2.8392; steps not taken 0.00%
     actor_head: 33 coords; idle 0.00% (less floor -0.03%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.7503, r_active 2.7503; steps not taken 0.00%
     type_head: 66 coords; idle 0.00% (less floor -0.03%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.8813, r_active 2.8813; steps not taken 0.00%
@@ -132,7 +139,7 @@ D2 and D4 at step 6,000 (prereg.md), written 2026-12-21 10:41:10
     memory_initial: 2,048 coords; idle 0.05% (less floor 0.02%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.8352, r_active 2.8359; steps not taken 0.00%
     memory_slots: 2,048 coords; idle 0.00% (less floor -0.03%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.8268, r_active 2.8268; steps not taken 0.00%
     memory_write: 3,136 coords; idle 0.00% (less floor -0.03%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.8769, r_active 2.8769; steps not taken 0.00%
-    encoder: 21,696 coords; idle 0.01% (less floor -0.01%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.8674, r_active 2.8676; steps not taken 0.00%
+    encoder: 21,696 coords; idle 10.11% (less floor 10.08%); eps10 of the moving 0.000% (of those with a gradient 0.000%); r_all 2.7169, r_active 2.8656; steps not taken 0.00%
   the state gives the logged step: PASS
     trunk: state 0.026583, logged 0.026583, relative 1.98e-08
     actor_head: state 0.001580, logged 0.001580, relative 1.46e-06
@@ -144,64 +151,81 @@ D2 and D4 at step 6,000 (prereg.md), written 2026-12-21 10:41:10
     memory_initial: state 0.012831, logged 0.012831, relative 7.73e-09
     memory_slots: state 0.012792, logged 0.012792, relative 2.52e-06
     memory_write: state 0.016111, logged 0.016111, relative 1.28e-07
-    encoder: state 0.042235, logged 0.042235, relative 3.32e-07
-    whole: state 0.059894, logged 0.059894, relative 6.99e-08
+    encoder: state 0.040019, logged 0.040019, relative 2.91e-07
+    whole: state 0.058353, logged 0.058353, relative 3.63e-08
   words, eps: ε at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (ε is not a cap) is confirmed
-  words, idle: f = -0.01% of the coordinates idle less the floor; r̄ 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.8618, no words on it); of r̄'s shortfall below 0.229, the idle coordinates carry 0% and the moving ones 100% (r_M 0.2100): idle coordinates are not a part of it; it is in the coordinates that move: v's lag, cancellation (D5's cosine would separate it), gradients that lapsed for under about 50 steps, or ε's damping
+  words, idle: f = 4.99% of the coordinates idle less the floor; r̄ 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.7881, no words on it); of r̄'s shortfall below 0.229, the idle coordinates carry 28% and the moving ones 72% (r_M 0.2154): idle coordinates are a material part of it
 
 ok   dry run: D2 read with its words ([], None)
 ok   dry run: the average's mean age reported
 ok   dry run: X's scale is the rms over 5,801-6,000 (0.004395124912900656 against 0.004395124912900656)
 ok   dry run: X
 ok   dry run: D4 read, the logged step given by the state ([], None)
-ok   dry run: D4's split on the window's r̄ 0.2100 ({'r_bar': 0.21, 'r_moving': 0.21, 'idle_part': 0.0, 'active_part': 1.0}; r_all 2.861751723148423)
-10:41:10 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
-10:41:10 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmp6qntianx\run, output C:\Users\momom2\AppData\Local\Temp\tmp6qntianx\out)
-10:41:10 GO: the runner ended after the leg's match, and the run stands
-10:41:10 log.jsonl read: 301 rows, the last step 6000
-10:41:10 state.pt copied in 0.0 s
-10:41:10 legs/step_006000/pi.pt copied in 0.0 s
-10:41:11 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
-10:41:11 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
-10:41:11 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
-10:41:11 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": ["the 0.99 average's mean age is 92.4343260335855, under 98 (started again at step 5700, 300 updates)"], "seconds": 0.0}
-10:41:11 D4: {"split": {"r_bar": 0.21, "r_moving": 0.21, "idle_part": 0.0, "active_part": 1.0}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = -0.01% of the coordinates idle less the floor; r\u0304 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.8618, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 0% and the moving ones 100% (r_M 0.2100): idle coordinates are not a part of it; it is in the coordinates that move: v's lag, cancellation (D5's cosine would separate it), gradients that lapsed for under about 50 steps, or \u03b5's damping"}}
-10:41:11 done
+ok   dry run: D4's split on the window's r̄ 0.2100 ({'r_bar': 0.21, 'r_moving': 0.2154431455356824, 'idle_part': 0.28648134398328384, 'active_part': 0.7135186560167162}; r_all 2.788108950508954)
+ok   dry run: f 0.049891448706111355 positive, the idle part 0.28648134398328384 and its band's words
+11:03:56 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
+11:03:56 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmpyluvapwh\run, output C:\Users\momom2\AppData\Local\Temp\tmpyluvapwh\out)
+11:03:56 GO: the runner ended after the leg's match, and the run stands
+11:03:56 log.jsonl read: 301 rows, the last step 6000
+11:03:56 state.pt copied in 0.0 s
+11:03:56 legs/step_006000/pi.pt copied in 0.0 s
+11:03:56 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
+11:03:56 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
+11:03:56 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
+11:03:56 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": [], "seconds": 0.0, "words": "11 or more: a constant part of 0.01 or more, at odds with D1's 22 (under pure noise's 30 to 32); said so, not explained away"}
+11:03:56 D4: {"split": {"r_bar": 0.21, "r_moving": 0.2154431455356824, "idle_part": 0.28648134398328384, "active_part": 0.7135186560167162}, "bars_failed": ["1 rows of r\u0304's window have another learning rate than the state's 0.0001 (first: step 5900)"]}
+11:03:56 done
+ok   another lr in the window: main() returned 0
+ok   another lr in the window: the copies and their folder are deleted ([])
+ok   another lr in the window: no file of the run's written
+ok   a window row with another lr: D4's bar fails, no words (["1 rows of r̄'s window have another learning rate than the state's 0.0001 (first: step 5900)"])
+11:03:56 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
+11:03:56 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmpil3j5gxd\run, output C:\Users\momom2\AppData\Local\Temp\tmpil3j5gxd\out)
+11:03:56 GO: the runner ended after the leg's match, and the run stands
+11:03:56 log.jsonl read: 301 rows, the last step 6000
+11:03:56 state.pt copied in 0.0 s
+11:03:56 legs/step_006000/pi.pt copied in 0.0 s
+11:03:56 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
+11:03:56 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
+11:03:56 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
+11:03:56 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": ["the 0.99 average's mean age is 92.4343260335855, under 98 (started again at step 5700, 300 updates)"], "seconds": 0.0}
+11:03:56 D4: {"split": {"r_bar": 0.21, "r_moving": 0.2154431455356824, "idle_part": 0.28648134398328384, "active_part": 0.7135186560167162}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = 4.99% of the coordinates idle less the floor; r\u0304 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.7881, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 28% and the moving ones 72% (r_M 0.2154): idle coordinates are a material part of it"}}
+11:03:56 done
 ok   young average: main() returned 0
-ok   young average: the copies are deleted ([])
+ok   young average: the copies and their folder are deleted ([])
 ok   young average: no file of the run's written
 ok   young average: D2's bar fails, no words (["the 0.99 average's mean age is 92.4343260335855, under 98 (started again at step 5700, 300 updates)"])
 ok   young average: D4 read all the same
-10:41:11 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
-10:41:11 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmploivp56l\run, output C:\Users\momom2\AppData\Local\Temp\tmploivp56l\out)
-10:41:11 GO: the runner ended after the leg's match, and the run stands
-10:41:11 log.jsonl read: 301 rows, the last step 6000
-10:41:11 state.pt copied in 0.0 s
-10:41:11 legs/step_006000/pi.pt copied in 0.0 s
-10:41:11 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
-10:41:11 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
-10:41:11 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
-10:41:11 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": ["the 0.998 average: model.token_kind_embed.weight: shapes (7, 32) and (3,)"], "seconds": 0.0}
-10:41:11 D4: {"split": {"r_bar": 0.21, "r_moving": 0.21, "idle_part": 0.0, "active_part": 1.0}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = -0.01% of the coordinates idle less the floor; r\u0304 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.8618, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 0% and the moving ones 100% (r_M 0.2100): idle coordinates are not a part of it; it is in the coordinates that move: v's lag, cancellation (D5's cosine would separate it), gradients that lapsed for under about 50 steps, or \u03b5's damping"}}
-10:41:11 done
+11:03:56 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
+11:03:56 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmpxxw7pef1\run, output C:\Users\momom2\AppData\Local\Temp\tmpxxw7pef1\out)
+11:03:56 GO: the runner ended after the leg's match, and the run stands
+11:03:56 log.jsonl read: 301 rows, the last step 6000
+11:03:56 state.pt copied in 0.0 s
+11:03:57 legs/step_006000/pi.pt copied in 0.0 s
+11:03:57 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
+11:03:57 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
+11:03:57 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
+11:03:57 D2: {"update_rms": 0.004395124912900656, "update_rows": 200, "trained_tensors": 51, "bars_failed": ["the 0.998 average: model.token_kind_embed.weight: shapes (7, 32) and (3,)"], "seconds": 0.0}
+11:03:57 D4: {"split": {"r_bar": 0.21, "r_moving": 0.2154431455356824, "idle_part": 0.28648134398328384, "active_part": 0.7135186560167162}, "bars_failed": [], "words": {"eps": "\u03b5 at 1/11 of the denominator or more for under 1% of every group's moving coordinates: A2's finding (\u03b5 is not a cap) is confirmed", "idle": "f = 4.99% of the coordinates idle less the floor; r\u0304 0.2100 over steps 5,801-6,000 (step 6,000 alone: r_all 2.7881, no words on it); of r\u0304's shortfall below 0.229, the idle coordinates carry 28% and the moving ones 72% (r_M 0.2154): idle coordinates are a material part of it"}}
+11:03:57 done
 ok   0.998 shape: main() returned 0
-ok   0.998 shape: the copies are deleted ([])
+ok   0.998 shape: the copies and their folder are deleted ([])
 ok   0.998 shape: no file of the run's written
 ok   a shape that differs: a bar, not an error (['the 0.998 average: model.token_kind_embed.weight: shapes (7, 32) and (3,)'])
-10:41:11 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
-10:41:11 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmpy_x5mknf\run, output C:\Users\momom2\AppData\Local\Temp\tmpy_x5mknf\out)
-10:41:11 GO: the runner ended after the leg's match, and the run stands
-10:41:11 log.jsonl read: 301 rows, the last step 6000
-10:41:11 state.pt copied in 0.0 s
-10:41:11 legs/step_006000/pi.pt copied in 0.0 s
-10:41:11 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
-10:41:11 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
-10:41:11 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
-10:41:11 D2: {"error": "UnpicklingError('Weights only load failed. In PyTorch 2.6, we changed the default value of the `weights_only` argument in `torch.load` from `False` to `True`. Re-running `torch.load` with `weights_only` set to `False` will likely succeed, but it can result in arbitrary code execution. Do it only if you got the file from a trusted source.\\nPlease file an issue with the following so that we can make `weights_only=True` compatible with your use case: WeightsUnpickler error: \\n\\nUnsupported operand 110\\n\\nCheck the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.')"}
-10:41:11 D4: {"split": {"r_bar": 0.21, "r_moving": 0.21, "idle_part": 0.0, "active_part": 1.0}, "bars_failed": ["the state's names were not checked against the leg's network (D2 not read)"]}
-10:41:11 done
+11:03:57 imported from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai: torch 2.14.1+cpu, d24_math from C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\training\metrics\d2d4_20261221
+11:03:57 D2 and D4 at step 6,000: waiting on the guard (run C:\Users\momom2\AppData\Local\Temp\tmp7zynbcoj\run, output C:\Users\momom2\AppData\Local\Temp\tmp7zynbcoj\out)
+11:03:57 GO: the runner ended after the leg's match, and the run stands
+11:03:57 log.jsonl read: 301 rows, the last step 6000
+11:03:57 state.pt copied in 0.0 s
+11:03:57 legs/step_006000/pi.pt copied in 0.0 s
+11:03:57 ema/step_006000/pi_ema_0.99.pt copied in 0.0 s
+11:03:57 ema/step_006000/pi_ema_0.998.pt copied in 0.0 s
+11:03:57 the guard after the copies: GO (the runner ended after the leg's match, and the run stands)
+11:03:57 D2: {"error": "UnpicklingError('Weights only load failed. In PyTorch 2.6, we changed the default value of the `weights_only` argument in `torch.load` from `False` to `True`. Re-running `torch.load` with `weights_only` set to `False` will likely succeed, but it can result in arbitrary code execution. Do it only if you got the file from a trusted source.\\nPlease file an issue with the following so that we can make `weights_only=True` compatible with your use case: WeightsUnpickler error: \\n\\nUnsupported operand 110\\n\\nCheck the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.')"}
+11:03:57 D4: {"split": {"r_bar": 0.21, "r_moving": 0.2154431455356824, "idle_part": 0.28648134398328384, "active_part": 0.7135186560167162}, "bars_failed": ["the state's names were not checked against the leg's network (D2 not read)"]}
+11:03:57 done
 ok   broken leg: main() returned 0
-ok   broken leg: the copies are deleted ([])
+ok   broken leg: the copies and their folder are deleted ([])
 ok   broken leg: no file of the run's written
 ok   broken legs' copy: D2's error written, D4 read with the state's names (UnpicklingError('Weights only load failed. In PyTorch 2.6, we changed the default value of the `weights_only` argument in `torch.load` from `False` to `True`. Re-running `torch.load` with `weights_only` set to `False` will likely succeed, but it can result in arbitrary code execution. Do it only if you got the file from a trusted source.\nPlease file an issue with the following so that we can make `weights_only=True` compatible with your use case: WeightsUnpickler error: \n\nUnsupported operand 110\n\nCheck the documentation of torch.load to learn more about types accepted by default with weights_only https://pytorch.org/docs/stable/generated/torch.load.html.'))
 0 failed

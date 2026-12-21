@@ -1,10 +1,13 @@
 """The guard D2 and D4 wait on at the step-6,000 stop (prereg.md, "When,
 and what is opened"). Standard library only.
 
-It reads files' standing and times, and two files of the runner's that
-nothing ever replaces or removes: runner.log, which the runner only appends
-to (scripts/local_machine.py, `log`), read at every poll; and legs.json,
-read once the runner has ended. On Windows a file another process holds
+It reads files' standing and times, and two files of the runner's:
+runner.log, which the runner only appends to (scripts/local_machine.py,
+`log`), read at every poll; and legs.json, which the runner replaces by a
+rename at a match's end (scripts/teach_legs_local.py:532, :201-204), read
+only once runner.log shows the runner ended after the step-6,000 match:
+its next write needs a later match, which comes after a leg's line, and a
+leg's line ENDs the guard first. On Windows a file another process holds
 open cannot be replaced by a rename or removed; the runner and the tool
 replace or remove LEG_OPEN, log.jsonl, state.pt, pi.pt and the averages'
 files, and write STOP. Those are never opened here.
@@ -66,7 +69,6 @@ class Guard:
         tag = f"step_{step:06d}"
         self.match_dir = self.run / "matches" / tag
         self.leg_copy = self.run / "legs" / tag / "pi.pt"
-        self.ema_copies = {d: self.run / "ema" / tag / f"pi_ema_{d}.pt" for d in ("0.99", "0.998")}
         self._match = match_line(step)
 
     @staticmethod

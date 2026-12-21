@@ -55,11 +55,14 @@ bad setup fails at once, not after hours of waiting.
 `ema/step_006000/pi_ema_0.99.pt` and `pi_ema_0.998.pt`, are copied to a
 folder outside the run's (`%USERPROFILE%\wt\d24_state\`), each to a
 temporary name and then renamed. Each is copied in chunks of 64 MB, and
-the guard is read before every chunk: at the first reading that is not GO
-the source is closed and nothing is read. The guard is read again after
-the copies, and each input's size and time must be unchanged; otherwise
-nothing is read. Only the copies are read, and they are deleted at the
-end, whatever happens.
+the guard is read before every chunk: at the first reading that is not GO,
+or one that fails, the source is closed and nothing is read. The guard is
+read again after the copies, and each input's size and time must be
+unchanged; otherwise nothing is read. Only the copies are read. They are
+deleted at the end on every path the process lives through, and their
+folder with them once empty; a kill or a restart of the machine skips
+that, and the reader's next start removes such stale copies before it
+copies.
 
 **What could write the inputs next.** GO's condition 1 comes only after
 `legs.json` holds the step-6,000 match's line, so the runner's next leg
@@ -211,7 +214,9 @@ per group (`wesnoth_ai.param_groups.group_of`):
   under it, the shortfall is too small to split; with r_M above 0.229,
   the idle coordinates carry all of it and the moving ones read above
   pure noise. The words say which. When the steps not taken (count 6) are
-  1% or more of the whole, the words add it.
+  1% or more of the whole, the words add it. The printed shares are
+  truncated, not rounded (49.96% prints 49%), so a printed share never
+  sits past a threshold its words are under.
 
 **Sanity bars:**
 - the copy's size equals `state.pt`'s, and `state.pt`'s size and time did
@@ -220,7 +225,8 @@ per group (`wesnoth_ai.param_groups.group_of`):
   (when D2 could not build its names, the state's own are used, and that
   is a failed bar: the names were not checked);
 - the state's learning rate is the row's at step 6,000;
-- 200 of 200 rows 5,801 to 6,000 stand in `log.jsonl` (r̄'s window);
+- 200 of 200 rows 5,801 to 6,000 stand in `log.jsonl` (r̄'s window), each
+  with the state's learning rate (r̄ divides by one learning rate);
 - no t_i exceeds 6,000;
 - **the state gives the logged step.** For every group whose tensors all
   have t_i = 6,000, the learning rate times ‖û‖ over the group equals
@@ -315,7 +321,8 @@ per group (`wesnoth_ai.param_groups.group_of`):
    - D4's idle words are on r̄, the window's r (the root mean square of
      `update_norm` over 5,801-6,000 over lr √N), not on step 6,000's own
      r_all: one step's r ran from 0.148 to 0.216 over 60 steps near step
-     4,900, which alone moves the same idle share across every band. The
+     4,900, which alone moves the same idle share across three of the
+     four bands (at f = 5%, from about 5% to 43%). The
      split uses the floor-corrected f (r_M = r̄ / √(1 − f)), so that the
      floor's coordinates no longer add about 4e-4 to the idle part. A
      shortfall under 0.01 is not split; a negative moving part has its
@@ -351,3 +358,28 @@ per group (`wesnoth_ai.param_groups.group_of`):
      pass), a window whose mean and root mean square differ with rows
      outside it unlike it, D4's split against a direct computation, and
      the new words' bands.
+4. 2026-12-21, 0.57.16, from a third read-only review (of item 3's code),
+   with the run at step 5,756, before any file these readings open
+   exists:
+   - A guard reading that raises during or after the copies voids the
+     reading (nothing is read, "ended"), instead of counting as that
+     input's failed copy or as an error.
+   - The reader's next start removes stale copies a killed reader left,
+     and the copies' folder is removed once empty; "whatever happens" is
+     narrowed to the paths the process lives through.
+   - D4: a bar that every row of r̄'s window carries the state's learning
+     rate; the printed shares are truncated.
+   - `tools.pg_adam_step` is imported before the wait (at `d24_math`'s
+     top), as the text above already said.
+   - The guard's text says legs.json is replaced at a match's end, and
+     why reading it after the runner's end is safe; its unused
+     `ema_copies` is removed. Item 3's reason now says three of the four
+     bands, not every band.
+   - The checks give the dry run a positive f (5% of the coordinates
+     never get a gradient), so that D4's split is checked on a non-zero
+     idle part and its band's words, and add a dry run with another
+     learning rate in the window, a stale copy, a raising guard during a
+     copy and the truncation.
+
+   The reader armed at 0.57.15 was stopped before any reading and armed
+   again from the worktree moved to 0.57.16.
