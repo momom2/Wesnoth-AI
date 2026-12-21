@@ -113,9 +113,12 @@ where things stand.
     07:09; its code is 8727e953, 0.57.0): the runtime waits at no
     copy and no launch, and the copies run in the kernels' queue.
     Nothing taught changes. The run stood three minutes at step
-    5,600 for the move. Its speed line is read at step 5,700, as a
-    guard against a slowdown: 100 steps cannot resolve a gain of
-    5%. The departure's draft is
+    5,600 for the move. **Its speed line did not fire at step
+    5,700** (09:36): the mode's first 100 steps took 86.0 ms a
+    decision against 94.9 for the old way's first 100, 9.4% less,
+    and 5.4 to 5.9% less once the groups' sizes are counted, as
+    pause F's 5.25%. The line is a guard against a slowdown: 100
+    steps do not resolve a gain of 5%. The departure's draft is
     `training/metrics/no_drain_20261219/d16_draft.md`.
     Record: `training/metrics/pause_f_20261219/`.
   - **Steps 4,211 to 4,414 ran on 0.53.3 (b4717c21)** (departure 12,
@@ -1335,6 +1338,21 @@ both sides, 3,200 decisive games on the same seeds:
           test read PASS on.
         - The leg's line reads "copies in the kernels' queue" on
           8727e953. No step was taken again.
+      - **2026-12-21, 09:36: departure 16's speed line did not fire
+        at step 5,700,** and the run keeps the mode.
+        - The mode's first 100 steps took 85.96 ± 2.16 ms a
+          decision, against 94.90 ± 2.13 for the first 100 steps of
+          the process before: 9.4% less. The line is 10% slower.
+        - With the groups' time steps and tokens counted, a second
+          reading that decides nothing, 5.4 to 5.9% less. Pause F
+          read 5.25% on one group. Read by about 8% for two
+          standard errors, so the gain is not resolved; no
+          slowdown is shown.
+        - The card's copy engine read 0 at each of the mode's
+          fifteen readings, with no memory moved off the card: the
+          mode took.
+        - The steps' losses and norms read as before the move. No
+          fault, no marker, no step taken again.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

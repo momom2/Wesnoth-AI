@@ -3628,6 +3628,11 @@ session to read it.
     - **In effect from step 5,601** (2026-12-21, 07:09: the entry of
       07:18 in the log at this document's end). The run stood at
       step 5,600 from 07:06 to 07:09 for it.
+    - **Its speed line did not fire at step 5,700** (2026-12-21,
+      09:36: the entry of 09:48 in the log). The mode's first 100
+      steps took 9.4% less time a decision than the old way's first
+      100, and 5.4 to 5.9% less with the groups' tokens counted.
+      The pin stays at 8727e953.
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -8333,3 +8338,126 @@ they raise it.
   - **CLAUDE.md's rule on the legs' wait,** and the lines that say
     the mode is not yet adopted, are changed once the speed line
     is read, whichever way it reads.
+- **2026-12-21, 09:48: departure 16's speed line does not fire at step
+  5,700; the pin stays at 8727e953.**
+  - **(a) The line.** Seconds a decision, the ratio of the sums, over
+    each process's first 100 counting steps (all 100 with their
+    layers kept together, in both):
+    - after, steps 5,601 to 5,700 (taken from 07:09 to 09:36;
+      101,365 decisions, 87.1 s a step): 85.96 ± 2.16 ms a decision;
+    - before, steps 5,201 to 5,300 (104,320 decisions, 99.0 s a
+      step): 94.90 ± 2.13 ms.
+    - The difference is -8.94 ms, -9.42%. The line is 10% slower
+      (+9.49 ms: the formula's two standard errors of the
+      difference are 6.38%, the smaller of the two): **it does not
+      fire.**
+    - **The gain with its errors:** 9.4% less time a decision. One
+      standard error is 3.19% by the formula (2.95 of them) and 4.2
+      to 6% by the run's scatter (item 16: 1.6 to 2.2 of them).
+    - **Overflowed steps:** one in the window before (step 5,210,
+      its group run again as the loss scale went from 4,096 to
+      2,048), none after (2,048 throughout). Without step 5,210
+      the window before reads 94.55 ± 2.12 ms and the difference
+      -9.08% (two standard errors 6.39%): it does not fire.
+    - **Beside it, not deciding.** Against the last 100 steps
+      before the stop (5,501 to 5,600, 93.83 ± 2.42 ms): -8.39%.
+      Against the whole process before (5,201 to 5,600, 400 steps,
+      92.8 ± 1.1 ms): -7.40%, one standard error 2.63%. The old
+      way's own windows of 100 steps read 88.7 to 94.9 ms (88.73 ±
+      1.85 over 5,401 to 5,500).
+  - **(b) Adjusted for the groups' tokens** (recorded, not
+    deciding): **5.4 to 5.9% less time a decision.** The study's row
+    `d+T+S1+S2`:
+    - the default fit (steps 3,112 to 4,210 of 698442d7): -5.75%
+      with no machine term; with the `apply` lead -5.86% plain and
+      -5.41% corrected (0.0177 s off each step's `apply_seconds`
+      in the window after, pause F's figure);
+    - departure 15's pin's own fit (steps 5,301 to 5,600 of
+      94794db3, the 300 outside the window before): -5.70%; with
+      the lead -5.78% plain and -5.45% corrected.
+    - Read by about 8% for two standard errors (item 16 (b); the
+      lead's band is 3.0 to 3.7%). The window after's groups were
+      lighter: about 3.7 of the plain reading's 9.4 points are
+      their time steps and tokens. What is left agrees with pause
+      F's 5.25% and with the 4.2 to 5.3% expected.
+    - **How it was made.** The study's tool at 4b6f9b24 reads only
+      "copies waited for" and "serialized" at the end of a leg's
+      line, so it takes no step of the mode into a window. It ran
+      unchanged from its worktree through a wrapper of the run
+      session's that differs in two things: a leg's line that ends
+      "copies in the kernels' queue)" is read, and its steps count
+      as a window's; and, for the corrected lead, 0.0177 s is
+      taken off each such step's `apply_seconds`. The windows were
+      given (`--windows 5201-5300 5601-5700`). The 400 steps
+      counted for it (5,301 to 5,700) all agree with their rows.
+    - The apply itself read 0.792 s a step in the window after
+      against 0.791 s before: the mode's +0.0177 s is not resolved
+      in it.
+  - **(c) The process's age:** both windows are their process's
+    first 100 steps.
+  - **(d) Other work on the machine while the window after was
+    taken.** The run session's, all reading only:
+    - at Idle priority: the spill reading (one reading every 10
+      minutes); pause G's STOP program (`runner.log`'s end every
+      10 s) and its fallback (the run's folder every 30 s); the
+      averages' alarm watcher (`teach.log` once a minute); two
+      samplers of the tool's private bytes (one read every 5
+      minutes, one every 5 s);
+    - at normal priority: the leg's watcher (the run's files once
+      a minute, the list of processes every five), a waiter for
+      step 5,700 (`log.jsonl` every 20 s), and the commit of 07:18
+      (git, ruff, the secret scan).
+    - Of these the 5 s sampler, the spill reading and pause G's two
+      programs did not run while the window before was taken (the
+      entry of 23:13 on 2026-12-20). What they cost acts against
+      the mode.
+    - The improving session said it would run nothing through the
+      window; its commit b29e3f01 is of 07:32.
+    - The other programs held 900 to 902 MB of the card throughout.
+      No row has an `others_mb` of None.
+  - **The mode took.** The spill reading's fifteen readings of the
+    mode's process (07:17 to 09:37, steps 5,603 to 5,700), its
+    first six among them (to 08:07, step 5,635): the copy engine
+    at 0.0 in each, the compute engine busy 78 to 100%, and
+    `own_shared_mb` at its baseline, 114.8 MB, in each. No spill.
+  - **The card's memory:** the tool held 3,742 MB at most over its
+    first 100 steps (its largest group 840 time steps), against
+    3,722 MB over the process before's first 100 (967).
+  - **The first steps' readings against steps 5,401 to 5,600,**
+    the mode's 100 steps' means against the 200 before:
+    - policy CE 1.354 against 1.373; KL from the players 0.638
+      against 0.657; value CE 0.532 against 0.533; `grad_norm`
+      4.68 against 4.89 (1.9 to 15.4 against 1.7 to 18.5); update
+      norm 0.237 against 0.236.
+    - Each head's mean update norm is within 8% of its mean
+      before, but the value head's, 14% under (0.0166 against
+      0.0193, inside its range before, 0.0077 to 0.0507).
+    - The loss scale is 2,048 throughout, with no overflow line
+      since the relaunch.
+    - One step reads above that span's range: step 5,660 (policy
+      CE 2.035, KL 1.096), a group of 3 game sides and 840 time
+      steps. Six of the 1,000 steps before read a policy CE above
+      1.9 or a KL above 1.0, all of them groups of 1,937 decisions
+      or more (the highest, 2.098 and 1.218, at step 4,749).
+    - The raw probe at step 5,700 (09:38): KL from the players
+      0.7230 (0.7016 at step 5,600), policy CE 1.4651, value CE
+      0.4561.
+  - **No marker and no warning:** no `LAUNCH_WAIT`, no
+    `log.retaken.jsonl` and no `warnings.log` stand; `teach.log`
+    holds no warning and no `PG_EMA_SET_ASIDE` since the relaunch.
+  - **Beside the run after the window,** inside D's windows after
+    and departure 15's second window (5,601 to 6,000):
+    - the run session's count of tokens for (b), 09:39:55 to
+      09:46:17 (four processes at Idle priority, one thread each),
+      under steps 5,701 to 5,705. They read 305 to 339 ms a time
+      step, inside the window's spread (median 311, a tenth of its
+      steps under 256 and a tenth over 361).
+    - the improving session's checks of its D2 and D4 code, at
+      Idle priority after step 5,700 (its commit d5914a88, 09:41).
+  - **Still to read:** the averages' probe in the mode at step
+    5,800, and D at 200 steps after; D at 400 steps after and
+    departure 15's second window at step 6,000; the spill reading
+    to the leg's end.
+  - **CLAUDE.md's rule on the legs' wait,** and the lines that said
+    the mode was not yet adopted, are changed in the commit after
+    this one: the mode is the run's.
