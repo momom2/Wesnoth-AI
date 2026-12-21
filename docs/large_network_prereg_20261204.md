@@ -3428,6 +3428,32 @@ session to read it.
         averages are held in host memory (`d15_draft.md:114-115`)
         and `ema.pt` is written from them
         (`tools/pg_ema.py:260-280`).
+    - **Change 10 (2026-12-21, 01:58, at step 5,408, before the second
+      window of change 9 begins): a rise is read on the tool's lowest
+      readings.**
+      - **Why.** The tool's private bytes hold memory it has already
+        freed (the log's entry of this time). The host allocator of
+        this build of torch keeps what an optimizer step frees and
+        hands it back at moments of its own. So the samples' mean
+        moves with the allocator, and not only with what the tool
+        holds. The level most samples read rose by about 150 MB an
+        hour from 20:17 to 01:45, while the lowest readings stayed
+        at 9.2 to 9.7 GB with no trend.
+      - **What a rise is now.** The lowest reading from step 5,500's
+        row to the tool's end at the stop, above the lowest reading
+        from 23:10 on 2026-12-20 to step 5,401's row (9,583 MB, at
+        01:42 in the averages' probes of step 5,400), by more than
+        640 MB. Both are read every five seconds, and each span
+        holds the averages' probes of one step.
+      - **What stands.** The line (11,300 MB at a 400-step read), the
+        640 MB, and what follows a rise or its absence at step 5,600
+        (change 9, "At step 5,600"). Change 9's two means are
+        recorded beside, and decide nothing.
+      - **Not covered:** freed memory that the allocator would keep
+        without bound. It is recorded at each 400-step read as the
+        samples' highest level, with the machine's free memory
+        beside. A leg's process is new, so what it keeps ends with
+        the leg.
     - **In effect from step 5,201** (2026-12-20, 20:09: the entry of
       20:19 in the log at this document's end). The run stood at
       step 5,200 from 07:19 to 20:09 for it, 12 hours 50 minutes,
@@ -3528,7 +3554,8 @@ session to read it.
          the run's. A refusal there means the worktree goes back to
          94794db3 and the run is started again as it was.
       3. **Departure 15's line (f) at this stop** is read as item
-         15's change 9 says. Above its line with a rise, the stop is
+         15's changes 9 and 10 say. Above its line with a rise, the
+         stop is
          departure 15's and this move waits for step 6,400. Above
          its line with no rise, it does not move this stop.
       4. **Beside both windows of the speed reading,** the session's
@@ -8001,3 +8028,96 @@ they raise it.
   - **Next:** the averages' first counted row at step 5,400; the
     stop at step 5,600, with departure 15's first 400-step window
     read there.
+- **2026-12-21, 01:58: the averages' first counted row, at step
+  5,400; what line (f)'s bytes are.** Written at step 5,408.
+  - **The averages read lower than the weights they average,** on
+    the probe's held-out games at step 5,400 (4,956 decisions):
+    - the weights of record: KL from the players 0.7340 (0.7281 at
+      step 5,200, 0.7385 at step 5,300);
+    - the average at decay 0.99, after 200 updates (176 weights'
+      worth, 81 steps old on average): 0.5980, 0.1360 lower. It is
+      the rule's first counted row of 16; its adjusted difference
+      is +0.1251;
+    - the average at decay 0.998, still the plain mean of the 201
+      weights since step 5,200: 0.5997, 0.1343 lower. It is not
+      counted: its rows count from 1,000 updates.
+    - The value's cross-entropy reads 0.6129 for the weights of
+      record, and 0.4679 and 0.4688 for the averages.
+    - The rule is read once, at the sixteenth counted row (step
+      8,400 at 0.99), and nothing is acted on before. For scale:
+      the weights of record's KL fell by 0.095 from step 4,000
+      (0.829) to step 5,400.
+  - **The cost lines so far** (steps 5,201 to 5,401, 201 of the
+    first window's 400): none fires. (a) The averages' two rows took
+    243 s, 1.27% of the steps' seconds against 2%. (d) The writes
+    and checks of step 5,400's probes took 0.52 s against 2 s. (e)
+    The whole added time is 1.40% against 2.5%. The ten saves of
+    `ema.pt` took 8.8 s in all.
+  - **Line (f): the tool's private bytes hold freed memory.** Read
+    every 5 s from 23:10 to 01:47 (1,879 samples, steps 5,306 to
+    5,401), beside the card's readings.
+    - The card's memory does not move with them. The tool's reads
+      3,722 MB to 00:05 and 3,851 MB after, at each ten-minute
+      reading, whether the host's bytes read 12.1, 10.7 or 9.9 GB.
+    - Over these 96 steps the bytes fell 33 times by 0.9 to 1.8 GB
+      between two samples, at no fixed point of a step (a median
+      21% of the way in, for the 22 steps that read under 11.0 GB),
+      and stayed low to the step's end. The optimizer's step brings
+      them back. In the probes of step 5,400 they fell to
+      10.7 GB (the probe) and 9.6 GB (the averages' probes). Step
+      5,401 ran at 9.7 to 9.9 GB, and its optimizer step put them
+      at 12.1 GB.
+    - **The cause, shown on the host** (01:49 to 01:55; the ROCm
+      venv's torch, 2.14.0+rocm10.1.0; the card not touched). The
+      optimizer's step makes three host copies the size of the
+      weights and drops them: the gradient, the weights before and
+      the difference (`tools/pg_teach.py:529-534`). With 144
+      tensors of the trunk's matrix shapes, 576 MB of numbers:
+      - the three copies, made and dropped six times, add 2,982 MB
+        at their peak, and 2,949 MB stays held once they are
+        dropped, after small allocations and a second later;
+      - one tensor of 1 GB is handed back at once;
+      - a copy of the weights costs 1.3 to 1.7 times its size: 770
+        MB with each shape allocated in turn, 994 MB in the
+        layers' order. So the two averages hold about 1.7 to 2.2
+        GB, not the estimate's 1.28;
+      - the build's `c10.dll` carries the mimalloc allocator and
+        its option for the delay before freed memory is returned.
+    - **So the bytes are three things:** what the tool holds, 9.6
+      GB between steps; up to 0.5 GB more for the group it teaches,
+      which grows through a step's first part; and about 2 to 2.5
+      GB of freed copies, which the allocator hands back in part or
+      in whole at moments of its own.
+    - **Those copies predate departure 15.** Its diff of
+      `tools/pg_teach.py` adds the averages' update to the
+      optimizer's step and nothing else there, and the update is in
+      place (`wesnoth_ai/weight_ema.py:53-57`).
+    - **The lowest readings do not rise:** 9,617 MB at 20:32, 9,197
+      at 21:22, 9,623 at 22:42, 9,652 at 00:45 and 9,583 at 01:42.
+      Ten saves of `ema.pt` lie between the first and the last,
+      which is in the averages' probes of step 5,400.
+    - **The level most samples read rises** by about 150 MB an hour.
+      The median of the five-minute samples at 11,000 MB or more
+      reads 11,632, 11,837, 12,060, 12,068, 12,160 and 12,402 MB
+      over the six hours from 20:00. So what the allocator keeps
+      grows, and what the tool holds does not. The machine had 33.6
+      GB free at 01:43.
+    - **The estimate's error** is of two kinds. The averages cost
+      more than their numbers' size. And the 9.05 and 9.10 GB it
+      started from were single readings of a level that moves by
+      2.5 GB.
+    - **Change 10 of item 15** reads a rise on the lowest readings
+      from now on. A third sampler reads the bytes every 5 s from
+      01:55 to the tool's end at the stop, so that the probes of
+      step 5,600 are read too.
+  - **Beside these steps:** the improving session's CPU slot, whose
+    record holds its jobs' times, and the run session's readers.
+    Those are its samplers, the readings above (seconds each) and
+    three host tests in the ROCm venv from 01:49 to 01:55 (about
+    ten seconds each, Idle priority, 2 threads, 7 GB at most). The
+    averages' probes of step 5,400 took 121.7 and 121.6 s, against
+    124.9 and 121.1 s at step 5,200.
+  - CI is green on 462fe18c (run 50687106978) and on 504f88a0 (run
+    50689825594).
+  - **Next:** the stop at step 5,600 (the STOP after step 5,599's
+    row, about 07:15), with the first 400-step window read there.

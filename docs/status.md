@@ -81,7 +81,11 @@ where things stand.
     computed from the run's own files by
     `training/metrics/ema_reading_20261219/ema_rule.py` (0.56.5, with
     its test; the folder's README, "The rule's tool"): read once at
-    each decay's 16th counted row, step 8,400 at 0.99.
+    each decay's 16th counted row, step 8,400 at 0.99. **Its first
+    counted row, at step 5,400** (2026-12-21): on the held-out
+    games the average at decay 0.99 reads a KL from the players of
+    0.598, where the weights it averages read 0.734. Nothing is
+    acted on before the sixteenth row.
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
@@ -1278,6 +1282,18 @@ both sides, 3,200 decisive games on the same seeds:
           did not fire at step 5,300:** steps 5,201 to 5,300 read
           94.9 ± 2.1, 0.3% and 1.2% less time, against a line of
           10% (+0.5% and +0.2% with the groups' tokens counted).
+        - **The averages' first counted row** (step 5,400,
+          2026-12-21): KL from the players 0.5980 at decay 0.99,
+          against 0.7340 for the weights of record; 0.5997 at decay
+          0.998, not counted yet. Their cost reads 1.27% and 1.40%
+          over the first 201 steps, against lines of 2% and 2.5%.
+        - **The tool's host memory** reads about 12 GB at most
+          samples, above line (f)'s 11.3 GB. About 2 to 2.5 GB of
+          it is freed copies of the optimizer's step, which this
+          build's allocator hands back late. What the tool holds
+          reads 9.6 GB from 20:32 to 01:42, with no rise. A rise is
+          read on the lowest readings at step 5,600 (item 15,
+          change 10).
         - The fifth leg's match read 45 Elo under the KL's map,
           inside the map's test of 50.
 
