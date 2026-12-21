@@ -554,6 +554,9 @@ session names.
   - a constant part of 0.04: about 16;
   - every step one way: 22.7 (99 steps of mean age × 0.229).
 - **What it gives.** The size of the jitter, read directly (A1 §4).
+- **Registered 2026-12-21** with D4, for the step-6,000 stop, before its
+  files existed: `training/metrics/d2d4_20261221/prereg.md` (the scale, the
+  words by X, the sanity bars).
 
 **D3. The KL by factor** (actor, type, target, weapon).
 - **What.** The student against s1040, from a small change to `k1_pair`,
@@ -598,6 +601,10 @@ session names.
   So r cannot separate cancellation from v's lag and idle coordinates.
   D4 counts the idle coordinates, and D5's cosine of successive updates
   reads cancellation.
+- **Registered 2026-12-21** with D2, for the step-6,000 stop (the tool's
+  end, before the leg's match): `training/metrics/d2d4_20261221/prereg.md`.
+  `state.pt` is saved every few minutes while the tool runs, so it is
+  copied only once the tool has ended and the run stands.
 
 **D5. Readings the logs lack** (A1 §4).
 - **What.** The cosine of successive updates, per-group gradient norms,
