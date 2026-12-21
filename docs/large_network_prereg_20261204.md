@@ -3625,6 +3625,69 @@ session to read it.
     - **Not shown before it runs:** the mode over a leg and on the
       run's heavier groups; a spill in the mode; the averages' probe
       in the mode; the mode's gain in the run.
+17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
+    stands after the leg's match for a match of the averaged weights
+    (pause G).**
+    - **What it is.** The reading registered in
+      `training/metrics/ema_match_20261221/prereg.md` (the improving
+      session's, 52e30253), taken by the run's session at 02:21, at
+      step 5,429. The average kept at step 6,000 plays the reference in
+      a match of the leg's own form, and its Elo is read against the
+      leg's own. Nothing that is trained changes. The run stands for
+      about 70 minutes of teaching.
+    - **Why now and not at the rule's step.** Departure 15's rule is
+      read at step 8,400, on the probe's rows. The first counted row
+      reads 0.136 nats between the average and the weights of record,
+      more than 1,400 steps of teaching gained. A match says whether
+      that shows in games, three days sooner. The rule's one look is
+      left as it is.
+    - **How the run stands.**
+      1. A program of the run's session writes a STOP once
+         `runner.log` holds the start of the match at step 6,000: the
+         tool's line, not the line of a wait for the card. The runner
+         then ends after the leg's match and before the seventh leg.
+         The STOP's text begins "ema match, 2026-12-21:".
+      2. A second program starts the run again as it was if the
+         session has not acted 30 minutes after the run's end (the
+         fallback of item 16's change 1, with this STOP's words).
+      3. The session, once there, switches that program off. It reads
+         the registration's three conditions (the leg's match
+         complete, the average's file there, no `PG_EMA_SET_ASIDE`),
+         and that there is no `LAUNCH_WAIT`, no display reset and no
+         start of the display driver since the leg began. It writes
+         the plain gap of `probe_ema.jsonl`'s rows at step 6,000 into
+         this log before any fit is read. Then it starts the match.
+      4. The match runs from the pinned worktree through the runner's
+         own `run_match` (`scripts/local_machine.py`), with the leg's
+         command as `matches.log` holds it, its label, checkpoint and
+         folder changed. So it has the leg's match's environment and
+         its stepping aside for the user's programs at 4,650 MB, with
+         the display resets counted while it plays, and a cut at 115
+         minutes. Its program holds the machine awake.
+      5. A third program starts the run again as it was 20 minutes
+         after the match's end if the session has not.
+    - **Kill criteria.** The registration's (not started; cut at 115
+      minutes; dropped at the session's word), and two more.
+      - An end of the match that is not an ordinary one writes
+        `LAUNCH_WAIT`, as the runner does for a leg's match: a display
+        reset while it played, the match stopping itself, an attempt
+        ended at a start of the display driver, or a failed end that
+        is not its cut. The run then stands for the session, which
+        reads the cause first.
+      - If the leg's match is not complete when the runner ends (it
+        stepped aside for the user's programs while the STOP stood),
+        the STOP is removed and the run started again. The runner
+        plays the leg's match on, and this match waits for the next
+        leg's end.
+    - **Tested off the card** (02:20): the STOP's program on a scratch
+      copy (nothing written at the wait's line, the STOP written at
+      the start's line), the match's program's checks with each
+      refusal, and its path through `run_match` with a three-second
+      stand-in for the tool.
+    - **What moves with it.** Nothing of departures 15 and 16. Their
+      windows end before the leg's: steps 5,201 to 5,600, steps 5,601
+      to 5,700, the first averages' probe in the mode at step 5,800
+      and the spill reading to step 6,000.
 
 ## Results
 
@@ -8121,3 +8184,7 @@ they raise it.
     50689825594).
   - **Next:** the stop at step 5,600 (the STOP after step 5,599's
     row, about 07:15), with the first 400-step window read there.
+- **2026-12-21, 02:21: the match of the averaged weights at step 6,000
+  is taken** (item 17, pause G). Written at step 5,429. Its programs
+  are tested off the card; the STOP's program and its fallback start
+  after the stop of step 5,600, from the pin the run then holds.

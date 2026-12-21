@@ -94,8 +94,10 @@ where things stand.
     acted on before the sixteenth row. A match of the average kept at
     step 6,000 against the reference, beside the leg's own match, is
     registered as a reading of its own
-    (`training/metrics/ema_match_20261221/prereg.md`, 2026-12-21); the
-    run session decides whether to play it.
+    (`training/metrics/ema_match_20261221/prereg.md`, 2026-12-21). **The
+    run session took it** that day (pause G, item 17 of the larger
+    network's document): the run stands for it after the leg's match,
+    about 70 minutes of teaching. Nothing trained changes.
   - **Pause F read ADOPT** (2026-12-19, 16:05 to 16:15): a check on
     the card of the copies-in-queue mode's speed. One group's take
     was 5.25% faster in that mode than in the run's, with the loss
