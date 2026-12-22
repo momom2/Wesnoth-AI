@@ -1,6 +1,8 @@
 """The value's lesson (tools/pg_teach.py, "The value's lesson"): the loss on
 the odds the players logged, the share of its gradient let into the network,
 and a run that takes the lesson at a restart and leaves it at another."""
+import json
+
 import pytest
 import torch
 
@@ -34,18 +36,18 @@ def test_the_loss_at_odds_is_the_results_loss_averaged_at_those_odds():
 @needs_core
 @pytest.mark.parametrize("as_on_the_card", [False, True])
 def test_the_lesson_trains_the_head_whole_and_the_network_by_the_share_let_through(tmp_path, as_on_the_card):
-    """On the players' odds with all of the gradient let through, the pass's
-    direction is the gradient of sum log pi(action played) less the
-    cross-entropies at those odds, through the whole network: checked
-    against each game-side walked alone. With a tenth let through, the
-    head's gradient is the same and everything below it hears the moves and
-    a tenth of the rest; with none, the moves alone, to the bit what it
-    hears when the lesson is the results. Again with the steps and their
-    layers recomputed and the trunk packed, as the card runs it."""
+    """Taught the results or the players' odds, with all of the gradient let
+    through, the pass's direction is the gradient of sum log pi(action
+    played) less the cross-entropies of that lesson, through the whole
+    network: checked against each game-side walked alone. With a tenth let
+    through, the head's gradient is the same and everything below it hears
+    the moves and a tenth of the rest; with none, the moves alone, to the
+    bit the same under either lesson. Again with the steps and their layers
+    recomputed and the trunk packed, as the card runs it but in float32."""
     from helpers.pg_games import side_forwards
-    from tools.pg_game_pass import GamePassConfig
+    from tools.pg_game_pass import GamePassConfig, value_cross_entropy
     from tools.pg_pass import load_network
-    from tools.pg_positions import positions_of, read_record
+    from tools.pg_positions import positions_of, read_record, result_path
     from tools.pg_teach import TeachPass, round_games, step_readings
     from wesnoth_ai.param_groups import group_of, named_model_parameters
     from wesnoth_ai.pg_loss import action_log_probs, value_cross_entropy_at_odds
@@ -53,44 +55,50 @@ def test_the_lesson_trains_the_head_whole_and_the_network_by_the_share_let_throu
     records, players = round_games(run, 1, 1)
     start = _fresh(tmp_path, games)
     mode = {"recompute": True, "packed": True, "recompute_layers_from": 0} if as_on_the_card else {}
-    got = {}
-    for name, lesson in (("results", {}), ("none", {"value_odds": True}),
-                         ("tenth", {"value_odds": True, "value_through": 0.1}),
-                         ("all", {"value_odds": True, "value_through": 1.0})):
-        teach = TeachPass(load_network(start, CPU), records, players, CPU,
-                          GamePassConfig(streams=8, group_decisions=10 ** 6, **mode, **lesson), "order")
-        [(_, _, got[name], r, _)] = list(teach.group_gradients())
-        teach.loader.close()
+    got, read = {}, {}
+    for odds in (False, True):
+        for share in (0.0, 0.1, 1.0):
+            teach = TeachPass(load_network(start, CPU), records, players, CPU,
+                              GamePassConfig(streams=8, group_decisions=10 ** 6, value_odds=odds, value_through=share,
+                                             **mode), "order")
+            [(_, _, got[odds, share], read[odds], _)] = list(teach.group_gradients())
+            teach.loader.close()
     encoder, model = load_network(start, CPU)
-    policy, value, n = torch.zeros(()), torch.zeros(()), 0
+    policy, value, n = torch.zeros(()), {False: torch.zeros(()), True: torch.zeros(())}, 0
     for game, path in records.items():
+        res = json.loads(result_path(path).read_text(encoding="utf-8"))
         pos = positions_of(read_record(path), *games.vocab, game=game, unit_row_version=encoder.unit_row_version)
         for side, rows in pos.sides.items():
             if not any(g.file == game and g.side == side for g in teach.sides):
                 continue
+            z = torch.tensor([{"win": 1.0, "loss": -1.0}.get(res["outcome_a"], 0.0)
+                              * (1.0 if side == int(res["side_a"]) else -1.0)])
             for row, (out, batch) in zip(rows, side_forwards(encoder, model, rows)):
+                logits = out.value_logits.float()
                 policy = policy + action_log_probs(out, batch)[0]
-                value = value - value_cross_entropy_at_odds(out.value_logits.float(), torch.tensor([float(row.v)]))[0]
+                value[False] = value[False] - value_cross_entropy(logits, z)[0]
+                value[True] = value[True] - value_cross_entropy_at_odds(logits, torch.tensor([float(row.v)]))[0]
                 n += 1
     named = named_model_parameters(model, encoder)
-    reference = torch.autograd.grad(policy + value, [p for _, p in named], allow_unused=True)
-    scale = max(float(a.abs().max()) for a in reference if a is not None)
-    below = 0.0
-    for (name, p), a in zip(named, reference):
-        a = torch.zeros_like(p) if a is None else a
-        none, tenth, every = (got[k].get(name, torch.zeros_like(p)) for k in ("none", "tenth", "all"))
-        assert float((every - a).abs().max()) < 1e-4 * scale + 1e-6, name
-        if group_of(name) == "value_head":
-            assert torch.equal(none, every) and torch.equal(tenth, every), name
-        else:
-            assert torch.equal(none, got["results"].get(name, torch.zeros_like(p))), name
-            assert float((tenth - none - 0.1 * (every - none)).abs().max()) < 1e-4 * scale + 1e-6, name
-            below = max(below, float((every - none).abs().max()))
-    assert below > 1e-2 * scale                            # the network does hear it when it is let through
-    read = step_readings(r)
-    assert r["decisions"] == n
-    assert read["policy_ce"] == pytest.approx(-float(policy.detach()) / n, rel=1e-5)
-    assert read["value_ce"] == pytest.approx(-float(value.detach()) / n, rel=1e-5)
+    for odds in (False, True):
+        reference = torch.autograd.grad(policy + value[odds], [p for _, p in named], allow_unused=True, retain_graph=True)
+        scale = max(float(a.abs().max()) for a in reference if a is not None)
+        below = 0.0
+        for (name, p), a in zip(named, reference):
+            a = torch.zeros_like(p) if a is None else a
+            none, tenth, every = (got[odds, share].get(name, torch.zeros_like(p)) for share in (0.0, 0.1, 1.0))
+            assert float((every - a).abs().max()) < 1e-4 * scale + 1e-6, name
+            if group_of(name) == "value_head":
+                assert torch.equal(none, every) and torch.equal(tenth, every), name
+            else:
+                assert torch.equal(none, got[not odds, 0.0].get(name, torch.zeros_like(p))), name
+                assert float((tenth - none - 0.1 * (every - none)).abs().max()) < 1e-4 * scale + 1e-6, name
+                below = max(below, float((every - none).abs().max()))
+        assert below > 1e-2 * scale                        # the network does hear it when it is let through
+        said = step_readings(read[odds])
+        assert read[odds]["decisions"] == n
+        assert said["policy_ce"] == pytest.approx(-float(policy.detach()) / n, rel=1e-5)
+        assert said["value_ce"] == pytest.approx(-float(value[odds].detach()) / n, rel=1e-5)
 
 
 @needs_core
@@ -110,7 +118,8 @@ def test_a_run_takes_the_lesson_at_a_restart_and_leaves_it_at_another(tmp_path):
     assert _teaching(taking, start, run, 2, **settings).run(steps=1) == 0
     assert _teaching(taking, start, run, 2, value_odds=True, **settings).run(steps=1) == 0
     with_share = _teaching(taking, start, run, 2, **NAMED, **settings)
-    assert not with_share._pass(with_share.probe_games, "probe", 0).config.value_odds
+    probe = with_share._held_out()[0].config                # the pass every probe is read with, the averages' too
+    assert (probe.value_odds, probe.value_through) == (False, 0.0)
     assert with_share.run(steps=1) == 0
     a, b = _log(plain), _log(taking)
     assert (taking / "config.json").read_bytes() == (plain / "config.json").read_bytes()
