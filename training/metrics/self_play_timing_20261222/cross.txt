@@ -1,0 +1,42 @@
+small network by round: level, Elo a round +- SE
+  32: 66, 0.65+-0.17  64: 80, 0.48+-0.09  96: 99, 0.36+-0.10  128: 102, 0.18+-0.08  160: 113, 0.25+-0.06  208: 126, 0.25+-0.06  256: 137, 0.19+-0.05  320: 144, 0.17+-0.04  416: 157, 0.07+-0.03  512: 167, 0.15+-0.03  608: 180, 0.16+-0.03  704: 188, 0.06+-0.03
+teaching slows sooner, latest weights: step: level, teaching a day | self-play a day at that level (10.1 and 12.4 rounds)
+     7000:   42,  7.4 | 6.5 8.0
+     8000:   50,  5.7 | 6.5 8.0   <- self-play ahead
+     9000:   56,  4.5 | 6.5 8.0   <- self-play ahead
+    10000:   61,  3.7 | 6.5 8.0   <- self-play ahead
+    11000:   65,  3.0 | 6.5 8.0   <- self-play ahead
+    12000:   68,  2.5 | 6.2 7.6   <- self-play ahead
+    13000:   71,  2.2 | 5.9 7.2   <- self-play ahead
+    15000:   76,  1.6 | 5.3 6.6   <- self-play ahead
+    18000:   81,  1.1 | 4.8 5.9   <- self-play ahead
+teaching slows sooner, averages at +40: step: level, teaching a day | self-play a day at that level (10.1 and 12.4 rounds)
+     7000:   82,  7.4 | 4.7 5.7
+     8000:   90,  5.7 | 4.2 5.2
+     9000:   96,  4.5 | 3.8 4.7
+    10000:  101,  3.7 | 2.5 3.1
+    11000:  105,  3.0 | 2.0 2.5
+    12000:  108,  2.5 | 2.3 2.8
+    13000:  111,  2.2 | 2.5 3.0   <- self-play ahead
+    15000:  116,  1.6 | 2.6 3.1   <- self-play ahead
+    18000:  121,  1.1 | 2.5 3.1   <- self-play ahead
+teaching slows later, latest weights: step: level, teaching a day | self-play a day at that level (10.1 and 12.4 rounds)
+     7000:   48, 11.4 | 6.5 8.0
+     8000:   60,  9.3 | 6.5 8.0
+     9000:   70,  7.8 | 6.0 7.4
+    10000:   79,  6.6 | 5.0 6.1
+    11000:   86,  5.7 | 4.5 5.5
+    12000:   92,  5.0 | 4.1 5.0
+    13000:   98,  4.4 | 3.7 4.6
+    15000:  108,  3.6 | 2.2 2.7
+    18000:  119,  2.7 | 2.6 3.1   <- self-play ahead
+teaching slows later, averages at +40: step: level, teaching a day | self-play a day at that level (10.1 and 12.4 rounds)
+     7000:   88, 11.4 | 4.4 5.4
+     8000:  100,  9.3 | 3.2 4.0
+     9000:  110,  7.8 | 2.4 2.9
+    10000:  119,  6.6 | 2.6 3.1
+    11000:  126,  5.7 | 2.5 3.1
+    12000:  132,  5.0 | 2.2 2.7
+    13000:  138,  4.4 | 1.9 2.3
+    15000:  148,  3.6 | 1.5 1.8
+    18000:  159,  2.7 | 0.8 1.0

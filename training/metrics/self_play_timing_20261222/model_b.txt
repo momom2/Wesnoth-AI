@@ -1,0 +1,37 @@
+small network's smoothed level at rounds {0: 45, 16: 54, 32: 70, 64: 86, 96: 94, 128: 110, 160: 116, 256: 141, 416: 154, 608: 181, 736: 194, 1027: 197}
+
+level 45 days after step 7,000, by the switch step (teaching's level from the KL; self-play climbs the small network's own curve)
+  KL to a floor (slows sooner)  KL's map       10.1 rounds/day x1.0  7k 156  8k 156  9k 156  10k 155  11k 155  12k 155  15k 154  20k 153  24.6k 151   | best 7000, 10k loses 1, 24.6k loses 5
+  KL to a floor (slows sooner)  KL's map       12.4 rounds/day x1.0  7k 171  8k 170  9k 169  10k 168  11k 166  12k 164  15k 159  20k 155  24.6k 154   | best 7000, 10k loses 3, 24.6k loses 17
+  KL to a floor (slows sooner)  KL's map       12.4 rounds/day x0.5  7k 147  8k 147  9k 148  10k 147  11k 146  12k 145  15k 142  20k 132  24.6k 122   | best 9000, 10k loses 1, 24.6k loses 26
+  KL to a floor (slows sooner)  KL's map       12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 196  15k 195  20k 194  24.6k 191   | best 7000, 10k loses 0, 24.6k loses 6
+  KL to a floor (slows sooner)  matches' pace  10.1 rounds/day x1.0  7k 157  8k 158  9k 158  10k 158  11k 160  12k 161  15k 160  20k 164  24.6k 158   | best 20000, 10k loses 6, 24.6k loses 6
+  KL to a floor (slows sooner)  matches' pace  12.4 rounds/day x1.0  7k 173  8k 173  9k 172  10k 173  11k 174  12k 175  15k 172  20k 175  24.6k 167   | best 12000, 10k loses 3, 24.6k loses 9
+  KL to a floor (slows sooner)  matches' pace  12.4 rounds/day x0.5  7k 149  8k 150  9k 151  10k 151  11k 152  12k 153  15k 153  20k 154  24.6k 154   | best 20000, 10k loses 3, 24.6k loses 0
+  KL to a floor (slows sooner)  matches' pace  12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 195  24.6k 194   | best 7000, 10k loses 0, 24.6k loses 4
+  KL to zero (slows later)      KL's map       10.1 rounds/day x1.0  7k 157  8k 157  9k 157  10k 157  11k 158  12k 160  15k 160  20k 165  24.6k 160   | best 20000, 10k loses 8, 24.6k loses 5
+  KL to zero (slows later)      KL's map       12.4 rounds/day x1.0  7k 172  8k 172  9k 171  10k 171  11k 172  12k 173  15k 172  20k 176  24.6k 168   | best 20000, 10k loses 5, 24.6k loses 8
+  KL to zero (slows later)      KL's map       12.4 rounds/day x0.5  7k 148  8k 149  9k 150  10k 150  11k 151  12k 153  15k 153  20k 154  24.6k 154   | best 20000, 10k loses 4, 24.6k loses 0
+  KL to zero (slows later)      KL's map       12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 195  24.6k 194   | best 7000, 10k loses 0, 24.6k loses 4
+  KL to zero (slows later)      matches' pace  10.1 rounds/day x1.0  7k 159  8k 161  9k 168  10k 171  11k 186  12k 188  15k 194  20k 197  24.6k 197   | best 20000, 10k loses 27, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  12.4 rounds/day x1.0  7k 175  8k 177  9k 186  10k 190  11k 194  12k 194  15k 195  20k 197  24.6k 197   | best 20000, 10k loses 8, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  12.4 rounds/day x0.5  7k 150  8k 152  9k 154  10k 154  11k 159  12k 161  15k 194  20k 197  24.6k 197   | best 20000, 10k loses 43, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+
+level 90 days after step 7,000, by the switch step (teaching's level from the KL; self-play climbs the small network's own curve)
+  KL to a floor (slows sooner)  KL's map       10.1 rounds/day x1.0  7k 194  8k 194  9k 194  10k 194  11k 194  12k 194  15k 194  20k 194  24.6k 194   | best 7000, 10k loses 0, 24.6k loses 1
+  KL to a floor (slows sooner)  KL's map       12.4 rounds/day x1.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 196  24.6k 195   | best 7000, 10k loses 0, 24.6k loses 3
+  KL to a floor (slows sooner)  KL's map       12.4 rounds/day x0.5  7k 171  8k 172  9k 172  10k 171  11k 171  12k 170  15k 168  20k 165  24.6k 162   | best 9000, 10k loses 0, 24.6k loses 10
+  KL to a floor (slows sooner)  KL's map       12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+  KL to a floor (slows sooner)  matches' pace  10.1 rounds/day x1.0  7k 195  8k 195  9k 195  10k 195  11k 195  12k 195  15k 195  20k 196  24.6k 195   | best 20000, 10k loses 1, 24.6k loses 1
+  KL to a floor (slows sooner)  matches' pace  12.4 rounds/day x1.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+  KL to a floor (slows sooner)  matches' pace  12.4 rounds/day x0.5  7k 173  8k 174  9k 175  10k 177  11k 181  12k 183  15k 184  20k 193  24.6k 191   | best 20000, 10k loses 16, 24.6k loses 2
+  KL to a floor (slows sooner)  matches' pace  12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+  KL to zero (slows later)      KL's map       10.1 rounds/day x1.0  7k 195  8k 195  9k 195  10k 195  11k 195  12k 195  15k 195  20k 196  24.6k 195   | best 20000, 10k loses 1, 24.6k loses 1
+  KL to zero (slows later)      KL's map       12.4 rounds/day x1.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+  KL to zero (slows later)      KL's map       12.4 rounds/day x0.5  7k 172  8k 173  9k 174  10k 175  11k 177  12k 181  15k 184  20k 193  24.6k 193   | best 20000, 10k loses 19, 24.6k loses 1
+  KL to zero (slows later)      KL's map       12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  10.1 rounds/day x1.0  7k 195  8k 195  9k 196  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 11000, 10k loses 1, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  12.4 rounds/day x1.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  12.4 rounds/day x0.5  7k 175  8k 179  9k 189  10k 193  11k 194  12k 194  15k 197  20k 197  24.6k 197   | best 20000, 10k loses 4, 24.6k loses 0
+  KL to zero (slows later)      matches' pace  12.4 rounds/day x2.0  7k 197  8k 197  9k 197  10k 197  11k 197  12k 197  15k 197  20k 197  24.6k 197   | best 7000, 10k loses 0, 24.6k loses 0

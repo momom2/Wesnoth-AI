@@ -1,0 +1,37 @@
+
+#### matches to round 608 moved by +0 (the same network read +161.7 before and +183.7 after round 609's rules): climb 54 -> 206, time constant 333 rounds, first rounds 0.45 Elo a round
+  copying's pace meets self-play's pace AT THE SAME LEVEL, starting from the latest: over 8 cases, sorted [8500, 10300, 12600, 16000, 16100, 18500, 19700, 19800]
+  copying's pace meets self-play's pace AT THE SAME LEVEL, starting from the averages: over 8 cases, sorted [10300, 11600, 20200, 24600, 24600, 24600, 24600, 24600]
+  45 days, by level                    latest   best T median 9650; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 7/6/4/3/2/3/5; worst 35/29/21/15/9/10/17
+  45 days, by level                    averages best T median 12500; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 8/7/5/4/3/2/2; worst 36/32/24/19/13/5/10
+  45 days, by rounds since the switch  latest   best T median 22750; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 57/46/30/19/9/2/2; worst 88/73/52/36/21/6/10
+  45 days, by rounds since the switch  averages best T median 21100; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 49/39/25/15/7/1/3; worst 76/64/47/34/21/6/11
+  60 days, by level                    latest   best T median 9650; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 5/4/3/2/1/1/2; worst 27/22/16/12/7/6/10
+  60 days, by level                    averages best T median 12500; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 6/5/4/3/2/1/1; worst 28/24/19/15/10/4/6
+  60 days, by rounds since the switch  latest   best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 67/55/38/27/15/5/0; worst 97/82/60/45/28/11/3
+  60 days, by rounds since the switch  averages best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 58/47/32/22/12/4/0; worst 85/73/55/43/28/11/3
+  90 days, by level                    latest   best T median 9650; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 3/2/2/1/1/0/1; worst 16/14/10/7/4/2/4
+  90 days, by level                    averages best T median 12500; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 3/3/2/1/1/0/0; worst 17/15/11/9/6/2/2
+  90 days, by rounds since the switch  latest   best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 74/62/45/33/20/7/0; worst 100/85/63/47/30/12/0
+  90 days, by rounds since the switch  averages best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 65/55/39/28/17/6/0; worst 88/75/58/45/30/12/0
+
+#### matches to round 608 moved by +22 (the same network read +161.7 before and +183.7 after round 609's rules): climb 70 -> 198, time constant 208 rounds, first rounds 0.62 Elo a round
+  copying's pace meets self-play's pace AT THE SAME LEVEL, starting from the latest: over 8 cases, sorted [7000, 8000, 8100, 8800, 11000, 11400, 12700, 14300]
+  copying's pace meets self-play's pace AT THE SAME LEVEL, starting from the averages: over 8 cases, sorted [7900, 9300, 12800, 14600, 19200, 20900, 24600, 24600]
+  45 days, by level                    latest   best T median 7100; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 3/2/1/1/1/2/4; worst 19/15/10/7/4/10/16
+  45 days, by level                    averages best T median 8500; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 4/3/2/2/1/1/2; worst 22/20/15/12/8/5/9
+  45 days, by rounds since the switch  latest   best T median 24300; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 65/53/36/25/14/4/1; worst 97/82/60/44/28/10/7
+  45 days, by rounds since the switch  averages best T median 23850; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 56/46/31/21/11/3/1; worst 85/73/55/43/28/10/7
+  60 days, by level                    latest   best T median 7100; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 2/1/1/1/1/1/1; worst 12/10/7/5/3/5/9
+  60 days, by level                    averages best T median 8500; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 3/2/2/1/1/1/1; worst 15/13/10/8/6/2/4
+  60 days, by rounds since the switch  latest   best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 72/60/43/31/19/6/0; worst 100/85/63/47/30/12/2
+  60 days, by rounds since the switch  averages best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 63/53/37/27/16/5/0; worst 88/75/58/45/30/12/2
+  90 days, by level                    latest   best T median 7100; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 1/1/0/0/0/0/0; worst 6/4/3/2/1/2/4
+  90 days, by level                    averages best T median 8500; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 1/1/1/0/0/0/0; worst 7/6/5/4/3/1/2
+  90 days, by rounds since the switch  latest   best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 77/65/48/35/22/8/0; worst 100/85/63/47/30/12/0
+  90 days, by rounds since the switch  averages best T median 24600; mean loss at 7k/8k/10k/12k/15k/20k/24.6k 68/57/42/31/19/7/0; worst 88/76/58/45/30/12/0
+
+AT THE REFERENCE'S DECODE (PURE): start +114.7+-6.5, round 208 +152.2+-13.5, round 1040 +231.1+-15.1
+  rounds 0-208: 0.180 +- 0.072 Elo a round -> 1.8 to 2.2 a day (+-0.8)
+  rounds 0-1040: 0.112 +- 0.016 Elo a round -> 1.1 to 1.4 a day (+-0.2)
+  the same rounds sampling at temperature 1: 0-208 0.327 +- 0.049, 0-1040 0.129 +- 0.005

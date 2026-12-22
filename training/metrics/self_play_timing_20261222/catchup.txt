@@ -1,0 +1,13 @@
+small network, first round at each smoothed level: {45: 0, 60: 23, 80: 47, 95: 98, 110: 129, 120: 214, 130: 234, 140: 255, 150: 298, 160: 485, 180: 605, 190: 653}
+from +85 to +180: 545 rounds; at 10 a day 54 days, at 12.4 a day 44 days
+from +85 to +190: 593 rounds; at 10 a day 59 days, at 12.4 a day 48 days
+from +95 to +180: 507 rounds; at 10 a day 51 days, at 12.4 a day 41 days
+from +95 to +190: 555 rounds; at 10 a day 56 days, at 12.4 a day 45 days
+from +110 to +180: 476 rounds; at 10 a day 48 days, at 12.4 a day 38 days
+from +110 to +190: 524 rounds; at 10 a day 52 days, at 12.4 a day 42 days
+from +125 to +180: 381 rounds; at 10 a day 38 days, at 12.4 a day 31 days
+from +125 to +190: 429 rounds; at 10 a day 43 days, at 12.4 a day 35 days
+from +140 to +180: 350 rounds; at 10 a day 35 days, at 12.4 a day 28 days
+from +140 to +190: 398 rounds; at 10 a day 40 days, at 12.4 a day 32 days
+from +150 to +180: 307 rounds; at 10 a day 31 days, at 12.4 a day 25 days
+from +150 to +190: 355 rounds; at 10 a day 36 days, at 12.4 a day 29 days

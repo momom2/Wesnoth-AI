@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-21.
+Last updated 2026-12-22.
 
 ## Now (2026-12-21)
 
@@ -658,6 +658,17 @@ both sides, 3,200 decisive games on the same seeds:
 
 ## Open (for the user unless noted)
 
+- **When the larger network moves to its own games** (the user's question
+  of 2026-12-22; `training/metrics/self_play_timing_20261222/README.md`).
+  - **Answered:** early January, about step 15,000, in place of the stored
+    games' end (about January 13 to 19). Any switch from about step 12,000
+    on costs little on average; what an earlier one buys is finding out
+    sooner whether self-play works at this size.
+  - **Theirs to decide.** Until they do, the registered order stands:
+    self-play starts by itself when the stored games run out.
+  - **Before it:** the averaged weights' match, two trial rounds, and the
+    win estimate, which has not improved since step 3,000 (its cause is
+    being read: `training/metrics/value_probe_20261222/README.md`).
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").
   Two audits listed every tracked file that nothing alive reaches.

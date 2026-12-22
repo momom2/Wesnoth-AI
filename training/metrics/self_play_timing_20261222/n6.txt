@@ -1,0 +1,54 @@
+DRAFT'S OWN TABLE, 45 days, 16 cases: switch step, mean loss, worst loss, times best (ties count)
+     7.0k  mean   8.8  worst   47  within 1 of best 7/16
+     8.0k  mean   8.2  worst   45  within 1 of best 7/16
+     9.0k  mean   7.1  worst   43  within 1 of best 6/16
+    10.0k  mean   6.8  worst   43  within 1 of best 6/16
+    11.0k  mean   5.1  worst   38  within 1 of best 6/16
+    12.0k  mean   4.6  worst   36  within 1 of best 8/16
+    15.0k  mean   3.0  worst   12  within 1 of best 5/16
+    20.0k  mean   2.6  worst   16  within 1 of best 10/16
+    24.6k  mean   5.4  worst   26  within 1 of best 6/16
+   the 8 cases at speed x1.0 only: mean loss {7.0: np.float64(10.1), 8.0: np.float64(9.6), 9.0: np.float64(8.0), 10.0: np.float64(7.2), 11.0: np.float64(4.5), 12.0: np.float64(3.9), 15.0: np.float64(4.4), 20.0: np.float64(2.4), 24.6: np.float64(6.1)} worst {7.0: np.float64(38.0), 8.0: np.float64(36.0), 9.0: np.float64(29.0), 10.0: np.float64(26.0), 11.0: np.float64(11.0), 12.0: np.float64(9.0), 15.0: np.float64(12.0), 20.0: np.float64(16.0), 24.6: np.float64(17.0)}
+DRAFT'S OWN TABLE, 90 days, 16 cases: switch step, mean loss, worst loss, times best (ties count)
+     7.0k  mean   4.2  worst   22  within 1 of best 12/16
+     8.0k  mean   3.8  worst   20  within 1 of best 12/16
+     9.0k  mean   3.0  worst   19  within 1 of best 13/16
+    10.0k  mean   2.6  worst   18  within 1 of best 13/16
+    11.0k  mean   2.1  worst   16  within 1 of best 13/16
+    12.0k  mean   1.8  worst   12  within 1 of best 12/16
+    15.0k  mean   1.5  worst    9  within 1 of best 13/16
+    20.0k  mean   0.5  worst    7  within 1 of best 15/16
+    24.6k  mean   1.0  worst   10  within 1 of best 13/16
+   the 8 cases at speed x1.0 only: mean loss {7.0: np.float64(0.5), 8.0: np.float64(0.5), 9.0: np.float64(0.4), 10.0: np.float64(0.2), 11.0: np.float64(0.2), 12.0: np.float64(0.2), 15.0: np.float64(0.2), 20.0: np.float64(0.1), 24.6: np.float64(0.5)} worst {7.0: np.float64(2.0), 8.0: np.float64(2.0), 9.0: np.float64(1.0), 10.0: np.float64(1.0), 11.0: np.float64(1.0), 12.0: np.float64(1.0), 15.0: np.float64(1.0), 20.0: np.float64(1.0), 24.6: np.float64(2.0)}
+
+HINDCAST OF THE PACE: fall over the next h steps, seen / forecast (nats), fits from step 1,001 to T
+   h=1000 pow+floor n=14: seen 0.069, forecast 0.080; later half seen 0.056, forecast 0.051
+   h=1000 pow0      n=14: seen 0.069, forecast 0.094; later half seen 0.056, forecast 0.070
+   h=1000 exp+floor n=14: seen 0.069, forecast 0.043; later half seen 0.056, forecast 0.021
+   h=2000 pow+floor n=9: seen 0.144, forecast 0.165; later half seen 0.125, forecast 0.125
+   h=2000 pow0      n=9: seen 0.144, forecast 0.185; later half seen 0.125, forecast 0.157
+   h=2000 exp+floor n=9: seen 0.144, forecast 0.080; later half seen 0.125, forecast 0.052
+
+BENT MAP (legs 2-6 and the teachers): chi2 1.6/3; Elo a nat at KL 0.66/0.60/0.55/0.50/0.40: [492, 450, 415, 379, 308]
+   its level at KL 0.66, 0.60, 0.55, 0.50, 0.45: [25, 53, 74, 94, 112]
+
+step where the teaching's pace falls under r Elo a day, straight 313 / bent map
+   pow+floor from 1001: r=10: 6740 / 7520; r=8: 7000 / 8320; r=5: 8920 / 10300; r=3: 11640 / 13040; r=2.6: 12540 / 13960
+   pow0      from 1001: r=10: 7780 / 8840; r=8: 8980 / 9860; r=5: 12140 / 12380; r=3: 16880 / 15880; r=2.6: 18520 / 17020
+   pow+floor from 2001: r=10: 6740 / 7640; r=8: 7080 / 8460; r=5: 9140 / 10560; r=3: 12080 / 13500; r=2.6: 13060 / 14460
+   pow0      from 2001: r=10: 7200 / 8660; r=8: 8380 / 9740; r=5: 11540 / 12480; r=3: 16360 / 16340; r=2.6: 18020 / 17620
+   pow+floor from 3001: r=10: 7820 / 9580; r=8: 9700 / 11020; r=5: 15240 / 14580; r=3: 24940 / 19360; r=2.6: 28640 / 20860
+   pow0      from 3001: r=10: 6760 / 8400; r=8: 7900 / 9500; r=5: 11020 / 12320; r=3: 15780 / 16360; r=2.6: 17460 / 17720
+
+MY MODEL. the small network's climb: 54 + 151(1-exp(-r/333)), chi2 71/64; Elo a round at level 50/80/100/120/140: [np.float64(0.47), np.float64(0.38), np.float64(0.32), np.float64(0.26), np.float64(0.2)]
+  self-play's climb by level, 45 days, 36 cases: mean loss {7000: np.float64(15.8), 8000: np.float64(9.3), 9000: np.float64(5.3), 10000: np.float64(3.2), 12000: np.float64(1.6), 15000: np.float64(1.1), 20000: np.float64(2.4), 24600: np.float64(5.0)}  worst {7000: 26, 8000: 16, 9000: 13, 10000: 11, 12000: 7, 15000: 4, 20000: 8, 24600: 17}
+  self-play's climb by rounds since the switch, 45 days, 36 cases: mean loss {7000: np.float64(47.0), 8000: np.float64(35.9), 9000: np.float64(27.4), 10000: np.float64(20.8), 12000: np.float64(11.6), 15000: np.float64(3.9), 20000: np.float64(0.4), 24600: np.float64(3.5)}  worst {7000: 64, 8000: 48, 9000: 36, 10000: 28, 12000: 17, 15000: 7, 20000: 2, 24600: 9}
+
+no stops: 1.20 days a leg; {8000: '12-24 05h', 8500: '12-24 20h', 10000: '12-26 15h', 12000: '12-29 01h', 15000: '01-01 15h', 24600: '01-13 04h'}
+
+as legs 4-6 really went: 1.46 days a leg; {8000: '12-24 13h', 8500: '12-25 07h', 10000: '12-27 11h', 12000: '12-30 10h', 15000: '01-03 19h', 24600: '01-17 19h'}
+one leg's slope, steps 4701-5700: 0.058 +- 0.011 nats
+one leg's slope, steps 5201-6200: 0.021 +- 0.010 nats
+one leg's slope, steps 5701-6700: 0.058 +- 0.011 nats
+large positions' time ms 18.98700842696629 -> a round's 128 games, minutes 19.280674157303373
+large positions' time ms 19.943361433087457 -> a round's 128 games, minutes 20.251818756585877

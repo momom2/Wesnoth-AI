@@ -3715,7 +3715,7 @@ session to read it.
       the leg's match plays; the entry of that time in the log):
       the decay is 0.998 and the plain gap at step 6,000 is 0.1238
       nats, so the expected Δ is +35 to +54 Elo.
-    - **Change 1 (2026-12-22, 17:50, at step 6,745; target: the seventh
+    - **Change 1 (2026-12-22, 17:50, at step 6,743; target: the seventh
       leg's end, step 7,000).** The match cut short on 2026-12-21 (the
       log's entry of 21:05) is played at the next leg's end, as the
       registration allows ("the next leg's end serves, on the same
@@ -8837,7 +8837,7 @@ they raise it.
     creation. Pause G's programs were tasks of the session itself.
 
 - **2026-12-22, 17:50: before the seventh leg's end (step 7,000, about
-  01:00 on 2026-12-23).** Read at step 6,745.
+  01:00 on 2026-12-23).** Read at step 6,743.
   - **The averages' match is planned for that stop** (item 17, change
     1). `unattended_match.py` runs from a copy in
     `wesnoth_runs\ema_match_20261222`, started through Windows' process
@@ -8862,3 +8862,22 @@ they raise it.
     near the stored games' end: it says something, and no more than
     3,700 steps ago. It is told to the user today with their question on
     self-play.
+
+- **2026-12-22, 18:25: the user's question on when to move to self-play,
+  and the win estimate's cause looked for.** Read at step 6,743; nothing
+  in the run is changed.
+  - **The question and the answer given.** The user asked when the network
+    should switch to its own games. Answered: not yet; early January, about
+    step 15,000, and the exact date matters little. The numbers, their
+    checks and what comes before a switch:
+    `training/metrics/self_play_timing_20261222/README.md`.
+  - **What stands until they say otherwise:** step 7 as registered, which
+    starts by itself when the stored games run out. An earlier start is a
+    numbered departure on their word.
+  - **Beside the run since 18:01,** on the CPU at idle priority and 4
+    threads: `value_probe.py` reads, on stored games the network was not
+    taught, whether its own rows say who is winning and its head does not
+    read them, or whether it does not know. What each outcome means was
+    written before the reading
+    (`training/metrics/value_probe_20261222/README.md`). It ends before
+    the seventh leg's end.
