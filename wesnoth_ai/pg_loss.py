@@ -103,6 +103,16 @@ def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
     return -((1.0 - upper) * at_lo + upper * at_hi)
 
 
+def value_cross_entropy_at_odds(logits: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+    """[B]: `value_cross_entropy` averaged over the result at the odds an
+    estimate v in [-1, 1] of it gives: a win (+1) with probability
+    (1 + v) / 2, a loss (-1) with the rest. Where v is right on average it
+    asks the same of the head as the results do, without their chance."""
+    win = (1.0 + v.clamp(-1.0, 1.0)) / 2.0
+    one = torch.ones_like(v)
+    return win * value_cross_entropy(logits, one) + (1.0 - win) * value_cross_entropy(logits, -one)
+
+
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
     """One game-side's weights in play order: generalised advantage
     estimation (Schulman et al. 2016) with no discount and the result as

@@ -51,7 +51,10 @@ The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
 the trunk's global row detached (WesnothModel.value_logits_detached). Only
 the value head and the material projection receive that gradient, and no
-other parameter's gradient depends on it.
+other parameter's gradient depends on it. The teaching of a fresh network may ask
+for another lesson (`value_at_odds`, tools/pg_teach.py): the cross-entropy
+against the odds the player logged, and not cut, so that it reaches the
+whole network.
 
 A game-side another network played (a past self, in the games against one)
 is left out and counted. A game-side of this checkpoint that was not
@@ -140,7 +143,8 @@ from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
-from wesnoth_ai.pg_loss import action_log_probs, lambda_weights, value_cross_entropy  # noqa: E402
+from wesnoth_ai.pg_loss import (action_log_probs, lambda_weights, value_cross_entropy,  # noqa: E402
+                                value_cross_entropy_at_odds)
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
 log = logging.getLogger("pg_game_pass")
@@ -287,6 +291,7 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = LossScale() if config.fp16 else None
+        self.value_at_odds = False      # the value's lesson: the players' odds, through the whole network
 
     def _sides(self, facts: Dict[str, Dict[int, dict]]) -> Tuple[Dict[GameSide, dict], int]:
         """(the facts of the game-sides the pass trains, the number left
@@ -299,10 +304,12 @@ class GamePass:
         return lambda_weights([p.v for p in rows], self.z[side], self.config.lam)
 
     # ---- one time step ----------------------------------------------------
-    def _step(self, positions, mems, w, z, logged):
+    def _step(self, positions, mems, w, z, logged, odds=None):
         """The step's signed loss, its new memories and its readings: the
         log probabilities' differences from the logged ones, the value
-        head's cross-entropies and its squared errors. The positions are
+        head's cross-entropies and its squared errors. Given `odds`, the
+        estimates the players logged, the value's loss is against them and
+        its gradient is not cut (`value_at_odds`). The positions are
         staged here, so a recomputed step stages them for each of its
         forwards and leaves no staging on the device between the two."""
         staged = self.encoder.stage_raws([p.raw for p in positions], device=self.device)
@@ -316,13 +323,15 @@ class GamePass:
             streams = self.encoder.embed_staged(staged)
             with self.model.keeping_head_inputs(sink):
                 out = self.model.forward_embedded(streams, memory=mems, packed=self.config.packed)
-            value_logits = self.model.value_logits_detached(sink[-1]) if self.config.value_loss else None
+            cut = self.config.value_loss and odds is None
+            value_logits = self.model.value_logits_detached(sink[-1]) if cut else None
         out = out.float32()
         lp = action_log_probs(out, batch)
         loss = -(w * lp).sum()
         ce = torch.zeros(len(w), dtype=torch.float64, device=self.device)
-        if value_logits is not None:
-            rows = value_cross_entropy(value_logits.float(), z)
+        if self.config.value_loss:
+            rows = (value_cross_entropy(value_logits.float(), z) if cut
+                    else value_cross_entropy_at_odds(out.value_logits, odds))
             loss = loss + rows.sum()
             ce = rows.detach().double()
         with torch.no_grad():
@@ -355,13 +364,16 @@ class GamePass:
             w = to_device(torch.tensor([weights[i][t] for i in live]), self.device, pin=False)
             logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device,
                                pin=False)
+            odds = (to_device(torch.tensor([p.v for p in positions], dtype=torch.float32), self.device, pin=False)
+                    if self.value_at_odds else None)
             if self.recompute:
                 held = _HeldMemories(router.batch(steps))
-                loss, mem_padded, diff, ce, error = checkpoint(self._step, positions, held, w, z, logged,
+                loss, mem_padded, diff, ce, error = checkpoint(self._step, positions, held, w, z, logged, odds,
                                                                use_reentrant=False)
                 held.release()
             else:
-                loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
+                loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged,
+                                                                odds)
             total = total + loss
             router.wrote(steps, mem_padded, [p.shadow for p in positions])
             _add_readings(sums, diff, ce, error)
