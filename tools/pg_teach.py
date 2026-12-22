@@ -14,15 +14,21 @@ value loss: the head's categorical law against the side's result z, on the
 trunk's global row detached. The memory's gradient is not cut, as in the
 loop.
 
-**The value's lesson from --value-odds-from on.** From that step the value
-loss is another: the cross-entropy against the odds the player logged at
-each decision (`value_cross_entropy_at_odds`, wesnoth_ai/pg_loss.py), and it
-is not cut, so the whole network learns who is winning. The small network
-had learned it with all its layers from human games; a fresh one taught the
-moves alone does not (training/metrics/value_probe_20261222/README.md). A
-run may take the setting while it goes on, at a step not yet taken; the
-readings' `value_ce` is the trained loss, so it changes its meaning at that
-step, and `value_se`, against the result, does not.
+**The value's lesson** is that one unless --value-lesson names another from
+a step on: STEP TARGET THROUGH. TARGET is `result`, or `odds`: the
+cross-entropy against the odds the player logged at each decision
+(`value_cross_entropy_at_odds`, wesnoth_ai/pg_loss.py), the same lesson on
+average where the player's estimate is right on average, without a
+result's chance. THROUGH is the share of the lesson's gradient that goes
+past the head into the whole network (0: none, 1: all of it): the head
+alone can learn no more of who is winning than copying the moves has put in
+the row it reads (training/metrics/value_probe_20261222/README.md). The
+option may be given again for a later step, and a run may take one more
+while it goes on, at a step it has not taken: config.json holds them all,
+and one it holds is never changed. The log's `value_ce` is the loss of the
+lesson in force, so its meaning changes with the target; `value_se`,
+against the result, and `value_gap`, the mean square of the estimate less
+the player's, do not.
 
 The players sampled their actions at temperature 1 from the laws they
 logged. So the first sum estimates the cross-entropy of the network's law
@@ -135,7 +141,7 @@ import os
 import random
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -146,8 +152,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms, norm, squares  # noqa: E402
 from tools.pg_ema import EMA_PROBE_EVERY, ROWS as EMA_ROWS, TeachingEMA, atomic_save, settings_refused  # noqa: E402
-from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides  # noqa: E402
+from tools.pg_game_pass import GamePass, GamePassConfig, ValueLesson, game_records, own_sides  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
+from tools.pg_partial import READINGS  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_positions import disagreements  # noqa: E402
 from tools.sequence_setup import ARCH  # noqa: E402
@@ -233,12 +240,13 @@ def step_readings(r: Dict) -> Dict[str, float]:
     """A group's readings a decision, from the pass's sums: the policy's
     cross-entropy (the loss is minus the log probabilities' sum plus the
     value head's cross-entropies), the KL estimate from the players' laws,
-    the value head's cross-entropy and squared error, and the squared error
-    of the estimates the players logged."""
+    the value head's cross-entropy and squared error, the squared error of
+    the estimates the players logged, and the mean square of the head's
+    estimate less theirs."""
     n = max(1, int(r["decisions"]))
     sums = [float(x) for x in r["sums"]]
     return {"policy_ce": (r["loss"] - sums[4]) / n, "teacher_kl": sums[2] / n, "value_ce": sums[4] / n,
-            "value_se": sums[5] / n, "teacher_value_se": r["squares"][1] / n}
+            "value_se": sums[5] / n, "teacher_value_se": r["squares"][1] / n, "value_gap": sums[6] / n}
 
 
 class TeachPass(GamePass):
@@ -272,7 +280,7 @@ class TeachPass(GamePass):
         trained and no gradient is kept. The games' positions stay in the
         loader, so a second reading replays nothing."""
         recompute, self.recompute = self.recompute, False
-        total = {"loss": 0.0, "decisions": 0, "sums": [0.0] * 6, "squares": [0.0, 0.0]}
+        total = {"loss": 0.0, "decisions": 0, "sums": [0.0] * READINGS, "squares": [0.0, 0.0]}
         try:
             with torch.no_grad():
                 for group in self.groups:
@@ -302,7 +310,22 @@ class TeachConfig:
     packed: Optional[bool] = None           # None: the trunk the forward picks
     probe_games: int = 8                    # games held out for the probe, the first of the sample's order
     probe_every: int = 25                   # steps between two probes (0: no probe)
-    value_odds_from: int = 0                # the first step taught the players' odds (module docstring; 0: none)
+    # The value's lessons by the first step taught them: (step, "result" or "odds", the share let through).
+    value_lessons: Tuple[Tuple[int, str, float], ...] = ()
+
+    def __post_init__(self):
+        steps = [first for first, _, _ in self.value_lessons]
+        if steps != sorted(set(steps)) or any(first < 1 for first in steps):
+            raise ValueError(f"the value's lessons begin at steps {steps}: each after the one before, from 1 on")
+        for first, target, through in self.value_lessons:
+            if target not in ("result", "odds") or not 0.0 <= through <= 1.0:
+                raise ValueError(f"the value's lesson from step {first}: {target!r} at {through!r} is not a target "
+                                 f"('result' or 'odds') and a share between 0 and 1")
+
+    def lesson(self, step: int) -> ValueLesson:
+        """The value's lesson at step `step`."""
+        held = [row for row in self.value_lessons if row[0] <= step]
+        return ValueLesson(odds=held[-1][1] == "odds", through=held[-1][2]) if held else ValueLesson()
 
 
 class Teaching:
@@ -363,7 +386,7 @@ class Teaching:
             self.decisions = int(state["decisions"])
             if self.loss_scale is not None and state.get("loss_scale"):
                 self.loss_scale.scale = self.loss_scale.smallest = float(state["loss_scale"])
-        self._take_odds()
+        self._take_lessons()
         self._probe_pass: Optional[TeachPass] = None
         self.probes = {int(r["step"]): r for r in self._trim("probe.jsonl")}
         steps = self._trim("log.jsonl")
@@ -379,17 +402,24 @@ class Teaching:
                                    ema_rows)
 
     # ---- what the run holds on disk ---------------------------------------
+    def _settings(self) -> Dict:
+        """This start's settings as config.json holds them."""
+        return json.loads(json.dumps(asdict(self.config)))
+
+    def _held(self) -> Dict:
+        """The run's config.json. One written before the value's lessons
+        were a setting holds none."""
+        return {"value_lessons": [], **json.loads((self.out / "config.json").read_text(encoding="utf-8"))}
+
     def _hold_config(self) -> None:
-        """The run's settings, held to config.json. One may be taken while
-        the run goes on, `value_odds_from`, and never changed after:
-        `_take_odds` writes it once the state's step is known."""
         path = self.out / "config.json"
-        mine = asdict(self.config)
+        mine = self._settings()
         if path.is_file():
-            held = {"value_odds_from": 0, **json.loads(path.read_text(encoding="utf-8"))}
+            held = self._held()
             differ = sorted(k for k in set(held) | set(mine) if held.get(k) != mine.get(k))
-            if differ == ["value_odds_from"] and not held["value_odds_from"]:
-                return                               # `_take_odds` decides, once the state's step is known
+            lessons = held["value_lessons"]
+            if differ == ["value_lessons"] and mine["value_lessons"][:len(lessons)] == lessons:
+                return                               # more of them: `_take_lessons`, once the state's step is known
             if differ:
                 raise ValueError(f"{path} holds another teaching: {', '.join(differ)} differ")
         elif (self.out / "state.pt").exists():
@@ -397,23 +427,21 @@ class Teaching:
         else:
             path.write_text(json.dumps(mine, indent=1) + "\n", encoding="utf-8")
 
-    def _take_odds(self) -> None:
-        """Writes `value_odds_from` into the run's config.json when the run
-        takes it: at a step not yet taken, or the logged steps would say
-        they were taught what they were not."""
-        path, first = self.out / "config.json", self.config.value_odds_from
-        if json.loads(path.read_text(encoding="utf-8")).get("value_odds_from", 0) == first:
+    def _take_lessons(self) -> None:
+        """Writes into config.json the value's lessons it does not hold,
+        each from a step the run has not taken: the log's lines of the
+        steps taken stay lines of what they were taught."""
+        path, mine = self.out / "config.json", self._settings()
+        added = mine["value_lessons"][len(self._held()["value_lessons"]):]
+        if not added:
             return
-        if first <= self.step:
-            raise ValueError(f"--value-odds-from {first}: the run has taken step {self.step} on the results")
+        if added[0][0] <= self.step:
+            raise ValueError(f"a lesson of the value from step {added[0][0]}: the run has taken step {self.step}")
         written = path.with_name(path.name + ".tmp")
-        written.write_text(json.dumps(asdict(self.config), indent=1) + "\n", encoding="utf-8")
+        written.write_text(json.dumps(mine, indent=1) + "\n", encoding="utf-8")
         os.replace(written, path)
-        log.info("from step %d the value is taught the players' odds, through the whole network", first)
-
-    def _odds_at(self, step: int) -> bool:
-        """Whether step `step` is taught the players' odds."""
-        return 0 < self.config.value_odds_from <= step
+        for first, target, through in added:
+            log.info("the value's lesson from step %d: %s, %g of its gradient let through", first, target, through)
 
     def _trim(self, name: str) -> List[Dict]:
         """The rows of a log of the run up to the state's step, the log
@@ -612,7 +640,7 @@ class Teaching:
         first = self._probe_pass is None
         if first:
             self._probe_pass = self._pass(self.probe_games, "probe", 0)
-        self._probe_pass.value_at_odds = self._odds_at(self.step)
+        self._probe_pass.lesson = self.config.lesson(self.step)
         return self._probe_pass, first
 
     def _probes(self) -> Optional[int]:
@@ -682,7 +710,7 @@ class Teaching:
                     layers = self._layers(chunk_pass) if self.group < len(chunk_pass.groups) else {}
                     if layers is None:
                         return self._leave_for_room()
-                    chunk_pass.value_at_odds = self._odds_at(self.step + 1)
+                    chunk_pass.lesson = self.config.lesson(self.step + 1)
                     try:
                         k, group, grad, r, seconds = next(gradients)
                     except StopIteration:
@@ -762,8 +790,9 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--ema-probe-every", type=int, default=EMA_PROBE_EVERY,
                     help="steps between the averages' probes, a multiple of --probe-every (0: kept and exported, "
                          "never probed)")
-    ap.add_argument("--value-odds-from", type=int, default=defaults.value_odds_from, metavar="STEP",
-                    help="from this step on the value is taught the players' odds, through the whole network (0: never)")
+    ap.add_argument("--value-lesson", nargs=3, action="append", default=[], metavar=("STEP", "TARGET", "THROUGH"),
+                    help="from STEP on the value is taught TARGET (result or odds), THROUGH of its gradient (0 to 1) "
+                         "let past the head into the network; may be given again for a later step")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--steps", type=int, default=0, help="stop after this many steps of this start (0: no limit)")
     ap.add_argument("--minutes", type=float, default=0.0, help="stop after this long (0: no limit)")
@@ -781,6 +810,11 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     refused = settings_refused(args.ema_decays, args.probe_every, args.ema_probe_every)
     if refused:
         ap.error(refused)
+    try:
+        lessons = tuple((int(first), target, float(through)) for first, target, through in args.value_lesson)
+        replace(defaults, value_lessons=lessons)
+    except ValueError as e:
+        ap.error(f"--value-lesson: {e}")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     from tools.eval_provenance import file_sha256
     records, players = round_games(args.run, *args.rounds)
@@ -789,7 +823,7 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                          chunk_games=args.chunk_games, streams=args.streams, group_decisions=args.group_decisions,
                          slots=args.slots, fp16=args.fp16, packed=True if args.packed_trunk else None,
                          probe_games=args.probe_games, probe_every=args.probe_every,
-                         value_odds_from=args.value_odds_from)
+                         value_lessons=lessons)
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
                         workers=args.workers, verify=not args.no_verify,
