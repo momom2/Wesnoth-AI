@@ -12,3 +12,7 @@ refit on the hex row(s), to the players' estimate          error 0.689 (0.051)  
 refit on the end_turn row(s), to the players' estimate     error 0.683 (0.044)  over the players' +0.199 (0.051)  explains  64.5% of their estimate, corr 0.803
 refit on the memory row(s), to the players' estimate       error 0.682 (0.050)  over the players' +0.198 (0.043)  explains  61.6% of their estimate, corr 0.786
 refit on the global row, to the result                     error 0.755 (0.066)  over the players' +0.271 (0.070)  explains  47.1% of their estimate, corr 0.707
+refit on global + unit + hex, to the players' estimate     error 0.662 (0.049)  over the players' +0.178 (0.053)  explains  68.1% of their estimate, corr 0.827
+  part of the game 0.00-0.33: players 0.828, own head 0.975, refit global 0.980, unit 1.022, hex 1.010, memory 0.941
+  part of the game 0.33-0.67: players 0.412, own head 0.577, refit global 0.667, unit 0.707, hex 0.696, memory 0.691
+  part of the game 0.67-1.01: players 0.209, own head 0.270, refit global 0.344, unit 0.370, hex 0.356, memory 0.410

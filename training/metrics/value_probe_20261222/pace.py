@@ -107,9 +107,12 @@ def main():
         est["half the first's distance"] = logged + (v - logged) / 2**0.5
     est["nothing (0)"] = np.zeros(len(z))
     reference = games.sums(games.p)
-    rng = np.random.default_rng(0)
-    draws = [np.arange(games.n)] + [rng.integers(0, games.n, games.n) for _ in range(DRAWS)]
-    print(f"{games.n} game-sides, {len(z)} decisions; +- one standard error over the game-sides drawn again")
+    # The two sides of one game share its result, so whole games are drawn again.
+    played = [g.rsplit("|", 1)[0] for g in sides]
+    of_game = [np.array([i for i, g in enumerate(played) if g == name]) for name in sorted(set(played))]
+    rng, m = np.random.default_rng(0), len(of_game)
+    draws = [np.arange(games.n)] + [np.concatenate([of_game[j] for j in rng.integers(0, m, m)]) for _ in range(DRAWS)]
+    print(f"{games.n} game-sides of {m} games, {len(z)} decisions; +- one standard error over the games drawn again")
     head = ("error", "explains", "moves over 0.3", "signal", "noise", "pace")
     table = {}
     for k, e in {"the reference": games.p, **est}.items():

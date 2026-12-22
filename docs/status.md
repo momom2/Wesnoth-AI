@@ -670,14 +670,14 @@ both sides, 3,200 decisive games on the same seeds:
     win estimate (next item).
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
-  not improved since step 3,000, because no loss trains the row its head
-  reads. By a first-order model, a round of self-play with it teaches about
-  0.7 of what it would with the small network's estimates.
+  not improved since step 3,000, probably because no loss trains the row
+  its head reads. By a first-order model, a round of self-play with it
+  teaches about 0.7 of what it would with the small network's estimates.
   - **Proposed, waiting for the user's word:** (1) the head is taught the
     odds the small network logged at each decision, not the game's result;
-    (2) if that is not enough, from step 9,201, a tenth of that lesson
-    reaches the rest of the network. Code on `feature/teach-value-odds`,
-    off by default.
+    (2) from step 9,201, a tenth of that lesson reaches the rest of the
+    network. By the readings the first will not be enough. Code on
+    `feature/teach-value-odds`, off by default.
   - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").

@@ -9,6 +9,8 @@ the mean over DRAWS ways of parting them, each read by itself.
 - The network's own estimates averaged over its past ones: six weights, fitted on the other game-sides.
 
     python rows.py OUT [OUT ...]        folders of value_probe.py
+    python rows.py --pair OUT OUT       the line from the global row in two networks, on the game-sides both have
+                                        read, parted the same way, and their difference with its error
 """
 
 import ctypes
@@ -25,16 +27,23 @@ SIZES = (12, 24, 36, 48)
 DECAYS = (0.5, 0.8, 0.9, 0.95, 0.98)
 
 
-def load(name):
-    X, M, S, n = {k: [] for k in KEYS}, [], [], 0
+def load(name, only=None):
+    """The rows, the estimates and the result by decision, and each decision's game-side: those of the folder, or the
+    ones named in `only`, in that order."""
+    held = {}
     for f in sorted(glob.glob(D + name + "/group_*.npz")):
         d = np.load(f)
-        for k in KEYS:
-            X[k].append(np.nan_to_num(d[k].astype(np.float32)))
-        M.append(d["meta"][:, :3].astype(np.float64))
-        S.append(d["side"].astype(int) + n)
-        n += int(d["side"].max()) + 1
-    return {k: np.concatenate(v) for k, v in X.items()}, np.concatenate(M), np.concatenate(S), n
+        rows = {k: np.nan_to_num(d[k].astype(np.float32)) for k in KEYS}
+        for i, side in enumerate(d["names"]):
+            at = d["side"] == i
+            held[str(side)] = {k: r[at] for k, r in rows.items()}, d["meta"][at][:, :3].astype(np.float64)
+    sides = [held[g] for g in (held if only is None else only)]
+    S = np.repeat(np.arange(len(sides)), [len(m) for _, m in sides])
+    return {k: np.concatenate([x[k] for x, _ in sides]) for k in KEYS}, np.concatenate([m for _, m in sides]), S, len(sides)
+
+
+def names_of(name):
+    return [str(side) for f in sorted(glob.glob(D + name + "/group_*.npz")) for side in np.load(f)["names"]]
 
 
 class Lines:
@@ -86,8 +95,31 @@ def averaged(v, y, at):
     return out
 
 
+def pair(first, second):
+    shared = [g for g in names_of(first) if g in set(names_of(second))]
+    read = {}
+    for name in (first, second):
+        X, M, S, n = load(name, shared)
+        v, y, _ = M.T
+        lines, rng = Lines(X["global"], np.stack([y, y - v], 1), S, n), np.random.default_rng(3)
+        got = np.zeros((DRAWS, len(y), 2))
+        for one in got:
+            order = rng.permutation(n)
+            for part in np.array_split(order, PARTS):
+                lines.read(np.setdiff1d(order, part), part, one)
+        read[name] = {"its own estimate": [v], "the line alone": got[:, :, 0], "the two together": v + got[:, :, 1]}
+    print(f"{n} game-sides, {len(y)} decisions both have read; share of the players' estimate explained")
+    for what in read[first]:
+        a, b = (lambda q, e=read[k][what]: np.mean([explained(one[q], y[q]) for one in e]) for k in (first, second))
+        every = np.arange(len(y))
+        apart = over_sides(lambda q: a(q) - b(q), S, n)
+        print(f"  {what:17s} {first} {a(every):.3f}, {second} {b(every):.3f}: {a(every) - b(every):+.3f} +- {apart:.3f}")
+
+
 def main():
     ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    if sys.argv[1] == "--pair":
+        return pair(*sys.argv[2:])
     for name in sys.argv[1:]:
         X, M, S, n = load(name)
         v, y, z = M.T

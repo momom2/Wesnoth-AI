@@ -1,4 +1,4 @@
-56 game-sides, 10295 decisions; +- one standard error over the game-sides drawn again
+56 game-sides of 56 games, 10295 decisions; +- one standard error over the games drawn again
   the reference              error 0.484 +- 0.050   explains 1.000 +- 0.000   moves over 0.3 0.023 +- 0.002   signal 1.000 +- 0.000   noise 1.000 +- 0.000   pace 1.000 +- 0.000
   large_6000_a               error 0.609 +- 0.048   explains 0.678 +- 0.037   moves over 0.3 0.155 +- 0.008   signal 0.810 +- 0.014   noise 1.200 +- 0.060   pace 0.739 +- 0.026
   small_1024_a               error 0.488 +- 0.055   explains 0.994 +- 0.001   moves over 0.3 0.019 +- 0.002   signal 1.006 +- 0.002   noise 1.009 +- 0.013   pace 1.001 +- 0.006

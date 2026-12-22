@@ -8885,34 +8885,46 @@ they raise it.
 - **2026-12-22, 20:45: why the win estimate stopped improving, what it
   costs self-play, and a change proposed to the user.** Read at step
   6,847; nothing in the run is changed. In full:
-  `training/metrics/value_probe_20261222/README.md`.
-  - **The cause.** In the teaching the value's gradient stops at its head
+  `training/metrics/value_probe_20261222/README.md`. (Corrected at 21:05
+  after two more reviews: the cause is probable and not shown, the error of
+  the own-games figure is over games, and the second step will be needed.)
+  - **The probable cause.** In the teaching the value's gradient stops at its head
     (`WesnothModel.value_logits_detached`), and no other loss trains the
     row of the last layer that the head reads. On 56 stored game-sides the
     network was not taught, its own estimate explains 68% of the variance
     of the players' estimates. A line fitted to that row alone explains no
     more, and added to the estimate it brings 74%. The same line reads 97%
     from the small network's row, which learned the value with all its
-    layers. So most of the miss is knowledge the row does not hold, and
-    part is noise from one decision to the next.
+    layers. So most of the miss was not found in the row, and part is noise
+    from one decision to the next.
   - **The cost.** By a first-order model of the loop's weights, a round of
     self-play with this estimate teaches about 0.70 (0.60 to 0.80) of what
     it would with the small network's estimates: 0.74 ± 0.03 on the stored
-    games, 0.64 ± 0.05 on the 16 games it played itself at step 4,000. No
+    games, 0.64 ± 0.06 on the 16 games it played itself at step 4,000. No
     match has tested the model, and it moves no date.
   - **Self-play is not expected to mend it.** There too the value's lesson
     stops at the head, and the small network's error did not move in 1,040
     rounds.
   - **Proposed, in two steps, for the user's word:** teach the value the
     odds the small network logged at each decision in place of the game's
-    result, the head alone as today; then, from step 9,201 at the earliest
-    and only if that is not enough, let a tenth of that lesson into the
-    rest of the network. The numbers that decide each step and the way back
-    are in the README. The code is on `feature/teach-value-odds`, off by
-    default. Neither step is a departure until the user says yes.
-  - **How it was checked.** Four independent reviews. One took back my
+    result, the head alone as today; then, from step 9,201 at the earliest,
+    let a tenth of that lesson into the rest of the network. By the readings
+    the first step brings a little and will not be enough. The numbers that
+    decide each step and the way back are in the README. The code is on
+    `feature/teach-value-odds`, off by default. Neither step is a departure
+    until the user says yes.
+  - **How it was checked.** Six independent reviews. They took back my
     first reading ("the network does not know, and more games would not
-    change it"), one my first draft of the change (the whole lesson let
-    through at once), one the code's first form (it broke four tests and
-    could not have been taken at tonight's stop), and one my conversion of
-    the cost into weeks.
+    change it"), my first draft of the change (the whole lesson let through
+    at once), the code's first form (it broke four tests and could not have
+    been taken at tonight's stop), my conversion of the cost into weeks,
+    and my first rule for undoing the second step (it would probably have
+    undone a harmless change). The code's present form was found right.
+  - **The averages of the weights do not mend it.** By 21:02, on 32 of the
+    56 game-sides, the 0.99 average of step 6,000 reads the same pace as the
+    weights of record, to within 0.02. The rest is read tonight.
+  - **A reading dropped:** the copies-in-queue mode's speed at 400 steps
+    with the groups' tokens counted (the entry of 2026-12-21, 17:45, left it
+    to be made). It decides nothing. Pause F's paired test read 5.25% and
+    the plain reading 4.2%, and the groups on both sides of the change were
+    alike to 0.7%.
