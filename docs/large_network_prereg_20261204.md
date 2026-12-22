@@ -3715,6 +3715,35 @@ session to read it.
       the leg's match plays; the entry of that time in the log):
       the decay is 0.998 and the plain gap at step 6,000 is 0.1238
       nats, so the expected Δ is +35 to +54 Elo.
+    - **Change 1 (2026-12-22, 17:50, at step 6,745; target: the seventh
+      leg's end, step 7,000).** The match cut short on 2026-12-21 (the
+      log's entry of 21:05) is played at the next leg's end, as the
+      registration allows ("the next leg's end serves, on the same
+      terms, with the labels and folders of that step").
+      - The average kept at step 7,000 plays, its decay by the same
+        rule, under the label `e007000`. Δ is read against that leg's
+        own match.
+      - **One program does all of it, started outside any session:**
+        `training/metrics/ema_match_20261221/unattended_match.py`, with
+        the two it calls beside it. It writes the STOP once the leg's
+        match has started, waits for the run to end, logs the plain gap
+        and the expected Δ, plays the match, removes its STOP and starts
+        the run's scheduled task. That replaces points 1 to 3 and 5
+        above, and no session has to be there.
+      - It leaves the run standing only where a session must read
+        something first: `LAUNCH_WAIT` or `LEG_OPEN`, a STOP that is not
+        its own, or a pinned worktree that is not the clean 8727e953.
+        An error of its own starts the run again.
+      - **Tested off the card** (17:45) on scratch copies of the run's
+        small files, with a three-second stand-in for the match: the
+        plain path to the restart; `LAUNCH_WAIT` standing (nothing
+        played, the run left standing); the average's file missing
+        (nothing played, the run started again).
+      - **Why now.** On 2026-12-22 the user asked when to switch to
+        self-play. Whether the averages play better says which weights
+        its first round would best start from, and from what level.
+      - The number that decides, what follows from it and the kill
+        criteria are unchanged.
 
 ## Results
 
@@ -8806,3 +8835,30 @@ they raise it.
     that starts it. The run's chain is started by its scheduled task,
     and the D2/D4 reader was started through Windows' process
     creation. Pause G's programs were tasks of the session itself.
+
+- **2026-12-22, 17:50: before the seventh leg's end (step 7,000, about
+  01:00 on 2026-12-23).** Read at step 6,745.
+  - **The averages' match is planned for that stop** (item 17, change
+    1). `unattended_match.py` runs from a copy in
+    `wesnoth_runs\ema_match_20261222`, started through Windows' process
+    creation, so no session holds it. It adds about 75 minutes to the
+    stop.
+  - **Forecast of the leg's own match, written before it plays:** about
+    +45 Elo, one standard deviation about 17.
+    - The gain expected over the last match's +32.2 is 11 to 27: the KL
+      falls 0.036 to 0.055 nats per 1,000 steps (the 0.99 averages on
+      the probe from step 5,600; the steps' own games from 5,601), at
+      313 to 490 Elo a nat (the straight line through legs 4 to 6 and
+      the teachers' own point; a bent one through legs 2 to 6 and that
+      point, at a KL of 0.66).
+    - The deviation holds the two matches' errors (15 for their
+      difference, since they share their seeds and their results are
+      correlated 0.25 to 0.31) and the gain's 8.
+  - **The value estimate has not improved since step 3,000.** On the
+    steps' own games its squared error reads 0.72 to 0.76 in every 500
+    steps from 3,001, against the players' 0.52 to 0.55 and 1 for an
+    estimate that says nothing. Step 5's log sends how the value is
+    taught to the user, before step 7 begins, if it "still says nothing"
+    near the stored games' end: it says something, and no more than
+    3,700 steps ago. It is told to the user today with their question on
+    self-play.
