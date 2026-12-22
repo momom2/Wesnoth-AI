@@ -8881,3 +8881,38 @@ they raise it.
     written before the reading
     (`training/metrics/value_probe_20261222/README.md`). It ends before
     the seventh leg's end.
+
+- **2026-12-22, 20:45: why the win estimate stopped improving, what it
+  costs self-play, and a change proposed to the user.** Read at step
+  6,847; nothing in the run is changed. In full:
+  `training/metrics/value_probe_20261222/README.md`.
+  - **The cause.** In the teaching the value's gradient stops at its head
+    (`WesnothModel.value_logits_detached`), and no other loss trains the
+    row of the last layer that the head reads. On 56 stored game-sides the
+    network was not taught, its own estimate explains 68% of the variance
+    of the players' estimates. A line fitted to that row alone explains no
+    more, and added to the estimate it brings 74%. The same line reads 97%
+    from the small network's row, which learned the value with all its
+    layers. So most of the miss is knowledge the row does not hold, and
+    part is noise from one decision to the next.
+  - **The cost.** By a first-order model of the loop's weights, a round of
+    self-play with this estimate teaches about 0.70 (0.60 to 0.80) of what
+    it would with the small network's estimates: 0.74 ± 0.03 on the stored
+    games, 0.64 ± 0.05 on the 16 games it played itself at step 4,000. No
+    match has tested the model, and it moves no date.
+  - **Self-play is not expected to mend it.** There too the value's lesson
+    stops at the head, and the small network's error did not move in 1,040
+    rounds.
+  - **Proposed, in two steps, for the user's word:** teach the value the
+    odds the small network logged at each decision in place of the game's
+    result, the head alone as today; then, from step 9,201 at the earliest
+    and only if that is not enough, let a tenth of that lesson into the
+    rest of the network. The numbers that decide each step and the way back
+    are in the README. The code is on `feature/teach-value-odds`, off by
+    default. Neither step is a departure until the user says yes.
+  - **How it was checked.** Four independent reviews. One took back my
+    first reading ("the network does not know, and more games would not
+    change it"), one my first draft of the change (the whole lesson let
+    through at once), one the code's first form (it broke four tests and
+    could not have been taken at tonight's stop), and one my conversion of
+    the cost into weeks.

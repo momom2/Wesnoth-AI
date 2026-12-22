@@ -1,0 +1,8 @@
+8 game-sides, 1022 decisions; the sample stands for 39.8 times as many
+moves   size a game-side (root mean square)   4.52; shared between games, squared    0.51 +- 0.22 of   20.46: 2.5%
+result  size a game-side (root mean square)  18.09; shared between games, squared  -25.29 +- 45.40 of  327.15: -7.7%
+odds    size a game-side (root mean square)   5.71; shared between games, squared   12.27 +- 12.21 of   32.64: 37.6%
+moves against result: shared part's dot product -0.18 +- 0.45, cosine of the shared parts -5786.35; within one game-side +0.73, cosine +0.009
+moves against odds: shared part's dot product -0.17 +- 0.21, cosine of the shared parts -0.07; within one game-side -0.22, cosine -0.009
+a step on 4 game-sides, squared: moves 5.50, result 62.82: result owns 92% at weight 1, 74% at weight 1/2
+a step on 4 game-sides, squared: moves 5.50, odds 17.36: odds owns 76% at weight 1, 44% at weight 1/2

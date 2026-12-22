@@ -56,6 +56,14 @@ took 524 rounds, and from +140, 398. At 10 to 12 rounds a day that is five
 to seven weeks after the switch before the larger network is level with the
 small one. It assumes a round is worth the same to both.
 
+**The poor win estimate does not lengthen it** (added the same evening).
+Of those 524 rounds, 336 (129 to 464) ran at lambda 1, where a decision's
+weight had a mean square of 0.54, against 0.16 over rounds 609 to 1,027 at
+0.99. The larger network starts at 0.99, with a poorer estimate. By the
+model of `../value_probe_20261222/README.md` ("What it costs self-play")
+the two together give four to six weeks. That model is first order and no
+match has tested it, so five to seven stays the figure.
+
 ## Before a switch
 
 1. **The averaged weights' match** (item 17), which says whether to start
@@ -64,8 +72,10 @@ small one. It assumes a round is worth the same to both.
    this size on 2026-12-18 (pause A); two servers at once, forwards above 8
    positions and the whole runner did not. The loop's runner also needs a
    change to start before the teaching has ended.
-3. **The win estimate,** which has not improved since step 3,000
-   (`training/metrics/value_probe_20261222/README.md`).
+3. **The win estimate,** which has not improved since step 3,000. With it
+   a round teaches about 0.7 of what it would with the small network's
+   estimates, and self-play is not expected to mend it. Cause, cost and a
+   proposed change: `training/metrics/value_probe_20261222/README.md`.
 
 ## The files
 

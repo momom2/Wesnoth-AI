@@ -1,0 +1,7 @@
+32 game-sides, 6977 decisions; +- one standard error over the game-sides drawn again
+  the reference              error 0.574 +- 0.092   explains 1.000 +- 0.000   moves over 0.3 0.030 +- 0.005   signal 1.000 +- 0.000   noise 1.000 +- 0.000   pace 1.000 +- 0.000
+  the player's own           error 0.873 +- 0.100   explains 0.520 +- 0.069   moves over 0.3 0.244 +- 0.018   signal 0.748 +- 0.037   noise 1.359 +- 0.109   pace 0.641 +- 0.048
+  half its squared distance  error 0.743 +- 0.093   explains 0.760 +- 0.035   moves over 0.3 0.139 +- 0.015   signal 0.821 +- 0.026   noise 1.115 +- 0.068   pace 0.778 +- 0.038
+  nothing (0)                error 1.000 +- 0.000   explains -0.023 +- 0.075   moves over 0.3 0.000 +- 0.000   signal 0.358 +- 0.037   noise 1.074 +- 0.134   pace 0.345 +- 0.034
+  half its squared distance less the player's own: error -0.130 +- 0.021   explains +0.240 +- 0.035   moves over 0.3 -0.105 +- 0.005   signal +0.074 +- 0.011   noise -0.245 +- 0.045   pace +0.137 +- 0.011
+  nothing (0) less the player's own: error +0.127 +- 0.100   explains -0.542 +- 0.086   moves over 0.3 -0.244 +- 0.018   signal -0.390 +- 0.034   noise -0.286 +- 0.110   pace -0.296 +- 0.040

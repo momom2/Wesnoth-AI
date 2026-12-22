@@ -667,8 +667,18 @@ both sides, 3,200 decisive games on the same seeds:
   - **Theirs to decide.** Until they do, the registered order stands:
     self-play starts by itself when the stored games run out.
   - **Before it:** the averaged weights' match, two trial rounds, and the
-    win estimate, which has not improved since step 3,000 (its cause is
-    being read: `training/metrics/value_probe_20261222/README.md`).
+    win estimate (next item).
+- **How the larger network is taught who is winning** (2026-12-22;
+  `training/metrics/value_probe_20261222/README.md`). Its win estimate has
+  not improved since step 3,000, because no loss trains the row its head
+  reads. By a first-order model, a round of self-play with it teaches about
+  0.7 of what it would with the small network's estimates.
+  - **Proposed, waiting for the user's word:** (1) the head is taught the
+    odds the small network logged at each decision, not the game's result;
+    (2) if that is not enough, from step 9,201, a tenth of that lesson
+    reaches the rest of the network. Code on `feature/teach-value-odds`,
+    off by default.
+  - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").
   Two audits listed every tracked file that nothing alive reaches.

@@ -1,0 +1,20 @@
+large_6000_a: 56 game-sides, 10295 decisions; error of its own estimate 0.609, of the players' 0.484; its own explains 0.678 of the players'
+  moves by more than 0.3 from one decision to the next: its own at 15.6%, the players' at 2.4%
+  averaged over its past ones: explains 0.744, error 0.574 (-0.035 +- 0.005)
+  global    the line alone explains 0.681, error 0.648; of the miss it recovers +0.178; added to its own estimate 0.736 (+0.059 +- 0.027)
+            by the game-sides it learns from, alone: 12: 0.568, 24: 0.617, 36: 0.655, 48: 0.681; added to its own: 12: 0.634, 24: 0.690, 36: 0.715, 48: 0.736
+  unit      the line alone explains 0.679, error 0.673; of the miss it recovers +0.209; added to its own estimate 0.746 (+0.069 +- 0.030)
+            by the game-sides it learns from, alone: 12: 0.580, 24: 0.629, 36: 0.659, 48: 0.678; added to its own: 12: 0.653, 24: 0.705, 36: 0.728, 48: 0.746
+  hex       the line alone explains 0.679, error 0.663; of the miss it recovers +0.195; added to its own estimate 0.742 (+0.064 +- 0.027)
+  end_turn  the line alone explains 0.677, error 0.663; of the miss it recovers +0.182; added to its own estimate 0.738 (+0.060 +- 0.024)
+  memory    the line alone explains 0.593, error 0.726; of the miss it recovers +0.004; added to its own estimate 0.681 (+0.003 +- 0.023)
+small_1024_a: 56 game-sides, 10295 decisions; error of its own estimate 0.488, of the players' 0.484; its own explains 0.994 of the players'
+  moves by more than 0.3 from one decision to the next: its own at 1.9%, the players' at 2.4%
+  averaged over its past ones: explains 0.995, error 0.484 (-0.004 +- 0.004)
+  global    the line alone explains 0.968, error 0.503; of the miss it recovers +0.149; added to its own estimate 0.996 (+0.002 +- 0.001)
+            by the game-sides it learns from, alone: 12: 0.951, 24: 0.963, 36: 0.967, 48: 0.968; added to its own: 12: 0.996, 24: 0.996, 36: 0.996, 48: 0.996
+  unit      the line alone explains 0.710, error 0.654; of the miss it recovers -0.002; added to its own estimate 0.995 (+0.002 +- 0.001)
+            by the game-sides it learns from, alone: 12: 0.594, 24: 0.670, 36: 0.696, 48: 0.709; added to its own: 12: 0.994, 24: 0.995, 36: 0.995, 48: 0.995
+  hex       the line alone explains 0.761, error 0.602; of the miss it recovers +0.021; added to its own estimate 0.995 (+0.002 +- 0.001)
+  end_turn  the line alone explains 0.738, error 0.629; of the miss it recovers +0.073; added to its own estimate 0.996 (+0.002 +- 0.001)
+  memory    the line alone explains 0.580, error 0.713; of the miss it recovers -0.182; added to its own estimate 0.994 (+0.001 +- 0.001)
