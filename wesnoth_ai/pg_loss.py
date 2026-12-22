@@ -106,8 +106,9 @@ def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
 def value_cross_entropy_at_odds(logits: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
     """[B]: `value_cross_entropy` averaged over the result at the odds an
     estimate v in [-1, 1] of it gives: a win (+1) with probability
-    (1 + v) / 2, a loss (-1) with the rest. Where v is right on average it
-    asks the same of the head as the results do, without their chance."""
+    (1 + v) / 2, a loss (-1) with the rest. It asks of the head what the
+    results do, without their chance, where v is right on average over the
+    positions the head cannot tell apart; elsewhere it asks for v."""
     win = (1.0 + v.clamp(-1.0, 1.0)) / 2.0
     one = torch.ones_like(v)
     return win * value_cross_entropy(logits, one) + (1.0 - win) * value_cross_entropy(logits, -one)

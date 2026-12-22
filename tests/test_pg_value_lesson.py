@@ -1,12 +1,12 @@
 """The value's lesson (tools/pg_teach.py, "The value's lesson"): the loss on
-the players' odds, the share of its gradient let into the network, and a run
-that takes another lesson while it goes on."""
-import json
-
+the odds the players logged, the share of its gradient let into the network,
+and a run that takes the lesson at a restart and leaves it at another."""
 import pytest
 import torch
 
 from test_pg_teach import CPU, _fresh, _log, _run_dir, _teaching, needs_core
+
+NAMED = {"value_odds": True, "value_through": 0.5}
 
 
 def test_the_loss_at_odds_is_the_results_loss_averaged_at_those_odds():
@@ -32,17 +32,18 @@ def test_the_loss_at_odds_is_the_results_loss_averaged_at_those_odds():
 
 
 @needs_core
-def test_a_lesson_trains_the_head_whole_and_the_network_by_the_share_let_through(tmp_path):
+@pytest.mark.parametrize("as_on_the_card", [False, True])
+def test_the_lesson_trains_the_head_whole_and_the_network_by_the_share_let_through(tmp_path, as_on_the_card):
     """On the players' odds with all of the gradient let through, the pass's
     direction is the gradient of sum log pi(action played) less the
     cross-entropies at those odds, through the whole network: checked
-    against each game-side walked alone, as is the reading of the estimate's
-    distance from the players'. With a tenth let through, the head's
-    gradient is the same and everything below it hears the moves and a tenth
-    of the rest; with none, the moves alone, to the bit what it hears when
-    the lesson is the results."""
+    against each game-side walked alone. With a tenth let through, the
+    head's gradient is the same and everything below it hears the moves and
+    a tenth of the rest; with none, the moves alone, to the bit what it
+    hears when the lesson is the results. Again with the steps and their
+    layers recomputed and the trunk packed, as the card runs it."""
     from helpers.pg_games import side_forwards
-    from tools.pg_game_pass import GamePassConfig, ValueLesson
+    from tools.pg_game_pass import GamePassConfig
     from tools.pg_pass import load_network
     from tools.pg_positions import positions_of, read_record
     from tools.pg_teach import TeachPass, round_games, step_readings
@@ -51,30 +52,26 @@ def test_a_lesson_trains_the_head_whole_and_the_network_by_the_share_let_through
     games, run = _run_dir(tmp_path, 1)
     records, players = round_games(run, 1, 1)
     start = _fresh(tmp_path, games)
-    teach = TeachPass(load_network(start, CPU), records, players, CPU,
-                      GamePassConfig(streams=8, group_decisions=10 ** 6), "order")
+    mode = {"recompute": True, "packed": True, "recompute_layers_from": 0} if as_on_the_card else {}
     got = {}
-    try:
-        for name, lesson in (("results", ValueLesson()), ("none", ValueLesson(odds=True)),
-                             ("tenth", ValueLesson(odds=True, through=0.1)),
-                             ("all", ValueLesson(odds=True, through=1.0))):
-            teach.lesson = lesson
-            [(_, _, grad, r, _)] = list(teach.group_gradients())
-            got[name] = grad
-    finally:
+    for name, lesson in (("results", {}), ("none", {"value_odds": True}),
+                         ("tenth", {"value_odds": True, "value_through": 0.1}),
+                         ("all", {"value_odds": True, "value_through": 1.0})):
+        teach = TeachPass(load_network(start, CPU), records, players, CPU,
+                          GamePassConfig(streams=8, group_decisions=10 ** 6, **mode, **lesson), "order")
+        [(_, _, got[name], r, _)] = list(teach.group_gradients())
         teach.loader.close()
     encoder, model = load_network(start, CPU)
-    policy, value, gap, n = torch.zeros(()), torch.zeros(()), 0.0, 0
+    policy, value, n = torch.zeros(()), torch.zeros(()), 0
     for game, path in records.items():
         pos = positions_of(read_record(path), *games.vocab, game=game, unit_row_version=encoder.unit_row_version)
         for side, rows in pos.sides.items():
             if not any(g.file == game and g.side == side for g in teach.sides):
                 continue
             for row, (out, batch) in zip(rows, side_forwards(encoder, model, rows)):
-                v = torch.tensor([float(row.v)])
                 policy = policy + action_log_probs(out, batch)[0]
-                value = value - value_cross_entropy_at_odds(out.value_logits.float(), v)[0]
-                gap, n = gap + float((out.value.detach().squeeze() - v) ** 2), n + 1
+                value = value - value_cross_entropy_at_odds(out.value_logits.float(), torch.tensor([float(row.v)]))[0]
+                n += 1
     named = named_model_parameters(model, encoder)
     reference = torch.autograd.grad(policy + value, [p for _, p in named], allow_unused=True)
     scale = max(float(a.abs().max()) for a in reference if a is not None)
@@ -94,48 +91,50 @@ def test_a_lesson_trains_the_head_whole_and_the_network_by_the_share_let_through
     assert r["decisions"] == n
     assert read["policy_ce"] == pytest.approx(-float(policy.detach()) / n, rel=1e-5)
     assert read["value_ce"] == pytest.approx(-float(value.detach()) / n, rel=1e-5)
-    assert read["value_gap"] == pytest.approx(gap / n, rel=1e-4)
 
 
 @needs_core
-def test_a_run_takes_a_lesson_at_a_step_not_yet_taken_and_holds_to_it(tmp_path):
-    """A run begun without a lesson goes on with two: the steps before the
-    first are those of a run without them. Under the odds with nothing let
-    through the network still learns the moves as that run does, and once a
-    share is let through it does not. config.json then holds both. A lesson
-    from a step already taken is refused, and so is a run that changes or
-    drops one it holds."""
-    games, run = _run_dir(tmp_path, 1)
+def test_a_run_takes_the_lesson_at_a_restart_and_leaves_it_at_another(tmp_path):
+    """A run goes on from its state with the lesson, and later without it.
+    Each step's line names the lesson it was taught, the others' lines are
+    a plain run's, and config.json is as a plain run writes it, so an older
+    tool goes on with the run too. Under the odds with nothing let through
+    the network learns the moves as the plain run does; with a share let
+    through it does not. The probe reads the value against the results
+    whatever is taught."""
+    games, run = _run_dir(tmp_path, 2)
     start = _fresh(tmp_path, games)
-    settings = {"streams": 1, "probe_games": 0}
+    settings = {"streams": 1, "probe_games": 1, "probe_every": 1}
     plain, taking = tmp_path / "plain", tmp_path / "taking"
-    assert _teaching(plain, start, run, 1, **settings).run(steps=4) == 0
-    assert _teaching(taking, start, run, 1, **settings).run(steps=1) == 0
-    held = json.loads((taking / "config.json").read_text(encoding="utf-8"))
-    del held["value_lessons"]                             # as a run begun before the setting was
-    (taking / "config.json").write_text(json.dumps(held), encoding="utf-8")
-    with pytest.raises(ValueError, match="has taken step 1"):
-        _teaching(taking, start, run, 1, value_lessons=((1, "odds", 0.0),), **settings)
-    lessons = ((2, "odds", 0.0), (3, "odds", 0.5))
-    assert _teaching(taking, start, run, 1, value_lessons=lessons, **settings).run(steps=2) == 0
-    assert _teaching(taking, start, run, 1, value_lessons=lessons, **settings).run(steps=1) == 0
+    assert _teaching(plain, start, run, 2, **settings).run(steps=3) == 0
+    assert _teaching(taking, start, run, 2, **settings).run(steps=1) == 0
+    assert _teaching(taking, start, run, 2, value_odds=True, **settings).run(steps=1) == 0
+    with_share = _teaching(taking, start, run, 2, **NAMED, **settings)
+    assert not with_share._pass(with_share.probe_games, "probe", 0).config.value_odds
+    assert with_share.run(steps=1) == 0
     a, b = _log(plain), _log(taking)
-    assert [r["step"] for r in b] == [1, 2, 3, 4]
-    # Each step is read before it is taken: its reading of the moves is that of the steps before it.
-    assert [r["teacher_kl"] for r in a[:3]] == [r["teacher_kl"] for r in b[:3]]
-    assert a[3]["teacher_kl"] != b[3]["teacher_kl"]
+    assert (taking / "config.json").read_bytes() == (plain / "config.json").read_bytes()
+    assert [{k: r[k] for k in NAMED if k in r} for r in b] == [{}, {"value_odds": True, "value_through": 0.0}, NAMED]
+    assert not any(k in r for r in a for k in NAMED)
+    # A step is read before it is taken: its reading of the moves is that of the steps before it.
+    assert [r["teacher_kl"] for r in a] == [r["teacher_kl"] for r in b]
     assert a[0]["value_ce"] == b[0]["value_ce"] and a[1]["value_ce"] != b[1]["value_ce"]
-    assert a[1]["value_gap"] == b[1]["value_gap"] and a[2]["value_gap"] != b[2]["value_gap"]
-    assert json.loads((taking / "config.json").read_text(encoding="utf-8"))["value_lessons"] == [
-        list(row) for row in lessons]
-    for other in ((), lessons[:1], ((2, "odds", 0.0), (3, "odds", 0.1))):
-        with pytest.raises(ValueError, match="value_lessons differ"):
-            _teaching(taking, start, run, 1, value_lessons=other, **settings)
+    moves = [[r["teacher_kl"] for r in _log(out, "probe.jsonl")] for out in (plain, taking)]
+    assert moves[0][:3] == moves[1][:3] and moves[0][3] != moves[1][3]      # after steps 0 to 3
+    assert _teaching(taking, start, run, 2, **settings).run(steps=1) == 0
+    last = _log(taking)[-1]
+    assert last["step"] == 4 and not any(k in last for k in NAMED)
 
 
-@pytest.mark.parametrize("lessons", [((5, "odds", 0.0), (5, "odds", 0.1)), ((9, "odds", 0.0), (5, "odds", 0.1)),
-                                     ((0, "odds", 0.0),), ((5, "score", 0.0),), ((5, "odds", 1.5),)])
-def test_lessons_that_make_no_schedule_are_refused(lessons):
-    from tools.pg_teach import TeachConfig
-    with pytest.raises(ValueError, match="lesson"):
-        TeachConfig("", 0, "", 0, 0.0, 0, value_lessons=lessons)
+@needs_core
+def test_the_command_line_takes_the_lesson(tmp_path):
+    from tools.pg_teach import main
+    games, run = _run_dir(tmp_path, 1)
+    argv = ["--start", str(_fresh(tmp_path, games)), "--run", str(run), "--rounds", "1", "1",
+            "--out", str(tmp_path / "out"), "--lr", "0.003", "--warmup", "0", "--seed", "3", "--streams", "1",
+            "--probe-games", "0", "--probe-every", "0", "--workers", "0", "--device", "cpu", "--steps", "1"]
+    assert main(argv + ["--value-odds", "--value-through", "0.5"]) == 0
+    [row] = _log(tmp_path / "out")
+    assert {k: row[k] for k in NAMED} == NAMED
+    with pytest.raises(SystemExit):
+        main(argv + ["--value-through", "1.5"])

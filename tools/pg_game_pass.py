@@ -51,10 +51,7 @@ The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
 the trunk's global row detached (WesnothModel.value_logits_detached). Only
 the value head and the material projection receive that gradient, and no
-other parameter's gradient depends on it. That is the pass's `lesson`, and the
-loop's; the teaching of a fresh network may be given another
-(`ValueLesson`, tools/pg_teach.py): the odds the player logged in z's
-place, and a share of the gradient past the row into the whole network.
+other parameter's gradient depends on it.
 
 A game-side another network played (a past self, in the games against one)
 is left out and counted. A game-side of this checkpoint that was not
@@ -134,7 +131,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_loss_scale import LossScale  # noqa: E402
-from tools.pg_partial import (READINGS, SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
+from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
                               save_progress)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
@@ -175,14 +172,11 @@ class GamePassConfig:
     procedure: str = SELF_PLAY_PROCEDURE    # the procedure every trained game-side was played under
     replay_kl_limit: float = REPLAY_KL_LIMIT
     value_loss: bool = True                 # train the value head on z (module docstring)
+    # The teaching of a fresh network may teach it otherwise (tools/pg_teach.py, "The value's lesson"): the odds the
+    # player logged in z's place, and this share of the lesson's gradient past the head into the whole network.
+    value_odds: bool = False
+    value_through: float = 0.0
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
-
-
-@dataclass(frozen=True)
-class ValueLesson:
-    """What a pass teaches the value head, and how far the lesson goes."""
-    odds: bool = False                      # the odds the player logged at the decision; else the game's result
-    through: float = 0.0                    # the share of its gradient that goes past the head into the network
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -229,8 +223,7 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
     return out, others
 
 
-def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor,
-                  gap: torch.Tensor) -> None:
+def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor) -> None:
     """One time step's readings added into a group's `sums` in place. The
     maximum is written into its element: assigned, it would be copied there,
     a card-to-card copy that the run's mode waits for
@@ -241,7 +234,6 @@ def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, erro
     sums[3] += (diff * diff).sum()
     sums[4] += ce.sum()
     sums[5] += error.sum()
-    sums[6] += gap.sum()
 
 
 class _HeldMemories:
@@ -300,7 +292,6 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = LossScale() if config.fp16 else None
-        self.lesson = ValueLesson()
 
     def _sides(self, facts: Dict[str, Dict[int, dict]]) -> Tuple[Dict[GameSide, dict], int]:
         """(the facts of the game-sides the pass trains, the number left
@@ -313,11 +304,10 @@ class GamePass:
         return lambda_weights([p.v for p in rows], self.z[side], self.config.lam)
 
     # ---- one time step ----------------------------------------------------
-    def _step(self, positions, mems, w, z, v, logged):
+    def _step(self, positions, mems, w, z, logged):
         """The step's signed loss, its new memories and its readings: the
         log probabilities' differences from the logged ones, the value
-        head's cross-entropies, and the squares of its estimates less the
-        results `z` and less the logged estimates `v`. The positions are
+        head's cross-entropies and its squared errors. The positions are
         staged here, so a recomputed step stages them for each of its
         forwards and leaves no staging on the device between the two."""
         staged = self.encoder.stage_raws([p.raw for p in positions], device=self.device)
@@ -331,22 +321,24 @@ class GamePass:
             streams = self.encoder.embed_staged(staged)
             with self.model.keeping_head_inputs(sink):
                 out = self.model.forward_embedded(streams, memory=mems, packed=self.config.packed)
-            value_logits = (self.model.value_logits_detached(sink[-1], self.lesson.through)
+            value_logits = (self.model.value_logits_detached(sink[-1], self.config.value_through)
                             if self.config.value_loss else None)
         out = out.float32()
         lp = action_log_probs(out, batch)
         loss = -(w * lp).sum()
         ce = torch.zeros(len(w), dtype=torch.float64, device=self.device)
         if value_logits is not None:
-            rows = (value_cross_entropy_at_odds(value_logits.float(), v) if self.lesson.odds
-                    else value_cross_entropy(value_logits.float(), z))
+            if self.config.value_odds:
+                v = to_device(torch.tensor([p.v for p in positions], dtype=torch.float32), self.device, pin=False)
+                rows = value_cross_entropy_at_odds(value_logits.float(), v)
+            else:
+                rows = value_cross_entropy(value_logits.float(), z)
             loss = loss + rows.sum()
             ce = rows.detach().double()
         with torch.no_grad():
             diff = logged - lp.detach().double()
-            value = out.value.detach().double().squeeze(1)
-            error, gap = (value - z.double()) ** 2, (value - v.double()) ** 2
-        return loss, out.memory_padded, diff, ce, error, gap
+            error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
+        return loss, out.memory_padded, diff, ce, error
 
     def _forward_group(self, group: Sequence[GameSide]) -> Tuple[torch.Tensor, Dict]:
         """The group's loss, every game-side from its first decision to its
@@ -363,7 +355,7 @@ class GamePass:
         squares = (sum(a * a for ws in weights for a in ws),
                    sum((self.z[g] - p.v) ** 2 for g, r in zip(group, rows) for p in r))
         total = torch.zeros((), device=self.device)
-        sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
+        sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
         n = shadow = steps_run = 0
         for t in range(max(len(r) for r in rows)):
             live = [i for i, r in enumerate(rows) if t < len(r)]
@@ -371,19 +363,18 @@ class GamePass:
             positions = [rows[i][t] for i in live]
             z = to_device(torch.tensor([self.z[group[i]] for i in live]), self.device, pin=False)
             w = to_device(torch.tensor([weights[i][t] for i in live]), self.device, pin=False)
-            v = to_device(torch.tensor([p.v for p in positions], dtype=torch.float32), self.device, pin=False)
             logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device,
                                pin=False)
             if self.recompute:
                 held = _HeldMemories(router.batch(steps))
-                loss, mem_padded, *readings = checkpoint(self._step, positions, held, w, z, v, logged,
-                                                         use_reentrant=False)
+                loss, mem_padded, diff, ce, error = checkpoint(self._step, positions, held, w, z, logged,
+                                                               use_reentrant=False)
                 held.release()
             else:
-                loss, mem_padded, *readings = self._step(positions, router.batch(steps), w, z, v, logged)
+                loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
             total = total + loss
             router.wrote(steps, mem_padded, [p.shadow for p in positions])
-            _add_readings(sums, *readings)
+            _add_readings(sums, diff, ce, error)
             n += len(live)
             shadow += sum(p.shadow for p in positions)
             steps_run += 1
@@ -475,12 +466,12 @@ class GamePass:
         if s["loss_scale"] is not None:
             self.loss_scale = LossScale(**s["loss_scale"])
         total, groups = s["total"], s["groups"]
-        sums = to_device(s["sums"], self.device, pin=False)
+        sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
         saved = time.monotonic()
         for k, group, grad, r, seconds in self.group_gradients(s["done"]):
             norm = self._add(total, grad)
             del grad                                            # the next group's gradient has the room
-            sums[[0, 2, 3, 4, 5, 6]] += r["sums"][[0, 2, 3, 4, 5, 6]]
+            sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
             s["decisions"] += r["decisions"]
             s["shadow"] += r["shadow"]

@@ -39,9 +39,6 @@ log = logging.getLogger("pg_game_pass")      # the pass's lines
 # Between two partial saves, the teaching's legs' interval. A save is made at a group's end, so a stop
 # loses at most this and one group.
 SAVE_MINUTES = 30.0
-# A pass's sums over its decisions, d the logged log probability less the pass's, v the head's estimate, z the
-# result: |d|, the largest |d| (no sum), d, d^2, the value loss, (v - z)^2, and v less the logged estimate, squared.
-READINGS = 7
 
 
 def partial_of(out: Path) -> Path:
@@ -75,7 +72,7 @@ def start_state(named: Sequence[Tuple[str, torch.Tensor]]) -> Dict:
     main memory, wherever the network is: on a card it would take as
     much of it as the network's float32 weights."""
     return {"done": 0, "total": {n: torch.zeros_like(p, dtype=torch.float32, device="cpu") for n, p in named},
-            "sums": torch.zeros(READINGS, dtype=torch.float64), "decisions": 0, "shadow": 0,
+            "sums": torch.zeros(6, dtype=torch.float64), "decisions": 0, "shadow": 0,
             "squares": [0.0, 0.0], "groups": [], "loss_scale": None, "seconds": 0.0, "peak_memory_mb": None}
 
 
