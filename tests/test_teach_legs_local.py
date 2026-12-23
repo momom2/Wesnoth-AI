@@ -704,22 +704,28 @@ def test_a_match_without_all_its_games_is_recorded_and_decides_nothing(tmp_path)
 class Averaging(FakeTools):
     """FakeTools whose teaching tool leaves the 0.998 average after its
     network, as the tool does, at each of its ends but those of `without`
-    (a file it could not write). The average is to play each match but those
-    of `last`."""
+    (a file it could not write), saying `leaves`. The average is to play
+    each match but those of `last`. A match that fails has begun."""
 
-    def __init__(self, without=(), last=(), **kw):
+    def __init__(self, without=(), last=(), leaves="average", **kw):
         super().__init__(**kw)
-        self.without, self.last = set(without), set(last)
+        self.without, self.last, self.leaves = set(without), set(last), leaves
 
     def network(self, step):
         return f"the {'network' if step in self.last else 'average'} after {step} steps"
 
     def __call__(self, out, name, cmd, *a, **kw):
+        if name in self.fail and cmd[0] == "scripts/match_local.py":
+            Path(cmd[cmd.index("--out") + 1]).mkdir(parents=True)
         rc = super().__call__(out, name, cmd, *a, **kw)
         if cmd[0] == "scripts/teach_local.py":
             step, _ = tl.taught(out)
+            at = 1_800_000_000 + 10 * len(self.calls)       # each end's files a second apart, whatever the clock's grain
+            os.utime(out / "pi.pt", (at, at))
             if step not in self.without:
-                (out / "pi_ema_0.998.pt").write_text(f"the average after {step} steps", encoding="utf-8")
+                average = out / "pi_ema_0.998.pt"
+                average.write_text(f"the {self.leaves} after {step} steps", encoding="utf-8")
+                os.utime(average, (at + 1, at + 1))
         return rc
 
 
@@ -759,6 +765,26 @@ def test_the_average_of_the_weights_plays_the_matches(tmp_path):
 
     plain = Averaging(elo=lambda step: 0.0, games_end=10, last={10})
     assert _legs(tmp_path / "plain", plain).run() == 0 and plain.names()[:2] == ["leg to step 10", "match at step 10"]
+
+
+@pytest.mark.parametrize("left", ["the same average", "another", "none"])
+def test_an_averages_match_that_was_cut_goes_on_from_the_same_file(tmp_path, left):
+    """The next start runs the tool first, which leaves its files again:
+    the same average; another, where its own state of them did not read; or
+    none. The match goes on from the leg's copy, in its folder and under its
+    label (scripts/match_local.py refuses another file there), and the
+    record names the average."""
+    cut = Averaging(elo=lambda step: 200.0, fail={"match at step 10": 5})
+    legs = _legs(tmp_path, cut, "--match-average", "0.998")
+    assert legs.run() == tl.EXIT_FAILED
+    (legs.out / "STOP").unlink()
+    fake = Averaging(elo=lambda step: 200.0, without={10} if left == "none" else (),
+                     leaves="other" if left == "another" else "average")
+    assert _legs(tmp_path, fake, "--match-average", "0.998").run() == 0
+    assert fake.names() == ["leg to step 10", "match at step 10"]
+    assert fake.calls[1][1] == cut.calls[1][1]
+    [line] = _records(legs.out)
+    assert (line["elo"], line["weights"]) == (200.0, "the 0.998 average")
 
 
 def test_no_part_starts_while_the_users_programs_hold_the_card(tmp_path):

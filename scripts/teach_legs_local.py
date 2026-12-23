@@ -30,9 +30,10 @@ is recorded as it is, with a warning, and decides nothing.
 Under --match-average DECAY the average of the weights that the tool left
 beside pi.pt (<out>/pi_ema_DECAY.pt, tools/pg_ema.py) is copied to the leg's
 folder too and plays in the last weights' place, in
-<out>/matches/ema_000000/. The last weights play where the tool left no
-average with this pi.pt, or where their match has begun at that step; the
-log says why.
+<out>/matches/ema_000000/. A match of it that was cut goes on from the
+leg's copy, whatever the tool leaves at the next start. The last weights
+play where the tool left no average with this pi.pt, or where their match
+has begun at that step; the log says why.
 
 **The end** (exit 0):
 - the tool has no game left to teach: the last network is matched if no
@@ -491,18 +492,22 @@ class Legs:
         decay = self.a.match_average
         if decay is None:
             return last
-        average = self.out / f"pi_ema_{decay}.pt"
-        # The tool writes the averages after pi.pt at each of its ends, or sets them aside (tools/pg_ema.py,
+        left = self.out / f"pi_ema_{decay}.pt"
+        kept, d = last[0].with_name(left.name), self.out / "matches" / f"ema_{step:06d}"
+        average = (kept, f"e{step:06d}", d, f"the {decay} average")
+        if d.exists() and kept.is_file():                  # its match has begun, on this file
+            return average
+        # The tool writes the averages after pi.pt at each of its ends, or leaves them out (tools/pg_ema.py,
         # `export`): one older than pi.pt is an earlier end's.
         if last[2].exists():
             why = f"their match has begun ({last[2]})"
-        elif not average.is_file():
-            why = f"there is no {average}"
-        elif average.stat().st_mtime_ns < (self.out / "pi.pt").stat().st_mtime_ns:
-            why = f"{average} is older than pi.pt"
+        elif not left.is_file():
+            why = f"there is no {left}"
+        elif left.stat().st_mtime_ns < (self.out / "pi.pt").stat().st_mtime_ns:
+            why = f"{left} is older than pi.pt"
         else:
-            return (self.keep(step, average.name), f"e{step:06d}", self.out / "matches" / f"ema_{step:06d}",
-                    f"the {decay} average")
+            self.keep(step, left.name)
+            return average
         log(self.out, f"the last weights play the match at step {step}, not the {decay} average: {why}")
         return last
 

@@ -760,12 +760,37 @@ def test_an_average_is_a_checkpoint_the_players_load(tmp_path):
 
 
 @needs_core
+def test_an_average_is_written_once_its_decay_binds(tmp_path, caplog):
+    """An average that has only just begun is the plain mean of a few
+    steps, not what its name says: at 0.75 it is written from its second
+    update on (the decay binds), at 0.998 not at the fourth, with a warning.
+    What an earlier end left stays, older than pi.pt, which the legs' runner
+    does not take for this end's (scripts/teach_legs_local.py, `network`)."""
+    games, run = _run_dir(tmp_path, ROUNDS)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    out.mkdir()
+    earlier = out / "pi_ema_0.998.pt"
+    earlier.write_bytes(b"an earlier end's")
+    t = _teaching(out, start, run, ROUNDS, **PROBES, ema_decays=(0.75, 0.998), ema_probe_every=4)
+    with caplog.at_level(logging.WARNING):
+        assert t.run(until_step=4) == 0
+    assert "the average at decay 0.998 is not written at step 4: it has 4 updates, from step 0 on" in caplog.text
+    assert "the average at decay 0.75" not in caplog.text
+    assert earlier.read_bytes() == b"an earlier end's"
+    assert earlier.stat().st_mtime_ns < (out / "pi.pt").stat().st_mtime_ns
+    assert [p.name for p in (out / "ema" / "step_000004").iterdir()] == ["pi_ema_0.75.pt"]
+    assert _load(out / "pi_ema_0.75.pt")["teaching"]["ema"]["updates"] == 4
+    assert {r["decay"] for r in _log(out, "probe_ema.jsonl") if r["step"] == 4} == {0.75, 0.998}
+
+
+@needs_core
 def test_a_start_with_nothing_left_to_teach_writes_the_same_files_again(tmp_path):
     """A match that a restart cut goes on only on the same checkpoint, by
     its SHA-256 (scripts/match_local.py), and the restart starts the tool
     first, which leaves pi.pt and the averages again at the step it had
-    reached: the same bytes, the averages after pi.pt, as the legs' runner
-    takes them (scripts/teach_legs_local.py, `network`)."""
+    reached: the same bytes. The averages are written after pi.pt, by which
+    the legs' runner takes them for the same end's
+    (scripts/teach_legs_local.py, `network`)."""
     games, run = _run_dir(tmp_path, ROUNDS)
     start, out = _fresh(tmp_path, games), tmp_path / "teach"
     names = ["pi.pt", *(f"pi_ema_{d}.pt" for d in DECAYS)]

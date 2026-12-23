@@ -1,5 +1,6 @@
-"""Exponential moving averages of the teaching's weights, as a reading only
-(tools/pg_teach.py, "The EMA reading"; BACKLOG.md, R11).
+"""Exponential moving averages of the teaching's weights, which change nothing
+it teaches (tools/pg_teach.py, "The EMA reading"; BACKLOG.md, R11). One may
+play the legs' matches (scripts/teach_legs_local.py, --match-average).
 
 The question: whether the step-to-step noise that the constant learning
 rate leaves in the weights costs the teaching. On the same held-out games
@@ -43,12 +44,12 @@ host. Each average's reading is a line of probe_ema.jsonl.
 step and its fingerprint of the weights are the state's: an average that
 cannot go on starts again from the weights of record, and its lines say why
 (`start`). pi_ema_<decay>.pt, written beside pi.pt each time pi.pt is, in
-pi.pt's form, and replaced at each end of the tool. At a step whose
+pi.pt's form, and replaced at each end of the tool; not written, with a
+warning, before the decay binds (98 updates at 0.99, 498 at 0.998), when it
+would be the plain mean of the few steps since it began. At a step whose
 averages were probed (at a cadence of 200 steps, every leg's end, a
-multiple of 1,000) a copy of each is kept in ema/step_NNNNNN/: a match on
-an average loads that copy, which no later end replaces. (The legs' own
-matches load the copy their runner makes: scripts/teach_legs_local.py,
---match-average.)
+multiple of 1,000) a copy of each is kept in ema/step_NNNNNN/, which no end
+at a later step replaces.
 
 **A file it cannot write** (ema.pt, a checkpoint, a line: a full disk, or a
 file another program holds open) sets the averages aside for the rest of
@@ -369,6 +370,10 @@ class TeachingEMA:
             return
         kept = self.out / "ema" / f"step_{step:06d}"
         for decay, ema in self.averages.items():
+            if scheduled_decay(decay, WARMUP, ema.updates) < decay:
+                log.warning("the average at decay %s is not written at step %d: it has %d updates, from step %d on, and "
+                            "its decay does not bind yet", decay, step, ema.updates, self.starts[decay][0])
+                continue
             ck = checkpoint(weights=ema.average)
             age, iterates = schedule_facts(decay, ema.updates)
             ck["teaching"]["ema"] = {"decay": decay, "warmup": WARMUP, "updates": ema.updates,
