@@ -27,6 +27,14 @@ minutes. It plays in <out>/matches/step_000000/, and
 its reading joins <out>/legs.json. A match that ends without all its games
 is recorded as it is, with a warning, and decides nothing.
 
+Under --match-average DECAY the average of the weights that the tool left
+beside pi.pt (<out>/pi_ema_DECAY.pt, tools/pg_ema.py) is copied to the leg's
+folder too and plays in the last weights' place, in
+<out>/matches/ema_000000/. A match of it that was cut goes on from the
+leg's copy, whatever the tool leaves at the next start. The last weights
+play where the tool left no average with this pi.pt, or where their match
+has begun at that step; the log says why.
+
 **The end** (exit 0):
 - the tool has no game left to teach: the last network is matched if no
   match has read it, and the file ENDED says so;
@@ -456,14 +464,14 @@ class Legs:
         rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
         return self.halt(self.leg_halt) if self.leg_halt else rc
 
-    def keep(self, step: int) -> Path:
-        """The network the tool left, kept as the leg's."""
+    def keep(self, step: int, name: str = "pi.pt") -> Path:
+        """The network the tool left as `name`, kept as the leg's."""
         d = self.out / "legs" / f"step_{step:06d}"
         d.mkdir(parents=True, exist_ok=True)
-        tmp = d / "pi.pt.tmp"
-        shutil.copyfile(self.out / "pi.pt", tmp)
-        os.replace(tmp, d / "pi.pt")
-        return d / "pi.pt"
+        tmp = d / f"{name}.tmp"
+        shutil.copyfile(self.out / name, tmp)
+        os.replace(tmp, d / name)
+        return d / name
 
     def note_driver_ends(self, step: int, d: Path) -> None:
         """The attempts the match in `d` played again by itself after a
@@ -477,13 +485,38 @@ class Legs:
             log(self.out, why, name="warnings.log")
             self.wait_back(f"{why}: {self.owed}")
 
-    def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
-        """The match of the network after `step` steps: its line in
-        legs.json, or None when the run stops (a STOP file while waiting, a
-        display reset while its tool ran, the match stopping itself:
-        `self.status`)."""
-        d = self.out / "matches" / f"step_{step:06d}"
-        cmd = [MATCH, "--label", f"t{step:06d}", "--checkpoint", str(spec), "--out", str(d),
+    def network(self, step: int) -> tuple:
+        """What plays the match after `step` steps (module docstring): its
+        checkpoint, label and folder, and its name in the records."""
+        last = (self.keep(step), f"t{step:06d}", self.out / "matches" / f"step_{step:06d}", "the last weights")
+        decay = self.a.match_average
+        if decay is None:
+            return last
+        left = self.out / f"pi_ema_{decay}.pt"
+        kept, d = last[0].with_name(left.name), self.out / "matches" / f"ema_{step:06d}"
+        average = (kept, f"e{step:06d}", d, f"the {decay} average")
+        if d.exists() and kept.is_file():                  # its match has begun, on this file
+            return average
+        # The tool writes the averages after pi.pt at each of its ends, or leaves them out (tools/pg_ema.py,
+        # `export`): one older than pi.pt is an earlier end's.
+        if last[2].exists():
+            why = f"their match has begun ({last[2]})"
+        elif not left.is_file():
+            why = f"there is no {left}"
+        elif left.stat().st_mtime_ns < (self.out / "pi.pt").stat().st_mtime_ns:
+            why = f"{left} is older than pi.pt"
+        else:
+            self.keep(step, left.name)
+            return average
+        log(self.out, f"the last weights play the match at step {step}, not the {decay} average: {why}")
+        return last
+
+    def match(self, step: int, decisions: int) -> Optional[dict]:
+        """The match after `step` steps: its line in legs.json, or None
+        when the run stops (a STOP file while waiting, a display reset while
+        its tool ran, the match stopping itself: `self.status`)."""
+        spec, label, d, weights = self.network(step)
+        cmd = [MATCH, "--label", label, "--checkpoint", str(spec), "--out", str(d),
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
@@ -526,13 +559,14 @@ class Legs:
             return None
         result = _read_json(d / "result.json", None) or {}
         complete = rc == 0 and result.get("elo") is not None and bool(result.get("complete"))
-        line = {"step": step, "decisions": decisions, "checkpoint": str(spec),
+        line = {"step": step, "decisions": decisions, "checkpoint": str(spec), "weights": weights,
                 "elo": result.get("elo"), "se": result.get("se"), "decisive": result.get("decisive"),
                 "wins": result.get("wins"), "complete": complete, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         _write_json(self.out / "legs.json", self.legs() + [line])
         if complete:
             log(self.out, f"match at step {step}: {line['elo']:+.1f} +- {line['se']:.1f} Elo against the reference "
-                          f"({line['wins']} of {line['decisive']} decisive games), {decisions} decisions taught")
+                          f"({line['wins']} of {line['decisive']} decisive games), {decisions} decisions taught, "
+                          f"{weights}")
         else:
             warning = (f"the match at step {step} ended rc={rc} without all its games ({d}): recorded as it is, "
                        f"it decides nothing")
@@ -578,7 +612,7 @@ class Legs:
             step, decisions = taught(self.out)
             if step <= read:
                 return self.end("ENDED", f"the stored games are used up at step {step}, which a match has read")
-            line = self.match(step, decisions, self.keep(step))
+            line = self.match(step, decisions)
             if line is None:
                 return self.status
             if (self.a.threshold is not None and line["complete"]
@@ -606,6 +640,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "longest of the first 2,393 steps took 15); under either option of the waits a tool "
                          "stopped after half of it without a step puts the launches' wait back")
     ap.add_argument("--match-games", type=int, default=800)
+    ap.add_argument("--match-average", type=float, default=None, metavar="DECAY",
+                    help="the average of the weights at this decay plays the matches, in the last weights' place "
+                         "(one of the tool's --ema-decays; module docstring)")
     ap.add_argument("--match-jobs", type=int, default=64, help="games in flight in a match")
     ap.add_argument("--match-worker-games", type=int, default=8)
     ap.add_argument("--match-max-batch", type=int, default=32,
@@ -653,6 +690,16 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return args
 
 
+def kept_decays(tool_args: List[str]) -> List[float]:
+    """The decays --ema-decays names among the tool's arguments."""
+    decays: List[float] = []
+    for a in tool_args[tool_args.index("--ema-decays") + 1:] if "--ema-decays" in tool_args else []:
+        if a.startswith("--"):
+            break
+        decays.append(float(a))
+    return decays
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--" not in argv:
@@ -662,6 +709,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     reserved = [f for f in RESERVED if any(a == f or a.startswith(f + "=") for a in tool_args)]
     if reserved:
         raise SystemExit(f"{', '.join(reserved)}: set by this runner, not after `--`")
+    if args.match_average is not None and args.match_average not in kept_decays(tool_args):
+        raise SystemExit(f"--match-average {args.match_average}: the tool keeps no such average (its --ema-decays)")
     if args.tools_python is None:
         args.tools_python = default_tools_python(REPO)
     require_visible_gpu()
