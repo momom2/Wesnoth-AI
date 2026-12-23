@@ -13,7 +13,8 @@ docs/large_network_prereg_20261204.md, step 5):
 5. the level the two matches read under the new inputs, against the
    series (a reading: it decides nothing since 2026-12-08);
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
-   reading ends (the user, 2026-12-08: "I said no limit!");
+   reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
+   average of the weights plays the matches (item 17, change 2);
 7. the simple loop from the network the teaching leaves, with the larger
    shape's settings and no last round (the same registration, step 7).
 
@@ -285,7 +286,8 @@ class Chain:
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
             "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake", COPIES_IN_QUEUE,
-            "--order-test", str(MODE_ORDER_TEST)] + YIELD_TEACH + [
+            "--order-test", str(MODE_ORDER_TEST),
+            "--match-average", "0.998"] + YIELD_TEACH + [
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",

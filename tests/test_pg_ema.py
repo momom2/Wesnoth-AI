@@ -760,6 +760,27 @@ def test_an_average_is_a_checkpoint_the_players_load(tmp_path):
 
 
 @needs_core
+def test_a_start_with_nothing_left_to_teach_writes_the_same_files_again(tmp_path):
+    """A match that a restart cut goes on only on the same checkpoint, by
+    its SHA-256 (scripts/match_local.py), and the restart starts the tool
+    first, which leaves pi.pt and the averages again at the step it had
+    reached: the same bytes, the averages after pi.pt, as the legs' runner
+    takes them (scripts/teach_legs_local.py, `network`)."""
+    games, run = _run_dir(tmp_path, ROUNDS)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    names = ["pi.pt", *(f"pi_ema_{d}.pt" for d in DECAYS)]
+    left = []
+    for _ in range(2):
+        t = _taught(out, start, run)
+        assert t.run(until_step=4) == 0 and t.step == 4
+        times = [(out / n).stat().st_mtime_ns for n in names]
+        assert min(times) == times[0]
+        left.append((times[0], [(out / n).read_bytes() for n in names]))
+    assert left[1][0] > left[0][0]                      # written again
+    assert left[1][1] == left[0][1]
+
+
+@needs_core
 @pytest.mark.parametrize("stale", [False, True], ids=["copy-made-again", "copy-left-stale"])
 def test_card_like_an_averages_line_is_the_reading_of_a_network_built_from_it(tmp_path, monkeypatch, stale):
     """Card-like (the pass under the float16 autocast, its trunk reading the
@@ -887,6 +908,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     hands the tool what follows its `--` (scripts/teach_local.py), and the
     tool refuses none of them. A refusal would end the leg with argparse's
     status 2, which the legs runner reads as the tool's stop on request. The
+    0.998 average, one of the two kept, is to play the legs' matches. The
     card's policy and the display resets are not this test's: the leg runs
     at once, in this process."""
     import os
@@ -898,7 +920,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     from scripts.local_machine import COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, COPIES_WAIT_ENV, SERIALIZE_ENV
     from tools.pg_ema import EMA_PROBE_EVERY
     from training.metrics.large_network_20261204 import chain_20261207 as chain
-    teach, chained, leg_cmds, tool_argvs, built = tmp_path / "teach", [], [], [], []
+    teach, chained, leg_cmds, tool_argvs, built, play = tmp_path / "teach", [], [], [], [], []
 
     class Taught:
         def __init__(self, *args, **kwargs):
@@ -916,6 +938,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
 
         def __init__(self, args, tool_args):
             super().__init__(args, tool_args, runner=leg, resets=lambda t0: 0)
+            play.append(args.match_average)
 
         def run(self):
             return self.teach(1000)
@@ -952,6 +975,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     [(args, kwargs)] = built
     assert args[4].probe_every == 100
     assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)
+    assert play == [0.998]
 
 
 def test_the_averages_lines_for_the_card_reach_torch_as_its_calls_take_them(tmp_path, monkeypatch):

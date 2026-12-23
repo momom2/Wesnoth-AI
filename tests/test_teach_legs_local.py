@@ -43,6 +43,10 @@ class FakeTools:
     def names(self):
         return [name for name, _, _ in self.calls]
 
+    def network(self, step):
+        """What the checkpoint of the match at `step` says."""
+        return f"the network after {step} steps"
+
     def __call__(self, out, name, cmd, log_name, timeout_min, python, **kw):
         self.calls.append((name, list(cmd), timeout_min))
         if name in self.fail:
@@ -64,7 +68,7 @@ class FakeTools:
             d = Path(arg("--out"))
             d.mkdir(parents=True, exist_ok=True)
             step = int(d.name.split("_")[1])
-            assert Path(arg("--checkpoint")).read_text(encoding="utf-8") == f"the network after {step} steps"
+            assert Path(arg("--checkpoint")).read_text(encoding="utf-8") == self.network(step)
             whole = step not in self.short
             (d / "result.json").write_text(json.dumps({
                 "elo": self.elo(step), "se": 14.5, "complete": whole, "decisive": 800 if whole else 500,
@@ -697,6 +701,66 @@ def test_a_match_without_all_its_games_is_recorded_and_decides_nothing(tmp_path)
     assert "the match at step 10 ended rc=3" in (legs.out / "warnings.log").read_text(encoding="utf-8")
 
 
+class Averaging(FakeTools):
+    """FakeTools whose teaching tool leaves the 0.998 average after its
+    network, as the tool does, at each of its ends but those of `without`
+    (a file it could not write). The average is to play each match but those
+    of `last`."""
+
+    def __init__(self, without=(), last=(), **kw):
+        super().__init__(**kw)
+        self.without, self.last = set(without), set(last)
+
+    def network(self, step):
+        return f"the {'network' if step in self.last else 'average'} after {step} steps"
+
+    def __call__(self, out, name, cmd, *a, **kw):
+        rc = super().__call__(out, name, cmd, *a, **kw)
+        if cmd[0] == "scripts/teach_local.py":
+            step, _ = tl.taught(out)
+            if step not in self.without:
+                (out / "pi_ema_0.998.pt").write_text(f"the average after {step} steps", encoding="utf-8")
+        return rc
+
+
+def test_the_average_of_the_weights_plays_the_matches(tmp_path):
+    """Under --match-average the average the tool left beside pi.pt plays
+    the leg's match, from the leg's own copy, under a label and in a folder
+    of its own, at the stored games' end too; legs.json and the log name it,
+    and pi.pt is kept as before. Where the tool left no average, or only an
+    earlier end's, or where the last weights' match has begun, the last
+    weights play and the log says why. Without the flag they always do."""
+    fake = Averaging(elo=lambda step: 0.0, games_end=45, without={10, 30}, last={10, 30, 40})
+    legs = _legs(tmp_path, fake, "--match-average", "0.998")
+    out = legs.out
+    (out / "matches" / "step_000040").mkdir(parents=True)
+    assert legs.run() == 0 and (out / "ENDED").exists()
+    plays = {step: (out / "legs" / f"step_{step:06d}" / "pi.pt", f"t{step:06d}", f"step_{step:06d}", "the last weights")
+             for step in (10, 30, 40)}
+    plays |= {step: (out / "legs" / f"step_{step:06d}" / "pi_ema_0.998.pt", f"e{step:06d}", f"ema_{step:06d}",
+                     "the 0.998 average") for step in (20, 45)}
+    matches = {int(name.split()[-1]): cmd for name, cmd, _ in fake.calls if name.startswith("match")}
+    assert sorted(matches) == [10, 20, 30, 40, 45]
+    said = (out / "runner.log").read_text(encoding="utf-8")
+    for line in _records(out):
+        step, cmd = line["step"], matches[line["step"]]
+        checkpoint, label, folder, weights = plays[step]
+        assert (line["checkpoint"], line["weights"]) == (str(checkpoint), weights), step
+        assert [cmd[cmd.index(f) + 1] for f in ("--label", "--checkpoint", "--out")] == [
+            label, str(checkpoint), str(out / "matches" / folder)], step
+        assert re.search(rf"match at step {step}: \+0\.0 .*{weights}", said), step
+        kept = (out / "legs" / f"step_{step:06d}" / "pi.pt").read_text(encoding="utf-8")
+        assert kept == f"the network after {step} steps"
+    average = out / "pi_ema_0.998.pt"
+    for step, why in ((10, f"there is no {average}"), (30, f"{average} is older than pi.pt"),
+                      (40, f"their match has begun ({out / 'matches' / 'step_000040'})")):
+        assert f"the last weights play the match at step {step}, not the 0.998 average: {why}" in said
+    assert said.count("the last weights play") == 3
+
+    plain = Averaging(elo=lambda step: 0.0, games_end=10, last={10})
+    assert _legs(tmp_path / "plain", plain).run() == 0 and plain.names()[:2] == ["leg to step 10", "match at step 10"]
+
+
 def test_no_part_starts_while_the_users_programs_hold_the_card(tmp_path):
     """The leg waits until the others have left the card's memory, and a
     STOP file written during a wait ends the run, nothing started."""
@@ -780,10 +844,15 @@ def test_the_runner_takes_the_tools_arguments_and_refuses_those_it_sets(tmp_path
     for flag in tl.RESERVED:
         with pytest.raises(SystemExit, match=f"{flag}: set by this runner"):
             tl.main(base + ["--"] + TOOL_ARGS + [flag, "1"])
+    average = base + ["--match-average", "0.998", "--"] + TOOL_ARGS
+    for kept in ([], ["--ema-decays", "0.99"], ["--ema-decays", "0.99", "--probe-games", "0.998"]):
+        with pytest.raises(SystemExit, match="keeps no such average"):
+            tl.main(average + kept)
     monkeypatch.delenv("HIP_VISIBLE_DEVICES", raising=False)
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
-    with pytest.raises(SystemExit, match="HIP_VISIBLE_DEVICES"):
-        tl.main(base + ["--"] + TOOL_ARGS)
+    for taken in (base + ["--"] + TOOL_ARGS, average + ["--ema-decays", "0.99", "0.998", "--workers", "1"]):
+        with pytest.raises(SystemExit, match="HIP_VISIBLE_DEVICES"):
+            tl.main(taken)
 
 
 def test_the_runner_imports_no_torch():

@@ -46,7 +46,9 @@ cannot go on starts again from the weights of record, and its lines say why
 pi.pt's form, and replaced at each end of the tool. At a step whose
 averages were probed (at a cadence of 200 steps, every leg's end, a
 multiple of 1,000) a copy of each is kept in ema/step_NNNNNN/: a match on
-an average loads that copy, which no later end replaces.
+an average loads that copy, which no later end replaces. (The legs' own
+matches load the copy their runner makes: scripts/teach_legs_local.py,
+--match-average.)
 
 **A file it cannot write** (ema.pt, a checkpoint, a line: a full disk, or a
 file another program holds open) sets the averages aside for the rest of
