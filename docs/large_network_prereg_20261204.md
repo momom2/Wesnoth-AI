@@ -8969,3 +8969,69 @@ they raise it.
       between 0 and +0.08: a little, as the entry of 20:45 had it. The
       second step is very likely needed.
     - The proposal waits for the user's word, as before.
+
+- **2026-12-23, 02:02: the seventh leg's match reads +48.0 ± 12.4 Elo; the
+  averages' match plays.** Nothing in the run is changed.
+  - **The seventh leg ended at 00:42** at step 7,000: 7,261,667 decisions,
+    1,041,847 of them in the leg, at chunk 238 of the stored games' 838.
+  - **Its match reads +48.0 ± 12.4 Elo** against the reference: 455 of 800
+    decisive games won, none left out and none killed (the network sampling
+    at temperature 1 against the reference's pinned decode, fp16). It took
+    70 minutes (00:49 to 01:59).
+  - **The legs' matches so far:** -750.7, -258.6, -97.9, -31.3, -4.3, +32.2
+    and +48.0. The seventh leg gained 15.8 ± 17.5 Elo, the last three
+    together 79.3 ± 17.5.
+  - **Against its forecast** (the entry of 2026-12-22, 17:50: about +45, one
+    standard deviation about 17): 3 Elo over it.
+  - **The sixth leg's forecast, closed.** Its test reads the KL over steps
+    5,901 to 6,100: 0.657, as forecast (0.656 ± 0.040). Its line says +6
+    there and the match read +32. At this leg's last 100 steps (0.620) the
+    line says +18 against +48. Low twice by 26 to 30 Elo, it is not used
+    again. A nat of the probe's KL has been worth 409 ± 90 Elo from step
+    4,000 to 7,000.
+  - **Forecast of the eighth leg's match, written before the leg starts:**
+    about +70 Elo, one standard deviation about 17. The level at step 7,000
+    is taken as 50 ± 10 (the straight line through the last four matches
+    reads 52.3 ± 10.3 there). The gain is 14 to 27 a leg: that line's slope
+    is 27.4 ± 5.5, and the averages' KL on the held-out games falls by 0.033
+    to 0.038 a leg, worth 14 to 20 at 409 to 531 Elo a nat (from step 4,000
+    and from 5,000 to here).
+  - **The leg's readings** (`training/metrics/large_network_20261204/
+    leg_end.py`, new, which reads the sixth leg's figures as recorded):
+    - The KL from the players on the steps' own games, in 200-step means:
+      0.653, 0.657, 0.623, 0.603 and 0.620.
+    - The held-out games at steps 6,100 to 7,000, by hundreds: the KL 0.674,
+      0.704, 0.673, 0.677, 0.663, 0.661, 0.682, 0.672, 0.666 and 0.635; the
+      policy cross-entropy 1.416 to 1.377, 86% of the way to the players
+      from step 0; the value's squared error 0.781, 0.751, 0.668, 0.717,
+      0.735, 0.633, 0.669, 0.682, 0.666 and 0.665 (the players 0.432).
+    - The time: 26.7 hours of steps in 27.7 of clock, 87.8 ± 0.6 ms a
+      decision, every step's layers kept together. The 400 steps before took
+      85.2 ± 0.8, on groups 2% shorter in time steps. My readings on the CPU
+      ran beside it from step 6,752: the last 200 steps took 89.2 ± 1.3
+      against 87.4 for the 800 before, no slowdown resolved.
+    - Overflowed steps: 6,218, 6,422 and 6,631, at 1.7 to 2.0 times the time
+      of steps their size.
+  - **Steps taken again in the copies-in-queue mode agree** (departure 16's
+    kill criterion, its first case). On 2026-12-21 at 21:39 the tool stepped
+    aside for the user's program and started again at 21:54 from step 6,015,
+    so steps 6,016 to 6,020 were taken twice, in two processes. The losses
+    and the loss scale are the same to the bit in all five. `grad_norm`
+    differs by 4.2e-15 of it at most (the line is 1e-12), and the update's
+    norms by 1.6e-13 at most.
+  - **Departure 15's third and fourth windows** (steps 6,001 to 6,400 and
+    6,401 to 6,800) fire no line that was read: (a) 1.27 and 1.32% against
+    2%; (d) 0.58 and 0.76 s against 5; (e) 1.42 and 1.46% against 2.5%.
+    Line (f) was not read at step 6,400 or 6,800: its sampler had ended with
+    the session that ran it. At step 7,000 the tool's floor was 10,097 MB.
+    From the eighth leg on a program outside the session samples it.
+  - **The averages' rows** (`ema_rule.py`, recorded, not acted on): 9 of 16
+    counted at decay 0.99, their adjusted difference 0.130 ± 0.004 nats
+    below the weights of record; 5 of 16 at 0.998, 0.138 ± 0.009.
+  - **The card:** no display reset and no change of the display driver since
+    the leg's start, no warning in the tool's log and no average set aside.
+    The tool held 3,877 MB of the card at most, and with the other programs
+    6,877 MB. The reader of spills had ended with its session, so nothing
+    read one directly over this leg.
+  - **Next:** the averages' match (0.998, since 01:59:39, until about 03:15),
+    then the run by itself.

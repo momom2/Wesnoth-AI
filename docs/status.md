@@ -9,7 +9,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 
 Last updated 2026-12-23.
 
-## Now (2026-12-21)
+## Now (2026-12-23)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -20,16 +20,15 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 6,000 steps on 2026-12-21 at 17:29 (6,219,820
-    decisions, at chunk 204 of the stored games' 838). Against the
+  - It had taken 7,000 steps on 2026-12-23 at 00:42 (7,261,667
+    decisions, at chunk 238 of the stored games' 838). Against the
     reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
     -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000, -31.3 ± 12.3
-    after 4,000, -4.3 ± 12.3 after 5,000 and **+32.2 ± 12.3 after
-    6,000** (437 of 800 decisive games), its first reading above the
-    reference. A forecast written before that match
-    (`training/metrics/forecast_20261221/`) said about +6, one
-    standard deviation about 22. The small network's matches of the
-    same form average +195.6.
+    after 4,000, -4.3 ± 12.3 after 5,000, +32.2 ± 12.3 after 6,000 and
+    **+48.0 ± 12.4 after 7,000** (455 of 800 decisive games). The
+    forecast written before that match said about +45, one standard
+    deviation about 17. The small network's matches of the same form
+    average +195.6.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
     games, the stored small networks of rounds 736 to 1040 read a KL
@@ -1479,6 +1478,21 @@ both sides, 3,200 decisive games on the same seeds:
         - The leg took 26.4 hours of steps at 88.3 ms a decision.
         - **The averaged weights' match plays since 18:49** (pause
           G), its checks passed. The run starts again after it.
+          (It was cut at 19:11 and not read.)
+      - **Read on 2026-12-23 at 01:59: the seventh leg's match.**
+        - **The match at step 7,000 reads +48.0 ± 12.4 Elo** (455 of
+          800 decisive games), against a forecast of about +45 with
+          one standard deviation of about 17.
+        - The KL from the players on each step's own games, in
+          200-step means, reads 0.653, 0.657, 0.623, 0.603 and 0.620
+          over steps 6,001 to 7,000.
+        - The leg took 26.7 hours of steps at 87.8 ms a decision.
+        - Five steps were taken twice, on 2026-12-21, after the tool
+          stepped aside for the user: the losses are the same to the
+          bit, the first such reading of the copies-in-queue mode in
+          the run.
+        - The averaged weights' match plays since 01:59 (the entry of
+          2026-12-22, 17:50, in the network's log).
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
