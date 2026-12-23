@@ -1,0 +1,10 @@
+large_6000_a: 112 game-sides, 27905 decisions; error of its own estimate 0.574, of the players' 0.486; its own explains 0.689 of the players'
+  moves by more than 0.3 from one decision to the next: its own at 15.1%, the players' at 2.4%
+  averaged over its past ones: explains 0.756, error 0.542 (-0.032 +- 0.006)
+  global    the line alone explains 0.755, error 0.572; of the miss it recovers +0.331; added to its own estimate 0.796 (+0.106 +- 0.012)
+            by the game-sides it learns from, alone: 12: 0.606, 24: 0.681, 36: 0.711, 48: 0.727, 64: 0.736, 80: 0.748, 96: 0.755; added to its own: 12: 0.686, 24: 0.746, 36: 0.769, 48: 0.778, 64: 0.784, 80: 0.791, 96: 0.795
+  unit      the line alone explains 0.760, error 0.589; of the miss it recovers +0.347; added to its own estimate 0.801 (+0.111 +- 0.012)
+            by the game-sides it learns from, alone: 12: 0.604, 24: 0.684, 36: 0.713, 48: 0.729, 64: 0.744, 80: 0.754, 96: 0.759; added to its own: 12: 0.692, 24: 0.751, 36: 0.773, 48: 0.781, 64: 0.791, 80: 0.798, 96: 0.800
+  hex       the line alone explains 0.757, error 0.584; of the miss it recovers +0.339; added to its own estimate 0.798 (+0.109 +- 0.011)
+  end_turn  the line alone explains 0.754, error 0.586; of the miss it recovers +0.321; added to its own estimate 0.793 (+0.103 +- 0.011)
+  memory    the line alone explains 0.719, error 0.599; of the miss it recovers +0.153; added to its own estimate 0.741 (+0.052 +- 0.016)

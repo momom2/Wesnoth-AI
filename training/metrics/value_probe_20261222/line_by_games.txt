@@ -1,0 +1,12 @@
+the first 56: its own pace 0.739 +- 0.027, explains 0.678
+   a line learned from 24: pace 0.783 (less its own +0.044 +- 0.015; one parting stands 0.020 from the mean), explains 0.745, signal 0.814, noise 1.083; recovers 0.176 of the miss
+   a line learned from 49: pace 0.801 (less its own +0.062 +- 0.013; one parting stands 0.018 from the mean), explains 0.773, signal 0.826, noise 1.063; recovers 0.264 of the miss
+   a line learned from 98: pace 0.819 (less its own +0.079 +- 0.014; one parting stands 0.004 from the mean), explains 0.795, signal 0.836, noise 1.043; recovers 0.333 of the miss
+the next 56: its own pace 0.756 +- 0.028, explains 0.685
+   a line learned from 24: pace 0.794 (less its own +0.038 +- 0.017; one parting stands 0.029 from the mean), explains 0.741, signal 0.777, noise 0.957; recovers 0.118 of the miss
+   a line learned from 49: pace 0.843 (less its own +0.087 +- 0.015; one parting stands 0.014 from the mean), explains 0.785, signal 0.804, noise 0.908; recovers 0.262 of the miss
+   a line learned from 98: pace 0.858 (less its own +0.102 +- 0.015; one parting stands 0.003 from the mean), explains 0.802, signal 0.808, noise 0.886; recovers 0.323 of the miss
+all: its own pace 0.746 +- 0.019, explains 0.689
+   a line learned from 24: pace 0.786 (less its own +0.040 +- 0.012; one parting stands 0.019 from the mean), explains 0.748, signal 0.791, noise 1.014; recovers 0.142 of the miss
+   a line learned from 49: pace 0.820 (less its own +0.074 +- 0.010; one parting stands 0.009 from the mean), explains 0.785, signal 0.811, noise 0.978; recovers 0.264 of the miss
+   a line learned from 98: pace 0.836 (less its own +0.090 +- 0.010; one parting stands 0.001 from the mean), explains 0.803, signal 0.818, noise 0.957; recovers 0.328 of the miss

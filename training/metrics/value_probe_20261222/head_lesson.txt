@@ -1,0 +1,137 @@
+112 game-sides, 27905 decisions; the head on the kept rows against the estimate the probe read: largest difference 0.010, root mean square 0.0028
+  part 1 of 8, results: 120 s; a step's size 0.0317 over the first 50, 0.0211 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 1 of 8, odds: 120 s; a step's size 0.0220 over the first 50, 0.0139 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 2 of 8, results: 239 s; a step's size 0.0328 over the first 50, 0.0202 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 2 of 8, odds: 239 s; a step's size 0.0303 over the first 50, 0.0151 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 3 of 8, results: 360 s; a step's size 0.0342 over the first 50, 0.0218 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 3 of 8, odds: 360 s; a step's size 0.0203 over the first 50, 0.0202 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 4 of 8, results: 482 s; a step's size 0.0380 over the first 50, 0.0197 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 4 of 8, odds: 482 s; a step's size 0.0212 over the first 50, 0.0236 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 5 of 8, results: 599 s; a step's size 0.0343 over the first 50, 0.0223 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 5 of 8, odds: 599 s; a step's size 0.0207 over the first 50, 0.0159 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 6 of 8, results: 718 s; a step's size 0.0292 over the first 50, 0.0222 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 6 of 8, odds: 718 s; a step's size 0.0206 over the first 50, 0.0167 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 7 of 8, results: 839 s; a step's size 0.0336 over the first 50, 0.0174 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 7 of 8, odds: 839 s; a step's size 0.0202 over the first 50, 0.0147 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 8 of 8, results: 957 s; a step's size 0.0386 over the first 50, 0.0213 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+  part 8 of 8, odds: 957 s; a step's size 0.0233 over the first 50, 0.0186 over the last 50 (the run's head over steps 6,001 to 7,000: 0.022, half of them under 0.018)
+all: 112 game-sides of 112 games, 27905 decisions
+  its head as it stands      error 0.574 +- 0.037  explains 0.689 +- 0.022  moves over 0.3 0.150 +- 0.007  signal 0.800 +- 0.011  noise 1.152 +- 0.038  pace 0.746 +- 0.019
+  results  last     step     0 error 0.574 +- 0.037  explains 0.689 +- 0.022  moves over 0.3 0.151 +- 0.007  signal 0.800 +- 0.011  noise 1.152 +- 0.038  pace 0.746 +- 0.019
+  results  last     step    25 error 0.548 +- 0.043  explains 0.697 +- 0.023  moves over 0.3 0.141 +- 0.008  signal 0.837 +- 0.012  noise 1.152 +- 0.040  pace 0.780 +- 0.021
+  results  last     step    50 error 0.561 +- 0.046  explains 0.677 +- 0.026  moves over 0.3 0.150 +- 0.008  signal 0.835 +- 0.014  noise 1.197 +- 0.045  pace 0.763 +- 0.022
+  results  last     step   100 error 0.548 +- 0.046  explains 0.678 +- 0.026  moves over 0.3 0.148 +- 0.007  signal 0.853 +- 0.014  noise 1.187 +- 0.045  pace 0.783 +- 0.024
+  results  last     step   200 error 0.578 +- 0.051  explains 0.627 +- 0.032  moves over 0.3 0.149 +- 0.008  signal 0.839 +- 0.017  noise 1.251 +- 0.061  pace 0.751 +- 0.029
+  results  last     step   400 error 0.511 +- 0.047  explains 0.652 +- 0.031  moves over 0.3 0.148 +- 0.009  signal 0.887 +- 0.015  noise 1.153 +- 0.052  pace 0.826 +- 0.029
+  results  last     step   700 error 0.552 +- 0.051  explains 0.629 +- 0.034  moves over 0.3 0.156 +- 0.008  signal 0.880 +- 0.016  noise 1.257 +- 0.056  pace 0.785 +- 0.028
+  results  last     step  1000 error 0.570 +- 0.056  explains 0.575 +- 0.037  moves over 0.3 0.165 +- 0.009  signal 0.869 +- 0.019  noise 1.331 +- 0.070  pace 0.753 +- 0.032
+  results  last     step  1500 error 0.585 +- 0.058  explains 0.558 +- 0.040  moves over 0.3 0.181 +- 0.010  signal 0.886 +- 0.019  noise 1.399 +- 0.071  pace 0.749 +- 0.030
+  results  last     step  2000 error 0.577 +- 0.054  explains 0.545 +- 0.040  moves over 0.3 0.194 +- 0.011  signal 0.909 +- 0.017  noise 1.445 +- 0.071  pace 0.756 +- 0.029
+  results  average  step     0 error 0.574 +- 0.037  explains 0.689 +- 0.022  moves over 0.3 0.151 +- 0.007  signal 0.800 +- 0.011  noise 1.152 +- 0.038  pace 0.746 +- 0.019
+  results  average  step    25 error 0.573 +- 0.038  explains 0.690 +- 0.022  moves over 0.3 0.150 +- 0.007  signal 0.801 +- 0.011  noise 1.151 +- 0.038  pace 0.747 +- 0.019
+  results  average  step    50 error 0.572 +- 0.038  explains 0.691 +- 0.022  moves over 0.3 0.149 +- 0.007  signal 0.803 +- 0.011  noise 1.153 +- 0.038  pace 0.748 +- 0.019
+  results  average  step   100 error 0.569 +- 0.039  explains 0.695 +- 0.022  moves over 0.3 0.148 +- 0.007  signal 0.808 +- 0.011  noise 1.152 +- 0.038  pace 0.752 +- 0.019
+  results  average  step   200 error 0.562 +- 0.040  explains 0.700 +- 0.022  moves over 0.3 0.142 +- 0.007  signal 0.818 +- 0.012  noise 1.150 +- 0.039  pace 0.763 +- 0.020
+  results  average  step   400 error 0.549 +- 0.042  explains 0.703 +- 0.023  moves over 0.3 0.138 +- 0.007  signal 0.836 +- 0.012  noise 1.152 +- 0.041  pace 0.779 +- 0.021
+  results  average  step   700 error 0.541 +- 0.045  explains 0.689 +- 0.025  moves over 0.3 0.138 +- 0.007  signal 0.857 +- 0.013  noise 1.177 +- 0.046  pace 0.790 +- 0.023
+  results  average  step  1000 error 0.541 +- 0.048  explains 0.666 +- 0.028  moves over 0.3 0.143 +- 0.007  signal 0.872 +- 0.014  noise 1.213 +- 0.051  pace 0.792 +- 0.025
+  results  average  step  1500 error 0.547 +- 0.051  explains 0.628 +- 0.033  moves over 0.3 0.158 +- 0.009  signal 0.889 +- 0.016  noise 1.281 +- 0.058  pace 0.785 +- 0.028
+  results  average  step  2000 error 0.556 +- 0.054  explains 0.593 +- 0.037  moves over 0.3 0.175 +- 0.010  signal 0.899 +- 0.016  noise 1.350 +- 0.064  pace 0.774 +- 0.029
+  odds     last     step     0 error 0.574 +- 0.037  explains 0.689 +- 0.022  moves over 0.3 0.151 +- 0.007  signal 0.800 +- 0.011  noise 1.152 +- 0.038  pace 0.746 +- 0.019
+  odds     last     step    25 error 0.557 +- 0.039  explains 0.717 +- 0.019  moves over 0.3 0.135 +- 0.006  signal 0.802 +- 0.011  noise 1.098 +- 0.037  pace 0.766 +- 0.019
+  odds     last     step    50 error 0.564 +- 0.042  explains 0.721 +- 0.019  moves over 0.3 0.112 +- 0.005  signal 0.793 +- 0.012  noise 1.067 +- 0.039  pace 0.768 +- 0.020
+  odds     last     step   100 error 0.554 +- 0.038  explains 0.736 +- 0.018  moves over 0.3 0.101 +- 0.005  signal 0.799 +- 0.011  noise 1.045 +- 0.038  pace 0.782 +- 0.020
+  odds     last     step   200 error 0.551 +- 0.039  explains 0.747 +- 0.017  moves over 0.3 0.095 +- 0.004  signal 0.804 +- 0.011  noise 1.033 +- 0.036  pace 0.791 +- 0.019
+  odds     last     step   400 error 0.542 +- 0.037  explains 0.758 +- 0.017  moves over 0.3 0.083 +- 0.004  signal 0.817 +- 0.011  noise 1.018 +- 0.036  pace 0.810 +- 0.020
+  odds     last     step   700 error 0.536 +- 0.040  explains 0.777 +- 0.015  moves over 0.3 0.086 +- 0.004  signal 0.825 +- 0.010  noise 1.012 +- 0.036  pace 0.820 +- 0.019
+  odds     last     step  1000 error 0.535 +- 0.040  explains 0.785 +- 0.017  moves over 0.3 0.086 +- 0.004  signal 0.842 +- 0.010  noise 1.023 +- 0.036  pace 0.833 +- 0.019
+  odds     last     step  1500 error 0.531 +- 0.042  explains 0.801 +- 0.016  moves over 0.3 0.088 +- 0.005  signal 0.845 +- 0.011  noise 1.016 +- 0.037  pace 0.839 +- 0.019
+  odds     last     step  2000 error 0.534 +- 0.039  explains 0.797 +- 0.015  moves over 0.3 0.086 +- 0.005  signal 0.854 +- 0.010  noise 1.034 +- 0.034  pace 0.839 +- 0.019
+  odds     average  step     0 error 0.574 +- 0.037  explains 0.689 +- 0.022  moves over 0.3 0.151 +- 0.007  signal 0.800 +- 0.011  noise 1.152 +- 0.038  pace 0.746 +- 0.019
+  odds     average  step    25 error 0.574 +- 0.038  explains 0.690 +- 0.022  moves over 0.3 0.150 +- 0.007  signal 0.800 +- 0.011  noise 1.151 +- 0.038  pace 0.746 +- 0.019
+  odds     average  step    50 error 0.573 +- 0.038  explains 0.693 +- 0.022  moves over 0.3 0.148 +- 0.007  signal 0.801 +- 0.011  noise 1.146 +- 0.038  pace 0.748 +- 0.019
+  odds     average  step   100 error 0.570 +- 0.038  explains 0.698 +- 0.021  moves over 0.3 0.142 +- 0.006  signal 0.800 +- 0.011  noise 1.132 +- 0.038  pace 0.752 +- 0.019
+  odds     average  step   200 error 0.565 +- 0.038  explains 0.710 +- 0.020  moves over 0.3 0.129 +- 0.006  signal 0.801 +- 0.011  noise 1.106 +- 0.037  pace 0.762 +- 0.019
+  odds     average  step   400 error 0.556 +- 0.038  explains 0.731 +- 0.019  moves over 0.3 0.109 +- 0.005  signal 0.805 +- 0.011  noise 1.067 +- 0.036  pace 0.779 +- 0.019
+  odds     average  step   700 error 0.544 +- 0.039  explains 0.755 +- 0.017  moves over 0.3 0.090 +- 0.004  signal 0.814 +- 0.011  noise 1.031 +- 0.035  pace 0.802 +- 0.019
+  odds     average  step  1000 error 0.535 +- 0.039  explains 0.775 +- 0.016  moves over 0.3 0.081 +- 0.004  signal 0.824 +- 0.010  noise 1.011 +- 0.035  pace 0.820 +- 0.019
+  odds     average  step  1500 error 0.526 +- 0.039  explains 0.796 +- 0.015  moves over 0.3 0.080 +- 0.004  signal 0.838 +- 0.010  noise 1.000 +- 0.034  pace 0.838 +- 0.018
+  odds     average  step  2000 error 0.522 +- 0.039  explains 0.809 +- 0.014  moves over 0.3 0.081 +- 0.004  signal 0.849 +- 0.009  noise 1.002 +- 0.033  pace 0.849 +- 0.018
+  last     step    25: odds less its head's pace +0.020 +- 0.005, error -0.017 +- 0.008; results less its head's pace +0.034 +- 0.011, error -0.026 +- 0.014; odds less results pace -0.014 +- 0.011, error +0.009 +- 0.013
+  last     step    50: odds less its head's pace +0.022 +- 0.007, error -0.010 +- 0.013; results less its head's pace +0.017 +- 0.013, error -0.014 +- 0.019; odds less results pace +0.005 +- 0.011, error +0.004 +- 0.014
+  last     step   100: odds less its head's pace +0.036 +- 0.009, error -0.020 +- 0.011; results less its head's pace +0.037 +- 0.013, error -0.026 +- 0.018; odds less results pace -0.001 +- 0.012, error +0.006 +- 0.017
+  last     step   200: odds less its head's pace +0.046 +- 0.008, error -0.023 +- 0.011; results less its head's pace +0.005 +- 0.022, error +0.004 +- 0.031; odds less results pace +0.041 +- 0.018, error -0.027 +- 0.025
+  last     step   400: odds less its head's pace +0.064 +- 0.010, error -0.032 +- 0.011; results less its head's pace +0.080 +- 0.023, error -0.063 +- 0.028; odds less results pace -0.016 +- 0.022, error +0.031 +- 0.025
+  last     step   700: odds less its head's pace +0.074 +- 0.011, error -0.038 +- 0.014; results less its head's pace +0.039 +- 0.022, error -0.022 +- 0.032; odds less results pace +0.035 +- 0.019, error -0.016 +- 0.029
+  last     step  1000: odds less its head's pace +0.087 +- 0.013, error -0.039 +- 0.014; results less its head's pace +0.008 +- 0.027, error -0.004 +- 0.042; odds less results pace +0.079 +- 0.027, error -0.035 +- 0.039
+  last     step  1500: odds less its head's pace +0.093 +- 0.015, error -0.043 +- 0.020; results less its head's pace +0.003 +- 0.025, error +0.011 +- 0.041; odds less results pace +0.089 +- 0.024, error -0.054 +- 0.038
+  last     step  2000: odds less its head's pace +0.094 +- 0.014, error -0.040 +- 0.016; results less its head's pace +0.010 +- 0.025, error +0.003 +- 0.039; odds less results pace +0.083 +- 0.021, error -0.043 +- 0.032
+  average  step    25: odds less its head's pace +0.001 +- 0.000, error -0.000 +- 0.001; results less its head's pace +0.001 +- 0.000, error -0.001 +- 0.001; odds less results pace -0.001 +- 0.000, error +0.000 +- 0.000
+  average  step    50: odds less its head's pace +0.002 +- 0.000, error -0.001 +- 0.001; results less its head's pace +0.002 +- 0.001, error -0.002 +- 0.001; odds less results pace +0.000 +- 0.001, error +0.000 +- 0.001
+  average  step   100: odds less its head's pace +0.006 +- 0.001, error -0.004 +- 0.002; results less its head's pace +0.007 +- 0.002, error -0.005 +- 0.003; odds less results pace -0.000 +- 0.001, error +0.002 +- 0.002
+  average  step   200: odds less its head's pace +0.016 +- 0.002, error -0.009 +- 0.003; results less its head's pace +0.017 +- 0.004, error -0.012 +- 0.006; odds less results pace -0.001 +- 0.003, error +0.003 +- 0.004
+  average  step   400: odds less its head's pace +0.033 +- 0.004, error -0.018 +- 0.005; results less its head's pace +0.033 +- 0.008, error -0.025 +- 0.011; odds less results pace +0.000 +- 0.006, error +0.007 +- 0.008
+  average  step   700: odds less its head's pace +0.056 +- 0.006, error -0.030 +- 0.008; results less its head's pace +0.044 +- 0.013, error -0.033 +- 0.019; odds less results pace +0.012 +- 0.011, error +0.003 +- 0.015
+  average  step  1000: odds less its head's pace +0.074 +- 0.008, error -0.039 +- 0.010; results less its head's pace +0.046 +- 0.018, error -0.033 +- 0.026; odds less results pace +0.028 +- 0.014, error -0.007 +- 0.021
+  average  step  1500: odds less its head's pace +0.092 +- 0.010, error -0.048 +- 0.012; results less its head's pace +0.040 +- 0.022, error -0.027 +- 0.033; odds less results pace +0.053 +- 0.018, error -0.021 +- 0.028
+  average  step  2000: odds less its head's pace +0.103 +- 0.012, error -0.052 +- 0.014; results less its head's pace +0.028 +- 0.024, error -0.018 +- 0.038; odds less results pace +0.075 +- 0.021, error -0.035 +- 0.033
+the first 56, which the proposal's rule reads: 56 game-sides of 56 games, 10295 decisions
+  its head as it stands      error 0.609 +- 0.048  explains 0.678 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.810 +- 0.014  noise 1.200 +- 0.060  pace 0.739 +- 0.026
+  results  last     step     0 error 0.609 +- 0.048  explains 0.678 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.810 +- 0.014  noise 1.200 +- 0.060  pace 0.739 +- 0.026
+  results  last     step    25 error 0.578 +- 0.054  explains 0.678 +- 0.043  moves over 0.3 0.148 +- 0.010  signal 0.847 +- 0.018  noise 1.181 +- 0.067  pace 0.780 +- 0.033
+  results  last     step    50 error 0.572 +- 0.053  explains 0.659 +- 0.048  moves over 0.3 0.159 +- 0.009  signal 0.850 +- 0.015  noise 1.238 +- 0.075  pace 0.764 +- 0.028
+  results  last     step   100 error 0.576 +- 0.057  explains 0.680 +- 0.045  moves over 0.3 0.158 +- 0.010  signal 0.867 +- 0.015  noise 1.235 +- 0.070  pace 0.780 +- 0.030
+  results  last     step   200 error 0.634 +- 0.066  explains 0.619 +- 0.056  moves over 0.3 0.159 +- 0.009  signal 0.857 +- 0.018  noise 1.349 +- 0.090  pace 0.738 +- 0.033
+  results  last     step   400 error 0.517 +- 0.064  explains 0.654 +- 0.051  moves over 0.3 0.147 +- 0.012  signal 0.913 +- 0.017  noise 1.141 +- 0.082  pace 0.855 +- 0.042
+  results  last     step   700 error 0.591 +- 0.073  explains 0.621 +- 0.059  moves over 0.3 0.155 +- 0.010  signal 0.894 +- 0.017  noise 1.310 +- 0.088  pace 0.781 +- 0.035
+  results  last     step  1000 error 0.617 +- 0.067  explains 0.585 +- 0.062  moves over 0.3 0.175 +- 0.011  signal 0.885 +- 0.018  noise 1.421 +- 0.102  pace 0.742 +- 0.034
+  results  last     step  1500 error 0.646 +- 0.076  explains 0.542 +- 0.072  moves over 0.3 0.184 +- 0.012  signal 0.890 +- 0.021  noise 1.496 +- 0.107  pace 0.728 +- 0.034
+  results  last     step  2000 error 0.638 +- 0.080  explains 0.555 +- 0.065  moves over 0.3 0.195 +- 0.012  signal 0.913 +- 0.019  noise 1.506 +- 0.098  pace 0.744 +- 0.034
+  results  average  step     0 error 0.609 +- 0.048  explains 0.678 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.810 +- 0.014  noise 1.200 +- 0.060  pace 0.739 +- 0.026
+  results  average  step    25 error 0.608 +- 0.048  explains 0.679 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.811 +- 0.014  noise 1.199 +- 0.060  pace 0.741 +- 0.026
+  results  average  step    50 error 0.607 +- 0.048  explains 0.679 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.812 +- 0.014  noise 1.202 +- 0.060  pace 0.741 +- 0.026
+  results  average  step   100 error 0.604 +- 0.048  explains 0.682 +- 0.037  moves over 0.3 0.152 +- 0.008  signal 0.817 +- 0.014  noise 1.203 +- 0.060  pace 0.745 +- 0.026
+  results  average  step   200 error 0.596 +- 0.049  explains 0.687 +- 0.038  moves over 0.3 0.148 +- 0.008  signal 0.826 +- 0.014  noise 1.203 +- 0.061  pace 0.753 +- 0.026
+  results  average  step   400 error 0.585 +- 0.052  explains 0.689 +- 0.040  moves over 0.3 0.143 +- 0.009  signal 0.844 +- 0.015  noise 1.211 +- 0.065  pace 0.767 +- 0.027
+  results  average  step   700 error 0.582 +- 0.058  explains 0.676 +- 0.046  moves over 0.3 0.141 +- 0.009  signal 0.864 +- 0.015  noise 1.245 +- 0.073  pace 0.775 +- 0.029
+  results  average  step  1000 error 0.587 +- 0.063  explains 0.655 +- 0.051  moves over 0.3 0.146 +- 0.009  signal 0.880 +- 0.016  noise 1.287 +- 0.080  pace 0.775 +- 0.031
+  results  average  step  1500 error 0.599 +- 0.070  explains 0.622 +- 0.058  moves over 0.3 0.162 +- 0.010  signal 0.897 +- 0.017  noise 1.355 +- 0.089  pace 0.771 +- 0.033
+  results  average  step  2000 error 0.608 +- 0.074  explains 0.592 +- 0.064  moves over 0.3 0.174 +- 0.011  signal 0.909 +- 0.018  noise 1.413 +- 0.096  pace 0.765 +- 0.034
+  odds     last     step     0 error 0.609 +- 0.048  explains 0.678 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.810 +- 0.014  noise 1.200 +- 0.060  pace 0.739 +- 0.026
+  odds     last     step    25 error 0.588 +- 0.045  explains 0.701 +- 0.036  moves over 0.3 0.141 +- 0.009  signal 0.816 +- 0.014  noise 1.154 +- 0.061  pace 0.760 +- 0.026
+  odds     last     step    50 error 0.595 +- 0.043  explains 0.695 +- 0.036  moves over 0.3 0.122 +- 0.007  signal 0.804 +- 0.014  noise 1.141 +- 0.064  pace 0.753 +- 0.026
+  odds     last     step   100 error 0.607 +- 0.046  explains 0.712 +- 0.033  moves over 0.3 0.109 +- 0.006  signal 0.808 +- 0.015  noise 1.133 +- 0.060  pace 0.759 +- 0.028
+  odds     last     step   200 error 0.579 +- 0.044  explains 0.729 +- 0.033  moves over 0.3 0.102 +- 0.006  signal 0.820 +- 0.014  noise 1.103 +- 0.059  pace 0.781 +- 0.026
+  odds     last     step   400 error 0.580 +- 0.045  explains 0.741 +- 0.031  moves over 0.3 0.087 +- 0.006  signal 0.826 +- 0.014  noise 1.091 +- 0.057  pace 0.791 +- 0.027
+  odds     last     step   700 error 0.565 +- 0.043  explains 0.760 +- 0.029  moves over 0.3 0.091 +- 0.006  signal 0.838 +- 0.013  noise 1.078 +- 0.056  pace 0.807 +- 0.026
+  odds     last     step  1000 error 0.585 +- 0.049  explains 0.767 +- 0.028  moves over 0.3 0.091 +- 0.006  signal 0.850 +- 0.012  noise 1.112 +- 0.055  pace 0.806 +- 0.026
+  odds     last     step  1500 error 0.569 +- 0.043  explains 0.765 +- 0.032  moves over 0.3 0.098 +- 0.006  signal 0.846 +- 0.014  noise 1.112 +- 0.060  pace 0.802 +- 0.025
+  odds     last     step  2000 error 0.574 +- 0.046  explains 0.786 +- 0.027  moves over 0.3 0.093 +- 0.007  signal 0.859 +- 0.013  noise 1.122 +- 0.052  pace 0.810 +- 0.024
+  odds     average  step     0 error 0.609 +- 0.048  explains 0.678 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.810 +- 0.014  noise 1.200 +- 0.060  pace 0.739 +- 0.026
+  odds     average  step    25 error 0.609 +- 0.047  explains 0.678 +- 0.037  moves over 0.3 0.155 +- 0.008  signal 0.810 +- 0.014  noise 1.200 +- 0.060  pace 0.739 +- 0.026
+  odds     average  step    50 error 0.607 +- 0.047  explains 0.680 +- 0.037  moves over 0.3 0.153 +- 0.008  signal 0.810 +- 0.014  noise 1.196 +- 0.060  pace 0.741 +- 0.026
+  odds     average  step   100 error 0.605 +- 0.047  explains 0.685 +- 0.036  moves over 0.3 0.147 +- 0.008  signal 0.810 +- 0.014  noise 1.185 +- 0.059  pace 0.744 +- 0.026
+  odds     average  step   200 error 0.599 +- 0.046  explains 0.696 +- 0.035  moves over 0.3 0.132 +- 0.007  signal 0.811 +- 0.014  noise 1.164 +- 0.058  pace 0.752 +- 0.026
+  odds     average  step   400 error 0.590 +- 0.045  explains 0.714 +- 0.033  moves over 0.3 0.113 +- 0.006  signal 0.815 +- 0.014  noise 1.133 +- 0.057  pace 0.766 +- 0.025
+  odds     average  step   700 error 0.579 +- 0.044  explains 0.736 +- 0.031  moves over 0.3 0.093 +- 0.005  signal 0.823 +- 0.013  noise 1.104 +- 0.056  pace 0.783 +- 0.025
+  odds     average  step  1000 error 0.570 +- 0.043  explains 0.754 +- 0.030  moves over 0.3 0.085 +- 0.005  signal 0.832 +- 0.013  noise 1.089 +- 0.055  pace 0.797 +- 0.025
+  odds     average  step  1500 error 0.564 +- 0.043  explains 0.775 +- 0.028  moves over 0.3 0.086 +- 0.006  signal 0.844 +- 0.013  noise 1.082 +- 0.053  pace 0.812 +- 0.024
+  odds     average  step  2000 error 0.560 +- 0.043  explains 0.790 +- 0.026  moves over 0.3 0.087 +- 0.006  signal 0.855 +- 0.012  noise 1.084 +- 0.051  pace 0.821 +- 0.024
+  last     step    25: odds less its head's pace +0.021 +- 0.007, error -0.021 +- 0.011; results less its head's pace +0.040 +- 0.017, error -0.031 +- 0.022; odds less results pace -0.020 +- 0.016, error +0.010 +- 0.020
+  last     step    50: odds less its head's pace +0.014 +- 0.010, error -0.014 +- 0.019; results less its head's pace +0.024 +- 0.017, error -0.037 +- 0.028; odds less results pace -0.011 +- 0.015, error +0.023 +- 0.021
+  last     step   100: odds less its head's pace +0.020 +- 0.011, error -0.002 +- 0.014; results less its head's pace +0.041 +- 0.017, error -0.033 +- 0.023; odds less results pace -0.021 +- 0.015, error +0.030 +- 0.024
+  last     step   200: odds less its head's pace +0.041 +- 0.010, error -0.030 +- 0.014; results less its head's pace -0.002 +- 0.026, error +0.025 +- 0.040; odds less results pace +0.043 +- 0.023, error -0.056 +- 0.036
+  last     step   400: odds less its head's pace +0.052 +- 0.015, error -0.029 +- 0.016; results less its head's pace +0.115 +- 0.034, error -0.092 +- 0.036; odds less results pace -0.064 +- 0.030, error +0.063 +- 0.031
+  last     step   700: odds less its head's pace +0.068 +- 0.019, error -0.044 +- 0.023; results less its head's pace +0.042 +- 0.031, error -0.019 +- 0.045; odds less results pace +0.026 +- 0.026, error -0.025 +- 0.040
+  last     step  1000: odds less its head's pace +0.066 +- 0.021, error -0.024 +- 0.025; results less its head's pace +0.003 +- 0.030, error +0.008 +- 0.045; odds less results pace +0.063 +- 0.030, error -0.032 +- 0.044
+  last     step  1500: odds less its head's pace +0.063 +- 0.020, error -0.040 +- 0.028; results less its head's pace -0.012 +- 0.033, error +0.037 +- 0.055; odds less results pace +0.075 +- 0.029, error -0.077 +- 0.049
+  last     step  2000: odds less its head's pace +0.071 +- 0.020, error -0.035 +- 0.022; results less its head's pace +0.005 +- 0.033, error +0.029 +- 0.052; odds less results pace +0.066 +- 0.029, error -0.065 +- 0.045
+  average  step    25: odds less its head's pace +0.000 +- 0.000, error -0.000 +- 0.001; results less its head's pace +0.001 +- 0.000, error -0.002 +- 0.001; odds less results pace -0.001 +- 0.000, error +0.001 +- 0.001
+  average  step    50: odds less its head's pace +0.001 +- 0.001, error -0.002 +- 0.001; results less its head's pace +0.001 +- 0.001, error -0.002 +- 0.002; odds less results pace -0.000 +- 0.001, error +0.000 +- 0.001
+  average  step   100: odds less its head's pace +0.005 +- 0.001, error -0.004 +- 0.002; results less its head's pace +0.005 +- 0.002, error -0.005 +- 0.004; odds less results pace -0.000 +- 0.001, error +0.001 +- 0.002
+  average  step   200: odds less its head's pace +0.012 +- 0.002, error -0.010 +- 0.004; results less its head's pace +0.014 +- 0.005, error -0.013 +- 0.008; odds less results pace -0.001 +- 0.004, error +0.003 +- 0.006
+  average  step   400: odds less its head's pace +0.026 +- 0.005, error -0.020 +- 0.008; results less its head's pace +0.028 +- 0.011, error -0.024 +- 0.016; odds less results pace -0.001 +- 0.008, error +0.004 +- 0.013
+  average  step   700: odds less its head's pace +0.044 +- 0.008, error -0.031 +- 0.012; results less its head's pace +0.035 +- 0.018, error -0.027 +- 0.026; odds less results pace +0.009 +- 0.014, error -0.004 +- 0.022
+  average  step  1000: odds less its head's pace +0.058 +- 0.012, error -0.039 +- 0.015; results less its head's pace +0.036 +- 0.023, error -0.022 +- 0.034; odds less results pace +0.022 +- 0.019, error -0.016 +- 0.029
+  average  step  1500: odds less its head's pace +0.072 +- 0.015, error -0.045 +- 0.018; results less its head's pace +0.031 +- 0.028, error -0.010 +- 0.042; odds less results pace +0.041 +- 0.023, error -0.035 +- 0.037
+  average  step  2000: odds less its head's pace +0.081 +- 0.017, error -0.049 +- 0.020; results less its head's pace +0.025 +- 0.031, error -0.001 +- 0.048; odds less results pace +0.056 +- 0.026, error -0.047 +- 0.042

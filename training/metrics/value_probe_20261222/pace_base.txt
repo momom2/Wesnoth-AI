@@ -1,0 +1,13 @@
+56 game-sides of 56 games, 10295 decisions; +- one standard error over the games drawn again
+  the reference              error 0.484 +- 0.050   explains 1.000 +- 0.000   moves over 0.3 0.023 +- 0.002   signal 1.000 +- 0.000   noise 1.000 +- 0.000   pace 1.000 +- 0.000
+  ema0998_7000_a             error 0.633 +- 0.047   explains 0.695 +- 0.029   moves over 0.3 0.116 +- 0.007   signal 0.778 +- 0.012   noise 1.125 +- 0.052   pace 0.733 +- 0.023
+  ema099_6000_a              error 0.610 +- 0.046   explains 0.683 +- 0.035   moves over 0.3 0.132 +- 0.007   signal 0.790 +- 0.015   noise 1.136 +- 0.057   pace 0.742 +- 0.027
+  large_6000_a               error 0.609 +- 0.048   explains 0.678 +- 0.037   moves over 0.3 0.155 +- 0.008   signal 0.810 +- 0.014   noise 1.200 +- 0.060   pace 0.739 +- 0.026
+  the first, with a line     error 0.609 +- 0.044   explains 0.762 +- 0.030   moves over 0.3 0.091 +- 0.005   signal 0.811 +- 0.016   noise 1.089 +- 0.052   pace 0.777 +- 0.027
+  half the first's distance  error 0.562 +- 0.045   explains 0.847 +- 0.014   moves over 0.3 0.049 +- 0.004   signal 0.843 +- 0.008   noise 0.986 +- 0.032   pace 0.849 +- 0.018
+  nothing (0)                error 1.000 +- 0.000   explains -0.000 +- 0.024   moves over 0.3 0.000 +- 0.000   signal 0.434 +- 0.015   noise 1.371 +- 0.096   pace 0.370 +- 0.019
+  ema099_6000_a less ema0998_7000_a: error -0.023 +- 0.014   explains -0.012 +- 0.013   moves over 0.3 +0.015 +- 0.005   signal +0.013 +- 0.006   noise +0.011 +- 0.017   pace +0.008 +- 0.008
+  large_6000_a less ema0998_7000_a: error -0.024 +- 0.014   explains -0.017 +- 0.014   moves over 0.3 +0.038 +- 0.007   signal +0.032 +- 0.006   noise +0.075 +- 0.023   pace +0.006 +- 0.009
+  the first, with a line less ema0998_7000_a: error -0.024 +- 0.023   explains +0.067 +- 0.021   moves over 0.3 -0.025 +- 0.005   signal +0.033 +- 0.008   noise -0.036 +- 0.028   pace +0.043 +- 0.014
+  half the first's distance less ema0998_7000_a: error -0.071 +- 0.011   explains +0.153 +- 0.014   moves over 0.3 -0.068 +- 0.004   signal +0.065 +- 0.004   noise -0.139 +- 0.022   pace +0.115 +- 0.006
+  nothing (0) less ema0998_7000_a: error +0.367 +- 0.047   explains -0.695 +- 0.033   moves over 0.3 -0.116 +- 0.007   signal -0.344 +- 0.017   noise +0.246 +- 0.077   pace -0.363 +- 0.025

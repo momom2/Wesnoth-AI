@@ -1,0 +1,9 @@
+112 game-sides of 112 games, 27905 decisions; +- one standard error over the games drawn again
+  the reference              error 0.486 +- 0.039   explains 1.000 +- 0.000   moves over 0.3 0.024 +- 0.002   signal 1.000 +- 0.000   noise 1.000 +- 0.000   pace 1.000 +- 0.000
+  large_6000_a               error 0.574 +- 0.037   explains 0.689 +- 0.022   moves over 0.3 0.150 +- 0.007   signal 0.800 +- 0.011   noise 1.152 +- 0.038   pace 0.746 +- 0.019
+  the first, with a line     error 0.532 +- 0.036   explains 0.806 +- 0.012   moves over 0.3 0.069 +- 0.003   signal 0.819 +- 0.009   noise 0.954 +- 0.032   pace 0.838 +- 0.016
+  half the first's distance  error 0.520 +- 0.036   explains 0.845 +- 0.011   moves over 0.3 0.072 +- 0.004   signal 0.859 +- 0.008   noise 0.967 +- 0.025   pace 0.874 +- 0.015
+  nothing (0)                error 1.000 +- 0.000   explains -0.043 +- 0.036   moves over 0.3 0.000 +- 0.000   signal 0.341 +- 0.015   noise 1.268 +- 0.069   pace 0.303 +- 0.013
+  the first, with a line less large_6000_a: error -0.042 +- 0.012   explains +0.116 +- 0.013   moves over 0.3 -0.081 +- 0.005   signal +0.018 +- 0.008   noise -0.198 +- 0.021   pace +0.092 +- 0.011
+  half the first's distance less large_6000_a: error -0.054 +- 0.007   explains +0.155 +- 0.011   moves over 0.3 -0.079 +- 0.003   signal +0.058 +- 0.003   noise -0.185 +- 0.016   pace +0.128 +- 0.005
+  nothing (0) less large_6000_a: error +0.426 +- 0.037   explains -0.732 +- 0.040   moves over 0.3 -0.150 +- 0.007   signal -0.460 +- 0.017   noise +0.116 +- 0.053   pace -0.443 +- 0.020

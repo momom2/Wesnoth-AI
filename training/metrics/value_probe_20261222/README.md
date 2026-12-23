@@ -203,6 +203,14 @@ estimate reads 0.74 ± 0.03.
      0.998 one by 0.636 (0.067 and 0.075 less, each ± 0.027).
    - So averaging steadies the estimate and closes about a quarter of its
      gap to the players (0.432 there). The rest stays.
+   - **The 0.998 average of step 7,000, read at 04:12 on 2026-12-23**
+     (`pace_base.txt`): a pace of **0.733 ± 0.023** on the same 56
+     game-sides. That is 0.008 ± 0.008 under the 0.99 average of step 6,000
+     and 0.006 ± 0.009 under that step's last weights. So a thousand more
+     steps of copying with a longer average show no gain here, though this
+     average plays about 55 Elo better than the last weights of its step
+     (`training/metrics/ema_match_20261221/prereg.md`). Its error is 0.633,
+     its line's pace 0.777.
 3. **Step 3,000's network** on the same 56 game-sides: whether copying the
    moves has been teaching its rows who is winning. *If the line from the
    global row explains at least 5 points more at step 6,000 than at step
@@ -359,13 +367,13 @@ from the same start:
 | the results, as today | their 0.998 average | 0.75 | 0.76 | 0.78 | **0.79** | 0.77 |
 
 - **The odds bring the line's gain by the lesson itself:** +0.074 ± 0.008
-  after 1,000 steps for the average, +0.087 ± 0.014 for the last weights
+  after 1,000 steps for the average, +0.087 ± 0.013 for the last weights
   (errors over the games, paired; the order of the lesson is not in them).
   The estimate then moves by more than 0.3 at 8 to 9% of the decisions,
   where it moves at 15% today.
 - **Most of that is not the odds' doing.** Today's lesson, given the same
   way, lifts the average by +0.046 ± 0.018 too. The odds are ahead of it by
-  +0.028 ± 0.014 after 1,000 steps, and by +0.075 ± 0.020 after 2,000, when
+  +0.028 ± 0.014 after 1,000 steps, and by +0.075 ± 0.021 after 2,000, when
   the same 98 game-sides have come round 82 times and the other head has
   learned their results by heart. The review's own program, with other
   seeds and parts, reads +0.081 ± 0.008 for the odds and +0.070 ± 0.015 for
@@ -382,10 +390,10 @@ from the same start:
   should follow moving rows better.
 - **On the error against the results,** which does not take the small
   network for the truth, the two lessons do the same after 1,000 steps:
-  -0.039 ± 0.010 for the odds and -0.033 ± 0.024 for the results.
+  -0.039 ± 0.010 for the odds and -0.033 ± 0.026 for the results.
 - **On the 56 game-sides the proposal's rule reads,** the odds' average
   gains +0.058 ± 0.012 after 1,000 steps and +0.081 ± 0.017 after 2,000, to
-  0.82. That is +0.022 ± 0.018 and +0.056 ± 0.025 more than today's lesson
+  0.82. That is +0.022 ± 0.019 and +0.056 ± 0.026 more than today's lesson
   given the same way.
 
 **So the forecast for the run is +0.04 after 1,000 steps, between 0 and
@@ -473,8 +481,9 @@ since step 5,201), the 0.998 average's by 0.006.
    - It decides nothing about the moves and leaves the averages' reading
      (item 15) as it is.
    - **Before it,** the pace of the 0.998 average of the last leg's end is
-     read, and written with the forecast. So far only the 0.99 one has been
-     read (0.742, at step 6,000).
+     read, and written with the forecast. Step 7,000's reads 0.733 ± 0.023
+     (reading 2). If the change comes after step 8,000, that step's is read
+     in its place.
    - **Forecast:** +0.04 over that, between 0 and +0.08, at the first leg's
      end with 900 steps or more behind the change.
    - **Kept** if the pace there is above it by more than two standard errors
@@ -525,6 +534,15 @@ Nothing of it has run on the card. Before the second step the kernel tests
 are run there (`tests/test_hip_kernels.py`, `tests/test_hip_distance.py`:
 they compare a gradient that includes the value's outputs with the CPU's),
 and its first 20 steps are read for time and memory.
+
+**The outputs behind these figures,** each named after its program:
+`pace.txt` and `rows.txt` (the 56 game-sides), `pace_112.txt`,
+`rows_112.txt` and `line_by_games.txt` (the 112), `pace_three.txt` and
+`pace_base.txt` (the averages and step 3,000), `pace_own.txt` and
+`carry_6000.txt` (its own games), `head_lesson.txt` (the first step's
+simulation), `read_large_6000_a.txt`, `read_small_1024_a.txt`,
+`pair_6000_3000.txt`, `log_gap.txt`, `read_grads.txt`, `push_sizes.txt`,
+`same_games_6000.txt`. The reviews' findings are in `review_20261223.txt`.
 
 **Prepared for a yes, and not in force:** `feature/teach-value-odds-on` adds
 the one line that gives the run's command `--value-odds`, and `d18_draft.md`
