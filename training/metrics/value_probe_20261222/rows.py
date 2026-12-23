@@ -9,8 +9,8 @@ the mean over DRAWS ways of parting them, each read by itself.
 - The network's own estimates averaged over its past ones: six weights, fitted on the other game-sides.
 
     python rows.py OUT [OUT ...]        folders of value_probe.py
-    python rows.py --pair OUT OUT       the line from the global row in two networks, on the game-sides both have
-                                        read, parted the same way, and their difference with its error
+    python rows.py --pair OUT OUT       the line from each row in two networks, on the game-sides both have read,
+                                        parted the same way, and their difference with its error
 """
 
 import ctypes
@@ -23,7 +23,7 @@ D = "C:/Users/momom2/wesnoth_runs/value_probe_20261222/"
 KEYS = ("global", "unit", "hex", "end_turn", "memory")
 DRAWS, PARTS = 4, 8
 PENALTY = 0.01                                   # in units of the mean eigenvalue; 0.003 to 0.03 read alike
-SIZES = (12, 24, 36, 48)
+SIZES = (12, 24, 36, 48, 64, 80, 96)              # game-sides to learn from; those a network has too few for are left out
 DECAYS = (0.5, 0.8, 0.9, 0.95, 0.98)
 
 
@@ -97,23 +97,26 @@ def averaged(v, y, at):
 
 def pair(first, second):
     shared = [g for g in names_of(first) if g in set(names_of(second))]
-    read = {}
-    for name in (first, second):
+    read = {first: {}, second: {}}
+    for name in read:
         X, M, S, n = load(name, shared)
         v, y, _ = M.T
-        lines, rng = Lines(X["global"], np.stack([y, y - v], 1), S, n), np.random.default_rng(3)
-        got = np.zeros((DRAWS, len(y), 2))
-        for one in got:
-            order = rng.permutation(n)
-            for part in np.array_split(order, PARTS):
-                lines.read(np.setdiff1d(order, part), part, one)
-        read[name] = {"its own estimate": [v], "the line alone": got[:, :, 0], "the two together": v + got[:, :, 1]}
+        read[name]["its own estimate"] = [v]
+        for k in KEYS:
+            lines, rng = Lines(X[k], np.stack([y, y - v], 1), S, n), np.random.default_rng(3)
+            got = np.zeros((DRAWS, len(y), 2))
+            for one in got:
+                order = rng.permutation(n)
+                for part in np.array_split(order, PARTS):
+                    lines.read(np.setdiff1d(order, part), part, one)
+            read[name][f"{k}, the line alone"], read[name][f"{k}, with its own"] = got[:, :, 0], v + got[:, :, 1]
     print(f"{n} game-sides, {len(y)} decisions both have read; share of the players' estimate explained")
     for what in read[first]:
         a, b = (lambda q, e=read[k][what]: np.mean([explained(one[q], y[q]) for one in e]) for k in (first, second))
         every = np.arange(len(y))
-        apart = over_sides(lambda q: a(q) - b(q), S, n)
-        print(f"  {what:17s} {first} {a(every):.3f}, {second} {b(every):.3f}: {a(every) - b(every):+.3f} +- {apart:.3f}")
+        apart = over_sides(lambda q: a(q) - b(q), S, n, 300)
+        print(f"  {what:24s} {first} {a(every):.3f}, {second} {b(every):.3f}: {a(every) - b(every):+.3f} +- {apart:.3f}",
+              flush=True)
 
 
 def main():
@@ -134,18 +137,18 @@ def main():
         print(f"  averaged over its past ones: explains {explained(past, y):.3f}, error {((past - z) ** 2).mean():.3f}"
               f" ({((past - z) ** 2).mean() - ((v - z) ** 2).mean():+.3f} +- {d:.3f})", flush=True)
         targets = np.stack([y, y - v], 1)
+        sizes = [size for size in SIZES if size <= n - -(-n // PARTS)]
         for k in KEYS:
             lines, rng = Lines(X[k], targets, S, n), np.random.default_rng(3)
-            got, curve = np.zeros((DRAWS, len(y), 2)), {size: np.zeros((DRAWS, len(y), 2)) for size in SIZES}
+            got, curve = np.zeros((DRAWS, len(y), 2)), {size: np.zeros((DRAWS, len(y), 2)) for size in sizes}
             for draw in range(DRAWS):
                 order = rng.permutation(n)
                 for part in np.array_split(order, PARTS):
                     rest = rng.permutation(np.setdiff1d(order, part))
                     lines.read(rest, part, got[draw])
                     if k in ("global", "unit"):
-                        for size in SIZES:
-                            if size <= len(rest):
-                                lines.read(rest[:size], part, curve[size][draw])
+                        for size in sizes:
+                            lines.read(rest[:size], part, curve[size][draw])
             alone, both = got[:, :, 0], v + got[:, :, 1]
 
             def mean(f, e, q=slice(None)):

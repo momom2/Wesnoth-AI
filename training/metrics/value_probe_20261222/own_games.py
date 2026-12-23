@@ -1,8 +1,9 @@
-"""The small network's estimate on the larger network's own games (pause A, the network of step 4,000 playing itself
-on the card): every decision of both sides run forward through the small network of round 1024 on the CPU, beside the
-estimate the larger network logged while it played and the game's result. No training, no card.
+"""A network's estimate on the larger network's own games (pause A, the network of step 4,000 playing itself on the
+card): every decision of both sides run forward through the network of --net on the CPU, beside the estimate the
+larger network logged while it played and the game's result. No training, no card. The small network of round 1024
+gives the reference (own_small_1024), a later copy of the larger one its rows on the same positions (own_large_6000).
 
-    python own_games.py --net <pi.pt> --out own_small_1024 --until ISO [--sides N]
+    python own_games.py --net <pi.pt> --out <dir> [--until ISO]
 """
 
 import argparse
@@ -74,7 +75,7 @@ def main():
             os.replace(tmp, f)
             p.loader.keep_only(())
             say(
-                f"group {k + 1} of {len(p.groups)}: {n} decisions, {time.perf_counter() - t0:.0f} s; error of the small"
+                f"group {k + 1} of {len(p.groups)}: {n} decisions, {time.perf_counter() - t0:.0f} s; error of the reading"
                 f" network's estimate {((meta[:, 0] - meta[:, 2]) ** 2).mean():.3f}, of the logged one"
                 f" {((meta[:, 1] - meta[:, 2]) ** 2).mean():.3f}"
             )

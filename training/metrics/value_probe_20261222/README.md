@@ -7,9 +7,26 @@ players' own estimates read 0.52 to 0.55 and an estimate that says nothing
 reads 1. Self-play weighs every decision by this estimate, so the cause is
 wanted before self-play starts.
 
-Diagnosis only: nothing is trained, the card is not used, and the run is
-not touched. The programs read a kept copy of the network
-(`legs/step_006000/pi.pt`) on the CPU, at idle priority, 4 threads.
+Diagnosis only: the card is not used and the run is not touched. The
+programs read kept copies of the network (`legs/step_006000/pi.pt` first) on
+the CPU, at idle priority, 4 threads. One of them teaches a copy of its head
+there (`head_lesson.py`).
+
+## In short (as of 2026-12-23)
+
+- **The estimate is stuck, and more copying shows no sign of mending it.**
+  Over steps 3,001 to 7,000 its gap to the players has no slope, while the
+  moves' KL kept falling.
+- **The probable cause, not shown:** no loss trains the row its head reads.
+- **What it costs, by a first-order model no match has tested:** a round of
+  self-play teaches about 0.70 (0.60 to 0.80) of what it would with the
+  small network's estimates.
+- **The averages of the weights steady it** and close about a quarter of
+  its gap to the players, not the rest.
+- **Proposed, for the user's word:** (1) teach its head the odds the small
+  network logged, not the results: +0.04 expected, between 0 and +0.08.
+  (2) Let a tenth of that lesson into the rest of the network: very likely
+  needed, its gain not known. Nothing is in force.
 
 ## What is read, and what each outcome means
 
@@ -17,10 +34,13 @@ Written on 2026-12-22 at 18:09, before any reading of `value_probe.py`'s
 output.
 
 `value_probe.py` runs whole stored game-sides forward, one side a game, from
-the 320 games that stand last in the teaching's order, which it has not been
-taught. At every decision it keeps the network's own output rows: the global
-row, which the win estimate's head reads, and the means of the unit rows, the
-hex rows and the memory's, and the end-of-turn row.
+the 160 games that stand last in the teaching's order, which it has not been
+taught (320 stood here until 2026-12-23; the command is `value_probe.py
+--sides 160 --bf16`, with `--groups 7` for the first 56 game-sides and
+`--groups 14` for all 112). At every decision it keeps the network's own
+output rows: the global row, which the win estimate's head reads, and the
+means of the unit rows, the hex rows and the memory's, and the end-of-turn
+row.
 
 `read_probe.py` then fits a straight line (a ridge) from each of those rows
 to the estimate the player logged, on some game-sides, and reads it on
@@ -68,6 +88,11 @@ the players' error, and no row beats the global row's line by 0.05. The
 control passes: the same fit finds the small network's knowledge in its
 global row (0.504 against 0.484).
 
+(2026-12-23: part of the fault is the head's after all, as the first outcome
+has it. On twice the games, its own head taught the odds from the global row
+alone stands 0.049 ± 0.021 above the players' error after 1,000 steps, where
+it stands 0.088 ± 0.023 above it today. The rest is still the row's.)
+
 **Its wording, "the network does not know", is too strong.** A first
 version of this section said so, with "more games would not change it" and
 "what its estimate misses is not in its rows either". An independent
@@ -82,7 +107,8 @@ figures, derived again by `rows.py` (`rows.txt`):
   they explain 74 and 75% (+6 and +7 points, each ± 3).
 - **The line still improves with more games:** it explains 57, 62, 66 and
   68% from 12, 24, 36 and 48 game-sides, the same ones read each time.
-  (The first version drew new ones at each size.)
+  (The first version drew new ones at each size.) On all 112 it explains
+  73% from 48 and 75.5% from 96 (reading 4 below).
 - **Some of the miss is noise.** From one decision to the next the estimate
   moves by more than 0.3 at 15.6% of the decisions, the players' at 2.4%.
   An average of its own estimates so far, its six weights fitted on other
@@ -92,14 +118,15 @@ figures, derived again by `rows.py` (`rows.txt`):
   reads only 58 to 76% from its own other rows.
 
 What stands: most of what it misses was not found by simple readings of its
-rows. The reviewer's fit on planted answers puts a perfect line from the
-global row at 74 to 80%, so a better head alone cannot be expected to pass
-that.
+rows. On all 112 game-sides a line finds a third of it (reading 4 below), so
+the row holds more than its head reads out, and two thirds are still not
+found.
 
 **Where the miss is.**
 
 - **In the row the head reads.** A line explains 30 points less from the
-  larger network's global row than from the small one's (± 5). From the
+  larger network's global row than from the small one's (± 5) when it learns
+  from 48 game-sides, and about 21 less when it learns from 96. From the
   four other rows it explains 1.5 to 9.4 points less by the first review's
   pairing, each with an error of 3 to 5, so none of those is resolved.
 - **The probable cause:** no loss trains that row, in the last layer, in
@@ -112,14 +139,17 @@ that.
   players': 0.975 and 0.828, 0.577 and 0.412, 0.270 and 0.209.
 
 **These games are kind to it.** Its gap to the players is 0.125 ± 0.039
-here and 0.188 in the run's log at the same lengths. The longest game-side
-read has 327 decisions. In the run's steps whose longest game-side passes
-600, the gap is 0.245 ± 0.021 (155 steps since step 3,001).
+on the first 56 and 0.188 in the run's log at the same lengths. The longest
+of them has 327 decisions. In the run's steps whose longest game-side passes
+600, the gap is 0.245 ± 0.021 (155 steps since step 3,001). On all 112 it is
+0.088 ± 0.023, the longest of 942 decisions. And step 6,000's copy is one of
+the better ones: on the probe's fixed games its error is the fifth lowest of
+46 since step 3,001. So the paces below are upper figures.
 
 **Self-play is not expected to mend it.** There too the value's lesson
 stops at the head. Over the small network's 1,040 rounds its error against
-the results did not move: 0.533 ± 0.005 over the first 80 rounds and 0.532 ± 0.005 over
-the last 80, a slope of +0.0005 ± 0.0004 per 100 rounds
+the results did not move: 0.533 ± 0.005 over the first 80 rounds and 0.532 ±
+0.005 over the last 80, a slope of +0.0005 ± 0.0004 per 100 rounds
 (`wesnoth_runs/simple_loop/progress.jsonl`). It may have had nothing left to
 gain; it shows no sign that the loop teaches it.
 
@@ -158,19 +188,97 @@ estimate reads 0.74 ± 0.03.
    what is wanted, and letting any of the lesson into the network waits for
    a reading at the hand-over.*
 
-   **Read so far (21:02, 32 of the 56 game-sides): 0.735 against 0.732**
-   for the weights of record on the same games (+0.002 ± 0.011), though its
-   moves are nearer the players'. The average does not mend the estimate.
+   **Read at 00:50 on 2026-12-23: 0.742 against 0.739** for the weights of
+   record on the same 56 game-sides (+0.002 ± 0.008, over the games only),
+   under the 0.87. Its moves are nearer the players' (KL 0.49 against 0.59)
+   and its error is the same (0.610 against 0.609).
+   - **But step 6,000's copy is one of the better ones** (above). Over the
+     nine readings of the probe's fixed games from step 5,400 to 7,000 the
+     weights of record err by 0.711, the 0.99 average by 0.645 and the
+     0.998 one by 0.636 (0.067 and 0.075 less, each ± 0.027).
+   - So averaging steadies the estimate and closes about a quarter of its
+     gap to the players (0.432 there). The rest stays.
 3. **Step 3,000's network** on the same 56 game-sides: whether copying the
    moves has been teaching its rows who is winning. *If the line from the
    global row explains at least 5 points more at step 6,000 than at step
    3,000, by more than two standard errors, it has, and more copying would
-   teach more.* (Changed at 21:05, before the reading: two networks' lines
-   differ by an error of about 5 points, so only 9 points or more would
-   show. Anything less, and the reading cannot tell.)
+   teach more. Otherwise nothing in 3,000 steps did, and none is expected
+   from the next ones.* (Changed in the commit of 21:02, before the reading:
+   two networks' lines differ by an error of about 5 points, so only 9
+   points or more would show. Anything less, and the reading cannot tell.)
+
+   **Read at 00:50 on 2026-12-23: no gain is shown.** The line explains
+   66.8% at step 6,000 and 67.9% at step 3,000 (-1.1 points, ± 1.6 with the
+   fitted lines held still, and ± 2.5 to 4 with their fitting noise in it by
+   the review's count). By the changed rule the reading cannot tell. By the
+   rule as first written the answer is no, with a gain of 5 points about two
+   errors away. The change had taken the error of a comparison between two
+   different networks' lines (they differ by 30 ± 5 points) for that between
+   two copies of one network, which is smaller.
+   - **No gain is shown in any other row:** unit rows -2.0 ± 1.5 points, hex
+     rows -0.6 ± 1.8, end of turn -0.4 ± 1.9. The memory's, +3.3 ± 7.2, is
+     too rough to say. Added to the network's own estimate, each row's line
+     reads 1 to 5 points higher at step 6,000, none by two errors.
+   - Over the same 3,000 steps the moves' KL on these games fell from 0.84
+     to 0.59. So the copying got much better, and nothing here says it
+     taught the network more of who is winning, as far as a line can see.
+   - **Its own estimate reads better at step 6,000 on these games** (error
+     0.609 against 0.739, 0.130 ± 0.034 less; pace 0.74 against 0.66). The
+     probe's own 15 game-sides read the same two copies alike (0.625 and
+     0.621). The run's log reads the same gap to the players around both:
+     0.152 ± 0.026 over the 50 steps around step 3,000 and 0.149 ± 0.022
+     around 6,000. Over steps 3,001 to 7,000 that gap has no slope (+0.0009
+     ± 0.0037 per 1,000 steps). So it is taken for the difference between
+     two copies on these games, not for progress. On the probe one copy's
+     error stands 0.074 from the mean (one standard deviation since step
+     3,001), with no slope either (-0.0007 ± 0.0078). (`log_gap.py`.)
 4. **More game-sides for step 6,000**, as far as the evening goes: the
    share the line explains with twice the games. It says how much teaching
    the head alone could give. No rule hangs on it.
+
+   **Read at 01:00 on 2026-12-23: 112 game-sides, 27,905 decisions. The row
+   holds more than the first 56 showed.**
+   - Learned from 96 game-sides, a line from the global row explains 75.5%
+     by itself, and 73% from 48 of the same. Added to the network's own
+     estimate it brings 68.9 to 79.6% (+10.6 ± 1.2 points) and recovers a
+     third of the miss. The unit, hex and end-of-turn rows read the same (79
+     to 80% with the estimate), the memory rows less (74%).
+   - **The pace with that line is 0.84 against 0.75** (`line_by_games.py`,
+     the mean of four ways of parting the games). The gain is +0.04 ± 0.01
+     learned from 24 game-sides, +0.07 ± 0.01 from 49 and +0.09 ± 0.01 from
+     98: still rising, more slowly.
+   - The 18% and the +0.04 of 2026-12-22 come from the first 56 game-sides,
+     which are shorter (184 decisions a side against 314), parted in one
+     way. How they are parted alone moves the pace by 0.02.
+
+**Two more, written at 01:19 on 2026-12-23,** as the programs that gather
+their data started. The parts in brackets were added at 01:51, after the
+review and before either was read.
+
+5. **Whether the first step's gain carries to the network's own games.**
+   Self-play starts from games of its own; the odds are taught on the small
+   network's. `own_games.py` runs the 16 games of step 4,000 through step
+   6,000's network and keeps its rows. Its head, taught the odds on all 112
+   stored game-sides (`head_lesson.py`'s way, below), then reads them beside
+   the head as it stands. The pace is against the small network's estimates
+   of the same positions, its error over the 16 games, for the 0.998
+   average of the head after 1,000 steps, the mean of four orders of the
+   stored game-sides. *It carries if the taught head's pace is above today's
+   by more than two standard errors of their paired difference. At or below
+   today's, the first step does little for self-play, and the user is told
+   so. Between the two it is not shown.* [*Nor is it where the two standard
+   errors around the reading hold both 0 and +0.05. A head taught the
+   results for as long is read beside it: what that one gains too is not
+   the odds' doing, and is told as such.*]
+6. **These programs against the run's own reading** (`same_games.py`): the
+   15 held-out game-sides of the run's probe, read by the copy of step
+   6,000 on the CPU. The run logged on the card, for the same copy and
+   games, an error of 0.6252, a KL of 0.6772 and 4,956 decisions. *Within
+   0.01 of both* [*and with the same number of decisions*]*, the programs
+   here read what the run reads. Further apart, every figure of this record
+   waits for the cause.* [*A pass leaves the smaller gap of the stored
+   game-sides, 0.088 against 0.15 to 0.20 in the run's log, to the games and
+   the copy: the paces here are then upper figures.*]
 
 ## What it costs self-play
 
@@ -189,6 +297,10 @@ over the root of the noise.
 | at half its squared distance from the players' | 0.87 | 1.03 | 0.85 ± 0.02 | 0.78 ± 0.04 |
 | none (0 everywhere) | 0.43 | 1.37 | 0.37 ± 0.02 | 0.35 ± 0.05 |
 
+**On all 112 game-sides (2026-12-23)** its own estimate's pace is 0.75 ±
+0.02, and 0.84 ± 0.02 with the line (reading 4). The table's 0.78 is one way
+of parting 56 game-sides, a low one: the mean of four is 0.80.
+
 **The figure to use is 0.70, between 0.60 and 0.80.** A second independent
 review, asked to refute 0.74, re-derived it and read it by two measures of
 its own, one of which takes no estimate for the truth: 0.72 and 0.79 on the
@@ -206,6 +318,56 @@ errors, 0.64 to 0.70 on the network's own games. What it corrected:
   each unit its estimate moves over the next three decisions, the weight
   takes up 0.25 ± 0.09 more than the results bear out (0.14 without the
   two largest games).
+
+## What the first step could give (2026-12-23, not registered)
+
+`head_lesson.py` gives the proposal's first lesson to the network's own head
+of step 6,000, on the kept rows: the run's loss, learning rate and four
+game-sides a step, Adam's memory filled by today's lesson first. Each eighth
+of the 112 game-sides is read by a head taught on the others. The paces, all
+from the same start:
+
+| Taught | Read on | at the start | 200 steps | 400 | 1,000 | 2,000 |
+|---|---|---|---|---|---|---|
+| **the odds** | the last weights | 0.75 | 0.79 | 0.81 | **0.83** | 0.84 |
+| **the odds** | their 0.998 average | 0.75 | 0.76 | 0.78 | **0.82** | 0.85 |
+| the results, as today | the last weights | 0.75 | 0.75 | 0.83 | 0.75 | 0.76 |
+| the results, as today | their 0.998 average | 0.75 | 0.76 | 0.78 | **0.79** | 0.77 |
+
+- **The odds bring the line's gain by the lesson itself:** +0.074 ± 0.008
+  after 1,000 steps for the average, +0.087 ± 0.014 for the last weights
+  (errors over the games, paired; the order of the lesson is not in them).
+  The estimate then moves by more than 0.3 at 8 to 9% of the decisions,
+  where it moves at 15% today.
+- **Most of that is not the odds' doing.** Today's lesson, given the same
+  way, lifts the average by +0.046 ± 0.018 too. The odds are ahead of it by
+  +0.028 ± 0.014 after 1,000 steps, and by +0.075 ± 0.020 after 2,000, when
+  the same 98 game-sides have come round 82 times and the other head has
+  learned their results by heart. The review's own program, with other
+  seeds and parts, reads +0.081 ± 0.008 for the odds and +0.070 ± 0.015 for
+  the results after 1,000 steps.
+- **In the run, today's lesson has brought nothing since step 3,000.** So
+  the simulation is kind to any lesson. Its rows stand still, where in the
+  run every step moves them and the head has to follow. A head 400 steps
+  old loses 0.07 to 0.08 on today's rows, as much as the lesson brings here.
+  The review's program found no cost for the odds on rows that move, but
+  along one straight line, which is easier to follow than the run's motion.
+- **For the odds speaks their smaller noise.** Their push on the head, four
+  game-sides at a time, is 3.2 times smaller than the results' and points
+  the same way (cosine 0.87, 56 groups, by the review's count). So they
+  should follow moving rows better.
+- **On the error against the results,** which does not take the small
+  network for the truth, the two lessons do the same after 1,000 steps:
+  -0.039 ± 0.010 for the odds and -0.033 ± 0.024 for the results.
+- **On the 56 game-sides the proposal's rule reads,** the odds' average
+  gains +0.058 ± 0.012 after 1,000 steps and +0.081 ± 0.017 after 2,000, to
+  0.82. That is +0.022 ± 0.018 and +0.056 ± 0.025 more than today's lesson
+  given the same way.
+
+**So the forecast for the run is +0.04 after 1,000 steps, between 0 and
++0.08:** the odds' gain here is its ceiling, and what they gain over today's
+lesson is the part shown to be theirs. It is what this record said on
+2026-12-22 from the line alone.
 
 ## How hard each lesson would push on the shared layers
 
@@ -243,10 +405,10 @@ push, about 1,000 steps long, does not know the new one.
 |---|---|
 | The odds as the target, the lesson let through whole | Out: my first draft. It would make the steps 3 to 4 times too large at first, then take a fifth to a third of the moves' pace. |
 | The result's lesson let through | Out. Whole, its push is about 16 times the moves' in squares; a tenth would take 6 to 13% of the moves' pace for a lesson that is mostly chance. The value's loss in the shared layers, 94 to 99% of each update, is one of the two causes `docs/plan_20260904.md` gives for the earlier self-play's failure. |
-| **1. The odds as the target, the head alone as today** | First. The moves are taught as before. A small gain: about 0.04 of pace by the line. |
-| **2. A tenth of that lesson let through** | Second, and by these readings it will be needed: the best line from the row the head reads would explain 74 to 80%, a pace of about 0.78 to 0.82. It costs 2 to 4% of the moves' pace for as long as it lasts, 1 to 3 Elo. |
+| **1. The odds as the target, the head alone as today** | First. The moves are taught as before. +0.04 of pace expected within a leg, between 0 and +0.08. |
+| **2. A tenth of that lesson let through** | Second, if the first leaves the pace under 0.87. That is very likely: on the 56 game-sides the rule reads, the simulation ends at 0.82. No gain from copying alone is shown in 3,000 steps (reading 3), so a lesson that reaches the rows is the next thing to try. Whether it works is not known. It costs 2 to 4% of the moves' pace for as long as it lasts, 1 to 3 Elo. |
 | The small network's estimates in the larger one's self-play | The fallback. The full pace at once and nothing changed in the teaching, but a second network in the loop for good, whose judgement stays where it is. It goes against the user's choice of 2026-11-12 (the network's own estimate alone, `docs/training_dynamics_theory_20261111.md`) and Principle 3. |
-| Nothing | Self-play learns about 0.7 as much from each round as it could. |
+| Nothing | By the model, a round of self-play teaches about 0.7 of what it would with the small network's estimates. |
 
 **Its likeness to what the user turned down.**
 
@@ -256,34 +418,55 @@ push, about 1,000 steps long, does not know the new one.
   small network's opinion and not from what happened. It differs in that
   the odds stand in the stored games already, no second network runs, and
   it ends with the copying: in self-play the head learns from results, as
-  now. The likeness is told to them with the proposal.
+  now. The likeness was told to them with the proposal.
 - On 2026-11-23, a one-off refit of the small network's value head on the
   loop's own games ("No. How about we continue with λ = 0.99?"). This is
   no separate fit: it changes what the running lesson aims at, at the same
   rate and on the same games.
+- **Principle 3** says that the training signal is the game's outcome. For
+  the win estimate, both steps put the small network's opinion in its place
+  while the copying lasts. In self-play the outcome teaches, as now.
+- CLAUDE.md's rule that a teacher first wins a PURE match is met: the small
+  network's matches read about +195.6 over the reference (`docs/status.md`).
 
 **The proposal, for the user's word** (how the value is taught is theirs to
 change: `docs/large_network_prereg_20261204.md`, step 5). Nothing below is
 in force. Their yes covers both steps; each is a numbered departure of its
-own, and the numbers below are set in it from the rates of that day.
+own, and the numbers below are set in it from the rates of that day. The
+first step's rule and the condition on the second were changed on
+2026-12-23, after the simulation above was seen.
 
 "The pace" is `pace.py`'s, of the 0.998 average of the weights kept at a
-leg's end, on the 56 game-sides. The latest weights' estimate swings too
-much from copy to copy: its error on the probe's fixed games moves by 0.064
-(one standard deviation), the 0.998 average's by 0.005.
+leg's end, on the first 56 game-sides (`value_probe.py --sides 160 --groups
+7 --bf16`). The latest weights' estimate swings too much from copy to copy:
+its error on the probe's fixed games moves by 0.065 (one standard deviation
+since step 5,201), the 0.998 average's by 0.006.
 
 1. **`--value-odds`, in a stop of its own** once the averages' match of
    step 7,000 has ended.
    - It decides nothing about the moves and leaves the averages' reading
      (item 15) as it is.
-   - **Kept** if the pace at the first leg's end with 900 steps or more
-     behind the change reads above that of the last leg's end before it.
-     **Undone** if not: the head goes back to the results.
+   - **Before it,** the pace of the 0.998 average of the last leg's end is
+     read, and written with the forecast. So far only the 0.99 one has been
+     read (0.742, at step 6,000).
+   - **Forecast:** +0.04 over that, between 0 and +0.08, at the first leg's
+     end with 900 steps or more behind the change.
+   - **Kept** if the pace there is above it by more than two standard errors
+     of their paired difference (one is 0.01 to 0.02). If it is not, it is
+     read once more at the next leg's end: kept if above by more than one
+     standard error, **undone** if not, and the head goes back to the
+     results. A real gain of 0.04 is then undone about once in 10 times at
+     most, and a change that does nothing is kept about once in 5. Keeping
+     one costs the moves nothing. (Until 2026-12-23 the rule asked only for
+     "above", at one reading.)
+   - **If it is undone, the second step does not start,** and both go back
+     to the user.
    - Beside it, deciding nothing: the error against the results, which does
-     not take the small network's estimates for the truth.
+     not take the small network's estimates for the truth, here and on the
+     run's probe.
 2. **`--value-odds --value-through 0.1`, from step 9,201 at the earliest,**
-   when both averages have been read, unless the pace has reached 0.87
-   (half of the way from step 6,000's 0.74 to 1).
+   when both averages have been read and the first step is kept, unless the
+   pace has reached 0.87 (half of the way from step 6,000's 0.74 to 1).
    - **Back to copies** of the state and the averages, kept at the stop
      before it, if over the first 100 steps the moves' KL in the log stands
      more than 0.15 above the 200 steps before. Between such stretches it
@@ -298,9 +481,11 @@ much from copy to copy: its error on the probe's fixed games moves by 0.064
      games change, and such a fall carries an error of 0.013.)
    - **Kept** if the pace at the second leg's end after it is above that of
      the last leg's end before it by more than two standard errors of their
-     paired difference. If it is not, it is read once more two legs later,
-     and the share is set back to 0 if it still is not. No gain can be
-     forecast: nothing has been taught this way at this size.
+     paired difference, and by more than the head alone gained over the leg
+     before the change, since that gain may still be going on. If it is not,
+     it is read once more two legs later, and the share is set back to 0 if
+     it still is not. No gain can be forecast: nothing has been taught this
+     way at this size.
    - The legs' matches cannot see a cost of 1 to 3 Elo. They catch a
      collapse: a match more than 30 Elo below the one before it (two
      standard errors of two matches' difference) sets the share back to 0.
@@ -310,7 +495,17 @@ tool, off by default, not in `main` and not in the run. Its first form was
 reviewed and replaced. The present form was reviewed in turn: with the
 options off the tool wrote the same weights and state as `main`'s, byte for
 byte, and each of the properties above held on the CPU, in float16 too.
-Nothing of it has run on the card. Before the second step the kernel tests are run there
-(`tests/test_hip_kernels.py`, `tests/test_hip_distance.py`: they compare a
-gradient that includes the value's outputs with the CPU's), and its first 20
-steps are read for time and memory.
+Nothing of it has run on the card. Before the second step the kernel tests
+are run there (`tests/test_hip_kernels.py`, `tests/test_hip_distance.py`:
+they compare a gradient that includes the value's outputs with the CPU's),
+and its first 20 steps are read for time and memory.
+
+**Prepared for a yes, and not in force:** `feature/teach-value-odds-on` adds
+the one line that gives the run's command `--value-odds`, and `d18_draft.md`
+is the first step's departure in draft.
+
+**Three independent reviews** read this record on 2026-12-23 before it was
+committed. They reproduced its figures with programs of their own and took
+back several of its conclusions: a forecast of +0.07 for the first step,
+"more copying teaches it nothing" as a fact, and "the average does not mend
+the estimate" from one good copy.

@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-22.
+Last updated 2026-12-23.
 
 ## Now (2026-12-21)
 
@@ -675,9 +675,16 @@ both sides, 3,200 decisive games on the same seeds:
   teaches about 0.7 of what it would with the small network's estimates.
   - **Proposed, waiting for the user's word:** (1) the head is taught the
     odds the small network logged at each decision, not the game's result;
-    (2) from step 9,201, a tenth of that lesson reaches the rest of the
-    network. By the readings the first will not be enough. Code on
+    (2) from step 9,201, if the first helps and does not bring enough, a
+    tenth of that lesson reaches the rest of the network. Code on
     `feature/teach-value-odds`, off by default.
+  - **Read since** (2026-12-23). More copying shows no sign of mending the
+    estimate: between steps 3,000 and 6,000 the network came much closer to
+    the players' moves, and no reading shows it knows more of who is
+    winning. The averages of the weights steady the estimate and close
+    about a quarter of its gap to the players. By a simulation on stored
+    games the first step should add about 0.04 to the 0.7 (between 0 and
+    0.08), and the second is very likely needed.
   - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").
@@ -1449,7 +1456,11 @@ both sides, 3,200 decisive games on the same seeds:
           lower. The averages' code keeps nothing between probes,
           so the cause is not established. The seventh leg's five
           pairs of probes are read for it. The machine has 33 GB
-          free, and a leg's process is new.
+          free, and a leg's process is new. (Read on 2026-12-23:
+          10,160 MB at the fifth pair, under the 11,300 to 11,900 of
+          a creep at the earlier rates. The other four were not read,
+          so a slower one is not excluded; the eighth leg's process
+          is sampled from its start.)
         - **Before the averaged weights' match is read:** it plays
           the average at decay 0.998 (the lower KL at step 6,000:
           0.5534 against 0.5657). The probe's gap there is 0.1238

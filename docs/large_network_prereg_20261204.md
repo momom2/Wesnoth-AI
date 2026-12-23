@@ -8928,3 +8928,44 @@ they raise it.
     to be made). It decides nothing. Pause F's paired test read 5.25% and
     the plain reading 4.2%, and the groups on both sides of the change were
     alike to 0.7%.
+
+- **2026-12-23, 01:52: the seventh leg's steps have ended (step 7,000, at
+  00:42), and three readings.** Nothing in the run is changed.
+  - **The stop goes as planned.** The leg's match plays since 00:49:22, the
+    STOP of item 17's program stands since 00:49:32, and the averages'
+    match follows by itself.
+  - **The averages at step 7,000:** on the probe the 0.998 average reads a
+    KL of 0.5169, the 0.99 one 0.5327, the weights of record 0.6345. So
+    the 0.998 average plays. What is expected of it, on `main` before it
+    started: +33 to +51 Elo over the leg's own match
+    (`training/metrics/ema_match_20261221/prereg.md`).
+  - **The tool's host memory:** through the averages' probes of step 7,000,
+    the fifth pair in this process, it held 10,160 MB. Going on as before
+    (+430 to +660 MB from one pair to the next) it would have held 11,300
+    to 11,900. So the creep did not go on at that rate. Whether it stopped
+    or slowed is not known: the first four pairs were not read, since the
+    sampler ended with the session that had started it. The eighth leg's
+    process is sampled from its start, by a program outside the session.
+    It is under line (f)'s 11,300 MB.
+  - **The win estimate**
+    (`training/metrics/value_probe_20261222/README.md`, readings 2 to 4
+    and "What the first step could give"; three independent reviews read
+    them before this entry was written):
+    - **The averages of the weights steady it.** Over the nine probes from
+      step 5,400 to 7,000 they err by 0.64 where the weights of record err
+      by 0.71 and the players by 0.43. At step 6,000 the 0.99 average is
+      worth as much to self-play as the weights of record (+0.002 ± 0.008
+      of pace), whose copy there is one of the better ones.
+    - **More copying shows no sign of mending it.** A line from the row the
+      head reads finds no more of who is winning at step 6,000 than at step
+      3,000 (-1.1 ± 1.6 points), while the moves' KL on the same games fell
+      from 0.84 to 0.59. By the reading's own rule it cannot tell. Over
+      steps 3,001 to 7,000 the estimate's gap to the players has no slope
+      (+0.0009 ± 0.0037 per 1,000 steps).
+    - **The proposal's first step, simulated on the stored games:** the
+      head taught the odds for 1,000 steps gains 0.07 of pace on games it
+      was not taught, and the head taught the results for as long gains
+      0.05 there, which in the run it does not. So +0.04 is expected,
+      between 0 and +0.08: a little, as the entry of 20:45 had it. The
+      second step is very likely needed.
+    - The proposal waits for the user's word, as before.

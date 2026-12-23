@@ -1,0 +1,69 @@
+# Departure 18, a draft: the value's head is taught the odds
+
+**Not in effect.** It is step 1 of the proposal in `README.md` and waits for
+the user's word. On their yes, the session that owns the run copies it into
+`docs/large_network_prereg_20261204.md` as item 18, with the date, the step
+and the pin, before the stop. Written on 2026-12-23.
+
+## What changes
+
+- The chain's own list of the teaching's arguments gains `--value-odds`
+  (branch `feature/teach-value-odds-on`: that line, the test that follows
+  the list down to the tool, and the option's code).
+- The value's head then learns, at each decision, the odds the player logged
+  there, not the game's result. The gradient stops at the head, as today.
+- What teaches the moves is the same to the bit
+  (`tests/test_pg_value_lesson.py`).
+- **What the log says from then on:** each step's row holds `value_odds:
+  true`. Its `value_ce` is against the odds and does not compare with the
+  rows before. Its `value_se` stays the error against the results, and so do
+  the probe's and the averages' readings.
+
+## The stop
+
+- **When:** a stop of its own, once the averages' match of step 7,000 has
+  ended and the run has taken 100 steps again. Never while a leg's match
+  plays, and not within 100 steps of a leg's end.
+- **The pin:** `main` at the merge of that branch, with a green CI run of
+  its own. On 2026-12-23 the code folders between 8727e953 and it differ in
+  the option's files (`tools/pg_teach.py`, `tools/pg_game_pass.py`,
+  `wesnoth_ai/model.py`, `wesnoth_ai/pg_loss.py`), their tests, comments in
+  three runners and the version. Read again on the day.
+- **Before it:** the chain's test at the pin passes in CI. It hands the
+  chain's real list to the tool's real parser, so an argument the tool would
+  refuse is found there. In the run, a refused argument would end the tool
+  with exit 2, which reads as an ordinary stop.
+- **The fallback:** a program outside the session starts the run again as it
+  was, 30 minutes after the stop, if nobody has acted (the lesson of
+  2026-12-20). The session's first act at the stop is to switch it off.
+- **After it:** the first step's row names the lesson. The first 20 steps'
+  time a decision stands within the spread of the 200 before.
+
+## The number that decides, and the way back
+
+As in the README's proposal, step 1: the pace of the 0.998 average of the
+weights kept at a leg's end, on the first 56 game-sides. The forecast, the
+line, the second look and the undoing are written there.
+
+- **Its base is read before the stop** and written into the departure: the
+  0.998 average kept at the last leg's end before it (step 7,000's, if the
+  stop comes before step 8,000).
+- **Kill criteria.** The head's lesson does not touch the moves, so any of
+  these is a bug. The pin goes back at once and the cause is read:
+  - the 0.99 average's KL on the probe rises by more than 0.02 from one
+    reading to the next (it fell at each of the eight since step 5,400, by
+    0.004 to 0.016);
+  - a step's row in the log does not hold `value_odds: true`.
+
+  Otherwise the run's own guards stand.
+- **Going back** is a checkout of 8727e953 at a stop. The option is in the
+  log's rows and in no state the tool saves, so the state goes on as it is.
+- **What stands:** departure 15's averages and its rule (its statistic is the
+  moves' KL), departure 16's mode, the levels of the card, `LAUNCH_WAIT`'s
+  rules.
+
+## Not shown before it runs
+
+- The lesson on the card. The tests are on the CPU.
+- The gain in the run, where the rows move under the head (the README's
+  "What the first step could give" says what the simulation leaves out).

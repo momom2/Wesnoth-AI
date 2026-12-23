@@ -1,0 +1,12 @@
+56 game-sides, 10295 decisions both have read; share of the players' estimate explained
+  its own estimate         large_6000_a 0.678, large_3000_a 0.588: +0.090 +- 0.025
+  global, the line alone   large_6000_a 0.668, large_3000_a 0.679: -0.011 +- 0.016
+  global, with its own     large_6000_a 0.727, large_3000_a 0.718: +0.010 +- 0.019
+  unit, the line alone     large_6000_a 0.664, large_3000_a 0.684: -0.020 +- 0.015
+  unit, with its own       large_6000_a 0.736, large_3000_a 0.710: +0.026 +- 0.015
+  hex, the line alone      large_6000_a 0.662, large_3000_a 0.668: -0.006 +- 0.018
+  hex, with its own        large_6000_a 0.731, large_3000_a 0.696: +0.035 +- 0.027
+  end_turn, the line alone large_6000_a 0.661, large_3000_a 0.665: -0.004 +- 0.019
+  end_turn, with its own   large_6000_a 0.727, large_3000_a 0.698: +0.029 +- 0.022
+  memory, the line alone   large_6000_a 0.580, large_3000_a 0.547: +0.033 +- 0.072
+  memory, with its own     large_6000_a 0.667, large_3000_a 0.620: +0.047 +- 0.076
