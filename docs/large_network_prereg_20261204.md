@@ -3744,6 +3744,47 @@ session to read it.
         its first round would best start from, and from what level.
       - The number that decides, what follows from it and the kill
         criteria are unchanged.
+    - **Change 2 (2026-12-23, 04:50, at step 7,050; target: the legs'
+      matches from step 8,000 on). The average of the weights plays them,
+      in the last weights' place.**
+      - **What it is.** The chain's teaching command gains
+        `--match-average 0.998` (0.58.0). The 0.998 average that the
+        tool leaves at a leg's end plays the leg's match, under the
+        label `e<step>` and in `matches/ema_<step>/`, and `legs.json`
+        names the weights that played. The last weights are still kept.
+        They play only where the tool left no average with them, which
+        the runner's log says. The tool now leaves none before its decay
+        binds, 498 updates after it began; the run's has had over 1,800.
+        A match cut by a restart goes on from the leg's own copy.
+      - **Why.** The average read 54.6 ± 17.8 Elo above the last weights
+        at step 7,000. It is what self-play is to start from, and a
+        second match a leg would cost 75 minutes of the card.
+      - **Nothing that is trained changes,** and the match keeps its
+        games, its decode, its caps and its cuts. It stays a reading
+        that ends nothing.
+      - **The series.** Step 7,000 holds both players, +48.0 ± 12.4 and
+        +102.6 ± 12.8. From step 8,000 on a leg's gain is read between
+        two matches of the average (a reader of `legs.json` splits its
+        lines by `weights`), so the forecast for the last weights
+        at step 8,000 (about +70) will not be read. For the average:
+        **about +108 Elo at step 8,000, one standard deviation of the
+        reading about 15** (`from_average.py` of
+        `training/metrics/self_play_timing_20261222/`: its KL falls by
+        0.022 to 0.030 nats more, at about 330 Elo a nat, from a level
+        of +99 that counts the legs' matches with its own).
+      - **How it takes effect.** A stop of its own between two steps
+        moves the pin from 8727e953 to e054acd3, whose own CI run 51238551821
+        is green. Between the two, nothing that computes a step differs
+        (read by an independent reviewer with the comments taken out).
+        One program does it, outside any session (`move_pin.py`, beside
+        the run's launcher): it writes the STOP, waits for the run's
+        end, checks the commit out and starts the run. Where the run
+        does not live on it until its first step, the program goes back
+        to 8727e953. It was reviewed the same way. It then passed 21
+        cases with a stand-in run, and two rehearsals with real
+        processes on a clone of the repository, one of them with a new
+        commit that dies at its start.
+      - **The way back:** the option taken out, at a stop.
 
 ## Results
 
