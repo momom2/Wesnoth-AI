@@ -952,6 +952,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     [(args, kwargs)] = built
     assert args[4].probe_every == 100
     assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)
+    assert (kwargs["value_odds"], kwargs["value_through"]) == (True, 0.0)
 
 
 def test_the_averages_lines_for_the_card_reach_torch_as_its_calls_take_them(tmp_path, monkeypatch):

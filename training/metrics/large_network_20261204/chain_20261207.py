@@ -289,6 +289,8 @@ class Chain:
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",
+            # The value's head is taught the odds the players logged at each decision, not the results (departure 18).
+            "--value-odds",
             # Averages of the weights as a reading, read on the probe's games every 200 steps (tools/pg_ema.py).
             "--ema-decays", "0.99", "0.998", "--device", "cuda",
             "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0",
