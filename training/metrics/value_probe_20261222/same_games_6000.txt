@@ -1,0 +1,7 @@
+15 game-sides, 4956 decisions in 4 groups; the run logged 15 and 4956
+  group 1: 489 decisions, 145 s; so far error 0.4614, players' 0.2420, KL 0.6579
+  group 2: 1430 decisions, 577 s; so far error 0.4674, players' 0.3124, KL 0.6774
+  group 3: 3633 decisions, 1756 s; so far error 0.6514, players' 0.4257, KL 0.6860
+  group 4: 4956 decisions, 2476 s; so far error 0.6250, players' 0.4320, KL 0.6773
+here on the CPU: value error 0.6250, players' 0.4320, KL 0.6773 (0 refused decisions left out)
+logged by the run: value error 0.6252, players' 0.4320, KL 0.6772

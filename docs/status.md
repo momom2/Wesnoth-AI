@@ -683,7 +683,9 @@ both sides, 3,200 decisive games on the same seeds:
     winning. The averages of the weights steady the estimate and close
     about a quarter of its gap to the players. By a simulation on stored
     games the first step should add about 0.04 to the 0.7 (between 0 and
-    0.08), and the second is very likely needed.
+    0.08), and the second is very likely needed. On the network's own 16
+    games the odds' lesson carries: +0.063 ± 0.010, where today's lesson
+    given the same way adds +0.014 ± 0.015.
   - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").

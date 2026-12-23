@@ -25,6 +25,7 @@ there (`head_lesson.py`).
   its gap to the players, not the rest.
 - **Proposed, for the user's word:** (1) teach its head the odds the small
   network logged, not the results: +0.04 expected, between 0 and +0.08.
+  On the network's own games the lesson carries (reading 5).
   (2) Let a tenth of that lesson into the rest of the network: very likely
   needed, its gain not known. Nothing is in force.
 
@@ -270,6 +271,21 @@ review and before either was read.
    errors around the reading hold both 0 and +0.05. A head taught the
    results for as long is read beside it: what that one gains too is not
    the odds' doing, and is told as such.*]
+
+   **Read at 02:52 on 2026-12-23: it carries** (`carry_6000.txt`). On the 16
+   games (both sides, 6,977 decisions) the head as it stands reads a pace of
+   0.705 ± 0.039, and the average taught the odds 0.768 ± 0.042: +0.063 ±
+   0.010, paired over the games. The four orders agree to 0.002.
+   - **Here the gain is the odds' doing.** The head taught the results for as
+     long gains +0.014 ± 0.015, and the odds +0.049 ± 0.011 more than that.
+     The results fare worse than in the run in one way: each of the 112
+     game-sides comes round 36 times in 1,000 steps, and their results can be
+     learned by heart. In the run each is new.
+   - **The pace is kind to the odds:** it takes the small network's estimates
+     for the truth, and the odds are the small networks' own. The error
+     against the results is not: -0.033 ± 0.016 for the odds, +0.056 ± 0.045
+     for the results.
+   - The pace after 1,000 steps stays under the 0.87 here too.
 6. **These programs against the run's own reading** (`same_games.py`): the
    15 held-out game-sides of the run's probe, read by the copy of step
    6,000 on the CPU. The run logged on the card, for the same copy and
@@ -279,6 +295,10 @@ review and before either was read.
    waits for the cause.* [*A pass leaves the smaller gap of the stored
    game-sides, 0.088 against 0.15 to 0.20 in the run's log, to the games and
    the copy: the paces here are then upper figures.*]
+
+   **Read at 02:44 on 2026-12-23: it passes** (`same_games_6000.txt`). On the
+   CPU the copy reads an error of 0.6250 and a KL of 0.6773 over the same
+   4,956 decisions. So the paces here are upper figures.
 
 ## What it costs self-play
 
@@ -367,7 +387,9 @@ from the same start:
 **So the forecast for the run is +0.04 after 1,000 steps, between 0 and
 +0.08:** the odds' gain here is its ceiling, and what they gain over today's
 lesson is the part shown to be theirs. It is what this record said on
-2026-12-22 from the line alone.
+2026-12-22 from the line alone. Reading 5 leaves it as it is: on the
+network's own games the odds gain as much (+0.063), again on rows that stand
+still.
 
 ## How hard each lesson would push on the shared layers
 
