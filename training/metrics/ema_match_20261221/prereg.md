@@ -169,3 +169,24 @@ standard error.
   on the same terms, with the labels and folders of that step.
 - The result lands here, whatever it says, with a line in
   `docs/status.md`.
+
+## Step 7,000: what is expected, written before the match is played
+
+Written on 2026-12-23 between 01:10 and 01:46, while the leg's own match
+played and before this one started. The match of step 6,000 was cut on
+2026-12-21 and not read. This one is played at the seventh leg's end on
+the same terms (item 17, change 1, in
+`docs/large_network_prereg_20261204.md`), after the leg's own match,
+which plays since 00:49.
+
+- **The decay is 0.998.** At step 7,000 the probe reads a KL of 0.5169 for
+  it and 0.5327 for 0.99, more than 0.005 apart. The weights of record
+  read 0.6345.
+- **The expected Δ:** the plain gap is 0.1177 nats, which is +33 Elo at 282
+  Elo a nat and +51 at 435. With a standard deviation of about 25, the line
+  of 2·SE(Δ), about 35, is met with a probability of roughly 0.6.
+- **The rate since:** the table above stops at step 5,000 and says the rate
+  falls as the KL falls. Step 6,000's match (+32.2 ± 12.3 at a KL of 0.6772)
+  does not bear that out: 654 ± 312 Elo a nat over the sixth leg, 419 ± 115
+  over steps 4,000 to 6,000. At 419 the gap is worth +49, inside the range
+  above, which stands.
