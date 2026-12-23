@@ -9035,3 +9035,27 @@ they raise it.
     read one directly over this leg.
   - **Next:** the averages' match (0.998, since 01:59:39, until about 03:15),
     then the run by itself.
+
+- **2026-12-23, 03:19: the averaged weights play better, by 54.6 ± 17.8 Elo;
+  the run teaches again.** Nothing that is trained changes.
+  - **The match of step 7,000** (item 17, change 1): the 0.998 average reads
+    **+102.6 ± 12.8 Elo** (515 of 800 decisive games) where the leg's own
+    weights read +48.0 ± 12.4. The difference is above the registered line
+    of 35.7. The result, its checks and what follows:
+    `training/metrics/ema_match_20261221/prereg.md`, "Result at step 7,000".
+  - **The run stood for it** from 01:59 to 03:15. The program that played it
+    started the run again by itself, and step 7,001 was logged before 03:17
+    on 8727e953, in the copies-in-queue mode, with no `LAUNCH_WAIT`.
+  - **To come before the eighth leg's end:** a change to item 17, by which
+    the average plays the legs' matches in the last weights' place. It
+    needs code in the legs' runner, so a pin and a stop. The forecast above
+    for the eighth leg's match, about +70, is the last weights'.
+  - **For the user:** self-play is to start from the average unless they say
+    otherwise. No change of the teaching's rate or of what it trains is
+    recommended.
+  - **Correction to the entries since 2026-12-22, 18:25.** The readings on the
+    CPU beside the run were not at idle priority: the call that lowers it
+    failed without a word, and they ran at the normal one, above the tool,
+    until 03:22 today. Counted by their size, the 249 steps from 18:01 on
+    took 2.4 ± 0.9% longer than the rest of the leg, about ten minutes. The
+    programs are mended (`training/metrics/value_probe_20261222/`).

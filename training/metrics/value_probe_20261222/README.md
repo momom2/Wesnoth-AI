@@ -9,8 +9,12 @@ wanted before self-play starts.
 
 Diagnosis only: the card is not used and the run is not touched. The
 programs read kept copies of the network (`legs/step_006000/pi.pt` first) on
-the CPU, at idle priority, 4 threads. One of them teaches a copy of its head
-there (`head_lesson.py`).
+the CPU, on 4 threads. One of them teaches a copy of its head there
+(`head_lesson.py`). They were meant to run at idle priority and ran at the
+normal one until 2026-12-23 at 03:22: the call that lowers it failed without
+a word. The training's steps beside them, 249 from 18:01 on, took 2.4 ± 0.9%
+longer than others their size, about ten minutes in all. No figure here
+hangs on it.
 
 ## In short (as of 2026-12-23)
 

@@ -64,10 +64,31 @@ model of `../value_probe_20261222/README.md` ("What it costs self-play")
 the two together give four to six weeks. That model is first order and no
 match has tested it, so five to seven stays the figure.
 
+## From the averaged weights (2026-12-23, 03:19)
+
+The averaged weights' match of step 7,000 reads +102.6 ± 12.8 Elo where the
+last weights read +48.0 ± 12.4 (`../ema_match_20261221/prereg.md`). All of
+the above took the last weights. `from_average.py` carries the average on:
+
+- **At step 15,000 it would stand at about +157,** between +112 and +191:
+  eight fits of the KL's fall, at 218 Elo a nat (the straight line from the
+  average to its teachers' point) to 464 (between the two matches). The last
+  weights were taken at +110 there.
+- **Self-play would then catch up with the small network in about three
+  weeks,** in place of five to seven, if a round is worth the same to both.
+  The range is wide, from none to seven weeks: the small network itself
+  stood between +150 and +160 for 190 rounds.
+- **The date does not move.** Early January, about step 15,000, stands, and
+  matters as little as before. Copying alone may now come near its teachers:
+  about +183 at the stored games' end, between +112 and +196.
+- Whether the average's lead holds through self-play's first rounds is not
+  known. The loop's steps are ten times smaller than the teaching's, so its
+  weights should jitter less.
+
 ## Before a switch
 
-1. **The averaged weights' match** (item 17), which says whether to start
-   from an average.
+1. ~~The averaged weights' match~~ (item 17): read, the average plays
+   better. Self-play starts from it unless the user says otherwise.
 2. **Two rounds as a trial,** about five hours: the play and the pass ran at
    this size on 2026-12-18 (pause A); two servers at once, forwards above 8
    positions and the whole runner did not. The loop's runner also needs a
@@ -85,3 +106,4 @@ match has tested it, so five to seven stays the figure.
 - `model_b.py`, `n6_switch.py`, `two_models.py`: the level 45 and 90 days on,
   by the switch step; the second and third are the checkers'.
 - `catchup.py`: the rounds from one level to another.
+- `from_average.py`: the same from the averaged weights (2026-12-23).

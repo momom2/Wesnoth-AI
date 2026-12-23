@@ -13,11 +13,11 @@ the mean over DRAWS ways of parting them, each read by itself.
                                         parted the same way, and their difference with its error
 """
 
-import ctypes
 import glob
 import sys
 
 import numpy as np
+import psutil
 
 D = "C:/Users/momom2/wesnoth_runs/value_probe_20261222/"
 KEYS = ("global", "unit", "hex", "end_turn", "memory")
@@ -120,7 +120,7 @@ def pair(first, second):
 
 
 def main():
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     if sys.argv[1] == "--pair":
         return pair(*sys.argv[2:])
     for name in sys.argv[1:]:

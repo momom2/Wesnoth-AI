@@ -12,10 +12,10 @@ game-sides are twice as long, and more decisions wash out the moves' noise and n
     python push_sizes.py grads_6000.npz
 """
 
-import ctypes
 import sys
 
 import numpy as np
+import psutil
 
 REPO = "C:/Users/momom2/Desktop/perso/projects/wesnoth_ai"
 SMALL = "C:/Users/momom2/wesnoth_runs/simple_loop/round_1024/pi.pt"
@@ -44,7 +44,7 @@ def shared_sizes():
 
 
 def main():
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     d = np.load(sys.argv[1])
     full = shared_sizes()
     drawn = np.maximum(1, full // 40).astype(int)

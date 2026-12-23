@@ -5,7 +5,6 @@ squared error, the KL from the players' moves and the number of decisions have t
     python same_games.py NET STEP [--averages DECAY]
 """
 
-import ctypes
 import json
 import random
 import sys
@@ -14,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, "C:/Users/momom2/Desktop/perso/projects/wesnoth_ai/training/metrics/value_probe_20261222")
 import numpy as np  # noqa: E402  the path comes first
+import psutil  # noqa: E402
 import torch  # noqa: E402
 import value_probe as vp  # noqa: E402
 
@@ -23,7 +23,7 @@ TEACHING = Path("C:/Users/momom2/wesnoth_runs/large_network/teaching")
 def main():
     net, step = Path(sys.argv[1]), int(sys.argv[2])
     decay = float(sys.argv[4]) if len(sys.argv) > 4 else None
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(4)
     kept = json.loads((TEACHING / "config.json").read_text())
     records, players = vp.round_games(vp.RUN, 609, 1027)

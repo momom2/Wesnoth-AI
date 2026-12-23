@@ -5,10 +5,10 @@ of 2026-12-22's first readings, so a change of the games read is told apart from
     python line_by_games.py OUT        a folder of value_probe.py with 112 game-sides
 """
 
-import ctypes
 import sys
 
 import numpy as np
+import psutil
 from pace import DRAWS, Games, read
 from rows import Lines
 
@@ -16,7 +16,7 @@ SIZES, PARTINGS = (24, 49, 98), 4
 
 
 def main():
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     held = read(sys.argv[1])
     v, y, z = np.concatenate([m for m, _ in held.values()]).T
     games = Games(y, z, [len(m) for m, _ in held.values()])

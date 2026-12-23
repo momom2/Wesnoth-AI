@@ -10,7 +10,6 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "4")
 os.environ.setdefault("MKL_NUM_THREADS", "4")
 import argparse
-import ctypes
 import datetime
 import json
 import random
@@ -22,6 +21,7 @@ ROOT = Path(os.environ.get("WESNOTH_ROOT", "C:/Users/momom2/Desktop/perso/projec
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 import numpy as np  # noqa: E402  the root's path comes first
+import psutil  # noqa: E402
 import torch  # noqa: E402  the root's path comes first
 from tools.pg_game_pass import GamePassConfig  # noqa: E402  the root's path comes first
 from tools.pg_pass import network_of, stage_step  # noqa: E402  the root's path comes first
@@ -115,7 +115,7 @@ def main():
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--groups", type=int, default=0)
     a = ap.parse_args()
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)  # idle priority
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(a.threads)
     a.out.mkdir(parents=True, exist_ok=True)
     say = lambda *x: print(datetime.datetime.now().strftime("%H:%M:%S"), *x, flush=True)

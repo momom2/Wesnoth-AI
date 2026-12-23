@@ -29,6 +29,13 @@ where things stand.
     forecast written before that match said about +45, one standard
     deviation about 17. The small network's matches of the same form
     average +195.6.
+  - **The average of its weights plays better** (2026-12-23, 03:14;
+    `training/metrics/ema_match_20261221/prereg.md`): at step 7,000 the
+    0.998 average reads **+102.6 ± 12.8 Elo** (515 of 800), 54.6 ± 17.8
+    above the last weights, over the registered line of 35.7. Nothing
+    that is trained changes. Self-play is to start from the average
+    unless the user says otherwise, and from the next leg on the
+    average plays the legs' matches.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
     games, the stored small networks of rounds 736 to 1040 read a KL
@@ -665,8 +672,10 @@ both sides, 3,200 decisive games on the same seeds:
     sooner whether self-play works at this size.
   - **Theirs to decide.** Until they do, the registered order stands:
     self-play starts by itself when the stored games run out.
-  - **Before it:** the averaged weights' match, two trial rounds, and the
-    win estimate (next item).
+  - **From the averaged weights** (2026-12-23), which play 55 Elo better,
+    self-play would catch up with the small network in about three weeks,
+    in place of five to seven, by a rough estimate. The date stands.
+  - **Before it:** two trial rounds, and the win estimate (next item).
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row
@@ -1493,8 +1502,8 @@ both sides, 3,200 decisive games on the same seeds:
           stepped aside for the user: the losses are the same to the
           bit, the first such reading of the copies-in-queue mode in
           the run.
-        - The averaged weights' match plays since 01:59 (the entry of
-          2026-12-22, 17:50, in the network's log).
+        - The averaged weights' match played from 01:59 to 03:14 and
+          reads +102.6 ± 12.8. The run teaches again since 03:15.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

@@ -17,11 +17,11 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 import argparse
 import copy
-import ctypes
 import sys
 import time
 
 import numpy as np
+import psutil
 import torch
 
 sys.path.insert(0, "C:/Users/momom2/Desktop/perso/projects/wesnoth_ai")
@@ -122,7 +122,7 @@ def main():
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--threads", type=int, default=2)
     a = ap.parse_args()
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(a.threads)
     rows = Rows(a.out)
     ck = torch.load(a.net, map_location="cpu", weights_only=True)

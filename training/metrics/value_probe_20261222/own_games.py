@@ -7,7 +7,6 @@ gives the reference (own_small_1024), a later copy of the larger one its rows on
 """
 
 import argparse
-import ctypes
 import datetime
 import glob
 import os
@@ -17,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
+import psutil
 import torch
 from value_probe import KEYS, GamePassConfig, TeachPass, forward, network_of
 
@@ -31,7 +31,7 @@ def main():
     ap.add_argument("--sides", type=int, default=0)
     ap.add_argument("--stop-at", type=int, default=0)
     a = ap.parse_args()
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(4)
     say = lambda *x: print(datetime.datetime.now().strftime("%H:%M:%S"), *x, flush=True)
     import json

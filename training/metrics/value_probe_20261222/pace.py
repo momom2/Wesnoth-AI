@@ -15,11 +15,11 @@ First order, a model: it leaves out a steady wrong push from the estimate's last
                                     reference
 """
 
-import ctypes
 import glob
 import sys
 
 import numpy as np
+import psutil
 from rows import D, KEYS, Lines
 
 sys.path.insert(0, "C:/Users/momom2/Desktop/perso/projects/wesnoth_ai")
@@ -91,7 +91,7 @@ def with_a_line(v, p, rows, games):
 
 
 def main():
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     own = sys.argv[1] == "--own"
     held = {k: read(k) for k in sys.argv[1 + own:]}
     sides = sorted(set.intersection(*(set(v) for v in held.values())))
