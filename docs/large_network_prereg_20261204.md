@@ -3785,6 +3785,7 @@ session to read it.
         processes on a clone of the repository, one of them with a new
         commit that dies at its start.
       - **The way back:** the option taken out, at a stop.
+      - **In effect since 04:56 on 2026-12-23, from step 7,052.**
 
 ## Results
 
@@ -9100,3 +9101,16 @@ they raise it.
     until 03:22 today. Counted by their size, the 249 steps from 18:01 on
     took 2.4 ± 0.9% longer than the rest of the leg, about ten minutes. The
     programs are mended (`training/metrics/value_probe_20261222/`).
+
+- **2026-12-23, 04:56: item 17's change 2 is in effect, from step 7,052.** The
+  run's code is e054acd3 (0.58.0).
+  - **The stop.** The program wrote the STOP at 04:50:23. The tool ended after
+    step 7,051, probed and saved, the pin moved, and the task started the run
+    again at 04:55:50. No step was taught for two and a half minutes, and none
+    is to be taken again.
+  - **Read after it:** the leg's line names e054acd3 and "copies in the
+    kernels' queue"; no `STOP`, no `LAUNCH_WAIT` and no warning; both averages
+    go on from their own state, 1,851 updates since step 5,200; the chain's
+    command holds `--match-average 0.998`.
+  - **Not seen yet:** the new part of the runner first works at the end of the
+    leg, at step 8,000, about 06:00 on December 24.

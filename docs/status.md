@@ -34,8 +34,10 @@ where things stand.
     0.998 average reads **+102.6 ± 12.8 Elo** (515 of 800), 54.6 ± 17.8
     above the last weights, over the registered line of 35.7. Nothing
     that is trained changes. Self-play is to start from the average
-    unless the user says otherwise, and from the next leg on the
-    average plays the legs' matches.
+    unless the user says otherwise. From step 8,000 on the average
+    plays the legs' matches in the last weights' place (item 17,
+    change 2; in the run's code since step 7,052). The forecast for
+    its match there is about +108, one standard deviation about 15.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
     games, the stored small networks of rounds 736 to 1040 read a KL
@@ -142,7 +144,7 @@ where things stand.
     `--copies-in-queue` there, and the legs' runner reads the display
     driver before each start of the tool in the mode. **The run
     holds the mode from step 5,601** (departure 16, 2026-12-21,
-    07:09; its code is 8727e953, 0.57.0): the runtime waits at no
+    07:09; its code was 8727e953, 0.57.0): the runtime waits at no
     copy and no launch, and the copies run in the kernels' queue.
     Nothing taught changes. The run stood three minutes at step
     5,600 for the move. **Its speed line did not fire at step
@@ -1609,8 +1611,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 8727e953 (0.57.0)
-  since 2026-12-21, 07:08 (94794db3, 0.56.0, from 2026-12-20, 20:08;
+  `wesnoth_runs\worktrees\run-20261207`, detached at e054acd3 (0.58.0)
+  since 2026-12-23, 04:55 (8727e953, 0.57.0, from 2026-12-21, 07:08;
+  94794db3, 0.56.0, from 2026-12-20, 20:08;
   554355c3, 0.54.6, from 2026-12-19, 13:20;
   9bb85614, 0.54.0, from 06:49 that day; b4717c21, 0.53.3, from
   00:48; 698442d7, 0.52.7, before).
@@ -1645,6 +1648,12 @@ both sides, 3,200 decisive games on the same seeds:
     07:08,** at a stop between steps 5,600 and 5,601: the legs'
     copies run in the kernels' queue, and the runtime waits at no
     copy and no launch. What is taught does not change.
+  - **Item 17's change 2 moved it to e054acd3 (0.58.0) on 2026-12-23
+    at 04:55,** at a stop between steps 7,051 and 7,052: the 0.998
+    average of the weights plays the legs' matches. What is taught
+    does not change. The move is one program's work now, outside any
+    session (`wesnoth_runs\tools\move_pin.py`): it goes back to the
+    old commit where the run takes no step on the new one.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).

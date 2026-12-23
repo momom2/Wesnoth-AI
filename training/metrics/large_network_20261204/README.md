@@ -123,5 +123,5 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   keeps two averages of the weights, at decays 0.99 and 0.998
   (`--ema-decays`), read on the probe's games every 200 steps
   (`tools/pg_ema.py`); in the run since step 5,201. The 0.998 average
-  plays the legs' matches in the last weights' place (`--match-average`),
-  from the stop that moves the run's pin to a commit that holds the flag.
+  plays the legs' matches in the last weights' place (`--match-average`)
+  from step 8,000 on; in the run's code since step 7,052.
