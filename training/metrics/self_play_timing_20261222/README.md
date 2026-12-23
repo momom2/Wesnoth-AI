@@ -64,31 +64,51 @@ model of `../value_probe_20261222/README.md` ("What it costs self-play")
 the two together give four to six weeks. That model is first order and no
 match has tested it, so five to seven stays the figure.
 
-## From the averaged weights (2026-12-23, 03:19)
+## From the averaged weights (2026-12-23, corrected at 03:55)
 
 The averaged weights' match of step 7,000 reads +102.6 ± 12.8 Elo where the
 last weights read +48.0 ± 12.4 (`../ema_match_20261221/prereg.md`). All of
-the above took the last weights. `from_average.py` carries the average on:
+the above took the last weights. `from_average.py` carries both on with
+every error drawn (in brackets, the middle 80% of the draws):
 
-- **At step 15,000 it would stand at about +157,** between +112 and +191:
-  eight fits of the KL's fall, at 218 Elo a nat (the straight line from the
-  average to its teachers' point) to 464 (between the two matches). The last
-  weights were taken at +110 there.
-- **Self-play would then catch up with the small network in about three
-  weeks,** in place of five to seven, if a round is worth the same to both.
-  The range is wide, from none to seven weeks: the small network itself
-  stood between +150 and +160 for 190 rounds.
-- **The date does not move.** Early January, about step 15,000, stands, and
-  matters as little as before. Copying alone may now come near its teachers:
-  about +183 at the stored games' end, between +112 and +196.
+- **At step 15,000 the average would stand at about +140** (+120 to +152),
+  the last weights at about +97 (+73 to +111). The average's own KL on the
+  probe falls 0.036 nats a leg now, eight fits give the form of its slowing,
+  and the legs' matches, the average's and the teachers' point give its
+  worth in Elo.
+- **Self-play would then come within 5 Elo of the small network after about
+  five weeks** (two to seven), against six and a half from the last weights:
+  the average saves one to two weeks. That takes 10 to 12.4 rounds a day
+  with no stop, and **a round worth as much to the larger network as it was
+  to the small one at the same level.** No round has been played at this
+  size, so that is the largest unknown.
+- **With the win estimate as it stands** (a pace of 0.6 to 0.8,
+  `../value_probe_20261222/README.md`) it comes to about seven weeks (three
+  to ten).
+- **The date does not move.** `two_models.txt` has a start from the averages
+  too, 45 days on: the best step comes at 8,500 to 12,500 if a round's worth
+  depends on the level, at 21,100 to 23,900 if it depends on the rounds
+  since the switch. Step 15,000 costs 1 to 3 Elo on average in the first
+  case and 7 to 11 in the second.
+- Copying alone would bring the average to about +156 (+123 to +172) at the
+  stored games' end, still under its teachers.
 - Whether the average's lead holds through self-play's first rounds is not
   known. The loop's steps are ten times smaller than the teaching's, so its
   weights should jitter less.
 
+**The first version, of 03:19, said three weeks.** An independent check
+showed that to be the favourable end. It read the small network's curve at
+the edge of a plateau (194 rounds from +157, 355 from +150). It took the
+KL's fall from the last weights' log and not from the average's own rows.
+And it joined the matches across round 609's change of rules, worth 22 ± 20
+Elo by itself.
+
 ## Before a switch
 
 1. ~~The averaged weights' match~~ (item 17): read, the average plays
-   better. Self-play starts from it unless the user says otherwise.
+   better. Self-play starts from it unless the user says otherwise. The
+   chain's own-games command still names `pi.pt`: the departure that makes
+   the switch points it at the average that played the last match.
 2. **Two rounds as a trial,** about five hours: the play and the pass ran at
    this size on 2026-12-18 (pause A); two servers at once, forwards above 8
    positions and the whole runner did not. The loop's runner also needs a

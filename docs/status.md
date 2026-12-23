@@ -673,8 +673,9 @@ both sides, 3,200 decisive games on the same seeds:
   - **Theirs to decide.** Until they do, the registered order stands:
     self-play starts by itself when the stored games run out.
   - **From the averaged weights** (2026-12-23), which play 55 Elo better,
-    self-play would catch up with the small network in about three weeks,
-    in place of five to seven, by a rough estimate. The date stands.
+    self-play would catch up with the small network in about five weeks
+    (two to seven), one to two weeks sooner than from the last weights, if
+    a round is worth the same to both. The date stands.
   - **Before it:** two trial rounds, and the win estimate (next item).
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has

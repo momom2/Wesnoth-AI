@@ -210,7 +210,7 @@ little over the +33 to +51 expected.
 - **With the shared seeds counted** the difference is surer: over the 799
   games both matches hold, with the same maps, factions and leaders, the
   average wins 0.076 ± 0.020 more a game (3.7 errors). The two results of a
-  seed correlate at 0.30.
+  seed correlate at 0.30 (`pair_matches.py`, `pair_007000.txt`).
 - **A nat that averaging removes is worth what a nat of training is:** 464 ±
   151 Elo here, 409 ± 90 between the legs' matches of steps 4,000 and 7,000.
 
