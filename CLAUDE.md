@@ -257,6 +257,11 @@ The user's, with dates. Ask before acting against one.
   legs run serialized, the file removed or not, until a fresh order
   test's verdict on the driver then installed, ended after that start,
   is tracked at a new pin.
+- **The simple loop's pass takes the same option,**
+  `scripts/simple_loop_local.py --copies-in-queue --order-test DIR`,
+  under the same rules: the two runners share the guard
+  (`scripts/unwaited.py`), whose files stand in the loop's directory.
+  No run has used it yet. A run takes it up by a numbered departure.
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
   logged. The legs' runner, the simple loop's and a match read it from
@@ -329,9 +334,11 @@ The user's, with dates. Ask before acting against one.
 - **`scripts/`, the runners:**
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds; `simple_loop_play.py`, a round's games), `teach_legs_local.py`
-    and `teach_local.py` (the larger network's teaching; `mode_driver.py`,
-    the display driver its copies-in-queue mode runs on; `stop_at_step.py`,
-    a STOP written after a given step's row), `match_local.py`
+    and `teach_local.py` (the larger network's teaching; `stop_at_step.py`,
+    a STOP written after a given step's row), `unwaited.py` (the guard of
+    a tool whose launches do not wait, for the legs and the loop's pass;
+    `mode_driver.py`, the display driver the copies-in-queue mode runs
+    on), `match_local.py`
     (`match_sides.py`, its two sides), `local_machine.py`,
     `gpu_yield.py`, `windows_api.py` (read in process: the card's memory
     counters, for every runner's yield check and the teaching's choice of

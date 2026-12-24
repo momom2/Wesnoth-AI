@@ -352,7 +352,7 @@ def test_the_order_tests_run_each_setting_in_turn_and_stop_at_a_fault(tmp_path, 
     --log-reduce runs the reduction once more under the API log and counts
     its fills."""
     from scripts.local_machine import RESET_CHECK_TIMED_OUT
-    from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN
+    from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN
     events = []
     quiet(tests_runner, monkeypatch, events)
     monkeypatch.setenv("AMD_SERIALIZE_COPY", "3")
@@ -459,7 +459,7 @@ def test_the_order_test_starts_no_program_once_the_stop_or_its_leg_open_is_not_i
     LEG_OPEN the test's own: else no later program runs (exit 2, not a
     fault). Its own LEG_OPEN is removed; another's is left standing, and
     the STOP file is never touched."""
-    from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN
+    from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN
     events = []
     quiet(tests_runner, monkeypatch, events)
     args = ["--run", str(stopped_run), "--stop-prefix", "pause E", "--pinned-root", str(tmp_path / "worktrees")]
@@ -506,7 +506,7 @@ def test_the_checks_count_the_runs_programs_and_each_other_as_alive(monkeypatch)
     alive when a check starts, so that one job is on the card at a time.
     The markers in the run's folder are the legs' own, and a stop is read
     as an ordinary one only before half the process's cut."""
-    from scripts import teach_legs_local as tl
+    from scripts import unwaited
     marks = load("check_marks")
     asked = []
     monkeypatch.setattr(marks._pause_a, "tools_alive", lambda names: asked.append(names) or ["pid 7: speed_check.py"])
@@ -517,5 +517,5 @@ def test_the_checks_count_the_runs_programs_and_each_other_as_alive(monkeypatch)
         assert name in asked[0], name
     for runner in ("run_pause_a.py", "run_pause_c.py", "run_pause_d.py", "run_pause_e.py", "run_pause_f.py"):
         assert any(name in f"python {runner} --check-relaunch" for name in asked[0]), runner
-    assert (marks.LEG_OPEN, marks.LAUNCH_WAIT) == (tl.LEG_OPEN, tl.LAUNCH_WAIT)
+    assert (marks.LEG_OPEN, marks.LAUNCH_WAIT) == (unwaited.LEG_OPEN, unwaited.LAUNCH_WAIT)
     assert marks.suspect_stop(450.0, 15.0) and not marks.suspect_stop(449.0, 15.0)

@@ -15,8 +15,9 @@ docs/large_network_prereg_20261204.md, step 5):
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
    reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
    average of the weights plays the matches (item 17, change 2);
-7. the simple loop from the network the teaching leaves, with the larger
-   shape's settings and no last round (the same registration, step 7).
+7. the simple loop from the network that played the teaching's last match
+   (the average of the weights since step 8,000), with the larger shape's
+   settings and no last round (the same registration, step 7).
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -36,18 +37,19 @@ larger network's own games until their parts are read (departure 6 of the
 larger network's registration, 2026-12-14). A step of the teaching
 starts keeping its layers together under 3,400 MB, which is faster and
 takes more of the card, and the steps after it go on under 3,700 MB
-(departures 9 and 10, 2026-12-14). The teaching's copies go in the
-kernels' queue, and the runtime waits at no copy and no launch, until
-anything goes wrong (scripts/teach_legs_local.py, "The wait for the card";
+(departures 9 and 10, 2026-12-14). The copies of the teaching, and of
+the loop's pass in step 7, go in the kernels' queue, and the runtime
+waits at no copy and no launch, until anything goes wrong
+(scripts/unwaited.py, "The wait for the card";
 training/metrics/no_drain_20261219/README.md, the copies-in-queue mode), and
 only on the display driver of the order test whose verdict.json this
 checkout tracks: pause E's, PASS on 2026-12-19
 (training/metrics/pause_e_20261219/result/order). On another driver, or
-after a start of the display driver logged since the anchor, the legs run
+after a start of the display driver logged since the anchor, they run
 serialized until an order test's verdict on the driver then installed,
 ended after that start, is tracked at a new pin (scripts/mode_driver.py,
-AGAIN; scripts/teach_legs_local.py, "The driver the copies-in-queue mode
-runs on").
+AGAIN; scripts/unwaited.py, "The driver the copies-in-queue mode runs
+on").
 """
 from __future__ import annotations
 
@@ -79,11 +81,11 @@ LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
 PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
-# The order test the teaching's copies-in-queue mode runs on: pause E's, PASS on 2026-12-19, its verdict.json
-# as tracked in this checkout (the same content as the one in the runs' folder), so that the verdict the mode
-# runs on is the run's pin's. Another driver, or a start of the display driver logged since the anchor, runs
-# the legs serialized until an order test's verdict on the driver then installed, ended after that start, is
-# tracked here at a new pin (scripts/mode_driver.py, AGAIN).
+# The order test the copies-in-queue mode runs on, for the teaching and the loop's pass: pause E's, PASS on
+# 2026-12-19, its verdict.json as tracked in this checkout (the same content as the one in the runs' folder),
+# so that the verdict the mode runs on is the run's pin's. Another driver, or a start of the display driver
+# logged since the anchor, runs them serialized until an order test's verdict on the driver then installed,
+# ended after that start, is tracked here at a new pin (scripts/mode_driver.py, AGAIN).
 MODE_ORDER_TEST = REPO / "training" / "metrics" / "pause_e_20261219" / "result" / "order"
 
 LAST_ROUND, END_ROUND = 1027, 1040
@@ -299,18 +301,21 @@ class Chain:
         return rc
 
     def own_games(self) -> int:
-        """Step 7: the simple loop from the network the teaching left. The
+        """Step 7: the simple loop from the network that played the
+        teaching's last match, by legs.json's last line. The
         size's settings are step 1's and step 4's: 64 games in flight and
         a forward capped at 32 positions, 4 game-sides and at most 2,600
         decisions a group, and time cuts for a round of about 2.5 hours."""
         part = "7_own_games"
         if not (TEACH / "ENDED").is_file():
             self.fail(f"the teaching ended without its ENDED file ({TEACH}): the loop does not start")
+        start = json.loads((TEACH / "legs.json").read_text(encoding="utf-8"))[-1]["checkpoint"]
         rc = self.run(part, TOOLS, [
-            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", str(TEACH / "pi.pt"),
+            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start,
             "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
             "--max-batch", "32", "--match-games-per-h", "600", "--play-cut-min", "120", "--pass-cut-min", "360",
-            "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD_OWN)
+            "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake", COPIES_IN_QUEUE,
+            "--order-test", str(MODE_ORDER_TEST)] + YIELD_OWN)
         log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")
         return rc
 

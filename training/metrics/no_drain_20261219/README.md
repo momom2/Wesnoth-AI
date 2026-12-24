@@ -824,7 +824,7 @@ a pin candidate; each is in the branch with its tests
    anchor or `LAUNCH_WAIT` that cannot be written, a value no check
    foresaw) runs that start serialized with a warning in `warnings.log`
    and `runner.log`, writes no `LAUNCH_WAIT` of its own, and the leg goes
-   on (`scripts/teach_legs_local.py`, `driver_reading`). Every JSON value
+   on (`scripts/unwaited.py`, `LaunchWaits.refused`). Every JSON value
    is checked for its type (a bool is not a number, a driver list is a
    non-empty list of objects), so the verdict whose drivers were a number,
    which raised before, is now an order test that does not stand.

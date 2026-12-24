@@ -59,8 +59,7 @@ once they have been quiet. A STOP file ends such a wait.
 card (scripts/local_machine.py, DriverRideout). A GPU tool that fails with
 such a start logged in its last DRIVER_WINDOW_MIN minutes and no display
 reset runs again as it was once no start has been logged for
-DRIVER_QUIET_MIN minutes, with the waits it had (the pass serialized,
-scripts/local_machine.py `tool_env`): a pass from its start, a play or a
+DRIVER_QUIET_MIN minutes: a pass from its partial save, a play or a
 match from its games on disk. A tool's ordinary ends and its own stops
 (the pass's refusal; the match's OWN_STOPS: a STOP file, a display
 reset, its own DRIVER_ENDS_MAX-th end at a start) are never the
@@ -68,6 +67,23 @@ driver's, and neither is the end of a match that rode out a start
 itself (scripts/match_local.py): no start is ridden out twice.
 DRIVER_ENDS_MAX such ends of one part in a row (a set of games, played
 again or not; a pass; a match) stop the run.
+
+**The wait for the card.** The pass's kernels run serialized: each launch
+waits for the card (scripts/local_machine.py, SERIALIZE_ENV; the play's
+and the match's do not, UNSERIALIZED_TOOLS). Under --copies-in-queue the
+pass's launches do not wait, until a pass ends in a way that is not one
+of its ordinary ends, or a start of it finds a display driver that the
+mode's order test (--order-test) did not read. That writes the file
+LAUNCH_WAIT in --out, and while it stands the pass runs serialized, in
+this round and in every later one; no runner removes it.
+scripts/unwaited.py says what writes the file and how the driver is read.
+- The pass's ordinary ends: its status 0, and its stop by this runner
+  while it was at work. No group finished for PASS_STALL_MIN minutes of
+  its running is a stall, which ends the run.
+- A failed exact check is not one: in that mode the numbers it refuses
+  may be the mode's doing.
+- A display-driver reset while a play or a match has the card writes the
+  file too.
 
 In --out: config.json (a later start with another configuration is
 refused; --lr, --lam and --max-rounds may change, --lam not under a pass's
@@ -99,15 +115,17 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner, below_normal_priority,
-    default_tools_python, display_driver_starts_since, display_resets_since, keep_awake, log, require_visible_gpu,
-    reset_reason, run_match, run_tool,
+    COPIES_IN_QUEUE, DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner,
+    below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
+from scripts.mode_driver import ModeDriver  # noqa: E402
 from scripts.simple_loop_play import (  # noqa: E402
     GAME_TIMEOUT_MIN, LOST_MAX, PAST_SEED_OFFSET, PLAY_DRAIN_MIN, PLAY_ENDS, ROUND_SEEDS, SEED_BASE, SLOTS,
     count_results, draw_past, play_argv, play_limits, round_seeds,
 )
+from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
 
 GAMES = 128                 # a round's games (user ruling 2026-11-17, a number to revise)
@@ -122,6 +140,10 @@ JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
+# Under --copies-in-queue, a pass that finishes no group for this long has
+# stalled. The larger network's group of 2,600 decisions takes 4 to 6 min
+# (at 87 to 131 ms a decision), the small one's of 8,192 under 2.
+PASS_STALL_MIN = 60.0
 
 
 class RunFailed(Exception):
@@ -190,14 +212,21 @@ class Loop:
     """The run in `args.out` (module docstring). `runner` stands in for
     run_tool, `resets` for display_resets_since, `driver_starts` for
     display_driver_starts_since and `gpu_yield` for the policy the
-    arguments ask for (the tests replace them)."""
+    arguments ask for (the tests replace them). `drivers` and
+    `mode_starts` stand in for display_drivers and
+    display_driver_starts_since in the reading of the driver the
+    copies-in-queue mode runs on; with a stand-in for the resets and none
+    for them, nothing is read."""
 
     # Seconds between two readings of the GPU's use, or of the display
     # driver's starts while it settles.
     poll_s = 60.0
     driver_quiet_s = DRIVER_QUIET_MIN * 60
+    settle_s = 5.0                    # before the resets of an unwaited pass are read (scripts/unwaited.py)
+    pass_stall_min = PASS_STALL_MIN
 
-    def __init__(self, args, runner=None, resets=None, gpu_yield=None, driver_starts=None):
+    def __init__(self, args, runner=None, resets=None, gpu_yield=None, driver_starts=None, drivers=None,
+                 mode_starts=None):
         self.a = args
         self.out: Path = args.out
         self.runner = runner or run_tool
@@ -207,6 +236,14 @@ class Loop:
         # A stand-in for the resets (the tests) reads no start of the driver unless one is given too.
         self.driver = DriverRideout(self.out, driver_starts or (
             display_driver_starts_since if resets is None else (lambda t0: 0)))
+        # The pass whose launches do not wait: its resets are read strictly (no count is not "none"), and the
+        # driver its mode runs on before each start of it.
+        self.sure_resets = resets or (lambda t0: display_resets_since(t0, strict=True))
+        mode_driver = None
+        if args.copies_in_queue and ((drivers and mode_starts) or resets is None):
+            mode_driver = ModeDriver(self.out, args.order_test, drivers or display_drivers,
+                                     mode_starts or display_driver_starts_since)
+        self.waits = LaunchWaits(self.out, COPIES_IN_QUEUE if args.copies_in_queue else None, "pass", mode_driver)
 
     # ---- the run's records --------------------------------------------------
     def pool(self) -> List[dict]:
@@ -236,7 +273,8 @@ class Loop:
         return "a STOP file" if (self.out / "STOP").exists() else None
 
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, own: Tuple[int, ...] = (0,),
-                 part: Optional[str] = None, rode_out: Optional[Callable[[], int]] = None) -> int:
+                 part: Optional[str] = None, rode_out: Optional[Callable[[], int]] = None,
+                 guard: Optional[Callable[[], GuardedTool]] = None) -> int:
         """A GPU tool to its end or its cut, waiting and stepping aside for
         the user's programs under --yield-gpu and --yield-gpu-mb (it is then
         run again); a STOP file ends such a wait, and a display reset while
@@ -247,33 +285,53 @@ class Loop:
         start out itself in that run (`rode_out`: how many it has logged):
         the tool runs again as it was, once the driver has settled (module
         docstring). Such ends in a row are counted at `part` (default: the
-        tool's name)."""
+        tool's name). `guard` makes the runner of a tool whose launches may
+        not wait, one for each start of it: the resets, a stall and the
+        driver's starts are its to read, and LAUNCH_WAIT its to write."""
         while True:
             self.steps.check_stop(name)
-            watched, stopped, t0 = WatchedRunner(self.runner, self.resets), None, time.time()
+            tool = guard() if guard is not None else WatchedRunner(self.runner, self.resets)
+            stopped, t0 = None, time.time()
             logged = rode_out() if rode_out is not None else 0
             try:
                 rc = run_match(self.out, name, cmd, log_name, cut_min, self.a.python, gpu_yield=self.gpu_yield,
-                               runner=watched, poll_s=self.poll_s, while_waiting=self.stop_asked)
+                               runner=tool, poll_s=self.poll_s, while_waiting=self.stop_asked)
             except ToolStopped as e:
                 stopped = e
-            if watched.n:                       # read before a stop is passed on: a reset is not lost behind one
-                why = reset_reason(watched.n, name)
+            # Read before a stop is passed on: a reset is not lost behind one.
+            why = tool.halt if guard is not None else reset_reason(tool.n, name) if tool.n else None
+            if why:
+                if guard is None:
+                    self.waits.put_back(why)
                 (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
                 raise Stopped(why)
             if stopped is not None:
                 raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
             if rc in own or (rode_out is not None and rode_out() > logged):
                 return rc
-            started = self.driver.started(t0)
-            if started <= 0:
+            if guard is not None:
+                why = tool.driver_end
+            else:
+                started = self.driver.started(t0)
+                why = (f"{name} ended rc={rc} as Windows configured or started the display driver ({started} such "
+                       f"event(s))") if started > 0 else None
+            if why is None:
                 return rc
-            halt = self.driver.ended(f"{name} ended rc={rc} as Windows configured or started the display driver "
-                                     f"({started} such event(s))", part or name, "other part")
+            halt = self.driver.ended(why, part or name, "other part")
             if halt:
                 self.fail(halt)
             if self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked):
                 raise Stopped(f"STOP found while the display driver settled after {name}")
+
+    def pass_guard(self, k: int) -> GuardedTool:
+        """The runner of round k's pass under --copies-in-queue
+        (scripts/unwaited.py; module docstring, "The wait for the card").
+        The pass logs a line a group, so the round's log grows with each."""
+        path = self.out / f"round_{k:04d}.log"
+        return GuardedTool(self.waits, self.runner, self.resets, self.sure_resets,
+                           progress=lambda: path.stat().st_size if path.exists() else None, unit="group",
+                           did="finished", stall_min=self.pass_stall_min, ordinary=(0,), own_stops=(PASS_REFUSED,),
+                           driver=self.driver, settle_s=self.settle_s)
 
     def fail(self, why: str) -> None:
         (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
@@ -325,9 +383,10 @@ class Loop:
             cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
-                    "--lam", str(self.a.lam)])
+                    "--lam", str(self.a.lam)] + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
-                               own=(0, PASS_REFUSED))
+                               own=(0, PASS_REFUSED),
+                               guard=(lambda: self.pass_guard(k)) if self.waits.flag else None)
             if rc != 0:
                 self.fail(f"round {k}'s pass ended rc={rc}"
                           + (": an exact check failed (round log)" if rc == PASS_REFUSED else ""))
@@ -447,6 +506,7 @@ class Loop:
             self.steps.mark("r0000_step")
 
     def run(self) -> int:
+        self.waits.close_open()
         self.start()
         self.match(0)
         k = self.last_done()
@@ -519,7 +579,16 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                          "(the default) does not read it")
     ap.add_argument("--yield-quiet-min", type=float, default=10.0)
     ap.add_argument("--keep-awake", action="store_true")
+    ap.add_argument(COPIES_IN_QUEUE, action="store_true",
+                    help="the pass's copies go in the kernels' queue, and it waits at no copy and no launch, until "
+                         "LAUNCH_WAIT stands in --out (module docstring; training/metrics/no_drain_20261219)")
+    ap.add_argument("--order-test", type=Path, default=None, metavar="DIR",
+                    help=f"with {COPIES_IN_QUEUE}: the folder of the order test the mode runs on, whose "
+                         "verdict.json names its driver (scripts/unwaited.py)")
     args = ap.parse_args(argv)
+    if args.copies_in_queue != (args.order_test is not None):
+        ap.error(f"{COPIES_IN_QUEUE} and --order-test go together: the mode runs only on the driver its order "
+                 f"test read PASS on")
     if not 0 <= args.past_games < args.games or args.match_every < 1 or args.match_games < 1:
         ap.error("--past-games must lie in 0..games-1, --match-every and --match-games be positive")
     if args.games > PAST_SEED_OFFSET or args.past_games > ROUND_SEEDS - PAST_SEED_OFFSET:
@@ -560,7 +629,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), a match every {args.match_every} rounds, python "
-                  f"{args.python}, tools {args.tools_python}")
+                  f"{args.python}, tools {args.tools_python}"
+                  + (f", the pass's copies in the kernels' queue on {args.order_test}" if args.copies_in_queue else ""))
     loop = Loop(args)
     try:
         return loop.run()

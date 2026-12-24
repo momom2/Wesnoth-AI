@@ -89,6 +89,12 @@ order (training/metrics/wait_cause_20261216/README.md,
 `same_group_again.py`). No reading of the loop's own pass taken twice on
 the card is recorded.
 
+Under --copies-in-queue the pass starts only in a process whose runtime
+settings are that mode's (exit 1 otherwise): scripts/local_machine.py,
+`tool_env`, makes them from the flag in the command. The mode says how the
+card is waited for and is no part of the pass's config, so a partial save
+is taken up under either.
+
 grad.pt holds:
 
     names, total     the ascent direction per parameter (float32)
@@ -581,11 +587,20 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "the one before it (1: the result less the estimate)")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
+    ap.add_argument("--copies-in-queue", action="store_true",
+                    help="the card's copies go in the kernels' queue and nothing waits for a launch: refused "
+                         "unless the runtime's settings are that mode's (scripts/local_machine.py)")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    if args.copies_in_queue:
+        from scripts.local_machine import copies_in_queue_refusal
+        why = copies_in_queue_refusal(os.environ)
+        if why:
+            log.error("PG_GAME_PASS_NOT_STARTED %s", why)
+            return 1
     records = game_records(args.games)
     if args.limit_games > 0:
         records = dict(list(records.items())[:args.limit_games])

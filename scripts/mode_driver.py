@@ -1,7 +1,7 @@
-"""The display driver the copies-in-queue mode runs on: the legs' runner
-reads it before each start of the tool under --copies-in-queue
-(scripts/teach_legs_local.py, "The driver the copies-in-queue mode runs
-on"; `ModeDriver.before_start`). Torch-free.
+"""The display driver the copies-in-queue mode runs on: a run's runner
+reads it before each start of its tool under --copies-in-queue
+(scripts/unwaited.py, "The driver the copies-in-queue mode runs on";
+`ModeDriver.before_start`). Torch-free.
 
 The mode's order test read PASS on one driver. Its folder's verdict.json,
 which training/metrics/no_drain_20261219/run_order_tests.py writes at the

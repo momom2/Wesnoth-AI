@@ -22,9 +22,10 @@ import scripts.match_local as ml  # noqa: E402
 import scripts.simple_loop_local as sl  # noqa: E402
 from scripts import teach_legs_local as tl  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    DRIVER_CHECK_FAILED, DRIVER_ENDS_MAX, DRIVER_WINDOW_MIN, DriverRideout, ToolStopped,
+    DRIVER_CHECK_FAILED, DRIVER_ENDS_MAX, DRIVER_WINDOW_MIN, UNWAITED_LAUNCHES, DriverRideout, ToolStopped,
     display_driver_starts_since,
 )
+from scripts.unwaited import LAUNCH_WAIT  # noqa: E402
 from tools.reference_player import batch_flags, load as load_reference  # noqa: E402
 
 
@@ -111,7 +112,7 @@ class Tools:
         return 0
 
 
-@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in UNWAITED_LAUNCHES)])
 def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(tmp_path, flag):
     """The match ran an attempt again by itself after a start of the
     display driver and ended well: its reading stands, the end is in the
@@ -132,14 +133,14 @@ def test_a_match_that_played_on_after_a_start_of_the_driver_puts_the_wait_back(t
         waits = [cmd[1:cmd.index("--")] == list(flag) != [] for n, cmd in tools.calls if n.startswith("leg")]
         if not ends:
             assert waits == [bool(flag)] * 2 and not (legs.out / "warnings.log").exists()
-            assert not (legs.out / tl.LAUNCH_WAIT).exists()
+            assert not (legs.out / LAUNCH_WAIT).exists()
             continue
         why = "the match at step 10 had 1 attempt(s) end at a start of the display driver (the last: "
         assert why in (legs.out / "warnings.log").read_text(encoding="utf-8")
         assert waits == [bool(flag), False]
-        assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag)
+        assert (legs.out / LAUNCH_WAIT).exists() == bool(flag)
         if flag:
-            text = (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+            text = (legs.out / LAUNCH_WAIT).read_text(encoding="utf-8")
             assert why in text and "the order test is owed on this driver" in text
 
 
@@ -207,7 +208,7 @@ def test_the_legs_do_not_play_again_a_match_that_stopped_itself_or_rode_out_a_st
     assert halted.run() == tl.EXIT_FAILED and [n for n, _ in halted.runner.calls] == [
         "leg to step 10", "match at step 10"]
     assert "the match at step 10 stopped itself (rc 5)" in (halted.out / "STOP").read_text(encoding="utf-8")
-    assert answers == [3] and (halted.out / tl.LAUNCH_WAIT).exists()
+    assert answers == [3] and (halted.out / LAUNCH_WAIT).exists()
     own = halted.out / "matches" / "step_000010" / "STOP"
     assert (halted.out / "STOP").read_text(encoding="utf-8") == (
         f"the match at step 10 stopped itself (rc 5): {MATCH_STOP}; the match's own STOP file {own} stands too: "
@@ -217,14 +218,14 @@ def test_the_legs_do_not_play_again_a_match_that_stopped_itself_or_rode_out_a_st
     assert stopped.run() == 0 and [n for n, _ in stopped.runner.calls] == [
         "leg to step 10", "match at step 10", "leg to step 20"]
     assert [r["complete"] for r in json.loads((stopped.out / "legs.json").read_text(encoding="utf-8"))] == [False]
-    assert answers == [3] and not (stopped.out / tl.LAUNCH_WAIT).exists()
+    assert answers == [3] and not (stopped.out / LAUNCH_WAIT).exists()
 
     rode = _legs(tmp_path / "rode", MatchEnds(1, logged=1), lambda t0: answers.pop(0), *flag)
     assert rode.run() == 0 and [n for n, _ in rode.runner.calls] == [
         "leg to step 10", "match at step 10", "leg to step 20"]
     assert answers == [3] and not (rode.out / "STOP").exists()
     why = "the match at step 10 had 1 attempt(s) end at a start of the display driver (the last: match attempt 1"
-    assert why in (rode.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert why in (rode.out / LAUNCH_WAIT).read_text(encoding="utf-8")
     assert why in (rode.out / "warnings.log").read_text(encoding="utf-8")
 
 
@@ -243,7 +244,7 @@ def test_launch_wait_names_the_stop_at_a_match_before_the_starts_it_rode_out(tmp
     assert legs.run() == tl.EXIT_FAILED and [n for n, _ in tools.calls] == ["leg to step 10", "match at step 10"]
     first = ("1 display-driver reset(s) (System event 4101) during the match at step 10" if cause != "halted"
              else f"the match at step 10 stopped itself (rc 5): {MATCH_STOP}")
-    assert (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8") == first + "\n" and asked == []
+    assert (legs.out / LAUNCH_WAIT).read_text(encoding="utf-8") == first + "\n" and asked == []
     assert "the match at step 10 had 1 attempt(s) end at a start of the display driver (the last: match attempt 1" in (
         legs.out / "warnings.log").read_text(encoding="utf-8")
     own = legs.out / "matches" / "step_000010" / "STOP"
@@ -253,7 +254,7 @@ def test_launch_wait_names_the_stop_at_a_match_before_the_starts_it_rode_out(tmp
     assert (legs.out / "STOP").read_text(encoding="utf-8") == stop[cause] + "\n"
 
 
-@pytest.mark.parametrize("flag", [(), *((f,) for f in tl.UNWAITED_LAUNCHES)])
+@pytest.mark.parametrize("flag", [(), *((f,) for f in UNWAITED_LAUNCHES)])
 def test_a_match_stopped_after_it_rode_out_a_start_puts_the_wait_back_however_it_ended(tmp_path, flag):
     """The match played an attempt again after a start of the driver, then
     its tool was stopped and a STOP file ended the legs' wait for the card:
@@ -263,9 +264,9 @@ def test_a_match_stopped_after_it_rode_out_a_start_puts_the_wait_back_however_it
     assert legs.run() == tl.EXIT_STOP
     why = "the match at step 10 had 1 attempt(s) end at a start of the display driver"
     assert why in (legs.out / "warnings.log").read_text(encoding="utf-8")
-    assert (legs.out / tl.LAUNCH_WAIT).exists() == bool(flag)
+    assert (legs.out / LAUNCH_WAIT).exists() == bool(flag)
     if flag:
-        assert why in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+        assert why in (legs.out / LAUNCH_WAIT).read_text(encoding="utf-8")
 
 
 # ---- match_local inside a runner: the two ride-outs do not multiply
@@ -340,7 +341,7 @@ def test_a_match_inside_the_legs_is_not_played_again_for_a_start_it_rode_out(tmp
     assert "the match at step 10 ended rc=1 as Windows" not in (legs.out / "runner.log").read_text(encoding="utf-8")
     d = legs.out / "matches" / "step_000010"
     assert len(ml.driver_ends(d)) == sum(PLANS[plan])
-    assert "display driver" in (legs.out / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert "display driver" in (legs.out / LAUNCH_WAIT).read_text(encoding="utf-8")
     if plan == "halted":
         assert "the card does not come back by itself" in (d / "STOP").read_text(encoding="utf-8")
         assert "stopped itself (rc 5)" in (legs.out / "STOP").read_text(encoding="utf-8")
