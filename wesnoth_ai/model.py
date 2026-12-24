@@ -87,6 +87,25 @@ def autocast_dtype(model) -> torch.dtype:
     return getattr(model, "infer_autocast_dtype", torch.bfloat16)
 
 
+# The most rows one call of `look_up` reads. Up to here an embedding's backward
+# on a GPU adds in a fixed order (torch 2.14.0, aten/src/ATen/native/cuda/
+# Embedding.cu, embedding_dense_backward_cuda, "To ensure determinism"). Past
+# it, a table of fewer rows than the card has compute units is added to by
+# atomics, "which are non-deterministic" (EmbeddingBackwardKernel.cu).
+LOOK_UP_ROWS = 3072
+
+
+def look_up(table: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
+    """The rows of `table` [n, d] at `index`: what index_select reads, with a
+    gradient that repeats on a GPU. The end-turn row is read once for each
+    sample, and a kind's row once for each of its tokens. index_select's
+    backward adds the gradients of a row read twice in the order it reaches
+    them (Indexing.cu, index_add_cuda_impl), so a training step taken again
+    from a save would not come out the same."""
+    parts = [F.embedding(part, table) for part in index.split(LOOK_UP_ROWS)]
+    return parts[0] if len(parts) == 1 else torch.cat(parts)
+
+
 def _check_packed_index(prebuilt: PackedEmbeddedIndex, sizes, sightings, mem) -> None:
     """A prebuilt packed index was built for this batch's per-row counts:
     its segments and memory rows are laid out row by row."""
@@ -746,7 +765,7 @@ class WesnothModel(nn.Module):
             blocks.append(self.slot_memory.tokens(extras.memory))
         L = H_max + U_max + R_max + S_max + K_max + 2
         padded = torch.cat(blocks + [global_batch, end_turn_batch], dim=1).reshape(B * L, d)
-        x = padded.index_select(0, index.src) + self.token_kind_embed(index.kind)   # [total, d]
+        x = look_up(padded, index.src) + look_up(self.token_kind_embed.weight, index.kind)   # [total, d]
         distance = None
         if self.attention_distance:
             if places is None or tuple(places.shape) != (B, L - K_max - 2):
@@ -797,7 +816,7 @@ class WesnothModel(nn.Module):
                                  tokens.device)
         else:
             idx = index.gather
-        rows = torch.cat([tokens, tokens.new_zeros(1, d)]).index_select(0, idx).view(B, L, d)
+        rows = look_up(torch.cat([tokens, tokens.new_zeros(1, d)]), idx).view(B, L, d)
         o = H_max + U_max + R_max
         g = o + S_max                                        # the global token's slot
         return self.forward_streams(rows[:, :H_max], rows[:, H_max:H_max + U_max],
@@ -851,7 +870,7 @@ class WesnothModel(nn.Module):
             layout, index = prebuilt.layout, prebuilt.index
         distance = None
         with region("order"):
-            x = tokens.index_select(0, index.src) + self.token_kind_embed(index.kind)
+            x = look_up(tokens, index.src) + look_up(self.token_kind_embed.weight, index.kind)
             if self.attention_distance:
                 if streams.positions is None:
                     raise ValueError("a network with the distance term needs the staged batch's position "
@@ -921,7 +940,7 @@ class WesnothModel(nn.Module):
                              "and without the distance term")
         rows = [self.slot_memory.stream_rows(memory, index.memory_rows)] if memory.K_max else []
         tokens = torch.cat(list(before) + rows + list(after))
-        x = tokens.index_select(0, index.index.src) + self.token_kind_embed(index.index.kind)
+        x = look_up(tokens, index.index.src) + look_up(self.token_kind_embed.weight, index.index.kind)
         x = self._packed_layers(x, index.index)
         new_memory = None
         if memory.K_max:
