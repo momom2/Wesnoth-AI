@@ -89,10 +89,21 @@ def dies_silent(run, on):
         run.step()
 
 
-def a_person_stops(run, on):
+def a_person_stops(run, on, said="Stopped on the user's word: I want the card"):
     time.sleep(0.3)
-    (run.teaching / "STOP").write_text("Stopped on the user's word: I want the card")
+    (run.teaching / "STOP").write_text(said)
     run.die()
+
+
+def a_person_stops_with_a_word(run, on):
+    """STOP is a word that both logs hold."""
+    for name in ("runner.log", "teach.log"):
+        (run.teaching / name).write_text("2026-12-23 04:00:00 STOP found: not starting; PG_TEACH_STOP at step 7051\n")
+    a_person_stops(run, on, "STOP")
+
+
+def a_person_stops_without_a_word(run, on):
+    a_person_stops(run, on, "")
 
 
 def a_person_stops_the_old(run, on):
@@ -126,6 +137,16 @@ def remove_the_stop(run):
             time.sleep(0.02)
         time.sleep(0.3)
         (run.teaching / "STOP").unlink()
+    threading.Thread(target=go, daemon=True).start()
+
+
+def add_a_line(run):
+    """A person adds a line under the program's STOP."""
+    def go():
+        while not (run.teaching / "STOP").exists():
+            time.sleep(0.02)
+        with open(run.teaching / "STOP", "a") as f:
+            f.write("and leave it stopped\n")
     threading.Thread(target=go, daemon=True).start()
 
 
@@ -165,6 +186,11 @@ SCENES = {
     "a person's STOP while the new one starts": ((3, False, "new", "new", "", True), {"behave": a_person_stops}),
     "a person's STOP while the old one starts again": (
         (3, False, "old", "old", "", True), {"behave": a_person_stops_the_old}),
+    "a person's STOP that says STOP": ((3, False, "new", "new", "", True), {"behave": a_person_stops_with_a_word}),
+    "a person's STOP that is empty": ((3, False, "new", "new", "", True), {"behave": a_person_stops_without_a_word}),
+    "a person's line under the program's STOP": (
+        (3, False, "old", "old", "", True), {"prepare": add_a_line, "closing": 0.5}),
+    "the task's start gives no answer": (MOVED, {"no_answer": True}),
     "a display reset on the new commit": ((3, False, "new", "new", "", True), {"behave": resets}),
     "a display reset on the way to the stop": (
         (3, False, "old", "old", "", True), {"prepare": reset_on_the_way, "reads_after": 0.5}),
@@ -207,7 +233,16 @@ def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, mo
         return [1] if run.on else []
     monkeypatch.setattr(mp, "run_alive", fails_at(how.get("alive_fails_at"), OSError(1450, "no resources"), alive))
     monkeypatch.setattr(mp, "last_step", fails_at(how.get("log_fails_at"), PermissionError(13, "denied"), last_step))
-    monkeypatch.setattr(mp, "start_task", run.start)
+    real = subprocess.run
+
+    def ran(cmd, **kw):
+        if cmd[0] != "schtasks":
+            return real(cmd, **kw)
+        run.start()
+        if how.get("no_answer"):
+            raise subprocess.TimeoutExpired(cmd, 120)
+        return subprocess.CompletedProcess(cmd, 0, "started", "")
+    monkeypatch.setattr(mp.subprocess, "run", ran)
     how.get("prepare", lambda r: None)(run)
     monkeypatch.setattr(mp.sys, "argv", ["move_pin.py", str(worktree), *ids, str(teaching), "a test"])
     try:

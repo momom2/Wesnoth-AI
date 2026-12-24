@@ -11,15 +11,18 @@ it outside any session: closing a session ends the tasks it started.
 Refused, with nothing touched, unless the run is taking steps from the clean
 commit named, more than 100 of them before the next leg's end, with no STOP
 and no LAUNCH_WAIT. Once its STOP is written, whatever fails is said and
-tried again on the old commit; only a STOP that someone else wrote, or a
-display reset's, leaves the run standing.
+tried again on the old commit; only a STOP that someone else wrote or added
+a line to, or a display reset's, leaves the run standing.
 
 Exit 0: the run goes on from the new commit. 1: refused. 2: it goes on from
 the old one. 3: the run stands; the last line says why.
 
-A program that has the card at a stop of its own (its STOP's text beginning
-with WORDS) ends with `go_on`, which is everything after the STOP. Its
-failure scenes are tests/test_move_pin.py.
+A program that has the card at a stop of its own (its STOP one line that
+begins with WORDS) ends with `go_on`, which is everything after the STOP. Its
+failure scenes are tests/test_move_pin.py. If the machine restarts while such
+a STOP stands, the script that the run's scheduled task runs at the sign-in
+removes it and starts the run (restart_chain_at_signin.ps1, beside the
+launcher outside the repository).
 """
 import json
 import ntpath
@@ -58,8 +61,12 @@ def ended() -> bool:
 
 
 def start_task() -> None:
-    done = subprocess.run(["schtasks", "/Run", "/TN", TASK], capture_output=True, text=True, timeout=120)
-    say(f"the task is started: rc {done.returncode} {(done.stdout or done.stderr).strip()[:160]}")
+    """The run's task asked to start. No answer is no error: whether the run comes alive decides."""
+    try:
+        done = subprocess.run(["schtasks", "/Run", "/TN", TASK], capture_output=True, text=True, timeout=120)
+        say(f"the task is started: rc {done.returncode} {(done.stdout or done.stderr).strip()[:160]}")
+    except (OSError, subprocess.SubprocessError) as error:
+        say(f"the task's start gave no answer: {error!r}")
 
 
 def git(worktree: Path, *args, check=True) -> str:
@@ -120,16 +127,20 @@ def refusal(worktree: Path, old: str, new: str, teaching: Path, legs_end: bool =
 
 
 def not_to_remove(teaching: Path, going_back: bool):
-    """The STOP that stands, where it is neither this program's nor (going
-    back) one that the failed start wrote itself, which its log repeats."""
+    """What the STOP that stands says, where it is neither this program's own line nor (going back) one that the
+    failed start wrote itself, which its log repeats after a word of its own."""
     stop = teaching / "STOP"
-    said = stop.read_text(encoding="utf-8", errors="replace").strip() if stop.exists() else ""
-    if not said or said.startswith(WORDS):
+    if not stop.exists():
+        return None
+    said = stop.read_text(encoding="utf-8", errors="replace").strip()
+    if said.startswith(WORDS) and "\n" not in said:
         return None
     if going_back and "display-driver reset" not in said and any(
-            said.splitlines()[0] in tail(teaching / name) for name in ("runner.log", "teach.log")):
+            line.endswith(word + said)
+            for word, name in (("STOPPED: ", "runner.log"), ("PG_TEACH_STOPPED ", "teach.log"))
+            for line in tail(teaching / name).splitlines()):
         return None
-    return said
+    return said or "an empty STOP file"
 
 
 def starts(worktree: Path, commit: str, teaching: Path) -> bool:
@@ -157,8 +168,8 @@ def starts(worktree: Path, commit: str, teaching: Path) -> bool:
     say(f"the run is alive on {commit}")
     while not wait(lambda: last_step(teaching) > before[0] or ended(), SAY_S):
         say("the run is alive and has logged no step yet: watching on")
-    lives = last_step(teaching) > before[0]
-    say(f"step {last_step(teaching)} is logged" if lives else "the run has ended before a step")
+    lives = wait(lambda: last_step(teaching) > before[0], 2 * LOOK_S)
+    say("a step is logged" if lives else "the run has ended before a step")
     return lives
 
 
@@ -169,7 +180,7 @@ def go_on(worktree: Path, old: str, new: str, teaching: Path) -> int:
     for _ in range(20):
         try:
             if not wait(ended, SAY_S):
-                say("the run's programs are alive and the STOP stands: waiting on")
+                say("the run's programs are alive: waiting on")
                 continue
             said = not_to_remove(teaching, going_back=commit == old)
             if said:
@@ -183,7 +194,7 @@ def go_on(worktree: Path, old: str, new: str, teaching: Path) -> int:
         except Exception:                   # noqa: BLE001 - whatever failed, the run must start again
             say(f"an error, back to {old}:\n" + traceback.format_exc())
         commit = old
-    say("THE RUN STANDS: twenty tries failed")
+    say("given up after twenty tries.", "The run's programs are alive" if run_alive() else "THE RUN STANDS")
     return 3
 
 

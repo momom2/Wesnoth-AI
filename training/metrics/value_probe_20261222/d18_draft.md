@@ -1,8 +1,8 @@
-# Departure 18, a draft: the value's head is taught the odds
+# A departure, in draft: the value's head is taught the odds
 
 **Not in effect.** It is step 1 of the proposal in `README.md` and waits for
 the user's word. On their yes, the session that owns the run copies it into
-`docs/large_network_prereg_20261204.md` as item 18, with the date, the step
+`docs/large_network_prereg_20261204.md` as its next item, with the date, the step
 and the pin, before the stop. Written on 2026-12-23.
 
 ## What changes
@@ -54,7 +54,8 @@ line, the second look and the undoing are written there.
   these is a bug. The pin goes back at once and the cause is read:
   - the 0.99 average's KL on the probe rises by more than 0.02 from one
     reading to the next (it fell at each of the thirteen from step 5,400 to
-    8,000, by 0.0003 to 0.016);
+    8,000, by 0.0003 to 0.016, 200 steps apart; from step 9,001 on they are
+    500 apart);
   - a step's row in the log does not hold `value_odds: true`.
 
   Otherwise the run's own guards stand.
