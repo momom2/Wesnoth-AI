@@ -20,6 +20,7 @@ and `docs/plan_20260904.md`.
 | status_one_branch_20261120.md | `docs/status.md`'s items of 2026-11-19 and 2026-11-20 as of 2026-12-18: the desktop's wheel and the run on `main`'s code, the push of 2026-11-19, the repository as one branch and one folder (with the five `archive/*` tags), verbatim; `docs/status.md` says the run is pinned in its own worktree since the simple loop's departure 13 |
 | status_next_step_20261111.md | `docs/status.md`'s items "The next training step" and "What else to take out of training" as of 2026-12-18: the options after the policy-iteration rounds, the audit of 2026-11-11 and the user's rulings, which the simple loop answered, verbatim; `docs/status.md` keeps the round's size, the user's number to revise |
 | backlog_closed_20261218.md | BACKLOG.md's items closed as of 2026-12-18: the crawl's observation gaps (closed by the parity observation, the relevant set's reach in part), village gold, the recruit options' alignment and the Python applier's structure, verbatim, each with what closed it |
+| status_run_moves_20261221.md | `docs/status.md`'s items on the larger network's moves and stops from 2026-12-16 to 2026-12-21, as of 2026-12-25: the commit each stretch of steps ran on, the averages' and the faster mode's first readings, how the card's fault of October was shown, verbatim; `docs/status.md` keeps what is still true |
 
 ## Plans that were followed and superseded
 

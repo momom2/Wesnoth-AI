@@ -3960,6 +3960,26 @@ session to read it.
     - **Set to run.** The pin is d2b9e277 (0.60.0), whose CI run 51587319785
       is green in both jobs. The program has waited for the match since
       13:58 on 2026-12-24, at step 8,110, in a checkout of its own.
+    - **Change 1 (2026-12-25, 00:37, at step 8,458, before the match at step
+      9,000). The pin goes to 36321705 (0.60.3), where it was d2b9e277.**
+      - **What it brings:** every row's gradient in a fixed order, the
+        merge of `fix/end-turn-gradient-order`, and otherwise only
+        records. So a step of the teaching now differs from the old
+        code's, by a rounding. Why:
+        `training/metrics/last_bit_20261224/README.md`.
+      - Its CI run 51685383482 is green in both jobs. The program was ended
+        at 00:37, while it only waited, and started again at 00:37 from a
+        clean checkout of 36321705, by the same command but for the
+        commit.
+      - **One reading more.** The trial computes one gradient of the
+        loop's pass three times. With the fix, none of the 186
+        parameters should differ in either comparison, the end-turn
+        row included. The verdict still lets that row off. If a
+        parameter differs in both comparisons, the fix does not hold on
+        the card: that is recorded with the parameter's name, and
+        nothing else changes.
+      - **Not run on the card before it:** the fix. The round's pass is
+        its first run there, on games that are thrown away.
 
 ## Results
 
@@ -9425,3 +9445,48 @@ they raise it.
     nothing more follows. The 0.998 average has its look at step 9,200, or at
     9,500 if the probes' spacing changes at step 9,000. The ninth leg's match
     comes on December 25 in the afternoon, if nothing interrupts the leg.
+- **2026-12-25, 00:37: step 8,400's checks, read on 2026-12-24 from 22:53.**
+  - **The averages' rule had its one look at the 0.99 average,** at its
+    sixteenth reading: that average is closer to the players than the last
+    weights. With the last weights' jitter allowed for, its KL on the
+    held-out games is lower by 0.124 ± 0.004, where the line was 0.010. The
+    rule then asks for a match of the average, which was played at step
+    7,000. So nothing follows. The 0.998 average, at 12 of its 16 readings,
+    stands at 0.135 ± 0.005.
+    - Recorded beside, as the rule asks: without that allowance 0.118 ± 0.004
+      and 0.132 ± 0.006; against the line through the last weights' own
+      probes 0.122 ± 0.003 and 0.133 ± 0.002; the 0.998 average closer than
+      the 0.99 one by 0.016 ± 0.001; the value head's cross-entropy lower by
+      0.038 ± 0.010 and 0.039 ± 0.008; a probe's tie to the size of the last
+      updates, slope 2.45 ± 0.23, correlation 0.82.
+  - **The averages cost,** over steps 8,001 to 8,400, 1.28% of the steps'
+    time for their probes (line (a), limit 2%) and 1.43% in all (line (e),
+    limit 2.5%). Putting them into the network and out again took 0.58 s at
+    most (line (d), limit 5 s).
+  - **The guard on the tool's memory is quiet** (line (f) by change 11 of item
+    15): 9,389 MB at step 8,200 and 9,015 at step 8,400, where the line is
+    10,800. The processes were 5.4 and 5.0 hours old. The samples' highest
+    level (change 10): 13,145 MB before step 8,200, 12,842 before 8,400.
+  - **On the held-out games** the last weights read a KL from the players of
+    0.602, 0.603, 0.647, 0.604 and 0.568 at steps 8,000 to 8,400, and the
+    0.998 average 0.482 at step 8,200 and 0.475 at step 8,400.
+  - **Speed:** 88.9 ± 1.5 ms a decision over the 400 steps, 93.0 by the sums.
+    No display reset.
+    - The run gave the card to the user's programs once, from 17:30 to 17:47,
+      and computed 17 steps a second time.
+    - In the evening the user's programs filled the processor, and the
+      training gives way to them. Five updates took 40 to 262 s where one
+      takes under a second (steps 8,242, 8,251, 8,252, 8,399 and 8,400).
+    - Step 8,418 took 492 s. Three things came together there and are not
+      told apart: that load, a reading of the session's on three idle
+      threads, and layers recomputed for want of room on the card.
+    - The session's own programs on the processor that morning cost the run
+      2.8 ± 0.2% of its time over steps 8,001 to 8,086, with the size of each
+      step's boards allowed for.
+  - **One of the 17 steps came out different: step 8,241.** The faster mode's
+    criterion on such steps fired as it is worded. The probable cause is the
+    order in which the card adds one row's gradient, in any mode
+    (`training/metrics/last_bit_20261224/README.md`). The fix goes into the run
+    at step 9,000 (item 18, change 1). What the criterion's firing leads to is
+    decided once the last reading of that note is in, before the match at step
+    9,000 (item 16, change 6).

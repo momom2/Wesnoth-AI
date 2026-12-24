@@ -92,6 +92,12 @@ from the commit it had, and there is no trial.
      cause is not the mode.
 5. **Read, deciding nothing:** the gradient's norm by group, the step's size,
    the win estimate's error on the round's games.
+6. **Does every row's gradient repeat on the card?** (Added on 2026-12-25,
+   when the commit the trial runs from became 36321705; item 18, change 1.) That
+   commit gives the row of question 4 a fixed order (`../last_bit_20261224/
+   README.md`). So the lists of parameters that differ (`compared` in
+   `result.json`) should both be empty. The verdict of question 4 stays as it
+   is.
 
 **Nothing here is about strength.** One round moves a network too little for
 a match to show.
