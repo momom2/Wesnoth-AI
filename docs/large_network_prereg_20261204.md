@@ -3957,6 +3957,9 @@ session to read it.
       anything of it on the card. If the program itself dies while the
       machine stays up, nothing starts the run again before the next sign-in
       or a session.
+    - **Set to run.** The pin is d2b9e277 (0.60.0), whose CI run 51587319785
+      is green in both jobs. The program has waited for the match since
+      13:58 on 2026-12-24, at step 8,110, in a checkout of its own.
 
 ## Results
 
