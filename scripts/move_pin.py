@@ -1,0 +1,205 @@
+"""Move the run's pinned worktree to another commit, at a stop of its own.
+
+    python move_pin.py <pinned worktree> <its commit> <new commit> <teaching folder> "<why>"
+
+It writes a STOP, waits until the run's programs have ended at a step's
+edge, checks the new commit out, removes the STOP and starts the run's
+scheduled task, then watches until a step is logged. Where the run ends
+before that, the old commit comes back and the task is started again. Start
+it outside any session: closing a session ends the tasks it started.
+
+Refused, with nothing touched, unless the run is taking steps from the clean
+commit named, more than 100 of them before the next leg's end, with no STOP
+and no LAUNCH_WAIT. Once its STOP is written, whatever fails is said and
+tried again on the old commit; only a STOP that someone else wrote, or a
+display reset's, leaves the run standing.
+
+Exit 0: the run goes on from the new commit. 1: refused. 2: it goes on from
+the old one. 3: the run stands; the last line says why.
+
+A program that has the card at a stop of its own (its STOP's text beginning
+with WORDS) ends with `go_on`, which is everything after the STOP. Its
+failure scenes are tests/test_move_pin.py.
+"""
+import json
+import ntpath
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+import psutil
+
+WORDS = "pin move,"
+TASK = "Wesnoth AI - restart training at sign-in"
+# In parts, so that no command line that names this file's text holds them.
+RUN_NAMES = ("chain" + "_20261207.py", "teach" + "_legs_local.py", "teach" + "_local.py", "simple_loop" + "_local.py",
+             "match" + "_local.py")
+LEG, MARGIN = 1000, 100
+LOOK_S, SAY_S, ALIVE_S, CHECKOUT_S = 5.0, 45 * 60.0, 90.0, 60.0
+STARTS = 5                       # of one commit: the launcher refuses while it sees a python that bears a run's name
+
+
+def say(*words) -> None:
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), *words, flush=True)
+
+
+def run_alive():
+    """The run's programs: a python with a file of one of those very names among its arguments (a test of one is
+    none)."""
+    return [p.info["pid"] for p in psutil.process_iter(["pid", "name", "cmdline"])
+            if (p.info["name"] or "").lower().startswith("python")
+            and any(ntpath.basename(a) in RUN_NAMES for a in p.info["cmdline"] or [])]
+
+
+def ended() -> bool:
+    return not (run_alive() or (time.sleep(LOOK_S), run_alive())[1])
+
+
+def start_task() -> None:
+    done = subprocess.run(["schtasks", "/Run", "/TN", TASK], capture_output=True, text=True, timeout=120)
+    say(f"the task is started: rc {done.returncode} {(done.stdout or done.stderr).strip()[:160]}")
+
+
+def git(worktree: Path, *args, check=True) -> str:
+    done = subprocess.run(["git", "-C", str(worktree), *args], capture_output=True, text=True, timeout=120)
+    if done.stderr.strip():
+        say(f"git {args[0]}: rc {done.returncode} {done.stderr.strip()[:300]}")
+    if check:
+        done.check_returncode()
+    return done.stdout.strip()
+
+
+def at(worktree: Path, commit: str) -> bool:
+    """Whether the worktree is at the commit, with no tracked file changed."""
+    return git(worktree, "rev-parse", "HEAD").startswith(commit) and not git(worktree, "status", "--porcelain", "-uno")
+
+
+def tail(path: Path) -> str:
+    with open(path, "rb") as f:
+        f.seek(0, 2)
+        f.seek(max(0, f.tell() - 20000))
+        return f.read().decode("utf-8", errors="replace")
+
+
+def last_step(teaching: Path) -> int:
+    return int(json.loads(tail(teaching / "log.jsonl").strip().splitlines()[-1])["step"])
+
+
+def wait(until, seconds: float) -> bool:
+    """Whether `until` came true in that many seconds of looks. A look that fails is no answer: the next is asked."""
+    for _ in range(max(1, int(seconds / LOOK_S))):
+        try:
+            if until():
+                return True
+        except Exception:                   # noqa: BLE001 - said, and asked again
+            say("a look failed, the next one decides:", traceback.format_exc().splitlines()[-1])
+        time.sleep(LOOK_S)
+    return False
+
+
+def refusal(worktree: Path, old: str, new: str, teaching: Path, legs_end: bool = False):
+    """Why nothing may be touched, or None. `legs_end`: the stop is to come after the leg's match, so the steps
+    left to it are not read."""
+    if any(name[:-3] in " ".join(sys.argv[1:]) for name in RUN_NAMES):
+        return "an argument bears the name of a program of the run: the launcher would take this one for it"
+    if not at(worktree, old):
+        return f"the pinned worktree is not the clean {old}"
+    if not git(worktree, "rev-parse", f"{new}^{{commit}}").startswith(new):
+        return f"{new} is not a commit's own name"
+    for name in ("STOP", "LAUNCH_WAIT"):
+        if (teaching / name).exists():
+            return f"{name} stands"
+    if not run_alive() or not (teaching / "LEG_OPEN").exists():
+        return "the run is not taking steps"
+    left = LEG - last_step(teaching) % LEG
+    if not legs_end and (left <= MARGIN or left == LEG):
+        return f"{left % LEG} steps are left to the leg's end"
+    return None
+
+
+def not_to_remove(teaching: Path, going_back: bool):
+    """The STOP that stands, where it is neither this program's nor (going
+    back) one that the failed start wrote itself, which its log repeats."""
+    stop = teaching / "STOP"
+    said = stop.read_text(encoding="utf-8", errors="replace").strip() if stop.exists() else ""
+    if not said or said.startswith(WORDS):
+        return None
+    if going_back and "display-driver reset" not in said and any(
+            said.splitlines()[0] in tail(teaching / name) for name in ("runner.log", "teach.log")):
+        return None
+    return said
+
+
+def starts(worktree: Path, commit: str, teaching: Path) -> bool:
+    """With no program of the run alive: the commit checked out (-f: the
+    tree was read clean before the STOP, so this undoes only a checkout that
+    stuck half-way), the STOP removed, the task started until the run is
+    alive. Whether it lives until its first step, however long it waits for
+    the card."""
+    def out():
+        git(worktree, "checkout", "-q", "-f", "--detach", commit, check=False)
+        return at(worktree, commit)
+    if not wait(out, CHECKOUT_S):
+        raise RuntimeError(f"the worktree is not the clean {commit} after its checkouts")
+    before = []
+    if not wait(lambda: before.append(last_step(teaching)) or True, CHECKOUT_S):
+        raise RuntimeError("log.jsonl cannot be read")
+    (teaching / "STOP").unlink(missing_ok=True)
+    for _ in range(STARTS):
+        start_task()
+        if wait(run_alive, ALIVE_S):
+            break
+        say(f"no program of the run is alive {ALIVE_S:.0f} s later")
+    else:
+        return False
+    say(f"the run is alive on {commit}")
+    while not wait(lambda: last_step(teaching) > before[0] or ended(), SAY_S):
+        say("the run is alive and has logged no step yet: watching on")
+    lives = last_step(teaching) > before[0]
+    say(f"step {last_step(teaching)} is logged" if lives else "the run has ended before a step")
+    return lives
+
+
+def go_on(worktree: Path, old: str, new: str, teaching: Path) -> int:
+    """From a STOP of this program's to a run that takes steps, on the new commit or else on the old: the exit
+    status."""
+    commit = new
+    for _ in range(20):
+        try:
+            if not wait(ended, SAY_S):
+                say("the run's programs are alive and the STOP stands: waiting on")
+                continue
+            said = not_to_remove(teaching, going_back=commit == old)
+            if said:
+                say(f"THE RUN STANDS on a STOP that is not this program's: {said[:300]}")
+                return 3
+            if starts(worktree, commit, teaching):
+                if (teaching / "LAUNCH_WAIT").exists():
+                    say("LAUNCH_WAIT stands: the run waits for each launch until a session has read its cause")
+                return 0 if commit == new else 2
+            say(f"back to {old}")
+        except Exception:                   # noqa: BLE001 - whatever failed, the run must start again
+            say(f"an error, back to {old}:\n" + traceback.format_exc())
+        commit = old
+    say("THE RUN STANDS: twenty tries failed")
+    return 3
+
+
+def main() -> int:
+    sys.stdout.reconfigure(errors="backslashreplace")
+    worktree, old, new, teaching, why = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), sys.argv[5]
+    assert min(len(old), len(new)) >= 8 and worktree.is_dir() and teaching.is_dir()
+    no = refusal(worktree, old, new, teaching)
+    if no:
+        say("refused, nothing touched:", no)
+        return 1
+    with open(teaching / "STOP", "x", encoding="utf-8", newline="\n") as f:
+        f.write(f"{WORDS} {time.strftime('%Y-%m-%d %H:%M')}: {why}; move_pin.py removes this file and starts the run\n")
+    say("STOP written")
+    return go_on(worktree, old, new, teaching)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

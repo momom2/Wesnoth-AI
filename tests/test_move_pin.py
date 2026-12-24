@@ -1,0 +1,236 @@
+"""scripts/move_pin.py: whatever happens at a pin's move, the run takes steps again or stands on a STOP that is not the
+program's. Scratch repositories and a stand-in run: no program of the real run is looked at. What holds a file or a lock
+lets go after a while, as in life; a foreign program makes the launcher refuse and is not the run."""
+import json
+import subprocess
+import threading
+import time
+
+import pytest
+
+from scripts import move_pin as mp
+
+pytestmark = pytest.mark.slow
+last_step, git = mp.last_step, mp.git
+
+
+class Run:
+    """The run: it steps once its STOP is there and ends; its start behaves as the scene says."""
+
+    def __init__(self, worktree, teaching, behave, foreign, closing, reads_after):
+        self.worktree, self.teaching, self.behave, self.foreign = worktree, teaching, behave, foreign
+        self.closing, self.reads_after = closing, reads_after
+        self.on, self.quit, self.ended_at = True, False, None
+        self.code = git(worktree, "rev-parse", "HEAD")[:8]
+        threading.Thread(target=self.first, daemon=True).start()
+
+    def step(self):
+        s = last_step(self.teaching) + 1
+        with open(self.teaching / "log.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"step": s}) + "\n")
+
+    def die(self):
+        self.on, self.ended_at = False, self.ended_at or time.time()
+
+    def first(self):
+        while not self.quit and not (self.teaching / "STOP").exists():
+            time.sleep(0.05)
+        time.sleep(self.reads_after)
+        if not self.quit:
+            self.step()
+            time.sleep(self.closing)
+            (self.teaching / "LEG_OPEN").unlink(missing_ok=True)
+            self.die()
+
+    def halt(self, why):
+        """The runner's own stop: its words in its log, and the STOP."""
+        with open(self.teaching / "runner.log", "a", encoding="utf-8") as f:
+            f.write(f"2026-12-23 04:00:00 STOPPED: {why}\n")
+        (self.teaching / "STOP").write_text(why + "\n")
+
+    def start(self):
+        if self.on or self.foreign(self):
+            return
+        self.code, self.on = git(self.worktree, "rev-parse", "HEAD")[:8], True
+        threading.Thread(target=self.behave, args=(self, self.code), daemon=True).start()
+
+
+def steps(run, on):
+    time.sleep(0.3)
+    run.step()
+
+
+def steps_late(run, on):
+    time.sleep(1.2)
+    run.step()
+
+
+def dies(run, on):
+    time.sleep(0.3)
+    if on == "new":
+        run.halt("the leg to step 8000 ended rc=1")
+        (run.teaching / "LAUNCH_WAIT").write_text("x")
+        run.die()
+    else:
+        run.step()
+
+
+def waits_then_dies(run, on):
+    if on == "new":
+        time.sleep(4.0)
+    dies(run, on)
+
+
+def dies_silent(run, on):
+    time.sleep(0.3)
+    if on == "new":
+        run.die()
+    else:
+        run.step()
+
+
+def a_person_stops(run, on):
+    time.sleep(0.3)
+    (run.teaching / "STOP").write_text("Stopped on the user's word: I want the card")
+    run.die()
+
+
+def a_person_stops_the_old(run, on):
+    (dies if on == "new" else a_person_stops)(run, on)
+
+
+def resets(run, on):
+    time.sleep(0.3)
+    run.halt("1 display-driver reset(s) (System event 4101) during the leg to step 8000")
+    run.die()
+
+
+def later(seconds, act):
+    threading.Thread(target=lambda: (time.sleep(seconds), act()), daemon=True).start()
+
+
+def hold_a_file(run):
+    f = open(run.worktree / "f.txt", "rb")
+    later(3.0, f.close)
+
+
+def lock_the_index(run):
+    lock = run.worktree / ".git" / "index.lock"
+    lock.write_text("")
+    later(3.0, lock.unlink)
+
+
+def remove_the_stop(run):
+    def go():
+        while not (run.teaching / "STOP").exists():
+            time.sleep(0.02)
+        time.sleep(0.3)
+        (run.teaching / "STOP").unlink()
+    threading.Thread(target=go, daemon=True).start()
+
+
+def reset_on_the_way(run):
+    later(0.12, lambda: run.halt("1 display-driver reset(s) during the leg to step 8000"))
+
+
+def fails_at(k, error, answer):
+    """`answer`, but the k-th call raises."""
+    calls = []
+
+    def ask(*args):
+        calls.append(1)
+        if len(calls) == k:
+            raise error
+        return answer(*args)
+    return ask
+
+
+# (exit, alive, the code it runs, the worktree's commit, its changes, a STOP stands)
+MOVED, WENT_BACK = (0, True, "new", "new", "", False), (2, True, "old", "old", "", False)
+REFUSED = (1, True, "old", "old", "", False)
+SCENES = {
+    "plain": (MOVED, {}),
+    "the run ends after the limit": (MOVED, {"closing": 1.0, "reads_after": 1.6}),
+    "a look fails while it waits for the end": (MOVED, {"alive_fails_at": 4}),
+    "a look fails after the start": (MOVED, {"behave": steps_late, "alive_fails_at": 9}),
+    "the log cannot be read once": (MOVED, {"log_fails_at": 2}),
+    "a file is held open": (MOVED, {"prepare": hold_a_file}),
+    "the index is locked": (MOVED, {"prepare": lock_the_index}),
+    "its STOP is removed by another": (MOVED, {"prepare": remove_the_stop, "closing": 0.8}),
+    "a foreign program makes the launcher refuse": (
+        MOVED, {"foreign": lambda r: r.ended_at and time.time() - r.ended_at < 1.5}),
+    "the new tool dies at its start": (WENT_BACK, {"behave": dies}),
+    "the new tool waits for the card, then dies": (WENT_BACK, {"behave": waits_then_dies}),
+    "the new commit dies without a STOP": (WENT_BACK, {"behave": dies_silent}),
+    "a person's STOP while the new one starts": ((3, False, "new", "new", "", True), {"behave": a_person_stops}),
+    "a person's STOP while the old one starts again": (
+        (3, False, "old", "old", "", True), {"behave": a_person_stops_the_old}),
+    "a display reset on the new commit": ((3, False, "new", "new", "", True), {"behave": resets}),
+    "a display reset on the way to the stop": (
+        (3, False, "old", "old", "", True), {"prepare": reset_on_the_way, "reads_after": 0.5}),
+    "a STOP stands at the start": (
+        (1, False, "old", "old", "", True), {"prepare": lambda r: (r.teaching / "STOP").write_text("mine"),
+                                             "after": 0.8}),
+    "a match plays": (REFUSED, {"prepare": lambda r: (r.teaching / "LEG_OPEN").unlink()}),
+    "the worktree is changed": (
+        (1, True, "old", "old", "M f.txt", False), {"prepare": lambda r: (r.worktree / "f.txt").write_text("9")}),
+    "at a leg's last step": (REFUSED, {"step": 8000}),
+    "near the leg's end": (REFUSED, {"step": 7900}),
+}
+
+
+@pytest.mark.parametrize("name", SCENES)
+def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, monkeypatch):
+    want, how = SCENES[name]
+    for limit, seconds in (("LOOK_S", 0.05), ("SAY_S", 2.0), ("ALIVE_S", 0.6), ("CHECKOUT_S", 6.0)):
+        monkeypatch.setattr(mp, limit, seconds)
+    worktree, teaching, ids = tmp_path / "worktree", tmp_path / "teaching", []
+    worktree.mkdir(), teaching.mkdir()
+    for args in (("init", "-q"), ("config", "user.email", "t@example.invalid"), ("config", "user.name", "t"),
+                 ("config", "commit.gpgsign", "false")):
+        git(worktree, *args)
+    for k in "12":
+        (worktree / "f.txt").write_text(k)
+        git(worktree, "add", "f.txt")
+        git(worktree, "commit", "-q", "-m", k)
+        ids.append(git(worktree, "rev-parse", "HEAD")[:8])
+    names = dict(zip(ids, ("old", "new")))
+    git(worktree, "checkout", "-q", "--detach", ids[0])
+    (teaching / "log.jsonl").write_text(json.dumps({"step": how.get("step", 7050)}) + "\n")
+    for file in ("LEG_OPEN", "runner.log", "teach.log"):
+        (teaching / file).write_text("begun\n")
+    behave = how.get("behave", steps)
+    run = Run(worktree, teaching, lambda r, commit: behave(r, names[commit]), how.get("foreign", lambda r: False),
+              how.get("closing", 0.1), how.get("reads_after", 0.1))
+
+    def alive():
+        return [1] if run.on else []
+    monkeypatch.setattr(mp, "run_alive", fails_at(how.get("alive_fails_at"), OSError(1450, "no resources"), alive))
+    monkeypatch.setattr(mp, "last_step", fails_at(how.get("log_fails_at"), PermissionError(13, "denied"), last_step))
+    monkeypatch.setattr(mp, "start_task", run.start)
+    how.get("prepare", lambda r: None)(run)
+    monkeypatch.setattr(mp.sys, "argv", ["move_pin.py", str(worktree), *ids, str(teaching), "a test"])
+    try:
+        rc = mp.main()
+        time.sleep(how.get("after", 0.3))
+        got = (rc, run.on, names[run.code], names[git(worktree, "rev-parse", "HEAD")[:8]],
+               git(worktree, "status", "--porcelain", "-uno"), (teaching / "STOP").exists())
+    finally:
+        run.quit = True
+    assert got == want
+
+
+def test_a_stop_after_the_legs_match_is_not_refused_for_the_steps_left(tmp_path, monkeypatch):
+    """`refusal` for a program whose stop comes after the leg's match (legs_end) reads all but the steps left."""
+    git(tmp_path, "init", "-q")
+    subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c",
+                    "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "1"], check=True)
+    commit = git(tmp_path, "rev-parse", "HEAD")[:8]
+    monkeypatch.setattr(mp, "run_alive", lambda: [1])
+    monkeypatch.setattr(mp.sys, "argv", ["loop_trial.py"])
+    (tmp_path / "LEG_OPEN").write_text("x")
+    (tmp_path / "log.jsonl").write_text(json.dumps({"step": 7950}) + "\n")
+    assert "50 steps are left" in mp.refusal(tmp_path, commit, commit, tmp_path)
+    assert mp.refusal(tmp_path, commit, commit, tmp_path, legs_end=True) is None
+    (tmp_path / "LAUNCH_WAIT").write_text("x")
+    assert mp.refusal(tmp_path, commit, commit, tmp_path, legs_end=True) == "LAUNCH_WAIT stands"

@@ -3519,6 +3519,24 @@ session to read it.
           read.
         - If it changes at step 9,000, the 0.998 average's sixteenth reading
           falls at step 9,500 and not at 9,200.
+    - **Change 12 (2026-12-24; target: the stop at step 9,000, item 18).
+      The averages are probed every 500 steps, where it was every 200.**
+      - **Why.** Line (f) fired at step 8,000 (change 11), and the kill
+        criteria answer it with a wider spacing or without the averages.
+        They stay, since one of them plays the legs' matches. At 500 steps
+        every leg's end has its reading.
+      - **What changes:** the chain's command gains `--ema-probe-every 500`.
+        A probe only reads, so nothing that is taught changes.
+      - **What moves with it.**
+        - The 0.998 average's sixteenth reading falls at step 9,500, 500
+          steps after its fifteenth. The rule was drawn for readings 200
+          apart; its look is kept as it is.
+        - Lines (a), (d) and (e) are read over a leg from step 9,001 on. A
+          leg then holds two pairs of probes, as the windows of 400 steps
+          do.
+        - Line (f) is read at the steps that are probed.
+      - **If the stop at step 9,000 does not come,** the next one after it
+        serves.
 16. **2026-12-20 (target: step 5,600, the end of departure 15's first
     400-step window). The run moves to `main` at 8727e953 (0.57.0), the
     merge of `feature/chain-copies-in-queue`: the teaching's legs run
@@ -3843,6 +3861,79 @@ session to read it.
       - **In effect since 04:56 on 2026-12-23, from step 7,052.** Its
         first match, at step 8,000, reads +107.4 ± 12.9 (the log's
         entry of 2026-12-24, 10:48).
+18. **2026-12-24 (target: the ninth leg's end, step 9,000). One round of
+    step 7 is played as a trial after the leg's match, and step 7's
+    settings change.**
+    - **What it is.** The trial that
+      `training/metrics/loop_trial_20261225/README.md` registers. After
+      the match at step 9,000 the run stands for about two and a half
+      hours. The chain's own command plays one round of the network's own
+      games, from the average that played the match. Then the loop's pass
+      runs on two of its games three times over. All of it is thrown away.
+    - **Why.** Step 7 starts by itself when the stored games are used up,
+      and no round of the loop has been played at this size ("What is not
+      tried before it starts", above). What fails there leaves the run
+      standing until a session reads it. What fails now can be mended
+      first.
+    - **What is read, and what each outcome changes,** is in that file:
+      whether the round ends by itself, what it holds on the card, how
+      long it takes, and whether the pass's gradient is the same without
+      waits as with them. Nothing in it is about strength.
+    - **Step 7's settings change** from its text above (`own_games` in the
+      chain's script, 0.59.0).
+      - **It starts from the last average of the weights that played a
+        leg's match,** not from the last weights: at step 7,000 the
+        average played 54.6 ± 17.8 Elo better (item 17). The user was told
+        so on 2026-12-23, and it stands unless they say otherwise.
+      - **A forward holds at most 8 positions,** not 32. The games against
+        a past self need two networks of this size on the card at once,
+        and a server holds 2,172 MB at 8 and 2,837 at 32 (departure 6's
+        readings).
+      - **The pass runs in the legs' mode** (item 16), under the same
+        guard. After a fault it goes on from its save, waiting at each
+        launch. While `LAUNCH_WAIT` stands in the teaching's folder the
+        loop starts without the mode.
+      - A round should then take about 2 hours, not 2.6, and a match come
+        about every 33.
+    - **How the run stands and starts again.** One program does all of it,
+      started outside any session before the leg's match
+      (`loop_trial.py`).
+      - It writes a STOP once the match has started. When the run has
+        ended it removes the STOP and runs the trial. Then it moves the
+        pin and starts the run's task, whatever came of the trial
+        (`scripts/move_pin.py`, the program that moved the pin on
+        2026-12-23, now with its tests).
+      - If the machine restarts during the trial, the run's task starts
+        the run at the next sign-in, from e054acd3.
+      - If the run does not live on the new commit until its first step,
+        the pin goes back to e054acd3.
+    - **The pin** goes from e054acd3 to the merge commit of
+      `feature/loop-trial` into `main`, with a green CI run of its own in
+      both jobs. The trial runs from a clean checkout of that commit.
+      - For the teaching it brings two things: the averages' probes every
+        500 steps (item 15, change 12), and a guard that counts a start of
+        the display driver from before the runner's wait for the card.
+      - Nothing that computes a step of the teaching differs. With comments
+        and docstrings taken out, no file under `wesnoth_ai/` and `rust/`
+        does but the version, and under `tools/` only the loop's own pass
+        and its saves.
+    - **Kill criteria.**
+      - No trial when `LAUNCH_WAIT` or `LEG_OPEN` stands at the run's end,
+        when the match has no complete result, or when the last weights
+        played it or the match before.
+      - The trial is cut five hours after it began.
+      - A fault of the card in the mode, or another gradient there, writes
+        `LAUNCH_WAIT` in the teaching's folder. The teaching then waits at
+        each launch until the cause is found.
+      - A STOP that someone writes in the teaching's folder ends the
+        trial, and the run stays stopped.
+    - **Tried off the card** (2026-12-24, 12:12 to 12:20): the program from
+      its first line to its last, with the chain's real command and the
+      loop's real runner on stand-in tools, over twelve scenes. They are the
+      plain path, a pass that fails, games that fail, the cut, a take that
+      fails, another gradient, one apart by a rounding, another sum, the
+      last weights as the player, a match without a result, and a STOP
+      during the round and during the takes.
 
 ## Results
 
