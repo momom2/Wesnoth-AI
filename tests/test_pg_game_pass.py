@@ -148,13 +148,16 @@ def test_the_pass_is_the_uncut_gradient_however_the_game_sides_are_grouped(tmp_p
 
 @needs_core
 @pytest.mark.parametrize("packed", [True, False])
-def test_no_index_select_adds_two_gradients_into_one_row(tmp_path, packed):
-    """On a GPU index_select's backward adds the gradients of a row read
-    twice in the order it reaches them, so that row's gradient would not
-    repeat, nor a step taken again from a save. The end-turn row is read at
-    every position of a time step, one of each game-side. The heads' padded
-    indices read rows twice too, but those reads carry no gradient."""
+def test_a_row_read_twice_gets_its_gradient_in_a_fixed_order(tmp_path, monkeypatch, packed):
+    """Two backwards add a row's gradients on a GPU in the order they reach
+    them, so that a step taken again from a save would not come out the
+    same: index_select's, and an embedding's where one call reads a small
+    table more than LOOK_UP_ROWS times. The end-turn row is read once for
+    each game-side, and a kind's row once for each of its tokens. The heads'
+    padded indices read rows twice too, but those reads carry no gradient."""
+    from wesnoth_ai import model
     from tools.pg_game_pass import GamePass, GamePassConfig
+    monkeypatch.setattr(model, "LOOK_UP_ROWS", 100)          # these maps are small
     games, records, _ = _games_with_results(tmp_path)
     p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=4, group_decisions=10 ** 6, packed=packed))
     loss, _ = p._forward_group(p.groups[0])
@@ -167,7 +170,7 @@ def test_no_index_select_adds_two_gradients_into_one_row(tmp_path, packed):
             twice.append(len(read) - len(read.unique()))
         return hook
 
-    seen, todo = set(), [loss.grad_fn]
+    seen, todo, kinds = set(), [loss.grad_fn], []
     while todo:
         node = todo.pop()
         if node is None or node in seen:
@@ -176,8 +179,25 @@ def test_no_index_select_adds_two_gradients_into_one_row(tmp_path, packed):
         todo += [n for n, _ in node.next_functions]
         if node.name() == "IndexSelectBackward0":
             node.register_prehook(count_repeats_of(node._saved_index))
+        elif (node.name() == "EmbeddingBackward0"
+              and node._saved_weight_sym_argsize_0 == p.model.token_kind_embed.num_embeddings):
+            kinds.append(len(node._saved_indices))
     loss.backward()
     assert len(p.groups[0]) > 1 and twice and not any(twice)
+    assert max(kinds, default=0) == (100 if packed else 0)    # the padded form adds each kind's row to a whole stream
+
+
+def test_a_long_lookup_reads_what_index_select_reads():
+    from wesnoth_ai.model import LOOK_UP_ROWS, look_up
+    rng = torch.Generator().manual_seed(7)
+    index = torch.randint(0, 7, (LOOK_UP_ROWS + 900,), generator=rng)
+    weigh = torch.randn(len(index), 5, generator=rng)
+    ours, plain = (torch.randn(7, 5, generator=torch.Generator().manual_seed(8), requires_grad=True) for _ in range(2))
+    assert torch.equal(look_up(ours, index), plain.index_select(0, index))
+    (look_up(ours, index) * weigh).sum().backward()
+    (plain.index_select(0, index) * weigh).sum().backward()
+    torch.testing.assert_close(ours.grad, plain.grad)
+    assert look_up(ours, index[:0]).shape == (0, 5)
 
 
 @needs_core
