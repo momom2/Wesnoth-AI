@@ -24,7 +24,8 @@ and the pin, before the stop. Written on 2026-12-23.
 - **When:** a stop of its own. Never while a leg's match plays, and not
   within 100 steps of a leg's end.
 - **The pin:** `main` at the merge of that branch, with a green CI run of
-  its own. On 2026-12-23 the code folders between 8727e953 and it differ in
+  its own. Read what differs from e054acd3, the run's code since step 7,052,
+  on the day. On 2026-12-23 the code folders between 8727e953 and it differ in
   the option's files (`tools/pg_teach.py`, `tools/pg_game_pass.py`,
   `wesnoth_ai/model.py`, `wesnoth_ai/pg_loss.py`), their tests, comments in
   three runners and the version, and in what item 17's change 2 brings (the
@@ -46,14 +47,14 @@ weights kept at a leg's end, on the first 56 game-sides. The forecast, the
 line, the second look and the undoing are written there.
 
 - **Its base is read before the stop** and written into the departure: the
-  0.998 average kept at the last leg's end before it. Step 7,000's, read
-  on 2026-12-23, is **0.733 ± 0.023** (`pace_base.txt`). It is the base if
-  the stop comes before step 8,000.
+  0.998 average kept at the last leg's end before it. Step 8,000's, read
+  on 2026-12-24, is **0.752 ± 0.024** (`pace_base_8000.txt`). It is the base
+  if the stop comes before step 9,000.
 - **Kill criteria.** The head's lesson does not touch the moves, so any of
   these is a bug. The pin goes back at once and the cause is read:
   - the 0.99 average's KL on the probe rises by more than 0.02 from one
-    reading to the next (it fell at each of the eight since step 5,400, by
-    0.004 to 0.016);
+    reading to the next (it fell at each of the thirteen from step 5,400 to
+    8,000, by 0.0003 to 0.016);
   - a step's row in the log does not hold `value_odds: true`.
 
   Otherwise the run's own guards stand.

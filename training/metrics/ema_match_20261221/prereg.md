@@ -225,7 +225,10 @@ little over the +33 to +51 expected.
    standard deviation), and the average's by less than 0.001.
    Step 7,000 holds both readings and joins the two series. It is a change
    to item 17 of `docs/large_network_prereg_20261204.md`, written there with
-   its code before it takes effect.
+   its code before it takes effect. (In effect since step 7,052, 2026-12-23,
+   04:56. Its first match, at step 8,000, reads +107.4 ± 12.9, 4.7 ± 14.8
+   above step 7,000's with the shared seeds counted:
+   `pair_ema_008000.txt`.)
 2. **Training on averaged weights, or a falling learning rate,** is the
    user's to decide. The session recommends neither. The average already
    gives the gain and the teaching stays as it is, with steps that still

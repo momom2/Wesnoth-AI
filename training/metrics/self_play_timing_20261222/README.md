@@ -71,6 +71,14 @@ last weights read +48.0 ± 12.4 (`../ema_match_20261221/prereg.md`). All of
 the above took the last weights. `from_average.py` carries both on with
 every error drawn (in brackets, the middle 80% of the draws):
 
+**Read again on 2026-12-24 with step 8,000's match in it** (+107.4 ± 12.9;
+`from_average_8000.txt`): the average's KL falls 0.029 nats a leg now, 0.036
+the leg before. The average would stand at about +141 (+127 to +151) at step
+15,000, the last weights at about +101 (+86 to +112). Self-play would come
+within 5 Elo of the small network after 4.7 weeks (2.3 to 6.6), against 6.3
+from the last weights, and after 6.7 (3.3 to 9.6) with the win estimate as it
+stands. So nothing below moves.
+
 - **At step 15,000 the average would stand at about +140** (+120 to +152),
   the last weights at about +97 (+73 to +111). The average's own KL on the
   probe falls 0.036 nats a leg now, eight fits give the form of its slowing,
@@ -106,13 +114,25 @@ Elo by itself.
 ## Before a switch
 
 1. ~~The averaged weights' match~~ (item 17): read, the average plays
-   better. Self-play starts from it unless the user says otherwise. The
-   chain's own-games command still names `pi.pt`: the departure that makes
-   the switch points it at the average that played the last match.
-2. **Two rounds as a trial,** about five hours: the play and the pass ran at
-   this size on 2026-12-18 (pause A); two servers at once, forwards above 8
-   positions and the whole runner did not. The loop's runner also needs a
-   change to start before the teaching has ended.
+   better. Self-play starts from it unless the user says otherwise. On
+   `feature/loop-copies-in-queue` the chain's own-games command starts from
+   the network that played the teaching's last match.
+2. **A trial of the loop.** The play and the pass ran at this size on
+   2026-12-18 (pause A). Two servers at once and the whole runner did not.
+   - **The past self's games** serve two networks of this size at once. A
+     server read 1,986 MB with forwards of at most 8 positions. At the 32
+     of step 7's registration two would probably not fit beside the other
+     programs, so the trial plays at 8.
+   - **The rounds a day.** The 10 to 12.4 above take the pass in the mode
+     that waits for no copy, as the teaching runs. Waiting at every launch,
+     as the loop does, a round's 62,000 decisions take 2.3 hours at 7.6 a
+     second and its games about 0.4: about 9 rounds a day. That branch
+     gives the loop's pass the mode, where it should take about 0.7 of the
+     time: about 12 a day.
+   - *Corrected on 2026-12-24:* an earlier start needs no change of a
+     runner. With an `ENDED` file written in the teaching's folder after a
+     leg's match, the teaching's runner runs nothing more and the chain
+     goes on to the network's own games.
 3. **The win estimate,** which has not improved since step 3,000. With it
    a round teaches about 0.7 of what it would with the small network's
    estimates, and self-play is not expected to mend it. Cause, cost and a
@@ -126,4 +146,6 @@ Elo by itself.
 - `model_b.py`, `n6_switch.py`, `two_models.py`: the level 45 and 90 days on,
   by the switch step; the second and third are the checkers'.
 - `catchup.py`: the rounds from one level to another.
-- `from_average.py`: the same from the averaged weights (2026-12-23).
+- `from_average.py [LAST]`: the same from the averaged weights, with the run
+  as it stood at step LAST (`from_average.txt` at step 7,000,
+  `from_average_8000.txt`).

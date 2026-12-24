@@ -3464,6 +3464,61 @@ session to read it.
       their other costs. Line (f) reads no rise by 38 MB: the
       tool's lowest level creeps up within a process, and the
       seventh leg's five pairs of probes are read for its cause.
+    - **Its five windows from step 6,001 to 8,000** (the log's
+      entries of 2026-12-23, 02:02, and 2026-12-24, 10:48) fired
+      none of lines (a), (d) and (e). Line (f) was not read at steps
+      6,400 and 6,800, did not fire at 7,200 and 7,600, and fired at
+      8,000 (change 11). Five pairs of probes in one process are
+      still to be read: the seventh leg's was sampled at its fifth
+      pair only, and the eighth leg ran in four processes.
+    - **Change 11 (2026-12-24, 12:01, at step 8,035, after line (f)
+      fired as written at step 8,000 and before step 8,200's probes): line
+      (f) is read on the level through the averages' probes, against 10,800
+      MB.**
+      - **Why.** The line is there to catch the averages holding more of
+        the machine's memory than they should. What changes 9 and 10 read
+        moves with two other things.
+        - A sample at a step's row holds memory the tool has already
+          freed: at least 1.6 to 3.0 GB of it at the eighth leg's five
+          probed steps.
+        - The level rises with the process's age, and more slowly as it
+          ages. In the four processes read at both ages it stood 430 to
+          693 MB higher at 10 to 11 hours than at 4 to 5.5. So a line of
+          640 MB on that rise sits inside what a process does at that age,
+          whatever the cause (`README.md` of
+          `training/metrics/ema_reading_20261219/`, "Line (f)").
+      - **What is read,** at each step whose averages are probed, from
+        step 8,200 on: the median of the five-second samples through those
+        probes (`host_memory.py` there), with the process's age. What the
+        tool holds is at most that.
+        - **The line is 10,800 MB:** the highest level read so far
+          (10,160, at 27 hours) and one copy of the weights (640). The
+          11,300 MB were for a sample at a step's row.
+        - The rise of 640 MB is read no more.
+        - Change 10's record goes on: the samples' highest, and the
+          machine's free memory. A step with no sample through its probes
+          is recorded as not read.
+      - **What follows a crossing** is as item 15 has it: it is recorded,
+        its cause read, and the cadence or the averages change at the next
+        stop.
+      - **This is written after a firing, and it makes that kind of firing
+        rarer.** None of the ten levels read so far would have fired, step
+        8,000's among them (9,902 MB). A leak of one copy of the weights at
+        each pair would cross the line by a process's third pair, and
+        mostly at its second, since a copy costs 1.3 to 1.7 times its size
+        (the log's entry of 2026-12-21, 01:58). What it gives up is a
+        smaller leak. A process hands back all it holds when it ends.
+      - **What stands:** step 8,000's firing and its consequence: the
+        averages stay, and are probed less often. This departs from item 15's
+        kill criteria twice.
+        - They are probed every 500 steps, not 400: 400 miss every second
+          leg's end, where the average's KL is set against its match.
+        - It changes at the first stop at step 9,000 or later, by that
+          stop's departure, and not at a stop before: the ninth leg is to
+          give the five pairs of probes in one process that are still to be
+          read.
+        - If it changes at step 9,000, the 0.998 average's sixteenth reading
+          falls at step 9,500 and not at 9,200.
 16. **2026-12-20 (target: step 5,600, the end of departure 15's first
     400-step window). The run moves to `main` at 8727e953 (0.57.0), the
     merge of `feature/chain-copies-in-queue`: the teaching's legs run
@@ -3785,7 +3840,9 @@ session to read it.
         processes on a clone of the repository, one of them with a new
         commit that dies at its start.
       - **The way back:** the option taken out, at a stop.
-      - **In effect since 04:56 on 2026-12-23, from step 7,052.**
+      - **In effect since 04:56 on 2026-12-23, from step 7,052.** Its
+        first match, at step 8,000, reads +107.4 ± 12.9 (the log's
+        entry of 2026-12-24, 10:48).
 
 ## Results
 
@@ -9114,3 +9171,140 @@ they raise it.
     command holds `--match-average 0.998`.
   - **Not seen yet:** the new part of the runner first works at the end of the
     leg, at step 8,000, about 06:00 on December 24.
+
+- **2026-12-24, 10:48: after 8,000 steps the larger network plays 107.4 ± 12.9
+  Elo above the reference player, as forecast (about +108).** It is the first
+  leg's match that the average of its weights plays. It reads 5 Elo more than
+  the average did a leg ago, too little for two matches to show, and 88 less
+  than the small network it copies (+195.6). What is taught does not change.
+  One guard fired, on the tool's use of the machine's memory. It harms
+  nothing, and what follows is below.
+  - **The match.** The average won 520 of 800 games, all decided, none cut at
+    its time limit and none played again, in 75 minutes (09:33 to 10:48). It
+    draws its moves at temperature 1, the reference plays its pinned decode,
+    both in fp16.
+  - **What played is an average of the weights over about the last 500 steps**
+    (decay 0.998; item 17, change 2). The runner did this for the first time
+    and took the right file: `legs.json`'s line names the average, and the
+    file has the hash of the one kept at step 8,000 (72521a98). The label is
+    `e008000`, the folder `matches/ema_008000`.
+  - **Whether the leg made it stronger, two matches cannot show:** +4.7 Elo,
+    with an error of 18, or 15 when the seeds they share are counted
+    (`training/metrics/ema_match_20261221/pair_ema_008000.txt`). The held-out
+    games show that copying still gains, more slowly. The average's KL from
+    the players fell by 0.030 nats over the leg, worth about 10 Elo, and by
+    0.037 over the leg before.
+  - **The matches so far:** the last weights -750.7, -258.6, -97.9, -31.3,
+    -4.3, +32.2 and +48.0 at steps 1,000 to 7,000; the average +102.6 at step
+    7,000 and +107.4 at step 8,000. The last weights did not play this time,
+    so the +70 forecast for them on 2026-12-23 is not read.
+  - **Forecast of the ninth leg's match, the average's again, written at step
+    8,035:** about +116. One standard deviation is about 14, the
+    match's own error counted, so a reading under +88 or over +144 would be
+    a surprise. It rests on the average's KL, which eight fits have falling by
+    0.019 to 0.025 nats more over the leg
+    (`training/metrics/self_play_timing_20261222/from_average_8000.txt`).
+  - **How close the network comes to the players' moves** (the KL, where 0
+    would be the players themselves; `leg_end.py`):
+    - on the games it was being taught, in means of 200 steps: 0.615, 0.598,
+      0.607, 0.587 and 0.568 (the seventh leg ended at 0.620);
+    - on the held-out games, every 100 steps: 0.644, 0.623, 0.628, 0.624,
+      0.684, 0.643, 0.643, 0.636, 0.602 and 0.602. The policy cross-entropy
+      went from 1.386 at step 7,100 to 1.344 at step 8,000 (1.426 at its
+      highest, step 7,500), 86% of the way to the players from step 0;
+    - the average on the same games, every 200 steps: 0.509, 0.502, 0.498,
+      0.493 and 0.487 (0.517 at step 7,000).
+  - **The win estimate has not measurably improved.** On the games it was
+    being taught its squared error was 0.74 over the leg's first half and
+    0.70 over its second, where the players' was 0.54 and 0.53. Its gap to
+    them has moved by -0.0036 ± 0.0025 per 1,000 steps since step 3,000
+    (`log_gap.py`). On the held-out games it reads 0.730 ± 0.025 over the leg
+    and 0.697 ± 0.015 over the leg before (the players 0.432).
+    - **How much a round of self-play would teach with the average's
+      estimate,** where 1 is the small network's: 0.752 ± 0.024, where step
+      7,000's average read 0.733 ± 0.023 on the same 56 game-sides. The rise,
+      0.018 ± 0.010, is under two of its standard errors
+      (`training/metrics/value_probe_20261222/pace_base_8000.txt`). It is the
+      base for the change proposed to the user on 2026-12-22, if that comes
+      before step 9,000.
+  - **The time:** 26.5 hours of steps in 30.2 of clock, 86.9 ± 0.6 ms a
+    decision, every step's layers kept together: 1,042,966 decisions,
+    8,304,633 in all, at chunk 272 of the stored games' 838. The tool stood
+    aside for the user's programs twice, 2 hours 43 minutes in all.
+  - **One step, 7,431, was computed twice,** because a gradient passed what
+    16-bit numbers hold, and took 2.3 times as long as steps its size. Of the
+    run's 21 such steps it is the only one at the usual loss scale (2,048)
+    and not at a higher one on trial. The scale stood at 1,024 until step
+    7,821 and is back at 2,048.
+    - *Correction to the entry of 2026-12-23, 02:02:* the seventh leg had
+      four such steps, not three: 6,218, 6,422, 6,631 and 6,831. `leg_end.py`
+      looked for falls of the logged loss scale, which misses a step where
+      the scale was due to double. It reads the tool's log now.
+  - **The mode that waits for no copy still computes the same** (departure
+    16's kill criterion). After each of the two waits the tool went back to
+    its last save, so six steps were taken twice, 7,245 and 7,622 to 7,626.
+    Their losses and loss scale are the same to the bit, and `grad_norm`
+    differs by 2.1e-16 of it at most (the line is 1e-12). The sizes of the
+    update, which have no line, differ by 1.1e-12 at most (the encoder's, at
+    step 7,626; 1.6e-13 on the seventh leg's five steps).
+  - **What the averages cost in time is within its limits** (departure 15,
+    over the 400 steps that end at 7,200, at 7,600 and at 8,000). Their
+    probes took 1.26, 1.27 and 1.38% of the steps' time (line (a), limit 2%),
+    and all they add 1.40, 1.41 and 1.53% (line (e), limit 2.5%). Putting
+    them into the network and out again took 0.57, 0.60 and 0.53 s at most
+    (line (d), limit 5 s). No step is left out, each of the 63 saves of the
+    state has the averages' save before it, and no average was set aside.
+  - **The guard on the tool's host memory, line (f), fired at step 8,000.**
+    - **What fired.** The tool held 11,854 MB where 11,300 are allowed, and
+      its lowest level had risen by 689 MB in 200 steps where 640 are
+      allowed. At steps 7,200 and 7,600 it did not fire. It harms nothing:
+      33 GB of the machine's memory were free at 11:24.
+    - **The cause.** Change 9 takes such a rise as the averages' doing. The
+      readings point elsewhere: the level climbs with the age of the tool's
+      process, and more slowly as it ages. From 4 to 10 hours it rose by 80
+      to 136 MB an hour, in the four processes read at both ages, and after
+      that by 12 ± 6, by the one process read at 27 hours. A leak at each
+      probe or save would climb at one pace, and by their code the averages
+      keep nothing more with time. So they are probably not the cause. It is
+      not proved: no process without them has been read at two ages, only in
+      single samples (`training/metrics/ema_reading_20261219/README.md`,
+      "Line (f)").
+    - **What follows.** Item 15 asks for it whatever the cause: the averages
+      are probed less often, or dropped. They stay. From the first stop at
+      step 9,000 or later they are probed every 500 steps, where it is every
+      200 now. That is not the registered 400, because 400 misses every
+      second leg's end, where the average's KL is set against its match; nor
+      is it the next stop, if one comes before the ninth leg's end (change
+      11). It will not lower the memory if the averages are not the cause.
+    - **From step 8,200 on the guard is read another way** (item 15, change
+      11).
+    - **Not read:** five pairs of the averages' probes in one process, which
+      this leg was to give. The change of code at step 7,051 and the two
+      waits cut it into four processes, none with more than two pairs. The
+      ninth leg's process is sampled from its first minute, and gives them
+      if nothing cuts that leg.
+    - **The samples' highest level** (change 10): 12,538 MB over steps 7,001
+      to 7,200, 13,145 to step 7,600 and 12,968 to step 8,000.
+  - **Are the averages closer to the players than the last weights?** So far
+    yes. With the last weights' jitter from step to step allowed for, their
+    KL is lower by 0.128 ± 0.004 at decay 0.99 and 0.138 ± 0.005 at 0.998.
+    Departure 15's rule looks once, at each average's sixteenth reading. They
+    stand at 14 and 10. At all five probes the card held the right weights.
+    - Recorded beside, as it asks: without that allowance 0.119 ± 0.004 and
+      0.133 ± 0.005; against the line through the last weights' own probes
+      0.123 ± 0.004 and 0.133 ± 0.003; the 0.998 average closer than the 0.99
+      one by 0.016 ± 0.001; a probe's tie to the size of the last updates,
+      slope 2.59 ± 0.23, correlation 0.79.
+  - **The card:** no display reset and no start of the display driver since
+    the leg's first step, and no warning in the tool's log. The tool held
+    4,003 MB of the card at most, its highest in this mode (3,742 and 3,877
+    in the two legs before), and with the other programs 6,586 of the card's
+    8,176 MB. Nothing read spills directly over this leg.
+  - **Next.** The ninth leg runs since 10:48 on the same code. At steps 8,200
+    and 8,400 the tool's memory is read by change 11. At step 8,400, tonight,
+    come the averages' cost and the rule's one look at the 0.99 average. It
+    will almost surely say that this average is closer to the players than
+    the last weights. The match it then asks for was played at step 7,000, so
+    nothing more follows. The 0.998 average has its look at step 9,200, or at
+    9,500 if the probes' spacing changes at step 9,000. The ninth leg's match
+    comes on December 25 in the afternoon, if nothing interrupts the leg.

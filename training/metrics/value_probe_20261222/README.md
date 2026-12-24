@@ -2,10 +2,10 @@
 
 The larger network copies the small network's stored games
 (`docs/large_network_prereg_20261204.md`, step 5). Its win estimate has
-stood at a squared error of 0.72 to 0.76 since step 3,000, where the
-players' own estimates read 0.52 to 0.55 and an estimate that says nothing
-reads 1. Self-play weighs every decision by this estimate, so the cause is
-wanted before self-play starts.
+stood at a squared error of 0.70 to 0.76 since step 3,000 (read to step
+8,000), where the players' own estimates read 0.52 to 0.55 and an estimate
+that says nothing reads 1. Self-play weighs every decision by this estimate,
+so the cause is wanted before self-play starts.
 
 Diagnosis only: the card is not used and the run is not touched. The
 programs read kept copies of the network (`legs/step_006000/pi.pt` first) on
@@ -16,11 +16,12 @@ a word. The training's steps beside them, 249 from 18:01 on, took 2.4 ± 0.9%
 longer than others their size, about ten minutes in all. No figure here
 hangs on it.
 
-## In short (as of 2026-12-23)
+## In short (as of 2026-12-24)
 
 - **The estimate is stuck, and more copying shows no sign of mending it.**
-  Over steps 3,001 to 7,000 its gap to the players has no slope, while the
-  moves' KL kept falling.
+  Over steps 3,001 to 8,000 its gap to the players has no slope that shows
+  (-0.0036 ± 0.0025 per 1,000 steps, `log_gap_8000.txt`), while the moves'
+  KL kept falling.
 - **The probable cause, not shown:** no loss trains the row its head reads.
 - **What it costs, by a first-order model no match has tested:** a round of
   self-play teaches about 0.70 (0.60 to 0.80) of what it would with the
@@ -211,6 +212,12 @@ estimate reads 0.74 ± 0.03.
      average plays about 55 Elo better than the last weights of its step
      (`training/metrics/ema_match_20261221/prereg.md`). Its error is 0.633,
      its line's pace 0.777.
+   - **The 0.998 average of step 8,000, read at 11:59 on 2026-12-24**
+     (`pace_base_8000.txt`): a pace of **0.752 ± 0.024** on the same 56
+     game-sides, 0.018 ± 0.010 above step 7,000's. Its error is 0.605, its
+     line's pace 0.792. Two readings do not show a rise. If there is one, a
+     leg of plain copying brings it, and the first step's rule below cannot
+     tell it from the change's.
 3. **Step 3,000's network** on the same 56 game-sides: whether copying the
    moves has been teaching its rows who is winning. *If the line from the
    global row explains at least 5 points more at step 6,000 than at step
@@ -473,17 +480,16 @@ first step's rule and the condition on the second were changed on
 "The pace" is `pace.py`'s, of the 0.998 average of the weights kept at a
 leg's end, on the first 56 game-sides (`value_probe.py --sides 160 --groups
 7 --bf16`). The latest weights' estimate swings too much from copy to copy:
-its error on the probe's fixed games moves by 0.065 (one standard deviation
-since step 5,201), the 0.998 average's by 0.006.
+its error on the probe's fixed games moves by 0.07 (one standard deviation
+over steps 5,201 to 8,000), the 0.998 average's by 0.006.
 
-1. **`--value-odds`, in a stop of its own** once the averages' match of
-   step 7,000 has ended.
+1. **`--value-odds`, in a stop of its own.**
    - It decides nothing about the moves and leaves the averages' reading
      (item 15) as it is.
    - **Before it,** the pace of the 0.998 average of the last leg's end is
-     read, and written with the forecast. Step 7,000's reads 0.733 ± 0.023
-     (reading 2). If the change comes after step 8,000, that step's is read
-     in its place.
+     read, and written with the forecast. Step 8,000's reads 0.752 ± 0.024
+     (reading 2; step 7,000's 0.733 ± 0.023). If the change comes after step
+     9,000, that step's is read in its place.
    - **Forecast:** +0.04 over that, between 0 and +0.08, at the first leg's
      end with 900 steps or more behind the change.
    - **Kept** if the pace there is above it by more than two standard errors
@@ -494,12 +500,18 @@ since step 5,201), the 0.998 average's by 0.006.
      most, and a change that does nothing is kept about once in 5. Keeping
      one costs the moves nothing. (Until 2026-12-23 the rule asked only for
      "above", at one reading.)
+   - **Kept is not shown to help** (added on 2026-12-24). If the pace rises by
+     itself, as it may have over the eighth leg (0.018 ± 0.010), a change that
+     does nothing is kept 8 to 10 times in 10, by draws at these errors. What
+     the record claims for the change is what the pace gains beyond that.
    - **If it is undone, the second step does not start,** and both go back
      to the user.
    - Beside it, deciding nothing: the error against the results, which does
      not take the small network's estimates for the truth, here and on the
      run's probe.
-2. **`--value-odds --value-through 0.1`, from step 9,201 at the earliest,**
+2. **`--value-odds --value-through 0.1`, from about step 10,100 at the
+   earliest** (9,201 until 2026-12-24: the first step can no longer have 900
+   steps behind it at step 9,000),
    when both averages have been read and the first step is kept, unless the
    pace has reached 0.87 (half of the way from step 6,000's 0.74 to 1).
    - **Back to copies** of the state and the averages, kept at the stop
@@ -511,7 +523,8 @@ since step 5,201), the 0.998 average's by 0.006.
    - **The share set back to 0** if the copying loses half its pace: over
      the 1,000 steps after the change, the moves' KL of the 0.99 average on
      the probe falls by less than half of what it fell over the 1,000 steps
-     before. That fall is 0.035 today, with an error of 0.002. (On the
+     before. That fall was 0.026 over the eighth leg (0.033 over the
+     seventh), with an error of 0.004. (On the
      steps' own log the rule would fire by luck 3 to 13 times in 100: its
      games change, and such a fall carries an error of 0.013.)
    - **Kept** if the pace at the second leg's end after it is above that of
@@ -538,10 +551,12 @@ and its first 20 steps are read for time and memory.
 **The outputs behind these figures,** each named after its program:
 `pace.txt` and `rows.txt` (the 56 game-sides), `pace_112.txt`,
 `rows_112.txt` and `line_by_games.txt` (the 112), `pace_three.txt` and
-`pace_base.txt` (the averages and step 3,000), `pace_own.txt` and
+`pace_base.txt` (the averages and step 3,000), `pace_base_8000.txt` (the
+average of step 8,000), `pace_own.txt` and
 `carry_6000.txt` (its own games), `head_lesson.txt` (the first step's
 simulation), `read_large_6000_a.txt`, `read_small_1024_a.txt`,
-`pair_6000_3000.txt`, `log_gap.txt`, `read_grads.txt`, `push_sizes.txt`,
+`pair_6000_3000.txt`, `log_gap.txt` and `log_gap_8000.txt` (the run's log to
+steps 7,000 and 8,000), `read_grads.txt`, `push_sizes.txt`,
 `same_games_6000.txt`. The reviews' findings are in `review_20261223.txt`.
 
 **Prepared for a yes, and not in force:** `feature/teach-value-odds-on` adds

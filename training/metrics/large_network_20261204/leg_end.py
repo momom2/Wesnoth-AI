@@ -92,9 +92,16 @@ def main():
         print(f"  steps {a} to {b}: (a) {cost:.0f} s, {100 * cost / window:.2f}%; (e) {whole:.0f} s, {100 * whole / window:.2f}%; "
               f"(d) {max(swaps.values()):.2f} s at most; {len(saved)} saves, {max(saved):.1f} s at the slowest")
 
-    scale = {s["step"]: s["loss_scale"] for s in log}
-    fell = [s for s in range(first, last + 1) if s - 1 in scale and scale[s] < scale[s - 1]]
-    print(f"overflowed steps (the loss scale fell): {fell or 'none'}; layers not kept together on "
+    # The tool's log has a line for each overflow, before its step's. The logged loss scale shows fewer: it stays where it
+    # was after an overflow at a step where it was due to double (steps 1,322, 2,705, 3,798 and 6,831).
+    overflows, waiting = {}, []
+    for x in teach:
+        if m := re.search(r"gradient overflowed: run again at loss scale (\d+)", x):
+            waiting.append(m[1])
+        elif waiting and (m := re.search(r" INFO step (\d+): ", x)):
+            overflows[int(m[1])], waiting = waiting, []
+    shown = ", ".join(f"{s} ({', '.join(at)})" for s, at in sorted(overflows.items()) if first <= s <= last)
+    print(f"overflowed steps (the loss scale each was run again at): {shown or 'none'}; layers not kept together on "
           f"{sum(not s.get('layers_together') for s in leg)} steps; the card: the tool held {max(s['own_mb'] for s in leg):.0f} MB at most, "
           f"the other programs {min(s['others_mb'] for s in leg):.0f} to {max(s['others_mb'] for s in leg):.0f}")
     again = [r for r in rows(run / "log.retaken.jsonl") if first <= r["step"] <= last]

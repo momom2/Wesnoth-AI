@@ -98,8 +98,9 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   readings, what the steps cost, and every step's line.
 - `leg_end.py <the run's teaching folder> <first step> <last step>` prints
   the readings due when a leg ends, from the run's logs: the time, the KL and
-  the held-out readings, the averages' cost lines, overflowed steps, steps
-  taken again against their first takes, and the tool's warnings.
+  the held-out readings, the averages' cost lines, overflowed steps (from
+  the tool's log since 2026-12-24), steps taken again against their first
+  takes, and the tool's warnings.
 - `group_sizes.py <run dir> <checkout>` (`teach_small/group_sizes.txt`)
   reads how long the stored game-sides are from the games' summaries
   and deals them as the pass does, in a shuffled order of its own: how
