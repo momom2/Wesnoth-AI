@@ -1,0 +1,120 @@
+# One round of self-play at the larger network's size, as a trial
+
+**Registered on 2026-12-24, before it runs.** The departure is item 18 of
+`docs/large_network_prereg_20261204.md`. It is to run at the ninth leg's
+end (step 9,000, early in the afternoon of 2026-12-25 if nothing holds the
+run up), after the leg's match, while the teaching stands. Its games and its
+network are thrown away.
+
+## Why
+
+- Step 7 of that registration has the larger network play its own games once
+  the stored ones are used up. It says what was not tried: no round of the
+  loop has been played at this size. If the first one fails, the run stops
+  until a session reads it.
+- On 2026-12-18 (`../pause_a_20261218/README.md`) 16 games and a pass over 6
+  of them ran at this size. Not read then: two networks of this size on the
+  card at once, which a fifth of each round's games need; the whole runner;
+  how long a round takes.
+- What the trial finds can then be mended before self-play starts, whether
+  that is at the stored games' end or earlier.
+
+## What runs
+
+`loop_trial.py`, started before the leg's match and outside any session:
+
+1. A STOP once the leg's match has started, so that the legs' runner ends
+   after it.
+2. **One round of the simple loop,** by the chain's own command for step 7
+   (`own_games` in `../large_network_20261204/chain_20261207.py`), in a
+   folder of its own: 102 games against itself, 26 against a past self, the
+   pass, one Adam step.
+   - It starts from the network that played the leg's match (the 0.998
+     average of the weights at step 9,000).
+   - The past self is the average of step 8,000. In a real first round it
+     would be the start network itself, and one network would be on the card.
+   - The loop's match before round 1 is left out: the leg's match has just
+     read the same network the same way.
+3. **The loop's pass three more times on two games of that round:** waiting
+   for the card at each launch, in the faster mode (no wait at a copy or a
+   launch), and waiting at each launch again.
+4. The pin moves to the commit the trial ran from, and the run starts again,
+   whatever came of 2 and 3 (`scripts/move_pin.py`).
+
+It steps aside for the user's programs as the run does. A STOP that someone
+writes in the teaching's folder while it runs ends it, and the run stays
+stopped.
+
+**If the machine goes down,** the run starts by itself at the next sign-in,
+from the commit it had, and there is no trial.
+
+- During the leg's match, the program's STOP still stands. The script that
+  the sign-in runs removes it, since the program that wrote it is gone, and
+  the match goes on from its games.
+- During the trial, no STOP stands, but `LEG_OPEN` does, as while a leg's
+  launches do not wait. The teaching then waits at each launch until the
+  cause is found.
+
+## What is read, and what each outcome changes
+
+1. **Does the round end by itself?** Every logged decision trained, the
+   replay within its limit, a finite step, exit 0. If not, the cause is found
+   and mended before step 7 starts.
+2. **Does it fit on the card?** The most the loop's programs hold on the card
+   at once, read every five seconds. The own games' level (how much the
+   user's programs may hold before the loop steps aside) becomes 8,176 less
+   that peak less 500 MB, rounded down to 100.
+   - Expected: about 4,350 MB with two networks at once, so the 3,300 MB of
+     today stand.
+   - Under 3,000 MB the loop would stand aside for what is usually open on
+     the machine (2,600 to 2,800 MB). The past self's games then need another
+     form before step 7 starts.
+   - A part in which the card holds within 150 MB of its 8,176 may have
+     spilled into main memory: its peak is then a floor, and is said to be
+     one.
+3. **How long does a round take,** its waits for the user's programs left
+   out? Expected: about 2 hours, 0.4 of them the games. At 2.4 hours or less
+   a day holds 10 rounds and the estimate of five weeks to catch up with the
+   small network stands (`../self_play_timing_20261222/README.md`). Over it,
+   the estimate is written again.
+4. **Is the faster mode's gradient the one the pass gives when it waits at
+   each launch?** The mode's order test and the teaching's steps say yes; the
+   loop's own pass was never compared.
+   - **SAME:** the pass's sums are the same to the bit, and so is every
+     parameter's gradient. Two kinds are let off, up to a thousandth of
+     their size: those the two waiting takes do not repeat either, and the
+     one row the card is known not to repeat (`encoder.end_turn_token`;
+     `../pause_f_20261219/README.md`).
+   - **OTHER:** anything else. The program writes `LAUNCH_WAIT` in the
+     teaching's folder, which runs in the same mode, and both wait at each
+     launch until the cause is found. `result.json` holds the two waiting
+     takes' own difference too: where they do not repeat each other, the
+     cause is not the mode.
+5. **Read, deciding nothing:** the gradient's norm by group, the step's size,
+   the win estimate's error on the round's games.
+
+**Nothing here is about strength.** One round moves a network too little for
+a match to show.
+
+## What it costs, and when it is cut
+
+- About two and a half hours of the teaching (some 95 steps).
+- Five hours by the clock at most: the round is then cut and the run starts
+  again.
+- A display reset or a fault of the pass ends the trial as it would end the
+  loop.
+- After a start of the display driver the round goes on, its pass waiting at
+  each launch. The three takes are then left out, and the round's time does
+  not answer question 3.
+- Each of these writes `LAUNCH_WAIT` for the teaching. So does a cut that
+  falls in the round's pass, and a take of the pass that fails or is cut
+  (after 30 minutes, where some 3 are expected).
+- If the leg's match has no complete result, or the average did not play it,
+  there is no trial at this leg's end: the run starts again at once.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `loop_trial.py` | the whole trial, from the STOP to the run's restart |
+| `result/` | written after it: `result.json`, the loop's `runner.log` and `progress.jsonl` |

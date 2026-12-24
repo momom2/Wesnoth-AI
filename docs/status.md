@@ -125,9 +125,9 @@ where things stand.
     the sixteenth row. Over steps 5,601 to 8,000 the averages cost
     1.4 to 1.5% of the steps' time (limit 2.5%). At step 8,000 the
     guard on the tool's host memory fired, probably not by their
-    doing. They stay, are probed less often from the first stop at
-    step 9,000 or later, and the guard is read another way from step
-    8,200 on (item 15, change 11). A match of
+    doing. They stay, are probed every 500 steps from the stop at
+    step 9,000 on (item 15, change 12), and the guard is read another
+    way from step 8,200 on (change 11). A match of
     the average kept at
     step 6,000 against the reference, beside the leg's own match, is
     registered as a reading of its own
@@ -688,7 +688,9 @@ both sides, 3,200 decisive games on the same seeds:
       launch, the loop's pass gives about 9. Since 0.59.0 it can run in the
       teaching's faster mode, which should give about 12. No round has been
       timed at this size.
-  - **Before it:** a trial of the loop at this size, and the win estimate
+  - **Before it:** a trial of one round at this size, set to run by itself
+    after the match at step 9,000 (item 18;
+    `training/metrics/loop_trial_20261225/README.md`), and the win estimate
     (next item).
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has

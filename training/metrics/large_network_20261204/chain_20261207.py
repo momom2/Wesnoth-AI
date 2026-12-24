@@ -297,8 +297,9 @@ class Chain:
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",
-            # Averages of the weights, read on the probe's games every 200 steps (tools/pg_ema.py).
-            "--ema-decays", "0.99", "0.998", "--device", "cuda",
+            # Averages of the weights (tools/pg_ema.py), read on the probe's games every 500 steps: a leg's end, where
+            # one of them plays the match, always has its reading.
+            "--ema-decays", "0.99", "0.998", "--ema-probe-every", "500", "--device", "cuda",
             "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0",
             "--keep-layers-under-mb", str(KEEP_LAYERS_MB), "--keep-layers-until-mb", str(KEEP_LAYERS_UNTIL_MB)])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")

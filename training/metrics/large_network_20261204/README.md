@@ -122,7 +122,8 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   `wesnoth_runs/tools/launch_chain_20261207.ps1`, which is outside the
   repository like the simple loop's `relaunch_main.ps1`. Its teaching
   keeps two averages of the weights, at decays 0.99 and 0.998
-  (`--ema-decays`), read on the probe's games every 200 steps
-  (`tools/pg_ema.py`); in the run since step 5,201. The 0.998 average
+  (`--ema-decays`), read on the probe's games every 500 steps
+  (`tools/pg_ema.py`; every 200 before the pin's move that brings this
+  text into the run); in the run since step 5,201. The 0.998 average
   plays the legs' matches in the last weights' place (`--match-average`)
   from step 8,000 on; in the run's code since step 7,052.

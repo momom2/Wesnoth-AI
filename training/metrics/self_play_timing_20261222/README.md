@@ -117,8 +117,10 @@ Elo by itself.
    better. Self-play starts from it unless the user says otherwise. Since
    0.59.0 the chain's own-games command starts from the last average that
    played a leg's match.
-2. **A trial of the loop.** The play and the pass ran at this size on
-   2026-12-18 (pause A). Two servers at once and the whole runner did not.
+2. **A trial of the loop,** set to run after the match at step 9,000
+   (`../loop_trial_20261225/README.md`). The play and the pass ran at this
+   size on 2026-12-18 (pause A). Two servers at once and the whole runner
+   did not.
    - **The past self's games** serve two networks of this size at once. A
      server read 1,986 MB with forwards of at most 8 positions. At the 32
      of step 7's registration two would probably not fit beside the other

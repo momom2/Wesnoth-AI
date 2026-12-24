@@ -73,21 +73,23 @@ def main():
     for key in ("teacher_kl", "policy_ce", "value_se"):
         print(f"  {key:17s}" + " ".join(f"{p[key]:.3f}" for p in probes))
 
-    # Departure 15's cost lines over windows of 400 steps, as registered from step 5,201.
+    # Departure 15's cost lines, over two pairs of the averages' probes: windows of 400 steps from step 5,201, as
+    # registered, and a leg from step 9,001, when they are read every 500 steps (item 15, change 12).
     teach = (run / "teach.log").read_text(encoding="utf-8", errors="replace").splitlines()
     saves = [(int(m[1]), float(m[2])) for m in (re.search(r"ema\.pt saved at step (\d+) in ([\d.]+) s", x) for x in teach) if m]
     averages = rows(run / "probe_ema.jsonl")
     print("the averages' cost lines (a: 2%, e: 2.5% of the steps' seconds; d: 5 s for a probe step's swaps):")
-    for a in range(5201, last + 1, 400):
-        b = min(a + 399, last)
-        if b < first:
-            continue
+    windows = [(a, min(a + 399, 9000)) for a in range(5201, 9001, 400)] + [(a, a + 999) for a in range(9001, last + 1, 1000)]
+    for a, b in ((a, min(b, last)) for a, b in windows if a <= last and b >= first):
         window = sum(s["seconds"] for s in log if a <= s["step"] <= b)
         reads = [r for r in averages if a <= r["step"] <= b]
         cost, saved = sum(r["seconds"] for r in reads), [s for step, s in saves if a <= step <= b]
         swaps = {}
         for r in reads:
             swaps[r["step"]] = swaps.get(r["step"], 0.0) + r["swap_seconds"]
+        if not reads:
+            print(f"  steps {a} to {b}: no probe of the averages")
+            continue
         whole = cost + APPLY_COST * (b - a + 1) + sum(saved)
         print(f"  steps {a} to {b}: (a) {cost:.0f} s, {100 * cost / window:.2f}%; (e) {whole:.0f} s, {100 * whole / window:.2f}%; "
               f"(d) {max(swaps.values()):.2f} s at most; {len(saved)} saves, {max(saved):.1f} s at the slowest")

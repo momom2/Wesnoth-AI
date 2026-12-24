@@ -927,15 +927,15 @@ def test_the_averages_are_off_unless_their_decays_are_given(tmp_path, monkeypatc
 def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path, monkeypatch):
     """The chain's teaching command (training/metrics/large_network_20261204/
     chain_20261207.py, `teaching`) names the averages at 0.99 and 0.998, and
-    the teaching gets them as named, probed at the cadence's default: the
-    legs runner reserves none of the tool's flags and hands them on after
-    its own `--` (scripts/teach_legs_local.py, `teach`), the desktop's runner
-    hands the tool what follows its `--` (scripts/teach_local.py), and the
-    tool refuses none of them. A refusal would end the leg with argparse's
-    status 2, which the legs runner reads as the tool's stop on request. The
-    0.998 average, one of the two kept, is to play the legs' matches. The
-    card's policy and the display resets are not this test's: the leg runs
-    at once, in this process."""
+    the teaching gets them as named, probed at the cadence it names, which
+    falls on every leg's end: the legs runner reserves none of the tool's
+    flags and hands them on after its own `--` (scripts/teach_legs_local.py,
+    `teach`), the desktop's runner hands the tool what follows its `--`
+    (scripts/teach_local.py), and the tool refuses none of them. A refusal
+    would end the leg with argparse's status 2, which the legs runner reads
+    as the tool's stop on request. The 0.998 average, one of the two kept, is
+    to play the legs' matches. The card's policy and the display resets are
+    not this test's: the leg runs at once, in this process."""
     import os
 
     import scripts.teach_legs_local as legs_runner
@@ -943,7 +943,6 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     import tools.eval_provenance as provenance
     import tools.pg_teach as pt
     from scripts.local_machine import COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, COPIES_WAIT_ENV, SERIALIZE_ENV
-    from tools.pg_ema import EMA_PROBE_EVERY
     from training.metrics.large_network_20261204 import chain_20261207 as chain
     teach, chained, leg_cmds, tool_argvs, built, play = tmp_path / "teach", [], [], [], [], []
 
@@ -999,7 +998,9 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     assert tool_argvs == [tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]]
     [(args, kwargs)] = built
     assert args[4].probe_every == 100
-    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)
+    every = int(tool_args[tool_args.index("--ema-probe-every") + 1])
+    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], every)
+    assert int(cmd[cmd.index("--leg-steps") + 1]) % every == 0
     assert play == [0.998]
 
 

@@ -3519,6 +3519,27 @@ session to read it.
           read.
         - If it changes at step 9,000, the 0.998 average's sixteenth reading
           falls at step 9,500 and not at 9,200.
+    - **Change 12 (2026-12-24; target: the stop at step 9,000, item 18).
+      The averages are probed every 500 steps, where it was every 200.**
+      - **Why.** Line (f) fired at step 8,000 (change 11), and the kill
+        criteria answer it with a wider spacing or without the averages.
+        They stay, since one of them plays the legs' matches. At 500 steps
+        every leg's end has its reading.
+      - **What changes:** the chain's command gains `--ema-probe-every 500`.
+        A probe only reads, so nothing that is taught changes.
+      - **What moves with it.**
+        - The 0.998 average's sixteenth reading falls at step 9,500, 500
+          steps after its fifteenth. The rule was drawn for readings 200
+          apart; its look is kept as it is.
+        - Lines (a), (d) and (e) are read over a leg from step 9,001 on. A
+          leg then holds two pairs of probes, as the windows of 400 steps
+          do.
+        - Line (f) is read at the steps that are probed. A leg's process
+          then holds two pairs and no third, so a leak of a copy at each
+          pair may stay under the line (change 11). The process ends with
+          its leg.
+      - **If the stop at step 9,000 does not come,** the next one after it
+        serves. If the pin goes back, so do the 200 steps.
 16. **2026-12-20 (target: step 5,600, the end of departure 15's first
     400-step window). The run moves to `main` at 8727e953 (0.57.0), the
     merge of `feature/chain-copies-in-queue`: the teaching's legs run
@@ -3843,6 +3864,99 @@ session to read it.
       - **In effect since 04:56 on 2026-12-23, from step 7,052.** Its
         first match, at step 8,000, reads +107.4 ± 12.9 (the log's
         entry of 2026-12-24, 10:48).
+18. **2026-12-24 (target: the ninth leg's end, step 9,000). One round of
+    step 7 is played as a trial after the leg's match, and step 7's
+    settings change.**
+    - **What it is.** The trial that
+      `training/metrics/loop_trial_20261225/README.md` registers. After
+      the match at step 9,000 the run stands for about two and a half
+      hours. The chain's own command plays one round of the network's own
+      games, from the average that played the match. Then the loop's pass
+      runs on two of its games three times over. All of it is thrown away.
+    - **Why.** Step 7 starts by itself when the stored games are used up,
+      and no round of the loop has been played at this size ("What is not
+      tried before it starts", above). What fails there leaves the run
+      standing until a session reads it. What fails now can be mended
+      first.
+    - **What is read, and what each outcome changes,** is in that file:
+      whether the round ends by itself, what it holds on the card, how
+      long it takes, and whether the pass's gradient is the same without
+      waits as with them. Nothing in it is about strength.
+    - **Step 7's settings change** from its text above (`own_games` in the
+      chain's script, 0.59.0).
+      - **It starts from the last average of the weights that played a
+        leg's match,** not from the last weights: at step 7,000 the
+        average played 54.6 ± 17.8 Elo better (item 17). The user was told
+        so on 2026-12-23, and it stands unless they say otherwise.
+      - **A forward holds at most 8 positions,** not 32. The games against
+        a past self need two networks of this size on the card at once. A
+        server holds 2,172 MB at 8. At 32 it was read only with its
+        network on the card twice, 2,837 MB (the log's table of
+        2026-12-14).
+      - **The pass runs in the legs' mode** (item 16), under the same
+        guard. A fault stops the loop, as step 7 has it. Once a session has
+        removed the STOP, the pass goes on from its save, waiting at each
+        launch. While `LAUNCH_WAIT` stands in the teaching's folder the
+        loop starts without the mode.
+      - A round should then take about 2 hours, not 2.6, and a match come
+        about every 33.
+    - **How the run stands and starts again.** One program does all of it,
+      started outside any session before the leg's match
+      (`loop_trial.py`).
+      - It writes a STOP once the match has started, waits until the run
+        has ended, and runs the trial. Then it moves the pin and starts the
+        run's task, whatever came of the trial (`scripts/move_pin.py`, the
+        program that moved the pin on 2026-12-23, now with its tests).
+      - If the machine goes down, the run starts at the next sign-in, from
+        e054acd3, without a trial. For this the script that the sign-in's
+        task runs (`restart_chain_at_signin.ps1`, outside the repository)
+        now removes a STOP that is one of these programs' own line, where
+        no such program lives any more. Any other STOP keeps the run
+        stopped, as before.
+      - During the trial the STOP is gone and `LEG_OPEN` stands in the
+        teaching's folder, so that after a crash in it the teaching waits
+        at each launch.
+      - If the run does not live on the new commit until its first step,
+        the pin goes back to e054acd3.
+    - **The pin** goes from e054acd3 to the merge commit of
+      `feature/loop-trial` into `main`, with a green CI run of its own in
+      both jobs. The trial runs from a clean checkout of that commit.
+      - For the teaching it brings two things: the averages' probes every
+        500 steps (item 15, change 12), and a guard that counts a start of
+        the display driver from before the runner's wait for the card.
+      - Nothing that computes a step of the teaching differs. With comments
+        and docstrings taken out, no file under `wesnoth_ai/` and `rust/`
+        does but the version, and under `tools/` only the loop's own pass
+        and its saves.
+    - **Kill criteria.**
+      - No trial when `LAUNCH_WAIT` or `LEG_OPEN` stands at the run's end,
+        when the match has no complete result, or when the last weights
+        played it or the match before.
+      - The trial is cut five hours after it began.
+      - `LAUNCH_WAIT` is written in the teaching's folder, which then
+        waits at each launch until the cause is found, by any of these: a
+        fault in the loop's pass or in one of its three takes; a cut that
+        falls in the pass, or a take cut at 30 minutes; a display reset; a
+        start of the display driver during the pass; another gradient in
+        the mode.
+      - A STOP that someone writes in the teaching's folder ends the
+        trial, and the run stays stopped.
+    - **Tried off the card** (2026-12-24, 13:13 to 13:20, the program as
+      it is committed here): from its first line to its last, with the
+      chain's real command and the loop's real runner on stand-in tools,
+      over 21 scenes, each of which ended as this item says. They are the
+      plain path; a pass that fails; games that fail; a start of the display
+      driver; the five hours over during the games and during the pass; a
+      take that fails and one that is cut; takes that do not repeat
+      themselves, another gradient, one apart by a rounding and another sum;
+      a display reset, and a reset check without an answer; the last weights
+      as the player, a match without a result and a changed checkout; a STOP
+      during the games, the pass and the takes; and the program killed during
+      the pass. The sign-in's script was tried on six made-up folders.
+    - **Not tried:** a real restart of the machine during the trial, and
+      anything of it on the card. If the program itself dies while the
+      machine stays up, nothing starts the run again before the next sign-in
+      or a session.
 
 ## Results
 
