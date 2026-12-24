@@ -84,9 +84,11 @@ exact as the card's backward is from one run to the next. The readings of
 that are of the teaching's pass: a group's gradient taken in six fresh
 processes, three of them under --copies-in-queue and three with each copy
 waited for, was the same to the bit but for encoder.end_turn_token, whose
-gradients the card adds in no fixed order: up to 83 of its 1,024 elements
-moved, by up to 555 float32 spacings, under both alike
+gradients the card then added in no fixed order: up to 83 of its 1,024
+elements moved, by up to 555 float32 spacings, under both alike
 (training/metrics/pause_f_20261219/README.md, "Its reading, by its rule").
+Since then that row is looked up as an embedding, whose backward adds them
+in a fixed order (wesnoth_ai/model.py, `look_up`).
 No reading of the loop's own pass taken twice on the card is recorded.
 
 Under --copies-in-queue the pass starts only in a process whose runtime

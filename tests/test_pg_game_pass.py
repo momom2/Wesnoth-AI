@@ -147,6 +147,40 @@ def test_the_pass_is_the_uncut_gradient_however_the_game_sides_are_grouped(tmp_p
 
 
 @needs_core
+@pytest.mark.parametrize("packed", [True, False])
+def test_no_index_select_adds_two_gradients_into_one_row(tmp_path, packed):
+    """On a GPU index_select's backward adds the gradients of a row read
+    twice in the order it reaches them, so that row's gradient would not
+    repeat, nor a step taken again from a save. The end-turn row is read at
+    every position of a time step, one of each game-side. The heads' padded
+    indices read rows twice too, but those reads carry no gradient."""
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    games, records, _ = _games_with_results(tmp_path)
+    p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=4, group_decisions=10 ** 6, packed=packed))
+    loss, _ = p._forward_group(p.groups[0])
+    p.loader.close()
+    twice = []
+
+    def count_repeats_of(index):
+        def hook(grads):
+            read = index[grads[0].flatten(1).any(1)]
+            twice.append(len(read) - len(read.unique()))
+        return hook
+
+    seen, todo = set(), [loss.grad_fn]
+    while todo:
+        node = todo.pop()
+        if node is None or node in seen:
+            continue
+        seen.add(node)
+        todo += [n for n, _ in node.next_functions]
+        if node.name() == "IndexSelectBackward0":
+            node.register_prehook(count_repeats_of(node._saved_index))
+    loss.backward()
+    assert len(p.groups[0]) > 1 and twice and not any(twice)
+
+
+@needs_core
 def test_recomputing_each_step_in_the_backward_pass_changes_no_bit_of_the_gradient(tmp_path):
     """The same groups with each step's forward recomputed in the backward
     pass, its inputs staged a second time and the memories it read copied
