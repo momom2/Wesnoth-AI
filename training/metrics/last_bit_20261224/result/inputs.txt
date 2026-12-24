@@ -1,0 +1,2 @@
+step 8241: 4 game-sides, 766 decisions
+its inputs in 4 processes: the same to the byte

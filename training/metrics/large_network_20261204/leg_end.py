@@ -10,25 +10,20 @@ Not in these files: the tool's host memory (line (f)), the display driver's log,
 import datetime
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 
 APPLY_COST = 0.088        # s a step, the averages' part of apply_seconds (the entry of 2026-12-21, 17:45, line (e))
-UNCOMPARED = ("time", "seconds", "apply_seconds", "own_mb", "others_mb", "retaken.")
+INPUTS = ("group", "decisions", "time_steps", "shadow", "teacher_value_se", "lr")       # what a step is given
+LOSSES = ("policy_ce", "teacher_kl", "value_ce", "value_se")                            # what its forward gives
+GRAD_LINE = 1e-12         # departure 16's line for a step taken again whose losses are the same (item 16)
 
 
 def rows(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.is_file() else []
-
-
-def flat(row, before=""):
-    for k, v in row.items():
-        if isinstance(v, dict):
-            yield from flat(v, before + k + ".")
-        else:
-            yield before + k, v
 
 
 def when(row):
@@ -41,6 +36,70 @@ def ms(steps):
     each = np.array([1000 * (s["seconds"] + s["apply_seconds"]) / s["decisions"] for s in steps])
     whole = 1000 * sum(s["seconds"] + s["apply_seconds"] for s in steps) / sum(s["decisions"] for s in steps)
     return f"{each.mean():.2f} +- {each.std(ddof=1) / len(each) ** 0.5:.2f} ms a decision ({whole:.2f} by the sums)"
+
+
+def apart(old, new, keys):
+    """How far two rows are apart over `keys`, as a share of the larger: 0 where every one is the same to the bit."""
+    return max((abs(old[k] - new[k]) / max(abs(old[k]), abs(new[k])) for k in keys if old[k] != new[k]), default=0.0)
+
+
+def repeats(run):
+    """For a row of the run's logs, whether the code that took the step gives every row's gradient in a fixed order on the
+    card (item 16, change 6): the runner's log names the commit of each start, and the commit has `look_up` or not."""
+    text = (run / "runner.log").read_text(encoding="utf-8", errors="replace")
+    starts = re.findall(r"^(\S+ \S+) leg to step \d+: .*code (\w+)", text, re.M)
+    grep = ["git", "-C", str(Path(__file__).parent), "grep", "-q", "def look_up", None, "--", ":/wesnoth_ai/model.py"]
+    held = {code: subprocess.run([x or code for x in grep]).returncode for code in {c for _, c in starts}}
+    assert set(held.values()) <= {0, 1}, f"git does not know a commit of the runner's log: {held}"
+    return lambda row: held[[c for t, c in starts if t <= row["time"]][-1]] == 0
+
+
+def taken_again(again, log, repeats):
+    """The steps computed twice, a stretch for each start that went back to a save, by departure 16's criterion (item 16,
+    change 6). Where `repeats(row)` holds for both takings, every one must be the same to the bit. Under the code before,
+    only the first step after the save must: the later ones start from weights that may be a last bit apart, and sooner or
+    later their losses part by a rounding's size (training/metrics/last_bit_20261224/README.md)."""
+    print(f"steps taken again: {len(again)}")
+    stretches = {}
+    for r in sorted(again, key=lambda r: r["step"]):
+        stretches.setdefault(r["retaken"]["time"], []).append((r, log[r["step"]]))
+    for pairs in stretches.values():
+        first, strict = pairs[0][0], all(repeats(r) for pair in pairs for r in pair)
+        over = [f"other inputs at step {o['step']}" for o, n in pairs if any(o[k] != n[k] for k in INPUTS)]
+        # The losses are read before the loss scale is applied, so they are still compared at the step where the scales part.
+        scaled = next((i for i, (o, n) in enumerate(pairs) if o["loss_scale"] != n["loss_scale"]), len(pairs))
+        same = next((i for i, (o, n) in enumerate(pairs[:scaled + 1]) if apart(o, n, LOSSES)), min(scaled + 1, len(pairs)))
+        alike = pairs[:min(same, scaled)]
+        grad = max((apart(o, n, ["grad_norm"]) for o, n in alike), default=0.0)
+        moved = {}
+        for o, n in alike:
+            for k in o["update_norms"]:
+                if o["update_norms"][k] != n["update_norms"][k]:
+                    moved.setdefault(k, []).append(o["step"])
+        print(f"  steps {first['step']} to {pairs[-1][0]['step']}, first {first['time']}, again {pairs[0][1]['time']}: the losses the "
+              f"same to the bit on {same} of {len(pairs)}, grad_norm within {grad:.1e} on them; updates apart on them: "
+              + (", ".join(f"{k} on {len(v)}, first at step {v[0]}" for k, v in moved.items()) or "none"))
+        layers = [o["step"] for o, n in pairs if o["layers_together"] != n["layers_together"]]
+        if layers:
+            print(f"    the layers kept together in one taking only on {len(layers)} of them, first at step {layers[0]}")
+        if grad > GRAD_LINE:
+            over.append(f"grad_norm {grad:.1e} apart at the same losses")
+        if strict and moved:
+            over.append("an update apart at the same losses")
+        if same < min(scaled + 1, len(pairs)):
+            o, n = pairs[same]
+            print(f"    from step {o['step']} on the losses are apart: by {apart(o, n, LOSSES):.1e} there, at most "
+                  + ", ".join(f"{k} {max(apart(o, n, [k]) for o, n in pairs[same:]):.1e}" for k in (*LOSSES, "grad_norm")))
+            if strict or o["step"] == o["retaken"]["from_step"] + 1:
+                over.append(f"the losses differ at step {o['step']}")
+        elif scaled < len(pairs):
+            # A save holds the loss scale, not for how many steps it has stood: the scale then doubles later the second time.
+            o, n = pairs[scaled]
+            print(f"    the loss scales part at step {o['step']} ({o['loss_scale']:.0f}, then {n['loss_scale']:.0f}): not compared after it")
+            if o["loss_scale"] != 2 * n["loss_scale"] or n["loss_scale"] != log[o["step"] - 1]["loss_scale"]:
+                over.append(f"the loss scales part at step {o['step']}, and not by a doubling that came later")
+        print("    by the criterion" + (", every step to the bit: " if strict else ", the first step to the bit: ")
+              + ("OVER THE LINE: " + "; ".join(over) if over else "within it"))
 
 
 def weighted(steps, key):
@@ -106,13 +165,7 @@ def main():
     print(f"overflowed steps (the loss scale each was run again at): {shown or 'none'}; layers not kept together on "
           f"{sum(not s.get('layers_together') for s in leg)} steps; the card: the tool held {max(s['own_mb'] for s in leg):.0f} MB at most, "
           f"the other programs {min(s['others_mb'] for s in leg):.0f} to {max(s['others_mb'] for s in leg):.0f}")
-    again = [r for r in rows(run / "log.retaken.jsonl") if first <= r["step"] <= last]
-    print(f"steps taken again: {len(again)}")
-    now = {s["step"]: dict(flat(s)) for s in leg}
-    for r in again:
-        old, new = dict(flat(r)), now[r["step"]]
-        apart = {k: abs(v - new[k]) / abs(v) if v else abs(new[k]) for k, v in old.items() if not k.startswith(UNCOMPARED) and v != new[k]}
-        print(f"  step {r['step']}, first {r['time']}: " + (", ".join(f"{k} apart by {d:.1e} of it" for k, d in apart.items()) or "the same to the bit"))
+    taken_again([r for r in rows(run / "log.retaken.jsonl") if first <= r["step"] <= last], {s["step"]: s for s in log}, repeats(run))
     start = f"{when(leg[0]):%Y-%m-%d %H:%M:%S}"
     bad = [x for x in teach if x[:19] >= start and re.match(r"\d{4}-", x) and re.search(r" (WARNING|ERROR|CRITICAL) |SET_ASIDE|PG_TEACH_STOPPED", x)]
     print(f"the tool's log since the leg's first step: {len(bad)} warnings, errors or stops" + "".join("\n  " + x[:200] for x in bad))
