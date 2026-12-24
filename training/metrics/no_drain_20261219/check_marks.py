@@ -43,7 +43,7 @@ display reset and no start of the display driver was logged while the
 process ran, and when it came before SUSPECT_SHARE of the process's cut: a
 process that ran that long had stopped making the progress it makes, as
 the legs read a tool stopped long after its last step
-(teach_legs_local.py, SUSPECT_SHARE). Before the resets are read after a
+(scripts/unwaited.py, SUSPECT_SHARE). Before the resets are read after a
 process whose launches did not wait, the check waits SETTLE_S: a reset is
 logged once the card has not answered for 2 s (pause A's runner,
 SETTLE_S).

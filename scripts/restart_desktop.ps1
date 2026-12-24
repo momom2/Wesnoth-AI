@@ -22,7 +22,8 @@ param([switch]$Restart,
       [int]$DelaySeconds = 30,
       [string]$RunTask = 'Wesnoth AI - restart training at sign-in',
       [string[]]$StopFiles = @("$env:USERPROFILE\wesnoth_runs\large_network\teaching\STOP",
-                               "$env:USERPROFILE\wesnoth_runs\large_network\loop\STOP"),
+                               "$env:USERPROFILE\wesnoth_runs\large_network\loop\STOP",
+                               "$env:USERPROFILE\wesnoth_runs\simple_loop\STOP"),
       [switch]$NoApp,
       [switch]$EvenMidLeg)
 $SESSION_PAUSE = 'Paused by the session'        # how a session's own STOP file begins

@@ -80,20 +80,20 @@ machine) goes on from its last partial save, `<out stem>.partial.pt`:
 tools/pg_partial.py says when a save is made, what a stop loses and which
 saves are refused. On the CPU the result is then the same bit for bit,
 its times aside (tests/test_pg_game_pass.py). On the card it is only as
-exact as the card's backward is from one run to the next. The one reading
-of that is of the teaching's pass: a group's gradient taken four times in
-one process, with the wait at each launch, was the same to the bit but for
-about 30 of encoder.end_turn_token's 1,024 elements, moved by up to 32
-float32 spacings, since the card adds that row's gradients in no fixed
-order (training/metrics/wait_cause_20261216/README.md,
-`same_group_again.py`). No reading of the loop's own pass taken twice on
-the card is recorded.
+exact as the card's backward is from one run to the next. The readings of
+that are of the teaching's pass: a group's gradient taken in six fresh
+processes, three of them under --copies-in-queue and three with each copy
+waited for, was the same to the bit but for encoder.end_turn_token, whose
+gradients the card adds in no fixed order: up to 83 of its 1,024 elements
+moved, by up to 555 float32 spacings, under both alike
+(training/metrics/pause_f_20261219/README.md, "Its reading, by its rule").
+No reading of the loop's own pass taken twice on the card is recorded.
 
 Under --copies-in-queue the pass starts only in a process whose runtime
 settings are that mode's (exit 1 otherwise): scripts/local_machine.py,
 `tool_env`, makes them from the flag in the command. The mode says how the
 card is waited for and is no part of the pass's config, so a partial save
-is taken up under either.
+is taken up under either: the readings above are one gradient in both.
 
 grad.pt holds:
 
@@ -227,7 +227,7 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
 def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor) -> None:
     """One time step's readings added into a group's `sums` in place. The
     maximum is written into its element: assigned, it would be copied there,
-    a card-to-card copy that the run's mode waits for
+    a card-to-card copy, which --wait-copies-only waits for
     (training/metrics/one_copy_staging_20261218/DESIGN.md, note 1)."""
     sums[0] += diff.abs().sum()
     torch.maximum(sums[1], diff.abs().max(), out=sums[1])

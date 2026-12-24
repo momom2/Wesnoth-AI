@@ -160,6 +160,19 @@ def test_a_pass_whose_end_no_runner_saw_puts_the_wait_back(tmp_path, mode):
                                         "begun 2026-12-24 12:00:00)\n")
 
 
+def test_a_start_that_a_stop_file_ends_reads_what_the_last_runner_left(tmp_path):
+    """LEG_OPEN beside a STOP file: the start runs nothing, and still puts
+    the wait back. The order test and scripts/restart_desktop.ps1 refuse a
+    folder where LEG_OPEN stands, and nothing else would take it away."""
+    out = _args(tmp_path).out
+    (out / LEG_OPEN).write_text("2026-12-24 12:00:00\nround 1 pass\n", encoding="utf-8")
+    (out / "STOP").write_text("Paused by the session\n", encoding="utf-8")
+    assert sl.main(["--out", str(out), "--start", str(tmp_path / "start.pt"), "--lr", "1e-5",
+                    "--tools-python", "cpu-python"]) == sl.EXIT_STOP
+    assert not (out / LEG_OPEN).exists() and (out / "STOP").exists()
+    assert "no runner saw the end" in (out / LAUNCH_WAIT).read_text(encoding="utf-8")
+
+
 def test_a_pass_that_a_driver_update_ends_runs_again_serialized(tmp_path):
     """The pass fails as Windows starts the display driver: it runs again by
     itself once the driver has settled, serialized, and LAUNCH_WAIT names
@@ -172,6 +185,32 @@ def test_a_pass_that_a_driver_update_ends_runs_again_serialized(tmp_path):
     assert _text(loop, LAUNCH_WAIT) == (f"{why}: the order test is owed on this driver "
                                         "(training/metrics/no_drain_20261219/run_order_tests.py)\n")
     assert why in _text(loop, "warnings.log")
+
+
+def test_a_driver_start_while_the_pass_waited_for_the_card_is_ridden_out(tmp_path):
+    """The user's programs hold the card, the display driver starts while
+    they do, and the pass that begins after fails: the card was not ready.
+    It runs again once the driver has settled, as it does without the
+    option, and the run goes on."""
+    for mode in (True, False):
+        fake, started, polls = Seen(fail={PASS: 1}), [], [0]
+
+        def reading():
+            """The other programs' memory: theirs before the first pass."""
+            waiting = "round 1 games (past)" in fake.names() and not fake.passes()
+            polls[0] += waiting
+            if waiting and polls[0] == 2:
+                started.append(time.time())
+            return {"card": 4400.0 if waiting and polls[0] <= 2 else 900.0}, {}
+
+        def starts(t0):
+            return sum(t >= t0 for t in started)
+        policy = GpuYield(threshold=0, busy_samples=1, memory_mb=2600, quiet_minutes=0.001, memory_sample=reading)
+        loop = _mode_loop(tmp_path / str(mode), fake, starts=starts, mode_starts=starts, gpu_yield=policy, mode=mode)
+        assert loop.run() == 0 and _text(loop, "STOP") is None
+        assert len(started) == 1 and fake.passes() == [SERIALIZED, SERIALIZED]
+        assert "ended rc=1 as Windows configured or started the display driver (1 such event(s))" in _text(
+            loop, "warnings.log")
 
 
 def test_the_mode_runs_only_on_the_driver_its_order_test_read(tmp_path):
@@ -260,30 +299,65 @@ def test_the_resets_of_a_pass_in_the_mode_are_read_strictly(tmp_path, monkeypatc
     assert asked == [False, False, False, True] and slept == [7.0]   # a match, two plays, the pass
 
 
-def test_the_chains_own_games_start_from_the_network_the_last_match_read(tmp_path, monkeypatch):
-    """The chain's step 7 (training/metrics/large_network_20261204/
-    chain_20261207.py, `own_games`): the loop starts from the checkpoint of
-    legs.json's last line, its pass in the mode on the order test the
-    chain's checkout tracks. Before the teaching has ended it does not
-    start."""
+@pytest.fixture
+def chain(tmp_path, monkeypatch):
+    """The chain (training/metrics/large_network_20261204/
+    chain_20261207.py) on a teaching's folder of its own: `chain.own(legs)`
+    runs its step 7 on that legs.json and gives the loop's arguments."""
     from training.metrics.large_network_20261204 import chain_20261207 as chain
-    teach, chained = tmp_path / "teaching", []
-    teach.mkdir()
-    monkeypatch.setattr(chain, "TEACH", teach)
+    chained = []
+    monkeypatch.setattr(chain, "TEACH", tmp_path / "teaching")
     monkeypatch.setattr(chain.Chain, "run", lambda self, name, python, cmd, env=None: chained.append(cmd) or 0)
-    average = str(teach / "legs" / "step_008000" / "pi_ema_0.998.pt")
-    (teach / "legs.json").write_text(json.dumps([
-        {"step": 7000, "checkpoint": str(teach / "legs" / "step_007000" / "pi.pt")},
-        {"step": 8000, "checkpoint": average, "weights": "the 0.998 average"}]), encoding="utf-8")
-    with pytest.raises(SystemExit):
-        chain.Chain(tmp_path).own_games()
-    assert chained == [] and "without its ENDED file" in (tmp_path / "STOP").read_text(encoding="utf-8")
-    (teach / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
-    assert chain.Chain(tmp_path).own_games() == 0
-    [cmd] = chained
-    args = sl.parse_args(cmd[1:])
-    assert cmd[0] == "scripts/simple_loop_local.py" and args.start == Path(average)
+    chain.TEACH.mkdir()
+
+    def own(legs):
+        (chain.TEACH / "legs.json").write_text(json.dumps(legs), encoding="utf-8")
+        assert chain.Chain(tmp_path).own_games() == 0
+        cmd = chained.pop()
+        assert cmd[0] == "scripts/simple_loop_local.py" and chained == []
+        return sl.parse_args(cmd[1:])
+    monkeypatch.setattr(chain, "own", own, raising=False)
+    return chain
+
+
+# legs.json's lines: one written before the averages played the matches, one the average played, one where the
+# average could not be written.
+OLD = {"step": 7000, "checkpoint": "legs/step_007000/pi.pt"}
+AVERAGE = {"step": 8000, "checkpoint": "legs/step_008000/pi_ema_0.998.pt", "weights": "the 0.998 average"}
+LAST = {"step": 9000, "checkpoint": "legs/step_009000/pi.pt", "weights": "the last weights"}
+
+
+def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tmp_path, chain):
+    """The chain's step 7 starts the loop from the average that played the
+    teaching's last match, in the mode, on the order test the chain's
+    checkout tracks. When the last weights played it, it starts from the
+    average before and says so. It does not start before the teaching has
+    ended, nor when no average played a match."""
+    def stopped():
+        with pytest.raises(SystemExit):
+            chain.own([OLD])
+        return (tmp_path / "STOP").read_text(encoding="utf-8")
+    assert "without its ENDED file" in stopped()
+    (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
+    assert "no leg's match was played by the 0.998 average" in stopped()
+    args = chain.own([OLD, AVERAGE])
+    assert args.start == Path(AVERAGE["checkpoint"])
     assert args.copies_in_queue and args.order_test == chain.MODE_ORDER_TEST
+    assert "starts from the average" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
+    assert chain.own([OLD, AVERAGE, LAST]).start == Path(AVERAGE["checkpoint"])
+    assert ("the last weights played the match at step 9000: the loop starts from the average of step 8000"
+            in (tmp_path / "runner.log").read_text(encoding="utf-8"))
+
+
+def test_the_chains_own_games_are_serialized_while_the_teachings_wait_stands(tmp_path, chain):
+    """LAUNCH_WAIT in the teaching's folder: what wrote it is not found, so
+    the loop's pass is not started in the mode on the same card."""
+    (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
+    (chain.TEACH / LAUNCH_WAIT).write_text("the leg to step 9000 ended rc=1\n", encoding="utf-8")
+    args = chain.own([AVERAGE])
+    assert not args.copies_in_queue and args.order_test is None
+    (chain.TEACH / LAUNCH_WAIT).unlink()
+    assert chain.own([AVERAGE]).copies_in_queue
 
 
 def test_the_mode_and_its_order_test_go_together(tmp_path):

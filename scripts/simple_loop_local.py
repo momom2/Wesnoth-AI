@@ -48,7 +48,8 @@ The run resumes from its own markers (`r0007_play.done`, `r0007_pass.done`,
 where it stopped, a match from the games on disk, a pass from its partial
 save (round_0007/grad.partial.pt, tools/pg_game_pass.py). A start with
 another --lam, or on other code (a moved pin), refuses that save and the
-run stops: remove the save to run the pass from its start. A STOP file in
+run stops: remove the save to run the pass from its start, and under
+--copies-in-queue the LAUNCH_WAIT that this stop wrote. A STOP file in
 --out ends it before the next tool; a display-driver reset during a GPU tool
 writes one. --yield-gpu and --yield-gpu-mb step aside while the machine's
 user's programs use the GPU or hold its memory (scripts/gpu_yield.py): a
@@ -84,6 +85,10 @@ scripts/unwaited.py says what writes the file and how the driver is read.
   may be the mode's doing.
 - A display-driver reset while a play or a match has the card writes the
   file too.
+- A pass that failed in that mode goes on from its partial save like any
+  other, serialized. The replay check at its end covers the forward of the
+  saved groups and not their backward: remove the save as well to have
+  every group summed again.
 
 In --out: config.json (a later start with another configuration is
 refused; --lr, --lam and --max-rounds may change, --lam not under a pass's
@@ -141,8 +146,10 @@ WORKER_GAMES = 8
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
 PASS_REFUSED = 3            # tools/pg_game_pass.py's and tools/pg_adam_step.py's exit on a refusal
 # Under --copies-in-queue, a pass that finishes no group for this long has
-# stalled. The larger network's group of 2,600 decisions takes 4 to 6 min
-# (at 87 to 131 ms a decision), the small one's of 8,192 under 2.
+# stalled. The longest groups read: at the larger network's size 15 min with
+# each launch waited for and 8 in this mode (the teaching's steps); at the
+# small one 9 min (a pass's first group, its longest games), and 22 and 21
+# in two passes slowed by other work on the machine.
 PASS_STALL_MIN = 60.0
 
 
@@ -286,7 +293,7 @@ class Loop:
         the tool runs again as it was, once the driver has settled (module
         docstring). Such ends in a row are counted at `part` (default: the
         tool's name). `guard` makes the runner of a tool whose launches may
-        not wait, one for each start of it: the resets, a stall and the
+        not wait, one for each attempt: the resets, a stall and the
         driver's starts are its to read, and LAUNCH_WAIT its to write."""
         while True:
             self.steps.check_stop(name)
@@ -558,7 +565,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--worker-games", type=int, default=WORKER_GAMES)
     ap.add_argument("--max-batch", type=int, default=0,
                     help="positions a forward of the play and of the match holds at most (0: the games in "
-                         "flight). The shape ten times larger needs 32: by proportion a forward of 96 "
+                         "flight). The shape ten times larger needs one: by proportion a forward of 96 "
                          "positions would take about 1.5 s on the RX 6600")
     ap.add_argument("--match-games-per-h", type=float, default=0.0,
                     help="the match's rate, for its own time limits (0: scripts/match_local.py's, which is "
@@ -609,6 +616,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.tools_python is None:
         args.tools_python = default_tools_python(REPO)
     args.out.mkdir(parents=True, exist_ok=True)
+    LaunchWaits(args.out, None, "pass").close_open()       # also at a start that the STOP file ends
     if (args.out / "STOP").exists():
         why = (args.out / "STOP").read_text(encoding="utf-8").strip()
         log(args.out, f"STOP found ({why}): not starting; delete it to resume")

@@ -13,8 +13,9 @@ tool runs serialized, in this part of the run and in every later one; no
 runner removes it.
 - The ordinary ends: the statuses its runner names, read by that runner
   with no display-driver reset logged while the tool ran; and its stop by
-  the runner, for the user's programs or a STOP file, while it was at
-  work.
+  the runner, for the user's programs, while it was at work. A STOP file
+  stops no running tool from here: the teaching's tool reads it itself
+  between steps, and the loop's pass runs to its end.
 - Every other end writes the file: another status; an error or an
   interruption of the runner's; a display-driver reset while the tool
   ran, whatever its status, or a reset count that could not be read; no
@@ -80,10 +81,10 @@ from scripts.mode_driver import ModeDriver
 LAUNCH_WAIT = "LAUNCH_WAIT"       # a file in the run's folder: the tool runs serialized while it stands
 LEG_OPEN = "LEG_OPEN"             # a file there while a tool's launches do not wait: when it began, and its name
 EXIT_HALTED = 5                   # a guarded tool's status when this module ended it (`GuardedTool.halt`)
-# A tool stopped (for the user's programs, a STOP file) after this share of
-# its stall's minutes without progress is not taken for one that was at
-# work: 30 min at the runners' 60, twice the longest gap between two steps
-# of the teaching's first 2,393 (15 min).
+# A tool stopped for the user's programs after this share of its stall's
+# minutes without progress is not taken for one that was at work: 30 min at
+# the runners' 60, twice the longest gap between two steps of the
+# teaching's first 2,393 (15 min).
 SUSPECT_SHARE = 0.5
 # The order test owed on a new driver, by the option.
 ORDER_TEST = {WAIT_COPIES_ONLY: "training/metrics/wait_cause_20261216/run_copy_tests.ps1",
@@ -166,9 +167,11 @@ class GuardedTool:
     - A failed end at a start of the display driver, with no reset and no
       stall, is the driver's, and `driver_end` says how: its runner has
       the part run again. It is still not an ordinary end, so it writes
-      LAUNCH_WAIT when the launches did not wait. The tool's own stops
-      (`own_stops`) stand whatever the driver did, and without a `driver`
-      no start is asked for.
+      LAUNCH_WAIT when the launches did not wait. The starts are counted
+      from when this was made, just before the runner's wait for the card:
+      one logged during that wait may be why the tool failed. The tool's
+      own stops (`own_stops`) stand whatever the driver did, and without a
+      `driver` no start is asked for.
     `resets` counts the display resets after a tool whose launches waited,
     and `sure_resets` after one whose did not, `settle_s` seconds after its
     end: a reset is logged once the card has not answered for 2 s, so one
@@ -181,6 +184,7 @@ class GuardedTool:
         self.waits, self.runner, self.resets, self.sure_resets = waits, runner, resets, sure_resets
         self.progress, self.unit, self.did, self.stall_min = progress, unit, did, stall_min
         self.ordinary, self.own_stops, self.driver, self.settle_s = ordinary, own_stops, driver, settle_s
+        self.made = time.time()
         self.halt: Optional[str] = None            # why this ended the tool (a display reset, a stall)
         self.driver_end: Optional[str] = None      # the tool failed at a start of the display driver: how
 
@@ -231,7 +235,8 @@ class GuardedTool:
                        f"{self.unit}")
             elif stopped is None and rc not in self.ordinary:
                 # The tool's own stops stand; any other failure may be the driver's.
-                started = self.driver.started(t0) if self.driver is not None and rc not in self.own_stops else 0
+                started = (self.driver.started(self.made)
+                           if self.driver is not None and rc not in self.own_stops else 0)
                 if started > 0:
                     self.driver_end = (f"the {name} ended rc={rc} as Windows configured or started the display "
                                        f"driver ({started} such event(s))")

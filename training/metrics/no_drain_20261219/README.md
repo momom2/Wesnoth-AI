@@ -777,7 +777,7 @@ could not be read with what the branch held, and the branch gained both:
   of the tool, against the later of the order test's end and its own last
   reading (`mode_driver.json` in the run's folder). A new driver, or a
   start logged since, writes `LAUNCH_WAIT` naming `run_order_tests.py`,
-  and the start runs serialized (`scripts/teach_legs_local.py`, "The
+  and the start runs serialized (`scripts/unwaited.py`, "The
   driver the copies-in-queue mode runs on"). `display_drivers` moved from
   `check_marks.py` to `scripts/local_machine.py`, which both read.
 - **The spill reading** (`spill_watch.py`): the teaching tool's shared

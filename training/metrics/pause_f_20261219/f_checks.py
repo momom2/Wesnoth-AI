@@ -334,7 +334,7 @@ def run_folder_notes(out: Path, run: Path) -> List[str]:
                      + ("the speed check's own: an end of its takes that no runner read. " if own else
                         "not the speed check's. ")
                      + "The relaunch will be serialized: the legs' next start writes LAUNCH_WAIT from it and removes "
-                       "it (scripts/teach_legs_local.py, Legs.close_open_leg), and every leg then waits at each "
+                       "it (scripts/unwaited.py, LaunchWaits.close_open), and every leg then waits at each "
                        "launch. Nothing of the pause removes it")
     if (run / LAUNCH_WAIT).is_file():
         lines.append(f"note: {LAUNCH_WAIT} stands in {run} ({marker_text(run / LAUNCH_WAIT, 400)}): the relaunch will "
