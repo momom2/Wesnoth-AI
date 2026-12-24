@@ -1,0 +1,113 @@
+Outputs of the programs the third review wrote for itself (2026-12-23, before the record was corrected). The record cites
+their figures as the review's. "Theirs" is head_lesson.py's run, "mine" the reviewer's own program; both read the kept rows
+of 112 stored game-sides and the head of step 6,000. The programs were not kept.
+
+=== final
+1. the averages after 1,000 steps: on all 112 and on the 56 the rule would read
+  theirs  112: pace odds-today +0.074 +- 0.008 results-today +0.046 +- 0.017 odds-results +0.028 +- 0.014; error odds-today -0.039 +- 0.010 results-today -0.033 +- 0.024 odds-results -0.007 +- 0.019
+  theirs   56: pace odds-today +0.058 +- 0.012 results-today +0.036 +- 0.024 odds-results +0.022 +- 0.018
+  mine    112: pace odds-today +0.081 +- 0.008 results-today +0.070 +- 0.015 odds-results +0.011 +- 0.013; error odds-today -0.045 +- 0.009 results-today -0.063 +- 0.018 odds-results +0.018 +- 0.016
+  mine     56: pace odds-today +0.058 +- 0.010 results-today +0.046 +- 0.025 odds-results +0.012 +- 0.020
+  both runs' mean, 112: pace odds-today +0.077 +- 0.008 results-today +0.058 +- 0.015 odds-results +0.019 +- 0.013; error odds-results +0.006 +- 0.017
+  last weights, both runs' mean: pace odds-today +0.091 +- 0.012 results-today +0.033 +- 0.020 odds-results +0.058 +- 0.019; error odds-results -0.013 +- 0.026
+2. rows that move against rows that stand, the same 56 game-sides, orders and parts
+  last     200  moving: odds 0.777 results 0.686 odds-results +0.091 +- 0.023 | still: odds 0.763 results 0.678 odds-results +0.085 +- 0.022 | cost of moving: odds +0.014 +- 0.008 results +0.008 +- 0.007 | odds moving less today +0.038 +- 0.012
+  last     400  moving: odds 0.775 results 0.663 odds-results +0.112 +- 0.025 | still: odds 0.765 results 0.665 odds-results +0.100 +- 0.025 | cost of moving: odds +0.010 +- 0.015 results -0.002 +- 0.013 | odds moving less today +0.036 +- 0.016
+  last     667  moving: odds 0.768 results 0.650 odds-results +0.117 +- 0.029 | still: odds 0.791 results 0.670 odds-results +0.121 +- 0.028 | cost of moving: odds -0.023 +- 0.023 results -0.020 +- 0.022 | odds moving less today +0.028 +- 0.021
+  last    1000  moving: odds 0.794 results 0.665 odds-results +0.129 +- 0.024 | still: odds 0.780 results 0.646 odds-results +0.134 +- 0.028 | cost of moving: odds +0.013 +- 0.021 results +0.019 +- 0.015 | odds moving less today +0.054 +- 0.019
+  last    1333  moving: odds 0.755 results 0.628 odds-results +0.127 +- 0.024 | still: odds 0.766 results 0.606 odds-results +0.160 +- 0.028 | cost of moving: odds -0.011 +- 0.005 results +0.022 +- 0.008 | odds moving less today +0.016 +- 0.021
+  average  200  moving: odds 0.755 results 0.749 odds-results +0.006 +- 0.006 | still: odds 0.751 results 0.745 odds-results +0.006 +- 0.006 | cost of moving: odds +0.004 +- 0.001 results +0.004 +- 0.002 | odds moving less today +0.016 +- 0.003
+  average  400  moving: odds 0.773 results 0.754 odds-results +0.019 +- 0.012 | still: odds 0.763 results 0.745 odds-results +0.018 +- 0.013 | cost of moving: odds +0.010 +- 0.005 results +0.009 +- 0.005 | odds moving less today +0.033 +- 0.007
+  average  667  moving: odds 0.784 results 0.741 odds-results +0.043 +- 0.017 | still: odds 0.775 results 0.729 odds-results +0.047 +- 0.019 | cost of moving: odds +0.009 +- 0.013 results +0.012 +- 0.012 | odds moving less today +0.045 +- 0.013
+  average 1000  moving: odds 0.792 results 0.711 odds-results +0.081 +- 0.021 | still: odds 0.784 results 0.696 odds-results +0.087 +- 0.023 | cost of moving: odds +0.008 +- 0.017 results +0.015 +- 0.014 | odds moving less today +0.052 +- 0.017
+  average 1333  moving: odds 0.797 results 0.680 odds-results +0.117 +- 0.024 | still: odds 0.786 results 0.663 odds-results +0.123 +- 0.026 | cost of moving: odds +0.011 +- 0.014 results +0.017 +- 0.011 | odds moving less today +0.058 +- 0.016
+  step 200 rows at 0.30 of the way, averaged rows at 0.05
+  step 400 rows at 0.60 of the way, averaged rows at 0.19
+  step 667 rows at 1.00 of the way, averaged rows at 0.45
+  step 1000 rows at 0.50 of the way, averaged rows at 0.58
+  step 1333 rows at 0.00 of the way, averaged rows at 0.41
+3. the head's gradient over 56 groups at step 6,000: rms size results 3.5761, odds 1.1193 (ratio 3.20); of the mean gradient 0.5552 and 0.4844; cosine of the two means 0.87
+
+=== static_a
+fold 1: 101 s; step sizes results first 50 0.0345, mean 0.0284, last 200 0.0252; odds first 50 0.0216, mean 0.0202, last 200 0.0190
+fold 2: 208 s; step sizes results first 50 0.0320, mean 0.0271, last 200 0.0248; odds first 50 0.0205, mean 0.0185, last 200 0.0166
+fold 3: 308 s; step sizes results first 50 0.0312, mean 0.0263, last 200 0.0250; odds first 50 0.0225, mean 0.0193, last 200 0.0177
+fold 4: 413 s; step sizes results first 50 0.0330, mean 0.0269, last 200 0.0269; odds first 50 0.0199, mean 0.0189, last 200 0.0191
+112 test sides; today's: 0.574 0.689 0.150 0.800 1.152 0.746  pace 0.746 +- 0.019
+  last    step  100  odds 0.551 0.739 0.105 0.802 1.040 0.787  results 0.524 0.689 0.153 0.858 1.169 0.793  | pace: odds less today +0.041 +- 0.006  results less today +0.047 +- 0.012  odds less results -0.007 +- 0.009
+  last    step  200  odds 0.540 0.750 0.094 0.810 1.025 0.801  results 0.532 0.657 0.153 0.871 1.223 0.788  | pace: odds less today +0.055 +- 0.008  results less today +0.042 +- 0.017  odds less results +0.013 +- 0.015
+  last    step  400  odds 0.537 0.764 0.090 0.822 1.021 0.814  results 0.508 0.671 0.161 0.891 1.193 0.815  | pace: odds less today +0.068 +- 0.010  results less today +0.070 +- 0.015  odds less results -0.002 +- 0.014
+  last    step  700  odds 0.532 0.750 0.094 0.830 1.029 0.818  results 0.502 0.635 0.174 0.910 1.252 0.814  | pace: odds less today +0.073 +- 0.017  results less today +0.068 +- 0.019  odds less results +0.005 +- 0.020
+  last    step 1000  odds 0.524 0.793 0.099 0.845 1.010 0.841  results 0.515 0.615 0.191 0.919 1.309 0.803  | pace: odds less today +0.095 +- 0.014  results less today +0.057 +- 0.019  odds less results +0.038 +- 0.018
+  average step  100  odds 0.569 0.698 0.142 0.801 1.132 0.753  results 0.566 0.695 0.148 0.810 1.151 0.755  | pace: odds less today +0.007 +- 0.001  results less today +0.009 +- 0.002  odds less results -0.002 +- 0.001
+  average step  200  odds 0.563 0.710 0.131 0.803 1.105 0.764  results 0.556 0.701 0.143 0.823 1.147 0.768  | pace: odds less today +0.018 +- 0.002  results less today +0.022 +- 0.004  odds less results -0.004 +- 0.003
+  average step  400  odds 0.552 0.731 0.111 0.809 1.066 0.783  results 0.537 0.707 0.139 0.846 1.145 0.790  | pace: odds less today +0.038 +- 0.003  results less today +0.045 +- 0.007  odds less results -0.007 +- 0.006
+  average step  700  odds 0.539 0.757 0.095 0.820 1.030 0.808  results 0.520 0.700 0.143 0.874 1.165 0.810  | pace: odds less today +0.063 +- 0.006  results less today +0.064 +- 0.012  odds less results -0.001 +- 0.010
+  average step 1000  odds 0.529 0.776 0.088 0.832 1.012 0.827  results 0.512 0.680 0.155 0.896 1.205 0.816  | pace: odds less today +0.081 +- 0.008  results less today +0.070 +- 0.015  odds less results +0.011 +- 0.013
+
+=== calib
+own rows: head 6000 0.739, head 3000 0.663
+  moved by 0.050 of the way: head 6000 +0.004 +- 0.002; head 3000 +0.001 +- 0.001
+  moved by 0.100 of the way: head 6000 +0.007 +- 0.003; head 3000 +0.002 +- 0.002
+  moved by 0.133 of the way: head 6000 +0.008 +- 0.004; head 3000 +0.002 +- 0.002
+  moved by 0.200 of the way: head 6000 +0.007 +- 0.007; head 3000 +0.000 +- 0.003
+  moved by 0.333 of the way: head 6000 -0.005 +- 0.011; head 3000 -0.008 +- 0.006
+  moved by 0.500 of the way: head 6000 -0.033 +- 0.015; head 3000 -0.026 +- 0.010
+  moved by 0.750 of the way: head 6000 -0.094 +- 0.020; head 3000 -0.069 +- 0.015
+their run, 112 sides, paired; pace, then the error against the results (lower is better)
+  last     400  pace: odds-today +0.064 +- 0.010, results-today +0.080 +- 0.022, odds-results -0.016 +- 0.023 | error: odds-today -0.032 +- 0.011, results-today -0.063 +- 0.026, odds-results +0.031 +- 0.026
+  last     700  pace: odds-today +0.074 +- 0.012, results-today +0.039 +- 0.021, odds-results +0.035 +- 0.019 | error: odds-today -0.038 +- 0.014, results-today -0.022 +- 0.029, odds-results -0.016 +- 0.026
+  last    1000  pace: odds-today +0.087 +- 0.014, results-today +0.008 +- 0.026, odds-results +0.079 +- 0.027 | error: odds-today -0.039 +- 0.014, results-today -0.004 +- 0.039, odds-results -0.035 +- 0.037
+  last    1500  pace: odds-today +0.093 +- 0.016, results-today +0.003 +- 0.025, odds-results +0.089 +- 0.024 | error: odds-today -0.043 +- 0.021, results-today +0.011 +- 0.038, odds-results -0.054 +- 0.036
+  last    2000  pace: odds-today +0.094 +- 0.015, results-today +0.010 +- 0.024, odds-results +0.083 +- 0.022 | error: odds-today -0.040 +- 0.016, results-today +0.003 +- 0.036, odds-results -0.043 +- 0.030
+  average  400  pace: odds-today +0.033 +- 0.004, results-today +0.033 +- 0.008, odds-results +0.000 +- 0.006 | error: odds-today -0.018 +- 0.005, results-today -0.025 +- 0.011, odds-results +0.007 +- 0.008
+  average  700  pace: odds-today +0.056 +- 0.006, results-today +0.044 +- 0.013, odds-results +0.012 +- 0.011 | error: odds-today -0.030 +- 0.008, results-today -0.033 +- 0.018, odds-results +0.003 +- 0.014
+  average 1000  pace: odds-today +0.074 +- 0.008, results-today +0.046 +- 0.017, odds-results +0.028 +- 0.014 | error: odds-today -0.039 +- 0.010, results-today -0.033 +- 0.024, odds-results -0.007 +- 0.019
+  average 1500  pace: odds-today +0.092 +- 0.011, results-today +0.040 +- 0.021, odds-results +0.053 +- 0.018 | error: odds-today -0.048 +- 0.012, results-today -0.027 +- 0.030, odds-results -0.021 +- 0.026
+  average 2000  pace: odds-today +0.103 +- 0.012, results-today +0.028 +- 0.024, odds-results +0.075 +- 0.021 | error: odds-today -0.052 +- 0.013, results-today -0.018 +- 0.035, odds-results -0.035 +- 0.030
+
+=== cross
+112 sides: head on rows against the logged estimate, rms 0.0028; 2.8 s
+my pace, all 112, step 6000's own:  [0.574  0.6892 0.1505 0.8004 1.152  0.7457] +- [0.038 0.021 0.007 0.012 0.039 0.019]
+rows_ema.99@6000 less rows6000: rms over the columns' sd 0.604; without the shift of the mean 0.398
+rows3000 less rows6000: rms over the columns' sd 1.286; without the shift of the mean 0.905
+pace on the first 56 (error, explains, over 0.3, signal, noise, pace), and paired less head6000 on rows6000
+  head rec3000      on rows6000          0.791 0.401 0.349 0.681 1.569 0.543   -0.196 +- 0.017
+  head rec3000      on rows_ema.99@6000  0.784 0.414 0.322 0.657 1.441 0.548   -0.192 +- 0.016
+  head rec3000      on rows3000          0.739 0.588 0.155 0.754 1.294 0.663   -0.077 +- 0.017
+  head rec4000      on rows6000          0.792 0.408 0.271 0.774 1.654 0.602   -0.138 +- 0.018
+  head rec4000      on rows_ema.99@6000  0.754 0.459 0.292 0.755 1.525 0.611   -0.128 +- 0.016
+  head rec4000      on rows3000          0.798 0.441 0.237 0.807 1.579 0.642   -0.097 +- 0.022
+  head rec5000      on rows6000          0.717 0.511 0.272 0.784 1.543 0.631   -0.108 +- 0.012
+  head rec5000      on rows_ema.99@6000  0.689 0.543 0.295 0.765 1.424 0.641   -0.099 +- 0.011
+  head rec5000      on rows3000          0.714 0.572 0.281 0.769 1.362 0.659   -0.081 +- 0.020
+  head rec6000      on rows6000          0.609 0.678 0.155 0.810 1.200 0.739   +0.000 +- 0.000
+  head rec6000      on rows_ema.99@6000  0.623 0.675 0.097 0.783 1.128 0.738   -0.002 +- 0.009
+  head rec6000      on rows3000          0.798 0.414 0.386 0.734 1.605 0.580   -0.160 +- 0.023
+  head rec7000      on rows6000          0.654 0.612 0.254 0.786 1.327 0.682   -0.057 +- 0.014
+  head rec7000      on rows_ema.99@6000  0.688 0.579 0.304 0.750 1.306 0.657   -0.083 +- 0.014
+  head rec7000      on rows3000          0.732 0.584 0.130 0.723 1.226 0.653   -0.086 +- 0.019
+  head ema0.99@5600 on rows6000          0.700 0.541 0.240 0.798 1.457 0.661   -0.078 +- 0.013
+  head ema0.99@5600 on rows_ema.99@6000  0.690 0.560 0.233 0.775 1.349 0.667   -0.072 +- 0.013
+  head ema0.99@5600 on rows3000          0.726 0.568 0.316 0.780 1.370 0.666   -0.073 +- 0.019
+  head ema0.998@5600 on rows6000          0.687 0.554 0.240 0.802 1.442 0.667   -0.072 +- 0.012
+  head ema0.998@5600 on rows_ema.99@6000  0.675 0.576 0.239 0.779 1.331 0.675   -0.064 +- 0.012
+  head ema0.998@5600 on rows3000          0.714 0.581 0.300 0.782 1.355 0.672   -0.068 +- 0.019
+  head ema0.99@6000 on rows6000          0.601 0.667 0.189 0.814 1.224 0.736   -0.004 +- 0.007
+  head ema0.99@6000 on rows_ema.99@6000  0.610 0.683 0.132 0.790 1.136 0.742   +0.002 +- 0.008
+  head ema0.99@6000 on rows3000          0.764 0.470 0.352 0.749 1.524 0.607   -0.133 +- 0.023
+  head ema0.998@6000 on rows6000          0.623 0.645 0.204 0.815 1.296 0.716   -0.023 +- 0.006
+  head ema0.998@6000 on rows_ema.99@6000  0.624 0.660 0.177 0.791 1.190 0.725   -0.014 +- 0.008
+  head ema0.998@6000 on rows3000          0.717 0.569 0.307 0.774 1.375 0.660   -0.079 +- 0.021
+  head ema0.99@7000 on rows6000          0.698 0.584 0.212 0.793 1.349 0.683   -0.057 +- 0.018
+  head ema0.99@7000 on rows_ema.99@6000  0.743 0.520 0.241 0.753 1.329 0.653   -0.086 +- 0.020
+  head ema0.99@7000 on rows3000          0.818 0.449 0.188 0.723 1.376 0.617   -0.123 +- 0.023
+  head ema0.998@7000 on rows6000          0.644 0.645 0.204 0.812 1.305 0.711   -0.029 +- 0.013
+  head ema0.998@7000 on rows_ema.99@6000  0.657 0.640 0.199 0.780 1.221 0.706   -0.033 +- 0.013
+  head ema0.998@7000 on rows3000          0.753 0.541 0.272 0.748 1.373 0.638   -0.101 +- 0.021
+13 s
+
+=== halfsample
+half samples 44 mean difference -0.0296, sd 0.0411 (= error on 56, fits redone)
+the record's way on 28, lines held still: 0.0341, on 56 that is 0.0241
+own estimate: mean 0.0952 sd 0.0223 (record +0.090 +- 0.025) 182.62874150276184

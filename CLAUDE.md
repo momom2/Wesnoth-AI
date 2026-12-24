@@ -257,6 +257,11 @@ The user's, with dates. Ask before acting against one.
   legs run serialized, the file removed or not, until a fresh order
   test's verdict on the driver then installed, ended after that start,
   is tracked at a new pin.
+- **The simple loop's pass takes the same option,**
+  `scripts/simple_loop_local.py --copies-in-queue --order-test DIR`,
+  under the same rules: the two runners share the guard
+  (`scripts/unwaited.py`), whose files stand in the loop's directory.
+  No run has used it yet. A run takes it up by a numbered departure.
 - **A driver update ends every job on the card.** Each loses its context
   when Windows starts the display driver again, and no display reset is
   logged. The legs' runner, the simple loop's and a match read it from
@@ -318,7 +323,8 @@ The user's, with dates. Ask before acting against one.
   - the loop that runs today: `pg_game_pass.py` (a group's backward
     pass; its partial saves in `pg_partial.py`), `pg_adam_step.py`, and
     `pg_teach.py` (the larger network's teaching from stored games; the
-    averages of its weights kept as a reading in `pg_ema.py`);
+    averages of its weights, one of which plays the legs' matches, in
+    `pg_ema.py`);
   - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
     `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,
@@ -328,15 +334,18 @@ The user's, with dates. Ask before acting against one.
 - **`scripts/`, the runners:**
   - the desktop's, in use: `simple_loop_local.py` (the self-play
     rounds; `simple_loop_play.py`, a round's games), `teach_legs_local.py`
-    and `teach_local.py` (the larger network's teaching; `mode_driver.py`,
-    the display driver its copies-in-queue mode runs on; `stop_at_step.py`,
-    a STOP written after a given step's row), `match_local.py`
+    and `teach_local.py` (the larger network's teaching; `stop_at_step.py`,
+    a STOP written after a given step's row), `unwaited.py` (the guard of
+    a tool whose launches do not wait, for the legs and the loop's pass;
+    `mode_driver.py`, the display driver the copies-in-queue mode runs
+    on), `match_local.py`
     (`match_sides.py`, its two sides), `local_machine.py`,
     `gpu_yield.py`, `windows_api.py` (read in process: the card's memory
     counters, for every runner's yield check and the teaching's choice of
-    layers, and the event logs, for the teaching's guard),
-    `restart_desktop.ps1` (a restart that comes back with nobody at the
-    keyboard);
+    layers, and the event logs, for the teaching's guard), `move_pin.py`
+    (moves the run's pinned worktree to another commit at a stop of its
+    own, and starts the run again whatever fails), `restart_desktop.ps1`
+    (a restart that comes back with nobody at the keyboard);
   - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,
     `stage_c_local.py`, `p_local.py`, `rounds_local.py`, `chain_local.py`;
   - the box's: `rent_box.py`, `scripts/box/`, `*_box.sh`;

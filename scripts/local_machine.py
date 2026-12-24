@@ -407,6 +407,22 @@ def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
     return env
 
 
+def copies_in_queue_refusal(env, torch_module=None) -> Optional[str]:
+    """Why a start under --copies-in-queue must not go on, or None: the
+    runtime reads its settings once, so `env` must hold the mode's exactly
+    of RUNTIME_MODE_SETTINGS, the settings the speed check refuses a take
+    beside (PAL_DISABLE_SDMA=1; neither the copies' wait nor the launches',
+    nor direct dispatch nor the runtime's log), and the device's runtime
+    must not have started under another (`torch_module`: torch, when it is
+    loaded already)."""
+    held = {k: env.get(k) for k in RUNTIME_MODE_SETTINGS if env.get(k)}
+    if held != COPIES_IN_QUEUE_ENV:
+        return f"{COPIES_IN_QUEUE}: the runtime's settings are {held}, not {COPIES_IN_QUEUE_ENV} alone"
+    if torch_module is not None and torch_module.cuda.is_initialized():
+        return f"{COPIES_IN_QUEUE}: the device's runtime started before its settings were made"
+    return None
+
+
 def code_version(cwd: Path = REPO) -> str:
     """The commit a tool runs from cwd, "+dirty" when tracked files differ
     from it; "unknown" without git."""

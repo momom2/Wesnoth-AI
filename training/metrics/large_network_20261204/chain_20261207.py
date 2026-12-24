@@ -13,9 +13,11 @@ docs/large_network_prereg_20261204.md, step 5):
 5. the level the two matches read under the new inputs, against the
    series (a reading: it decides nothing since 2026-12-08);
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
-   reading ends (the user, 2026-12-08: "I said no limit!");
-7. the simple loop from the network the teaching leaves, with the larger
-   shape's settings and no last round (the same registration, step 7).
+   reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
+   average of the weights plays the matches (item 17, change 2);
+7. the simple loop from the last average of the weights that played a
+   leg's match, with the larger shape's settings and no last round (the
+   same registration, step 7).
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -31,22 +33,23 @@ would leave the part too little. That is 4,000 MB for the loop's parts
 (the registrations' departures of 2026-12-08: at 2,600 MB for every part,
 the desktop's ordinary programs held the rounds back), 5,100 MB for the
 teaching's pass, 4,650 MB for a leg's match, and 3,300 MB for the
-larger network's own games until their parts are read (departure 6 of the
-larger network's registration, 2026-12-14). A step of the teaching
+larger network's own games (departure 6 of the larger network's
+registration, 2026-12-14, and OWN_MB below). A step of the teaching
 starts keeping its layers together under 3,400 MB, which is faster and
 takes more of the card, and the steps after it go on under 3,700 MB
-(departures 9 and 10, 2026-12-14). The teaching's copies go in the
-kernels' queue, and the runtime waits at no copy and no launch, until
-anything goes wrong (scripts/teach_legs_local.py, "The wait for the card";
+(departures 9 and 10, 2026-12-14). The copies of the teaching, and of
+the loop's pass in step 7, go in the kernels' queue, and the runtime
+waits at no copy and no launch, until anything goes wrong
+(scripts/unwaited.py, "The wait for the card";
 training/metrics/no_drain_20261219/README.md, the copies-in-queue mode), and
 only on the display driver of the order test whose verdict.json this
 checkout tracks: pause E's, PASS on 2026-12-19
 (training/metrics/pause_e_20261219/result/order). On another driver, or
-after a start of the display driver logged since the anchor, the legs run
+after a start of the display driver logged since the anchor, they run
 serialized until an order test's verdict on the driver then installed,
 ended after that start, is tracked at a new pin (scripts/mode_driver.py,
-AGAIN; scripts/teach_legs_local.py, "The driver the copies-in-queue mode
-runs on").
+AGAIN; scripts/unwaited.py, "The driver the copies-in-queue mode runs
+on").
 """
 from __future__ import annotations
 
@@ -67,6 +70,7 @@ from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu,
 )
+from scripts.unwaited import LAUNCH_WAIT  # noqa: E402
 
 HOME = Path.home()
 RUNS = HOME / "wesnoth_runs"
@@ -78,11 +82,11 @@ LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
 PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
-# The order test the teaching's copies-in-queue mode runs on: pause E's, PASS on 2026-12-19, its verdict.json
-# as tracked in this checkout (the same content as the one in the runs' folder), so that the verdict the mode
-# runs on is the run's pin's. Another driver, or a start of the display driver logged since the anchor, runs
-# the legs serialized until an order test's verdict on the driver then installed, ended after that start, is
-# tracked here at a new pin (scripts/mode_driver.py, AGAIN).
+# The order test the copies-in-queue mode runs on, for the teaching and the loop's pass: pause E's, PASS on
+# 2026-12-19, its verdict.json as tracked in this checkout (the same content as the one in the runs' folder),
+# so that the verdict the mode runs on is the run's pin's. Another driver, or a start of the display driver
+# logged since the anchor, runs them serialized until an order test's verdict on the driver then installed,
+# ended after that start, is tracked here at a new pin (scripts/mode_driver.py, AGAIN).
 MODE_ORDER_TEST = REPO / "training" / "metrics" / "pause_e_20261219" / "result" / "order"
 
 LAST_ROUND, END_ROUND = 1027, 1040
@@ -90,8 +94,10 @@ STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the l
 # The card holds 8,176 MB. The loop's pass was read at 1,796 MB (2026-12-08): its level leaves it at least
 # that much. The teaching's pass was read at 4,845 MB (2026-12-04), and at 2,531 MB with each layer of a step
 # recomputed in turn (2026-12-14, departure 6 of the larger network's registration); a leg's match at
-# 2,988 MB with a forward capped at 8 positions. Their levels leave each that much and 500 MB. The larger
-# network's own games keep the level of 4,845 MB until their parts are read.
+# 2,988 MB with a forward capped at 8 positions, 2,172 of them the larger network's server. Their levels leave
+# each that much and 500 MB. Among the larger network's own games, those against a past self serve two such
+# networks at once: twice 2,172 MB by that reading, which 3,300 leaves with 500 more, and so it does the pass
+# with its layers kept together (4,003 MB, the teaching's highest to step 8,000).
 LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 5100, 4650, 3300
 # A step of the teaching with its layers kept together was read at 3,702 MB on the largest group of a chunk, and
 # is 3,975 MB by the same formula for the heaviest step of 14 chunks (2026-12-14, departure 9): 8,176 less
@@ -99,7 +105,8 @@ LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 5100, 4650, 3300
 # (2,531 MB). A step starts keeping them together 300 MB lower, the margin departure 6 took over what the
 # other programs were seen to hold, so that a reading near the level does not turn the choice at every step.
 KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
-MATCH_CAP = 8                                                    # positions a forward of a leg's match
+FORWARD_CAP = 8        # positions a forward of the larger network's play holds at most, in every game it plays
+MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
 YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB), "--match-yield-gpu-mb", str(MATCH_MB)]
 YIELD_OWN = ["--yield-gpu", "25", "--yield-gpu-mb", str(OWN_MB)]
@@ -284,33 +291,58 @@ class Chain:
         part = "6_teaching"
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
-            "--tools-python", TOOLS, "--match-max-batch", str(MATCH_CAP), "--keep-awake", COPIES_IN_QUEUE,
-            "--order-test", str(MODE_ORDER_TEST)] + YIELD_TEACH + [
+            "--tools-python", TOOLS, "--match-max-batch", str(FORWARD_CAP), "--keep-awake", COPIES_IN_QUEUE,
+            "--order-test", str(MODE_ORDER_TEST),
+            "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [
             "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",
-            # The value's head is taught the odds the players logged at each decision, not the results (departure 18).
+            # The value's head is taught the odds the players logged at each decision, not the results.
             "--value-odds",
-            # Averages of the weights as a reading, read on the probe's games every 200 steps (tools/pg_ema.py).
-            "--ema-decays", "0.99", "0.998", "--device", "cuda",
+            # Averages of the weights (tools/pg_ema.py), read on the probe's games every 500 steps: a leg's end, where
+            # one of them plays the match, always has its reading.
+            "--ema-decays", "0.99", "0.998", "--ema-probe-every", "500", "--device", "cuda",
             "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0",
             "--keep-layers-under-mb", str(KEEP_LAYERS_MB), "--keep-layers-until-mb", str(KEEP_LAYERS_UNTIL_MB)])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 
     def own_games(self) -> int:
-        """Step 7: the simple loop from the network the teaching left. The
-        size's settings are step 1's and step 4's: 64 games in flight and
-        a forward capped at 32 positions, 4 game-sides and at most 2,600
-        decisions a group, and time cuts for a round of about 2.5 hours."""
+        """Step 7: the simple loop from the last average of the weights that
+        played a leg's match (legs.json). That is the teaching's last
+        match, unless its average could not be written and the last weights
+        played it, which play worse (item 17). The size's settings are step
+        1's and step 4's: 64 games in flight, 4 game-sides and at most 2,600
+        decisions a group, and time cuts for a round of about 2.5 hours. A
+        forward is capped as in the legs' matches. Step 7 was registered at
+        32 positions: the two servers of the games against a past self would
+        not fit beside the other programs there.
+
+        While LAUNCH_WAIT stands in the teaching's folder, its cause is not
+        found, and the loop's pass runs on the same card: it is started
+        without the option."""
         part = "7_own_games"
         if not (TEACH / "ENDED").is_file():
             self.fail(f"the teaching ended without its ENDED file ({TEACH}): the loop does not start")
+        legs = json.loads((TEACH / "legs.json").read_text(encoding="utf-8"))
+        averages = [line for line in legs if line.get("weights") == f"the {MATCH_AVERAGE} average"]
+        if not averages:
+            self.fail(f"no leg's match was played by the {MATCH_AVERAGE} average ({TEACH / 'legs.json'}): the loop "
+                      f"does not start")
+        start = averages[-1]
+        if start is not legs[-1]:
+            log(self.out, f"{part}: {legs[-1].get('weights')} played the match at step {legs[-1]['step']}: the loop "
+                          f"starts from the average of step {start['step']}")
+        mode = [COPIES_IN_QUEUE, "--order-test", str(MODE_ORDER_TEST)]
+        if (TEACH / LAUNCH_WAIT).is_file():
+            log(self.out, f"{part}: {TEACH / LAUNCH_WAIT} stands: the loop's pass runs serialized")
+            mode = []
         rc = self.run(part, TOOLS, [
-            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", str(TEACH / "pi.pt"),
+            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start["checkpoint"],
             "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
-            "--max-batch", "32", "--match-games-per-h", "600", "--play-cut-min", "120", "--pass-cut-min", "360",
-            "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS, "--keep-awake"] + YIELD_OWN)
+            "--max-batch", str(FORWARD_CAP), "--match-games-per-h", "600", "--play-cut-min", "120",
+            "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
+            "--keep-awake"] + mode + YIELD_OWN)
         log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")
         return rc
 

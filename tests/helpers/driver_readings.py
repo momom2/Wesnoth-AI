@@ -1,5 +1,5 @@
 """What the tests of the driver the copies-in-queue mode runs on share
-(scripts/mode_driver.py; scripts/teach_legs_local.py, driver_reading):
+(scripts/mode_driver.py; scripts/unwaited.py, LaunchWaits.refused):
 two readings of the display drivers as scripts/local_machine.py's
 display_drivers gives them, and an order test's verdict.json."""
 from __future__ import annotations

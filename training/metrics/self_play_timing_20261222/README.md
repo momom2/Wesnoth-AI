@@ -56,16 +56,89 @@ took 524 rounds, and from +140, 398. At 10 to 12 rounds a day that is five
 to seven weeks after the switch before the larger network is level with the
 small one. It assumes a round is worth the same to both.
 
+**The poor win estimate does not lengthen it** (added the same evening).
+Of those 524 rounds, 336 (129 to 464) ran at lambda 1, where a decision's
+weight had a mean square of 0.54, against 0.16 over rounds 609 to 1,027 at
+0.99. The larger network starts at 0.99, with a poorer estimate. By the
+model of `../value_probe_20261222/README.md` ("What it costs self-play")
+the two together give four to six weeks. That model is first order and no
+match has tested it, so five to seven stays the figure.
+
+## From the averaged weights (2026-12-23, corrected at 03:55)
+
+The averaged weights' match of step 7,000 reads +102.6 ± 12.8 Elo where the
+last weights read +48.0 ± 12.4 (`../ema_match_20261221/prereg.md`). All of
+the above took the last weights. `from_average.py` carries both on with
+every error drawn (in brackets, the middle 80% of the draws):
+
+**Read again on 2026-12-24 with step 8,000's match in it** (+107.4 ± 12.9;
+`from_average_8000.txt`): the average's KL falls 0.029 nats a leg now, 0.036
+the leg before. The average would stand at about +141 (+127 to +151) at step
+15,000, the last weights at about +101 (+86 to +112). Self-play would come
+within 5 Elo of the small network after 4.7 weeks (2.3 to 6.6), against 6.3
+from the last weights, and after 6.7 (3.3 to 9.6) with the win estimate as it
+stands. So nothing below moves.
+
+- **At step 15,000 the average would stand at about +140** (+120 to +152),
+  the last weights at about +97 (+73 to +111). The average's own KL on the
+  probe falls 0.036 nats a leg now, eight fits give the form of its slowing,
+  and the legs' matches, the average's and the teachers' point give its
+  worth in Elo.
+- **Self-play would then come within 5 Elo of the small network after about
+  five weeks** (two to seven), against six and a half from the last weights:
+  the average saves one to two weeks. That takes 10 to 12.4 rounds a day
+  with no stop, and **a round worth as much to the larger network as it was
+  to the small one at the same level.** No round has been played at this
+  size, so that is the largest unknown.
+- **With the win estimate as it stands** (a pace of 0.6 to 0.8,
+  `../value_probe_20261222/README.md`) it comes to about seven weeks (three
+  to ten).
+- **The date does not move.** `two_models.txt` has a start from the averages
+  too, 45 days on: the best step comes at 8,500 to 12,500 if a round's worth
+  depends on the level, at 21,100 to 23,900 if it depends on the rounds
+  since the switch. Step 15,000 costs 1 to 3 Elo on average in the first
+  case and 7 to 11 in the second.
+- Copying alone would bring the average to about +156 (+123 to +172) at the
+  stored games' end, still under its teachers.
+- Whether the average's lead holds through self-play's first rounds is not
+  known. The loop's steps are ten times smaller than the teaching's, so its
+  weights should jitter less.
+
+**The first version, of 03:19, said three weeks.** An independent check
+showed that to be the favourable end. It read the small network's curve at
+the edge of a plateau (194 rounds from +157, 355 from +150). It took the
+KL's fall from the last weights' log and not from the average's own rows.
+And it joined the matches across round 609's change of rules, worth 22 ± 20
+Elo by itself.
+
 ## Before a switch
 
-1. **The averaged weights' match** (item 17), which says whether to start
-   from an average.
-2. **Two rounds as a trial,** about five hours: the play and the pass ran at
-   this size on 2026-12-18 (pause A); two servers at once, forwards above 8
-   positions and the whole runner did not. The loop's runner also needs a
-   change to start before the teaching has ended.
-3. **The win estimate,** which has not improved since step 3,000
-   (`training/metrics/value_probe_20261222/README.md`).
+1. ~~The averaged weights' match~~ (item 17): read, the average plays
+   better. Self-play starts from it unless the user says otherwise. Since
+   0.59.0 the chain's own-games command starts from the last average that
+   played a leg's match.
+2. **A trial of the loop,** set to run after the match at step 9,000
+   (`../loop_trial_20261225/README.md`). The play and the pass ran at this
+   size on 2026-12-18 (pause A). Two servers at once and the whole runner
+   did not.
+   - **The past self's games** serve two networks of this size at once. A
+     server read 1,986 MB with forwards of at most 8 positions. At the 32
+     of step 7's registration two would probably not fit beside the other
+     programs, so the trial plays at 8.
+   - **The rounds a day.** The 10 to 12.4 above take the pass in the mode
+     that waits for no copy, as the teaching runs. Waiting at every launch,
+     as the loop does, a round's 62,000 decisions take 2.3 hours at 7.6 a
+     second and its games about 0.4: about 9 rounds a day. Since 0.59.0
+     the loop's pass can run in the mode, where it should take about 0.7 of
+     the time: about 12 a day.
+   - *Corrected on 2026-12-24:* an earlier start needs no change of a
+     runner. With an `ENDED` file written in the teaching's folder after a
+     leg's match, the teaching's runner runs nothing more and the chain
+     goes on to the network's own games.
+3. **The win estimate,** which has not improved since step 3,000. With it
+   a round teaches about 0.7 of what it would with the small network's
+   estimates, and self-play is not expected to mend it. Cause, cost and a
+   proposed change: `training/metrics/value_probe_20261222/README.md`.
 
 ## The files
 
@@ -75,3 +148,6 @@ small one. It assumes a round is worth the same to both.
 - `model_b.py`, `n6_switch.py`, `two_models.py`: the level 45 and 90 days on,
   by the switch step; the second and third are the checkers'.
 - `catchup.py`: the rounds from one level to another.
+- `from_average.py [LAST]`: the same from the averaged weights, with the run
+  as it stood at step LAST (`from_average.txt` at step 7,000,
+  `from_average_8000.txt`).

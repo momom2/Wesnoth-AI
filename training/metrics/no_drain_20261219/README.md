@@ -777,7 +777,7 @@ could not be read with what the branch held, and the branch gained both:
   of the tool, against the later of the order test's end and its own last
   reading (`mode_driver.json` in the run's folder). A new driver, or a
   start logged since, writes `LAUNCH_WAIT` naming `run_order_tests.py`,
-  and the start runs serialized (`scripts/teach_legs_local.py`, "The
+  and the start runs serialized (`scripts/unwaited.py`, "The
   driver the copies-in-queue mode runs on"). `display_drivers` moved from
   `check_marks.py` to `scripts/local_machine.py`, which both read.
 - **The spill reading** (`spill_watch.py`): the teaching tool's shared
@@ -824,7 +824,7 @@ a pin candidate; each is in the branch with its tests
    anchor or `LAUNCH_WAIT` that cannot be written, a value no check
    foresaw) runs that start serialized with a warning in `warnings.log`
    and `runner.log`, writes no `LAUNCH_WAIT` of its own, and the leg goes
-   on (`scripts/teach_legs_local.py`, `driver_reading`). Every JSON value
+   on (`scripts/unwaited.py`, `LaunchWaits.refused`). Every JSON value
    is checked for its type (a bool is not a number, a driver list is a
    non-empty list of objects), so the verdict whose drivers were a number,
    which raised before, is now an order test that does not stand.

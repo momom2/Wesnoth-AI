@@ -294,7 +294,7 @@ def test_the_speed_checks_takes_alternate_and_a_fault_leaves_its_text(tmp_path, 
     check; an ordinary end, or one of exit 2, leaves the run's folder as it
     was. A check interrupted leaves OPEN and LEG_OPEN standing."""
     from scripts.local_machine import COPIES_IN_QUEUE, RESET_CHECK_TIMED_OUT, WAIT_COPIES_ONLY, ToolStopped
-    from scripts.teach_legs_local import LEG_OPEN
+    from scripts.unwaited import LEG_OPEN
     events = []
     quiet(check, monkeypatch, events)
     monkeypatch.setattr(check.order_verdict, "verdict", lambda out: PASSED)

@@ -12,7 +12,6 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "4")
 os.environ.setdefault("MKL_NUM_THREADS", "4")
 import argparse
-import ctypes
 import datetime
 import json
 import sys
@@ -21,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
+import psutil
 import torch
 from torch.utils.checkpoint import checkpoint
 from value_probe import OneSide, GamePassConfig, PGMemoryRouter, Step, action_log_probs, network_of, stage_step
@@ -79,7 +79,7 @@ def main():
     ap.add_argument("--fp32", action="store_true")
     ap.add_argument("--truncate", type=int, default=0)
     a = ap.parse_args()
-    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x40)
+    psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(4)
     say = lambda *x: print(datetime.datetime.now().strftime("%H:%M:%S"), *x, flush=True)
     chosen = json.loads((Path(__file__).resolve().parent / "games.json").read_text())

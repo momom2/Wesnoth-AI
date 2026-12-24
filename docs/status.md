@@ -7,9 +7,9 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-22.
+Last updated 2026-12-24.
 
-## Now (2026-12-21)
+## Now (2026-12-24)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -20,16 +20,25 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 6,000 steps on 2026-12-21 at 17:29 (6,219,820
-    decisions, at chunk 204 of the stored games' 838). Against the
-    reference, sampling, it read -750.7 ± 54.0 Elo after 1,000 steps,
-    -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000, -31.3 ± 12.3
-    after 4,000, -4.3 ± 12.3 after 5,000 and **+32.2 ± 12.3 after
-    6,000** (437 of 800 decisive games), its first reading above the
-    reference. A forecast written before that match
-    (`training/metrics/forecast_20261221/`) said about +6, one
-    standard deviation about 22. The small network's matches of the
-    same form average +195.6.
+  - It had taken 8,000 steps on 2026-12-24 at 09:27 (8,304,633
+    decisions, at chunk 272 of the stored games' 838). Against the
+    reference, sampling, its last weights read -750.7 ± 54.0 Elo after
+    1,000 steps, -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000,
+    -31.3 ± 12.3 after 4,000, -4.3 ± 12.3 after 5,000, +32.2 ± 12.3
+    after 6,000 and +48.0 ± 12.4 after 7,000. From step 8,000 on the
+    average of its weights plays in their place (next item):
+    **+107.4 ± 12.9 after 8,000** (520 of 800 decisive games). The
+    small network's matches of the same form average +195.6.
+  - **The average of its weights plays better** (2026-12-23, 03:14;
+    `training/metrics/ema_match_20261221/prereg.md`): at step 7,000 the
+    0.998 average reads **+102.6 ± 12.8 Elo** (515 of 800), 54.6 ± 17.8
+    above the last weights, over the registered line of 35.7. Nothing
+    that is trained changes. Self-play is to start from the average
+    unless the user says otherwise. The average plays the legs'
+    matches from step 8,000 on (item 17, change 2). Its first read
+    what was forecast (about +108). The 5 Elo since step 7,000 are
+    too few for two matches to show. For step 9,000 the forecast is
+    about +116, one standard deviation about 14.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
     games, the stored small networks of rounds 736 to 1040 read a KL
@@ -113,8 +122,12 @@ where things stand.
     step 5,800, the first in the copies-in-queue mode: 0.576 against
     0.698, with its check of the card's weights passed. The fourth,
     at step 6,000: 0.566 against 0.677. Nothing is acted on before
-    the sixteenth row. Over steps 5,601 to 6,000 the averages cost
-    1.5% of the steps' time, and no line of theirs fired. A match of
+    the sixteenth row. Over steps 5,601 to 8,000 the averages cost
+    1.4 to 1.5% of the steps' time (limit 2.5%). At step 8,000 the
+    guard on the tool's host memory fired, probably not by their
+    doing. They stay, are probed every 500 steps from the stop at
+    step 9,000 on (item 15, change 12), and the guard is read another
+    way from step 8,200 on (change 11). A match of
     the average kept at
     step 6,000 against the reference, beside the leg's own match, is
     registered as a reading of its own
@@ -136,7 +149,7 @@ where things stand.
     `--copies-in-queue` there, and the legs' runner reads the display
     driver before each start of the tool in the mode. **The run
     holds the mode from step 5,601** (departure 16, 2026-12-21,
-    07:09; its code is 8727e953, 0.57.0): the runtime waits at no
+    07:09; its code was 8727e953, 0.57.0): the runtime waits at no
     copy and no launch, and the copies run in the kernels' queue.
     Nothing taught changes. The run stood three minutes at step
     5,600 for the move. **Its speed line did not fire at step
@@ -666,9 +679,40 @@ both sides, 3,200 decisive games on the same seeds:
     sooner whether self-play works at this size.
   - **Theirs to decide.** Until they do, the registered order stands:
     self-play starts by itself when the stored games run out.
-  - **Before it:** the averaged weights' match, two trial rounds, and the
-    win estimate, which has not improved since step 3,000 (its cause is
-    being read: `training/metrics/value_probe_20261222/README.md`).
+  - **From the averaged weights** (2026-12-23), which play 55 Elo better,
+    self-play would catch up with the small network in about five weeks
+    (two to seven), one to two weeks sooner than from the last weights, if
+    a round is worth the same to both. The date stands, and so do these
+    figures with step 8,000's match in them.
+    - They take 10 to 12 rounds a day. Waiting for the card at every
+      launch, the loop's pass gives about 9. Since 0.59.0 it can run in the
+      teaching's faster mode, which should give about 12. No round has been
+      timed at this size.
+  - **Before it:** a trial of one round at this size, set to run by itself
+    after the match at step 9,000 (item 18;
+    `training/metrics/loop_trial_20261225/README.md`), and the win estimate
+    (next item).
+- **How the larger network is taught who is winning** (2026-12-22;
+  `training/metrics/value_probe_20261222/README.md`). Its win estimate has
+  not improved since step 3,000, probably because no loss trains the row
+  its head reads. By a first-order model, a round of self-play with it
+  teaches about 0.7 of what it would with the small network's estimates.
+  - **Proposed, waiting for the user's word:** (1) the head is taught the
+    odds the small network logged at each decision, not the game's result;
+    (2) from about step 10,100, if the first helps and does not bring
+    enough, a tenth of that lesson reaches the rest of the network. Code on
+    `feature/teach-value-odds`, off by default.
+  - **Read since** (2026-12-23). More copying shows no sign of mending the
+    estimate: between steps 3,000 and 6,000 the network came much closer to
+    the players' moves, and no reading shows it knows more of who is
+    winning. The averages of the weights steady the estimate and close
+    about a quarter of its gap to the players. By a simulation on stored
+    games the first step should add about 0.04 to the 0.7 (between 0 and
+    0.08), and the second is very likely needed. On the network's own 16
+    games the odds' lesson carries: +0.063 ± 0.010, where today's lesson
+    given the same way adds +0.014 ± 0.015. The average of step 8,000 reads
+    0.752 ± 0.024 (step 7,000's 0.733) on that scale.
+  - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").
   Two audits listed every tracked file that nothing alive reaches.
@@ -1439,7 +1483,15 @@ both sides, 3,200 decisive games on the same seeds:
           lower. The averages' code keeps nothing between probes,
           so the cause is not established. The seventh leg's five
           pairs of probes are read for it. The machine has 33 GB
-          free, and a leg's process is new.
+          free, and a leg's process is new. (Read on 2026-12-23:
+          10,160 MB at the fifth pair, under the 11,300 to 11,900 of
+          a creep at the earlier rates. The other four were not read,
+          so a slower one is not excluded; the eighth leg's process
+          is sampled from its start.) (Read on 2026-12-24: that leg
+          ran in four processes, none with more than two pairs:
+          9,378 then 10,071 MB, and 9,215 then 9,902. The climb
+          slows with the process's age, and that it stops is not
+          shown.)
         - **Before the averaged weights' match is read:** it plays
           the average at decay 0.998 (the lower KL at step 6,000:
           0.5534 against 0.5657). The probe's gap there is 0.1238
@@ -1458,6 +1510,36 @@ both sides, 3,200 decisive games on the same seeds:
         - The leg took 26.4 hours of steps at 88.3 ms a decision.
         - **The averaged weights' match plays since 18:49** (pause
           G), its checks passed. The run starts again after it.
+          (It was cut at 19:11 and not read.)
+      - **Read on 2026-12-23 at 01:59: the seventh leg's match.**
+        - **The match at step 7,000 reads +48.0 ± 12.4 Elo** (455 of
+          800 decisive games), against a forecast of about +45 with
+          one standard deviation of about 17.
+        - The KL from the players on each step's own games, in
+          200-step means, reads 0.653, 0.657, 0.623, 0.603 and 0.620
+          over steps 6,001 to 7,000.
+        - The leg took 26.7 hours of steps at 87.8 ms a decision.
+        - Five steps were taken twice, on 2026-12-21, after the tool
+          stepped aside for the user: the losses are the same to the
+          bit, the first such reading of the copies-in-queue mode in
+          the run.
+        - The averaged weights' match played from 01:59 to 03:14 and
+          reads +102.6 ± 12.8. The run teaches again since 03:15.
+      - **Read on 2026-12-24 at 10:48: the eighth leg's match.**
+        - **The match at step 8,000 reads +107.4 ± 12.9 Elo** (520 of
+          800 decisive games), the first played by the 0.998 average
+          of the weights, against a forecast of about +108 with one
+          standard deviation of about 15.
+        - The KL from the players on each step's own games, in
+          200-step means, reads 0.615, 0.598, 0.607, 0.587 and 0.568
+          over steps 7,001 to 8,000. On the held-out games the
+          average's fell from 0.517 to 0.487.
+        - The leg took 26.5 hours of steps at 86.9 ms a decision, in
+          30.2 of clock: the tool stepped aside for the user twice.
+          The six steps it took again read the same losses to the bit.
+        - The guard on the tool's host memory fired at step 8,000
+          (item 15, change 11).
+        - The run teaches again since 10:48.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
@@ -1562,8 +1644,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 8727e953 (0.57.0)
-  since 2026-12-21, 07:08 (94794db3, 0.56.0, from 2026-12-20, 20:08;
+  `wesnoth_runs\worktrees\run-20261207`, detached at e054acd3 (0.58.0)
+  since 2026-12-23, 04:55 (8727e953, 0.57.0, from 2026-12-21, 07:08;
+  94794db3, 0.56.0, from 2026-12-20, 20:08;
   554355c3, 0.54.6, from 2026-12-19, 13:20;
   9bb85614, 0.54.0, from 06:49 that day; b4717c21, 0.53.3, from
   00:48; 698442d7, 0.52.7, before).
@@ -1598,6 +1681,12 @@ both sides, 3,200 decisive games on the same seeds:
     07:08,** at a stop between steps 5,600 and 5,601: the legs'
     copies run in the kernels' queue, and the runtime waits at no
     copy and no launch. What is taught does not change.
+  - **Item 17's change 2 moved it to e054acd3 (0.58.0) on 2026-12-23
+    at 04:55,** at a stop between steps 7,051 and 7,052: the 0.998
+    average of the weights plays the legs' matches. What is taught
+    does not change. The move is one program's work now, outside any
+    session (`wesnoth_runs\tools\move_pin.py`): it goes back to the
+    old commit where the run takes no step on the new one.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).

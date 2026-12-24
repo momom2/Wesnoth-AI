@@ -1,0 +1,18 @@
+the average's KL: 0.5169 at step 7,000, falling 0.0359 a leg over steps 6,000 to 7,000
+by step 8,000 it falls 0.022 to 0.030 more (eight fits, median 0.029)
+by step 15,000 it falls 0.057 to 0.162 more (eight fits, median 0.143)
+by step 24,600 it falls 0.058 to 0.255 more (eight fits, median 0.211)
+the map gives +99 at the average's KL, 331 Elo a nat there
+a smooth climb: from +110 to +190 613 rounds, 508 with the rules' 22 Elo counted
+a smooth climb: from +140 to +190 488 rounds, 421 with the rules' 22 Elo counted
+a smooth climb: from +157 to +190 388 rounds, 349 with the rules' 22 Elo counted
+the local mean: from +110 to +190 524 rounds, 491 with the rules' 22 Elo counted
+the local mean: from +140 to +190 398 rounds, 412 with the rules' 22 Elo counted
+the local mean: from +157 to +190 191 rounds, 319 with the rules' 22 Elo counted
+step 8,000, the average: level (10%, 50%, 90%) +98 +108 +117, spread 7
+step 8,000, the last weights: level (10%, 50%, 90%) +50 +58 +67, spread 7
+step 15,000, the average: level (10%, 50%, 90%) +120 +140 +152, spread 12; weeks to +190 2.3 4.8 6.7, at the pace of the win estimate as it stands 3.3 6.8 9.8
+step 15,000, the last weights: level (10%, 50%, 90%) +73 +97 +111, spread 14; weeks to +190 3.2 6.5 8.6, at the pace of the win estimate as it stands 4.6 9.2 12.6
+  weeks the average saves: 0.7 1.4 2.4 (100% of the draws, those where it gets there)
+step 24,600, the average: level (10%, 50%, 90%) +123 +156 +172, spread 18
+step 24,600, the last weights: level (10%, 50%, 90%) +76 +116 +137, spread 22

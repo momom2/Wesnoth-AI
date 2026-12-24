@@ -760,6 +760,52 @@ def test_an_average_is_a_checkpoint_the_players_load(tmp_path):
 
 
 @needs_core
+def test_an_average_is_written_once_its_decay_binds(tmp_path, caplog):
+    """An average that has only just begun is the plain mean of a few
+    steps, not what its name says: at 0.75 it is written from its second
+    update on (the decay binds), at 0.998 not at the fourth, with a warning.
+    What an earlier end left stays, older than pi.pt, which the legs' runner
+    does not take for this end's (scripts/teach_legs_local.py, `network`)."""
+    games, run = _run_dir(tmp_path, ROUNDS)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    out.mkdir()
+    earlier = out / "pi_ema_0.998.pt"
+    earlier.write_bytes(b"an earlier end's")
+    t = _teaching(out, start, run, ROUNDS, **PROBES, ema_decays=(0.75, 0.998), ema_probe_every=4)
+    with caplog.at_level(logging.WARNING):
+        assert t.run(until_step=4) == 0
+    assert "the average at decay 0.998 is not written at step 4: it has 4 updates, from step 0 on" in caplog.text
+    assert "the average at decay 0.75" not in caplog.text
+    assert earlier.read_bytes() == b"an earlier end's"
+    assert earlier.stat().st_mtime_ns < (out / "pi.pt").stat().st_mtime_ns
+    assert [p.name for p in (out / "ema" / "step_000004").iterdir()] == ["pi_ema_0.75.pt"]
+    assert _load(out / "pi_ema_0.75.pt")["teaching"]["ema"]["updates"] == 4
+    assert {r["decay"] for r in _log(out, "probe_ema.jsonl") if r["step"] == 4} == {0.75, 0.998}
+
+
+@needs_core
+def test_a_start_with_nothing_left_to_teach_writes_the_same_files_again(tmp_path):
+    """A match that a restart cut goes on only on the same checkpoint, by
+    its SHA-256 (scripts/match_local.py), and the restart starts the tool
+    first, which leaves pi.pt and the averages again at the step it had
+    reached: the same bytes. The averages are written after pi.pt, by which
+    the legs' runner takes them for the same end's
+    (scripts/teach_legs_local.py, `network`)."""
+    games, run = _run_dir(tmp_path, ROUNDS)
+    start, out = _fresh(tmp_path, games), tmp_path / "teach"
+    names = ["pi.pt", *(f"pi_ema_{d}.pt" for d in DECAYS)]
+    left = []
+    for _ in range(2):
+        t = _taught(out, start, run)
+        assert t.run(until_step=4) == 0 and t.step == 4
+        times = [(out / n).stat().st_mtime_ns for n in names]
+        assert min(times) == times[0]
+        left.append((times[0], [(out / n).read_bytes() for n in names]))
+    assert left[1][0] > left[0][0]                      # written again
+    assert left[1][1] == left[0][1]
+
+
+@needs_core
 @pytest.mark.parametrize("stale", [False, True], ids=["copy-made-again", "copy-left-stale"])
 def test_card_like_an_averages_line_is_the_reading_of_a_network_built_from_it(tmp_path, monkeypatch, stale):
     """Card-like (the pass under the float16 autocast, its trunk reading the
@@ -881,14 +927,15 @@ def test_the_averages_are_off_unless_their_decays_are_given(tmp_path, monkeypatc
 def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path, monkeypatch):
     """The chain's teaching command (training/metrics/large_network_20261204/
     chain_20261207.py, `teaching`) names the averages at 0.99 and 0.998, and
-    the teaching gets them as named, probed at the cadence's default: the
-    legs runner reserves none of the tool's flags and hands them on after
-    its own `--` (scripts/teach_legs_local.py, `teach`), the desktop's runner
-    hands the tool what follows its `--` (scripts/teach_local.py), and the
-    tool refuses none of them. A refusal would end the leg with argparse's
-    status 2, which the legs runner reads as the tool's stop on request. The
-    card's policy and the display resets are not this test's: the leg runs
-    at once, in this process."""
+    the teaching gets them as named, probed at the cadence it names, which
+    falls on every leg's end: the legs runner reserves none of the tool's
+    flags and hands them on after its own `--` (scripts/teach_legs_local.py,
+    `teach`), the desktop's runner hands the tool what follows its `--`
+    (scripts/teach_local.py), and the tool refuses none of them. A refusal
+    would end the leg with argparse's status 2, which the legs runner reads
+    as the tool's stop on request. The 0.998 average, one of the two kept, is
+    to play the legs' matches. The card's policy and the display resets are
+    not this test's: the leg runs at once, in this process."""
     import os
 
     import scripts.teach_legs_local as legs_runner
@@ -896,9 +943,8 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     import tools.eval_provenance as provenance
     import tools.pg_teach as pt
     from scripts.local_machine import COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, COPIES_WAIT_ENV, SERIALIZE_ENV
-    from tools.pg_ema import EMA_PROBE_EVERY
     from training.metrics.large_network_20261204 import chain_20261207 as chain
-    teach, chained, leg_cmds, tool_argvs, built = tmp_path / "teach", [], [], [], []
+    teach, chained, leg_cmds, tool_argvs, built, play = tmp_path / "teach", [], [], [], [], []
 
     class Taught:
         def __init__(self, *args, **kwargs):
@@ -916,6 +962,7 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
 
         def __init__(self, args, tool_args):
             super().__init__(args, tool_args, runner=leg, resets=lambda t0: 0)
+            play.append(args.match_average)
 
         def run(self):
             return self.teach(1000)
@@ -951,8 +998,11 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     assert tool_argvs == [tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]]
     [(args, kwargs)] = built
     assert args[4].probe_every == 100
-    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], EMA_PROBE_EVERY)
+    every = int(tool_args[tool_args.index("--ema-probe-every") + 1])
+    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], every)
+    assert int(cmd[cmd.index("--leg-steps") + 1]) % every == 0
     assert (kwargs["value_odds"], kwargs["value_through"]) == (True, 0.0)
+    assert play == [0.998]
 
 
 def test_the_averages_lines_for_the_card_reach_torch_as_its_calls_take_them(tmp_path, monkeypatch):

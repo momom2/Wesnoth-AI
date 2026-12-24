@@ -28,6 +28,7 @@ each of its findings did to the rule, the scripts and the draft.
 | `s4_rule.py` / `.txt` | The line (t15, and 2.35's tail), the trend-only noise model's figures for d (exact covariances, as the review's `ema_model.py`), the noise left after u (GLS), and a simulation of the rule under the null and at d = 0.01, 0.02, 0.03, for each form of the control variate's centre and for the registered rule R, in twelve scenarios; the benefit's shapes; the line that holds both decays to 2.5%; R's line in nats and Elo and the lag in its standard errors. | 7, 143-145, 149-152, 169, 178, 180-186, 194, 214-215, 472-473, 476-483, 501 |
 | `s5_costs.py` / `.txt` | The window 4,381-4,580 (seconds, apply_seconds, wall), the lines (a), (c), (e), the saves' times, the bytes, the stored games' legs, the match's cost and power, the map, when the counted rows come. | 15, 59-66, 90, 100-111, 174, 188, 191, 197-201, 209, 240, 280, 284, 334, 454, 456, 458, 497-498, 502, 504 |
 | `ema_rule.py` | Not a reproduction: the rule's tool, which computes the registered statistic from the run's own files at each leg's end and at the N-th counted row ("The rule's tool", below; its test `tests/test_ema_rule.py`). | 127-153, 180, 192-193, 212-220, 388-389 |
+| `host_memory.py` / `host_memory_008000.txt` | Line (f), read from the run since its changes 9 to 11: the tool's host memory through each probe, from the five-second samples ("Line (f)", below). | - |
 | `run_low.cmd` | Runs one script at Idle priority on one thread: `cmd //c run_low.cmd s1_noise.py s1_noise.txt` (called by its full path; s0 takes the run's folder as a third argument). | - |
 | `verify/` | The independent check (its own `run_idle.cmd`, `vcommon.py`, `vsim.py`, `v1` to `v6` with their outputs). | 379, 397, 403 |
 
@@ -37,6 +38,60 @@ CSVs. Every script cuts the data where the draft does (the probes at 4,519
 or 4,600, the log at 4,592 to 4,605, as each line says), so the freeze's
 two later steps and one later probe change no output but the lines that
 name them (the probe at 4,622 in s2). `ruff check .` passes.
+
+## Line (f): the tool's host memory (2026-12-24)
+
+Line (f) of item 15 fired as written at step 8,000. This is what was read to
+tell its cause, from the process's private bytes every five seconds. The
+decision is in `docs/large_network_prereg_20261204.md`: the log's entry of
+2026-12-24, 10:48, and item 15's change 11.
+
+- **As changes 9 and 10 read it.**
+  - Step 8,000 fires: 11,854 MB at the step's row against 11,300, and the
+    lowest level up by 689 MB in 200 steps (9,151 to 9,840) against 640.
+  - Step 7,600 does not, by half a minute: 11,644 MB, and a rise of 407 over
+    the spans change 10 names (9,246 to 9,653). The 9,653 was read after the
+    probes, as step 7,601 began. Without that half minute the rise is 760,
+    and the line fires. Through the averages' probes alone it is 629 (9,377
+    to 10,006). So the two steps read alike.
+  - Step 7,200 does not: 10,931 MB at the row (up to 12,300 in the five
+    minutes before), with no earlier pair in its process to rise from.
+- **The level by the process's age:** the median through the averages'
+  probes, in MB (`host_memory_008000.txt`; steps 5,400 to 6,000 and 7,000 are
+  the log's own figures).
+
+  | The process's probes at steps | 4 to 5.5 h | 10 to 11 h | 27 h |
+  |---|---|---|---|
+  | 5,400 and 5,600 | 9,585 | 10,015 | |
+  | 5,800 and 6,000 | 9,215 | 9,875 | |
+  | 6,200 to 7,000: only the fifth pair was sampled | | | 10,160 |
+  | 7,200 | 9,300 | | |
+  | 7,400 and 7,600 | 9,378 | 10,071 | |
+  | 7,800 and 8,000 | 9,215 | 9,902 | |
+
+- **The climb slows. That it stops is not shown.** Between the first two
+  columns the level rose by 80 to 136 MB an hour, in four processes. The
+  fifth pair, at 27 hours, stands 194 ± 104 MB above the mean of the four
+  levels at 10 to 11 hours: 12 ± 6 an hour, by one process. Had each pair, or
+  each save, gone on adding what the one before it did, it would have stood
+  at 11,300 to 12,400.
+- **Before 4 hours the two processes read disagree:** 8,418 MB at 1.3 hours
+  in one and 9,721 at 2.1 in the other, through a step's own probe, which
+  reads higher than the averages' probes just after it.
+- **Between the probes the bytes go on rising a little:** 12.5 to 12.8 GB at 6
+  to 11 hours (the median of each hour) and 13.1 to 13.4 at 23 to 27. That is
+  mostly freed memory the allocator keeps.
+- **The averages are probably not the cause.** By their code they keep nothing
+  more with time: a step's update is in place (`wesnoth_ai/weight_ema.py`,
+  `update`), a save writes the averages it holds, and the check around a probe
+  copies one parameter at a time and drops it (`tools/pg_ema.py`).
+- **Not shown:** that they have no part in the rise from 4 to 10 hours. No
+  process without them has been read at two ages, only in single samples
+  (9,096 MB five hours in, at step 4,906).
+- **The line from step 8,200 on is 10,800 MB:** the highest level read so far
+  and one copy of the weights. A leak of a copy at each pair (640 MB, or 830 to
+  1,090 at what a copy was read to cost) would put a second pair at 10,500 to
+  11,200 and a third above 11,100.
 
 ## The draft says / reproduced
 
@@ -301,7 +356,8 @@ and the two decays' rows at a step where both hold the same average.
 **What it cannot read from these files:** which probe steps ended in an
 exit 5 (`teach.log`'s `PG_TEACH_STOPPED` line and the STOP file: an exit
 5 after the probe still writes the rows), the cost lines (a) to (h), and
-the match.
+the match. Lines (a), (d) and (e) are read by
+`../large_network_20261204/leg_end.py`, line (f) by `host_memory.py`.
 
 **What it refuses** (exit 3 and one line on stderr): a file missing or
 with no row; a line that is not JSON before the last; a row marked

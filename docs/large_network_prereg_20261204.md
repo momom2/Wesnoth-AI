@@ -3464,6 +3464,82 @@ session to read it.
       their other costs. Line (f) reads no rise by 38 MB: the
       tool's lowest level creeps up within a process, and the
       seventh leg's five pairs of probes are read for its cause.
+    - **Its five windows from step 6,001 to 8,000** (the log's
+      entries of 2026-12-23, 02:02, and 2026-12-24, 10:48) fired
+      none of lines (a), (d) and (e). Line (f) was not read at steps
+      6,400 and 6,800, did not fire at 7,200 and 7,600, and fired at
+      8,000 (change 11). Five pairs of probes in one process are
+      still to be read: the seventh leg's was sampled at its fifth
+      pair only, and the eighth leg ran in four processes.
+    - **Change 11 (2026-12-24, 12:01, at step 8,035, after line (f)
+      fired as written at step 8,000 and before step 8,200's probes): line
+      (f) is read on the level through the averages' probes, against 10,800
+      MB.**
+      - **Why.** The line is there to catch the averages holding more of
+        the machine's memory than they should. What changes 9 and 10 read
+        moves with two other things.
+        - A sample at a step's row holds memory the tool has already
+          freed: at least 1.6 to 3.0 GB of it at the eighth leg's five
+          probed steps.
+        - The level rises with the process's age, and more slowly as it
+          ages. In the four processes read at both ages it stood 430 to
+          693 MB higher at 10 to 11 hours than at 4 to 5.5. So a line of
+          640 MB on that rise sits inside what a process does at that age,
+          whatever the cause (`README.md` of
+          `training/metrics/ema_reading_20261219/`, "Line (f)").
+      - **What is read,** at each step whose averages are probed, from
+        step 8,200 on: the median of the five-second samples through those
+        probes (`host_memory.py` there), with the process's age. What the
+        tool holds is at most that.
+        - **The line is 10,800 MB:** the highest level read so far
+          (10,160, at 27 hours) and one copy of the weights (640). The
+          11,300 MB were for a sample at a step's row.
+        - The rise of 640 MB is read no more.
+        - Change 10's record goes on: the samples' highest, and the
+          machine's free memory. A step with no sample through its probes
+          is recorded as not read.
+      - **What follows a crossing** is as item 15 has it: it is recorded,
+        its cause read, and the cadence or the averages change at the next
+        stop.
+      - **This is written after a firing, and it makes that kind of firing
+        rarer.** None of the ten levels read so far would have fired, step
+        8,000's among them (9,902 MB). A leak of one copy of the weights at
+        each pair would cross the line by a process's third pair, and
+        mostly at its second, since a copy costs 1.3 to 1.7 times its size
+        (the log's entry of 2026-12-21, 01:58). What it gives up is a
+        smaller leak. A process hands back all it holds when it ends.
+      - **What stands:** step 8,000's firing and its consequence: the
+        averages stay, and are probed less often. This departs from item 15's
+        kill criteria twice.
+        - They are probed every 500 steps, not 400: 400 miss every second
+          leg's end, where the average's KL is set against its match.
+        - It changes at the first stop at step 9,000 or later, by that
+          stop's departure, and not at a stop before: the ninth leg is to
+          give the five pairs of probes in one process that are still to be
+          read.
+        - If it changes at step 9,000, the 0.998 average's sixteenth reading
+          falls at step 9,500 and not at 9,200.
+    - **Change 12 (2026-12-24; target: the stop at step 9,000, item 18).
+      The averages are probed every 500 steps, where it was every 200.**
+      - **Why.** Line (f) fired at step 8,000 (change 11), and the kill
+        criteria answer it with a wider spacing or without the averages.
+        They stay, since one of them plays the legs' matches. At 500 steps
+        every leg's end has its reading.
+      - **What changes:** the chain's command gains `--ema-probe-every 500`.
+        A probe only reads, so nothing that is taught changes.
+      - **What moves with it.**
+        - The 0.998 average's sixteenth reading falls at step 9,500, 500
+          steps after its fifteenth. The rule was drawn for readings 200
+          apart; its look is kept as it is.
+        - Lines (a), (d) and (e) are read over a leg from step 9,001 on. A
+          leg then holds two pairs of probes, as the windows of 400 steps
+          do.
+        - Line (f) is read at the steps that are probed. A leg's process
+          then holds two pairs and no third, so a leak of a copy at each
+          pair may stay under the line (change 11). The process ends with
+          its leg.
+      - **If the stop at step 9,000 does not come,** the next one after it
+        serves. If the pin goes back, so do the 200 steps.
 16. **2026-12-20 (target: step 5,600, the end of departure 15's first
     400-step window). The run moves to `main` at 8727e953 (0.57.0), the
     merge of `feature/chain-copies-in-queue`: the teaching's legs run
@@ -3744,6 +3820,143 @@ session to read it.
         its first round would best start from, and from what level.
       - The number that decides, what follows from it and the kill
         criteria are unchanged.
+    - **Change 2 (2026-12-23, 04:50, at step 7,050; target: the legs'
+      matches from step 8,000 on). The average of the weights plays them,
+      in the last weights' place.**
+      - **What it is.** The chain's teaching command gains
+        `--match-average 0.998` (0.58.0). The 0.998 average that the
+        tool leaves at a leg's end plays the leg's match, under the
+        label `e<step>` and in `matches/ema_<step>/`, and `legs.json`
+        names the weights that played. The last weights are still kept.
+        They play only where the tool left no average with them, which
+        the runner's log says. The tool now leaves none before its decay
+        binds, 498 updates after it began; the run's has had over 1,800.
+        A match cut by a restart goes on from the leg's own copy.
+      - **Why.** The average read 54.6 ± 17.8 Elo above the last weights
+        at step 7,000. It is what self-play is to start from, and a
+        second match a leg would cost 75 minutes of the card.
+      - **Nothing that is trained changes,** and the match keeps its
+        games, its decode, its caps and its cuts. It stays a reading
+        that ends nothing.
+      - **The series.** Step 7,000 holds both players, +48.0 ± 12.4 and
+        +102.6 ± 12.8. From step 8,000 on a leg's gain is read between
+        two matches of the average (a reader of `legs.json` splits its
+        lines by `weights`), so the forecast for the last weights
+        at step 8,000 (about +70) will not be read. For the average:
+        **about +108 Elo at step 8,000, one standard deviation of the
+        reading about 15** (`from_average.py` of
+        `training/metrics/self_play_timing_20261222/`: its KL falls by
+        0.022 to 0.030 nats more, at about 330 Elo a nat, from a level
+        of +99 that counts the legs' matches with its own).
+      - **How it takes effect.** A stop of its own between two steps
+        moves the pin from 8727e953 to e054acd3, whose own CI run 51238551821
+        is green. Between the two, nothing that computes a step differs
+        (read by an independent reviewer with the comments taken out).
+        One program does it, outside any session (`move_pin.py`, beside
+        the run's launcher): it writes the STOP, waits for the run's
+        end, checks the commit out and starts the run. Where the run
+        does not live on it until its first step, the program goes back
+        to 8727e953. It was reviewed the same way. It then passed 21
+        cases with a stand-in run, and two rehearsals with real
+        processes on a clone of the repository, one of them with a new
+        commit that dies at its start.
+      - **The way back:** the option taken out, at a stop.
+      - **In effect since 04:56 on 2026-12-23, from step 7,052.** Its
+        first match, at step 8,000, reads +107.4 ± 12.9 (the log's
+        entry of 2026-12-24, 10:48).
+18. **2026-12-24 (target: the ninth leg's end, step 9,000). One round of
+    step 7 is played as a trial after the leg's match, and step 7's
+    settings change.**
+    - **What it is.** The trial that
+      `training/metrics/loop_trial_20261225/README.md` registers. After
+      the match at step 9,000 the run stands for about two and a half
+      hours. The chain's own command plays one round of the network's own
+      games, from the average that played the match. Then the loop's pass
+      runs on two of its games three times over. All of it is thrown away.
+    - **Why.** Step 7 starts by itself when the stored games are used up,
+      and no round of the loop has been played at this size ("What is not
+      tried before it starts", above). What fails there leaves the run
+      standing until a session reads it. What fails now can be mended
+      first.
+    - **What is read, and what each outcome changes,** is in that file:
+      whether the round ends by itself, what it holds on the card, how
+      long it takes, and whether the pass's gradient is the same without
+      waits as with them. Nothing in it is about strength.
+    - **Step 7's settings change** from its text above (`own_games` in the
+      chain's script, 0.59.0).
+      - **It starts from the last average of the weights that played a
+        leg's match,** not from the last weights: at step 7,000 the
+        average played 54.6 ± 17.8 Elo better (item 17). The user was told
+        so on 2026-12-23, and it stands unless they say otherwise.
+      - **A forward holds at most 8 positions,** not 32. The games against
+        a past self need two networks of this size on the card at once. A
+        server holds 2,172 MB at 8. At 32 it was read only with its
+        network on the card twice, 2,837 MB (the log's table of
+        2026-12-14).
+      - **The pass runs in the legs' mode** (item 16), under the same
+        guard. A fault stops the loop, as step 7 has it. Once a session has
+        removed the STOP, the pass goes on from its save, waiting at each
+        launch. While `LAUNCH_WAIT` stands in the teaching's folder the
+        loop starts without the mode.
+      - A round should then take about 2 hours, not 2.6, and a match come
+        about every 33.
+    - **How the run stands and starts again.** One program does all of it,
+      started outside any session before the leg's match
+      (`loop_trial.py`).
+      - It writes a STOP once the match has started, waits until the run
+        has ended, and runs the trial. Then it moves the pin and starts the
+        run's task, whatever came of the trial (`scripts/move_pin.py`, the
+        program that moved the pin on 2026-12-23, now with its tests).
+      - If the machine goes down, the run starts at the next sign-in, from
+        e054acd3, without a trial. For this the script that the sign-in's
+        task runs (`restart_chain_at_signin.ps1`, outside the repository)
+        now removes a STOP that is one of these programs' own line, where
+        no such program lives any more. Any other STOP keeps the run
+        stopped, as before.
+      - During the trial the STOP is gone and `LEG_OPEN` stands in the
+        teaching's folder, so that after a crash in it the teaching waits
+        at each launch.
+      - If the run does not live on the new commit until its first step,
+        the pin goes back to e054acd3.
+    - **The pin** goes from e054acd3 to the merge commit of
+      `feature/loop-trial` into `main`, with a green CI run of its own in
+      both jobs. The trial runs from a clean checkout of that commit.
+      - For the teaching it brings two things: the averages' probes every
+        500 steps (item 15, change 12), and a guard that counts a start of
+        the display driver from before the runner's wait for the card.
+      - Nothing that computes a step of the teaching differs. With comments
+        and docstrings taken out, no file under `wesnoth_ai/` and `rust/`
+        does but the version, and under `tools/` only the loop's own pass
+        and its saves.
+    - **Kill criteria.**
+      - No trial when `LAUNCH_WAIT` or `LEG_OPEN` stands at the run's end,
+        when the match has no complete result, or when the last weights
+        played it or the match before.
+      - The trial is cut five hours after it began.
+      - `LAUNCH_WAIT` is written in the teaching's folder, which then
+        waits at each launch until the cause is found, by any of these: a
+        fault in the loop's pass or in one of its three takes; a cut that
+        falls in the pass, or a take cut at 30 minutes; a display reset; a
+        start of the display driver during the pass; another gradient in
+        the mode.
+      - A STOP that someone writes in the teaching's folder ends the
+        trial, and the run stays stopped.
+    - **Tried off the card** (2026-12-24, 13:13 to 13:20, the program as
+      it is committed here): from its first line to its last, with the
+      chain's real command and the loop's real runner on stand-in tools,
+      over 21 scenes, each of which ended as this item says. They are the
+      plain path; a pass that fails; games that fail; a start of the display
+      driver; the five hours over during the games and during the pass; a
+      take that fails and one that is cut; takes that do not repeat
+      themselves, another gradient, one apart by a rounding and another sum;
+      a display reset, and a reset check without an answer; the last weights
+      as the player, a match without a result and a changed checkout; a STOP
+      during the games, the pass and the takes; and the program killed during
+      the pass. The sign-in's script was tried on six made-up folders.
+    - **Not tried:** a real restart of the machine during the trial, and
+      anything of it on the card. If the program itself dies while the
+      machine stays up, nothing starts the run again before the next sign-in
+      or a session.
 
 ## Results
 
@@ -8881,3 +9094,331 @@ they raise it.
     written before the reading
     (`training/metrics/value_probe_20261222/README.md`). It ends before
     the seventh leg's end.
+
+- **2026-12-22, 20:45: why the win estimate stopped improving, what it
+  costs self-play, and a change proposed to the user.** Read at step
+  6,847; nothing in the run is changed. In full:
+  `training/metrics/value_probe_20261222/README.md`. (Corrected at 21:05
+  after two more reviews: the cause is probable and not shown, the error of
+  the own-games figure is over games, and the second step will be needed.)
+  - **The probable cause.** In the teaching the value's gradient stops at its head
+    (`WesnothModel.value_logits_detached`), and no other loss trains the
+    row of the last layer that the head reads. On 56 stored game-sides the
+    network was not taught, its own estimate explains 68% of the variance
+    of the players' estimates. A line fitted to that row alone explains no
+    more, and added to the estimate it brings 74%. The same line reads 97%
+    from the small network's row, which learned the value with all its
+    layers. So most of the miss was not found in the row, and part is noise
+    from one decision to the next.
+  - **The cost.** By a first-order model of the loop's weights, a round of
+    self-play with this estimate teaches about 0.70 (0.60 to 0.80) of what
+    it would with the small network's estimates: 0.74 ± 0.03 on the stored
+    games, 0.64 ± 0.06 on the 16 games it played itself at step 4,000. No
+    match has tested the model, and it moves no date.
+  - **Self-play is not expected to mend it.** There too the value's lesson
+    stops at the head, and the small network's error did not move in 1,040
+    rounds.
+  - **Proposed, in two steps, for the user's word:** teach the value the
+    odds the small network logged at each decision in place of the game's
+    result, the head alone as today; then, from step 9,201 at the earliest,
+    let a tenth of that lesson into the rest of the network. By the readings
+    the first step brings a little and will not be enough. The numbers that
+    decide each step and the way back are in the README. The code is on
+    `feature/teach-value-odds`, off by default. Neither step is a departure
+    until the user says yes.
+  - **How it was checked.** Six independent reviews. They took back my
+    first reading ("the network does not know, and more games would not
+    change it"), my first draft of the change (the whole lesson let through
+    at once), the code's first form (it broke four tests and could not have
+    been taken at tonight's stop), my conversion of the cost into weeks,
+    and my first rule for undoing the second step (it would probably have
+    undone a harmless change). The code's present form was found right.
+  - **The averages of the weights do not mend it.** By 21:02, on 32 of the
+    56 game-sides, the 0.99 average of step 6,000 reads the same pace as the
+    weights of record, to within 0.02. The rest is read tonight.
+  - **A reading dropped:** the copies-in-queue mode's speed at 400 steps
+    with the groups' tokens counted (the entry of 2026-12-21, 17:45, left it
+    to be made). It decides nothing. Pause F's paired test read 5.25% and
+    the plain reading 4.2%, and the groups on both sides of the change were
+    alike to 0.7%.
+
+- **2026-12-23, 01:52: the seventh leg's steps have ended (step 7,000, at
+  00:42), and three readings.** Nothing in the run is changed.
+  - **The stop goes as planned.** The leg's match plays since 00:49:22, the
+    STOP of item 17's program stands since 00:49:32, and the averages'
+    match follows by itself.
+  - **The averages at step 7,000:** on the probe the 0.998 average reads a
+    KL of 0.5169, the 0.99 one 0.5327, the weights of record 0.6345. So
+    the 0.998 average plays. What is expected of it, on `main` before it
+    started: +33 to +51 Elo over the leg's own match
+    (`training/metrics/ema_match_20261221/prereg.md`).
+  - **The tool's host memory:** through the averages' probes of step 7,000,
+    the fifth pair in this process, it held 10,160 MB. Going on as before
+    (+430 to +660 MB from one pair to the next) it would have held 11,300
+    to 11,900. So the creep did not go on at that rate. Whether it stopped
+    or slowed is not known: the first four pairs were not read, since the
+    sampler ended with the session that had started it. The eighth leg's
+    process is sampled from its start, by a program outside the session.
+    It is under line (f)'s 11,300 MB.
+  - **The win estimate**
+    (`training/metrics/value_probe_20261222/README.md`, readings 2 to 4
+    and "What the first step could give"; three independent reviews read
+    them before this entry was written):
+    - **The averages of the weights steady it.** Over the nine probes from
+      step 5,400 to 7,000 they err by 0.64 where the weights of record err
+      by 0.71 and the players by 0.43. At step 6,000 the 0.99 average is
+      worth as much to self-play as the weights of record (+0.002 ± 0.008
+      of pace), whose copy there is one of the better ones.
+    - **More copying shows no sign of mending it.** A line from the row the
+      head reads finds no more of who is winning at step 6,000 than at step
+      3,000 (-1.1 ± 1.6 points), while the moves' KL on the same games fell
+      from 0.84 to 0.59. By the reading's own rule it cannot tell. Over
+      steps 3,001 to 7,000 the estimate's gap to the players has no slope
+      (+0.0009 ± 0.0037 per 1,000 steps).
+    - **The proposal's first step, simulated on the stored games:** the
+      head taught the odds for 1,000 steps gains 0.07 of pace on games it
+      was not taught, and the head taught the results for as long gains
+      0.05 there, which in the run it does not. So +0.04 is expected,
+      between 0 and +0.08: a little, as the entry of 20:45 had it. The
+      second step is very likely needed.
+    - The proposal waits for the user's word, as before.
+
+- **2026-12-23, 02:02: the seventh leg's match reads +48.0 ± 12.4 Elo; the
+  averages' match plays.** Nothing in the run is changed.
+  - **The seventh leg ended at 00:42** at step 7,000: 7,261,667 decisions,
+    1,041,847 of them in the leg, at chunk 238 of the stored games' 838.
+  - **Its match reads +48.0 ± 12.4 Elo** against the reference: 455 of 800
+    decisive games won, none left out and none killed (the network sampling
+    at temperature 1 against the reference's pinned decode, fp16). It took
+    70 minutes (00:49 to 01:59).
+  - **The legs' matches so far:** -750.7, -258.6, -97.9, -31.3, -4.3, +32.2
+    and +48.0. The seventh leg gained 15.8 ± 17.5 Elo, the last three
+    together 79.3 ± 17.5.
+  - **Against its forecast** (the entry of 2026-12-22, 17:50: about +45, one
+    standard deviation about 17): 3 Elo over it.
+  - **The sixth leg's forecast, closed.** Its test reads the KL over steps
+    5,901 to 6,100: 0.657, as forecast (0.656 ± 0.040). Its line says +6
+    there and the match read +32. At this leg's last 100 steps (0.620) the
+    line says +18 against +48. Low twice by 26 to 30 Elo, it is not used
+    again. A nat of the probe's KL has been worth 409 ± 90 Elo from step
+    4,000 to 7,000.
+  - **Forecast of the eighth leg's match, written before the leg starts:**
+    about +70 Elo, one standard deviation about 17. The level at step 7,000
+    is taken as 50 ± 10 (the straight line through the last four matches
+    reads 52.3 ± 10.3 there). The gain is 14 to 27 a leg: that line's slope
+    is 27.4 ± 5.5, and the averages' KL on the held-out games falls by 0.033
+    to 0.038 a leg, worth 14 to 20 at 409 to 531 Elo a nat (from step 4,000
+    and from 5,000 to here).
+  - **The leg's readings** (`training/metrics/large_network_20261204/
+    leg_end.py`, new, which reads the sixth leg's figures as recorded):
+    - The KL from the players on the steps' own games, in 200-step means:
+      0.653, 0.657, 0.623, 0.603 and 0.620.
+    - The held-out games at steps 6,100 to 7,000, by hundreds: the KL 0.674,
+      0.704, 0.673, 0.677, 0.663, 0.661, 0.682, 0.672, 0.666 and 0.635; the
+      policy cross-entropy 1.416 to 1.377, 86% of the way to the players
+      from step 0; the value's squared error 0.781, 0.751, 0.668, 0.717,
+      0.735, 0.633, 0.669, 0.682, 0.666 and 0.665 (the players 0.432).
+    - The time: 26.7 hours of steps in 27.7 of clock, 87.8 ± 0.6 ms a
+      decision, every step's layers kept together. The 400 steps before took
+      85.2 ± 0.8, on groups 2% shorter in time steps. My readings on the CPU
+      ran beside it from step 6,752: the last 200 steps took 89.2 ± 1.3
+      against 87.4 for the 800 before, no slowdown resolved.
+    - Overflowed steps: 6,218, 6,422 and 6,631, at 1.7 to 2.0 times the time
+      of steps their size.
+  - **Steps taken again in the copies-in-queue mode agree** (departure 16's
+    kill criterion, its first case). On 2026-12-21 at 21:39 the tool stepped
+    aside for the user's program and started again at 21:54 from step 6,015,
+    so steps 6,016 to 6,020 were taken twice, in two processes. The losses
+    and the loss scale are the same to the bit in all five. `grad_norm`
+    differs by 4.2e-15 of it at most (the line is 1e-12), and the update's
+    norms by 1.6e-13 at most.
+  - **Departure 15's third and fourth windows** (steps 6,001 to 6,400 and
+    6,401 to 6,800) fire no line that was read: (a) 1.27 and 1.32% against
+    2%; (d) 0.58 and 0.76 s against 5; (e) 1.42 and 1.46% against 2.5%.
+    Line (f) was not read at step 6,400 or 6,800: its sampler had ended with
+    the session that ran it. At step 7,000 the tool's floor was 10,097 MB.
+    From the eighth leg on a program outside the session samples it.
+  - **The averages' rows** (`ema_rule.py`, recorded, not acted on): 9 of 16
+    counted at decay 0.99, their adjusted difference 0.130 ± 0.004 nats
+    below the weights of record; 5 of 16 at 0.998, 0.138 ± 0.009.
+  - **The card:** no display reset and no change of the display driver since
+    the leg's start, no warning in the tool's log and no average set aside.
+    The tool held 3,877 MB of the card at most, and with the other programs
+    6,877 MB. The reader of spills had ended with its session, so nothing
+    read one directly over this leg.
+  - **Next:** the averages' match (0.998, since 01:59:39, until about 03:15),
+    then the run by itself.
+
+- **2026-12-23, 03:19: the averaged weights play better, by 54.6 ± 17.8 Elo;
+  the run teaches again.** Nothing that is trained changes.
+  - **The match of step 7,000** (item 17, change 1): the 0.998 average reads
+    **+102.6 ± 12.8 Elo** (515 of 800 decisive games) where the leg's own
+    weights read +48.0 ± 12.4. The difference is above the registered line
+    of 35.7. The result, its checks and what follows:
+    `training/metrics/ema_match_20261221/prereg.md`, "Result at step 7,000".
+  - **The run stood for it** from 01:59 to 03:15. The program that played it
+    started the run again by itself, and step 7,001 was logged before 03:17
+    on 8727e953, in the copies-in-queue mode, with no `LAUNCH_WAIT`.
+  - **To come before the eighth leg's end:** a change to item 17, by which
+    the average plays the legs' matches in the last weights' place. It
+    needs code in the legs' runner, so a pin and a stop. The forecast above
+    for the eighth leg's match, about +70, is the last weights'.
+  - **For the user:** self-play is to start from the average unless they say
+    otherwise. No change of the teaching's rate or of what it trains is
+    recommended.
+  - **Correction to the entries since 2026-12-22, 18:25.** The readings on the
+    CPU beside the run were not at idle priority: the call that lowers it
+    failed without a word, and they ran at the normal one, above the tool,
+    until 03:22 today. Counted by their size, the 249 steps from 18:01 on
+    took 2.4 ± 0.9% longer than the rest of the leg, about ten minutes. The
+    programs are mended (`training/metrics/value_probe_20261222/`).
+
+- **2026-12-23, 04:56: item 17's change 2 is in effect, from step 7,052.** The
+  run's code is e054acd3 (0.58.0).
+  - **The stop.** The program wrote the STOP at 04:50:23. The tool ended after
+    step 7,051, probed and saved, the pin moved, and the task started the run
+    again at 04:55:50. No step was taught for two and a half minutes, and none
+    is to be taken again.
+  - **Read after it:** the leg's line names e054acd3 and "copies in the
+    kernels' queue"; no `STOP`, no `LAUNCH_WAIT` and no warning; both averages
+    go on from their own state, 1,851 updates since step 5,200; the chain's
+    command holds `--match-average 0.998`.
+  - **Not seen yet:** the new part of the runner first works at the end of the
+    leg, at step 8,000, about 06:00 on December 24.
+
+- **2026-12-24, 10:48: after 8,000 steps the larger network plays 107.4 ± 12.9
+  Elo above the reference player, as forecast (about +108).** It is the first
+  leg's match that the average of its weights plays. It reads 5 Elo more than
+  the average did a leg ago, too little for two matches to show, and 88 less
+  than the small network it copies (+195.6). What is taught does not change.
+  One guard fired, on the tool's use of the machine's memory. It harms
+  nothing, and what follows is below.
+  - **The match.** The average won 520 of 800 games, all decided, none cut at
+    its time limit and none played again, in 75 minutes (09:33 to 10:48). It
+    draws its moves at temperature 1, the reference plays its pinned decode,
+    both in fp16.
+  - **What played is an average of the weights over about the last 500 steps**
+    (decay 0.998; item 17, change 2). The runner did this for the first time
+    and took the right file: `legs.json`'s line names the average, and the
+    file has the hash of the one kept at step 8,000 (72521a98). The label is
+    `e008000`, the folder `matches/ema_008000`.
+  - **Whether the leg made it stronger, two matches cannot show:** +4.7 Elo,
+    with an error of 18, or 15 when the seeds they share are counted
+    (`training/metrics/ema_match_20261221/pair_ema_008000.txt`). The held-out
+    games show that copying still gains, more slowly. The average's KL from
+    the players fell by 0.030 nats over the leg, worth about 10 Elo, and by
+    0.037 over the leg before.
+  - **The matches so far:** the last weights -750.7, -258.6, -97.9, -31.3,
+    -4.3, +32.2 and +48.0 at steps 1,000 to 7,000; the average +102.6 at step
+    7,000 and +107.4 at step 8,000. The last weights did not play this time,
+    so the +70 forecast for them on 2026-12-23 is not read.
+  - **Forecast of the ninth leg's match, the average's again, written at step
+    8,035:** about +116. One standard deviation is about 14, the
+    match's own error counted, so a reading under +88 or over +144 would be
+    a surprise. It rests on the average's KL, which eight fits have falling by
+    0.019 to 0.025 nats more over the leg
+    (`training/metrics/self_play_timing_20261222/from_average_8000.txt`).
+  - **How close the network comes to the players' moves** (the KL, where 0
+    would be the players themselves; `leg_end.py`):
+    - on the games it was being taught, in means of 200 steps: 0.615, 0.598,
+      0.607, 0.587 and 0.568 (the seventh leg ended at 0.620);
+    - on the held-out games, every 100 steps: 0.644, 0.623, 0.628, 0.624,
+      0.684, 0.643, 0.643, 0.636, 0.602 and 0.602. The policy cross-entropy
+      went from 1.386 at step 7,100 to 1.344 at step 8,000 (1.426 at its
+      highest, step 7,500), 86% of the way to the players from step 0;
+    - the average on the same games, every 200 steps: 0.509, 0.502, 0.498,
+      0.493 and 0.487 (0.517 at step 7,000).
+  - **The win estimate has not measurably improved.** On the games it was
+    being taught its squared error was 0.74 over the leg's first half and
+    0.70 over its second, where the players' was 0.54 and 0.53. Its gap to
+    them has moved by -0.0036 ± 0.0025 per 1,000 steps since step 3,000
+    (`log_gap.py`). On the held-out games it reads 0.730 ± 0.025 over the leg
+    and 0.697 ± 0.015 over the leg before (the players 0.432).
+    - **How much a round of self-play would teach with the average's
+      estimate,** where 1 is the small network's: 0.752 ± 0.024, where step
+      7,000's average read 0.733 ± 0.023 on the same 56 game-sides. The rise,
+      0.018 ± 0.010, is under two of its standard errors
+      (`training/metrics/value_probe_20261222/pace_base_8000.txt`). It is the
+      base for the change proposed to the user on 2026-12-22, if that comes
+      before step 9,000.
+  - **The time:** 26.5 hours of steps in 30.2 of clock, 86.9 ± 0.6 ms a
+    decision, every step's layers kept together: 1,042,966 decisions,
+    8,304,633 in all, at chunk 272 of the stored games' 838. The tool stood
+    aside for the user's programs twice, 2 hours 43 minutes in all.
+  - **One step, 7,431, was computed twice,** because a gradient passed what
+    16-bit numbers hold, and took 2.3 times as long as steps its size. Of the
+    run's 21 such steps it is the only one at the usual loss scale (2,048)
+    and not at a higher one on trial. The scale stood at 1,024 until step
+    7,821 and is back at 2,048.
+    - *Correction to the entry of 2026-12-23, 02:02:* the seventh leg had
+      four such steps, not three: 6,218, 6,422, 6,631 and 6,831. `leg_end.py`
+      looked for falls of the logged loss scale, which misses a step where
+      the scale was due to double. It reads the tool's log now.
+  - **The mode that waits for no copy still computes the same** (departure
+    16's kill criterion). After each of the two waits the tool went back to
+    its last save, so six steps were taken twice, 7,245 and 7,622 to 7,626.
+    Their losses and loss scale are the same to the bit, and `grad_norm`
+    differs by 2.1e-16 of it at most (the line is 1e-12). The sizes of the
+    update, which have no line, differ by 1.1e-12 at most (the encoder's, at
+    step 7,626; 1.6e-13 on the seventh leg's five steps).
+  - **What the averages cost in time is within its limits** (departure 15,
+    over the 400 steps that end at 7,200, at 7,600 and at 8,000). Their
+    probes took 1.26, 1.27 and 1.38% of the steps' time (line (a), limit 2%),
+    and all they add 1.40, 1.41 and 1.53% (line (e), limit 2.5%). Putting
+    them into the network and out again took 0.57, 0.60 and 0.53 s at most
+    (line (d), limit 5 s). No step is left out, each of the 63 saves of the
+    state has the averages' save before it, and no average was set aside.
+  - **The guard on the tool's host memory, line (f), fired at step 8,000.**
+    - **What fired.** The tool held 11,854 MB where 11,300 are allowed, and
+      its lowest level had risen by 689 MB in 200 steps where 640 are
+      allowed. At steps 7,200 and 7,600 it did not fire. It harms nothing:
+      33 GB of the machine's memory were free at 11:24.
+    - **The cause.** Change 9 takes such a rise as the averages' doing. The
+      readings point elsewhere: the level climbs with the age of the tool's
+      process, and more slowly as it ages. From 4 to 10 hours it rose by 80
+      to 136 MB an hour, in the four processes read at both ages, and after
+      that by 12 ± 6, by the one process read at 27 hours. A leak at each
+      probe or save would climb at one pace, and by their code the averages
+      keep nothing more with time. So they are probably not the cause. It is
+      not proved: no process without them has been read at two ages, only in
+      single samples (`training/metrics/ema_reading_20261219/README.md`,
+      "Line (f)").
+    - **What follows.** Item 15 asks for it whatever the cause: the averages
+      are probed less often, or dropped. They stay. From the first stop at
+      step 9,000 or later they are probed every 500 steps, where it is every
+      200 now. That is not the registered 400, because 400 misses every
+      second leg's end, where the average's KL is set against its match; nor
+      is it the next stop, if one comes before the ninth leg's end (change
+      11). It will not lower the memory if the averages are not the cause.
+    - **From step 8,200 on the guard is read another way** (item 15, change
+      11).
+    - **Not read:** five pairs of the averages' probes in one process, which
+      this leg was to give. The change of code at step 7,051 and the two
+      waits cut it into four processes, none with more than two pairs. The
+      ninth leg's process is sampled from its first minute, and gives them
+      if nothing cuts that leg.
+    - **The samples' highest level** (change 10): 12,538 MB over steps 7,001
+      to 7,200, 13,145 to step 7,600 and 12,968 to step 8,000.
+  - **Are the averages closer to the players than the last weights?** So far
+    yes. With the last weights' jitter from step to step allowed for, their
+    KL is lower by 0.128 ± 0.004 at decay 0.99 and 0.138 ± 0.005 at 0.998.
+    Departure 15's rule looks once, at each average's sixteenth reading. They
+    stand at 14 and 10. At all five probes the card held the right weights.
+    - Recorded beside, as it asks: without that allowance 0.119 ± 0.004 and
+      0.133 ± 0.005; against the line through the last weights' own probes
+      0.123 ± 0.004 and 0.133 ± 0.003; the 0.998 average closer than the 0.99
+      one by 0.016 ± 0.001; a probe's tie to the size of the last updates,
+      slope 2.59 ± 0.23, correlation 0.79.
+  - **The card:** no display reset and no start of the display driver since
+    the leg's first step, and no warning in the tool's log. The tool held
+    4,003 MB of the card at most, its highest in this mode (3,742 and 3,877
+    in the two legs before), and with the other programs 6,586 of the card's
+    8,176 MB. Nothing read spills directly over this leg.
+  - **Next.** The ninth leg runs since 10:48 on the same code. At steps 8,200
+    and 8,400 the tool's memory is read by change 11. At step 8,400, tonight,
+    come the averages' cost and the rule's one look at the 0.99 average. It
+    will almost surely say that this average is closer to the players than
+    the last weights. The match it then asks for was played at step 7,000, so
+    nothing more follows. The 0.998 average has its look at step 9,200, or at
+    9,500 if the probes' spacing changes at step 9,000. The ninth leg's match
+    comes on December 25 in the afternoon, if nothing interrupts the leg.

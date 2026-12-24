@@ -100,8 +100,9 @@ step 4,623 (departure 14, 2026-12-19). Left open:
   to 0.13 nats between steps a few apart (0.790 at step 4,500, 0.921 at
   4,519), as much as a thousand steps of progress, and the fifth leg's
   forecast (2026-12-19) finds the KL's best-fitting curve flattening
-  near 0.70, far above the teachers' 0.48. Switching pi.pt or a match
-  to an average is a decision of its own.
+  near 0.70, far above the teachers' 0.48. The 0.998 average plays the
+  legs' matches since step 8,000 (item 17, change 2). Teaching from an
+  average is a decision of its own.
 - **What a speed reading of the run can resolve** (the step-tokens study,
   `training/metrics/step_tokens_20261219/`, a record; its code stays on
   `exp/step-tokens-20261219` at 4b6f9b24, CI green, since it did not meet

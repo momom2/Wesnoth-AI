@@ -27,6 +27,14 @@ minutes. It plays in <out>/matches/step_000000/, and
 its reading joins <out>/legs.json. A match that ends without all its games
 is recorded as it is, with a warning, and decides nothing.
 
+Under --match-average DECAY the average of the weights that the tool left
+beside pi.pt (<out>/pi_ema_DECAY.pt, tools/pg_ema.py) is copied to the leg's
+folder too and plays in the last weights' place, in
+<out>/matches/ema_000000/. A match of it that was cut goes on from the
+leg's copy, whatever the tool leaves at the next start. The last weights
+play where the tool left no average with this pi.pt, or where their match
+has begun at that step; the log says why.
+
 **The end** (exit 0):
 - the tool has no game left to teach: the last network is matched if no
   match has read it, and the file ENDED says so;
@@ -45,27 +53,18 @@ on the card, and may need more of it than the teaching's pass: under
 by itself for a fresh process to hold less of the card (exit 7,
 tools/pg_teach.py, "The card's room"): the leg is started again at once.
 
-**The wait for the card.** The tool's kernels run serialized (each
-launch waits for the card: scripts/local_machine.py, SERIALIZE_ENV). Under
---wait-copies-only the card is waited for at each copy between the host
-and the card and not at each launch, under --copies-in-queue at neither,
-until the tool ends in a way that is not one of its ordinary ends. That
-writes the file LAUNCH_WAIT in --out, and while it stands the tool runs
-serialized, in this leg and in every later one; no runner removes it.
-- The ordinary ends: the tool's status 0, 2 or 7, read by this runner
-  with no display-driver reset logged while the tool ran; and its stop
-  by this runner, for the user's programs or a STOP file, while it was
-  taking steps.
-- Every other end writes the file: another status; an error or an
-  interruption of this runner's; a display-driver reset while the tool
-  ran, whatever its status, or a reset count that could not be read; no
-  step for --step-stall-min minutes of the tool's running, or a stop
-  after half that long without a step.
-- So does an end this runner did not see: it was killed, or the machine
-  went down or was restarted, for whatever reason. The file LEG_OPEN in
-  --out stands while a tool runs with its launches not waiting, and a start
-  that finds it writes LAUNCH_WAIT. A run is stopped with a STOP file.
-- So does a display-driver reset while a match's tool runs.
+**The wait for the card.** The tool's kernels run serialized: each launch
+waits for the card (scripts/local_machine.py, SERIALIZE_ENV). Under
+--wait-copies-only or --copies-in-queue its launches do not wait, until
+the tool ends in a way that is not one of its ordinary ends, or a start
+finds a display driver the mode's order test did not read. That writes the
+file LAUNCH_WAIT in --out, and while it stands the tool runs serialized,
+in this leg and in every later one; no runner removes it.
+scripts/unwaited.py says what writes the file and how the driver is read.
+- The tool's ordinary ends: its status 0, 2 or 7, and its stop by this
+  runner while it was taking steps (none for --step-stall-min minutes of
+  its running is a stall).
+- A display-driver reset while a match's tool runs writes the file too.
 
 **A start of the display driver.** When Windows configures or starts a
 display adapter's driver again (a driver update), every job on the card
@@ -78,7 +77,8 @@ start has been logged for DRIVER_QUIET_MIN minutes.
   ordinary, with the driver named in it. The failure is not the
   launches' doing, but what lets them not wait was read on the driver
   before: the option's order test is run on the new one before the file
-  is removed (ORDER_TEST: under --copies-in-queue the extended one).
+  is removed (scripts/unwaited.py, ORDER_TEST: under --copies-in-queue
+  the extended one).
 - The match plays an attempt again by itself after such a start
   (scripts/match_local.py), and lists it in its warnings.log
   (`driver_ends`): one listed writes LAUNCH_WAIT as well, however the
@@ -92,45 +92,6 @@ start has been logged for DRIVER_QUIET_MIN minutes.
 - DRIVER_ENDS_MAX such ends in a row with no step between them stop the
   run: the card does not come back by itself.
 - The tool's own stops (5, 6) stand whatever the driver did.
-
-**The driver the copies-in-queue mode runs on.** The mode's order test
-read PASS on one driver: --order-test names its folder, whose
-verdict.json (written at the test's end) holds the verdict, the end and
-the driver read before its first program and after its last. The chain
-names the copy tracked in its own checkout, so the verdict the mode runs
-on is the one at the run's pin. A driver installed while no tool runs
-(while the user's programs hold the card, at a stop, across a restart of
-the machine) ends no tool, so under --copies-in-queue each start of the
-tool first reads the driver from Windows' registry and the starts of the
-display driver logged since the anchor: the order test's driver, since
-the later of its end and this runner's last clean reading
-(mode_driver.json in --out; scripts/mode_driver.py).
-- Another driver than the anchor's, or a start logged since it, writes
-  LAUNCH_WAIT naming the order test owed (or adds that line to the file
-  when it stands without it), and the start runs serialized. Such a
-  reading writes nothing else: the anchor stays the order test's driver
-  and its time, so every later start is refused the same way,
-  LAUNCH_WAIT removed or not, until --order-test names a verdict.json
-  that reads PASS on the driver then installed and that ended after the
-  last start of the display driver logged (for the chain: a fresh order
-  test, tracked at a new pin). This holds for the same driver installed
-  again too: the verdict the chain names read PASS on it, but ended
-  before the start. LAUNCH_WAIT's line says so (scripts/mode_driver.py,
-  AGAIN).
-- Only a clean reading (the anchor's driver, no start since) is written
-  to mode_driver.json, and never when LAUNCH_WAIT is owed: a runner that
-  dies between a refused reading and LAUNCH_WAIT leaves the anchor as it
-  was, and the next start refuses again. A clean reading while
-  LAUNCH_WAIT stands for another cause is written all the same, which is
-  harmless: it names the order test's driver.
-- An order test that does not read PASS on one driver writes
-  LAUNCH_WAIT.
-- A reading that gives no answer runs that start serialized, with no
-  LAUNCH_WAIT and the anchor where it was: the next start reads again.
-- A reading that fails with an error (mode_driver.json that cannot be
-  written, LAUNCH_WAIT that cannot be written, anything unforeseen) runs
-  that start serialized with a warning in warnings.log and runner.log,
-  writes no LAUNCH_WAIT of its own, and the leg goes on.
 
 **Stops.**
 - A STOP file in --out is read by the tool between steps (exit 2), by this
@@ -161,26 +122,17 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    COPIES_IN_QUEUE, DRIVER_QUIET_MIN, UNWAITED_LAUNCHES, WAIT_COPIES_ONLY, DriverRideout, ToolStopped,
-    WatchedRunner, below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
+    COPIES_IN_QUEUE, DRIVER_QUIET_MIN, WAIT_COPIES_ONLY, DriverRideout, ToolStopped, WatchedRunner,
+    below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
     display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 from scripts.mode_driver import ModeDriver  # noqa: E402
+from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
 
 # tools/pg_teach.py's exit statuses (tests/test_teach_legs_local.py holds them equal).
 EXIT_STOP, EXIT_FAILED, EXIT_BARRIER, EXIT_ROOM = 2, 5, 6, 7
 TOOL = "scripts/teach_local.py"
-LAUNCH_WAIT = "LAUNCH_WAIT"       # a file in --out: the tool runs serialized while it stands
-LEG_OPEN = "LEG_OPEN"             # a file in --out while a tool's launches do not wait: when it began, and its leg
-# A tool stopped (for the user's programs, a STOP file) after this share of
-# --step-stall-min without a step is not taken for one that was taking
-# steps: 30 min at the default, twice the longest gap between two steps of
-# the first 2,393 (15 min).
-SUSPECT_SHARE = 0.5
-# The order test owed on a new driver, by the option (module docstring, "A start of the display driver").
-ORDER_TEST = {WAIT_COPIES_ONLY: "training/metrics/wait_cause_20261216/run_copy_tests.ps1",
-              COPIES_IN_QUEUE: "training/metrics/no_drain_20261219/run_order_tests.py"}
 MATCH = "scripts/match_local.py"
 # A match's game is killed past this many minutes: run_elo_batch's own
 # limit, under which legs 1 to 4 were played, so the legs' series stays one
@@ -245,8 +197,6 @@ class Legs:
                  driver_starts=None, drivers=None, mode_starts=None):
         self.a, self.tool_args = args, list(tool_args)
         self.out: Path = args.out
-        self.unwaited = WAIT_COPIES_ONLY if args.wait_copies_only else COPIES_IN_QUEUE if args.copies_in_queue else None
-        self.owed = f"the order test is owed on this driver ({ORDER_TEST[self.unwaited or WAIT_COPIES_ONLY]})"
         self.runner = runner or run_tool
         self.resets = resets or display_resets_since
         # The reading for a tool whose launches did not wait: no count is not "none".
@@ -257,10 +207,12 @@ class Legs:
             display_driver_starts_since if resets is None else (lambda t0: 0)))
         self.leg_driver: Optional[str] = None      # the last leg failed at a start of the display driver: how
         # The driver the copies-in-queue mode runs on, read before each start of the tool under the flag.
-        self.mode_driver = None
+        mode_driver = None
         if args.copies_in_queue and ((drivers and mode_starts) or resets is None):
-            self.mode_driver = ModeDriver(self.out, args.order_test, drivers or display_drivers,
-                                          mode_starts or display_driver_starts_since)
+            mode_driver = ModeDriver(self.out, args.order_test, drivers or display_drivers,
+                                     mode_starts or display_driver_starts_since)
+        flag = WAIT_COPIES_ONLY if args.wait_copies_only else COPIES_IN_QUEUE if args.copies_in_queue else None
+        self.waits = LaunchWaits(self.out, flag, "leg", mode_driver)
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
         # The match's policy: the teaching's, at the match's own memory level when one is given.
         if match_yield is not None:
@@ -289,14 +241,6 @@ class Legs:
         (self.out / name).write_text(line + "\n", encoding="utf-8")
         return 0
 
-    def wait_back(self, why: str, whatever_the_option: bool = False) -> None:
-        """Under either option, put the wait at each launch back for good:
-        LAUNCH_WAIT stands until it is removed by hand. `whatever_the_option`:
-        also on a start without one, for a leg that ran under one."""
-        if (self.unwaited or whatever_the_option) and not (self.out / LAUNCH_WAIT).exists():
-            (self.out / LAUNCH_WAIT).write_text(why + "\n", encoding="utf-8")
-            log(self.out, f"{LAUNCH_WAIT} written ({why}): every leg runs serialized from here")
-
     def after_driver(self, why: str) -> Optional[int]:
         """After a part that failed at a start of the display driver
         (`why`): None once the part can run again, or the exit status when
@@ -312,36 +256,6 @@ class Legs:
             return EXIT_STOP
         return None
 
-    def close_open_leg(self) -> None:
-        """A tool whose launches did not wait and whose end no runner read
-        (LEG_OPEN stands at a start: the runner was killed, or the machine
-        went down or was restarted): the wait at each launch comes back,
-        whatever ended it and with or without the option on this start.
-        Nothing tells such an end from the card's fault, so none is taken
-        for an ordinary one."""
-        path = self.out / LEG_OPEN
-        if not path.is_file():
-            return
-        lines = path.read_text(encoding="utf-8").splitlines()
-        what = f"{lines[1]}, begun {lines[0]}" if len(lines) > 1 else "a leg"
-        why = f"no runner saw the end of the tool whose launches did not wait ({what})"
-        self.wait_back(why, whatever_the_option=True)
-        log(self.out, why, name="warnings.log")
-        path.unlink()
-
-    # ---- the driver the copies-in-queue mode runs on -------------------------
-    def driver_reading(self) -> Optional[str]:
-        """Under --copies-in-queue, before a start of the tool: why this
-        start does not run in the mode, or None (module docstring, "The
-        driver the copies-in-queue mode runs on";
-        scripts/mode_driver.py, ModeDriver.before_start, which raises no
-        Exception: any error of the reading refuses the start with a
-        warning)."""
-        if self.mode_driver is None:
-            return None
-        return self.mode_driver.before_start(self.owed, self.out / LAUNCH_WAIT,
-                                             lambda why: self.wait_back(why, whatever_the_option=True))
-
     # ---- a part on the card -------------------------------------------------
     def gpu_tool(self, name: str, cmd: List[str], log_name: str, cut_min: float, policy=None,
                  runner=None) -> Optional[int]:
@@ -356,114 +270,31 @@ class Legs:
         except ToolStopped:
             return None
 
-    def leg_once(self, out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str,
-                 **kw) -> int:
-        """The teaching tool once, as run_tool.
-        - A display reset while it ran, or no step for --step-stall-min
-          minutes of its running, ends the leg here with EXIT_FAILED and
-          `self.leg_halt`. A reset does so also when the tool ended well
-          or was stopped for the user's programs, so that it is not run
-          again as it was.
-        - Under UNWAITED_LAUNCHES' flags the tool's launches do not wait,
-          unless LAUNCH_WAIT stands, or under --copies-in-queue the reading
-          of the driver (`driver_reading`, which raises nothing) refuses
-          this start: the flag is taken out of `cmd` then. Any end
-          that this method has not read as an ordinary one writes
-          LAUNCH_WAIT (`wait_back`; module docstring, "The wait for the
-          card"). LEG_OPEN stands while the launches do not wait, and is
-          removed once the end has been read.
-        - A failed end at a start of the display driver, with no reset
-          and no stall, is the driver's (`self.leg_driver`): `run` has
-          the leg run again. It is still not an ordinary end, so it
-          writes LAUNCH_WAIT when the launches did not wait."""
-        own = cmd[:cmd.index("--")]
-        refused = self.driver_reading() if COPIES_IN_QUEUE in own else None
-        if refused or (self.out / LAUNCH_WAIT).exists():
-            cmd = [c for c in own if c not in UNWAITED_LAUNCHES] + cmd[len(own):]
-        copies_only = any(c in UNWAITED_LAUNCHES for c in cmd[:cmd.index("--")])
-        t0 = time.time()
-        if copies_only:
-            tmp = self.out / (LEG_OPEN + ".tmp")
-            tmp.write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t0))}\n{name}\n", encoding="utf-8")
-            os.replace(tmp, self.out / LEG_OPEN)
-        asked, steps_log = kw.get("poll"), self.out / "log.jsonl"
-        # The stall is counted in polls, each poll_s of the tool's running or more, and not on the clock:
-        # a machine put to sleep for the night has taken no step and has not stalled.
-        last, quiet, stalled = [steps_log.stat().st_mtime if steps_log.exists() else None], [0], []
-
-        def poll() -> Optional[str]:
-            now = steps_log.stat().st_mtime if steps_log.exists() else None
-            last[0], quiet[0] = now, 0 if now != last[0] else quiet[0] + 1
-            if quiet[0] * self.poll_s >= self.a.step_stall_min * 60:
-                stalled.append(f"the {name} took no step for {self.a.step_stall_min:.0f} min of the tool's running")
-                return stalled[0]
-            return asked() if asked is not None else None
-        # `bad`: why this end is not an ordinary one. It stays set until the end has been read as one.
-        rc, stopped, bad = None, None, f"the {name} ended in a way this runner did not read"
-        try:
-            try:
-                rc = self.runner(out, name, cmd, log_name, timeout_min, python, **{**kw, "poll": poll})
-            except ToolStopped as e:
-                stopped = e
-            if copies_only:
-                time.sleep(self.settle_s)
-            n = (self.sure_resets if copies_only else self.resets)(t0)
-            idle_min = quiet[0] * self.poll_s / 60
-            if n:
-                bad = reset_reason(n, f"the {name}")
-            elif stalled:
-                bad = stalled[0]
-            elif stopped is not None and idle_min >= SUSPECT_SHARE * self.a.step_stall_min:
-                bad = f"the {name} was stopped ({stopped}) after {idle_min:.0f} min of its running without a step"
-            elif stopped is None and rc not in (0, EXIT_STOP, EXIT_ROOM):
-                # The tool's own stops (5, 6) wrote their STOP and stand; any other failure may be the driver's.
-                started = self.driver.started(t0) if rc not in (EXIT_FAILED, EXIT_BARRIER) else 0
-                if started > 0:
-                    self.leg_driver = (f"the {name} ended rc={rc} as Windows configured or started the display "
-                                       f"driver ({started} such event(s))")
-                    bad = f"{self.leg_driver}: {self.owed}"
-                else:
-                    bad = f"the {name} ended rc={rc} while its launches did not wait"
-            else:
-                bad = None
-            if n or stalled:
-                self.leg_halt = bad
-        except BaseException as e:
-            bad = (f"the {name} ended with an error of the runner's ({type(e).__name__}: {e}) while its launches "
-                   f"did not wait")
-            raise
-        finally:
-            if copies_only:
-                if bad:
-                    self.wait_back(bad)
-                (self.out / LEG_OPEN).unlink(missing_ok=True)
-        if self.leg_halt:
-            return EXIT_FAILED
-        if stopped is not None:
-            raise stopped
-        return rc
-
     def teach(self, target: int) -> Optional[int]:
         """The tool until `target` steps in all: its exit status, EXIT_FAILED
-        with a STOP file written when this runner ended the leg for a
-        display reset or a stall (`self.leg_halt`)."""
+        with a STOP file written when the leg was ended for a display reset
+        or a stall (`self.leg_halt`; scripts/unwaited.py, GuardedTool)."""
         step, _ = taught(self.out)
         cut = max(60.0, (target - step) * self.a.step_cut_min)
-        # leg_once takes the flag out again while LAUNCH_WAIT stands, at each start of the tool.
-        cmd = ([TOOL] + ([self.unwaited] if self.unwaited else []) + ["--"] + self.tool_args
+        cmd = ([TOOL] + self.waits.options() + ["--"] + self.tool_args
                + ["--out", str(self.out), "--until-step", str(target), "--save-minutes", str(self.a.save_minutes)])
-        self.leg_halt = self.leg_driver = None
-        rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=self.leg_once)
+        steps_log = self.out / "log.jsonl"
+        tool = GuardedTool(self.waits, self.runner, self.resets, self.sure_resets,
+                           progress=lambda: steps_log.stat().st_mtime if steps_log.exists() else None, unit="step",
+                           did="took", stall_min=self.a.step_stall_min, ordinary=(0, EXIT_STOP, EXIT_ROOM),
+                           own_stops=(EXIT_FAILED, EXIT_BARRIER), driver=self.driver, settle_s=self.settle_s)
+        rc = self.gpu_tool(f"leg to step {target}", cmd, "teach.log", cut, runner=tool)
+        self.leg_halt, self.leg_driver = tool.halt, tool.driver_end
         return self.halt(self.leg_halt) if self.leg_halt else rc
 
-    def keep(self, step: int) -> Path:
-        """The network the tool left, kept as the leg's."""
+    def keep(self, step: int, name: str = "pi.pt") -> Path:
+        """The network the tool left as `name`, kept as the leg's."""
         d = self.out / "legs" / f"step_{step:06d}"
         d.mkdir(parents=True, exist_ok=True)
-        tmp = d / "pi.pt.tmp"
-        shutil.copyfile(self.out / "pi.pt", tmp)
-        os.replace(tmp, d / "pi.pt")
-        return d / "pi.pt"
+        tmp = d / f"{name}.tmp"
+        shutil.copyfile(self.out / name, tmp)
+        os.replace(tmp, d / name)
+        return d / name
 
     def note_driver_ends(self, step: int, d: Path) -> None:
         """The attempts the match in `d` played again by itself after a
@@ -475,15 +306,40 @@ class Legs:
             why = (f"the match at step {step} had {len(ends)} attempt(s) end at a start of the display driver "
                    f"(the last: {ends[-1]})")
             log(self.out, why, name="warnings.log")
-            self.wait_back(f"{why}: {self.owed}")
+            self.waits.put_back(f"{why}: {self.waits.owed}")
 
-    def match(self, step: int, decisions: int, spec: Path) -> Optional[dict]:
-        """The match of the network after `step` steps: its line in
-        legs.json, or None when the run stops (a STOP file while waiting, a
-        display reset while its tool ran, the match stopping itself:
-        `self.status`)."""
-        d = self.out / "matches" / f"step_{step:06d}"
-        cmd = [MATCH, "--label", f"t{step:06d}", "--checkpoint", str(spec), "--out", str(d),
+    def network(self, step: int) -> tuple:
+        """What plays the match after `step` steps (module docstring): its
+        checkpoint, label and folder, and its name in the records."""
+        last = (self.keep(step), f"t{step:06d}", self.out / "matches" / f"step_{step:06d}", "the last weights")
+        decay = self.a.match_average
+        if decay is None:
+            return last
+        left = self.out / f"pi_ema_{decay}.pt"
+        kept, d = last[0].with_name(left.name), self.out / "matches" / f"ema_{step:06d}"
+        average = (kept, f"e{step:06d}", d, f"the {decay} average")
+        if d.exists() and kept.is_file():                  # its match has begun, on this file
+            return average
+        # The tool writes the averages after pi.pt at each of its ends, or leaves them out (tools/pg_ema.py,
+        # `export`): one older than pi.pt is an earlier end's.
+        if last[2].exists():
+            why = f"their match has begun ({last[2]})"
+        elif not left.is_file():
+            why = f"there is no {left}"
+        elif left.stat().st_mtime_ns < (self.out / "pi.pt").stat().st_mtime_ns:
+            why = f"{left} is older than pi.pt"
+        else:
+            self.keep(step, left.name)
+            return average
+        log(self.out, f"the last weights play the match at step {step}, not the {decay} average: {why}")
+        return last
+
+    def match(self, step: int, decisions: int) -> Optional[dict]:
+        """The match after `step` steps: its line in legs.json, or None
+        when the run stops (a STOP file while waiting, a display reset while
+        its tool ran, the match stopping itself: `self.status`)."""
+        spec, label, d, weights = self.network(step)
+        cmd = [MATCH, "--label", label, "--checkpoint", str(spec), "--out", str(d),
                "--games", str(self.a.match_games), "--sampled-candidate", "--python", self.a.python,
                "--tools-python", self.a.tools_python, "--jobs", str(self.a.match_jobs),
                "--worker-games", str(self.a.match_worker_games), "--max-batch", str(self.a.match_max_batch),
@@ -502,7 +358,7 @@ class Legs:
                 break
             # The match failed at a start of the display driver: it is played on from its games on disk.
             why = f"the match at step {step} ended rc={rc} as Windows configured or started the display driver"
-            self.wait_back(f"{why}: {self.owed}")
+            self.waits.put_back(f"{why}: {self.waits.owed}")
             status = self.after_driver(why)
             if status is not None:
                 self.status = status
@@ -512,7 +368,7 @@ class Legs:
             said = own.read_text(encoding="utf-8").strip() if own.is_file() else ""
             why = (reset_reason(n, f"the match at step {step}") if n
                    else f"the match at step {step} stopped itself (rc {EXIT_HALTED})" + (f": {said}" if said else ""))
-            self.wait_back(why)                 # first: LAUNCH_WAIT names what stopped the run
+            self.waits.put_back(why)            # first: LAUNCH_WAIT names what stopped the run
             self.note_driver_ends(step, d)
             if own.is_file():
                 # Left there, the match's own STOP ends it at the next start (exit 2): its reading recorded short.
@@ -526,13 +382,14 @@ class Legs:
             return None
         result = _read_json(d / "result.json", None) or {}
         complete = rc == 0 and result.get("elo") is not None and bool(result.get("complete"))
-        line = {"step": step, "decisions": decisions, "checkpoint": str(spec),
+        line = {"step": step, "decisions": decisions, "checkpoint": str(spec), "weights": weights,
                 "elo": result.get("elo"), "se": result.get("se"), "decisive": result.get("decisive"),
                 "wins": result.get("wins"), "complete": complete, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
         _write_json(self.out / "legs.json", self.legs() + [line])
         if complete:
             log(self.out, f"match at step {step}: {line['elo']:+.1f} +- {line['se']:.1f} Elo against the reference "
-                          f"({line['wins']} of {line['decisive']} decisive games), {decisions} decisions taught")
+                          f"({line['wins']} of {line['decisive']} decisive games), {decisions} decisions taught, "
+                          f"{weights}")
         else:
             warning = (f"the match at step {step} ended rc={rc} without all its games ({d}): recorded as it is, "
                        f"it decides nothing")
@@ -548,7 +405,7 @@ class Legs:
                 log(self.out, f"{name} stands ({(self.out / name).read_text(encoding='utf-8').strip()}): "
                               f"nothing is run")
                 return 0
-        self.close_open_leg()
+        self.waits.close_open()
         while True:
             if self.stop_asked():
                 log(self.out, "STOP found: not starting the next part; delete it to resume")
@@ -578,7 +435,7 @@ class Legs:
             step, decisions = taught(self.out)
             if step <= read:
                 return self.end("ENDED", f"the stored games are used up at step {step}, which a match has read")
-            line = self.match(step, decisions, self.keep(step))
+            line = self.match(step, decisions)
             if line is None:
                 return self.status
             if (self.a.threshold is not None and line["complete"]
@@ -606,6 +463,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                          "longest of the first 2,393 steps took 15); under either option of the waits a tool "
                          "stopped after half of it without a step puts the launches' wait back")
     ap.add_argument("--match-games", type=int, default=800)
+    ap.add_argument("--match-average", type=float, default=None, metavar="DECAY",
+                    help="the average of the weights at this decay plays the matches, in the last weights' place "
+                         "(one of the tool's --ema-decays; module docstring)")
     ap.add_argument("--match-jobs", type=int, default=64, help="games in flight in a match")
     ap.add_argument("--match-worker-games", type=int, default=8)
     ap.add_argument("--match-max-batch", type=int, default=32,
@@ -640,8 +500,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                             "training/metrics/no_drain_20261219)")
     ap.add_argument("--order-test", type=Path, default=None, metavar="DIR",
                     help=f"with {COPIES_IN_QUEUE}: the folder of the order test the mode runs on, whose "
-                         "verdict.json names its driver (module docstring, \"The driver the copies-in-queue mode "
-                         "runs on\")")
+                         "verdict.json names its driver (scripts/unwaited.py, \"The driver the copies-in-queue "
+                         "mode runs on\")")
     args = ap.parse_args(argv)
     if args.copies_in_queue != (args.order_test is not None):
         ap.error(f"{COPIES_IN_QUEUE} and --order-test go together: the mode runs only on the driver its order "
@@ -653,6 +513,16 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     return args
 
 
+def kept_decays(tool_args: List[str]) -> List[float]:
+    """The decays --ema-decays names among the tool's arguments."""
+    decays: List[float] = []
+    for a in tool_args[tool_args.index("--ema-decays") + 1:] if "--ema-decays" in tool_args else []:
+        if a.startswith("--"):
+            break
+        decays.append(float(a))
+    return decays
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if "--" not in argv:
@@ -662,6 +532,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     reserved = [f for f in RESERVED if any(a == f or a.startswith(f + "=") for a in tool_args)]
     if reserved:
         raise SystemExit(f"{', '.join(reserved)}: set by this runner, not after `--`")
+    if args.match_average is not None and args.match_average not in kept_decays(tool_args):
+        raise SystemExit(f"--match-average {args.match_average}: the tool keeps no such average (its --ema-decays)")
     if args.tools_python is None:
         args.tools_python = default_tools_python(REPO)
     require_visible_gpu()

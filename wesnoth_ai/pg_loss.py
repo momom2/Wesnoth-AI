@@ -74,9 +74,10 @@ def action_log_probs(padded, batch: OwnBatch) -> torch.Tensor:
     """[n] float32: each row's log pi of its sampled action (column 0).
     With one action a row (`stage_actions`) the column is taken as a view
     whose backward is a view too. `[:, 0]`'s backward would copy the
-    gradient into a zeroed [n, 1], a card-to-card copy, which the run's
-    mode waits for (training/metrics/one_copy_staging_20261218/DESIGN.md,
-    note 1). The values and the gradient are the same to the bit."""
+    gradient into a zeroed [n, 1], a card-to-card copy, which
+    --wait-copies-only waits for
+    (training/metrics/one_copy_staging_20261218/DESIGN.md, note 1). The
+    values and the gradient are the same to the bit."""
     lp = legal_log_probs(padded, batch)
     return lp.squeeze(1) if lp.shape[1] == 1 else lp[:, 0]
 

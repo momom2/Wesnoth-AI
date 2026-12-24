@@ -1,0 +1,18 @@
+['large_6000_a']: 56 game-sides, 10295 decisions; KL 0.586; mean result +0.090
+the players' own estimate                                  error 0.484 (0.050)  over the players' +0.000 (0.000)  explains 100.0% of their estimate, corr 1.000
+nothing (0)                                                error 1.000 (0.000)  over the players' +0.516 (0.050)  explains  -0.0% of their estimate, corr nan
+the network's own win estimate                             error 0.609 (0.042)  over the players' +0.125 (0.039)  explains  67.8% of their estimate, corr 0.825
+  the same, rescaled on other games to the result          error 0.633 (0.048)  over the players' +0.149 (0.047)  explains  63.4% of their estimate, corr 0.810
+  the same, rescaled to the players' estimate              error 0.618 (0.041)  over the players' +0.134 (0.041)  explains  67.1% of their estimate, corr 0.819
+a count of material in sight, fitted to the result         error 0.861 (0.074)  over the players' +0.377 (0.083)  explains  31.2% of their estimate, corr 0.590
+a count of material in sight, fitted to their estimate     error 0.827 (0.064)  over the players' +0.343 (0.074)  explains  35.9% of their estimate, corr 0.605
+refit on the global row(s), to the players' estimate       error 0.665 (0.049)  over the players' +0.181 (0.057)  explains  65.1% of their estimate, corr 0.808
+refit on the unit row(s), to the players' estimate         error 0.701 (0.053)  over the players' +0.217 (0.061)  explains  62.8% of their estimate, corr 0.794
+refit on the hex row(s), to the players' estimate          error 0.689 (0.051)  over the players' +0.205 (0.057)  explains  64.4% of their estimate, corr 0.803
+refit on the end_turn row(s), to the players' estimate     error 0.683 (0.044)  over the players' +0.199 (0.051)  explains  64.5% of their estimate, corr 0.803
+refit on the memory row(s), to the players' estimate       error 0.682 (0.050)  over the players' +0.198 (0.043)  explains  61.6% of their estimate, corr 0.786
+refit on the global row, to the result                     error 0.755 (0.066)  over the players' +0.271 (0.070)  explains  47.1% of their estimate, corr 0.707
+refit on global + unit + hex, to the players' estimate     error 0.662 (0.049)  over the players' +0.178 (0.053)  explains  68.1% of their estimate, corr 0.827
+  part of the game 0.00-0.33: players 0.828, own head 0.975, refit global 0.980, unit 1.022, hex 1.010, memory 0.941
+  part of the game 0.33-0.67: players 0.412, own head 0.577, refit global 0.667, unit 0.707, hex 0.696, memory 0.691
+  part of the game 0.67-1.01: players 0.209, own head 0.270, refit global 0.344, unit 0.370, hex 0.356, memory 0.410

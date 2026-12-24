@@ -96,6 +96,11 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
 
 - `teach_summary.py <teaching dir>` prints `summary.txt`: the held-out
   readings, what the steps cost, and every step's line.
+- `leg_end.py <the run's teaching folder> <first step> <last step>` prints
+  the readings due when a leg ends, from the run's logs: the time, the KL and
+  the held-out readings, the averages' cost lines, overflowed steps (from
+  the tool's log since 2026-12-24), steps taken again against their first
+  takes, and the tool's warnings.
 - `group_sizes.py <run dir> <checkout>` (`teach_small/group_sizes.txt`)
   reads how long the stored game-sides are from the games' summaries
   and deals them as the pass does, in a shuffled order of its own: how
@@ -117,6 +122,8 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   `wesnoth_runs/tools/launch_chain_20261207.ps1`, which is outside the
   repository like the simple loop's `relaunch_main.ps1`. Its teaching
   keeps two averages of the weights, at decays 0.99 and 0.998
-  (`--ema-decays`), as a reading on the probe's games every 200 steps
-  (`tools/pg_ema.py`). They reach the run only with the departure whose
-  stop moves its pin to a commit that holds the flag.
+  (`--ema-decays`), read on the probe's games every 500 steps
+  (`tools/pg_ema.py`; every 200 before the pin's move that brings this
+  text into the run); in the run since step 5,201. The 0.998 average
+  plays the legs' matches in the last weights' place (`--match-average`)
+  from step 8,000 on; in the run's code since step 7,052.

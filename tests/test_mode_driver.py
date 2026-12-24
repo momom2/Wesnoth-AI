@@ -1,9 +1,8 @@
 """scripts/mode_driver.py, the driver the copies-in-queue mode runs on, and
 the legs runner's reading of it before each start of the tool
-(scripts/teach_legs_local.py, driver_reading; the chain's teaching
-command, training/metrics/large_network_20261204/chain_20261207.py). On
-stand-ins for Windows' registry, its event log and the tool: no torch, no
-GPU."""
+(scripts/unwaited.py, LaunchWaits.refused; the chain's teaching command,
+training/metrics/large_network_20261204/chain_20261207.py). On stand-ins
+for Windows' registry, its event log and the tool: no torch, no GPU."""
 from __future__ import annotations
 
 import io
@@ -19,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import teach_legs_local as tl  # noqa: E402
 from scripts.mode_driver import AGAIN, MODE_DRIVER, ModeDriver  # noqa: E402
+from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN  # noqa: E402
 from helpers.driver_readings import DRIVER, NEW_DRIVER, write_verdict  # noqa: E402
 
 ENDED = 1000.0                                      # the order test's end in these tests, epoch seconds
@@ -240,25 +240,25 @@ def test_a_runner_that_dies_between_a_refused_reading_and_launch_wait_leaves_no_
     assert legs.teach(10) == 0 and tool.in_mode() == [True]
     anchor = _text(legs, MODE_DRIVER)
     now[0] = NEW_DRIVER
-    why, owed = legs.mode_driver.read()                   # the reading, then the runner is killed
-    assert owed and _text(legs, MODE_DRIVER) == anchor and _text(legs, tl.LAUNCH_WAIT) is None
+    why, owed = legs.waits.mode_driver.read()                   # the reading, then the runner is killed
+    assert owed and _text(legs, MODE_DRIVER) == anchor and _text(legs, LAUNCH_WAIT) is None
 
     again, tool = _legs(tmp_path, lambda: now[0], Starts(), tool)
     assert again.teach(20) == 0 and tool.in_mode() == [True, False]
-    assert why in _text(again, tl.LAUNCH_WAIT) and _text(again, MODE_DRIVER) == anchor
+    assert why in _text(again, LAUNCH_WAIT) and _text(again, MODE_DRIVER) == anchor
 
-    (again.out / tl.LAUNCH_WAIT).unlink()                 # removed by hand, and now it cannot be written
+    (again.out / LAUNCH_WAIT).unlink()                 # removed by hand, and now it cannot be written
 
     def unwritable(why, whatever_the_option=False):
         raise PermissionError(13, "the file cannot be written", "LAUNCH_WAIT")
-    again.wait_back = unwritable
+    again.waits.put_back = unwritable
     assert again.teach(30) == 0 and tool.in_mode() == [True, False, False]
-    assert _text(again, tl.LAUNCH_WAIT) is None and _text(again, MODE_DRIVER) == anchor
+    assert _text(again, LAUNCH_WAIT) is None and _text(again, MODE_DRIVER) == anchor
     assert "failed (PermissionError" in _text(again, "warnings.log")
-    assert f"while owing {tl.LAUNCH_WAIT} for: {why}" in _text(again, "warnings.log")   # the refusal is named
-    del again.wait_back
+    assert f"while owing {LAUNCH_WAIT} for: {why}" in _text(again, "warnings.log")   # the refusal is named
+    del again.waits.put_back
     assert again.teach(40) == 0 and tool.in_mode() == [True, False, False, False]
-    assert why in _text(again, tl.LAUNCH_WAIT) and _text(again, MODE_DRIVER) == anchor
+    assert why in _text(again, LAUNCH_WAIT) and _text(again, MODE_DRIVER) == anchor
 
 
 @pytest.mark.parametrize("case", ["the anchor cannot be written", "a time no clock holds"])
@@ -279,7 +279,7 @@ def test_a_reading_that_fails_runs_that_start_serialized_with_a_warning(tmp_path
     assert "the reading of the driver the copies-in-queue mode runs on failed (" in warned
     assert "this start runs serialized" in warned
     assert "WARNING: the reading of the driver" in _text(legs, "runner.log")
-    assert _text(legs, tl.LAUNCH_WAIT) is None and _text(legs, tl.LEG_OPEN) is None
+    assert _text(legs, LAUNCH_WAIT) is None and _text(legs, LEG_OPEN) is None
 
 
 def test_a_wrong_typed_verdict_that_raised_before_is_refused_without_an_error(tmp_path):
@@ -290,7 +290,7 @@ def test_a_wrong_typed_verdict_that_raised_before_is_refused_without_an_error(tm
     legs, tool = _legs(tmp_path, lambda: DRIVER, Starts())
     write_verdict(tmp_path / "order", 5, ENDED)
     assert legs.teach(10) == 0 and tool.in_mode() == [False]
-    assert "does not stand for the copies-in-queue mode" in _text(legs, tl.LAUNCH_WAIT)
+    assert "does not stand for the copies-in-queue mode" in _text(legs, LAUNCH_WAIT)
     assert "failed (" not in (_text(legs, "warnings.log") or "")
 
 
@@ -302,9 +302,9 @@ def test_a_warning_the_console_cannot_print_does_not_crash_the_reading(tmp_path,
     odd = [{**NEW_DRIVER[0], "DriverDesc": "a display adapter \u2212 2"}]
     legs, _ = _legs(tmp_path, lambda: odd, Starts())
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict"))
-    why = legs.driver_reading()
+    why = legs.waits.refused()
     assert "failed (UnicodeEncodeError" in why and "this start runs serialized" in why
-    assert "is not the one of the order test's end" in _text(legs, tl.LAUNCH_WAIT)
+    assert "is not the one of the order test's end" in _text(legs, LAUNCH_WAIT)
     assert "failed (UnicodeEncodeError" in _text(legs, "warnings.log")
     assert "WARNING: the reading of the driver" in _text(legs, "runner.log")
     assert _text(legs, MODE_DRIVER) is None
@@ -325,13 +325,13 @@ def test_a_start_of_the_same_driver_is_lifted_only_by_an_order_test_ended_after_
     anchor = _text(legs, MODE_DRIVER)
     start_at.append(json.loads(anchor)["since"] + 0.5)
     assert legs.teach(20) == 0 and tool.in_mode() == [True, False]
-    wait = _text(legs, tl.LAUNCH_WAIT)
+    wait = _text(legs, LAUNCH_WAIT)
     assert "is still the one of this runner's reading at" in wait and "1 start(s)" in wait and AGAIN in wait
-    (legs.out / tl.LAUNCH_WAIT).unlink()                  # removed by hand on the order test that stood
+    (legs.out / LAUNCH_WAIT).unlink()                  # removed by hand on the order test that stood
     assert legs.teach(30) == 0 and tool.in_mode() == [True, False, False]
-    assert _text(legs, tl.LAUNCH_WAIT) == wait and _text(legs, MODE_DRIVER) == anchor
+    assert _text(legs, LAUNCH_WAIT) == wait and _text(legs, MODE_DRIVER) == anchor
     write_verdict(tmp_path / "order", DRIVER, start_at[0] + 1.0)   # a fresh order test, ended after the start
-    (legs.out / tl.LAUNCH_WAIT).unlink()
+    (legs.out / LAUNCH_WAIT).unlink()
     assert legs.teach(40) == 0 and tool.in_mode() == [True, False, False, True]
 
 
@@ -380,7 +380,7 @@ def test_the_chains_teaching_reads_the_tracked_verdict_through_the_runners_readi
     assert chain.Chain(tmp_path).teaching() == 0
     [cmd] = chained
     assert cmd[cmd.index("--order-test") + 1] == str(chain.MODE_ORDER_TEST)
-    assert built[0].mode_driver.order_test == chain.MODE_ORDER_TEST
+    assert built[0].waits.mode_driver.order_test == chain.MODE_ORDER_TEST
     assert starts.asked == [float(record["ended"])] and tool.in_mode() == [True]
     anchor = (teach / MODE_DRIVER).read_bytes()
     assert json.loads(anchor)["drivers"] == record["display_drivers"]
@@ -388,4 +388,4 @@ def test_the_chains_teaching_reads_the_tracked_verdict_through_the_runners_readi
     now[0] = [{**d, "DriverVersion": "99.0.0.1"} for d in record["display_drivers"]]
     assert chain.Chain(tmp_path).teaching() == 0
     assert tool.in_mode() == [True, False] and (teach / MODE_DRIVER).read_bytes() == anchor
-    assert "is not the one of this runner's reading at" in (teach / tl.LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert "is not the one of this runner's reading at" in (teach / LAUNCH_WAIT).read_text(encoding="utf-8")

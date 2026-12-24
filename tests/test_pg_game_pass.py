@@ -524,6 +524,32 @@ def test_a_log_the_pass_does_not_reproduce_is_refused_and_its_sums_kept_aside(tm
     assert aside["replay"]["half_mean_square"] > aside["replay"]["limit"]
 
 
+def test_under_copies_in_queue_the_pass_starts_only_with_the_modes_settings(tmp_path, monkeypatch, caplog):
+    """The runtime reads its settings from the process's environment, which
+    the runner makes from the flag (scripts/local_machine.py, `tool_env`).
+    In any other environment the pass ends with status 1, which the loop's
+    guard reads as a failed pass, and never with a refusal's 3; in the
+    mode's it goes on to its checkpoint."""
+    from scripts.local_machine import COPIES_IN_QUEUE, RUNTIME_MODE_SETTINGS, tool_env
+    from tools.pg_game_pass import main
+    argv = ["--checkpoint", str(tmp_path / "none.pt"), "--games", str(tmp_path), "--out", str(tmp_path / "grad.pt"),
+            "--device", "cpu", COPIES_IN_QUEUE]
+    for k in RUNTIME_MODE_SETTINGS:
+        monkeypatch.delenv(k, raising=False)
+    for wrong in ({}, {"AMD_SERIALIZE_KERNEL": "3"}, {"PAL_DISABLE_SDMA": "1", "AMD_SERIALIZE_COPY": "3"}):
+        with monkeypatch.context() as m:
+            for k, v in wrong.items():
+                m.setenv(k, v)
+            assert main(argv) == 1, wrong
+    assert caplog.text.count("PG_GAME_PASS_NOT_STARTED") == 3
+    for k, v in tool_env(["tools/pg_game_pass.py", *argv]).items():
+        if k in RUNTIME_MODE_SETTINGS:
+            monkeypatch.setenv(k, v)
+    with pytest.raises(FileNotFoundError):
+        main(argv)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_groups_are_dealt_longest_first_within_both_caps():
     """Game-sides go to groups longest first; a group closes at its
     game-sides or when the next would pass its decisions; a game-side longer

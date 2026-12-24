@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Dict, Optional, Sequence, Tuple
 import torch
 
 from wesnoth_ai import __version__
+from wesnoth_ai.host_copy import to_host
 
 if TYPE_CHECKING:
     from tools.pg_loss_scale import LossScale
@@ -102,7 +103,7 @@ def save_progress(partial: Path, s: Dict, identity: Dict, sums: torch.Tensor, lo
     stand, the loss scale, and the seconds and peak memory up to now (this
     start began at `t0`, a time.time())."""
     began = time.monotonic()
-    save_partial(partial, {**s, "identity": identity, "sums": sums.cpu(),
+    save_partial(partial, {**s, "identity": identity, "sums": to_host(sums),
                            "loss_scale": None if loss_scale is None else loss_scale.summary(),
                            "seconds": s["seconds"] + time.time() - t0, "peak_memory_mb": peak_mb(device, s)})
     log.info("the pass saved at %s after %d of %d groups (%.1f s)", partial, s["done"], groups,

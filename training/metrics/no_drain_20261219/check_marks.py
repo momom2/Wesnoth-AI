@@ -7,9 +7,10 @@ display driver they ran on. Torch-free.
 While the check's processes run on the card, two files stand:
 - OPEN in the check's out folder;
 - LEG_OPEN in the run's folder, the legs' own marker of a tool whose
-  launches do not wait (scripts/teach_legs_local.py), its text the time the
+  launches do not wait (scripts/unwaited.py), its text the time the
   check began and its name. A start of the legs' runner that finds it
-  writes LAUNCH_WAIT (`Legs.close_open_leg`), with or without a STOP file.
+  writes LAUNCH_WAIT (`LaunchWaits.close_open`), with or without a STOP
+  file.
 So a check that was killed, or a machine that went down under it, brings
 the wait at each launch back by itself, whether or not anyone reads the
 check's out folder.
@@ -42,7 +43,7 @@ display reset and no start of the display driver was logged while the
 process ran, and when it came before SUSPECT_SHARE of the process's cut: a
 process that ran that long had stopped making the progress it makes, as
 the legs read a tool stopped long after its last step
-(teach_legs_local.py, SUSPECT_SHARE). Before the resets are read after a
+(scripts/unwaited.py, SUSPECT_SHARE). Before the resets are read after a
 process whose launches did not wait, the check waits SETTLE_S: a reset is
 logged once the card has not answered for 2 s (pause A's runner,
 SETTLE_S).
@@ -67,7 +68,7 @@ for _p in (REPO, REPO / "training" / "metrics" / "pause_a_20261218"):
 import checks as _pause_a  # noqa: E402
 # The display driver, read where the legs read it too: the checks import it from here (re-exported).
 from scripts.local_machine import DRIVERS_KEY, display_drivers  # noqa: E402, F401  (re-exported)
-from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN  # noqa: E402
+from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN  # noqa: E402
 
 OPEN, FAULT, STOP = "OPEN", "FAULT", "STOP"
 # The run's programs (pause A's list: the teaching, its legs and chain, a match and its children, the simple loop,
