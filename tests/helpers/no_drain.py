@@ -68,7 +68,7 @@ def faults_in_the_run(run: Path, *texts: str) -> None:
     """The run's LAUNCH_WAIT holds each of `texts` (the checks' FAULT
     texts) and no LEG_OPEN stands; LAUNCH_WAIT is then taken away, as the
     run's session would once the cause is recorded."""
-    from scripts.teach_legs_local import LAUNCH_WAIT, LEG_OPEN
+    from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN
     held = (run / LAUNCH_WAIT).read_text(encoding="utf-8").splitlines()
     assert held == [t.strip() for t in texts] and not (run / LEG_OPEN).exists()
     (run / LAUNCH_WAIT).unlink()
@@ -84,7 +84,7 @@ def refusals(tmp_path, run, module, monkeypatch, call, prefix="pause E"):
     worktrees or not empty, this checkout under the pinned worktrees, no
     GPU picked, the card the user's. `call(out, pinned_root)` runs the
     runner with `prefix`."""
-    from scripts.teach_legs_local import LEG_OPEN
+    from scripts.unwaited import LEG_OPEN
     out = tmp_path / "out"
 
     def refused(**kw) -> bool:

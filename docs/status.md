@@ -684,10 +684,10 @@ both sides, 3,200 decisive games on the same seeds:
     (two to seven), one to two weeks sooner than from the last weights, if
     a round is worth the same to both. The date stands, and so do these
     figures with step 8,000's match in them.
-    - They take 10 to 12 rounds a day. The loop's pass gives about 9 as it
-      stands, waiting for the card at every launch, and about 12 in the
-      teaching's faster mode, which `feature/loop-copies-in-queue` gives
-      it (in review).
+    - They take 10 to 12 rounds a day. Waiting for the card at every
+      launch, the loop's pass gives about 9. Since 0.59.0 it can run in the
+      teaching's faster mode, which should give about 12. No round has been
+      timed at this size.
   - **Before it:** a trial of the loop at this size, and the win estimate
     (next item).
 - **How the larger network is taught who is winning** (2026-12-22;

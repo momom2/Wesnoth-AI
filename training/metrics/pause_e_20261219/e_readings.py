@@ -55,8 +55,8 @@ from training.metrics.pause_d_20261219.d_readings import last_lines
 PAUSE_STOP_PREFIX = "pause E"            # how the run's session's STOP file begins (README.md, "Running it")
 OPEN, FAULT = "OPEN", "FAULT"            # pause C's names, which the order test's check_marks.py uses too
 NOT_ORDINARY = "NOT_ORDINARY"
-# The legs' markers in the run's folder (scripts/teach_legs_local.py, LAUNCH_WAIT and LEG_OPEN), which the order
-# test writes too (check_marks.py imports them from there).
+# The legs' markers in the run's folder (scripts/unwaited.py, LAUNCH_WAIT and LEG_OPEN), which the order
+# test writes too (check_marks.py imports them).
 LAUNCH_WAIT, LEG_OPEN = "LAUNCH_WAIT", "LEG_OPEN"
 ORDER = "order"                          # the order test's folder in the pause's: its own --out
 # The second line of the order test's LEG_OPEN (run_order_tests.py line 244), its folder captured.

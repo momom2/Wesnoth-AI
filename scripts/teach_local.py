@@ -44,13 +44,13 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from scripts.local_machine import (  # noqa: E402
-    COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, COPIES_WAIT_ENV, RESET_CHECK_TIMED_OUT, RUNTIME_MODE_SETTINGS,
-    SERIALIZE_ENV, WAIT_COPIES_ONLY, keep_awake, require_visible_gpu, reset_reason, tool_env,
+    COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, COPIES_WAIT_ENV, RESET_CHECK_TIMED_OUT, SERIALIZE_ENV, WAIT_COPIES_ONLY,
+    copies_in_queue_refusal, keep_awake, require_visible_gpu, reset_reason, tool_env,
 )
 from scripts.windows_api import event_count  # noqa: E402
 
 TOOL = "scripts/teach_local.py"
-EXIT_REFUSED = 3                   # --copies-in-queue's settings are not the mode's (`copies_in_queue_refusal`)
+EXIT_REFUSED = 3                   # --copies-in-queue's settings are not the mode's (copies_in_queue_refusal)
 RESET_QUERY_S = 120.0              # display_resets_since's wait for its query, asked twice
 
 
@@ -95,22 +95,6 @@ class ResetGuard:
     def __call__(self) -> Optional[str]:
         n = self._resets(self.since)
         return reset_reason(n, "the teaching") if n else None
-
-
-def copies_in_queue_refusal(env, torch_module=None) -> Optional[str]:
-    """Why a start under --copies-in-queue must not go on, or None: the
-    runtime reads its settings once, so `env` must hold the mode's exactly
-    of RUNTIME_MODE_SETTINGS, the settings the speed check refuses a take
-    beside (PAL_DISABLE_SDMA=1; neither the copies' wait nor the launches',
-    nor direct dispatch nor the runtime's log), and the device's runtime
-    must not have started under another (`torch_module`: torch, when it is
-    loaded already)."""
-    held = {k: env.get(k) for k in RUNTIME_MODE_SETTINGS if env.get(k)}
-    if held != COPIES_IN_QUEUE_ENV:
-        return f"{COPIES_IN_QUEUE}: the runtime's settings are {held}, not {COPIES_IN_QUEUE_ENV} alone"
-    if torch_module is not None and torch_module.cuda.is_initialized():
-        return f"{COPIES_IN_QUEUE}: the device's runtime started before its settings were made"
-    return None
 
 
 def main(argv: Optional[List[str]] = None) -> int:

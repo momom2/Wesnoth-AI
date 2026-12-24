@@ -196,6 +196,7 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
     import tools.pg_teach as tool
     from scripts.local_machine import (COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, RUNTIME_MODE_SETTINGS, SERIALIZE_ENV,
                                        WAIT_COPIES_ONLY)
+    from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN
     from training.metrics.large_network_20261204 import chain_20261207 as chain
     teach = tmp_path / "teach"
     chained, started, at_tool, ends = [], [], [], []
@@ -208,7 +209,7 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
         one run_tool gives it, and this runner runs in it."""
 
         def __init__(self, full, cwd=None, stdout=None, stderr=None, env=None):
-            started.append((list(full), held(env), (teach / legs_runner.LEG_OPEN).is_file()))
+            started.append((list(full), held(env), (teach / LEG_OPEN).is_file()))
             for k in RUNTIME_MODE_SETTINGS:
                 if env.get(k):
                     os.environ[k] = env[k]
@@ -265,7 +266,7 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
     assert name == "6_teaching" and python == chain.TOOLS and cmd[0] == "scripts/teach_legs_local.py"
     assert COPIES_IN_QUEUE in cmd[:cmd.index("--")] and WAIT_COPIES_ONLY not in cmd
     # Only on the driver of pause E's order test, its verdict.json as the chain's own checkout tracks it
-    # (scripts/teach_legs_local.py, driver_reading; tests/test_mode_driver.py reads it through the runner).
+    # (scripts/unwaited.py, LaunchWaits.refused; tests/test_mode_driver.py reads it through the runner).
     assert cmd[cmd.index("--order-test") + 1] == str(chain.MODE_ORDER_TEST)
     assert chain.MODE_ORDER_TEST == chain.REPO / "training" / "metrics" / "pause_e_20261219" / "result" / "order"
     tool_args = cmd[cmd.index("--") + 1:]
@@ -277,9 +278,9 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
     lines = (teach / "runner.log").read_text(encoding="utf-8").splitlines()
     assert [line for line in lines if "leg to step 1000: scripts/teach_local.py" in line][-1].endswith(
         "code 0123abcd, copies in the kernels' queue)")
-    assert not (teach / legs_runner.LEG_OPEN).exists() and not (teach / legs_runner.LAUNCH_WAIT).exists()
+    assert not (teach / LEG_OPEN).exists() and not (teach / LAUNCH_WAIT).exists()
 
-    (teach / legs_runner.LAUNCH_WAIT).write_text("a cause not yet found\n", encoding="utf-8")
+    (teach / LAUNCH_WAIT).write_text("a cause not yet found\n", encoding="utf-8")
     for seen in (chained, started, at_tool):
         seen.clear()
     assert chain.Chain(tmp_path).teaching() == 0
@@ -292,14 +293,14 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
     lines = (teach / "runner.log").read_text(encoding="utf-8").splitlines()
     assert [line for line in lines if "leg to step 1000: scripts/teach_local.py" in line][-1].endswith(
         "code 0123abcd, serialized)")
-    assert (teach / legs_runner.LAUNCH_WAIT).read_text(encoding="utf-8") == "a cause not yet found\n"
+    assert (teach / LAUNCH_WAIT).read_text(encoding="utf-8") == "a cause not yet found\n"
 
-    (teach / legs_runner.LAUNCH_WAIT).unlink()                 # its cause found and recorded
+    (teach / LAUNCH_WAIT).unlink()                 # its cause found and recorded
     for seen in (chained, started, at_tool):
         seen.clear()
     ends.append(1)                                             # the tool fails in the mode
     assert chain.Chain(tmp_path).teaching() == 1
     [(full, env, open_)] = started
     assert full[3] == COPIES_IN_QUEUE and env == COPIES_IN_QUEUE_ENV and open_
-    assert "rc=1 while its launches did not wait" in (teach / legs_runner.LAUNCH_WAIT).read_text(encoding="utf-8")
-    assert not (teach / legs_runner.LEG_OPEN).exists()
+    assert "rc=1 while its launches did not wait" in (teach / LAUNCH_WAIT).read_text(encoding="utf-8")
+    assert not (teach / LEG_OPEN).exists()

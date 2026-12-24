@@ -17,9 +17,9 @@ is made here on such a build, and nothing is left to that wait.
 A read from the device (`to_host`) waits for the device's queue first on a
 ROCm build whose runtime does not drain it before a read by itself
 (`reads_wait`): neither `AMD_SERIALIZE_COPY` nor the wait after each launch
-is set, as in the copies-in-queue mode
-(training/metrics/no_drain_20261219/README.md). Under the modes the runs
-use today the runtime drains it, and the read is torch's alone.
+is set, as in the copies-in-queue mode that the teaching's legs run in
+(training/metrics/no_drain_20261219/README.md). Under either setting the
+runtime drains it, and the read is torch's alone.
 
 The match server stages its own buffers (tools/serve_stage.py,
 wesnoth_ai/server_priors.py): it waits for the device once a batch and

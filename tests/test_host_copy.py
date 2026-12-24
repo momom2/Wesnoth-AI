@@ -223,10 +223,10 @@ def test_a_read_waits_on_no_other_device(monkeypatch, calls):
 
 
 def test_the_pass_reads_from_the_device_through_the_helper():
-    """tools/pg_game_pass.py and tools/pg_teach.py read no tensor to main
-    memory by themselves (`.cpu()`, `.to("cpu")`, `.numpy()`, `.tolist()`):
-    their reads go through `to_host`, which waits where the runtime does
-    not. Scalars (`float(...)`, `bool(...)`) are under 1 KiB, which the
+    """tools/pg_game_pass.py, tools/pg_partial.py and tools/pg_teach.py read
+    no tensor to main memory by themselves (`.cpu()`, `.to("cpu")`,
+    `.numpy()`, `.tolist()`): their reads go through `to_host`, which waits
+    where the runtime does not. Scalars (`float(...)`, `bool(...)`) are under 1 KiB, which the
     runtime copies in the kernels' own queue in every mode
     (training/metrics/no_drain_20261219/README.md, "The guards"). Three
     such reads lie elsewhere, none in the teaching's step: the earlier
@@ -236,7 +236,7 @@ def test_the_pass_reads_from_the_device_through_the_helper():
     probes, `tools/pg_ema.py` `_differ`, which drains the queue itself
     before it reads (the next test)."""
     reads = re.compile(r"\.cpu\(\)|\.to\(\s*(device\s*=\s*)?[\"']cpu[\"']|\.numpy\(\)|\.tolist\(\)")
-    for name in ("pg_game_pass.py", "pg_teach.py"):
+    for name in ("pg_game_pass.py", "pg_partial.py", "pg_teach.py"):
         code = "\n".join(line.split("#")[0] for line in (REPO / "tools" / name).read_text(encoding="utf-8")
                          .splitlines())
         assert not reads.search(code), name

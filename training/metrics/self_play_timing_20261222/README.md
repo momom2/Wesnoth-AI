@@ -114,9 +114,9 @@ Elo by itself.
 ## Before a switch
 
 1. ~~The averaged weights' match~~ (item 17): read, the average plays
-   better. Self-play starts from it unless the user says otherwise. On
-   `feature/loop-copies-in-queue` the chain's own-games command starts from
-   the network that played the teaching's last match.
+   better. Self-play starts from it unless the user says otherwise. Since
+   0.59.0 the chain's own-games command starts from the last average that
+   played a leg's match.
 2. **A trial of the loop.** The play and the pass ran at this size on
    2026-12-18 (pause A). Two servers at once and the whole runner did not.
    - **The past self's games** serve two networks of this size at once. A
@@ -126,9 +126,9 @@ Elo by itself.
    - **The rounds a day.** The 10 to 12.4 above take the pass in the mode
      that waits for no copy, as the teaching runs. Waiting at every launch,
      as the loop does, a round's 62,000 decisions take 2.3 hours at 7.6 a
-     second and its games about 0.4: about 9 rounds a day. That branch
-     gives the loop's pass the mode, where it should take about 0.7 of the
-     time: about 12 a day.
+     second and its games about 0.4: about 9 rounds a day. Since 0.59.0
+     the loop's pass can run in the mode, where it should take about 0.7 of
+     the time: about 12 a day.
    - *Corrected on 2026-12-24:* an earlier start needs no change of a
      runner. With an `ENDED` file written in the teaching's folder after a
      leg's match, the teaching's runner runs nothing more and the chain
