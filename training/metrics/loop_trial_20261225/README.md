@@ -1,10 +1,14 @@
 # One round of self-play at the larger network's size, as a trial
 
-**Registered on 2026-12-24, before it runs.** The departure is item 18 of
-`docs/large_network_prereg_20261204.md`. It is to run at the ninth leg's
-end (step 9,000, early in the afternoon of 2026-12-25 if nothing holds the
-run up), after the leg's match, while the teaching stands. Its games and its
-network are thrown away.
+**Registered on 2026-12-24, before it ran.** The departure is item 18 of
+`docs/large_network_prereg_20261204.md`. It ran at the ninth leg's end (step
+9,000, the evening of 2026-12-25), after the leg's match, while the teaching
+stood. Its games and its network are thrown away once
+`docs/own_games_rate_prereg_20261225.md` has read the network.
+
+**Result: self-play works at this size.** The round ended by itself in 1
+hour 51 minutes, fits on the card, and computes the same gradient to the bit
+in the faster mode ("Result", below).
 
 ## Why
 
@@ -130,6 +134,50 @@ a match to show.
   pass that fails or is cut (after 30 minutes, where some 3 are expected).
 - If the leg's match has no complete result, or the average did not play it,
   there is no trial at this leg's end: the run starts again at once.
+
+## Result (2026-12-25, 20:13 to 22:08)
+
+The answers to the six questions, in their order. The numbers are in
+`result/result.json`.
+
+1. **The round ended by itself,** with exit 0: 128 games, all decided, and
+   one step. All 57,666 decisions of the 230 game-sides that learn were
+   trained (the 26 of the past self are not), and the replay stood 7e-8 nats
+   from the logged choices.
+2. **It fits on the card. The own games' level becomes 3,000 MB,** where it
+   was 3,300. The most held at once was 4,598 MB, with the two networks of
+   the games against the past self. The pass held 3,774 and the games against
+   itself 2,389. The other programs held 2,706 to 2,732, and nothing waited.
+   - 8,176 - 4,598 - 500 = 3,078, just above the line under which the games
+     would need another form. Item 20's change should take about 1,150 MB off
+     the two servers.
+   - The level goes into the chain with that item's readings, before step 7
+     starts.
+3. **It took 1 hour 51 minutes:** 23 for the games, 87 for the pass (11.1
+   decisions a second). With a match every 16 rounds that makes 12 to 13
+   rounds a day. The estimate of five weeks was made for 10 to 12, so it
+   stands.
+4. **The faster mode's gradient is the waiting one's: SAME.** The sums and
+   all 188 parameters agree to the bit. The takes needed 94, 71 and 95
+   seconds.
+5. **Read, deciding nothing:**
+
+   | | this round | the small loop's rounds 1,028 to 1,040, mean |
+   |---|---|---|
+   | gradient norm | 76.4 | 52.6 |
+   | of it the win estimate's head, the trunk | 74.6, 16.3 | 33.9, 38.0 |
+   | the win estimate's error (cross-entropy) on the round's games | 0.451 | 0.389 (0.329 to 0.442) |
+
+   The step is 0.121 long, a fresh optimizer's first: 154.5 of the 160
+   million weights moved by the rate, 1e-5.
+6. **Every row's gradient repeats.** No parameter differs in either
+   comparison, the end-turn row included, which did not repeat before
+   36321705. The other place that did not repeat needs a time step of more
+   than 3,072 tokens. The two games' largest had 2,135, so it is not tested
+   here.
+
+Then the pin moved to 3babd82c, and the run started again at 22:08:20. Its
+first step was logged at 22:09:18.
 
 ## Files
 

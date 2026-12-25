@@ -4169,6 +4169,17 @@ session to read it.
         network's own games would not run at all, where its teaching does.
         What the trial reads of the round's peak decides what is done about
         it before step 7 starts.
+    - **Result (2026-12-25, 20:13 to 22:08; the file's "Result").**
+      Self-play works at this size.
+      - The round ended by itself in 1 hour 51 minutes: 12 to 13 rounds a day
+        with the matches, so the five-week estimate stands.
+      - It held 4,598 MB at most, with two networks on the card. By the rule
+        step 7's level is 3,000 MB, where the chain has 3,300. It goes into
+        the chain with item 20's readings, before step 7 starts.
+      - The faster mode gives the waiting pass's gradient to the bit, and no
+        row differs between takes any more, the end-turn row included.
+      - The pin moved to 3babd82c by itself. The run started again at
+        22:08:20, and its first step came at 22:09:18.
 19. **2026-12-25 (target: item 18's pin, step 9,000). When the card is
     short, only the largest time steps recompute their layers.**
     - **Why.** A process that starts while the other programs hold 3,400 MB
@@ -9868,3 +9879,17 @@ they raise it.
     8,176 with the other programs.
   - **Next.** The trial of one round (item 18) runs since 20:13. Then the run
     starts again on 3babd82c.
+- **2026-12-25, 22:08: a round of self-play at this size works from its first
+  game to its step** (item 18; `training/metrics/loop_trial_20261225/README.md`,
+  "Result"). It took 1 hour 51 minutes, held 4,598 MB of the card at most, and
+  its gradient is the same to the bit in the faster mode as with the waits.
+  - **The run goes on since 22:08:20 on 3babd82c,** with three changes from
+    the next step on: every row's gradient in a fixed order (item 18, change
+    1), only the largest time steps in turn when the card is short (item 19),
+    and the averages read every 500 steps (item 15, change 12).
+  - The other programs held 2,720 MB at the start, so the tool keeps its
+    layers together and item 19 is not read yet.
+  - **Next, at stops of the run on the night of December 26:** the 16 steps
+    with the wait at each launch (item 16, change 6) with the servers' memory
+    (item 20), and two matches that set the learning rate of the own games
+    (`docs/own_games_rate_prereg_20261225.md`).

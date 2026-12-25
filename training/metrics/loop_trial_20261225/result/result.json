@@ -1,0 +1,116 @@
+{
+ "started": "2026-12-25 20:13:04",
+ "round_rc": 0,
+ "parts": {
+  "games (self)": {
+   "starts": 1,
+   "minutes": 18.2,
+   "own_mb": 2389,
+   "own_shared_mb": 117,
+   "card_mb": 5118,
+   "others_mb": [
+    2729,
+    2729
+   ]
+  },
+  "games (past)": {
+   "starts": 1,
+   "minutes": 4.8,
+   "own_mb": 4598,
+   "own_shared_mb": 233,
+   "card_mb": 7304,
+   "others_mb": [
+    2706,
+    2729
+   ]
+  },
+  "pass": {
+   "starts": 1,
+   "minutes": 87.4,
+   "own_mb": 3774,
+   "own_shared_mb": 115,
+   "card_mb": 6506,
+   "others_mb": [
+    2706,
+    2732
+   ]
+  },
+  "step": {
+   "starts": 1,
+   "minutes": 0.1,
+   "own_mb": 0,
+   "own_shared_mb": 0,
+   "card_mb": 2716,
+   "others_mb": [
+    2716,
+    2716
+   ]
+  }
+ },
+ "round": {
+  "round": 1,
+  "time": "2026-12-25 22:03:41",
+  "lr": 1e-05,
+  "lam": 0.99,
+  "weight_mean_square": 0.15982606121118947,
+  "weight_mean_square_at_1": 0.5951288481835254,
+  "game_sides": 230,
+  "skipped_sides": 26,
+  "decisions": 57666,
+  "grad_norm": 76.37920345467933,
+  "grad_norm_by_group": {
+   "encoder": 1.5840129756270862,
+   "trunk": 16.291417674807963,
+   "actor_head": 1.5224869088336943,
+   "type_head": 1.598208239438889,
+   "target_proj": 0.7378293979466823,
+   "weapon_head": 0.9066708253666863,
+   "value_head": 74.55931592616425,
+   "belief_head": 0.0,
+   "memory_initial": 0.010574855931150305,
+   "memory_slots": 0.02521655303058621,
+   "memory_write": 0.729598628958306
+  },
+  "update_norm": 0.1210205297058947,
+  "replay_kl": -7.062592003295183e-08,
+  "value_cross_entropy": 0.450894464644423,
+  "value_squared_error": 0.595131210668225,
+  "pass_decisions_per_second": 11.055639966192564,
+  "peak_memory_mb": 2960.2529296875,
+  "overflows": 0,
+  "play_seconds": 1385,
+  "pass_seconds": 5245,
+  "warning": null
+ },
+ "peak_mb": 4598,
+ "level_mb": 3000,
+ "peak_is_a_floor": false,
+ "takes": {
+  "waits_1": {
+   "rc": 0,
+   "seconds": 94
+  },
+  "in_queue": {
+   "rc": 0,
+   "seconds": 71
+  },
+  "waits_2": {
+   "rc": 0,
+   "seconds": 95
+  }
+ },
+ "compared": {
+  "decisions": 660,
+  "parameters": 188,
+  "waits_2": {
+   "sums_same": true,
+   "apart": {}
+  },
+  "in_queue": {
+   "sums_same": true,
+   "apart": {}
+  },
+  "verdict": "SAME"
+ },
+ "ended": "2026-12-25 22:08:03"
+}

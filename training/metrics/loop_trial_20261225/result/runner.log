@@ -1,0 +1,7 @@
+2026-12-25 20:13:05 simple loop: out C:\Users\momom2\wesnoth_runs\loop_trial_20261225\loop, start C:\Users\momom2\wesnoth_runs\large_network\teaching\legs\step_009000\pi_ema_0.998.pt, lr 1e-05, lambda 0.99, 128 games a round (26 against a past self), a match every 16 rounds, python C:\Users\momom2\venvs\wesnoth_rocm\Scripts\python.exe, tools C:\Users\momom2\Desktop\perso\projects\wesnoth_ai\.venv\Scripts\python.exe, the pass's copies in the kernels' queue on C:\Users\momom2\wesnoth_runs\worktrees\loop-trial\training\metrics\pause_e_20261219\result\order
+2026-12-25 20:13:07 round 1 games (self): tools/run_elo_batch.py --label-a ... (cut at 120 min, round_0001.log; code 3babd82c, unserialized)
+2026-12-25 20:31:21 round 1 games (past): tools/run_elo_batch.py --label-a ... (cut at 120 min, round_0001.log; code 3babd82c, unserialized)
+2026-12-25 20:36:12 round 1 pass: tools/pg_game_pass.py --checkpoint ... (cut at 360 min, round_0001.log; code 3babd82c, copies in the kernels' queue)
+2026-12-25 22:03:35 round 1 step: tools/pg_adam_step.py --checkpoint ... (cut at 30 min, round_0001.log; code 3babd82c, serialized)
+2026-12-25 22:03:41 round 1 done: 230 game-sides, 57666 decisions, gradient norm 76.38, update norm 0.121, value CE 0.4509, play 1385 s, pass 5245 s
+2026-12-25 22:03:41 the run reached its 1 rounds

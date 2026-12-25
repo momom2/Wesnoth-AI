@@ -87,9 +87,9 @@ where things stand.
       at step 7,000, so nothing follows. The 0.998 average, which plays the
       legs' matches, stands at 0.135 ± 0.005 after 12 of 16 readings.
     - They cost 1.4 to 1.5% of the steps' time (limit 2.5%).
-    - From the stop at step 9,000 on they are read every 500 steps, not
-      every 200: a guard on the tool's memory fired at step 8,000, probably
-      not by their doing (item 15, changes 11 and 12).
+    - Since step 9,000 they are read every 500 steps, not every 200: a
+      guard on the tool's memory fired at step 8,000, probably not by their
+      doing (item 15, changes 11 and 12).
   - **Its steps do not wait for the card** since step 5,601 (departure 16;
     CLAUDE.md, "The desktop's GPU", has the rules). A decision takes 4 to 6%
     less time than with a wait at each copy, and no fault of it has been
@@ -101,17 +101,18 @@ where things stand.
       (`training/metrics/last_bit_20261224/README.md`). That there was no
       fault is not shown.
     - **The mode stays,** though the criterion asks for the old way back at
-      the next stop (item 16, change 6, 2026-12-25). The fix goes into the
-      run at step 9,000. From the first step it takes, a step computed twice
-      must come out the same to the bit. By step 9,900, 16 steps are also
-      computed with the wait at each launch. One difference, and the run
-      waits at each launch.
+      the next stop (item 16, change 6, 2026-12-25). The fix is in the run
+      since step 9,001. From there on a step computed twice must come out the
+      same to the bit. By step 9,900, 16 steps are also computed with the
+      wait at each launch. One difference, and the run waits at each launch.
+    - **A pass of self-play came out the same to the bit** in the mode and
+      twice with the waits, on two games (2026-12-25, the trial's takes).
   - **It shares the card with the user's programs.** A process that starts
     with less than 3,400 MB held by them keeps its layers together until they
-    hold 3,700. Any other recomputes them, which has cost 20 to 25% a decision
-    since step 8,416. From step 9,000 on only the largest time steps do, and
-    nearly all of that should come back. The run then waits from 4,200 MB on,
-    not 5,100 (item 19).
+    hold 3,700. Any other recomputes them, which cost 20 to 25% a decision
+    over steps 8,416 to 8,879. Since step 9,001 only the largest time steps
+    would be, which should cost half a percent (not read yet: the card has had
+    room). The run waits from 4,200 MB on, not 5,100 (item 19).
   - **Its earlier moves and stops** (2026-12-16 to 2026-12-21) are in
     `docs/archive/status_run_moves_20261221.md`.
 - **The small loop** is stopped at round 1040, on the user's word. Its
@@ -559,20 +560,18 @@ both sides, 3,200 decisive games on the same seeds:
     (two to seven), one to two weeks sooner than from the last weights, if
     a round is worth the same to both. The date stands, and so do these
     figures with the matches of steps 8,000 and 9,000 in them.
-    - They take 10 to 12 rounds a day. Waiting for the card at every
-      launch, the loop's pass gives about 9. Since 0.59.0 it can run in the
-      teaching's faster mode, which should give about 12. No round has been
-      timed at this size.
-  - **Before it:** a trial of one round at this size, set to run by itself
-    after the match at step 9,000 (item 18;
-    `training/metrics/loop_trial_20261225/README.md`), and the win estimate
-    (next item). The trial gives up after 20 minutes if the other programs
-    hold 3,300 MB of the card or more, as they have since the evening of
-    2026-12-24. The network's own games would then not run either. Two changes
-    that compute nothing otherwise should raise that to about 3,900 MB; they
-    are read on the card before they are merged (item 20, branch
+    - They take 10 to 12 rounds a day. The trial round's time makes 12 to 13.
+  - **A trial round at this size went through** (2026-12-25, item 18;
+    `training/metrics/loop_trial_20261225/README.md`): 128 games and one step
+    in 1 hour 51 minutes, by itself, in the teaching's faster mode.
+  - **Before it:** the win estimate (next item), the card's memory and the
+    learning rate.
+  - **The card's memory.** The own games would stand aside whenever other
+    programs hold 3,000 MB of the card, which they often do. Two changes that
+    compute nothing otherwise should raise that to about 3,900 MB; they are
+    read on the card before they are merged (item 20, branch
     `feature/server-reads-the-copy-alone`).
-  - **Its learning rate is checked first** (registered 2026-12-25,
+  - **The learning rate is checked first** (registered 2026-12-25,
     `docs/own_games_rate_prereg_20261225.md`). The small loop's 1e-5 may
     not suit a network ten times larger: at twice the right rate self-play
     gains nothing. The network is pushed by the luck of self-play's steps
@@ -959,7 +958,7 @@ both sides, 3,200 decisive games on the same seeds:
           programs reached 3,814 MB. The tool saved, ended and went on
           in turn at 2,429 to 2,557 MB, then kept its layers together
           again from step 2,000. Departure 10's check 2 passes.
-        - **From step 9,000 on** a process in turn recomputes the layers of
+        - **Since step 9,001** a process in turn recomputes the layers of
           its largest time steps only, and the teaching's level is 4,200 MB
           (item 19, 2026-12-25).
       - **Read on 2026-12-15 at 08:50: the second leg's match, and
