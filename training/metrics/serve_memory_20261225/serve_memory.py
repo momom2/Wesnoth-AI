@@ -94,6 +94,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     servers = result["held_mb"]
     result.update(together_mb=sum(servers), served=last_counters(a.out / "games"))
     (a.out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    for log in (a.out / "games").glob(".inference_server_*.log"):       # whether the weights left the card
+        shutil.copy(log, a.out / log.name.lstrip("."))
     shutil.rmtree(a.out / "games", ignore_errors=True)
     print(json.dumps(result))
     well = result["ended_by_itself"] is None and not result["stepped_aside"] and not result["display_resets"]

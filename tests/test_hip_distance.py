@@ -291,6 +291,26 @@ def test_a_distance_networks_fused_fp16_loop_matches_fp32(heads):
 
 
 @rocm
+def test_a_server_with_the_term_serves_the_same_without_the_trunks_float32_weights():
+    """What tests/test_hip_kernels.py asks of a network without the term: the
+    weights leave the card and the fused loop's answers stay the same to
+    the bit. The larger network has the term."""
+    model, streams, places = _network(4, seed=14)
+
+    def fp16():
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
+            return model.forward_streams(*streams, places=places).float32()
+    before = fp16()
+    weights = sum(p.numel() * p.element_size() for p in model.encoder.parameters())
+    held = torch.cuda.memory_allocated()
+    assert model.release_trunk_weights(DEV)
+    assert held - torch.cuda.memory_allocated() >= weights
+    after = fp16()
+    for f in FIELDS:
+        assert _worst(after, before, f)[0] == 0.0, f
+
+
+@rocm
 @pytest.mark.parametrize("heads", [4, 2])
 def test_a_distance_networks_fp16_gradients_match_fp32(heads):
     """With a gradient wanted in eval mode (the gradient pass's case), the

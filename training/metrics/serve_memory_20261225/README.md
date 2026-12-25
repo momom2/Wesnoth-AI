@@ -1,4 +1,4 @@
-# What the larger network's own games hold of the card (registered 2026-12-25, not read yet)
+# What the larger network's own games hold of the card (registered 2026-12-25, read in part on 2026-12-26)
 
 **What it is for.** The network's own games (step 7 of
 `docs/large_network_prereg_20261204.md`) stand aside while the other programs
@@ -57,6 +57,35 @@ largest part, less 500 MB, rounded down to 100. The trial's whole round is the
 measure: its games against a past self held 4,598 MB and its pass 3,774, each
 less what these readings save on it (for the pass, see 4). Expected: about
 3,900 MB, set by the pass.
+
+## Read at the first stop of the night (2026-12-26, 00:12 to 00:36)
+
+| Reading | On the pin's code | On this one |
+|---|---|---|
+| 1. The card's tests | | 29 pass |
+| 2. The two servers | 2,468 and 2,369 MB | 2,516 and 2,496 MB |
+| 3. Positions served in 270 s | 13,787 | 13,767 |
+| 4. The pass, every layer kept | | 4,106 MB, 381 s |
+| 4. The pass, the largest time steps recomputed | | 3,375 MB, 433 s |
+
+- **The pass (4): all 188 parameters' gradients are the same to the bit,** and
+  so are the forwards' sums. Half of this group's time steps are recomputed,
+  for 14% more time. In the trial's round they hold 5% of the tokens, which
+  makes about 1%. The pass's part of the level is 3,375 MB.
+- **The servers (2) hold no less, because nothing had left the card.** The
+  change's own condition passed over a network with the attention's distance
+  term, and the larger network has that term. The card's test had a network
+  without it, and the server said nothing. So the second reading repeats the
+  first: it says how far two of them part, 175 MB for the two servers
+  together.
+- **Mended at 00:38.** The fused float16 loop serves such a network too, from
+  the same copy alone, wherever the term has its kernel. The condition now
+  asks for that kernel. The server says either way whether the weights left,
+  and `tests/test_hip_distance.py` asks the first test's question of a network
+  with the term.
+- **Read again at the night's second stop, by the same rule:** the two servers
+  must hold at least 1,000 MB less together than the 4,837 MB on the pin's
+  code. Expected: about 3,700.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 

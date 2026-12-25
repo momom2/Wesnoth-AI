@@ -1007,11 +1007,9 @@ class WesnothModel(nn.Module):
             raise NotImplementedError("a network with the distance term runs packed_trunk or the fused fp16 "
                                       "loop: not the fp8 loop, the bf16 trunk modes, the compiled loop or a "
                                       "training trunk mode")
-        head_dim = self.d_model // self.encoder.layers[0].self_attn.num_heads
         # The fused loop has no backward: a gradient wanted by the table alone takes packed_trunk too.
         table_grad = torch.is_grad_enabled() and self.distance_table.requires_grad
-        if (not table_grad and self._hip_fp16_inference(x)
-                and hip_distance_applies(x.device, torch.float16, head_dim)):
+        if not table_grad and self._hip_fp16_inference(x) and self._hip_distance_serves(x.device):
             return self._run_hip_fp16_trunk(x, index, distance)
         return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
 
@@ -1138,6 +1136,12 @@ class WesnothModel(nn.Module):
         head_dim = self.d_model // self.encoder.layers[0].self_attn.num_heads
         return (hip_add_layer_norm_applies(x.device, self.d_model)
                 and hip_varlen_applies(x.device, torch.float16, head_dim))
+
+    def _hip_distance_serves(self, device: torch.device) -> bool:
+        """Whether the fused fp16 loop has a kernel for this network's
+        distance term on `device`."""
+        return hip_distance_applies(device, torch.float16,
+                                    self.d_model // self.encoder.layers[0].self_attn.num_heads)
 
     def _run_hip_fp16_trunk(self, x: torch.Tensor, index,
                             distance: Optional[DistanceTerm] = None) -> torch.Tensor:
@@ -1329,7 +1333,8 @@ class WesnothModel(nn.Module):
         afterwards fails: they are then on another device than its input."""
         x = torch.zeros(0, self.d_model, device=device)
         with torch.no_grad(), torch.autocast(device.type, dtype=torch.float16):
-            if self.infer_compile_packed or self.attention_distance or not self._hip_fp16_inference(x):
+            if (self.infer_compile_packed or not self._hip_fp16_inference(x)
+                    or self.attention_distance and not self._hip_distance_serves(x.device)):
                 return False
         self._weight_copy(torch.float16, torch.float32, x.device)
         self.encoder.to("cpu")
