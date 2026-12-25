@@ -40,7 +40,12 @@ Two parts of a round set that level:
    every layer kept, then with those of the time steps of 2,750 tokens or more
    recomputed. It was to be read from the teaching, which recomputes them only
    while the other programs hold 3,400 MB or more. They hold less tonight.
-   - What it holds sets the pass's part of the level.
+   - What it holds sets the pass's part of the level. The two games
+     (seeds 100001045 and 100001089, 2,127 decisions) have time steps of up
+     to 4,417 tokens, where the trial round's largest has 3,774. So that part
+     is never taken to be less than what the pass holds here with its largest
+     time steps recomputed (added at 23:39, with the stop asked for and
+     nothing read).
    - The two gradients should be the same to the bit. On this card that has
      been read with every time step's layers recomputed, not with some. Should
      a parameter's differ by more than 1 part in 1,000 of its size, neither the
@@ -50,7 +55,8 @@ Two parts of a round set that level:
 **Then** the level of the network's own games is 8,176 MB less the round's
 largest part, less 500 MB, rounded down to 100. The trial's whole round is the
 measure: its games against a past self held 4,598 MB and its pass 3,774, each
-less what these readings save on it. Expected: about 3,900 MB, set by the pass.
+less what these readings save on it (for the pass, see 4). Expected: about
+3,900 MB, set by the pass.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 
