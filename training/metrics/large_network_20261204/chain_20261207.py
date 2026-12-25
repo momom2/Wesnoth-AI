@@ -321,7 +321,9 @@ class Chain:
         decisions a group, and time cuts for a round of about 2.5 hours. A
         forward is capped as in the legs' matches. Step 7 was registered at
         32 positions: the two servers of the games against a past self would
-        not fit beside the other programs there.
+        not fit beside the other programs there. For the same reason the pass
+        recomputes the layers of its largest time steps in turn, as the
+        teaching's does with the card short.
 
         While LAUNCH_WAIT stands in the teaching's folder, its cause is not
         found, and the loop's pass runs on the same card: it is started
@@ -345,7 +347,8 @@ class Chain:
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start["checkpoint"],
             "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
-            "--max-batch", str(FORWARD_CAP), "--match-games-per-h", "600", "--play-cut-min", "120",
+            "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM),
+            "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
             "--keep-awake"] + mode + YIELD_OWN)
         log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")

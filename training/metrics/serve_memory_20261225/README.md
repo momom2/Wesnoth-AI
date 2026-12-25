@@ -1,0 +1,45 @@
+# What the larger network's own games hold of the card (registered 2026-12-25, not read yet)
+
+**What it is for.** The network's own games (step 7 of
+`docs/large_network_prereg_20261204.md`) stand aside while the other programs
+hold 3,300 MB of the card or more. Since the evening of 2026-12-24 they hold
+about 3,700 MB, so those games would not run at all, where the teaching does.
+Two parts of a round set that level:
+
+- the games against a past self, which serve two networks of this size at
+  once: 2,172 MB each (2026-12-14);
+- the pass over the games, whose layers are all kept together: 4,003 MB at
+  most in the teaching.
+
+**Two changes.** Neither changes what is computed.
+
+1. **A server gives up the trunk's float32 weights** (604 MB of the network's
+   640). On this card every forward it runs reads their float16 copy and
+   nothing else (`WesnothModel.release_trunk_weights`,
+   `tools/eval_inference_server.py`).
+2. **The loop's pass can recompute the layers of its largest time steps**
+   (`scripts/simple_loop_local.py --recompute-layers-from`), as the teaching
+   does from step 9,000 on (item 19 there). What that holds is read from the
+   teaching.
+
+**What is read,** at a stop of the run, beside no other job on the card:
+
+1. **The answers.** `tests/test_hip_kernels.py` under the ROCm venv. A small
+   network's answers must be the same to the bit before and after the change,
+   and the card must hold less by those weights' size. One failure, and the
+   change is dropped.
+2. **The memory.** `serve_memory.py`, five minutes each on the code of the
+   run's pin and on this one: the games of a round against a past self,
+   between the averages kept at steps 7,000 and 8,000. It decides: a server
+   must hold at least 500 MB less than on the pin's code. Expected: 604 MB
+   less, about 1,570 MB each.
+3. **The pace** is noted from the servers' own counters, and decides nothing:
+   the forwards are the same.
+
+**Then** the level of the network's own games is 8,176 MB less the round's
+largest part, less 500 MB, rounded down to 100. Expected: about 3,900 MB, set
+by the pass.
+
+Running it, under the pause of `scripts/move_pin.py` or with the card free:
+
+    $env:HIP_VISIBLE_DEVICES=1; .venv\Scripts\python.exe training\metrics\serve_memory_20261225\serve_memory.py <A> <B> <new folder> [--code <checkout>]
