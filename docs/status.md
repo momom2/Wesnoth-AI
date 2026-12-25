@@ -572,6 +572,12 @@ both sides, 3,200 decisive games on the same seeds:
     that compute nothing otherwise should raise that to about 3,900 MB; they
     are read on the card before they are merged (item 20, branch
     `feature/server-reads-the-copy-alone`).
+  - **Its learning rate is checked first** (registered 2026-12-25,
+    `docs/own_games_rate_prereg_20261225.md`). The small loop's 1e-5 may
+    not suit a network ten times larger: at twice the right rate self-play
+    gains nothing. The network is pushed by the luck of self-play's steps
+    and plays two matches, about 75 minutes at a stop of the teaching. They
+    set the rate.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row

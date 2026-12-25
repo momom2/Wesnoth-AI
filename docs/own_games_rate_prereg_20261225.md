@@ -1,0 +1,163 @@
+# How large should self-play's steps be for the larger network?
+
+**Status:** registered 2026-12-25, before anything below is read. Nothing
+here waits for the user's word: the learning rate is "the one number
+expected to be tuned, and a change is a numbered departure"
+(`docs/simple_loop_prereg_20261117.md`).
+
+## In short
+
+The larger network's own games (step 7 of
+`docs/large_network_prereg_20261204.md`) are planned at the small loop's
+learning rate, 1e-5. Nobody has checked that this rate suits a network ten
+times larger. If it is twice too high, weeks of self-play gain nothing. If
+it is half what it should be, they gain a quarter less than they could. Step
+7's own matches, one about every 33 hours with an error of 13 Elo, would
+need weeks to show either. Two matches at a stop of the teaching, about 75
+minutes in all, set the rate beforehand.
+
+## The idea
+
+- **A step is mostly luck.** Each round, 128 games push every weight one
+  small step. Most of that push depends on which games happened to be
+  played, and a small part is what the games teach. The small loop's
+  weights moved as luck alone would move them, apart from a small common
+  direction (`docs/status.md`, "What the small loop's steps add up to").
+- **Lessons add up, and luck wanders.** Lessons point the same way round
+  after round. Luck points somewhere else each time: after 100 rounds it has
+  gone as far as 10 steps in a line, not 100. But a trained network pushed
+  in a random direction plays worse.
+- **So there is a best rate.** At twice the rate a round teaches twice as
+  much, and its luck costs four times as much.
+- **What luck costs can be read without waiting for it:** push the network
+  by luck alone, and let it play.
+
+## What is read
+
+The trial round of 2026-12-25 (`training/metrics/loop_trial_20261225/`)
+takes one self-play step from the average of the teaching's weights at step
+9,000. Self-play would start from such a network. That one step is nearly
+all luck, so it serves here as the push.
+
+1. **Beside the run, on the processor (about two hours at idle priority):**
+   the network with that step taken 10 times over, and with it taken back 10
+   times over (`networks.py`). How far do its choices move? That is the KL
+   from the network as it stands to the pushed one, per decision, on the
+   first four of the teaching's eight held-out games (2,642 decisions;
+   `kl.py`). The two ways are averaged.
+2. **In games, at a stop of the run (about 75 minutes):** the same with the
+   step taken n times over. n is chosen so that this KL is about 0.15 nats:
+   n = 10·√(0.15 / the KL of reading 1), rounded, never under 5 nor over 40.
+   Each of the two pushed networks plays 400 games against the reference as
+   the legs' matches do, on the first and the second half of the seeds of
+   step 9,000's match (`matches.py`).
+
+   **L** is what the push costs: the Elo of the network as it stands (+113.1
+   ± 12.9) minus that of the two together. Its error is about 15 Elo, since
+   all play the same seeds.
+
+**Why both ways:** what the step teaches helps one of the two and hurts the
+other. Their mean leaves the cost of having been pushed.
+
+**Why 0.15 nats:** averaging the teaching's weights took away 0.118 nats of
+such luck at step 7,000 and gained 54.6 ± 17.8 Elo
+(`training/metrics/ema_match_20261221/prereg.md`). That is 464 Elo a nat, so
+0.15 nats should cost about 70 Elo: enough for two matches to see.
+
+## The rule
+
+**The rate is 3e-6 · n / √L, rounded down to one figure.** Where L comes out
+under 30 Elo, two of its errors, 30 is used.
+
+| L, Elo lost | n = 5 | n = 10 | n = 20 | n = 40 |
+|---|---|---|---|---|
+| 30 or less | 2e-6 | 5e-6 | 1e-5 | 2e-5 |
+| 60 | 1e-6 | 3e-6 | 7e-6 | 1e-5 |
+| 100 | 1e-6 | 3e-6 | 6e-6 | 1e-5 |
+| 150 | 1e-6 | 2e-6 | 4e-6 | 9e-6 |
+
+Step 7 then starts at that rate, higher or lower than 1e-5, by a numbered
+departure. It stays one rate for every weight.
+
+Where the rule comes from:
+
+- **At the best rate, luck takes half of what a round teaches.** Then luck
+  costs just as much as the network gains. (At x times 1e-5 the lessons
+  bring g·x, for some g, and luck takes K·x². What is left is largest at x =
+  g/2K, where it is K·x².)
+- **The network should gain about 0.13 Elo a round:** what the small one
+  gained between +140, where step 7 should start, and +190 (398 to 488
+  rounds, `training/metrics/self_play_timing_20261222/from_average_9000.txt`).
+  So the rate to look for is the one whose luck costs 0.13 Elo a round.
+- **At 1e-5 a round's luck costs 1.5 · L / n²,** since n steps in a line go
+  as far as the luck of n² rounds. The 1.5: an optimizer's first step moves
+  every weight alike. Later ones follow the games more closely, and move
+  play 1.3 to 1.9 times as much at the same length (five made-up networks,
+  `first_step.py`).
+- **Rounded down,** because half the best rate still keeps three quarters of
+  the gain, and twice the best rate keeps none of it.
+
+Tried on the small loop, whose luck is on record (6e-4 nats a round,
+`training/metrics/players_kl_20261219/pairs.jsonl`; 0.28 Elo a round at the
+price above), it gives 7e-6. That loop ran at 1e-5 and gained.
+
+**If the rate is still too high,** the matches stand still. So when a
+straight line through the last eleven matches (160 rounds, about two weeks)
+does not rise, the rate is halved, by a numbered departure. This also covers
+the later stages, where the gains shrink and the best rate with them.
+
+**My guess** is a rate between 2e-6 and 2e-5. Two arguments disagree. Ten
+times more weights make a step about three times longer, which asks for about
+2e-6. But in the teaching one step carries the luck of about 60 such rounds,
+and the luck of its last 5 to 25 steps together costs only 0.09 to 0.17
+nats, which asks for about 1.3e-5.
+
+## Kill criteria
+
+- A display reset ends the matches. Each is cut at 60 minutes. If one of the
+  two has fewer than 300 decisive games, its missing games are played at a
+  later stop, and nothing is decided before. (After a reset, the STOP file
+  in the match's folder is deleted first.)
+- If one game-side holds more than half of reading 1's KL, that KL says
+  little about the other games, and n is 20. (In November a step whose KL
+  sat on a few game-sides cost nothing in games:
+  `docs/trunk_step_match_prereg_20261111.md`.)
+- If the trial takes no step, both readings wait for the next trial. The
+  trial's two networks are kept until the matches are read.
+- If step 7 starts before the matches are read, the rule is used with L = 70
+  and the n that reading 1 gives. Without reading 1 either, 1e-5 stays.
+
+## What it does not show
+
+- **That the larger network gains what the small one did.** Two known
+  differences work against each other: its win estimate is poorer (a round
+  teaches about 0.7 as much, `training/metrics/value_probe_20261222/`), and
+  most of the small one's climb was at λ = 1, where step 7 plays at the 0.99
+  that should teach more. If it gains half as much, the best rate is 0.7
+  times the rule's.
+- **That luck's cost keeps adding up.** Self-play may pull its network back
+  where luck has hurt it. The loss then levels off, and a higher rate would
+  do better, with an average of the weights as the player, as in the
+  teaching. Step 7's own stored networks can tell once there are some.
+- **That the cost grows with the square of the rate.** One size of push is
+  played, and one round's luck.
+- **What another rate does to the win estimate,** which learns at the same
+  one.
+
+**Step 7's own test will mostly say nothing.** It asks its matches at rounds
+128, 144 and 160 to stand about 45 Elo above the first. At 0.13 Elo a round
+the network has gained about 20 by then, so the test would fail more than
+nine times in ten, even at the right rate.
+
+## Results
+
+To be filled in, whatever they say.
+
+| Reading | Value |
+|---|---|
+| 1: KL at 10 steps, one way and the other | |
+| n | |
+| 2: the two matches, and L | |
+| The rate | |
+
+The programs are in `training/metrics/own_games_rate_20261225/`.

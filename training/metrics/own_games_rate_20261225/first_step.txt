@@ -1,0 +1,6 @@
+the KL that 100 rounds of settled steps make, over a first step's, at the same length:
+1 layers of 64, games' weights even: 1.35
+2 layers of 256, games' weights even: 1.86
+3 layers of 256, games' weights even: 1.32
+2 layers of 256, games' weights uneven: 1.58
+3 layers of 512, games' weights even: 1.47
