@@ -1,12 +1,17 @@
 """Move the run's pinned worktree to another commit, at a stop of its own.
 
-    python move_pin.py <pinned worktree> <its commit> <new commit> <teaching folder> "<why>"
+    python move_pin.py <pinned worktree> <its commit> <new commit> <teaching folder> "<why>" [-- <a program> ...]
 
 It writes a STOP, waits until the run's programs have ended at a step's
 edge, checks the new commit out, removes the STOP and starts the run's
 scheduled task, then watches until a step is logged. Where the run ends
 before that, the old commit comes back and the task is started again. Start
 it outside any session: closing a session ends the tasks it started.
+
+A program named after `--` has the card between the run's end and its start,
+for JOB_S at most, whatever comes of it. A display reset meanwhile writes
+LAUNCH_WAIT for the run, as one of the run's own does. With <new commit> the
+same as <its commit> that is all the stop is for.
 
 Refused, with nothing touched, unless the run is taking steps from the clean
 commit named, more than 100 of them before the next leg's end, with no STOP
@@ -34,13 +39,16 @@ from pathlib import Path
 
 import psutil
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.local_machine import display_resets_since, keep_awake, kill_tree, reset_reason  # noqa: E402
+
 WORDS = "pin move,"
 TASK = "Wesnoth AI - restart training at sign-in"
 # In parts, so that no command line that names this file's text holds them.
 RUN_NAMES = ("chain" + "_20261207.py", "teach" + "_legs_local.py", "teach" + "_local.py", "simple_loop" + "_local.py",
              "match" + "_local.py")
 LEG, MARGIN = 1000, 100
-LOOK_S, SAY_S, ALIVE_S, CHECKOUT_S = 5.0, 45 * 60.0, 90.0, 60.0
+LOOK_S, SAY_S, ALIVE_S, CHECKOUT_S, JOB_S = 5.0, 45 * 60.0, 90.0, 60.0, 2 * 3600.0
 STARTS = 5                       # of one commit: the launcher refuses while it sees a python that bears a run's name
 
 
@@ -176,39 +184,70 @@ def starts(worktree: Path, commit: str, teaching: Path) -> bool:
 def go_on(worktree: Path, old: str, new: str, teaching: Path) -> int:
     """From a STOP of this program's to a run that takes steps, on the new commit or else on the old: the exit
     status."""
-    commit = new
+    commit, going_back = new, False
     for _ in range(20):
         try:
             if not wait(ended, SAY_S):
                 say("the run's programs are alive: waiting on")
                 continue
-            said = not_to_remove(teaching, going_back=commit == old)
+            said = not_to_remove(teaching, going_back)
             if said:
                 say(f"THE RUN STANDS on a STOP that is not this program's: {said[:300]}")
                 return 3
             if starts(worktree, commit, teaching):
                 if (teaching / "LAUNCH_WAIT").exists():
                     say("LAUNCH_WAIT stands: the run waits for each launch until a session has read its cause")
-                return 0 if commit == new else 2
+                return 2 if going_back else 0
             say(f"back to {old}")
         except Exception:                   # noqa: BLE001 - whatever failed, the run must start again
             say(f"an error, back to {old}:\n" + traceback.format_exc())
-        commit = old
+        commit, going_back = old, True
     say("given up after twenty tries.", "The run's programs are alive" if run_alive() else "THE RUN STANDS")
     return 3
+
+
+def job(cmd, teaching: Path) -> None:
+    """The program `cmd` run once the run has ended, its words in this one's log, and every process of it ended after
+    JOB_S. Not started where another STOP stands by then: a person may want the card, or the run has halted."""
+    while not wait(ended, SAY_S):
+        say("the run's programs are alive: waiting on")
+    if not_to_remove(teaching, going_back=False):
+        say("the program is not started: a STOP that is not this one's stands")
+        return
+    say("the card is the program's:", " ".join(cmd))
+    began = time.time()
+    p = subprocess.Popen(cmd, stdout=sys.stdout.fileno(), stderr=subprocess.STDOUT)
+    try:
+        say(f"the program ended rc={p.wait(JOB_S)}")
+    except subprocess.TimeoutExpired:
+        kill_tree(p)
+        say(f"the program was cut at {JOB_S / 60:.0f} min")
+    resets = display_resets_since(began, strict=True)
+    if resets:
+        why = reset_reason(resets, "the program that had the card at a stop")
+        say("LAUNCH_WAIT for the run:", why)
+        with open(teaching / "LAUNCH_WAIT", "a", encoding="utf-8") as f:
+            f.write(f"move_pin.py, {time.strftime('%Y-%m-%d %H:%M:%S')}: {why}\n")
 
 
 def main() -> int:
     sys.stdout.reconfigure(errors="backslashreplace")
     worktree, old, new, teaching, why = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), sys.argv[5]
-    assert min(len(old), len(new)) >= 8 and worktree.is_dir() and teaching.is_dir()
+    cmd = sys.argv[7:]
+    assert min(len(old), len(new)) >= 8 and worktree.is_dir() and teaching.is_dir() and sys.argv[6:7] in ([], ["--"])
     no = refusal(worktree, old, new, teaching)
     if no:
         say("refused, nothing touched:", no)
         return 1
+    keep_awake()                            # the run's programs asked for it, and they end at the STOP
     with open(teaching / "STOP", "x", encoding="utf-8", newline="\n") as f:
         f.write(f"{WORDS} {time.strftime('%Y-%m-%d %H:%M')}: {why}; move_pin.py removes this file and starts the run\n")
     say("STOP written")
+    if cmd:
+        try:
+            job(cmd, teaching)
+        except Exception:                   # noqa: BLE001 - whatever failed, the run must start again
+            say("an error at the program's turn, the run starts again:\n" + traceback.format_exc())
     return go_on(worktree, old, new, teaching)
 
 

@@ -3,9 +3,11 @@ program's. Scratch repositories and a stand-in run: no program of the real run i
 lets go after a while, as in life; a foreign program makes the launcher refuse and is not the run."""
 import json
 import subprocess
+import sys
 import threading
 import time
 
+import psutil
 import pytest
 
 from scripts import move_pin as mp
@@ -131,27 +133,36 @@ def lock_the_index(run):
     later(3.0, lock.unlink)
 
 
-def remove_the_stop(run):
+def once_the_stop_is_written(run, act, seconds=0.0):
+    """`act` so many seconds after the program's STOP holds its line, however slow the machine is."""
+    stop = run.teaching / "STOP"
+
     def go():
-        while not (run.teaching / "STOP").exists():
+        while not (stop.exists() and stop.stat().st_size):
             time.sleep(0.02)
-        time.sleep(0.3)
-        (run.teaching / "STOP").unlink()
+        time.sleep(seconds)
+        act(stop)
     threading.Thread(target=go, daemon=True).start()
+
+
+def remove_the_stop(run):
+    once_the_stop_is_written(run, lambda stop: stop.unlink(), 0.3)
 
 
 def add_a_line(run):
     """A person adds a line under the program's STOP."""
-    def go():
-        while not (run.teaching / "STOP").exists():
-            time.sleep(0.02)
-        with open(run.teaching / "STOP", "a") as f:
+    def add(stop):
+        with open(stop, "a") as f:
             f.write("and leave it stopped\n")
-    threading.Thread(target=go, daemon=True).start()
+    once_the_stop_is_written(run, add)
 
 
 def reset_on_the_way(run):
-    later(0.12, lambda: run.halt("1 display-driver reset(s) during the leg to step 8000"))
+    once_the_stop_is_written(run, lambda stop: run.halt("1 display-driver reset(s) during the leg to step 8000"))
+
+
+def halts_on_the_way(run):
+    once_the_stop_is_written(run, lambda stop: run.halt("the gradient of step 7052 is not finite"))
 
 
 def fails_at(k, error, answer):
@@ -194,6 +205,8 @@ SCENES = {
     "a display reset on the new commit": ((3, False, "new", "new", "", True), {"behave": resets}),
     "a display reset on the way to the stop": (
         (3, False, "old", "old", "", True), {"prepare": reset_on_the_way, "reads_after": 0.5}),
+    "the run halts itself on the way to the stop": (
+        (3, False, "old", "old", "", True), {"prepare": halts_on_the_way, "reads_after": 0.5}),
     "a STOP stands at the start": (
         (1, False, "old", "old", "", True), {"prepare": lambda r: (r.teaching / "STOP").write_text("mine"),
                                              "after": 0.8}),
@@ -205,10 +218,11 @@ SCENES = {
 }
 
 
-@pytest.mark.parametrize("name", SCENES)
-def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, monkeypatch):
-    want, how = SCENES[name]
-    for limit, seconds in (("LOOK_S", 0.05), ("SAY_S", 2.0), ("ALIVE_S", 0.6), ("CHECKOUT_S", 6.0)):
+def play(how, tmp_path, monkeypatch):
+    """The scene from the program's start to its end: (exit, alive, the code the run takes steps on, the worktree's
+    commit, its changes, whether a STOP stands)."""
+    for limit, seconds in (("LOOK_S", 0.05), ("SAY_S", 2.0), ("ALIVE_S", 0.6), ("CHECKOUT_S", 6.0),
+                           ("JOB_S", how.get("job_s", 30.0))):
         monkeypatch.setattr(mp, limit, seconds)
     worktree, teaching, ids = tmp_path / "worktree", tmp_path / "teaching", []
     worktree.mkdir(), teaching.mkdir()
@@ -243,16 +257,61 @@ def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, mo
             raise subprocess.TimeoutExpired(cmd, 120)
         return subprocess.CompletedProcess(cmd, 0, "started", "")
     monkeypatch.setattr(mp.subprocess, "run", ran)
+    monkeypatch.setattr(mp, "display_resets_since", lambda t0, strict: how.get("resets", 0))
+    awake = []
+    monkeypatch.setattr(mp, "keep_awake", lambda: awake.append((teaching / "STOP").exists()))
     how.get("prepare", lambda r: None)(run)
-    monkeypatch.setattr(mp.sys, "argv", ["move_pin.py", str(worktree), *ids, str(teaching), "a test"])
+    commits = ids[:1] * 2 if how.get("the_same_commit") else ids
+    monkeypatch.setattr(mp.sys, "argv", ["move_pin.py", str(worktree), *commits, str(teaching), "a test",
+                                         *how.get("program", [])])
     try:
         rc = mp.main()
+        assert awake == ([] if rc == 1 else [False])               # held awake from before the STOP
         time.sleep(how.get("after", 0.3))
-        got = (rc, run.on, names[run.code], names[git(worktree, "rev-parse", "HEAD")[:8]],
-               git(worktree, "status", "--porcelain", "-uno"), (teaching / "STOP").exists())
+        return (rc, run.on, names[run.code], names[git(worktree, "rev-parse", "HEAD")[:8]],
+                git(worktree, "status", "--porcelain", "-uno"), (teaching / "STOP").exists())
     finally:
         run.quit = True
-    assert got == want
+
+
+@pytest.mark.parametrize("name", SCENES)
+def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, monkeypatch):
+    want, how = SCENES[name]
+    assert play(how, tmp_path, monkeypatch) == want
+
+
+# A program that has the card at the stop: it notes its process, whether the run has ended (LEG_OPEN goes just before)
+# and the STOP that stands, then does as the scene says.
+PROGRAM = ("import json, os, pathlib, sys, time; t = pathlib.Path(sys.argv[1]); "
+           "(t / 'program').write_text(json.dumps([os.getpid(), not (t / 'LEG_OPEN').exists(), "
+           "(t / 'STOP').read_text()[:9]])); ")
+PROGRAMS = {
+    "it ends": (MOVED, True, "", {"closing": 1.0}),
+    "it fails": (MOVED, True, "sys.exit(3)", {}),
+    "it outlasts its time": (MOVED, True, "time.sleep(60)", {"job_s": 2.0}),
+    "it cannot be started": (MOVED, False, None, {}),
+    "the commit stays": ((0, True, "old", "old", "", False), True, "", {"the_same_commit": True}),
+    "the commit stays and the run halts itself on the way": (
+        (3, False, "old", "old", "", True), False, "",
+        {"the_same_commit": True, "prepare": halts_on_the_way, "reads_after": 0.5}),
+    "the display resets meanwhile": (MOVED, True, "", {"resets": 1}),
+    "a person's line under the STOP comes first": (
+        (3, False, "old", "old", "", True), False, "", {"prepare": add_a_line, "closing": 0.5}),
+}
+
+
+@pytest.mark.parametrize("name", PROGRAMS)
+def test_a_program_has_the_card_between_the_runs_end_and_its_start(name, tmp_path, monkeypatch):
+    want, runs, does, how = PROGRAMS[name]
+    python = [sys.executable, "-c", PROGRAM + (does or ""), str(tmp_path / "teaching")]
+    cmd = ["no_such_program_here"] if does is None else python
+    assert play({**how, "program": ["--", *cmd]}, tmp_path, monkeypatch) == want
+    note = tmp_path / "teaching" / "program"
+    assert note.exists() == runs
+    if runs:
+        pid, the_run_had_ended, stop = json.loads(note.read_text())
+        assert the_run_had_ended and stop == "pin move," and not psutil.pid_exists(pid)
+    assert (tmp_path / "teaching" / "LAUNCH_WAIT").exists() == bool(how.get("resets"))
 
 
 def test_a_stop_after_the_legs_match_is_not_refused_for_the_steps_left(tmp_path, monkeypatch):
