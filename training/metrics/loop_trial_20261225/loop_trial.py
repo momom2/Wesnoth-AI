@@ -18,8 +18,9 @@ Started outside any session before the leg's match at <step>, from a clean check
 The teaching runs in the same mode as the loop's pass. So a fault here, a display reset, or a gradient of the mode's
 own writes LAUNCH_WAIT in the teaching's folder; and while 2 and 3 run, LEG_OPEN stands there in place of the STOP:
 if the machine goes down, the run's own task starts the run at the sign-in, from <its commit>, and that file makes it
-wait at each launch. The trial's programs step aside for the user's as the run's do. They end after MOST_HOURS, or when
-someone writes a STOP in the teaching's folder, and the run then stays stopped.
+wait at each launch. The trial's programs step aside for the user's as the run's do. They end after MOST_HOURS or
+MOST_WAIT_MIN of waiting for the card, or when someone writes a STOP in the teaching's folder; only then does the run
+stay stopped.
 
 <out>: loop/ (the loop's own folder), takes/, card.jsonl (the card's memory every SAMPLE_S seconds), result.json.
 Exit status: move_pin.py's (0: the run goes on from the new commit), 1 when refused or when another STOP stood.
@@ -52,6 +53,9 @@ from tools.eval_provenance import file_sha256  # noqa: E402
 from training.metrics.large_network_20261204 import chain_20261207 as chain  # noqa: E402
 
 MOST_HOURS = 5.0                  # by the clock, for the round and the takes: about 2.5 are expected
+# On end: twice the quiet time a tool waits for before it goes on. The loop needs more of the card than the teaching
+# (OWN_MB against TEACH_MB in chain_20261207.py), so it may wait where the teaching would go on.
+MOST_WAIT_MIN = 20.0
 SAMPLE_S = 5.0
 SETTLE_S = 5.0                    # after the last tool: Windows logs a reset once the card has not answered for 2 s
 CARD_MB, SPARE_MB = 8176, 500     # the card, and what the levels leave free (chain_20261207.py)
@@ -62,7 +66,24 @@ TOKEN_ROW, ROUNDING = "encoder.end_turn_token", 1e-3
 SHARED = (r"\GPU Process Memory(*)\Shared Usage",)
 PART = re.compile(r"^(\S+ \S+) round 1 (games \(self\)|games \(past\)|pass|step)[^:]*: "
                   r"(?:(?:tools|scripts)/|(not started, the GPU|the GPU yielded))")
+WAITS = re.compile(r"(\S+ \S+) .*?: (?:not started, the GPU|the GPU (?:yielded|is in use again))")
 say = move_pin.say
+
+
+def when(stamp: str) -> float:
+    return time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))
+
+
+def waited_min(log: Path) -> float:
+    """For how many minutes the tool that writes `log` has waited for the card on end: 0 while it runs. A wait writes
+    nothing but the lines of WAITS until its tool starts again."""
+    since = time.time()
+    for line in reversed(log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []):
+        waits = WAITS.match(line)
+        if waits is None:
+            break
+        since = when(waits.group(1))
+    return (time.time() - since) / 60
 
 
 def card(own) -> Optional[Dict]:
@@ -185,9 +206,6 @@ def verdict(waits: Dict, mode: Dict) -> str:
 def parts(out: Path) -> Dict:
     """Each part of the round, and `waiting` for the card: its minutes by the loop's log, and the card's memory over
     them."""
-    def when(stamp: str) -> float:
-        return time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))
-
     lines = (out / "loop" / "runner.log").read_text(encoding="utf-8", errors="replace").splitlines()
     marks = [(when(m.group(1)), "waiting" if m.group(3) else m.group(2)) for m in map(PART.match, lines) if m]
     if not marks:
@@ -223,6 +241,8 @@ def trial(teaching: Path, step: int, out: Path) -> None:
     def over() -> Optional[str]:
         if (teaching / "STOP").exists():
             return "a STOP stands in the teaching's folder"
+        if any(waited_min(out / part / "runner.log") > MOST_WAIT_MIN for part in ("loop", "takes")):
+            return f"past {MOST_WAIT_MIN:g} minutes of waiting for the card on end"
         return f"past {MOST_HOURS:g} hours" if time.time() > end else None
 
     def write(**more) -> None:

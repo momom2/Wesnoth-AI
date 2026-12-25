@@ -107,6 +107,12 @@ a match to show.
 - About two and a half hours of the teaching (some 95 steps).
 - Five hours by the clock at most: the round is then cut and the run starts
   again.
+- Twenty minutes of waiting for the card on end cut it too (added on
+  2026-12-25, 04:15). The loop waits where the other programs hold 3,300 MB
+  of the card, the teaching only where they hold 5,100 MB. That night they
+  held 3,723 MB: the trial would have waited its five hours, and the
+  teaching would have stood for them. A trial cut this way runs again at a
+  later leg's end.
 - A display reset or a fault of the pass ends the trial as it would end the
   loop.
 - After a start of the display driver the round goes on, its pass waiting at
