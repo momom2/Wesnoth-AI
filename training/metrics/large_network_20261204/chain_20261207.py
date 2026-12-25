@@ -31,13 +31,14 @@ one. No part starts while the machine's user's programs have the card
 (scripts/gpu_yield.py): 25% of an engine, or as much of its memory as
 would leave the part too little. That is 4,000 MB for the loop's parts
 (the registrations' departures of 2026-12-08: at 2,600 MB for every part,
-the desktop's ordinary programs held the rounds back), 5,100 MB for the
+the desktop's ordinary programs held the rounds back), 4,200 MB for the
 teaching's pass, 4,650 MB for a leg's match, and 3,300 MB for the
-larger network's own games (departure 6 of the larger network's
-registration, 2026-12-14, and OWN_MB below). A step of the teaching
-starts keeping its layers together under 3,400 MB, which is faster and
-takes more of the card, and the steps after it go on under 3,700 MB
-(departures 9 and 10, 2026-12-14). The copies of the teaching, and of
+larger network's own games (departures 6 and 19 of the larger network's
+registration, and OWN_MB below). A step of the teaching starts keeping
+its layers together under 3,400 MB, which takes more of the card, and
+the steps after it go on under 3,700 MB (departures 9 and 10,
+2026-12-14). Over that, the largest time steps alone recompute theirs in
+turn (departure 19). The copies of the teaching, and of
 the loop's pass in step 7, go in the kernels' queue, and the runtime
 waits at no copy and no launch, until anything goes wrong
 (scripts/unwaited.py, "The wait for the card";
@@ -92,19 +93,23 @@ MODE_ORDER_TEST = REPO / "training" / "metrics" / "pause_e_20261219" / "result" 
 LAST_ROUND, END_ROUND = 1027, 1040
 STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins
 # The card holds 8,176 MB. The loop's pass was read at 1,796 MB (2026-12-08): its level leaves it at least
-# that much. The teaching's pass was read at 4,845 MB (2026-12-04), and at 2,531 MB with each layer of a step
-# recomputed in turn (2026-12-14, departure 6 of the larger network's registration); a leg's match at
-# 2,988 MB with a forward capped at 8 positions, 2,172 of them the larger network's server. Their levels leave
-# each that much and 500 MB. Among the larger network's own games, those against a past self serve two such
-# networks at once: twice 2,172 MB by that reading, which 3,300 leaves with 500 more, and so it does the pass
-# with its layers kept together (4,003 MB, the teaching's highest to step 8,000).
-LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 5100, 4650, 3300
+# that much. The teaching's pass held up to 3,440 MB as long as it had met no time step of IN_TURN_FROM tokens (by
+# its log, 2026-12-14 to 12-24), and holds 2,600 with every time step's layers in turn; a leg's match held 2,988 MB
+# with a forward capped at 8 positions, 2,172 of them the larger network's server. Their levels leave each that much
+# and 500 MB. Among the larger network's own games, those against a past self serve two such networks at once: twice
+# 2,172 MB by that reading, which 3,300 leaves with 500 more, and so it does the pass with its layers kept together
+# (4,003 MB, the teaching's highest to step 8,000).
+LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 3300
 # A step of the teaching with its layers kept together was read at 3,702 MB on the largest group of a chunk, and
 # is 3,975 MB by the same formula for the heaviest step of 14 chunks (2026-12-14, departure 9): 8,176 less
-# that, less 500 MB. With more held by the other programs, a fresh process recomputes its layers in turn
-# (2,531 MB). A step starts keeping them together 300 MB lower, the margin departure 6 took over what the
-# other programs were seen to hold, so that a reading near the level does not turn the choice at every step.
+# that, less 500 MB. With more held by the other programs, a fresh process recomputes in turn the layers of the
+# time steps from IN_TURN_FROM tokens up. A step starts keeping them together 300 MB lower, the margin departure 6
+# took over what the other programs were seen to hold, so that a reading near the level does not turn the choice at
+# every step.
 KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
+# Time steps this large hold about 1.6% of the tokens: one more forward of their layers should cost 0.4% of the
+# time. With every time step's layers in turn, as until departure 19 (2026-12-25), a decision took 20 to 25% longer.
+IN_TURN_FROM = 2750
 FORWARD_CAP = 8        # positions a forward of the larger network's play holds at most, in every game it plays
 MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
@@ -300,7 +305,7 @@ class Chain:
             # Averages of the weights (tools/pg_ema.py), read on the probe's games every 500 steps: a leg's end, where
             # one of them plays the match, always has its reading.
             "--ema-decays", "0.99", "0.998", "--ema-probe-every", "500", "--device", "cuda",
-            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", "0",
+            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", str(IN_TURN_FROM),
             "--keep-layers-under-mb", str(KEEP_LAYERS_MB), "--keep-layers-until-mb", str(KEEP_LAYERS_UNTIL_MB)])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
