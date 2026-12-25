@@ -19,7 +19,8 @@ and would differ between the two runs.
 another folder than the run's (with `--after-step`, the step it holds),
 and `--layers-as-the-run` leaves the layers' choice to the run's own rule:
 together they take again, as the run would, steps whose readings are kept
-(the third taking of steps 2,475 to 2,490, 2026-12-16).
+(the third taking of steps 2,475 to 2,490, 2026-12-16). `--code` runs the
+tool of another checkout than this file's (the run's pinned worktree).
 
 The run must be stopped first (a STOP file in its directory, and its tool
 gone): one job is on the card at a time. Nothing is written in the run's
@@ -57,7 +58,8 @@ STATE = ("config.json", "log.jsonl", "state.pt", "pi.pt", "probe.jsonl")
 READINGS = ("decisions", "policy_ce", "value_ce", "grad_norm")
 RUN_TOOLS = ("chain_20261207", "teach_legs_local", "teach_local", "pg_teach", "match_local")
 # The level of the order test's registration: nothing runs without the
-# launches' wait while the other programs hold this much of the card.
+# launches' wait while the other programs hold this much of the card. One way
+# alone that waits at each launch may take the run's own level (--others-mb).
 OTHERS_MB = 3600.0
 
 
@@ -115,6 +117,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="the step that state holds (default: the last line of its log.jsonl)")
     ap.add_argument("--layers-as-the-run", action="store_true",
                     help="the run's own choice between the two ways of the layers (default: in turn)")
+    ap.add_argument("--code", type=Path, default=REPO, help="the checkout whose tool runs (default: this file's)")
+    ap.add_argument("--others-mb", type=float, default=OTHERS_MB,
+                    help="nothing starts or goes on while the other programs hold this much of the card")
     a = ap.parse_args(argv)
     state = a.state or a.run
     python, tool_args = last_start(a.run / "teach.log", a.layers_as_the_run)
@@ -135,12 +140,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"{a.out} is not empty")
         return 2
     require_visible_gpu()
-    policy = GpuYield(threshold=25.0, memory_mb=OTHERS_MB)
+    policy = GpuYield(threshold=25.0, memory_mb=a.others_mb)
 
     def theirs() -> Optional[str]:
         return policy.busy_now(tree_pids(os.getpid()))
 
     lines = {}
+
+    def taken_one_way(label: str) -> None:
+        """What one way alone took, on disk however it ended: the run takes the same steps later."""
+        (a.out / "result.json").write_text(json.dumps({"step": step, "way": label, "steps": lines[label]}, indent=1)
+                                           + "\n", encoding="utf-8")
+
     for label, _ in ways:
         why = theirs()
         if why:
@@ -151,24 +162,27 @@ def main(argv: Optional[List[str]] = None) -> int:
         for name in STATE:
             if (state / name).exists():
                 shutil.copyfile(state / name, d / name)
-        t0 = time.time()
+        t0, stopped = time.time(), None
         try:
-            rc = run_tool(a.out, label, cmds[label], f"{label}.log", a.cut_min, python, poll=theirs, poll_s=30.0,
-                          cwd=REPO)
+            # Two samples in a row, as the run's own steps ask before they give the card up.
+            rc = run_tool(a.out, label, cmds[label], f"{label}.log", a.cut_min, python,
+                          poll=lambda: policy.step_aside(tree_pids(os.getpid())), poll_s=30.0, cwd=a.code)
         except ToolStopped as e:
-            print(f"{label}: stopped ({e})")
+            rc, stopped = 2, e
+        rows = [json.loads(line) for line in (d / "log.jsonl").read_text(encoding="utf-8").splitlines()]
+        lines[label] = [r for r in rows if int(r["step"]) > step]
+        if len(ways) == 1:
+            taken_one_way(label)
+        if stopped is not None:
+            print(f"{label}: stopped ({stopped})")
             return 2
         resets = display_resets_since(t0)
         if rc != 0 or resets:
             print(f"{label}: the tool ended rc={rc}, display resets {resets}: nothing more is run")
             return 5
-        rows = [json.loads(line) for line in (d / "log.jsonl").read_text(encoding="utf-8").splitlines()]
-        lines[label] = [r for r in rows if int(r["step"]) > step]
         (d / "state.pt").unlink()                        # 2 GB each: the readings are what is kept
     if len(ways) == 1:
         (label, rows), = lines.items()
-        (a.out / "result.json").write_text(json.dumps({"step": step, "way": label, "steps": rows}, indent=1) + "\n",
-                                           encoding="utf-8")
         print(f"{len(rows)} steps taken one way ({label}): nothing is compared here")
         return 0 if len(rows) == a.steps else 1
     same = True

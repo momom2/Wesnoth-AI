@@ -344,8 +344,9 @@ The user's, with dates. Ask before acting against one.
     counters, for every runner's yield check and the teaching's choice of
     layers, and the event logs, for the teaching's guard), `move_pin.py`
     (moves the run's pinned worktree to another commit at a stop of its
-    own, and starts the run again whatever fails), `restart_desktop.ps1`
-    (a restart that comes back with nobody at the keyboard);
+    own, or gives the card to a program there, and starts the run again
+    whatever fails), `restart_desktop.ps1` (a restart that comes back with
+    nobody at the keyboard);
   - the desktop's, of the earlier rounds: `selfplay_t1_local.py`,
     `stage_c_local.py`, `p_local.py`, `rounds_local.py`, `chain_local.py`;
   - the box's: `rent_box.py`, `scripts/box/`, `*_box.sh`;
