@@ -103,16 +103,18 @@ where things stand.
     - **The mode stays,** though the criterion asks for the old way back at
       the next stop (item 16, change 6, 2026-12-25). The fix is in the run
       since step 9,001. From there on a step computed twice must come out the
-      same to the bit. By step 9,900, 16 steps are also computed with the
-      wait at each launch. One difference, and the run waits at each launch.
+      same to the bit. One difference, and the run waits at each launch.
+    - **16 steps computed with the wait at each launch came out the same to
+      the bit** (2026-12-26, steps 9,058 to 9,073).
     - **A pass of self-play came out the same to the bit** in the mode and
       twice with the waits, on two games (2026-12-25, the trial's takes).
   - **It shares the card with the user's programs.** A process that starts
     with less than 3,400 MB held by them keeps its layers together until they
     hold 3,700. Any other recomputes them, which cost 20 to 25% a decision
     over steps 8,416 to 8,879. Since step 9,001 only the largest time steps
-    would be, which should cost half a percent (not read yet: the card has had
-    room). The run waits from 4,200 MB on, not 5,100 (item 19).
+    would be, which should cost half a percent (not read in the run yet: the
+    card has had room; self-play's pass gave the same gradient that way). The
+    run waits from 4,200 MB on, not 5,100 (item 19).
   - **Its earlier moves and stops** (2026-12-16 to 2026-12-21) are in
     `docs/archive/status_run_moves_20261221.md`.
 - **The small loop** is stopped at round 1040, on the user's word. Its
@@ -595,8 +597,9 @@ both sides, 3,200 decisive games on the same seeds:
     games the first step should add about 0.04 to the 0.7 (between 0 and
     0.08), and the second is very likely needed. On the network's own 16
     games the odds' lesson carries: +0.063 ± 0.010, where today's lesson
-    given the same way adds +0.014 ± 0.015. The average of step 8,000 reads
-    0.752 ± 0.024 (step 7,000's 0.733) on that scale.
+    given the same way adds +0.014 ± 0.015. The averages of steps 7,000 to
+    9,000 read 0.733, 0.752 and 0.739 on that scale: copying alone does not
+    raise it.
   - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").

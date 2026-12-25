@@ -106,6 +106,13 @@ straight line through the last eleven matches (160 rounds, about two weeks)
 does not rise, the rate is halved, by a numbered departure. This also covers
 the later stages, where the gains shrink and the best rate with them.
 
+- **Changed on 2026-12-25 at 23:50, before the matches: the line goes through
+  the matches at the present rate, eleven at least and the last sixteen at
+  most.** Read again at every match, a line through the last eleven alone
+  halves a right rate within 480 rounds in half of all runs (`halving.py`, by
+  draws). The new form does so in 8%. It catches a rate twice too high within
+  320 rounds in 91% of them, where the old one did in 99%.
+
 **My guess** is a rate between 2e-6 and 2e-5. Two arguments disagree. Ten
 times more weights make a step about three times longer, which asks for about
 2e-6. But in the teaching one step carries the luck of about 60 such rounds,
@@ -148,6 +155,12 @@ nats, which asks for about 1.3e-5.
 128, 144 and 160 to stand about 45 Elo above the first. At 0.13 Elo a round
 the network has gained about 20 by then, so the test would fail more than
 nine times in ten, even at the right rate.
+
+- **So the departure that sets the rate puts another test in its place**
+  (added on 2026-12-25 at 23:50): the loop trains the larger network once a
+  straight line through its last twenty matches rises by more than three of
+  its errors. At 0.13 Elo a round that is four of them, after 304 rounds or
+  about 25 days.
 
 ## Results
 

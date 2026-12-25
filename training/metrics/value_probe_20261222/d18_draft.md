@@ -47,9 +47,9 @@ weights kept at a leg's end, on the first 56 game-sides. The forecast, the
 line, the second look and the undoing are written there.
 
 - **Its base is read before the stop** and written into the departure: the
-  0.998 average kept at the last leg's end before it. Step 8,000's, read
-  on 2026-12-24, is **0.752 ± 0.024** (`pace_base_8000.txt`). It is the base
-  if the stop comes before step 9,000.
+  0.998 average kept at the last leg's end before it. Step 9,000's, read
+  on 2026-12-26, is **0.739 ± 0.022** (`pace_base_9000.txt`). It is the base
+  if the stop comes before step 10,000.
 - **Kill criteria.** The head's lesson does not touch the moves, so any of
   these is a bug. The pin goes back at once and the cause is read:
   - the 0.99 average's KL on the probe rises by more than 0.02 from one

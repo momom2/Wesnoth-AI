@@ -3875,6 +3875,17 @@ session to read it.
         and the kinds' table only if one of its time steps holds more than
         3,072 tokens. Without a trial the 16 steps and the first steps taken
         again read them.
+      - **Read on 2026-12-26: the 16 steps agree to the bit.** Steps 9,058 to
+        9,073 (14,482 decisions) were computed with the wait at each launch
+        from 23:41 on, and in the mode from 00:37 on. Losses, loss scale,
+        `grad_norm` and every group's update are the same. So the mode stays,
+        and only the steps taken twice are read from here on.
+        - The wait cost 41% more time a decision (113.7 ms against 80.5).
+        - What it leaves open is as written above: a fault that strikes once
+          in 23 steps would have shown with a chance of about one in two.
+        - The kinds' table repeats on the card too: one group of self-play
+          games with 230 time steps over 3,072 tokens gave the same gradient
+          to the bit twice (item 20, "Read at the first stop").
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -4240,6 +4251,10 @@ session to read it.
       change. Taking the choice out is then a change of its own.
     - **Not run on the card before it:** a pass with some time steps in turn
       and the others kept together.
+      - **Run on 2026-12-26** by the own games' pass (item 20): the gradient
+        is the same to the bit, and a token of a time step in turn costs 22%
+        more. On the teaching's 1.9% of such tokens that is the half a
+        percent above.
 20. **2026-12-25 (target: before step 7, at a later move of the pin). The
     network's own games are to ask less of the card.**
     - **Why.** Step 7's games stand aside from 3,300 MB held by the other
@@ -4283,6 +4298,24 @@ session to read it.
       part of the level is what the trial's pass held less what the reading
       saves, but never less than what the pass holds over these games with
       its largest time steps recomputed.
+    - **Read at the first stop (2026-12-26, 00:12 to 00:36; the table is in the
+      branch's note).**
+      - **The pass: 3,375 MB** with its largest time steps recomputed, 4,106
+        with every layer kept, and the gradients of all 188 parameters the
+        same to the bit. So its part of the level is 3,375 MB. Over a round it
+        should take about 1% longer.
+      - **The servers held no less, because nothing had left the card:** 2,516
+        and 2,496 MB, against 2,468 and 2,369 on the pin's code. The change's
+        own condition passed over a network with the distance term, and this
+        network has it. By the letter of the rule the branch would be dropped.
+        But the old code was read twice there, which says nothing about the
+        change.
+    - **Change 3 (2026-12-26, 00:38). The servers are read once more.** The
+      condition is mended (91568bd8), and the card's tests now ask a network
+      with the term as well. They and the two servers are read again at the
+      stop of the two matches, by the same rule: together at least 1,000 MB
+      less than the 4,837 on the pin's code. If not, the servers' part of the
+      branch is dropped. The pass's stays.
 
 ## Results
 
@@ -9908,3 +9941,15 @@ they raise it.
     with the wait at each launch (item 16, change 6) with the servers' memory
     (item 20), and two matches that set the learning rate of the own games
     (`docs/own_games_rate_prereg_20261225.md`).
+- **2026-12-26, 00:57: the 16 steps agree to the bit, and the run stays in the
+  faster mode** (item 16, change 6, "Read"). The run stood from 23:41 to 00:37
+  at step 9,057, on the same pin.
+  - At the same stop: the own games' pass with its largest time steps
+    recomputed holds 731 MB less and gives the same gradient to the bit. The
+    servers' part of item 20 had no effect, by a mistake in its condition. It
+    is mended and read again (item 20, change 3).
+  - **The rate of the own games, reading 1:** twelve of the trial's steps make
+    the push, and step 7 will start below the planned 1e-5 whatever the
+    matches say (`docs/own_games_rate_prereg_20261225.md`).
+  - **Next:** the second stop of the night, with the two matches and the
+    servers.

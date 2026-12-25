@@ -218,6 +218,11 @@ estimate reads 0.74 ± 0.03.
      line's pace 0.792. Two readings do not show a rise. If there is one, a
      leg of plain copying brings it, and the first step's rule below cannot
      tell it from the change's.
+   - **The 0.998 average of step 9,000, read at 00:49 on 2026-12-26**
+     (`pace_base_9000.txt`): a pace of **0.739 ± 0.022** on the same 56
+     game-sides, 0.013 ± 0.009 under step 8,000's. Its error is 0.615, its
+     line's pace 0.793. So over three averages the pace stands at 0.73 to
+     0.75, and plain copying shows no rise.
 3. **Step 3,000's network** on the same 56 game-sides: whether copying the
    moves has been teaching its rows who is winning. *If the line from the
    global row explains at least 5 points more at step 6,000 than at step
@@ -487,9 +492,9 @@ over steps 5,201 to 8,000), the 0.998 average's by 0.006.
    - It decides nothing about the moves and leaves the averages' reading
      (item 15) as it is.
    - **Before it,** the pace of the 0.998 average of the last leg's end is
-     read, and written with the forecast. Step 8,000's reads 0.752 ± 0.024
-     (reading 2; step 7,000's 0.733 ± 0.023). If the change comes after step
-     9,000, that step's is read in its place.
+     read, and written with the forecast. Step 9,000's reads 0.739 ± 0.022
+     (reading 2; the two before it 0.752 and 0.733). If the change comes after
+     step 10,000, that step's is read in its place.
    - **Forecast:** +0.04 over that, between 0 and +0.08, at the first leg's
      end with 900 steps or more behind the change.
    - **Kept** if the pace there is above it by more than two standard errors
@@ -551,8 +556,8 @@ and its first 20 steps are read for time and memory.
 **The outputs behind these figures,** each named after its program:
 `pace.txt` and `rows.txt` (the 56 game-sides), `pace_112.txt`,
 `rows_112.txt` and `line_by_games.txt` (the 112), `pace_three.txt` and
-`pace_base.txt` (the averages and step 3,000), `pace_base_8000.txt` (the
-average of step 8,000), `pace_own.txt` and
+`pace_base.txt` (the averages and step 3,000), `pace_base_8000.txt` and
+`pace_base_9000.txt` (the averages of steps 8,000 and 9,000), `pace_own.txt` and
 `carry_6000.txt` (its own games), `head_lesson.txt` (the first step's
 simulation), `read_large_6000_a.txt`, `read_small_1024_a.txt`,
 `pair_6000_3000.txt`, `log_gap.txt` and `log_gap_9000.txt` (the run's log to

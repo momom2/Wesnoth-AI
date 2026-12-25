@@ -1,0 +1,19 @@
+
+0.13 Elo a round at the best rate, for good
+  never                        Elo after 480 and 960 rounds   39.0   77.9 | at the best rate, halved within 160, 320, 480 rounds 0.00 0.00 0.00 | at twice it, within 160, 320 0.00 0.00
+  the last 11, as registered   Elo after 480 and 960 rounds   46.8   85.9 | at the best rate, halved within 160, 320, 480 rounds 0.05 0.29 0.48 | at twice it, within 160, 320 0.50 0.99
+  the last 11 to 16            Elo after 480 and 960 rounds   48.3  101.6 | at the best rate, halved within 160, 320, 480 rounds 0.05 0.07 0.08 | at twice it, within 160, 320 0.50 0.91
+
+0.13 at first, the lessons used up 80 Elo above the start
+  never                        Elo after 480 and 960 rounds   24.1   31.0 | at the best rate, halved within 160, 320, 480 rounds 0.00 0.00 0.00 | at twice it, within 160, 320 0.00 0.00
+  the last 11, as registered   Elo after 480 and 960 rounds   30.0   41.1 | at the best rate, halved within 160, 320, 480 rounds 0.09 0.68 0.97 | at twice it, within 160, 320 0.50 0.99
+  the last 11 to 16            Elo after 480 and 960 rounds   29.5   43.4 | at the best rate, halved within 160, 320, 480 rounds 0.09 0.22 0.59 | at twice it, within 160, 320 0.50 0.91
+
+0.26 Elo a round at the best rate, for good
+  never                        Elo after 480 and 960 rounds   77.9  155.9 | at the best rate, halved within 160, 320, 480 rounds 0.00 0.00 0.00 | at twice it, within 160, 320 0.00 0.00
+  the last 11, as registered   Elo after 480 and 960 rounds   97.9  207.2 | at the best rate, halved within 160, 320, 480 rounds 0.00 0.00 0.01 | at twice it, within 160, 320 0.50 0.99
+  the last 11 to 16            Elo after 480 and 960 rounds   97.2  205.5 | at the best rate, halved within 160, 320, 480 rounds 0.00 0.00 0.00 | at twice it, within 160, 320 0.50 0.91
+
+11 matches (160 rounds): the line's error 0.077 Elo a round; 0.13 is 1.7 of them
+16 matches (240 rounds): the line's error 0.044 Elo a round; 0.13 is 3.0 of them
+20 matches (304 rounds): the line's error 0.032 Elo a round; 0.13 is 4.1 of them
