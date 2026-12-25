@@ -30,7 +30,7 @@ from training.metrics.large_network_20261204.chain_20261207 import FORWARD_CAP, 
 
 GAMES, WORKER_GAMES = 64, 8       # the chain's own games: 64 in flight, the loop's default 8 a worker
 SEED_BASE = 90_000_000            # under the loop's seeds (100,000,000 on), over the earlier rounds'
-SMALL_MB = 200                    # a process that holds less than this is not a server
+SMALL_MB = 200                    # a process that holds less than this serves nothing
 
 
 def last_counters(games: Path) -> Dict[str, dict]:
@@ -41,6 +41,36 @@ def last_counters(games: Path) -> Dict[str, dict]:
         if lines:
             out[p.name.split(".")[1]] = json.loads(lines[-1])
     return out
+
+
+def watched(cmd: List[str], code: Path, log: Path, seconds: float, yields: GpuYield) -> Dict:
+    """`cmd` run by the ROCm python in the checkout `code`, its words in `log`, for `seconds` at most, the card read
+    every second: the most each of its processes held, the other programs' most, its exit status (None: ended here),
+    why it gave the card up, if it did, and the display resets."""
+    held: Dict[int, float] = {}
+    others, t0, n, why = 0.0, time.time(), 0, None
+    with open(log, "w", encoding="utf-8") as f:
+        p = subprocess.Popen([ROCM, "-u", *cmd], cwd=code, env=tool_env(cmd), stdout=f, stderr=subprocess.STDOUT)
+        try:
+            while time.time() - t0 < seconds and p.poll() is None and why is None:
+                time.sleep(1.0)
+                n += 1
+                own, reading = tree_pids(p.pid) | {os.getpid()}, gpu_memory()
+                card = card_adapter(reading[0])
+                for (adapter, pid), mb in reading[1].items():
+                    if adapter == card and pid in own:
+                        held[pid] = max(held.get(pid, 0.0), mb)
+                others = max(others, others_memory_mb(reading, own))
+                if n % 20 == 0:
+                    why = yields.step_aside(own)          # two samples in a row, as the runners ask
+        finally:
+            ended = p.poll()
+            kill_tree(p)
+    took = time.time() - t0
+    return {"code": str(code), "seconds": round(took), "held_mb": sorted((round(mb) for mb in held.values() if mb >= SMALL_MB),
+                                                                       reverse=True),
+            "others_mb": round(others), "ended_by_itself": ended, "stepped_aside": why,
+            "display_resets": display_resets_since(t0)}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -60,34 +90,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     a.out.mkdir(parents=True)
     cmd = play_argv("a", a.a, "b", a.b, a.out / "games", GAMES, SEED_BASE, GAMES, WORKER_GAMES, GAME_TIMEOUT_MIN,
                     FORWARD_CAP)
-    held: Dict[int, float] = {}
-    others, t0, n = 0.0, time.time(), 0
-    with open(a.out / "games.log", "w", encoding="utf-8") as log:
-        p = subprocess.Popen([ROCM, "-u", *cmd], cwd=a.code, env=tool_env(cmd), stdout=log, stderr=subprocess.STDOUT)
-        try:
-            while time.time() - t0 < a.seconds and p.poll() is None and why is None:
-                time.sleep(1.0)
-                n += 1
-                own, reading = tree_pids(p.pid) | {os.getpid()}, gpu_memory()
-                card = card_adapter(reading[0])
-                for (adapter, pid), mb in reading[1].items():
-                    if adapter == card and pid in own:
-                        held[pid] = max(held.get(pid, 0.0), mb)
-                others = max(others, others_memory_mb(reading, own))
-                if n % 20 == 0:
-                    why = yields.step_aside(own)          # two samples in a row, as the runners ask
-        finally:
-            ended = p.poll()
-            kill_tree(p)
-    servers = sorted((round(mb) for mb in held.values() if mb >= SMALL_MB), reverse=True)
-    resets = display_resets_since(t0)
-    result = {"code": str(a.code), "seconds": round(time.time() - t0), "servers_mb": servers, "together_mb": sum(servers),
-              "others_mb": round(others), "served": last_counters(a.out / "games"), "ended_by_itself": ended,
-              "stepped_aside": why, "display_resets": resets}
+    result = watched(cmd, a.code, a.out / "games.log", a.seconds, yields)
+    servers = result["held_mb"]
+    result.update(together_mb=sum(servers), served=last_counters(a.out / "games"))
     (a.out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     shutil.rmtree(a.out / "games", ignore_errors=True)
     print(json.dumps(result))
-    return 0 if ended is None and why is None and not resets and len(servers) == 2 else 1
+    well = result["ended_by_itself"] is None and not result["stepped_aside"] and not result["display_resets"]
+    return 0 if well and len(servers) == 2 else 1
 
 
 if __name__ == "__main__":

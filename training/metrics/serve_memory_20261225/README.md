@@ -19,8 +19,7 @@ Two parts of a round set that level:
    (`WesnothModel.release_trunk_weights`, `tools/eval_inference_server.py`).
 2. **The loop's pass can recompute the layers of its largest time steps**
    (`scripts/simple_loop_local.py --recompute-layers-from`), as the teaching
-   does from step 9,000 on (item 19 there). What that holds is read from the
-   teaching.
+   does from step 9,000 on (item 19 there).
 
 **What is read,** at a stop of the run, beside no other job on the card:
 
@@ -35,11 +34,25 @@ Two parts of a round set that level:
    less, about 1,600 MB each.
 3. **The pace** is noted from the servers' own counters, and decides nothing:
    the forwards are the same.
+4. **The pass** (added on 2026-12-25 at 22:25, before any of these readings).
+   `pass_memory.py`: the loop's pass over two games of the trial round
+   (`../loop_trial_20261225/`) with some of its largest boards, first with
+   every layer kept, then with those of the time steps of 2,750 tokens or more
+   recomputed. It was to be read from the teaching, which recomputes them only
+   while the other programs hold 3,400 MB or more. They hold less tonight.
+   - What it holds sets the pass's part of the level.
+   - The two gradients should be the same to the bit. On this card that has
+     been read with every time step's layers recomputed, not with some. Should
+     a parameter's differ by more than 1 part in 1,000 of its size, neither the
+     own games nor the teaching (item 19) recompute them in part until the
+     cause is found.
 
 **Then** the level of the network's own games is 8,176 MB less the round's
-largest part, less 500 MB, rounded down to 100. Expected: about 3,900 MB, set
-by the pass.
+largest part, less 500 MB, rounded down to 100. The trial's whole round is the
+measure: its games against a past self held 4,598 MB and its pass 3,774, each
+less what these readings save on it. Expected: about 3,900 MB, set by the pass.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 
     $env:HIP_VISIBLE_DEVICES=1; .venv\Scripts\python.exe training\metrics\serve_memory_20261225\serve_memory.py <A> <B> <new folder> [--code <checkout>]
+    $env:HIP_VISIBLE_DEVICES=1; .venv\Scripts\python.exe training\metrics\serve_memory_20261225\pass_memory.py <network> <its games> <new folder>
