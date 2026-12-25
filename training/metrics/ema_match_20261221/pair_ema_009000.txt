@@ -1,0 +1,15 @@
+ema_009000: +113.1 +- 12.9 Elo, 526 of 800 decisive games, 0 without a result, complete True, ['raw:t1 against raw:t0+eo-1.5']
+ema_008000: +107.4 +- 12.9 Elo, 520 of 800 decisive games, 0 without a result, complete True, ['raw:t1 against raw:t0+eo-1.5']
+difference +5.7 +- 18.2 (the matches as independent), line 36.5
+800 games shared by seed and side, dealt alike: True
+wins a game 0.6575 and 0.6500: +0.0075 +- 0.0209 (0.36 errors); results correlated +0.23, so the difference's error is about 16.0 Elo
+ema_009000: ended by {'leader_killed': 800}, 18.1 turns, decisions a game 238 against 223, checkpoint ['3b3c55df65f8'], code ['0.58.0']
+ema_008000: ended by {'leader_killed': 800}, 18.9 turns, decisions a game 249 against 235, checkpoint ['72521a98f37f'], code ['0.58.0']
+
+ema_009000: +113.1 +- 12.9 Elo, 526 of 800 decisive games, 0 without a result, complete True, ['raw:t1 against raw:t0+eo-1.5']
+ema_007000: +102.6 +- 12.8 Elo, 515 of 800 decisive games, 1 without a result, complete True, ['raw:t1 against raw:t0+eo-1.5']
+difference +10.5 +- 18.2 (the matches as independent), line 36.4
+799 games shared by seed and side, dealt alike: True
+wins a game 0.6571 and 0.6446: +0.0125 +- 0.0199 (0.63 errors); results correlated +0.31, so the difference's error is about 15.2 Elo
+ema_009000: ended by {'leader_killed': 800}, 18.1 turns, decisions a game 238 against 223, checkpoint ['3b3c55df65f8'], code ['0.58.0']
+ema_007000: ended by {'leader_killed': 800, 'none': 1}, 19.1 turns, decisions a game 250 against 236, checkpoint ['2a0470faaf02'], code ['0.57.0']

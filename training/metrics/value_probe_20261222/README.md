@@ -3,7 +3,7 @@
 The larger network copies the small network's stored games
 (`docs/large_network_prereg_20261204.md`, step 5). Its win estimate has
 stood at a squared error of 0.70 to 0.76 since step 3,000 (read to step
-8,000), where the players' own estimates read 0.52 to 0.55 and an estimate
+9,000), where the players' own estimates read 0.52 to 0.55 and an estimate
 that says nothing reads 1. Self-play weighs every decision by this estimate,
 so the cause is wanted before self-play starts.
 
@@ -19,8 +19,8 @@ hangs on it.
 ## In short (as of 2026-12-24)
 
 - **The estimate is stuck, and more copying shows no sign of mending it.**
-  Over steps 3,001 to 8,000 its gap to the players has no slope that shows
-  (-0.0036 ± 0.0025 per 1,000 steps, `log_gap_8000.txt`), while the moves'
+  Over steps 3,001 to 9,000 its gap to the players has no slope that shows
+  (-0.0034 ± 0.0020 per 1,000 steps, `log_gap_9000.txt`), while the moves'
   KL kept falling.
 - **The probable cause, not shown:** no loss trains the row its head reads.
 - **What it costs, by a first-order model no match has tested:** a round of
@@ -555,8 +555,8 @@ and its first 20 steps are read for time and memory.
 average of step 8,000), `pace_own.txt` and
 `carry_6000.txt` (its own games), `head_lesson.txt` (the first step's
 simulation), `read_large_6000_a.txt`, `read_small_1024_a.txt`,
-`pair_6000_3000.txt`, `log_gap.txt` and `log_gap_8000.txt` (the run's log to
-steps 7,000 and 8,000), `read_grads.txt`, `push_sizes.txt`,
+`pair_6000_3000.txt`, `log_gap.txt` and `log_gap_9000.txt` (the run's log to
+steps 7,000 and 9,000), `read_grads.txt`, `push_sizes.txt`,
 `same_games_6000.txt`. The reviews' findings are in `review_20261223.txt`.
 
 **Prepared for a yes, and not in force:** `feature/teach-value-odds-on` adds

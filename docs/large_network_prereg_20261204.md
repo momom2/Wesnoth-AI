@@ -9815,3 +9815,56 @@ they raise it.
   - **The own games are to ask less of the card** (item 20): written, tested on
     the processor, and read on the card at the stop of the 16 steps.
   - The run stood at step 8,603.
+
+- **2026-12-25, 20:12: after 9,000 steps the larger network plays 113.1 ± 12.9
+  Elo above the reference player, as forecast (about +116).** That is 6 Elo
+  more than after 8,000, too little for two matches to show, and 82 less than
+  the small network it copies (+195.6). What is taught does not change.
+  - **The match.** The 0.998 average of the weights won 526 of 800 games, all
+    decided, in 70 minutes (19:02 to 20:12). It draws its moves at temperature
+    1, the reference plays its pinned decode, both in fp16.
+  - **Against step 8,000's match:** +5.7 Elo, with an error of 18, or 16 when
+    the seeds they share are counted
+    (`training/metrics/ema_match_20261221/pair_ema_009000.txt`). The held-out
+    games show the gain, and that it slows. The average's KL from the players
+    fell by 0.024 nats over the leg, worth about 7 Elo, by 0.030 over the leg
+    before and by 0.037 over the one before that. The forecast had 0.019 to
+    0.025.
+  - **Forecast of the tenth leg's match, written before the leg's first
+    step:** about +122. One standard deviation is about 14, the match's own
+    error counted, so a reading under +94 or over +150 would be a surprise
+    (`training/metrics/self_play_timing_20261222/from_average_9000.txt`).
+  - **How close the network comes to the players' moves** (the KL;
+    `leg_end.py`):
+    - on the games it was being taught, in means of 200 steps: 0.589, 0.555,
+      0.563, 0.558 and 0.553 (the eighth leg ended at 0.568);
+    - on the held-out games, every 100 steps: 0.603, 0.647, 0.604, 0.568,
+      0.609, 0.597, 0.603, 0.608, 0.610 and 0.567;
+    - the average on the same games, every 200 steps: 0.482, 0.475, 0.469,
+      0.467 and 0.463 (0.487 at step 8,000).
+  - **The win estimate still shows no gain.** Its gap to the players on the
+    games it was being taught has moved by -0.0034 ± 0.0020 per 1,000 steps
+    since step 3,000 (`log_gap.py`). On the held-out games it reads 0.713 ±
+    0.013 over the leg, and 0.730 ± 0.025 over the leg before.
+  - **The time:** 29.3 hours of steps in 32.1 of clock, for 1,044,868
+    decisions, 9,349,501 in all, at chunk 307 of the stored games' 838.
+    - **The card was short for 465 of the steps** (8,230, and 8,416 to 8,879).
+      They recomputed every layer and took 105.9 ± 1.1 ms a decision, where the
+      other 535 took 87.8 ± 1.2: about 2.5 hours lost. Item 19 is there to
+      win nearly all of that back from the next step on.
+    - The tool stood aside for the user's programs three times, 1 hour 38
+      minutes in all.
+  - **The averages** cost 1.20 to 1.43% of the steps' time (line (e), limit
+    2.5%), their probes 1.07 to 1.28% (line (a), limit 2%), and 0.58 s at most
+    for a swap (line (d), limit 5 s). The guard on the tool's memory read 9,760,
+    10,009 and 8,744 MB at steps 8,600, 8,800 and 9,000, under its 10,800. The
+    0.998 average stands 0.136 ± 0.004 nats closer to the players than the last
+    weights, after 15 of its 16 readings.
+  - **Three steps were computed twice** because a gradient passed what 16-bit
+    numbers hold: 8,117 and 8,890 at the usual loss scale (2,048), as one step
+    had before them, and 8,816 at a higher one on trial.
+  - **The card:** no display reset, no start of the display driver, no warning in
+    the tool's log. The tool held 3,871 MB at most, and 7,358 of the card's
+    8,176 with the other programs.
+  - **Next.** The trial of one round (item 18) runs since 20:13. Then the run
+    starts again on 3babd82c.

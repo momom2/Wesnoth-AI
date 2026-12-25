@@ -15,8 +15,10 @@ the steps' own games, weighted by decisions: steps, its error, the players', the
    6501- 7000  0.743  0.552  +0.191 +- 0.012  0.611
    7001- 7500  0.741  0.544  +0.196 +- 0.012  0.611
    7501- 8000  0.698  0.525  +0.173 +- 0.011  0.578
-  slope of the gap from step 3,001: -0.0036 +- 0.0025 per 1,000 steps
-  the gap over steps 5,501 on: 0.195 +- 0.006
+   8001- 8500  0.723  0.533  +0.190 +- 0.012  0.565
+   8501- 9000  0.737  0.546  +0.191 +- 0.012  0.562
+  slope of the gap from step 3,001: -0.0034 +- 0.0020 per 1,000 steps
+  the gap over steps 5,501 on: 0.194 +- 0.005
   the gap over the 50 steps around step 3000: 0.152 +- 0.026
   the gap over the 50 steps around step 6000: 0.149 +- 0.022
 the probe's 15 fixed game-sides, the players' error 0.432
@@ -26,4 +28,5 @@ the probe's 15 fixed game-sides, the players' error 0.432
   5001-6000: 0.700 +- 0.025, one copy's 0.078, n 10
   6001-7000: 0.697 +- 0.015, one copy's 0.047, n 10
   7001-8000: 0.730 +- 0.025, one copy's 0.083, n 11
-  from step 3,001: one copy's error stands 0.076 from the mean; slope +0.0049 +- 0.0067 per 1,000 steps
+  8001-9000: 0.713 +- 0.013, one copy's 0.041, n 10
+  from step 3,001: one copy's error stands 0.071 from the mean; slope +0.0041 +- 0.0046 per 1,000 steps

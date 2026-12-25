@@ -71,13 +71,14 @@ last weights read +48.0 ± 12.4 (`../ema_match_20261221/prereg.md`). All of
 the above took the last weights. `from_average.py` carries both on with
 every error drawn (in brackets, the middle 80% of the draws):
 
-**Read again on 2026-12-24 with step 8,000's match in it** (+107.4 ± 12.9;
-`from_average_8000.txt`): the average's KL falls 0.029 nats a leg now, 0.036
-the leg before. The average would stand at about +141 (+127 to +151) at step
-15,000, the last weights at about +101 (+86 to +112). Self-play would come
-within 5 Elo of the small network after 4.7 weeks (2.3 to 6.6), against 6.3
-from the last weights, and after 6.7 (3.3 to 9.6) with the win estimate as it
-stands. So nothing below moves.
+**Read again on 2026-12-24 and 2026-12-25 with the matches of steps 8,000 and
+9,000 in it** (+107.4 and +113.1 ± 12.9; `from_average_8000.txt`,
+`from_average_9000.txt`): the average's KL falls 0.024 nats a leg now, 0.029
+and 0.036 the legs before. The average would stand at about +141 (+130 to
++149) at step 15,000, the last weights at about +102 (+90 to +112). Self-play
+would come within 5 Elo of the small network after 4.7 weeks (2.3 to 6.5),
+against 6.3 from the last weights, and after 6.7 (3.3 to 9.4) with the win
+estimate as it stands. So nothing below moves.
 
 - **At step 15,000 the average would stand at about +140** (+120 to +152),
   the last weights at about +97 (+73 to +111). The average's own KL on the
@@ -150,4 +151,4 @@ Elo by itself.
 - `catchup.py`: the rounds from one level to another.
 - `from_average.py [LAST]`: the same from the averaged weights, with the run
   as it stood at step LAST (`from_average.txt` at step 7,000,
-  `from_average_8000.txt`).
+  `from_average_8000.txt`, `from_average_9000.txt`).

@@ -20,25 +20,28 @@ where things stand.
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   Nothing ends the teaching (the user, 2026-12-08); its own games follow
   when the stored games are used up.
-  - It had taken 8,000 steps on 2026-12-24 at 09:27 (8,304,633
-    decisions, at chunk 272 of the stored games' 838). Against the
+  - It had taken 9,000 steps on 2026-12-25 at 18:56 (9,349,501
+    decisions, at chunk 307 of the stored games' 838). Against the
     reference, sampling, its last weights read -750.7 ± 54.0 Elo after
     1,000 steps, -258.6 ± 15.8 after 2,000, -97.9 ± 12.8 after 3,000,
     -31.3 ± 12.3 after 4,000, -4.3 ± 12.3 after 5,000, +32.2 ± 12.3
     after 6,000 and +48.0 ± 12.4 after 7,000. From step 8,000 on the
     average of its weights plays in their place (next item):
-    **+107.4 ± 12.9 after 8,000** (520 of 800 decisive games). The
-    small network's matches of the same form average +195.6.
+    +107.4 ± 12.9 after 8,000 and **+113.1 ± 12.9 after 9,000** (526 of
+    800 decisive games). The small network's matches of the same form
+    average +195.6.
   - **The average of its weights plays better** (2026-12-23, 03:14;
     `training/metrics/ema_match_20261221/prereg.md`): at step 7,000 the
     0.998 average reads **+102.6 ± 12.8 Elo** (515 of 800), 54.6 ± 17.8
     above the last weights, over the registered line of 35.7. Nothing
     that is trained changes. Self-play is to start from the average
     unless the user says otherwise. The average plays the legs'
-    matches from step 8,000 on (item 17, change 2). Its first read
-    what was forecast (about +108). The 5 Elo since step 7,000 are
-    too few for two matches to show. For step 9,000 the forecast is
-    about +116, one standard deviation about 14.
+    matches from step 8,000 on (item 17, change 2). Its first two read
+    what was forecast (about +108 and +116). The 11 Elo since step
+    7,000 are too few for matches to show. On the held-out games its
+    KL from the players still falls, by 0.024 nats over the last leg.
+    For step 10,000 the forecast is about +122, one standard deviation
+    about 14.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
     games, the stored small networks of rounds 736 to 1040 read a KL
@@ -555,7 +558,7 @@ both sides, 3,200 decisive games on the same seeds:
     self-play would catch up with the small network in about five weeks
     (two to seven), one to two weeks sooner than from the last weights, if
     a round is worth the same to both. The date stands, and so do these
-    figures with step 8,000's match in them.
+    figures with the matches of steps 8,000 and 9,000 in them.
     - They take 10 to 12 rounds a day. Waiting for the card at every
       launch, the loop's pass gives about 9. Since 0.59.0 it can run in the
       teaching's faster mode, which should give about 12. No round has been
@@ -1420,6 +1423,17 @@ both sides, 3,200 decisive games on the same seeds:
         - The guard on the tool's host memory fired at step 8,000
           (item 15, change 11).
         - The run teaches again since 10:48.
+      - **Read on 2026-12-25 at 20:12: the ninth leg's match.**
+        - **The match at step 9,000 reads +113.1 ± 12.9 Elo** (526 of
+          800 decisive games), against a forecast of about +116 with
+          one standard deviation of about 14.
+        - The KL from the players on each step's own games, in
+          200-step means, reads 0.589, 0.555, 0.563, 0.558 and 0.553
+          over steps 8,001 to 9,000. On the held-out games the
+          average's fell from 0.487 to 0.463.
+        - The leg took 29.3 hours of steps at 96.2 ms a decision, in
+          32.1 of clock. Its 465 steps with the card short took 105.9,
+          the others 87.8.
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.
