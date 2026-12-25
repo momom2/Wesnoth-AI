@@ -46,8 +46,9 @@ they are held-out readings too, but of other games each step, and a
 group's length moves them.
 
 **The card's room.** --recompute-layers-from has the pass recompute each
-layer of a step in turn: less of the device's memory, one forward more
-(tools/pg_game_pass.py). With --keep-layers-under-mb as well, the tool
+layer in turn at the time steps of that many tokens or more: less of the
+device's memory, one forward more of those (tools/pg_game_pass.py). "In
+turn" below means so. With --keep-layers-under-mb as well, the tool
 reads before each step what the other programs hold on the card
 (`card_memory`). Under that many MB the step keeps its layers
 together, and so does every step after it while the reading stays under

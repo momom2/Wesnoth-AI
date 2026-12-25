@@ -94,11 +94,12 @@ LAST_ROUND, END_ROUND = 1027, 1040
 STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the loop's STOP file begins
 # The card holds 8,176 MB. The loop's pass was read at 1,796 MB (2026-12-08): its level leaves it at least
 # that much. The teaching's pass held up to 3,440 MB as long as it had met no time step of IN_TURN_FROM tokens (by
-# its log, 2026-12-14 to 12-24), and holds 2,600 with every time step's layers in turn; a leg's match held 2,988 MB
-# with a forward capped at 8 positions, 2,172 of them the larger network's server. Their levels leave each that much
-# and 500 MB. Among the larger network's own games, those against a past self serve two such networks at once: twice
-# 2,172 MB by that reading, which 3,300 leaves with 500 more, and so it does the pass with its layers kept together
-# (4,003 MB, the teaching's highest to step 8,000).
+# its log, 2026-12-14 to 12-24), and up to 2,740 with every time step's layers in turn. With the larger ones in turn
+# it should hold a little more than the 3,440 (item 19). A leg's match held 2,988 MB with a forward capped at 8
+# positions, 2,172 of them the larger network's server. Their levels leave each that much and 500 MB, the teaching's
+# at its largest time steps less. Among the larger network's own games, those against a past self serve two such
+# networks at once: twice 2,172 MB by that reading, which 3,300 leaves with 500 more, and so it does the pass with its
+# layers kept together (4,003 MB, the teaching's highest to step 8,000).
 LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 3300
 # A step of the teaching with its layers kept together was read at 3,702 MB on the largest group of a chunk, and
 # is 3,975 MB by the same formula for the heaviest step of 14 chunks (2026-12-14, departure 9): 8,176 less
@@ -107,8 +108,9 @@ LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 3300
 # took over what the other programs were seen to hold, so that a reading near the level does not turn the choice at
 # every step.
 KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
-# Time steps this large hold about 1.6% of the tokens: one more forward of their layers should cost 0.4% of the
-# time. With every time step's layers in turn, as until departure 19 (2026-12-25), a decision took 20 to 25% longer.
+# Time steps this large hold 1.9% of the tokens (steps 8,001 to 8,470): one more forward of their layers should cost
+# half a percent of the time. With every time step's layers in turn, as until departure 19 (2026-12-25), a decision
+# took 20 to 25% longer.
 IN_TURN_FROM = 2750
 FORWARD_CAP = 8        # positions a forward of the larger network's play holds at most, in every game it plays
 MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)

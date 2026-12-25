@@ -93,8 +93,8 @@ from the commit it had, and there is no trial.
 5. **Read, deciding nothing:** the gradient's norm by group, the step's size,
    the win estimate's error on the round's games.
 6. **Does every row's gradient repeat on the card?** (Added on 2026-12-25,
-   when the commit the trial runs from became 36321705; item 18, change 1.) That
-   commit gives the row of question 4 a fixed order (`../last_bit_20261224/
+   when 36321705 came into the commit the trial runs from; item 18, change 1.)
+   That merge gives the row of question 4 a fixed order (`../last_bit_20261224/
    README.md`). So the lists of parameters that differ (`compared` in
    `result.json`) should both be empty. The verdict of question 4 stays as it
    is.
@@ -108,19 +108,26 @@ a match to show.
 - Five hours by the clock at most: the round is then cut and the run starts
   again.
 - Twenty minutes of waiting for the card on end cut it too (added on
-  2026-12-25, 04:15). The loop waits where the other programs hold 3,300 MB
-  of the card, the teaching only where they hold 5,100 MB. That night they
-  held 3,723 MB: the trial would have waited its five hours, and the
-  teaching would have stood for them. A trial cut this way runs again at a
-  later leg's end.
+  2026-12-25, 04:12).
+  - The loop waits where the other programs hold 3,300 MB of the card, the
+    teaching only where they hold 5,100 (4,200 from item 19 on). That night
+    they held 3,723 MB: the trial would have waited its five hours, and the
+    teaching would have stood for them.
+  - A wait ends with ten quiet minutes, which count in the twenty. So a card
+    taken for more than about ten minutes ends the trial.
+  - This cut writes no `LAUNCH_WAIT`: no tool is at work while the loop
+    waits. During the takes it shows in the program's log as an error
+    (`ToolStopped`), and `result.json` then has no `takes`.
+  - A session starts the trial again before a later leg's match, in a new
+    folder.
 - A display reset or a fault of the pass ends the trial as it would end the
   loop.
 - After a start of the display driver the round goes on, its pass waiting at
   each launch. The three takes are then left out, and the round's time does
   not answer question 3.
-- Each of these writes `LAUNCH_WAIT` for the teaching. So does a cut that
-  falls in the round's pass, and a take of the pass that fails or is cut
-  (after 30 minutes, where some 3 are expected).
+- A reset, a fault and such a start write `LAUNCH_WAIT` for the teaching. So
+  does a cut at five hours that falls in the round's pass, and a take of the
+  pass that fails or is cut (after 30 minutes, where some 3 are expected).
 - If the leg's match has no complete result, or the average did not play it,
   there is no trial at this leg's end: the run starts again at once.
 
