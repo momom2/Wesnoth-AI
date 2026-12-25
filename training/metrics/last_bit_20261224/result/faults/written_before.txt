@@ -1,0 +1,9 @@
+Written on 2026-12-25 at 03:47, before the full reading began. A try of the first 5 of the 196 time steps, with the
+faults at time steps 1 to 4, had shown 0.03 to 0.6 nats (policy) where the whole memory was stale and 0.002 to 0.009
+where one slot was.
+- What is read: each game-side's summed difference of the policy's cross-entropy from its fault on, four cases of each
+  kind, against the step's 0.045 nats that a last bit gives and step 8,241's 0.021.
+- If a whole memory read one time step stale moves the step by more than 0.2 nats (ten times step 8,241's) in at least
+  three of its four cases, step 8,241's size speaks against a fault of that kind.
+- If one slot of 64 does so by 0.05 nats or less in most cases, the size says nothing about faults that small.
+- It decides nothing by itself.

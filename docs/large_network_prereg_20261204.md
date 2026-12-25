@@ -4229,6 +4229,34 @@ session to read it.
       change. Taking the choice out is then a change of its own.
     - **Not run on the card before it:** a pass with some time steps in turn
       and the others kept together.
+20. **2026-12-25 (target: before step 7, at a later move of the pin). The
+    network's own games are to ask less of the card.**
+    - **Why.** Step 7's games stand aside from 3,300 MB held by the other
+      programs, who have held about 3,720 since the evening of 2026-12-24.
+      Two parts of a round set that level: the two servers of the games
+      against a past self (2,172 MB each, read on 2026-12-14), and the pass
+      with its layers kept together (4,003 MB).
+    - **What changes** (branch `feature/server-reads-the-copy-alone`, with
+      the reading's own note, `training/metrics/serve_memory_20261225/`).
+      Nothing is computed otherwise:
+      - A server whose forwards all run in the fused float16 loop moves the
+        trunk's float32 weights off the card. It reads only their float16
+        copy. That should be 577 MB less for each server of this size, the
+        legs' matches' too.
+      - The own games' pass recomputes the layers of the time steps of 2,750
+        tokens or more, as the teaching does from step 9,000 on (item 19).
+    - **What decides,** read on the card before the branch is merged, at the
+      stop of the 16 steps (item 16, change 6) and about 15 minutes longer:
+      - `tests/test_hip_kernels.py`: a small network answers the same to the
+        bit without those weights, and the card holds less by their size;
+      - `serve_memory.py`, five minutes on the pin's code and five on the
+        branch's, two networks of this size at once: a server holds at least
+        500 MB less.
+
+      If either fails, the branch is dropped.
+    - **What follows:** step 7's level, by item 18's rule from the round's
+      largest part. About 3,900 MB is expected, set by the pass, whose memory
+      item 19's reading gives.
 
 ## Results
 
@@ -9774,3 +9802,16 @@ they raise it.
       with the teaching stopped. It now gives up after 20 minutes (item 18,
       change 2).
   - The run stood at step 8,592, with no stop since 23:10 on 2026-12-24.
+
+- **2026-12-25, 05:38. The size of step 8,241's difference could not have told a
+  fault from a rounding.** Faults put in by hand on the processor, a memory
+  read one time step late, moved that step's policy cross-entropy by 0.022 to
+  0.152 nats (the whole memory, four cases) and by 0.003 to 0.027 (one slot of
+  64, four cases). In the run it moved by 0.021.
+  - By the lines written before, the size speaks against neither kind
+    (`training/metrics/last_bit_20261224/README.md`). Change 6 of item 16 said
+    that a small fault at that step is not ruled out, and rests on the steps
+    that must now repeat. Nothing in it changes.
+  - **The own games are to ask less of the card** (item 20): written, tested on
+    the processor, and read on the card at the stop of the 16 steps.
+  - The run stood at step 8,603.

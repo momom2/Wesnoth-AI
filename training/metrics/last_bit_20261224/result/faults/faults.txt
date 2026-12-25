@@ -1,0 +1,22 @@
+2026-12-25 03:47:27 faults: 766 decisions, 196 time steps, weights of step 8000, code of run-20261207, 3 threads, priority 64
+2026-12-25 03:55:12 fault 1: 32 of 196 time steps in 466 s
+2026-12-25 04:06:15 fault 1: 64 of 196 time steps in 1129 s
+2026-12-25 04:16:23 fault 1: 96 of 196 time steps in 1736 s
+2026-12-25 04:26:50 fault 1: 128 of 196 time steps in 2363 s
+2026-12-25 04:35:29 fault 1: 160 of 196 time steps in 2883 s
+2026-12-25 04:42:35 fault 1: 192 of 196 time steps in 3309 s
+2026-12-25 04:42:54 {"fault": 1, "side": 0, "at": 49, "slot": 29, "decisions_after": 147, "policy_nats": 0.025865476694889367, "value_nats": -0.006301221903413534, "rms_log_p": 0.001481581162017957, "rms_value": 0.0004916769562653288, "largest_log_p": 0.006651639938354492, "largest_value": 0.003535449504852295}
+2026-12-25 04:42:54 {"fault": 1, "side": 1, "at": 70, "slot": "all", "decisions_after": 125, "policy_nats": -0.15219907910795882, "value_nats": -0.29903735872358084, "rms_log_p": 0.01263519319846777, "rms_value": 0.00980606803987915, "largest_log_p": 0.06128406524658203, "largest_value": 0.0761866569519043}
+2026-12-25 04:42:54 {"fault": 1, "side": 2, "at": 62, "slot": 18, "decisions_after": 128, "policy_nats": -0.01257230169721879, "value_nats": 0.0019302405416965485, "rms_log_p": 0.001664351942430823, "rms_value": 0.0002829986137503539, "largest_log_p": 0.007897377014160156, "largest_value": 0.0018645524978637695}
+2026-12-25 04:42:54 {"fault": 1, "side": 3, "at": 6, "slot": "all", "decisions_after": 179, "policy_nats": -0.055512803824967705, "value_nats": -0.2331553124677157, "rms_log_p": 0.006631525448209065, "rms_value": 0.006566688856224956, "largest_log_p": 0.06717658042907715, "largest_value": 0.05347830057144165}
+2026-12-25 04:50:39 fault 2: 32 of 196 time steps in 465 s
+2026-12-25 05:01:31 fault 2: 64 of 196 time steps in 1117 s
+2026-12-25 05:11:27 fault 2: 96 of 196 time steps in 1713 s
+2026-12-25 05:21:32 fault 2: 128 of 196 time steps in 2318 s
+2026-12-25 05:30:10 fault 2: 160 of 196 time steps in 2836 s
+2026-12-25 05:37:10 fault 2: 192 of 196 time steps in 3255 s
+2026-12-25 05:37:28 {"fault": 2, "side": 0, "at": 160, "slot": "all", "decisions_after": 36, "policy_nats": -0.02353218392818235, "value_nats": -0.022868784377351403, "rms_log_p": 0.006176562409217264, "rms_value": 0.0027927821692025185, "largest_log_p": 0.02366352081298828, "largest_value": 0.016594726592302322}
+2026-12-25 05:37:28 {"fault": 2, "side": 1, "at": 60, "slot": 7, "decisions_after": 135, "policy_nats": -0.027269280923064798, "value_nats": 0.002550408709794283, "rms_log_p": 0.0013243292068621198, "rms_value": 0.0004344044214779938, "largest_log_p": 0.006403446197509766, "largest_value": 0.002236306667327881}
+2026-12-25 05:37:28 {"fault": 2, "side": 2, "at": 91, "slot": "all", "decisions_after": 99, "policy_nats": 0.022474457480711862, "value_nats": 0.002610720694065094, "rms_log_p": 0.008475691650302831, "rms_value": 0.0033008496198096825, "largest_log_p": 0.07990443706512451, "largest_value": 0.03224700689315796}
+2026-12-25 05:37:28 {"fault": 2, "side": 3, "at": 67, "slot": 24, "decisions_after": 118, "policy_nats": 0.0026608582120388746, "value_nats": -0.003422786758164875, "rms_log_p": 0.0013251464300021577, "rms_value": 0.00020239843779474198, "largest_log_p": 0.00741887092590332, "largest_value": 0.0011837482452392578}
+2026-12-25 05:37:28 done

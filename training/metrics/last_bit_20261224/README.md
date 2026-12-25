@@ -14,8 +14,10 @@ sooner or later. On the processor, the last bit of one number that the trunk
 reads, changed by hand, moves this step's policy cross-entropy by 0.005 to
 0.040 nats, summed over its 766 decisions; in the run it moved by 0.021. So a
 rounding is enough to explain the step. That says nothing for or against a
-small fault of the mode at that very step: the weights it started from are not
-kept, so it cannot be computed a third time.
+small fault of the mode at that very step. The size of the difference does not
+tell the two apart either: a fault put in by hand can move the step as little.
+And the weights it started from are not kept, so it cannot be computed a third
+time.
 
 **The fix gives every row's gradient a fixed order** (`wesnoth_ai/model.py`,
 `look_up`). It goes into the run at the stop at step 9,000. From the first
@@ -169,6 +171,28 @@ own group and by the weights kept at step 8,000.
   - This speaks of the first step that parts, not of those after it. Their
     weights differ by more than a last bit, because that step's update
     differed. How fast the differences should then grow has not been measured.
+- **Would a fault have shown by its size?** (`last_bit.py faults`,
+  `result/faults/`; read from 03:47 to 05:37 on 2026-12-25.) No. In each
+  game-side one fault was put in by hand. At one time step it read its memory as
+  it was a time step earlier: the whole of it in four cases, one of its 64
+  slots in four others.
+
+  | Fault | Policy's cross-entropy apart, in nats | Value head's |
+  |---|---|---|
+  | the whole memory a time step late | 0.152, 0.056, 0.024, 0.022 | 0.299, 0.233, 0.023, 0.003 |
+  | one slot a time step late | 0.026, 0.013, 0.027, 0.003 | 0.006, 0.002, 0.003, 0.003 |
+  | **step 8,241 in the run** | **0.021** | **0.003** |
+
+  - Written before the full reading (`written_before.txt`): over 0.2 nats for
+    the policy in at least three of the four whole memories, and step 8,241's
+    size would speak against a fault of that kind. Not one is over it. And 0.05
+    nats or less in most of the single slots, and the size says nothing about
+    faults that small. All four are.
+  - One slot read late changes a decision by 0.0015 nats for the policy (root
+    mean square), as much as a rounding does. A whole memory changes it by
+    0.009.
+  - So only a step that repeats can tell a fault from a rounding, now that the
+    rounding is mended. That is what the tests at the end of this note read.
 
 ## What this does not show
 
@@ -216,6 +240,8 @@ own group and by the weights kept at step 8,000.
 four files of `result/chains/` in DIR it reads no chain again: it loads the
 network and the games, prints the readings and adds them to DIR/chains.log.
 
-`last_bit.py faults` puts a fault in by hand, a memory read one time step
-late, to see how far one moves the step. It was being read when this was
-written, and its result follows.
+
+    python last_bit.py faults --group group.json --net LEGS/step_008000/pi.pt --out DIR
+
+`faults` took 1 hour 50 minutes. It needs `chain_0.json` of `chains` in DIR,
+and with the two files of `result/faults/` there it reads none again.

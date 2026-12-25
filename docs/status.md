@@ -565,7 +565,10 @@ both sides, 3,200 decisive games on the same seeds:
     `training/metrics/loop_trial_20261225/README.md`), and the win estimate
     (next item). The trial gives up after 20 minutes if the other programs
     hold 3,300 MB of the card or more, as they have since the evening of
-    2026-12-24. The network's own games would then not run either.
+    2026-12-24. The network's own games would then not run either. Two changes
+    that compute nothing otherwise should raise that to about 3,900 MB; they
+    are read on the card before they are merged (item 20, branch
+    `feature/server-reads-the-copy-alone`).
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row
