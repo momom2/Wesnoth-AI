@@ -4268,6 +4268,15 @@ session to read it.
     - **What follows:** step 7's level, by item 18's rule from the round's
       largest part. About 3,900 MB is expected, set by the pass, whose memory
       item 19's reading gives.
+    - **Change 1 (2026-12-25, 22:25, before the stop). The pass is read at the
+      same stop.** Item 19's reading comes only once the other programs hold
+      3,400 MB when a process starts, and they hold 2,720 tonight. So the pass
+      runs over two large games of the trial round, with every layer kept and
+      with those of the largest time steps recomputed (`pass_memory.py` on the
+      branch, about five minutes). The two gradients should be the same to the
+      bit. Should one parameter's differ by more than 1 part in 1,000, neither
+      the own games nor the teaching recompute layers in part until the cause
+      is found.
 
 ## Results
 
