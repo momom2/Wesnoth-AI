@@ -4277,6 +4277,12 @@ session to read it.
       bit. Should one parameter's differ by more than 1 part in 1,000, neither
       the own games nor the teaching recompute layers in part until the cause
       is found.
+    - **Change 2 (2026-12-25, 23:39, the stop asked for and nothing read).
+      How the pass's reading counts.** The two games have time steps of up to
+      4,417 tokens, where the trial round's largest has 3,774. So the pass's
+      part of the level is what the trial's pass held less what the reading
+      saves, but never less than what the pass holds over these games with
+      its largest time steps recomputed.
 
 ## Results
 

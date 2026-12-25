@@ -155,9 +155,22 @@ To be filled in, whatever they say.
 
 | Reading | Value |
 |---|---|
-| 1: KL at 10 steps, one way and the other | |
-| n | |
+| 1: KL at 10 steps, one way and the other | 0.0980 and 0.0950 nats a decision, 0.0965 on average |
+| n | 12 (12.47) |
 | 2: the two matches, and L | |
 | The rate | |
 
-The programs are in `training/metrics/own_games_rate_20261225/`.
+**Reading 1 (2026-12-25, 23:33).** 2,642 decisions each way. One game-side
+holds 35% of the KL at most, so n stands as computed. The push behaves as
+luck should: taken either way, it leaves the network further from the small
+network's players, by about as much as it moves it (0.084 and 0.097 nats).
+
+**What it says before the matches (written 2026-12-25, 23:39).**
+
+- Twelve steps should then move the choices by 0.139 nats and cost about 64
+  Elo at the price above. The rule would give 4e-6.
+- With n = 12 the rule gives between 2e-6 (L = 150) and 6e-6 (L = 30 or
+  less). So whatever the matches say, step 7 starts below the planned 1e-5.
+  They choose how far below.
+
+The programs and the rows are in `training/metrics/own_games_rate_20261225/`.
