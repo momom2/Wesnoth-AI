@@ -13,10 +13,10 @@ Two parts of a round set that level:
 
 **Two changes.** Neither changes what is computed.
 
-1. **A server gives up the trunk's float32 weights** (604 MB of the network's
-   640). On this card every forward it runs reads their float16 copy and
-   nothing else (`WesnothModel.release_trunk_weights`,
-   `tools/eval_inference_server.py`).
+1. **A server gives up the trunk's float32 weights:** 577 MB of the
+   network's 610, in MB of 2^20 bytes as every reading of the card here. On
+   this card every forward it runs reads their float16 copy and nothing else
+   (`WesnothModel.release_trunk_weights`, `tools/eval_inference_server.py`).
 2. **The loop's pass can recompute the layers of its largest time steps**
    (`scripts/simple_loop_local.py --recompute-layers-from`), as the teaching
    does from step 9,000 on (item 19 there). What that holds is read from the
@@ -31,8 +31,8 @@ Two parts of a round set that level:
 2. **The memory.** `serve_memory.py`, five minutes each on the code of the
    run's pin and on this one: the games of a round against a past self,
    between the averages kept at steps 7,000 and 8,000. It decides: a server
-   must hold at least 500 MB less than on the pin's code. Expected: 604 MB
-   less, about 1,570 MB each.
+   must hold at least 500 MB less than on the pin's code. Expected: 577 MB
+   less, about 1,600 MB each.
 3. **The pace** is noted from the servers' own counters, and decides nothing:
    the forwards are the same.
 

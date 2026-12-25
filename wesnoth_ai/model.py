@@ -1323,9 +1323,10 @@ class WesnothModel(nn.Module):
         """For a process that only serves (tools/eval_inference_server.py):
         moves the trunk's float32 weights off `device` where the fused fp16
         loop serves, whose forwards read their float16 copy alone. For the
-        larger network that is 604 MB. False, with nothing moved, where any
-        other trunk serves. A forward that would read them afterwards fails:
-        they are then on another device than its input."""
+        larger network that is 577 MB of the 610 its weights take (MB of
+        2**20 bytes, as Windows' count is read). False, with nothing moved,
+        where any other trunk serves. A forward that would read them
+        afterwards fails: they are then on another device than its input."""
         x = torch.zeros(0, self.d_model, device=device)
         with torch.no_grad(), torch.autocast(device.type, dtype=torch.float16):
             if self.infer_compile_packed or self.attention_distance or not self._hip_fp16_inference(x):
