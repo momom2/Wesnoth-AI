@@ -11,9 +11,11 @@ operations in the same order, so each step should read the same.
     <.venv>/python two_steps_both_ways.py --out <a new folder>
 
 The tool's arguments are those of the run's last start (the last `====`
-line of its teach.log), with the layers in turn at every step: the choice
-between the two ways of the layers goes by what the other programs hold,
-and would differ between the two runs.
+line of its teach.log), with the layers in turn as its
+--recompute-layers-from says (every time step's to step 9,000 of the run,
+those of 2,750 tokens or more after it): the choice between the two ways of
+the layers goes by what the other programs hold, and would differ between
+the two runs.
 
 `--ways launches` runs one way alone, `--state` copies the state of
 another folder than the run's (with `--after-step`, the step it holds),

@@ -10,12 +10,17 @@ place, a float32 sum with the END_TURN row of token_kind_embed (wesnoth_ai/model
           with K of its elements moved so (`k`, DRAWS times). For each reading: how many elements of that sum changed,
           and in how many decisions did anything change?
   chains  The whole group, each game-side carrying its own memory, once unmoved and then CHAINS times with exactly one
-          element of that sum moved by one spacing: how far apart are the step's losses?
+          element of that sum moved by one spacing: how far apart are the step's losses, after how many decisions does
+          a game-side first change, and by how much does a decision change from there on?
+  faults  The unmoved token, and FAULTS times a fault put in by hand in each game-side: at one time step it reads its
+          memory as it was a time step earlier, the whole of it or one slot in turn, as when a buffer is read before
+          the card's copy into it has landed. How far apart are the losses then? `chains` comes first.
 
-    WESNOTH_ROOT=<checkout of the run's code> python last_bit.py {single,chains} --group GROUP.json --net PI.PT --out DIR
+    WESNOTH_ROOT=<checkout of the run's code> python last_bit.py {single,chains,faults} --group GROUP.json --net PI.PT
+        --out DIR
 
-GROUP.json is group_inputs.py's. Idle priority; the results are written as they come, and `chains` goes on from the
-chains it finds in DIR.
+GROUP.json is group_inputs.py's. Idle priority; the results are written as they come, and `chains` and `faults` go on
+from the files they find in DIR.
 """
 import argparse
 import json
@@ -25,7 +30,7 @@ import time
 from pathlib import Path
 
 ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-ap.add_argument("part", choices=("single", "chains"))
+ap.add_argument("part", choices=("single", "chains", "faults"))
 ap.add_argument("--group", type=Path, required=True)
 ap.add_argument("--net", type=Path, required=True)
 ap.add_argument("--out", type=Path, required=True)
@@ -35,6 +40,7 @@ ap.add_argument("--every", type=int, default=8)
 ap.add_argument("--k", type=int, default=64)
 ap.add_argument("--draws", type=int, default=4)
 ap.add_argument("--chains", type=int, default=3)
+ap.add_argument("--faults", type=int, default=2)
 a = ap.parse_args()
 os.environ["OMP_NUM_THREADS"] = os.environ["MKL_NUM_THREADS"] = str(a.threads)
 ROOT = Path(os.environ.get("WESNOTH_ROOT", Path(__file__).resolve().parents[3]))
@@ -163,12 +169,25 @@ def single():
         router.wrote(steps, mem, [p.shadow for p in pos])
 
 
-def chain(name):
-    """The group once through: {time step: [[game-side, log probability, the value head's cross-entropy], ...]}."""
-    router, out, begun = PGMemoryRouter(model, DEV, {}), {}, time.time()
+def chain(name, faults=None):
+    """The group once through: {time step: [[game-side, log probability, the value head's cross-entropy], ...]}.
+    `faults`: {game-side: (time step, slot or None)}: there it reads that slot of its memory, or the whole of it, as it
+    read it a time step before."""
+    router, out, begun, before = PGMemoryRouter(model, DEV, {}), {}, time.time(), {}
     for t in range(T):
         live, steps = steps_at(t)
-        lp, _, ce, mem, pos = read(t, live, router.batch(steps))
+        for i in live:
+            if faults and faults[i][0] == t:
+                (state, row), k = router._latest[i]
+                stale = (state if row is None else state[row, :k]).clone()
+                old, slot = before[i], faults[i][1]
+                at = slice(None) if slot is None else slice(slot, slot + 1)
+                assert not torch.equal(stale[at], old[at])
+                stale[at] = old[at]
+                router._latest[i] = ((stale, None), k)
+        mems = router.batch(steps)
+        before = {i: mems.padded[j, :mems.counts[j]].clone() for j, i in enumerate(live)}
+        lp, _, ce, mem, pos = read(t, live, mems)
         out[t] = [[i, float(lp[j]), float(ce[j])] for j, i in enumerate(live)]
         router.wrote(steps, mem, [p.shadow for p in pos])
         if t % 32 == 31:
@@ -199,16 +218,44 @@ def chains():
         for (t, i), x in sorted(d.items()):
             if any(x):
                 first.setdefault(i, t)
+        after = [x for (t, i), x in d.items() if t >= first.get(i, T)]
         row = {"chain": c, "element": e, "decisions": n, "changed": sum(any(x) for x in d.values()),
                "first_change_by_side": {str(i): t for i, t in sorted(first.items())},
                "policy_nats": -sum(x for x, _ in d.values()), "value_nats": sum(x for _, x in d.values()),
                "policy_ce_apart": abs(sum(x for x, _ in d.values())) / n / policy,
                "value_ce_apart": abs(sum(x for _, x in d.values())) / n / value,
-               "largest_log_p": max(abs(x) for x, _ in d.values())}
+               "largest_log_p": max(abs(x) for x, _ in d.values()),
+               # a decision's difference from its game-side's first change on, by root mean square
+               "rms_log_p": (sum(x * x for x, _ in after) / max(len(after), 1)) ** 0.5,
+               "rms_value": (sum(x * x for _, x in after) / max(len(after), 1)) ** 0.5}
         say(json.dumps(row))
+
+
+def faults():
+    base = {(int(t), i): (lp, ce) for t, r in json.loads((a.out / "chain_0.json").read_text(encoding="utf-8")).items()
+            for i, lp, ce in r}
+    gen = torch.Generator().manual_seed(SEED + 1)
+    for c in range(1, a.faults + 1):
+        put = {}
+        for i, r in enumerate(rows):
+            t, slot = (int(torch.randint(1, min(len(r), T), (1,), generator=gen)), int(torch.randint(0, 64, (1,), generator=gen)))
+            put[i] = (t, slot if (c + i) % 2 else None)
+        file = a.out / f"fault_{c}.json"
+        if not file.is_file():
+            file.write_text(json.dumps(chain(f"fault {c}", put)), encoding="utf-8")
+        d = {(int(t), i): (lp - base[int(t), i][0], ce - base[int(t), i][1])
+             for t, r in json.loads(file.read_text(encoding="utf-8")).items() for i, lp, ce in r}
+        for i, (at, slot) in put.items():
+            x = [d[t, i] for t in range(at, min(len(rows[i]), T))]
+            assert not any(any(d[t, i]) for t in range(at)), "something changed before the fault"
+            say(json.dumps({"fault": c, "side": i, "at": at, "slot": "all" if slot is None else slot, "decisions_after": len(x),
+                            "policy_nats": -sum(p for p, _ in x), "value_nats": sum(v for _, v in x),
+                            "rms_log_p": (sum(p * p for p, _ in x) / len(x)) ** 0.5,
+                            "rms_value": (sum(v * v for _, v in x) / len(x)) ** 0.5,
+                            "largest_log_p": max(abs(p) for p, _ in x), "largest_value": max(abs(v) for _, v in x)}))
 
 
 say(f"{a.part}: {sum(len(r) for r in rows)} decisions, {T} time steps, weights of step {at_step}, code of {ROOT.name}, "
     f"{a.threads} threads, priority {psutil.Process().nice()}")
-{"single": single, "chains": chains}[a.part]()
+{"single": single, "chains": chains, "faults": faults}[a.part]()
 say("done")

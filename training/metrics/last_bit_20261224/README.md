@@ -10,9 +10,12 @@ watches for just that (`docs/large_network_prereg_20261204.md`, item 16).
 mode.** The card added the gradient of one row of the network in no fixed
 order. So the weights of the two computations came to differ in their last
 bits, and where the network rounds to float16, such a bit changes a loss
-sooner or later. A small fault of the mode at that very step is not ruled
-out: the weights it started from are not kept, so it cannot be computed a
-third time.
+sooner or later. On the processor, the last bit of one number that the trunk
+reads, changed by hand, moves this step's policy cross-entropy by 0.005 to
+0.040 nats, summed over its 766 decisions; in the run it moved by 0.021. So a
+rounding is enough to explain the step. That says nothing for or against a
+small fault of the mode at that very step: the weights it started from are not
+kept, so it cannot be computed a third time.
 
 **The fix gives every row's gradient a fixed order** (`wesnoth_ai/model.py`,
 `look_up`). It goes into the run at the stop at step 9,000. From the first
@@ -23,7 +26,8 @@ difference will then mean a fault, or a cause that has not been found.
 
 `log.retaken.jsonl` keeps the first computation of a step computed twice. The
 faster mode has 28 such steps
-(`training/metrics/large_network_20261204/leg_end.py` compares them):
+(`training/metrics/large_network_20261204/leg_end.py` compares them; of each
+update the log holds the size alone):
 
 | Steps | Same losses to the bit | Of these, the encoder's update differs on | Any other update differs on |
 |---|---|---|---|
@@ -36,8 +40,10 @@ faster mode has 28 such steps
   nats over 766 decisions. The KL from the players is 5.2e-5 apart (the same
   0.021 nats), the value head's cross-entropy 1.0e-5. The update of every
   trained group differs from there on.
-- Over the next five steps the differences grow, to at most 1.2e-4 for the
-  policy's cross-entropy, 2.9e-4 for the KL and 9.3e-4 for the value.
+- The next five steps start from the weights it left. The value head's
+  differences grow at once, the policy's from step 8,245 on. At most they are
+  1.2e-4 for the policy's cross-entropy, 2.9e-4 for the KL, 8.5e-4 for the
+  value head's cross-entropy and 9.3e-4 for its squared error.
 - The run goes on from the second computation.
 - Step 8,230 was computed in two ways: its layers were first kept on the card
   and then recomputed. Its losses and its updates are the same to the bit.
@@ -64,15 +70,16 @@ smallest change a weight can make.
 3. **Most such differences go no further.** The row enters the network in one
    place, in a float32 sum with the END_TURN row of `token_kind_embed`, whose
    weights are about 50 times larger (medians 0.70 and 0.013 at step 8,000).
-   Moving one weight by a spacing changes that sum in 5% of cases. While the
+   Moving one weight by a spacing changes that sum in 6% of cases. While the
    sum is the same, so is the rest of the step.
 4. **Some do.** Both rows move at every step, so the chance comes again each
    time. The trunk rounds to float16. There a change of the sum's last bit
-   either disappears or changes a rounded number. One changed element of the
-   sum changes about 1 decision in 100, so a step of 766 decisions almost
-   surely gives another loss.
+   either disappears or changes a rounded number. One element of the sum
+   changed in this way changes about 1 decision in 90, and the game-side's
+   memory carries the change on to the decisions after it. So a step of 766
+   decisions almost surely gives another loss.
 
-**A second row had the same weakness, in long time steps.** Two of the three
+**A second table had the same weakness, in long time steps.** Two of the three
 reviewers of the fix found it.
 
 - `token_kind_embed` has 7 rows, and every token reads one. PyTorch adds the
@@ -102,9 +109,10 @@ own group and by the weights kept at step 8,000.
   | 64, in the other draws | 1 to 9 | 3 of 72 |
   | all 1,024 | 52 to 59 | 9 of 20 |
 
-  - A changed element changes a decision with a chance of 1.1% (0.8 to 1.5) by
-    the last line, and of 1.3% (0.7 to 2.1) by the one before. The ranges are
-    one standard error and take the decisions as independent.
+  - In three of the nine changed decisions of the last line, only the memory
+    that the decision leaves behind changed.
+  - Taken as independent chances, one for each changed element, the last two
+    lines give 1 decision in 90 for one element.
   - The reading was stopped after 5 of 25 time steps, when the user's programs
     filled the processor. The file was converted from the output of the
     program's first form. The counts of the sum's elements were added by
@@ -118,40 +126,67 @@ own group and by the weights kept at step 8,000.
     in stretches computed twice: the four above and the 16 steps of
     2026-12-16.
   - **At or before the twelfth step, as here, the losses part with a chance of
-    about one in five** (0.21; 0.16 if the stretch that parted has no say in
-    the weights). Within a stretch of 17 steps it is about one in three (0.39
+    about one in five** (0.21; 0.16 if the stretch that parted is left out of
+    that weighing). Within a stretch of 17 steps it is about one in three (0.39
     and 0.30). A reviewer's own simulation gave 0.21 to 0.37 for the twelfth
     step.
   - So one parting in these stretches is no surprise, and neither is it that
     the 16 steps of 2026-12-16 agreed.
-- **How far should a step part?** (`last_bit.py chains`) Being read since
-  23:32 on 2026-12-24. The whole step is read once as it is and three times
-  with one element of the sum moved by a spacing, each game-side carrying its
-  own memory.
-  - Written at 00:06 on 2026-12-25, before the first moved chain has begun (a
-    try of 2 of the 196 time steps showed one changed decision of 8): **if all
-    three chains leave the policy's cross-entropy less than 0.002 nats apart,
-    a tenth of step 8,241's 0.021, this explanation does not account for that
-    step.** The criterion's consequence then stands, and the run waits at each
-    copy again from the next stop.
+- **How far should a step part?** (`last_bit.py chains`, `result/chains/`;
+  read from 23:32 on 2026-12-24 to 03:11.) The whole step was read once as it
+  is and three times with one element of the sum moved by a spacing of the
+  sum, each game-side carrying its own memory.
+  - Written at 00:06 on 2026-12-25, before the first moved chain had begun: **if
+    all three chains leave the policy's cross-entropy less than 0.002 nats
+    apart, a tenth of step 8,241's 0.021, this explanation does not account for
+    that step.** The criterion's consequence then stands, and the run waits at
+    each copy again from the next stop.
+  - Seen before that was written: the first 2 of the 196 time steps under the
+    first two changes (0 and 1 of 8 decisions changed, by 0.00002 nats).
+  - **All three are over that line. The explanation is not refuted.** The line
+    was not a hard one: the single decisions above already pointed to about
+    0.014 nats.
+
+    | Reading | Policy's cross-entropy apart | Value head's | Decisions that changed, of 766 |
+    |---|---|---|---|
+    | first chain | 0.023 nats | 0.006 nats | 718 |
+    | second chain | 0.005 | 0.009 | 718 |
+    | third chain | 0.040 | 0.002 | 674 |
+    | **step 8,241 in the run** | **0.021** | **0.003** | not known |
+
+  - **Step 8,241 parted by an ordinary amount.** A decision that changes does
+    so by 0.0016 nats for the policy and 0.0003 for the value head (root mean
+    square), nearly independently of the decision before. So a step of 766
+    decisions should part by about 0.045 and 0.008 nats, one standard
+    deviation, if all of them change.
+  - Here one changed element changes 1 decision in 14 (a game-side's first
+    change came at 12 of the 166 decisions read up to it), where the single
+    decisions gave 1 in 90. The two changes differ. A spacing of the sum is
+    6.9e-8 on average. What the row's own last bit does to the sum is 2.3e-8,
+    because it gets through mostly where the sum is small. That is probably
+    why, and it was not tested. After its first change 98% of a game-side's
+    decisions change.
+  - This speaks of the first step that parts, not of those after it. Their
+    weights differ by more than a last bit, because that step's update
+    differed. How fast the differences should then grow has not been measured.
 
 ## What this does not show
 
 - **That it was so at step 8,241.** The logs name the encoder's group, not the
   row. The card's own copy of the weights is checked every 200 steps, so
-  nothing checked it there. A time step's input read too early, for instance,
-  could leave the same trace.
+  nothing checked it there. A buffer that the card fills or copies for itself,
+  read too early, could leave the same trace. (The copies from the host are
+  waited for in every mode, `wesnoth_ai/host_copy.py`.)
 - **The rates on the card.** The processor rounds to the same float16 numbers,
   by other kernels.
 - **Step 2,490 of 2026-12-16.** One of its three computations gave the same
   losses and the same update of the trunk, but its encoder's update differs
-  about 1,400 times more than on any of steps 8,231 to 8,240. Its cause is
+  about 1,500 times more than on any of steps 8,231 to 8,240. Its cause is
   still not known. A reviewer gave a lead: PyTorch's kernel for up to 3,072
   reads takes them 512 at a time, with no barrier between two such batches. A
-  thread held back there would drop a piece of one row's gradient. Nothing
-  known holds one back: the driver reports that it interrupts computing only
-  between command buffers, not inside a kernel. The same event would break
-  the criterion again without any fault of the mode.
+  thread held back there would drop a piece of one row's gradient. Whether
+  anything holds one back is not known. The same event would break the
+  criterion again without any fault of the mode.
 
 ## The fix, and what will test the explanation
 
@@ -162,9 +197,12 @@ own group and by the weights kept at step 8,000.
 - On the processor the pass gives the same gradient to the bit as with the old
   lookups, on time steps of up to 3,072 tokens. `tests/test_pg_game_pass.py`
   fails with either old lookup.
-- **On the card it is tested twice.** The trial at step 9,000 computes one
-  gradient three times, and none of the 186 parameters should differ. Then
-  every step computed twice should come out the same.
+- **On the card it is tested three times.** The trial at step 9,000 computes
+  one gradient three times, and none of the 186 parameters should differ. By
+  step 9,900, 16 of the run's steps are also computed with the wait at each
+  launch. And every step computed twice should come out the same.
+- **What the criterion's firing led to** is change 6 of item 16: the mode
+  stays.
 
 ## Running it
 
@@ -174,4 +212,10 @@ own group and by the weights kept at step 8,000.
     python last_bit.py chains --group group.json --net LEGS/step_008000/pi.pt --out DIR
     python partings.py --net LEGS/step_008000/pi.pt --run TEACHING --out partings.json
 
-`chains` takes about five hours on three idle threads beside the run.
+`chains` took 3 hours 40 minutes on three idle threads beside the run. With the
+four files of `result/chains/` in DIR it reads no chain again: it loads the
+network and the games, prints the readings and adds them to DIR/chains.log.
+
+`last_bit.py faults` puts a fault in by hand, a memory read one time step
+late, to see how far one moves the step. It was being read when this was
+written, and its result follows.

@@ -1,0 +1,36 @@
+2026-12-24 23:32:08 chains: 766 decisions, 196 time steps, weights of step 8000, code of run-20261207, 3 threads, priority 64
+2026-12-24 23:40:14 the unmoved chain: 32 of 196 time steps in 487 s
+2026-12-24 23:51:42 the unmoved chain: 64 of 196 time steps in 1174 s
+2026-12-25 00:01:43 the unmoved chain: 96 of 196 time steps in 1776 s
+2026-12-25 00:11:53 the unmoved chain: 128 of 196 time steps in 2385 s
+2026-12-25 00:20:25 the unmoved chain: 160 of 196 time steps in 2897 s
+2026-12-25 00:27:29 the unmoved chain: 192 of 196 time steps in 3321 s
+2026-12-25 00:27:47 766 decisions: policy_ce 1.1978, value_ce 0.3901
+2026-12-25 00:35:27 chain 1: 32 of 196 time steps in 459 s
+2026-12-25 00:46:19 chain 1: 64 of 196 time steps in 1112 s
+2026-12-25 00:56:20 chain 1: 96 of 196 time steps in 1713 s
+2026-12-25 01:06:23 chain 1: 128 of 196 time steps in 2316 s
+2026-12-25 01:15:03 chain 1: 160 of 196 time steps in 2836 s
+2026-12-25 01:22:07 chain 1: 192 of 196 time steps in 3259 s
+2026-12-25 01:22:26 {"chain": 1, "element": 727, "decisions": 766, "changed": 718, "first_change_by_side": {"0": 9, "1": 5, "2": 18, "3": 4}, "policy_nats": 0.02309304487425834, "value_nats": -0.0061656097386730835, "policy_ce_apart": 2.516935103224948e-05, "value_ce_apart": 2.0634778971360732e-05, "largest_log_p": 0.009551048278808594}
+2026-12-25 01:30:10 chain 2: 32 of 196 time steps in 464 s
+2026-12-25 01:40:56 chain 2: 64 of 196 time steps in 1111 s
+2026-12-25 01:50:56 chain 2: 96 of 196 time steps in 1710 s
+2026-12-25 02:01:02 chain 2: 128 of 196 time steps in 2317 s
+2026-12-25 02:09:37 chain 2: 160 of 196 time steps in 2832 s
+2026-12-25 02:16:34 chain 2: 192 of 196 time steps in 3248 s
+2026-12-25 02:16:52 {"chain": 2, "element": 493, "decisions": 766, "changed": 718, "first_change_by_side": {"0": 12, "1": 7, "2": 17, "3": 1}, "policy_nats": 0.0045633828558493406, "value_nats": 0.008851318809320219, "policy_ce_apart": 4.9736786819936395e-06, "value_ce_apart": 2.9623186509803015e-05, "largest_log_p": 0.012124061584472656}
+2026-12-25 02:24:37 chain 3: 32 of 196 time steps in 464 s
+2026-12-25 02:35:19 chain 3: 64 of 196 time steps in 1107 s
+2026-12-25 02:45:24 chain 3: 96 of 196 time steps in 1711 s
+2026-12-25 02:55:24 chain 3: 128 of 196 time steps in 2312 s
+2026-12-25 03:04:04 chain 3: 160 of 196 time steps in 2832 s
+2026-12-25 03:11:06 chain 3: 192 of 196 time steps in 3253 s
+2026-12-25 03:11:24 {"chain": 3, "element": 466, "decisions": 766, "changed": 674, "first_change_by_side": {"0": 41, "1": 18, "2": 9, "3": 13}, "policy_nats": 0.040100414596963674, "value_nats": 0.0016881119227036834, "policy_ce_apart": 4.3705861094774094e-05, "value_ce_apart": 5.6496953067623085e-06, "largest_log_p": 0.009966552257537842}
+2026-12-25 03:11:24 done
+2026-12-25 03:15:47 chains: 766 decisions, 196 time steps, weights of step 8000, code of run-20261207, 3 threads, priority 64
+2026-12-25 03:15:47 766 decisions: policy_ce 1.1978, value_ce 0.3901
+2026-12-25 03:15:47 {"chain": 1, "element": 727, "decisions": 766, "changed": 718, "first_change_by_side": {"0": 9, "1": 5, "2": 18, "3": 4}, "policy_nats": 0.02309304487425834, "value_nats": -0.0061656097386730835, "policy_ce_apart": 2.516935103224948e-05, "value_ce_apart": 2.0634778971360732e-05, "largest_log_p": 0.009551048278808594, "rms_log_p": 0.0015679491212382583, "rms_value": 0.00028189748139581387}
+2026-12-25 03:15:47 {"chain": 2, "element": 493, "decisions": 766, "changed": 718, "first_change_by_side": {"0": 12, "1": 7, "2": 17, "3": 1}, "policy_nats": 0.0045633828558493406, "value_nats": 0.008851318809320219, "policy_ce_apart": 4.9736786819936395e-06, "value_ce_apart": 2.9623186509803015e-05, "largest_log_p": 0.012124061584472656, "rms_log_p": 0.0017784676716648547, "rms_value": 0.00031873928804044166}
+2026-12-25 03:15:47 {"chain": 3, "element": 466, "decisions": 766, "changed": 674, "first_change_by_side": {"0": 41, "1": 18, "2": 9, "3": 13}, "policy_nats": 0.040100414596963674, "value_nats": 0.0016881119227036834, "policy_ce_apart": 4.3705861094774094e-05, "value_ce_apart": 5.6496953067623085e-06, "largest_log_p": 0.009966552257537842, "rms_log_p": 0.001462427417319885, "rms_value": 0.0002848114031791331}
+2026-12-25 03:15:47 done

@@ -5,8 +5,8 @@ Two takings of encoder.end_turn_token under Adam in float32, from its kept weigh
 first's plus the card's noise: HIT of the 1,024 elements moved by NOISE of rms, in the mean gradient, as two takes of
 one group read (training/metrics/pause_f_20261219/README.md, "Its reading, by its rule"). The network reads the row
 only as its float32 sum with END_TURN's row of token_kind_embed, which gets the same gradient and does not differ. As
-long as no element of that sum differs, the losses are the same to the bit; once one does, about one decision in a
-hundred changes (last_bit.py), so the step's losses part.
+long as no element of that sum differs, the losses are the same to the bit; once one does, about one decision in ninety
+changes (last_bit.py single), so the step's losses part.
 
 Not known is the row's own gradient: its rms SIZE, and the root of Adam's second moment as a multiple of it (ROOT_V).
 So each pair of them is weighed by what the logs show of stretches taken twice: at how many of the steps before a

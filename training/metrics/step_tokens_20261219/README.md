@@ -277,6 +277,9 @@ read for the dealing, and its own games replayed.
   to 147, at the chunk's first step.
 - The per time step lists of every step (36 MB) are not kept here: the
   tool writes them again in about an hour.
+- `result/steps_8001_8470.csv` is the same count for steps 8,001 to 8,470,
+  made on 2026-12-25 for item 19 of the registration. Its last two columns
+  are the time steps of 2,750 tokens or more, and their tokens.
 
 ## The fit
 

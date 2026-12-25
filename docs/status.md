@@ -89,14 +89,26 @@ where things stand.
       not by their doing (item 15, changes 11 and 12).
   - **Its steps do not wait for the card** since step 5,601 (departure 16;
     CLAUDE.md, "The desktop's GPU", has the rules). A decision takes 4 to 6%
-    less time than with a wait at each copy, and there has been no fault.
+    less time than with a wait at each copy, and no fault of it has been
+    shown.
     - **A step computed twice gave two results** (2026-12-24, step 8,241):
       the losses are 1 to 5 parts in 100,000 apart, and a kill criterion of
       this mode fired on it as worded. The probable cause is not the mode:
       the card added one row's gradient in no fixed order, in every mode
-      (`training/metrics/last_bit_20261224/README.md`). The fix goes into
-      the run at step 9,000. Whether the mode stays is decided before the
-      match there, once that note's last reading is in.
+      (`training/metrics/last_bit_20261224/README.md`). That there was no
+      fault is not shown.
+    - **The mode stays,** though the criterion asks for the old way back at
+      the next stop (item 16, change 6, 2026-12-25). The fix goes into the
+      run at step 9,000. From the first step it takes, a step computed twice
+      must come out the same to the bit. By step 9,900, 16 steps are also
+      computed with the wait at each launch. One difference, and the run
+      waits at each launch.
+  - **It shares the card with the user's programs.** A process that starts
+    with less than 3,400 MB held by them keeps its layers together until they
+    hold 3,700. Any other recomputes them, which has cost 20 to 25% a decision
+    since step 8,416. From step 9,000 on only the largest time steps do, and
+    nearly all of that should come back. The run then waits from 4,200 MB on,
+    not 5,100 (item 19).
   - **Its earlier moves and stops** (2026-12-16 to 2026-12-21) are in
     `docs/archive/status_run_moves_20261221.md`.
 - **The small loop** is stopped at round 1040, on the user's word. Its
@@ -551,7 +563,9 @@ both sides, 3,200 decisive games on the same seeds:
   - **Before it:** a trial of one round at this size, set to run by itself
     after the match at step 9,000 (item 18;
     `training/metrics/loop_trial_20261225/README.md`), and the win estimate
-    (next item).
+    (next item). The trial gives up after 20 minutes if the other programs
+    hold 3,300 MB of the card or more, as they have since the evening of
+    2026-12-24. The network's own games would then not run either.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row
@@ -933,6 +947,9 @@ both sides, 3,200 decisive games on the same seeds:
           programs reached 3,814 MB. The tool saved, ended and went on
           in turn at 2,429 to 2,557 MB, then kept its layers together
           again from step 2,000. Departure 10's check 2 passes.
+        - **From step 9,000 on** a process in turn recomputes the layers of
+          its largest time steps only, and the teaching's level is 4,200 MB
+          (item 19, 2026-12-25).
       - **Read on 2026-12-15 at 08:50: the second leg's match, and
         step 2,218.**
         - **The match at step 2,000 reads -258.6 ± 15.8 Elo** (147 of

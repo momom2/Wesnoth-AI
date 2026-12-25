@@ -3724,6 +3724,157 @@ session to read it.
       17:45 in the log) D reads 4.2% less time a decision, one
       standard error 1.5%. No spill and no step taken again to the
       leg's end.
+    - **Change 6 (2026-12-25, 05:09, at step 8,592, before the match at
+      step 9,000). The criterion on a step taken again fired at step 8,241,
+      as it is worded, and the pin does not go back. The probable cause is
+      mended at its source. From there on a step taken again must repeat to
+      the bit, and 16 steps are also computed with the wait at each
+      launch.**
+      - **What fired.** On 2026-12-24 the run gave the card to the user's
+        programs from 17:30 to 17:47 and took steps 8,230 to 8,246 again.
+        The first eleven gave the same losses to the bit. At step 8,241 the
+        losses are 1 to 5 parts in 100,000 apart and `grad_norm` 2. The five
+        steps after it start from the weights it left. They are up to 93
+        parts in 100,000 apart in their losses and 272 in `grad_norm`.
+      - **What the criterion asks.** The pin back at the next stop, and the
+        cause after that (`training/metrics/no_drain_20261219/d16_draft.md`,
+        "Steps taken again"). This change turns that order round. The tool
+        has ended once since, at step 8,415 for the card's room, and went on
+        in the mode by itself.
+      - **The probable cause is not the mode**
+        (`training/metrics/last_bit_20261224/README.md`). The card adds the
+        gradient of one row, `encoder.end_turn_token`, in no fixed order, in
+        every mode. So the weights of the two takings part in their last
+        bits, and under float16 such a bit changes a loss sooner or later. A
+        small model of it, weighed by the logs, gives a chance of about one
+        in five that this happens at or before the twelfth step (0.16 to
+        0.37 by the ways it was reckoned).
+      - **One last bit is enough to part a step this far.** The step was read
+        on the processor three times, each time with one number changed by
+        its last bit: an element of the sum through which that row enters
+        the trunk. The policy's cross-entropy came out 0.023, 0.005 and
+        0.040 nats apart, summed over the step's 766 decisions. In the run
+        it was 0.021. Had all three stayed under 0.002, the run would wait at
+        each copy again: that was written before the first of them began. It
+        was not a hard test, and it says nothing for or against a fault of
+        the mode: had there been one, these readings would have come out the
+        same.
+      - **So a small fault at that step is not ruled out.** It could leave
+        the same trace, and the weights it started from are not kept.
+      - **Why the mode stays.**
+        - The wait at each copy, which the pin back would bring, does not
+          repeat that row either, and costs 4 to 6% of a step's time.
+        - Before step 8,241, 22 steps (23,541 decisions) had been taken again
+          in the mode, the eleven just before it among them. Their losses are
+          the same to the bit. So is the size of every group's update but the
+          encoder's, which holds the row.
+        - One gradient computed in pause F with the mode and without it is
+          the same to the bit in every parameter but that row
+          (`training/metrics/pause_f_20261219/README.md`).
+        - If a fault did happen at step 8,241, it moved the step's losses by
+          1 to 5 parts in 100,000 and the actor head's update by 1 in 1,000.
+          If faults came at that rate, one in the 23 steps that can be
+          compared, over 100 of the mode's steps so far would hold one. That
+          is the risk accepted here.
+      - **Two things are done instead.**
+        - **The probable cause is mended.** Rows that are read several times
+          get their gradient in a fixed order (`wesnoth_ai/model.py`, `look_up`;
+          `main` since 36321705, 0.60.3). There were two such places: that
+          row, and the table of the token kinds (7 rows) in time steps of
+          more than 3,072 tokens. The values read are the same to the bit, so
+          what is taught changes by that rounding alone. It goes in with
+          item 18's pin (its changes 1 and 2).
+        - **The mode is compared with the wait at each launch.** At one stop
+          of 40 to 50 minutes, by step 9,900, 16 steps are computed from a
+          copy of the run's state with that wait. Then the run takes the same
+          steps in the mode. A fault that repeats itself shows there, which
+          steps taken twice in the mode cannot show. One that strikes once in
+          23 steps shows with a chance of about one in two.
+          - The stop is `scripts/move_pin.py`'s, which starts the run again
+            whatever comes of it. It is run from `main` (0.61.0 or later),
+            not from the pin, whose own knows no program. After `--` it takes
+            `training/metrics/wait_cause_20261216/two_steps_both_ways.py
+            --ways launches --steps 16 --layers-as-the-run --code <the
+            pinned worktree> --others-mb 4200 --cut-min 90 --out <a new
+            folder>`, with `HIP_VISIBLE_DEVICES=1` set. 4,200 is the run's
+            own level from item 19 on.
+          - `leg_end.py --against` reads the two against each other.
+      - **From the first step the new code takes,** a step taken again must
+        give the same losses, the same loss scale, the same `grad_norm` and
+        the same size of every group's update, to the bit. So must each of
+        the 16 steps. If one does not, the run waits at each launch from
+        then on, until the cause is found and recorded. That costs about a
+        third more time a step, where the wait at each copy costs 4 to 6%.
+        - The comparison is read after each start that went back to a save,
+          at the latest at the leg's end.
+        - `LAUNCH_WAIT` is then written at a further stop, by a one-line
+          program that `move_pin.py` runs between the run's end and its
+          start, or by hand while no tool of the run is at work. (Written
+          before, it makes `move_pin.py` refuse.) That needs no other code.
+        - Let off: a loss scale that doubles later in the second taking,
+          because a save does not hold how long the scale has stood. The
+          losses of that step are compared. Its gradient, its update and the
+          steps after it are not.
+        - No longer let off, as the draft did: a step whose layers were kept
+          together in one taking only. Both ways give the same gradient: on
+          the card on 2026-12-14 but for that row, and at step 8,230 here but
+          for `grad_norm`'s last digit. From this pin on, though, the layers
+          in turn are item 19's, which the card has not compared with the
+          layers kept together. Where the two takings had theirs in
+          different ways, that is read first.
+        - One cause without a fault of the mode is suspected and not shown:
+          PyTorch's own kernel for these rows could drop a piece of a
+          gradient (the note, on step 2,490 of 2026-12-16).
+        - If the trial at step 9,000 reads that a row does not repeat in its
+          two waiting takes either, the lines below stay in force until a
+          commit mends it, and the 16 steps wait for it. `leg_end.py` goes by
+          the commit it names as `FIX`: that becomes at once one that the run
+          does not have, and later the one that mends it.
+      - **Steps that the code before it takes,** up to step 9,000. Steps
+        computed first by the old code and again by the new one go by these
+        lines too.
+        - Until the losses part, the losses and the loss scale are the same
+          to the bit, `grad_norm` is within 1e-12, and every group's update
+          but the encoder's has the same size to the bit. (The trunk's may
+          differ too where one of the step's time steps holds more than
+          3,072 tokens.)
+        - The first step after a save may not part.
+        - A later one may. At the first step whose losses differ, the
+          difference is summed over the step's decisions. For the policy's
+          cross-entropy and for the KL it may be at most 0.01 nats times the
+          square root of their number, for the value head's cross-entropy
+          0.002 times it. That is six to seven times what one last bit
+          gives. For step 8,241's 766 decisions it is 0.28 and 0.06 nats,
+          and the step parted by 0.021 and 0.003.
+        - No line holds that step's own `grad_norm` and updates, the value
+          head's squared error, or the steps after it. They are recorded with
+          their sizes; the updates' stay in `log.retaken.jsonl`.
+        - Over a line: `LAUNCH_WAIT`, as above. Before step 9,000 such a stop
+          also ends the trial's program, which reads any STOP but its own as
+          a person's. So the same stop then moves the pin to 3babd82c, and there
+          is no trial at that leg's end.
+      - **What this gives up.**
+        - It is written after the criterion fired. Until step 9,000 a first
+          parting under those lines passes, where before it sent the pin
+          back.
+        - After a first parting a fault of any size is only recorded. At
+          steps 8,242 to 8,246 the value head's cross-entropy is 0.07, 0.15,
+          0.02, 0.83 and 0.27 nats apart, up to 12 times the first parting's
+          line. Weights that differ everywhere should do that. How far they
+          should was not measured.
+        - Steps taken twice compare the mode with itself, on about 1 step in
+          100. Among the teaching's own steps the 16 are the one place where
+          another way of waiting has a say. Beside them stand pause F's one
+          gradient and the trial's.
+        - From step 9,000 on the card's weights are compared with the
+          weights of record every 500 steps, not every 200 (item 15, change
+          12).
+      - `leg_end.py` reads all of these lines (`tests/test_leg_end.py`).
+      - **Not read on the card before it runs:** that the two places now
+        repeat there. The trial at step 9,000 reads the end-turn row first,
+        and the kinds' table only if one of its time steps holds more than
+        3,072 tokens. Without a trial the 16 steps and the first steps taken
+        again read them.
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -3978,8 +4129,106 @@ session to read it.
         parameter differs in both comparisons, the fix does not hold on
         the card: that is recorded with the parameter's name, and
         nothing else changes.
+        - Written with change 2: what stays in force then is in item 16's
+          change 6. If the end-turn row differs in the mode's take alone, the
+          mode is the suspect, and the program lets that row off. The session
+          then has `LAUNCH_WAIT` written at a stop, as change 6 says. For any
+          other parameter the program writes it itself.
+        - Recorded beside it: how many tokens the largest time step of
+          those games holds, counted by the session before they are
+          thrown away. The kinds' table had its weakness only past 3,072
+          tokens, so smaller games test the end-turn row alone.
       - **Not run on the card before it:** the fix. The round's pass is
         its first run there, on games that are thrown away.
+    - **Change 2 (2026-12-25, 05:09, at step 8,592, before the match at step
+      9,000). The trial gives the card up after 20 minutes of waiting for it,
+      and the pin goes to 3babd82c (0.60.7).**
+      - **Why.** The loop's play and its pass wait while the other programs
+        hold 3,300 MB of the card. Since the evening of 2026-12-24 they have
+        held about 3,720, and the teaching goes on beside them. The trial
+        would have stopped the teaching, waited for five hours and read
+        nothing.
+      - **What changes.** `loop_trial.py` reads in the loop's log since when
+        it has waited for the card on end. Past 20 minutes it ends the
+        trial, and the run starts again on the new commit, with no
+        `LAUNCH_WAIT`: no tool is at work while the loop waits. After a
+        shorter wait the round goes on. Every wait ends with ten quiet
+        minutes, which count in the 20: a card taken for more than about ten
+        minutes ends the trial.
+      - **Then there is no trial at this leg's end.** A session starts it
+        again before a later leg's match, in a new folder.
+      - **Tried off the card** (2026-12-25, 03:55 to 04:12) on stand-in
+        tools: the plain path; the card full from the start; full for a
+        while and then free; and filling up during the games, during the
+        pass and during the takes. Each scene ended as this change says.
+      - **The pin also brings item 19,** and otherwise only records and
+        comments. Its CI run 51719524569 is green in both jobs. The program was
+        ended at 05:08, while it only waited, and started again at 05:08
+        by the same command but for the commit.
+      - **Open, for step 7 itself.** Beside programs that hold this much, the
+        network's own games would not run at all, where its teaching does.
+        What the trial reads of the round's peak decides what is done about
+        it before step 7 starts.
+19. **2026-12-25 (target: item 18's pin, step 9,000). When the card is
+    short, only the largest time steps recompute their layers.**
+    - **Why.** A process that starts while the other programs hold 3,400 MB
+      or more recomputes the layers of every time step in turn (departure
+      10). It has done so since step 8,416, with the others at about 3,720
+      MB: 108.4 ± 2.3 ms a decision over 160 steps, where the 200 and the 215
+      steps before read 87.5 ± 1.4 and 89.4 ± 2.6. That is the 20 to 25%
+      that departure 9 names.
+    - **The memory goes with the largest time step.** By the run's log
+      (`own_mb`), a process that keeps its layers together held 3,440 MB at
+      most as long as it had met no time step of 2,750 tokens (207 steps),
+      and 4,070 at most in all (2,958 steps, up to 4,598 tokens). Those
+      larger time steps hold 1.9% of the tokens (steps 8,001 to 8,470).
+      - The tokens are counted by `step_tokens.py` of the branch
+        `exp/step-tokens-20261219`: `training/metrics/step_tokens_20261219/
+        result/steps.csv` to step 4,414, `steps_8001_8470.csv` beside it.
+    - **What changes,** in the chain's command:
+      - `--recompute-layers-from 2750`, where it was 0;
+      - the runner steps aside when the others hold 4,200 MB, where it was
+        5,100 (8,176 - 3,440 - 500 = 4,236).
+    - **How much it should hold: 3,440 MB, and 3,560 to 3,760 once it has met
+      time steps of 3,600 to 4,600 tokens.** Those come on top of what the
+      smaller ones left in torch's pool. The figures are a reviewer's model
+      of that pool, not a reading. So at 4,200 MB held by the others 200 to
+      400 MB are left, not the rule's 500. Past the card's room Windows moves
+      memory off it and the step slows, as departure 9 accepts, where a wait
+      costs the whole step. Item 16's line on a spill in the mode stands.
+    - **In `log.jsonl`** `layers_together` false then means that the time
+      steps of 2,750 tokens or more were in turn, and those alone.
+    - **Why the result is the same.** Both ways compute one gradient
+      (departures 6 and 9). `tests/test_pg_teach.py` holds a threshold among
+      the sizes of the time steps to the layers kept together: every
+      parameter to the bit but the distance table, which the processor's
+      kernel alone adds up in another order (departure 6).
+    - **What it should give.** A step in turn then costs about half a
+      percent more than one kept together, not 20 to 25%.
+    - **What it gives up.** The run waits when the others hold between 4,200
+      and 5,100 MB, where it went on. Since step 8,416 they hold 3,690 to
+      3,770. Over the 190 hours of steps whose lines have the reading they
+      held 3,860 at most, but 175 of those hours had them under 3,000.
+      Stepping aside costs up to 30 minutes of steps computed again and at
+      least ten quiet minutes.
+    - **Kill criteria,** read by `leg_end.py` (its line on layers not all kept
+      together):
+      - **Memory:** a process holds more than 3,830 MB before its first step
+        kept together. At the level the card would then be within 150 MB of
+        full, where a spill may begin. The level goes down by the excess at
+        the next stop. If that puts it under what the others hold, 0 and
+        5,100 come back. This takes the place of departure 10's line, 3,021
+        MB since departure 13, which counted on every layer in turn.
+      - **Speed:** over the first 100 steps with `layers_together` false, the
+        mean of the steps' own ms a decision is over 97.6, 10% under the
+        108.4 above. Then 0 and 5,100 come back at the next stop.
+    - **What stands:** the choice's two levels (3,400 and 3,700 MB) and its
+      fresh process, a match's level and cap, step 7's settings.
+    - **If both readings pass,** keeping the layers together on every step
+      has half a percent left to give, for two levels and a restart at each
+      change. Taking the choice out is then a change of its own.
+    - **Not run on the card before it:** a pass with some time steps in turn
+      and the others kept together.
 
 ## Results
 
@@ -9490,3 +9739,38 @@ they raise it.
     at step 9,000 (item 18, change 1). What the criterion's firing leads to is
     decided once the last reading of that note is in, before the match at step
     9,000 (item 16, change 6).
+- **2026-12-25, 05:09: the last reading on step 8,241 is in, and the faster
+  mode stays. Two more changes go in at step 9,000.**
+  - Read on the processor from 23:32 to 03:11: the last bit of one number that
+    the trunk reads, changed by hand, moves that step's policy cross-entropy
+    by 0.023, 0.005 and 0.040 nats. The two takings were 0.021 apart. So a
+    rounding is enough to part the step that far. That no fault happened is
+    not shown (`training/metrics/last_bit_20261224/README.md`, "What was
+    measured").
+  - **What follows from the criterion's firing is change 6 of item 16.** The
+    pin does not go back. From the first step that the new code takes, after
+    the stop at step 9,000, a step taken again must come out the same to the
+    bit. By step 9,900, 16 steps are also computed with the wait at each
+    launch, at a stop of 40 to 50 minutes.
+  - **Reviewers read the decision twice before it was recorded,** three each
+    time. The numbers it rests on hold, and it stands. Three things were wrong
+    and are mended. Its text claimed more than the readings show. The reading
+    of steps taken twice (`leg_end.py`) let some real differences pass
+    (`tests/test_leg_end.py` now holds it to them). And the way back it named
+    needed a commit that does not exist.
+  - The entry of 00:37 says that one of the 17 steps came out different. Six
+    did: step 8,241, and the five that start from the weights it left.
+  - The note on step 8,241 gives two rates for how often one changed element
+    changes a decision: 1 in 90 for what the row's last bit does, 1 in 14 for
+    the larger change that the last reading makes. Its first version said 1 in
+    100. No conclusion changes with it.
+  - **The card has been short since the evening of 2026-12-24.** The other
+    programs hold about 3,720 MB of it.
+    - The teaching goes on beside them with every layer recomputed in turn,
+      and a decision takes 20 to 25% more time. From step 9,000 on only the
+      largest time steps recompute theirs, which should win nearly all of it
+      back (item 19).
+    - The trial after the match would have waited five hours for the card,
+      with the teaching stopped. It now gives up after 20 minutes (item 18,
+      change 2).
+  - The run stood at step 8,592, with no stop since 23:10 on 2026-12-24.

@@ -100,7 +100,10 @@ lines), `guard.txt` (the guard's verdict and the card's memory) and
   the readings due when a leg ends, from the run's logs: the time, the KL and
   the held-out readings, the averages' cost lines, overflowed steps (from
   the tool's log since 2026-12-24), steps taken again against their first
-  takes, and the tool's warnings.
+  takes, with a verdict by item 16's criterion, and the tool's warnings.
+  With `--against <a result.json of two_steps_both_ways.py>` in place of
+  the two steps, it reads the run's steps against the same ones computed
+  with the wait at each launch, by the same criterion.
 - `group_sizes.py <run dir> <checkout>` (`teach_small/group_sizes.txt`)
   reads how long the stored game-sides are from the games' summaries
   and deals them as the pass does, in a shuffled order of its own: how
