@@ -4391,6 +4391,38 @@ session to read it.
       At that pace this comes after about 304 rounds, 25 days.
     - Both are read at every match by
       `training/metrics/own_games_rate_20261225/line.py`.
+22. **2026-12-26 (target: before step 7, at a later move of the pin). The own
+    games' pass runs one forward a decision, where it ran two.**
+    - **Why.** The pass is 79% of a round (5,245 of the trial's 6,636 s, item
+      18). It runs every decision's forward twice, the first time only to have
+      the memories that the decisions read. The play had computed those.
+    - **What changes** (branch `feature/pass-reads-played-memories`). The play
+      keeps the memory each decision read in files beside the record, about 8
+      GB a round, deleted after the round's step. The pass walks each game-side
+      back from its last decision to its first. It is the same gradient, not
+      cut anywhere. A pass whose own forwards do not write the memories the
+      play kept is refused: a third exact check.
+    - **On the processor** (float32, two games this network played in the
+      trial, 213 decisions): from the exact memories the walk is today's
+      gradient to 1.7e-8 of its norm, and from the kept ones, in 16 bits, to
+      6e-4.
+    - **What decides,** read on the card before the branch is merged, at a stop
+      of about 20 minutes after the match at step 10,000. The rule is the
+      branch's note (`training/metrics/played_memories_20261226/README.md`).
+      Over 8 games of this network, and two whose float32 gradient is known:
+      - the walk takes at most 85% of today's time;
+      - it is no farther from the float32 gradient than twice as far as
+        today's form is, or 2% of its norm where that is more, in every group
+        of parameters;
+      - it holds at most 100 MB more of the card;
+      - the check on the memories reads at most a tenth of its limit.
+
+      If the time fails, the branch is dropped. If the gradient or the memories
+      fail, the cause is found before anything is concluded. If the card's
+      memory fails, item 20's level is read again.
+    - **Expected:** about 3,750 s for the trial's pass, so a round of 86
+      minutes and not 111, and about 16 rounds a day where there would be 12 to
+      13.
 
 ## Results
 
