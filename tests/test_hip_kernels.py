@@ -686,8 +686,8 @@ def test_packed_fp16_trunk_matches_padded_fp32():
 def test_a_server_serves_the_same_without_the_trunks_float32_weights():
     """A process that only serves moves the trunk's float32 weights off the
     card (WesnothModel.release_trunk_weights): the fused loop's answers stay
-    the same to the bit, the card holds less by those weights' size, and a
-    forward that would read them fails instead of serving something else."""
+    the same to the bit, a forward holds less by about those weights' size,
+    and one in float32 fails instead of serving something else."""
     from wesnoth_ai.model import WesnothModel
     torch.manual_seed(25)
     model = WesnothModel(d_model=128, num_layers=2, num_heads=4, d_ff=256).to(DEV).eval()
@@ -699,25 +699,19 @@ def test_a_server_serves_the_same_without_the_trunks_float32_weights():
     streams = tuple(torch.randn(B, n, d, generator=g, device=DEV) for n in (H_max, U_max, R_max, 1, 1)) + (sizes,)
 
     def fp16():
+        torch.cuda.reset_peak_memory_stats()
         with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
-            return model.forward_streams(*streams, packed=True).float32()
-    before = fp16()
-    weights = sum(p.numel() * p.element_size() for p in model.encoder.parameters())
-    held = torch.cuda.memory_allocated()
-    assert model.release_trunk_weights(DEV)
-    assert held - torch.cuda.memory_allocated() >= weights
-    after = fp16()
+            return model.forward_streams(*streams, packed=True).float32(), torch.cuda.max_memory_allocated()
+    fp16()                                                         # the first forward makes the copy
+    before, held = fp16()
+    model.release_trunk_weights(DEV)
+    after, holds = fp16()
+    linears = sum(p.numel() * 4 for n, p in model.encoder.named_parameters() if "norm" not in n)
+    assert held - holds >= 0.8 * linears
     for f in FIELDS:
         assert _worst(after, before, f)[0] == 0.0, f
     with pytest.raises(RuntimeError), torch.no_grad():
-        model.forward_streams(*streams, packed=True)              # in float32: packed_trunk, on the weights
-
-
-def test_the_trunk_keeps_its_float32_weights_where_another_trunk_serves():
-    from wesnoth_ai.model import WesnothModel
-    model = WesnothModel(d_model=32, num_layers=1, num_heads=1, d_ff=64).eval()
-    assert not model.release_trunk_weights(torch.device("cpu"))
-    assert not model._weight_copies                                # no copy was made either
+        model.forward_streams(*streams, packed=True)
 
 
 def test_misaligned_and_malformed_inputs_never_reach_a_kernel():

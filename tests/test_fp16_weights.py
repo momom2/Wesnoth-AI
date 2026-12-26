@@ -3,8 +3,9 @@ WesnothModel.autocast_with_copy), on the CPU under its float16 autocast: every
 parameter's gradient is autocast's to the bit, over several steps with the
 weights moved between them, however the forwards fall into autocast blocks; the
 copy is not read where it would not be (inside another autocast block, outside a
-recomputation); a recomputed step casts no weight of the trunk; and the
-teaching reads the copy, takes the same steps and saves the same state."""
+recomputation); a recomputed step casts no weight of the trunk; a server's
+network, whose float32 weights were released, answers from the copy alone; and
+the teaching reads the copy, takes the same steps and saves the same state."""
 from __future__ import annotations
 
 import contextlib
@@ -22,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from wesnoth_ai import fp16_weights  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
+from wesnoth_ai.attention_distance import DistanceTerm, place_codes  # noqa: E402
 from wesnoth_ai.model import WesnothModel  # noqa: E402
 from wesnoth_ai.packed_trunk import PackedIndex  # noqa: E402
 
@@ -210,6 +212,36 @@ def test_the_block_reads_the_copy_only_where_autocast_would_cast():
         with torch.autocast("cpu", enabled=False):
             assert model._packed_layers(x, _index()).dtype == torch.float32
     assert model._trunk_casts is None
+
+
+@pytest.mark.parametrize("term", [False, True], ids=["without the distance term", "with it"])
+def test_a_released_network_answers_from_the_copy_alone(term):
+    """WesnothModel.release_trunk_weights: the packed trunk's rows are
+    autocast's to the bit with every float32 weight of its linears made
+    unreadable, they follow a load of other weights, and a gradient is
+    refused."""
+    def network(seed):
+        torch.manual_seed(seed)
+        return WesnothModel(d_model=32, num_layers=2, num_heads=4, d_ff=64, attention_distance=term).eval()
+    x, index = torch.randn(sum(LENGTHS), 32, generator=torch.Generator().manual_seed(7)), _index()
+    places = torch.from_numpy(place_codes(np.arange(len(x)) % 5, np.arange(len(x)) // 5))
+
+    def rows(model):
+        with torch.autocast("cpu", dtype=torch.float16):
+            return (model._distance_layers(x, index, DistanceTerm(model.distance_table, places)) if term
+                    else model._inference_layers(x, index))
+    model, other = network(0), network(1)
+    with torch.no_grad():
+        plain, others = rows(model), rows(other)
+        model.release_trunk_weights(CPU)
+        for name, p in model.encoder.named_parameters():
+            if "norm" not in name:
+                p.data.fill_(float("nan"))
+        assert torch.equal(rows(model), plain) and not torch.equal(plain, others)
+        model.load_state_dict(other.state_dict())
+        assert torch.equal(rows(model), others)
+    with pytest.raises(RuntimeError, match="no gradient"):
+        rows(model)
 
 
 @needs_core

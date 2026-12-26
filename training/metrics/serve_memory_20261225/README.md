@@ -14,8 +14,8 @@ Two parts of a round set that level:
 **Two changes.** Neither changes what is computed.
 
 1. **A server gives up the trunk's float32 weights:** 577 MB of the
-   network's 610, in MB of 2^20 bytes as every reading of the card here. On
-   this card every forward it runs reads their float16 copy and nothing else
+   network's 610, in MB of 2^20 bytes as every reading of the card here. Its
+   forwards read their float16 copy and nothing else
    (`WesnothModel.release_trunk_weights`, `tools/eval_inference_server.py`).
 2. **The loop's pass can recompute the layers of its largest time steps**
    (`scripts/simple_loop_local.py --recompute-layers-from`), as the teaching
@@ -73,16 +73,27 @@ less what these readings save on it (for the pass, see 4). Expected: about
   for 14% more time. In the trial's round they hold 5% of the tokens, which
   makes about 1%. The pass's part of the level is 3,375 MB.
 - **The servers (2) hold no less, because nothing had left the card.** The
-  change's own condition passed over a network with the attention's distance
-  term, and the larger network has that term. The card's test had a network
-  without it, and the server said nothing. So the second reading repeats the
-  first: it says how far two of them part, 175 MB for the two servers
-  together.
-- **Mended at 00:38.** The fused float16 loop serves such a network too, from
-  the same copy alone, wherever the term has its kernel. The condition now
-  asks for that kernel. The server says either way whether the weights left,
-  and `tests/test_hip_distance.py` asks the first test's question of a network
-  with the term.
+  change let the weights go only where the fused float16 loop serves, which
+  reads the copy alone, and it said nothing where it did not. The larger
+  network never takes that loop, for two reasons:
+  - the condition passed over a network with the attention's distance term.
+    I mended that at 00:38 and took it for the cause;
+  - the loop's kernels exist for widths of up to 768, and this network is
+    1,024 wide. An independent reader of the code found that at 01:38, with
+    the next reading half an hour away. It would have said no again.
+
+  So the second reading repeats the first. It says how far two of them part:
+  175 MB for the two servers together.
+- **Changed at 01:45: a float16 server reads the copy on either loop,** and
+  no condition is left. The larger network's plain loop cast its float32
+  weights to float16 again in every forward, and held both until its end. It
+  now reads the copy, as the training passes do (`wesnoth_ai/fp16_weights.py`):
+  the same values to the bit, without the casts.
+  - On the processor a network answers the same to the bit with its float32
+    weights made unreadable (`tests/test_fp16_weights.py`).
+  - The card's test asks it of a network 1,024 wide with the term, and of
+    both kinds that the fused loop serves (`tests/test_hip_distance.py`,
+    `tests/test_hip_kernels.py`).
 - **Read again at the night's second stop, by the same rule:** the two servers
   must hold at least 1,000 MB less together than the 4,837 MB on the pin's
   code. Expected: about 3,700.
