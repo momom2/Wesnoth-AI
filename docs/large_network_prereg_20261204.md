@@ -4338,6 +4338,31 @@ session to read it.
       Expected: about 3,770 MB. The same reader found that two of the card's
       tests counted memory of their own as not freed; both are mended
       (7e2bb35e, the code that is read).
+    - **Read at the second stop (2026-12-26, 02:13 to 02:19; the table is in
+      the branch's note).** The card's 46 tests pass. The weights left the
+      card: the network takes 354 MB in a server, where it took 930. But
+      the two servers still held 4,779 MB, 146 less than before, so the bar
+      is missed. They served 3.5% more positions, for the casts no longer
+      made.
+    - **The cause: the card's runtime keeps what a process frees,** up to an
+      eighth of the card, about 1,020 MB, and Windows counts it as the
+      process's. A server frees about 1,200 MB while it loads. Shown with
+      memory alone, on the card beside the run at 02:46: 512 MB taken and
+      freed, torch holding nothing, and 656 MB still held; with the
+      runtime's setting `GPU_RESOURCE_CACHE_SIZE=64`, 206.
+    - **Change 6 (2026-12-26, 02:50, before the third reading). Every server
+      starts with that limit at 64 MB, and the servers are read once more,**
+      at a stop of about ten minutes (54b04479). By the letter their part
+      would be dropped; its cause is known and mended by one setting.
+      - **What decides:** the two servers hold at most 3,900 MB together, and
+        serve at least 13,360 positions in 270 s, 3% under the first
+        readings. By the two stops' numbers they should hold 2,860 to 3,900;
+        expected: about 3,300 MB and 14,200 positions. If either fails, the
+        setting is dropped, the weights' part stays for its speed, and the
+        level is 3,000 MB, as the trial round reads without the servers'
+        part.
+      - **The level** otherwise takes what the two servers hold in that
+        reading as the games' part, beside the pass's 3,375 MB.
 21. **2026-12-26 (target: before step 7, at a later move of the pin). The own
     games start at a learning rate of 5e-6, where it was 1e-5.**
     - **Why.** Two matches say what the luck of self-play's steps costs this

@@ -572,8 +572,9 @@ both sides, 3,200 decisive games on the same seeds:
     programs hold 3,000 MB of the card, which they often do. Two changes that
     compute nothing otherwise should raise that to about 4,200 MB (item 20,
     branch `feature/server-reads-the-copy-alone`). The pass's part is read:
-    731 MB less, the same gradient to the bit. The servers' part had no effect
-    at its first reading and is read again on 2026-12-26.
+    731 MB less, the same gradient to the bit. The servers' part frees the
+    weights, but the card's runtime kept them for the process (2026-12-26);
+    one setting mends that, and it is read once more.
   - **The learning rate is read** (2026-12-26,
     `docs/own_games_rate_prereg_20261225.md`): 5e-6, not the small loop's
     1e-5. Pushed by the luck of twelve self-play steps, the network lost 40
