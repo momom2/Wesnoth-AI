@@ -6,7 +6,8 @@ registers the reading.
 Plays a round's games against a past self (scripts/simple_loop_play.py's own command, 64 in flight, the forward capped
 as in the legs' matches) between two networks, reads the card's memory every second, and ends the games after
 --seconds: none is kept. The card must be free: it runs at a stop of the run (scripts/move_pin.py's program after
-`--`). <out>/result.json: per process the most it held, the other programs' most, and what each server had served.
+`--`). <out>/result.json: per process the most it held, all of them every five seconds, the other programs' most, and
+what each server had served.
 """
 from __future__ import annotations
 
@@ -48,6 +49,7 @@ def watched(cmd: List[str], code: Path, log: Path, seconds: float, yields: GpuYi
     every second: the most each of its processes held, the other programs' most, its exit status (None: ended here),
     why it gave the card up, if it did, and the display resets."""
     held: Dict[int, float] = {}
+    course = []
     others, t0, n, why = 0.0, time.time(), 0, None
     with open(log, "w", encoding="utf-8") as f:
         p = subprocess.Popen([ROCM, "-u", *cmd], cwd=code, env=tool_env(cmd), stdout=f, stderr=subprocess.STDOUT)
@@ -57,9 +59,10 @@ def watched(cmd: List[str], code: Path, log: Path, seconds: float, yields: GpuYi
                 n += 1
                 own, reading = tree_pids(p.pid) | {os.getpid()}, gpu_memory()
                 card = card_adapter(reading[0])
-                for (adapter, pid), mb in reading[1].items():
-                    if adapter == card and pid in own:
-                        held[pid] = max(held.get(pid, 0.0), mb)
+                now = {pid: mb for (adapter, pid), mb in reading[1].items() if adapter == card and pid in own}
+                held.update({pid: max(held.get(pid, 0.0), mb) for pid, mb in now.items()})
+                if n % 5 == 0:
+                    course.append([round(time.time() - t0), *(round(mb) for mb in now.values() if mb >= SMALL_MB)])
                 others = max(others, others_memory_mb(reading, own))
                 if n % 20 == 0:
                     why = yields.step_aside(own)          # two samples in a row, as the runners ask
@@ -70,7 +73,7 @@ def watched(cmd: List[str], code: Path, log: Path, seconds: float, yields: GpuYi
     return {"code": str(code), "seconds": round(took), "held_mb": sorted((round(mb) for mb in held.values() if mb >= SMALL_MB),
                                                                        reverse=True),
             "others_mb": round(others), "ended_by_itself": ended, "stepped_aside": why,
-            "display_resets": display_resets_since(t0)}
+            "display_resets": display_resets_since(t0), "every_5_s": course}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -93,11 +96,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     result = watched(cmd, a.code, a.out / "games.log", a.seconds, yields)
     servers = result["held_mb"]
     result.update(together_mb=sum(servers), served=last_counters(a.out / "games"))
-    (a.out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    (a.out / "result.json").write_text(json.dumps(result) + "\n", encoding="utf-8")
     for log in (a.out / "games").glob(".inference_server_*.log"):       # whether the weights left the card
         shutil.copy(log, a.out / log.name.lstrip("."))
     shutil.rmtree(a.out / "games", ignore_errors=True)
-    print(json.dumps(result))
+    print(json.dumps({k: v for k, v in result.items() if k != "every_5_s"}))
     well = result["ended_by_itself"] is None and not result["stepped_aside"] and not result["display_resets"]
     return 0 if well and len(servers) == 2 else 1
 

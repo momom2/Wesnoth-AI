@@ -1,4 +1,4 @@
-# What the larger network's own games hold of the card (registered 2026-12-25, read in part on 2026-12-26)
+# What the larger network's own games hold of the card (registered 2026-12-25, read twice on 2026-12-26)
 
 **What it is for.** The network's own games (step 7 of
 `docs/large_network_prereg_20261204.md`) stand aside while the other programs
@@ -100,6 +100,38 @@ less what these readings save on it (for the pass, see 4). Expected: about
   miss a bar of 1,000 three times in ten. The two servers must hold at least
   750 MB less together than those readings' mean, 4,925 MB. Expected: about
   3,770. The server's log says what its network holds before and after.
+
+## Read at the second stop (2026-12-26, 02:13 to 02:19)
+
+| Reading | The two readings before | Now |
+|---|---|---|
+| 1. The card's tests | 29 pass | 46 pass |
+| The network on a server, by its log | 642 MB | 354 MB |
+| 2. The two servers together | 4,837 and 5,012 MB | 4,779 MB (2,438 and 2,341) |
+| 3. Positions served in 270 s | 13,787 and 13,767 | 14,254 |
+
+- **The weights left the card, and the bar is missed all the same:** 146 MB
+  less than the mean of the two readings before, where 750 were asked.
+- **The cause: torch's cache fills the room.** torch keeps every block that a
+  batch freed, and few of them fit the next batch, whose sizes are others. The
+  trial round has a row every five seconds (`card.jsonl` in its folder). A
+  server of this network holds 1,508 MB with the network on the card twice,
+  1,851 after ten seconds of serving, 2,144 after a minute, about 2,300 after
+  three, and 2,389 at most, reached after 13 minutes.
+- **3.5% more positions are served,** for the casts that are no longer made. The
+  two readings before are 0.15% apart.
+- **By the letter the servers' part would be dropped.** With the cause known it
+  is mended instead, and read a third time. Every 32 batches, where torch holds
+  more than 256 MB beyond the most that was in use at once, a float16 server
+  waits for the card and gives the free blocks back
+  (`tools/eval_inference_server.py`, `_cache_trim`).
+
+**What decides at the third reading** (written before it): the two servers hold
+at most 3,900 MB together, 1,000 less than at first, and serve at least 13,360
+positions, 3% under the first readings. Expected: about 3,300 MB and 14,200
+positions. If either fails, the trim is dropped, and the weights' part stays for
+its speed. **The level** then takes what the two servers hold in that reading as
+the games' part, and the pass's 3,375 MB as the other.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 

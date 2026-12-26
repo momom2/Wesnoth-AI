@@ -76,6 +76,7 @@ Usage (the driver does this; by hand for a smoke):
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import logging
 import os
@@ -450,12 +451,43 @@ def _device_health_fn(device) -> Optional[Callable[[], None]]:
     return probe
 
 
-def _model_launch_fn(server, *, memory=None) -> Callable:
+# The cache's trim: the batches between two looks at it, and what it may hold beyond the most ever in use.
+TRIM_EVERY, TRIM_OVER_MB = 32, 256
+
+
+def _cache_trim(device) -> Callable[[], None]:
+    """To be called before each launch of a server that shares its card.
+    torch keeps every block a batch frees, and few fit the next batch,
+    whose sizes are others: the larger network's server went from 1,500 MB
+    of the card to 2,400 in ten minutes (training/metrics/
+    serve_memory_20261225). Every TRIM_EVERY batches, where torch holds
+    more than TRIM_OVER_MB beyond the most in use since serving began, it
+    waits for the device and gives the free blocks back."""
+    import torch
+    batches = itertools.count(1)
+    torch.cuda.reset_peak_memory_stats(device)             # loading had the network on the card twice
+
+    def trim() -> None:
+        if next(batches) % TRIM_EVERY:
+            return
+        held, used = torch.cuda.memory_reserved(device), torch.cuda.max_memory_allocated(device)
+        if held - used > TRIM_OVER_MB << 20:
+            torch.cuda.synchronize(device)
+            torch.cuda.empty_cache()
+            log.info("the cache given back: %d MB held, %d in use at most", held >> 20, used >> 20)
+
+    return trim
+
+
+def _model_launch_fn(server, *, memory=None, trim: Optional[Callable[[], None]] = None) -> Callable:
     """The pipelined service's launch_fn over the real model: the Rust
-    stage's batch in two halves (tools/serve_stage.py `launch_requests`)."""
+    stage's batch in two halves (tools/serve_stage.py `launch_requests`),
+    after `trim` (`_cache_trim`) where one is given."""
     from tools.serve_stage import launch_requests
 
     def launch(requests, stats=None):
+        if trim is not None:
+            trim()
         return launch_requests(server, requests, stats, memory=memory, cids=[r.cid for r in requests])
 
     return launch
@@ -831,8 +863,8 @@ def main(argv: List[str]) -> int:
                       release_fn=None if memory is None else memory.release_connection)
     if args.pipelined:
         from tools.serve_pipelined import PipelinedInferenceService
-        service = PipelinedInferenceService(listener, infer_fn, _model_launch_fn(server, memory=memory),
-                                            hello, **service_kw)
+        launch_fn = _model_launch_fn(server, memory=memory, trim=_cache_trim(device) if fp16 else None)
+        service = PipelinedInferenceService(listener, infer_fn, launch_fn, hello, **service_kw)
     else:
         service = InferenceService(listener, infer_fn, hello, **service_kw)
     service.start()

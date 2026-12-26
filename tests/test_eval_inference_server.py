@@ -555,6 +555,32 @@ def test_stop_answers_the_batch_in_flight():
         svc.stop()
 
 
+def test_the_cache_is_given_back_only_once_it_outgrew_what_was_in_use(monkeypatch):
+    """`_cache_trim`: one look every TRIM_EVERY launches, and the blocks given
+    back, once the device is done, only where torch holds more than
+    TRIM_OVER_MB beyond the most in use since serving began."""
+    import torch
+
+    from tools import eval_inference_server as eis
+    mb, calls = {"held": 0, "used": 500}, []
+    for name, does in (("memory_reserved", lambda d: mb["held"] << 20),
+                       ("max_memory_allocated", lambda d: mb["used"] << 20),
+                       ("reset_peak_memory_stats", lambda d: calls.append("reset")),
+                       ("synchronize", lambda d: calls.append("wait")),
+                       ("empty_cache", lambda: calls.append("give back"))):
+        monkeypatch.setattr(torch.cuda, name, does)
+    trim = eis._cache_trim(torch.device("cuda"))
+    assert calls == ["reset"]                                      # what loading held does not count
+    for held, given in ((500 + eis.TRIM_OVER_MB, []), (501 + eis.TRIM_OVER_MB, ["wait", "give back"])):
+        calls.clear()
+        mb["held"] = held
+        for _ in range(eis.TRIM_EVERY - 1):
+            trim()
+        assert calls == []
+        trim()
+        assert calls == given
+
+
 def test_startup_failure_reports_the_servers_stderr(tmp_path):
     """A server that dies before serving (here: a --spec that does not
     exist) surfaces its own stderr in the exception and names the log
