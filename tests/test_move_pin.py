@@ -23,6 +23,7 @@ class Run:
         self.worktree, self.teaching, self.behave, self.foreign = worktree, teaching, behave, foreign
         self.closing, self.reads_after = closing, reads_after
         self.on, self.quit, self.ended_at = True, False, None
+        self.tool = True               # its tool is alive: no match plays
         self.code = git(worktree, "rev-parse", "HEAD")[:8]
         threading.Thread(target=self.first, daemon=True).start()
 
@@ -210,7 +211,8 @@ SCENES = {
     "a STOP stands at the start": (
         (1, False, "old", "old", "", True), {"prepare": lambda r: (r.teaching / "STOP").write_text("mine"),
                                              "after": 0.8}),
-    "a match plays": (REFUSED, {"prepare": lambda r: (r.teaching / "LEG_OPEN").unlink()}),
+    "a match plays": (REFUSED, {"prepare": lambda r: setattr(r, "tool", False)}),
+    "the tool's launches wait": (MOVED, {"prepare": lambda r: (r.teaching / "LEG_OPEN").unlink()}),
     "the worktree is changed": (
         (1, True, "old", "old", "M f.txt", False), {"prepare": lambda r: (r.worktree / "f.txt").write_text("9")}),
     "at a leg's last step": (REFUSED, {"step": 8000}),
@@ -243,8 +245,8 @@ def play(how, tmp_path, monkeypatch):
     run = Run(worktree, teaching, lambda r, commit: behave(r, names[commit]), how.get("foreign", lambda r: False),
               how.get("closing", 0.1), how.get("reads_after", 0.1))
 
-    def alive():
-        return [1] if run.on else []
+    def alive(names=mp.RUN_NAMES):
+        return [1] if run.on and (run.tool or names == mp.RUN_NAMES) else []
     monkeypatch.setattr(mp, "run_alive", fails_at(how.get("alive_fails_at"), OSError(1450, "no resources"), alive))
     monkeypatch.setattr(mp, "last_step", fails_at(how.get("log_fails_at"), PermissionError(13, "denied"), last_step))
     real = subprocess.run
@@ -320,9 +322,8 @@ def test_a_stop_after_the_legs_match_is_not_refused_for_the_steps_left(tmp_path,
     subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c",
                     "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "1"], check=True)
     commit = git(tmp_path, "rev-parse", "HEAD")[:8]
-    monkeypatch.setattr(mp, "run_alive", lambda: [1])
+    monkeypatch.setattr(mp, "run_alive", lambda names: [1])
     monkeypatch.setattr(mp.sys, "argv", ["loop_trial.py"])
-    (tmp_path / "LEG_OPEN").write_text("x")
     (tmp_path / "log.jsonl").write_text(json.dumps({"step": 7950}) + "\n")
     assert "50 steps are left" in mp.refusal(tmp_path, commit, commit, tmp_path)
     assert mp.refusal(tmp_path, commit, commit, tmp_path, legs_end=True) is None

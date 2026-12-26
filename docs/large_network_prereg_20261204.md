@@ -10082,3 +10082,7 @@ they raise it.
     other programs at 4,039 MB. Its 35 steps with only the largest time steps
     in turn took 81.3 ± 1.4 ms a decision (the line is 97.6, over 100 such
     steps, so not read yet), and it held 3,252 MB at most (the line is 3,830).
+  - **Done at 14:50:27,** with step 9,446 the last in the serialized mode. The
+    12 steps since took 84.8 ms a decision. `scripts/move_pin.py` had refused
+    this stop: it asked for `LEG_OPEN`, which only the faster mode writes. It
+    asks now whether the teaching's tool is alive (0.62.6).

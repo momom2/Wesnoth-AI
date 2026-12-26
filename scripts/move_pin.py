@@ -45,7 +45,8 @@ from scripts.local_machine import display_resets_since, keep_awake, kill_tree, r
 WORDS = "pin move,"
 TASK = "Wesnoth AI - restart training at sign-in"
 # In parts, so that no command line that names this file's text holds them.
-RUN_NAMES = ("chain" + "_20261207.py", "teach" + "_legs_local.py", "teach" + "_local.py", "simple_loop" + "_local.py",
+TOOL = "teach" + "_local.py"     # takes the steps
+RUN_NAMES = ("chain" + "_20261207.py", "teach" + "_legs_local.py", TOOL, "simple_loop" + "_local.py",
              "match" + "_local.py")
 LEG, MARGIN = 1000, 100
 LOOK_S, SAY_S, ALIVE_S, CHECKOUT_S, JOB_S = 5.0, 45 * 60.0, 90.0, 60.0, 2 * 3600.0
@@ -56,12 +57,12 @@ def say(*words) -> None:
     print(time.strftime("%Y-%m-%d %H:%M:%S"), *words, flush=True)
 
 
-def run_alive():
+def run_alive(names=RUN_NAMES):
     """The run's programs: a python with a file of one of those very names among its arguments (a test of one is
     none)."""
     return [p.info["pid"] for p in psutil.process_iter(["pid", "name", "cmdline"])
             if (p.info["name"] or "").lower().startswith("python")
-            and any(ntpath.basename(a) in RUN_NAMES for a in p.info["cmdline"] or [])]
+            and any(ntpath.basename(a) in names for a in p.info["cmdline"] or [])]
 
 
 def ended() -> bool:
@@ -126,7 +127,7 @@ def refusal(worktree: Path, old: str, new: str, teaching: Path, legs_end: bool =
     for name in ("STOP", "LAUNCH_WAIT"):
         if (teaching / name).exists():
             return f"{name} stands"
-    if not run_alive() or not (teaching / "LEG_OPEN").exists():
+    if not run_alive((TOOL,)):               # a match plays, or the run waits for the card
         return "the run is not taking steps"
     left = LEG - last_step(teaching) % LEG
     if not legs_end and (left <= MARGIN or left == LEG):
