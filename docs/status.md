@@ -570,9 +570,10 @@ both sides, 3,200 decisive games on the same seeds:
     learning rate.
   - **The card's memory.** The own games would stand aside whenever other
     programs hold 3,000 MB of the card, which they often do. Two changes that
-    compute nothing otherwise should raise that to about 3,900 MB; they are
-    read on the card before they are merged (item 20, branch
-    `feature/server-reads-the-copy-alone`).
+    compute nothing otherwise should raise that to about 4,200 MB (item 20,
+    branch `feature/server-reads-the-copy-alone`). The pass's part is read:
+    731 MB less, the same gradient to the bit. The servers' part had no effect
+    at its first reading and is read again on 2026-12-26.
   - **The learning rate is checked first** (registered 2026-12-25,
     `docs/own_games_rate_prereg_20261225.md`). The small loop's 1e-5 may
     not suit a network ten times larger: at twice the right rate self-play

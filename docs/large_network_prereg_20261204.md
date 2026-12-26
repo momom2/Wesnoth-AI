@@ -4316,6 +4316,19 @@ session to read it.
       stop of the two matches, by the same rule: together at least 1,000 MB
       less than the 4,837 on the pin's code. If not, the servers' part of the
       branch is dropped. The pass's stays.
+    - **Change 4 (2026-12-26, 01:45, before that reading). The mend was no
+      mend, and the change has another form** (9807b616). An independent
+      reader of the code found that the larger network never takes the loop
+      that change 3 relies on: its kernels exist for widths of up to 768, and
+      this network is 1,024 wide. The weights would have stayed on the card
+      again.
+      - A server now reads the float16 copy on whichever loop it runs, and
+        no condition is left. For the larger network the copy takes the place
+        of the casts that every forward made from the float32 weights. The
+        training passes have read it that way since departure 13
+        (`wesnoth_ai/fp16_weights.py`): the same values to the bit.
+      - The card's test asks it of a network 1,024 wide with the distance
+        term. The reading and its rule are those of change 3.
 
 ## Results
 
