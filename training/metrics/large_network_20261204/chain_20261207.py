@@ -318,7 +318,9 @@ class Chain:
         match, unless its average could not be written and the last weights
         played it, which play worse (item 17). The size's settings are step
         1's and step 4's: 64 games in flight, 4 game-sides and at most 2,600
-        decisions a group, and time cuts for a round of about 2.5 hours. A
+        decisions a group, and time cuts for a round of about 2.5 hours. The
+        learning rate was read from two matches; it is halved when the loop's
+        matches stop rising (docs/own_games_rate_prereg_20261225.md). A
         forward is capped as in the legs' matches. Step 7 was registered at
         32 positions: the two servers of the games against a past self would
         not fit beside the other programs there. For the same reason the pass
@@ -346,7 +348,7 @@ class Chain:
             mode = []
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start["checkpoint"],
-            "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
+            "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
             "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM),
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
