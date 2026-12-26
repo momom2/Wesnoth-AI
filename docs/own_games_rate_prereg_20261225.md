@@ -1,6 +1,7 @@
 # How large should self-play's steps be for the larger network?
 
-**Status:** registered 2026-12-25, before anything below is read. Nothing
+**Status:** read on 2026-12-26: **the rate is 5e-6** ("Results").
+Registered 2026-12-25, before anything below was read. Nothing
 here waits for the user's word: the learning rate is "the one number
 expected to be tuned, and a change is a numbered departure"
 (`docs/simple_loop_prereg_20261117.md`).
@@ -170,14 +171,12 @@ nine times in ten, even at the right rate.
 
 ## Results
 
-To be filled in, whatever they say.
-
 | Reading | Value |
 |---|---|
 | 1: KL at 10 steps, one way and the other | 0.0980 and 0.0950 nats a decision, 0.0965 on average |
 | n | 12 (12.47) |
-| 2: the two matches, and L | |
-| The rate | |
+| 2: the two matches, and L | +111.4 ± 18.3 and +36.6 ± 17.5 (400 games each); L = 40 ± 16 Elo |
+| The rate | **5e-6** |
 
 **Reading 1 (2026-12-25, 23:33).** 2,642 decisions each way. One game-side
 holds 35% of the KL at most, so n stands as computed. The push behaves as
@@ -192,4 +191,25 @@ network's players, by about as much as it moves it (0.084 and 0.097 nats).
   less). So whatever the matches say, step 7 starts below the planned 1e-5.
   They choose how far below.
 
-The programs and the rows are in `training/metrics/own_games_rate_20261225/`.
+**Reading 2 (2026-12-26, 01:01 to 02:13).** The network pushed one way won
+262 of 400 games, pushed the other way 221 of 400. Unpushed it won 526 of
+the 800 they share. So the push costs **40 ± 16 Elo**, where 64 was
+written down before.
+
+- **The rate:** 3e-6 · 12 / √40 = 5.7e-6, rounded down to **5e-6**.
+- **At the planned 1e-5** luck would have cost about 0.4 Elo a round. By
+  the rule's own arithmetic that leaves 0.05 Elo of a round, where 5e-6
+  leaves 0.13.
+- **Not registered, and only a hint:** the network pushed the way its step
+  goes plays 75 ± 25 Elo better than the one pushed back. So that step
+  pointed uphill, by 3.1 ± 1.1 Elo a step. What the round's games teach is
+  in that, and so is luck that happened to point uphill. One step cannot
+  tell them apart: the small loop's matches allow up to 2 or 3 Elo a step
+  of such luck.
+- In force by departure 21 of `docs/large_network_prereg_20261204.md`.
+
+The programs and the rows are in `training/metrics/own_games_rate_20261225/`
+(`matches_12.csv`: every game of the two matches; `step_luck.txt`: the small
+loop's matches on a step's luck).
+`line.py` there reads the two rules on step 7's matches, the halving and the
+test, from the loop's folder.

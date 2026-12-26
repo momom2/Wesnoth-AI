@@ -4338,6 +4338,26 @@ session to read it.
       Expected: about 3,770 MB. The same reader found that two of the card's
       tests counted memory of their own as not freed; both are mended
       (7e2bb35e, the code that is read).
+21. **2026-12-26 (target: before step 7, at a later move of the pin). The own
+    games start at a learning rate of 5e-6, where it was 1e-5.**
+    - **Why.** Two matches say what the luck of self-play's steps costs this
+      network (`docs/own_games_rate_prereg_20261225.md`). Pushed by twelve
+      steps' worth of it, step 9,000's average loses 40 ± 16 Elo. The rule
+      registered before them gives 5e-6. By its arithmetic a round then gains
+      about 0.13 Elo, and 0.05 at 1e-5, whose luck costs four times as much.
+    - **What changes:** `--lr 5e-6` in the chain's `own_games`, one rate for
+      every weight as before. Nothing in the teaching does.
+    - **When it is halved.** A straight line goes through the matches at the
+      present rate, eleven at least and the last sixteen at most. If it does
+      not rise, the rate is halved, by a numbered departure.
+    - **Step 7's first test changes** ("The loop trains the larger network").
+      It asked the matches at rounds 128, 144 and 160 to stand about 45 Elo
+      above the first. At 0.13 Elo a round the network has gained about 20 by
+      then. Now the loop trains the larger network once a straight line
+      through its last twenty matches rises by more than three of its errors.
+      At that pace this comes after about 304 rounds, 25 days.
+    - Both are read at every match by
+      `training/metrics/own_games_rate_20261225/line.py`.
 
 ## Results
 

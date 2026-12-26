@@ -574,12 +574,12 @@ both sides, 3,200 decisive games on the same seeds:
     branch `feature/server-reads-the-copy-alone`). The pass's part is read:
     731 MB less, the same gradient to the bit. The servers' part had no effect
     at its first reading and is read again on 2026-12-26.
-  - **The learning rate is checked first** (registered 2026-12-25,
-    `docs/own_games_rate_prereg_20261225.md`). The small loop's 1e-5 may
-    not suit a network ten times larger: at twice the right rate self-play
-    gains nothing. The network is pushed by the luck of self-play's steps
-    and plays two matches, about 75 minutes at a stop of the teaching. They
-    set the rate.
+  - **The learning rate is read** (2026-12-26,
+    `docs/own_games_rate_prereg_20261225.md`): 5e-6, not the small loop's
+    1e-5. Pushed by the luck of twelve self-play steps, the network lost 40
+    ± 16 Elo over two matches. By the rule's arithmetic a round then gains
+    about 0.13 Elo, and 0.05 at 1e-5. The rate goes in at a later move of
+    the pin (departure 21), and is halved if the loop's matches stop rising.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row

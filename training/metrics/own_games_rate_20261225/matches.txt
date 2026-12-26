@@ -1,0 +1,4 @@
+plus_12: 262 of 400 decisive games, +111.4 Elo
+minus_12: 221 of 400 decisive games, +36.6 Elo
+over the 800 games they share with the network as it stands: +113.3 Elo as it stands, +73.2 pushed; L = 40.1 +- 15.7 Elo
+3e-6 * n / sqrt(L) = 5.68e-06, rounded down 5e-06

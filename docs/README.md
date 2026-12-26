@@ -35,7 +35,7 @@ leg records and runbooks (index in `archive/README.md`).
 
 | document | result |
 |---|---|
-| own_games_rate_prereg_20261225.md | how large self-play's steps should be for the larger network: a reading of its choices and two matches set the learning rate before its own games start (not read yet) |
+| own_games_rate_prereg_20261225.md | how large self-play's steps should be for the larger network: a reading of its choices and two matches set the learning rate before its own games start: 5e-6, half the small loop's (a push by twelve steps' luck cost 40 ± 16 Elo) |
 | lambda_prereg_20261123.md | a weight with lambda = 0.99: the registered verdict cannot be read, as the inputs change at round 545; lambda stays 0.99; matches at rounds 480 to 544 read +139.8 to +179.2 |
 | loop_pure_match_prereg_20261120.md | the simple loop's round 208 at the reference's decode: +152.2 +- 13.5 Elo over `own2`, +37.5 +- 15.0 over the start network (2.5 SE, under the registered 3), so no change is read (2026-11-20); a second match, of round 1040's network, reads +231.1 +- 15.1 (2026-12-16), nothing adopted |
 | loop_head_to_head_prereg_20261216.md | one match between two of the simple loop's own networks (round 1024 against round 736), to tell a loop that stopped improving from a reference that stopped showing it: +30.4 +- 12.3 Elo (2026-12-16), 2.5 SE, no reading by its rule, and the same difference as the two networks' matches against the reference gave |

@@ -102,8 +102,12 @@ estimate as it stands. So nothing below moves.
 - Copying alone would bring the average to about +156 (+123 to +172) at the
   stored games' end, still under its teachers.
 - Whether the average's lead holds through self-play's first rounds is not
-  known. The loop's steps are ten times smaller than the teaching's, so its
+  known. The loop's steps are 20 times smaller than the teaching's, so its
   weights should jitter less.
+- **The loop's learning rate was read on 2026-12-26: 5e-6, not 1e-5**
+  (`docs/own_games_rate_prereg_20261225.md`). The five weeks stand: they
+  count on the small network's pace, which is what that rate is chosen
+  for.
 
 **The first version, of 03:19, said three weeks.** An independent check
 showed that to be the favourable end. It read the small network's curve at
