@@ -1,4 +1,4 @@
-# What the larger network's own games hold of the card (registered 2026-12-25, read twice on 2026-12-26)
+# What the larger network's own games hold of the card (registered 2026-12-25, read on 2026-12-26)
 
 **What it is for.** The network's own games (step 7 of
 `docs/large_network_prereg_20261204.md`) stand aside while the other programs
@@ -143,6 +143,25 @@ first readings. From the two stops' numbers a server's serving takes 870 to
 That makes 2,860 to 3,900 MB for the two; expected: about 3,300. Above it, the
 account above is wrong too. **The level** then takes what the two servers hold in
 that reading as the games' part, and the pass's 3,375 MB as the other.
+
+## Read at the third stop (2026-12-26, 02:56 to 03:02)
+
+| Reading | At first | At the second stop | Now |
+|---|---|---|---|
+| 1. The card's tests | 29 pass | 46 pass | 46 pass |
+| 2. The two servers together | 4,837 and 5,012 MB | 4,779 MB | **2,904 MB** (1,454 and 1,450) |
+| 3. Positions served in 270 s | 13,787 and 13,767 | 14,254 | 14,336 |
+
+- **It passes:** 2,904 MB where at most 3,900 were allowed, and 14,336
+  positions where at least 13,360 were asked, 4% more than at first.
+- At the end torch held 1,086 and 1,092 MB in the two servers, and had had 649
+  and 645 in use at most. The rest is the process's own (142 MB) and the
+  runtime's.
+- **The level of the network's own games is 4,300 MB,** where the chain had
+  3,300 and the trial round allowed 3,000. The pass's 3,375 MB is the round's
+  largest part now: 8,176 less that, less 500, is 4,301.
+- The other programs held 3,860 MB at most over 190 hours of the teaching's
+  steps (item 19 of the registration). Beside that the own games go on.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 
