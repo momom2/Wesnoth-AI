@@ -225,6 +225,14 @@ own group and by the weights kept at step 8,000.
   one gradient three times, and none of the 186 parameters should differ. By
   step 9,900, 16 of the run's steps are also computed with the wait at each
   launch. And every step computed twice should come out the same.
+- **Read on 2026-12-25 and 26: to the bit wherever it was looked at.** All 188
+  parameters in the trial's three takes, the 16 steps (9,058 to 9,073), and a
+  group of self-play games computed twice, with 230 time steps of more than
+  3,072 tokens, whose kinds are read in two calls
+  (`docs/large_network_prereg_20261204.md`, item 20). So the card now repeats
+  itself in both places. That fits the explanation of step 8,241 and does not
+  prove it. No step of the run has been computed twice in the mode since the
+  fix.
 - **What the criterion's firing led to** is change 6 of item 16: the mode
   stays.
 

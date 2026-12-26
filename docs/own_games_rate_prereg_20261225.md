@@ -112,6 +112,12 @@ the later stages, where the gains shrink and the best rate with them.
   halves a right rate within 480 rounds in half of all runs (`halving.py`, by
   draws). The new form does so in 8%. It catches a rate twice too high within
   320 rounds in 91% of them, where the old one did in 99%.
+- **`line.py` reads it from the loop's folder,** at every match, with step 7's
+  test below. Tried on the small loop's 66 matches (2026-12-26), it finds the
+  test met at round 288, the first time it can be read. It would have halved
+  the rate at round 480, on a slope of -0.004 ± 0.045 Elo a round. That loop
+  climbed again afterwards, with λ at 0.99 since round 465. The next time is
+  round 864, in the middle of its flat stretch.
 
 **My guess** is a rate between 2e-6 and 2e-5. Two arguments disagree. Ten
 times more weights make a step about three times longer, which asks for about

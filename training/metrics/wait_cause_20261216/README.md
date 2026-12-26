@@ -284,6 +284,14 @@ So the two ways of waiting read the same when nothing else differs. A
 check of this kind compares takings made on one code, from one save, in
 fresh processes, on a quiet card, and allows for the fifteenth digit.
 
+- **On 2026-12-26 for the mode in use since step 5,601** (copies in the
+  kernels' queue): steps 9,058 to 9,073 with the wait at each launch
+  (`steps_9058_to_9073_launches.json`), then by the run without it. All 16
+  agree to the bit, the fifteenth digit included: since 0.60.3 the card adds
+  that row's gradients in a fixed order (`../last_bit_20261224/README.md`).
+
+      .venv\Scripts\python training\metrics\large_network_20261204\leg_end.py <the teaching's folder> --against training\metrics\wait_cause_20261216\steps_9058_to_9073_launches.json
+
 ## A failed leg that was not the card's fault (2026-12-17)
 
 The teaching then took 593 steps in a row with the wait at each copy
