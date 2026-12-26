@@ -106,32 +106,43 @@ less what these readings save on it (for the pass, see 4). Expected: about
 | Reading | The two readings before | Now |
 |---|---|---|
 | 1. The card's tests | 29 pass | 46 pass |
-| The network on a server, by its log | 642 MB | 354 MB |
+| The network in a server, by its log | 930 MB | 354 MB |
 | 2. The two servers together | 4,837 and 5,012 MB | 4,779 MB (2,438 and 2,341) |
 | 3. Positions served in 270 s | 13,787 and 13,767 | 14,254 |
 
 - **The weights left the card, and the bar is missed all the same:** 146 MB
   less than the mean of the two readings before, where 750 were asked.
-- **The cause: torch's cache fills the room.** torch keeps every block that a
-  batch freed, and few of them fit the next batch, whose sizes are others. The
-  trial round has a row every five seconds (`card.jsonl` in its folder). A
-  server of this network holds 1,508 MB with the network on the card twice,
-  1,851 after ten seconds of serving, 2,144 after a minute, about 2,300 after
-  three, and 2,389 at most, reached after 13 minutes.
+- **The cause: the card's runtime keeps what a process frees,** up to an eighth
+  of the card, about 1,020 MB, and Windows counts it as the process's
+  (`rocclr/device/pal/palsettings.cpp` and `palresource.cpp`, ROCm's public
+  source). A server frees about 1,200 MB while it loads: the instance that
+  training would use (640 MB), and now the float32 weights (577). So the change
+  gave its memory to the runtime and not to the other programs.
+- **Shown with memory alone** (`runtime_cache.py`, 02:46, beside the run). 512 MB
+  were taken and freed, and torch held nothing any more:
+
+  | The runtime's limit | At the start | With the 512 MB | Freed |
+  |---|---|---|---|
+  | its own | 142 MB | 656 MB | 656 MB |
+  | `GPU_RESOURCE_CACHE_SIZE=64` | 142 MB | 656 MB | 206 MB |
+
+- **I first took torch's own cache for the cause,** wrote a trim of it (2433f164)
+  and had tested neither. An independent reader of the code pointed out that the
+  numbers did not add up. The trim is taken out again.
 - **3.5% more positions are served,** for the casts that are no longer made. The
   two readings before are 0.15% apart.
-- **By the letter the servers' part would be dropped.** With the cause known it
-  is mended instead, and read a third time. Every 32 batches, where torch holds
-  more than 256 MB beyond the most that was in use at once, a float16 server
-  waits for the card and gives the free blocks back
-  (`tools/eval_inference_server.py`, `_cache_trim`).
+
+**Changed at 02:50: every server process starts with that limit at 64 MB**
+(`tools/eval_inference_server.py`, `RUNTIME_KEEPS`). Its timeline also says now
+what torch holds and has had in use at most.
 
 **What decides at the third reading** (written before it): the two servers hold
-at most 3,900 MB together, 1,000 less than at first, and serve at least 13,360
-positions, 3% under the first readings. Expected: about 3,300 MB and 14,200
-positions. If either fails, the trim is dropped, and the weights' part stays for
-its speed. **The level** then takes what the two servers hold in that reading as
-the games' part, and the pass's 3,375 MB as the other.
+at most 3,900 MB together, and serve at least 13,360 positions, 3% under the
+first readings. From the two stops' numbers a server's serving takes 870 to
+1,390 MB beside its network (354), the process's own 142 and the runtime's 64.
+That makes 2,860 to 3,900 MB for the two; expected: about 3,300. Above it, the
+account above is wrong too. **The level** then takes what the two servers hold in
+that reading as the games' part, and the pass's 3,375 MB as the other.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 

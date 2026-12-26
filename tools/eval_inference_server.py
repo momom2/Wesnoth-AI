@@ -76,7 +76,6 @@ Usage (the driver does this; by hand for a smoke):
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import logging
 import os
@@ -103,6 +102,11 @@ log = logging.getLogger("eval_inference_server")
 
 # The command line a server process is launched through.
 SERVER_SCRIPT = TOOLS_DIR / "eval_inference_server.py"
+
+# What AMD's runtime may keep, in MB, of the memory torch gave back to it: 64 is its setting's nominal default, but on
+# its own it keeps an eighth of the card (rocclr/device/pal/palsettings.cpp). That held what loading a network frees,
+# about 1,000 MB a server (training/metrics/serve_memory_20261225).
+RUNTIME_KEEPS = {"GPU_RESOURCE_CACHE_SIZE": "64"}
 
 ADDR_PREFIX = "__ADDR__ "
 INFO_PREFIX = "__INFO__ "
@@ -351,7 +355,7 @@ def launch_inference_server(spec: str, outdir: Path, tag: str, *, device: str,
     log_path = outdir / f".inference_server_{tag}.log"
     errf = open(log_path, "w+b")
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=errf, text=True, bufsize=1)
+                            stderr=errf, text=True, bufsize=1, env={**RUNTIME_KEEPS, **os.environ})
     lines: "queue.Queue[Optional[str]]" = queue.Queue()
 
     def _pump():
@@ -451,43 +455,23 @@ def _device_health_fn(device) -> Optional[Callable[[], None]]:
     return probe
 
 
-# The cache's trim: the batches between two looks at it, and what it may hold beyond the most ever in use.
-TRIM_EVERY, TRIM_OVER_MB = 32, 256
-
-
-def _cache_trim(device) -> Callable[[], None]:
-    """To be called before each launch of a server that shares its card.
-    torch keeps every block a batch frees, and few fit the next batch,
-    whose sizes are others: the larger network's server went from 1,500 MB
-    of the card to 2,400 in ten minutes (training/metrics/
-    serve_memory_20261225). Every TRIM_EVERY batches, where torch holds
-    more than TRIM_OVER_MB beyond the most in use since serving began, it
-    waits for the device and gives the free blocks back."""
+def _torch_memory_fn(device) -> Optional[Callable[[], Dict]]:
+    """For the timeline: what torch holds of the card, and the most in use
+    at once since this call, in MB. None off CUDA."""
+    if device.type != "cuda":
+        return None
     import torch
-    batches = itertools.count(1)
-    torch.cuda.reset_peak_memory_stats(device)             # loading had the network on the card twice
-
-    def trim() -> None:
-        if next(batches) % TRIM_EVERY:
-            return
-        held, used = torch.cuda.memory_reserved(device), torch.cuda.max_memory_allocated(device)
-        if held - used > TRIM_OVER_MB << 20:
-            torch.cuda.synchronize(device)
-            torch.cuda.empty_cache()
-            log.info("the cache given back: %d MB held, %d in use at most", held >> 20, used >> 20)
-
-    return trim
+    torch.cuda.reset_peak_memory_stats(device)
+    return lambda: {"torch_held_mb": torch.cuda.memory_reserved(device) >> 20,
+                    "torch_used_mb": torch.cuda.max_memory_allocated(device) >> 20}
 
 
-def _model_launch_fn(server, *, memory=None, trim: Optional[Callable[[], None]] = None) -> Callable:
+def _model_launch_fn(server, *, memory=None) -> Callable:
     """The pipelined service's launch_fn over the real model: the Rust
-    stage's batch in two halves (tools/serve_stage.py `launch_requests`),
-    after `trim` (`_cache_trim`) where one is given."""
+    stage's batch in two halves (tools/serve_stage.py `launch_requests`)."""
     from tools.serve_stage import launch_requests
 
     def launch(requests, stats=None):
-        if trim is not None:
-            trim()
         return launch_requests(server, requests, stats, memory=memory, cids=[r.cid for r in requests])
 
     return launch
@@ -701,8 +685,8 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--profile-after", type=int, default=200,
                     help="The batches served before the profile starts.")
     ap.add_argument("--timeline-out", type=Path, default=None,
-                    help="Append the serving counters (requests, batches, leaves, device ms) here every "
-                         "--timeline-s seconds, one JSON line each, from the start of serving.")
+                    help="Append the serving counters (requests, batches, leaves, device ms) and torch's memory on "
+                         "the card here every --timeline-s seconds, one JSON line each, from the start of serving.")
     ap.add_argument("--timeline-s", type=float, default=5.0)
     ap.add_argument("--window-ms", type=float, default=DEFAULT_WINDOW_MS)
     ap.add_argument("--max-batch", type=int, default=16, help="leaves per forward")
@@ -863,15 +847,15 @@ def main(argv: List[str]) -> int:
                       release_fn=None if memory is None else memory.release_connection)
     if args.pipelined:
         from tools.serve_pipelined import PipelinedInferenceService
-        launch_fn = _model_launch_fn(server, memory=memory, trim=_cache_trim(device) if fp16 else None)
-        service = PipelinedInferenceService(listener, infer_fn, launch_fn, hello, **service_kw)
+        service = PipelinedInferenceService(listener, infer_fn, _model_launch_fn(server, memory=memory),
+                                            hello, **service_kw)
     else:
         service = InferenceService(listener, infer_fn, hello, **service_kw)
     service.start()
     timeline = None
     if args.timeline_out is not None:
         from tools.serve_loop import Timeline
-        timeline = Timeline(service.stats, args.timeline_out, args.timeline_s).start()
+        timeline = Timeline(service.stats, args.timeline_out, args.timeline_s, _torch_memory_fn(device)).start()
     info = {k: v for k, v in hello.items() if k not in ("type_to_id", "faction_to_id")}
     info.update(window_ms=args.window_ms, max_batch=args.max_batch)
     print(f"{ADDR_PREFIX}{listener.address}", flush=True)

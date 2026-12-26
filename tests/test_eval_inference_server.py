@@ -555,32 +555,6 @@ def test_stop_answers_the_batch_in_flight():
         svc.stop()
 
 
-def test_the_cache_is_given_back_only_once_it_outgrew_what_was_in_use(monkeypatch):
-    """`_cache_trim`: one look every TRIM_EVERY launches, and the blocks given
-    back, once the device is done, only where torch holds more than
-    TRIM_OVER_MB beyond the most in use since serving began."""
-    import torch
-
-    from tools import eval_inference_server as eis
-    mb, calls = {"held": 0, "used": 500}, []
-    for name, does in (("memory_reserved", lambda d: mb["held"] << 20),
-                       ("max_memory_allocated", lambda d: mb["used"] << 20),
-                       ("reset_peak_memory_stats", lambda d: calls.append("reset")),
-                       ("synchronize", lambda d: calls.append("wait")),
-                       ("empty_cache", lambda: calls.append("give back"))):
-        monkeypatch.setattr(torch.cuda, name, does)
-    trim = eis._cache_trim(torch.device("cuda"))
-    assert calls == ["reset"]                                      # what loading held does not count
-    for held, given in ((500 + eis.TRIM_OVER_MB, []), (501 + eis.TRIM_OVER_MB, ["wait", "give back"])):
-        calls.clear()
-        mb["held"] = held
-        for _ in range(eis.TRIM_EVERY - 1):
-            trim()
-        assert calls == []
-        trim()
-        assert calls == given
-
-
 def test_startup_failure_reports_the_servers_stderr(tmp_path):
     """A server that dies before serving (here: a --spec that does not
     exist) surfaces its own stderr in the exception and names the log
@@ -593,6 +567,28 @@ def test_startup_failure_reports_the_servers_stderr(tmp_path):
     msg = str(excinfo.value)
     assert "does not exist" in msg, msg
     assert ".inference_server_t.log" in msg
+
+
+def test_a_server_starts_with_the_runtimes_own_cache_limited(tmp_path, monkeypatch):
+    """AMD's runtime would keep what loading frees, an eighth of the card
+    (training/metrics/serve_memory_20261225). A limit already in the
+    environment stays."""
+    from tools import eval_inference_server as eis
+    limits = []
+
+    def popen(cmd, env, **kw):
+        limits.append(env["GPU_RESOURCE_CACHE_SIZE"])
+        raise OSError("not started")
+
+    monkeypatch.setattr(eis.subprocess, "Popen", popen)
+    monkeypatch.delenv("GPU_RESOURCE_CACHE_SIZE", raising=False)
+    for already in (None, "128"):
+        if already:
+            monkeypatch.setenv("GPU_RESOURCE_CACHE_SIZE", already)
+        with pytest.raises(OSError, match="not started"):
+            eis.launch_inference_server("x.pt", tmp_path, "t", device="cuda", infer_bf16=None, window_ms=1.0,
+                                        max_batch=2)
+    assert limits == ["64", "128"]
 
 
 def _tiny_checkpoint(path: Path) -> str:

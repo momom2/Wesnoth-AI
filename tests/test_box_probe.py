@@ -63,7 +63,7 @@ def test_a_row_being_written_is_left_out(tmp_path):
 def test_the_timeline_writes_cumulative_rows_and_a_last_one_at_stop(tmp_path):
     stats = serve_loop.ServeStats()
     path = tmp_path / "timeline.jsonl"
-    timeline = serve_loop.Timeline(stats, path, every_s=0.02).start()
+    timeline = serve_loop.Timeline(stats, path, every_s=0.02, more=lambda: {"torch_held_mb": 7}).start()
     deadline = time.monotonic() + 10.0
     while len(bp.read_timeline(path)) < 3 and time.monotonic() < deadline:
         _serve(stats, 7, 1, 7, 1.0, 0.01, 0.0)
@@ -75,6 +75,7 @@ def test_the_timeline_writes_cumulative_rows_and_a_last_one_at_stop(tmp_path):
     for key in ("wall_s", "requests", "batches", "leaves", "gpu_ms", "idle_s", "infer_s"):
         assert all(a[key] <= b[key] for a, b in zip(rows, rows[1:])), key
     assert rows[-1]["requests"] == stats.requests and rows[-1]["batches"] == stats.batches
+    assert all(r["torch_held_mb"] == 7 for r in rows)
 
 
 def test_a_timeline_that_cannot_write_ends_without_failing_the_server(tmp_path):

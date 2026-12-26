@@ -150,15 +150,15 @@ class ServeStats:
 
 
 class Timeline:
-    """A thread appending `stats.counters()` to `path` every `every_s`
-    seconds, one JSON line each, flushed, and a last line at `stop`: the
-    server's rate over any part of its run, read on the run
-    (tools/box_probe.py and scripts/fp8_inference_box.sh read a steady
-    window). A write that fails ends the timeline, never the serving or
+    """A thread appending `stats.counters()`, and what `more()` gives, to
+    `path` every `every_s` seconds, one JSON line each, flushed, and a
+    last line at `stop`: the server's rate over any part of its run, read
+    on the run (tools/box_probe.py and scripts/fp8_inference_box.sh read a
+    steady window). A write that fails ends the timeline, never the serving or
     the server's exit, whose stats are the run's primary record."""
 
-    def __init__(self, stats: ServeStats, path, every_s: float):
-        self._stats, self._path, self._every = stats, path, float(every_s)
+    def __init__(self, stats: ServeStats, path, every_s: float, more: Optional[Callable[[], Dict]] = None):
+        self._stats, self._path, self._every, self._more = stats, path, float(every_s), more
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="serve-timeline", daemon=True)
         self.failed: Optional[str] = None
@@ -177,7 +177,7 @@ class Timeline:
         import json
         try:
             with open(self._path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(self._stats.counters()) + "\n")
+                f.write(json.dumps({**self._stats.counters(), **(self._more() if self._more else {})}) + "\n")
                 f.flush()
         except OSError as e:
             self.failed = f"{type(e).__name__}: {e}"
