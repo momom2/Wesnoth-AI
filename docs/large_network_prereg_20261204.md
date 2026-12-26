@@ -4328,7 +4328,16 @@ session to read it.
         training passes have read it that way since departure 13
         (`wesnoth_ai/fp16_weights.py`): the same values to the bit.
       - The card's test asks it of a network 1,024 wide with the distance
-        term. The reading and its rule are those of change 3.
+        term. The reading is that of change 3.
+    - **Change 5 (2026-12-26, 01:55, before that reading): its bar moves.** The
+      first form changed nothing, so 4,837 and 5,012 MB are two readings of
+      the same thing, and one reading is off by about 125 MB. The expected
+      saving, 1,154 MB, would miss change 3's bar three times in ten. The
+      servers must hold at least 750 MB less than those readings' mean, 4,925
+      MB, and the saving that sets the level is counted from that mean.
+      Expected: about 3,770 MB. The same reader found that two of the card's
+      tests counted memory of their own as not freed; both are mended
+      (7e2bb35e, the code that is read).
 
 ## Results
 
