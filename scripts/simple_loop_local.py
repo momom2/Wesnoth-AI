@@ -24,11 +24,11 @@ One round is one optimizer step:
    the logged value estimate; under 1 the estimates logged later in the
    game stand in for part of the result, each later change of the estimate
    counting for --lam times the one before it (generalised advantage
-   estimation, the pass's `lambda_weights`). Its exact checks (every logged
-   decision trained, the replay identity) stop the run. Under
-   --played-memories the play keeps the memory each decision read
-   (tools/memory_log.py), and a round whose play did has the pass walk
-   back over them: one forward a decision and not two.
+   estimation, the pass's `lambda_weights`). Under --played-memories the
+   play keeps the memory each decision read (tools/memory_log.py), and the
+   pass walks back over those a round's play kept: one forward a decision
+   and not two. The pass's exact checks (every logged decision trained, the
+   replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
    state carried from round to round. A gradient that is not finite stops
    the run.
@@ -145,7 +145,7 @@ KILL_SE = 3.0               # the kill criterion's standard errors
 BLOWUP_FACTOR = 10.0        # the blow-up warning's factor over the median norm
 BLOWUP_MIN_ROUNDS = 5       # rounds of norms before the warning reads
 KEEP_LATEST = 2             # rounds whose checkpoints are kept beside the pool's
-PLAYED_MEMORIES = "games_*/*.memory.npy"    # in a round's directory (tools/memory_log.py)
+PLAYED_MEMORIES = "games_*/*.memory.npy*"   # in a round's directory (tools/memory_log.py), a half-written one too
 JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6

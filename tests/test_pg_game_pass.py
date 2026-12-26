@@ -62,9 +62,14 @@ def _games_with_results(tmp_path, outcomes=OUTCOMES):
     return games, records, z
 
 
-def _run(games, records, **config):
+def _run(games, records, scale=None, **config):
+    """`scale`: the loss scale an fp16 pass starts at."""
     from tools.pg_game_pass import GamePass, GamePassConfig
-    return GamePass(games.checkpoint, records, CPU, GamePassConfig(**config)).run()
+    from tools.pg_loss_scale import LossScale
+    made = GamePass(games.checkpoint, records, CPU, GamePassConfig(**config))
+    if scale is not None:
+        made.loss_scale = LossScale(scale=scale)
+    return made.run()
 
 
 def _blend(v, z, lam):
@@ -173,9 +178,11 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp
     """Each decision forwarded once, at the memory it read, from each
     side's last to its first: from the exact memories the sum is the whole
     graph's gradient, refused decisions and the learned initial memory
-    included, however the game-sides are grouped and under a loss scale.
-    From the float16 rows the play kept it is that gradient to a
-    thousandth of its norm. The readings are the other form's."""
+    included, however the game-sides are grouped, with the trunk's layers
+    recomputed in turn, and under a loss scale, a group run again at a
+    smaller one included. From the float16 rows the play kept it is that
+    gradient to a thousandth of its norm. The readings are the other
+    form's."""
     import tools.pg_game_pass as pgp
     games, records, z = _games_with_results(tmp_path)
     whole = _run(games, records, streams=8, group_decisions=10 ** 6)
@@ -187,8 +194,11 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp
 
     exact = _memories_read(games, records)
     monkeypatch.setattr(pgp, "read_memories", lambda folder, game, side, shape: exact[(game, side)])
-    for config in ({"streams": 8, "group_decisions": 10 ** 6}, {"streams": 2, "group_decisions": 40, "fp16": True}):
+    for config in ({"streams": 8, "group_decisions": 10 ** 6}, {"streams": 8, "fp16": True, "scale": 2.0 ** 127},
+                   {"streams": 8, "recompute": True, "recompute_layers_from": 0},
+                   {"streams": 2, "group_decisions": 40, "fp16": True}):
         walked = _run(games, records, played_memories=True, **config)
+        assert "scale" not in config or walked["loss_scale"]["overflows"] > 0
         assert torch.allclose(_flat(walked["total"], names), ref, rtol=1e-4, atol=1e-6 * float(ref.abs().max()))
         for key in ("game_sides", "decisions", "shadow", "finite"):
             assert walked[key] == whole[key], key
@@ -200,25 +210,50 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp
 
 @needs_core
 def test_the_walk_refuses_memories_that_are_not_the_plays(tmp_path):
-    """One side's rows a decision late: what the pass writes at a decision
-    is not what the file has the next one read, and the pass is refused. A
-    file short of a row, or none, stops it."""
+    """One side's rows a decision late, or one of its rows the one before
+    it: what the pass writes at a decision is not what the file has the next
+    one read, and the pass is refused, though it replays every probability.
+    A refused decision whose row is not the next one's, or a file short of a
+    row, stops it."""
     from tools.memory_log import memory_path
     from tools.pg_game_pass import MEMORY_GAP_LIMIT, GamePassRefused
-    games, records, _ = _games_with_results(tmp_path)
-    path = memory_path(tmp_path / "games", games.names["g0"], 1)
-    rows = np.load(path)
-    config = {"streams": 8, "played_memories": True, "replay_kl_limit": 1.0}
-    np.save(path, np.roll(rows, 1, axis=0))
-    with pytest.raises(GamePassRefused, match="memories kept by the play") as caught:
-        _run(games, records, **config)
-    assert caught.value.result["replay"]["memory_gap"] > 10 * MEMORY_GAP_LIMIT
-    np.save(path, rows[1:])
+
+    def pass_over(name, order):
+        """The pass over a copy of the games in which side 1 of `name` has its rows in `order`."""
+        folder = tmp_path / str(len(list(tmp_path.iterdir())))
+        games, records, _ = _games_with_results(folder)
+        path = memory_path(folder / "games", games.names[name], 1)
+        rows = np.load(path)
+        np.save(path, rows[order(list(range(len(rows))))])
+        return _run(games, records, streams=8, played_memories=True)
+
+    for order in (lambda at: at[-1:] + at[:-1], lambda at: at[:5] + at[4:5] + at[6:]):
+        with pytest.raises(GamePassRefused, match="memories kept by the play") as caught:
+            pass_over("g0", order)
+        replay = caught.value.result["replay"]
+        assert replay["memory_gap"] > 10 * MEMORY_GAP_LIMIT and replay["half_mean_square"] <= replay["limit"]
+    with pytest.raises(ValueError, match="decision 2 was refused"):
+        pass_over("g1", lambda at: at[:2] + at[1:2] + at[3:])
     with pytest.raises(ValueError, match="not float16"):
-        _run(games, records, **config)
-    path.unlink()
-    with pytest.raises(FileNotFoundError, match="--log-memories"):
-        _run(games, records, **config)
+        pass_over("g0", lambda at: at[1:])
+
+
+@needs_core
+def test_a_group_whose_memories_the_play_did_not_keep_has_two_forwards(tmp_path, caplog):
+    """A round played partly with --log-memories: the groups that hold all
+    their game-sides' memories are walked back, the others have today's
+    two forwards, and the pass says how many and sums one gradient."""
+    from tools.memory_log import memory_path
+    games, records, _ = _games_with_results(tmp_path)
+    config = {"streams": 2, "group_decisions": 40}
+    whole = _run(games, records, **config)
+    memory_path(tmp_path / "games", games.names["g2"], 1).unlink()
+    mixed = _run(games, records, played_memories=True, **config)
+    n = len(mixed["groups"])
+    assert n > 2 and sum("memory_gap" in g for g in mixed["groups"]) == n - 1
+    assert f"the memories of {n - 1} of {n} groups" in caplog.text
+    ref = _flat(whole["total"], whole["names"])
+    assert float((_flat(mixed["total"], whole["names"]) - ref).norm()) < 1e-3 * float(ref.norm())
 
 
 @needs_core
@@ -390,7 +425,8 @@ def test_the_total_waits_in_main_memory_and_each_group_lets_its_gradient_go(tmp_
 
 
 @needs_core
-def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_path, monkeypatch):
+@pytest.mark.parametrize("played", [False, True], ids=["two_forwards", "walk_back"])
+def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_path, monkeypatch, played):
     """A pass stopped after two groups, its partial save written after
     each, then run again from the command line: the second run computes
     only the groups left and writes the grad.pt of a pass run straight
@@ -409,7 +445,7 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
 
     def made(lam=1.0, games_of=records):
         p = GamePass(games.checkpoint, games_of, CPU, GamePassConfig(streams=2, group_decisions=40, fp16=True,
-                                                                     lam=lam))
+                                                                     lam=lam, played_memories=played))
         p.loss_scale = LossScale(growth_interval=2)
         return p
 
@@ -462,7 +498,8 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     monkeypatch.setattr(GamePass, "_group_gradient", lambda self, group: counted.append(group) or
                         group_gradient(self, group))
     assert main(["--checkpoint", str(games.checkpoint), "--games", str(tmp_path / "games"), "--out", str(out),
-                 "--device", "cpu", "--streams", "2", "--group-decisions", "40", "--fp16"]) == 0
+                 "--device", "cpu", "--streams", "2", "--group-decisions", "40", "--fp16",
+                 *(["--played-memories"] if played else [])]) == 0
     assert len(counted) == len(straight["groups"]) - 2 and not partial.exists()
     again = torch.load(out, weights_only=True)
     assert all(torch.equal(again["total"][n], straight["total"][n]) for n in straight["names"])

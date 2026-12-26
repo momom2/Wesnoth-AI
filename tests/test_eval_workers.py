@@ -271,7 +271,8 @@ SPEED_SWITCHES = {
     "profiled": ["--rust-stage", "--server-memory", "--view-refresh", "incremental",
                  "--inference-profile-batches", "2", "--inference-profile-after", "1"],
     # The self-play loop's under --played-memories: the memories kept, which takes them off the server.
-    "kept": ["--rust-stage", "--view-refresh", "incremental", "--log-decisions", "--log-memories"],
+    "kept": ["--rust-stage", "--view-refresh", "incremental", "--inference-pipelined", "--log-decisions",
+             "--log-memories"],
 }
 
 

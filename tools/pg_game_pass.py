@@ -51,7 +51,8 @@ each decision has one forward, at the memory it read in play, and its
 backward at once, which hands the decision before it the loss's gradient
 in that memory. It is the same uncut gradient, taken where the play was
 and not where a forward of the pass's own would be: the two differ by the
-rounding of the player's batches and of a float16 row.
+rounding of the player's batches and of a float16 row. A group with a
+game-side whose memories the play did not keep has the two forwards.
 
 Game-sides are dealt to groups longest first, at most
 `streams` to a group and at most `group_decisions` decisions (a game-side
@@ -84,12 +85,14 @@ as `<out stem>.refused.pt`:
 
 And a third under `played_memories`, where the replay identity says nothing
 of what the decisions wrote: the memory the pass writes at a decision must
-be the one the side's next decision read in play. A side's gap is the sum
-of their differences squared over that of the memory's own changes from one
-decision to the next, and `memory_gap`, the largest of the game-sides', is at
-most MEMORY_GAP_LIMIT. On the tests' games it reads 1e-5, and 0.3 to 1 for a
-side whose rows are one decision out of place, which the replay identity
-there does not see.
+be the one the side's next decision read in play. A side's gap is the
+largest of these differences, squared, over the mean square of the memory's
+own changes from one decision to the next, and `memory_gap`, the largest of
+the game-sides', is at most MEMORY_GAP_LIMIT. On the tests' games it reads
+2e-5, and 0.09 to 18 for a side whose rows are one decision out of place or
+one of whose rows is the one before it, which the replay identity there
+does not see. A refused decision wrote nothing in play: a side where the
+next decision read anything else than it did stops the pass.
 
 The log has a line of what the replay of a start's games counted
 (tools/pg_positions.py): a warning when a count that should read 0 does not.
@@ -128,7 +131,7 @@ grad.pt holds:
                      (wesnoth_ai/param_groups.py): the value head's is the
                      cross-entropy's gradient, the others' the policy's
     replay           kl, half_mean_square, mean_abs, max_abs, limit; memory_gap
-                     under played_memories
+                     where groups were walked back
     value            the mean cross-entropy and the mean squared error of
                      the head's expectation against z, before the step
     weight           lam, the weights' mean square and what it is at lam = 1
@@ -160,7 +163,7 @@ from torch.utils.checkpoint import checkpoint
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from tools.memory_log import read_memories  # noqa: E402
+from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
                               save_progress)
@@ -177,7 +180,7 @@ from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 log = logging.getLogger("pg_game_pass")
 
 EXIT_REFUSED = 3
-MEMORY_GAP_LIMIT = 0.01     # differences a tenth of the memory's own change from one decision to the next
+MEMORY_GAP_LIMIT = 0.01     # a difference a tenth of the memory's own change from one decision to the next
 
 
 class GamePassRefused(RuntimeError):
@@ -320,6 +323,15 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = LossScale() if config.fp16 else None
+        if config.played_memories:
+            kept = sum(self._kept(g) for g in self.groups)
+            (log.info if kept == len(self.groups) else log.warning)(
+                "the play kept the memories of %d of %d groups: the others have two forwards a decision",
+                kept, len(self.groups))
+
+    def _kept(self, group: Sequence[GameSide]) -> bool:
+        """Whether the play kept the memories of every game-side of `group`."""
+        return all(memory_path(self.records[g.file].parent, g.file, g.side).exists() for g in group)
 
     def _sides(self, facts: Dict[str, Dict[int, dict]]) -> Tuple[Dict[GameSide, dict], int]:
         """(the facts of the game-sides the pass trains, the number left
@@ -426,12 +438,19 @@ class GamePass:
         slots, d, steps = self.config.slots, self.model.d_model, max(len(r) for r in rows)
         read = [read_memories(self.records[g.file].parent, g.file, g.side, (len(r), slots, d))
                 for g, r in zip(group, rows)]
+        for g, r, kept in zip(group, rows, read):
+            for t, p in enumerate(r[:-1]):
+                if p.shadow and not np.array_equal(kept[t], kept[t + 1]):
+                    raise ValueError(f"{g.file} side {g.side}: decision {t} was refused, and the next one read "
+                                     f"another memory than it did")
         # Up to its first decision that was not refused, a side reads the learned initial memory.
         first = [next((t for t, p in enumerate(r) if not p.shadow), len(r)) for r in rows]
         owed, after = (torch.zeros(len(group), slots, d, device=self.device) for _ in range(2))
         total = torch.zeros((), device=self.device)
         sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
-        gap = torch.zeros(2, len(group), dtype=torch.float64, device=self.device)
+        # A side's largest difference between a memory written and the next one read, and its memory's own changes.
+        apart, changed = (torch.zeros(len(group), dtype=torch.float64, device=self.device) for _ in range(2))
+        n = shadow = 0
         for t in reversed(range(steps)):
             live = [i for i, r in enumerate(rows) if t < len(r)]
             positions = [rows[i][t] for i in live]
@@ -449,15 +468,18 @@ class GamePass:
             owed.index_copy_(0, at, held.grad + later * ~wrote)
             with torch.no_grad():
                 following = after.index_select(0, at)
-                gap.index_add_(1, at, torch.stack([((x.double() - following) ** 2 * (wrote & more)).sum((1, 2))
-                                                   for x in (written, memory)]))
+                off, own = (((x.double() - following) ** 2 * (wrote & more)).sum((1, 2)) for x in (written, memory))
+                apart.index_copy_(0, at, torch.maximum(apart.index_select(0, at), off))
+                changed.index_add_(0, at, own)
                 after.index_copy_(0, at, memory)
             total += loss.detach()
             _add_readings(sums, diff, ce, error)
-        apart, changed = to_host(gap)
-        return total, {"sums": sums, "decisions": sum(len(r) for r in rows), "steps": steps, "squares": squares,
-                       "shadow": sum(p.shadow for r in rows for p in r),
-                       "memory_gap": float((apart / changed.clamp_min(1e-30)).max())}     # 0: a side of one decision
+            n += len(live)
+            shadow += sum(p.shadow for p in positions)
+        writes = torch.tensor([sum(not p.shadow for p in r[:-1]) for r in rows])
+        gap = to_host(apart) * writes / to_host(changed).clamp_min(1e-30)            # 0: a side of one decision
+        return total, {"sums": sums, "decisions": n, "shadow": shadow, "steps": steps, "squares": squares,
+                       "memory_gap": float(gap.max())}
 
     def _group_gradient(self, group: Sequence[GameSide]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """The group's ascent direction per parameter (summed over its
@@ -468,7 +490,7 @@ class GamePass:
         is run again at half the scale."""
         while True:
             scale = None if self.loss_scale is None else self.loss_scale.scale
-            if self.config.played_memories:
+            if self.config.played_memories and self._kept(group):
                 loss, readings = self._walk_back(group, 1.0 if scale is None else scale)
             else:
                 loss, readings = self._forward_group(group)
@@ -562,7 +584,7 @@ class GamePass:
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
                            "norm_per_side": norm / len(group),
-                           **({"memory_gap": r["memory_gap"]} if self.config.played_memories else {})})
+                           **({"memory_gap": r["memory_gap"]} if "memory_gap" in r else {})})
             s["done"] = k + 1
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
@@ -607,8 +629,9 @@ class GamePass:
             "peak_memory_mb": peak_mb(self.device, s),
             "checkpoint_sha256": self.checkpoint_sha256, "config": asdict(self.config),
         }
-        if self.config.played_memories:
-            result["replay"]["memory_gap"] = max(g["memory_gap"] for g in groups)
+        gaps = [g["memory_gap"] for g in groups if "memory_gap" in g]
+        if gaps:
+            result["replay"]["memory_gap"] = float(np.max(gaps))               # not a number if one of them is not
         expected = sum(self.lengths.values())
         if decisions != expected:
             raise GamePassRefused(result, f"the pass trained {decisions} decisions of the logs' {expected}")
