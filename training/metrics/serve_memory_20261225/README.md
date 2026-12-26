@@ -94,9 +94,12 @@ less what these readings save on it (for the pass, see 4). Expected: about
   - The card's test asks it of a network 1,024 wide with the term, and of
     both kinds that the fused loop serves (`tests/test_hip_distance.py`,
     `tests/test_hip_kernels.py`).
-- **Read again at the night's second stop, by the same rule:** the two servers
-  must hold at least 1,000 MB less together than the 4,837 MB on the pin's
-  code. Expected: about 3,700.
+- **Read again at the night's second stop, against another bar** (changed at
+  01:55, before it). The two readings above are of the same thing, so one
+  reading is off by about 125 MB, and the expected saving, 1,154 MB, would
+  miss a bar of 1,000 three times in ten. The two servers must hold at least
+  750 MB less together than those readings' mean, 4,925 MB. Expected: about
+  3,770. The server's log says what its network holds before and after.
 
 Running it, under the pause of `scripts/move_pin.py` or with the card free:
 

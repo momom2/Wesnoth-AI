@@ -727,8 +727,10 @@ def main(argv: List[str]) -> int:
         model.infer_packed_trunk = True
         packed = True
         if fp16:
+            held = torch.cuda.memory_allocated(device)
             model.release_trunk_weights(device)
-            log.info("the trunk's float32 weights left the card: its forwards read their float16 copy")
+            log.info("the trunk's forwards read its float16 copy alone: the network holds %d MB of the card, "
+                     "%d before the copy was made", torch.cuda.memory_allocated(device) >> 20, held >> 20)
     elif args.packed_trunk and fp16:
         log.warning("--infer-fp16: no varlen kernel serves %s (see the hip kernels warning); "
                     "serving the padded trunk", device)

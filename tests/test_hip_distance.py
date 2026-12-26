@@ -301,8 +301,8 @@ def test_a_server_with_the_term_serves_the_same_without_the_trunks_float32_weigh
         torch.cuda.reset_peak_memory_stats()
         with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
             return model.forward_streams(*streams, places=places).float32(), torch.cuda.max_memory_allocated()
-    fp16()
-    before, held = fp16()
+    before, _ = fp16()                                             # its answers stay on the card for both readings
+    held = fp16()[1]
     model.release_trunk_weights(DEV)
     after, holds = fp16()
     linears = sum(p.numel() * 4 for n, p in model.encoder.named_parameters() if "norm" not in n)
