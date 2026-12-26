@@ -270,6 +270,8 @@ SPEED_SWITCHES = {
     "priors": ["--rust-stage", "--server-memory", "--view-refresh", "incremental", "--priors-only"],
     "profiled": ["--rust-stage", "--server-memory", "--view-refresh", "incremental",
                  "--inference-profile-batches", "2", "--inference-profile-after", "1"],
+    # The self-play loop's under --played-memories: the memories kept, which takes them off the server.
+    "kept": ["--rust-stage", "--view-refresh", "incremental", "--log-decisions", "--log-memories"],
 }
 
 
@@ -303,6 +305,7 @@ def test_every_speed_switch_plays_the_same_games(tmp_path):
         server = json.loads(next(out.glob(".inference_server_*.json")).read_text(encoding="utf-8"))
         assert server["rust_stage"] == ("--rust-stage" in switches)
         assert server["server_memory"] == ("--server-memory" in switches)
+        assert len(list(out.glob("*.memory.npy"))) == (4 if "--log-memories" in switches else 0)
         assert server["priors_only"] == ("--priors-only" in switches)
         if name == "profiled":
             assert server["profile"]["batches"] == 2 and "error" not in server["profile"], server["profile"]

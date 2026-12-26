@@ -58,6 +58,24 @@ def test_the_log_is_refused_unless_both_sides_play_the_raw_player(tmp_path):
     assert refused.value.code == 2                     # argparse's refusal
 
 
+def test_the_memories_are_kept_only_beside_a_decision_log(tmp_path):
+    """--log-memories without --log-decisions is refused, and so is a
+    network without a memory."""
+    from tools.elo_eval_game import main
+    from tools.run_elo_batch import main as batch
+    spec = _checkpoint(tmp_path)
+    raw = ["--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--device", "cpu"]
+    game = ["x", "A", spec, "B", spec, "1", "7", str(tmp_path / "g"), "--max-turns", "1", *raw, "--log-memories"]
+    with pytest.raises(SystemExit, match="needs --log-decisions"):
+        main(game)
+    with pytest.raises(ValueError, match="a player with a memory"):
+        main([*game, "--log-decisions"])
+    with pytest.raises(SystemExit) as refused:
+        batch(["x", "--label-a", "A", "--spec-a", spec, "--label-b", "B", "--spec-b", spec,
+               "--outdir", str(tmp_path / "b"), "--games", "1", *raw, "--log-memories", "--time-budget-min", "0"])
+    assert refused.value.code == 2
+
+
 @pytest.mark.slow
 def test_the_batch_driver_writes_logged_records(tmp_path):
     """run_elo_batch --log-decisions: every game's record carries its log,

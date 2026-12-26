@@ -698,6 +698,10 @@ def main(argv: List[str]) -> int:
                     help="Both raw players log their decisions and each game record carries "
                          "the log (elo_eval_game --log-decisions); an outdir never mixes "
                          "logged and unlogged games.")
+    ap.add_argument("--log-memories", action="store_true",
+                    help="With --log-decisions: the memory each decision read is kept in files "
+                         "beside the game records (tools/memory_log.py). The memory states then "
+                         "cross the wire (--no-server-memory).")
     ap.add_argument("--view-refresh", choices=("incremental", "full"), default="incremental",
                     help="How a game's simulator refreshes its view after each command: rebuilding "
                          "only what the command changed (wesnoth_core.ViewCache) or the whole view; "
@@ -792,6 +796,10 @@ def main(argv: List[str]) -> int:
                                 getattr(args, f"raw_end_turn_offset_{_side}"))
         if _why is not None:
             ap.error(_why)
+    if args.log_memories:
+        if not args.log_decisions:
+            ap.error("--log-memories keeps the memory of each logged decision: it needs --log-decisions")
+        args.server_memory = False
     if args.log_decisions:
         _why = decision_log_refusal((("a", args.spec_a, sims_a, args.raw_temperature_a),
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
@@ -1246,6 +1254,8 @@ def main(argv: List[str]) -> int:
             cmd += ["--view-refresh", args.view_refresh]
         if args.log_decisions:
             cmd.append("--log-decisions")
+        if args.log_memories:
+            cmd.append("--log-memories")
         if servers:
             # The servers' effective precision, stated explicitly so
             # the game records what ran (elo_eval_game checks it

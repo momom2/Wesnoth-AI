@@ -1,7 +1,8 @@
 """The whole-game gradient pass (tools/pg_game_pass.py): its sum is the
 uncut gradient of sum (z - v_t) log pi with the value head's cross-entropy
-on the head alone, however the game-sides are grouped; under a lambda below
-1 each game-side's later estimates stand in for part of its result; another
+on the head alone, however the game-sides are grouped, and so is its walk
+back over the memories the play kept; under a lambda below 1 each
+game-side's later estimates stand in for part of its result; another
 network's game-sides are left out; a log it does not reproduce is refused."""
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 
@@ -117,6 +119,26 @@ def _flat(d, names):
     return torch.cat([d[n].flatten() for n in names])
 
 
+def _memories_read(games, records):
+    """{(game, side): float32 [decisions, slots, width]}: what each decision
+    reads of its memory, each game-side forwarded alone in order; zeros
+    until its first write, as in the play's files (tools/memory_log.py)."""
+    from helpers.pg_games import SLOTS, side_forwards
+    from tools.pg_pass import load_network
+    from tools.pg_positions import positions_of, read_record
+    encoder, model = load_network(games.checkpoint, CPU)
+    out = {}
+    with torch.no_grad():
+        for game, path in records.items():
+            for side, rows in positions_of(read_record(path), *games.vocab, game=game).sides.items():
+                held, read = torch.zeros(SLOTS, model.d_model), []
+                for p, (forward, _) in zip(rows, side_forwards(encoder, model, rows)):
+                    read.append(held)
+                    held = held if p.shadow else forward.memory_padded[0, :SLOTS]
+                out[(game, side)] = torch.stack(read).numpy()
+    return out
+
+
 @needs_core
 def test_the_pass_is_the_uncut_gradient_however_the_game_sides_are_grouped(tmp_path):
     """One group holding every game-side gives the gradient of the whole sum
@@ -144,6 +166,59 @@ def test_the_pass_is_the_uncut_gradient_however_the_game_sides_are_grouped(tmp_p
     assert len(small["groups"]) > 2
     assert torch.allclose(_flat(small["total"], names), total, rtol=1e-4, atol=1e-6 * float(ref.abs().max()))
     assert sum(g["decisions"] for g in small["groups"]) == one["decisions"]
+
+
+@needs_core
+def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp_path, monkeypatch):
+    """Each decision forwarded once, at the memory it read, from each
+    side's last to its first: from the exact memories the sum is the whole
+    graph's gradient, refused decisions and the learned initial memory
+    included, however the game-sides are grouped and under a loss scale.
+    From the float16 rows the play kept it is that gradient to a
+    thousandth of its norm. The readings are the other form's."""
+    import tools.pg_game_pass as pgp
+    games, records, z = _games_with_results(tmp_path)
+    whole = _run(games, records, streams=8, group_decisions=10 ** 6)
+    names = whole["names"]
+    ref = _flat(_reference(games, records, z), names)
+    played = _run(games, records, streams=8, group_decisions=10 ** 6, played_memories=True)
+    assert float((_flat(played["total"], names) - ref).norm()) < 1e-3 * float(ref.norm())
+    assert played["replay"]["memory_gap"] < pgp.MEMORY_GAP_LIMIT / 100 and played["replay"]["max_abs"] < 1e-3
+
+    exact = _memories_read(games, records)
+    monkeypatch.setattr(pgp, "read_memories", lambda folder, game, side, shape: exact[(game, side)])
+    for config in ({"streams": 8, "group_decisions": 10 ** 6}, {"streams": 2, "group_decisions": 40, "fp16": True}):
+        walked = _run(games, records, played_memories=True, **config)
+        assert torch.allclose(_flat(walked["total"], names), ref, rtol=1e-4, atol=1e-6 * float(ref.abs().max()))
+        for key in ("game_sides", "decisions", "shadow", "finite"):
+            assert walked[key] == whole[key], key
+        for key in ("value", "weight", "norm_by_group"):
+            assert walked[key] == pytest.approx(whole[key], rel=1e-4), key
+    assert whole["shadow"] == 2 and whole["norm_by_group"]["memory_write"] > 0
+    assert len(walked["groups"]) > 2 and walked["loss_scale"]["scale"] > 1
+
+
+@needs_core
+def test_the_walk_refuses_memories_that_are_not_the_plays(tmp_path):
+    """One side's rows a decision late: what the pass writes at a decision
+    is not what the file has the next one read, and the pass is refused. A
+    file short of a row, or none, stops it."""
+    from tools.memory_log import memory_path
+    from tools.pg_game_pass import MEMORY_GAP_LIMIT, GamePassRefused
+    games, records, _ = _games_with_results(tmp_path)
+    path = memory_path(tmp_path / "games", games.names["g0"], 1)
+    rows = np.load(path)
+    config = {"streams": 8, "played_memories": True, "replay_kl_limit": 1.0}
+    np.save(path, np.roll(rows, 1, axis=0))
+    with pytest.raises(GamePassRefused, match="memories kept by the play") as caught:
+        _run(games, records, **config)
+    assert caught.value.result["replay"]["memory_gap"] > 10 * MEMORY_GAP_LIMIT
+    np.save(path, rows[1:])
+    with pytest.raises(ValueError, match="not float16"):
+        _run(games, records, **config)
+    path.unlink()
+    with pytest.raises(FileNotFoundError, match="--log-memories"):
+        _run(games, records, **config)
 
 
 @needs_core

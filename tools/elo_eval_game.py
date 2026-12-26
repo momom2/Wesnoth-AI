@@ -381,7 +381,7 @@ def _release_served_memories() -> None:
 def _remote_player(address: str, raw_temperature: float, raw_seed,
                    relevant_set: bool, infer_bf16: bool, infer_packed_trunk: bool,
                    raw_end_turn_offset: float = 0.0, memory: Optional[int] = None,
-                   log_decisions: bool = False):
+                   log_decisions: bool = False, log_memories: bool = False):
     """The raw player over a shared inference server: a RemoteEncoder
     on the server's vocab with server-side priors, a RemoteModel
     behind the forward-counting proxy (its `fwd_secs` is the round
@@ -400,6 +400,9 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
             f"pass the server's precision (--infer-bf16/--no-infer-bf16, "
             f"--infer-packed-trunk/--no-infer-packed-trunk) so the result "
             f"file says what ran")
+    if log_memories and h.get("server_memory"):
+        raise SystemExit(f"--log-memories: the inference server at {address} keeps the memory states "
+                         f"(start it with --no-server-memory)")
     counter = _CountingModel(RemoteModel(client))
     encoder = _VocabCheckedRemoteEncoder(
         h["type_to_id"], h["faction_to_id"], device=torch.device("cpu"),
@@ -414,7 +417,7 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
                            _lock=threading.Lock(), _decision_step=0)
     return RawPolicyPlayer(base, raw_temperature, seed=raw_seed,
                            end_turn_offset=raw_end_turn_offset, memory_slots=memory,
-                           log_decisions=log_decisions), counter
+                           log_decisions=log_decisions, log_memories=log_memories), counter
 
 
 _MEMORY_CACHE: dict = {}
@@ -499,7 +502,7 @@ def _build_player(spec: str, label: str, sims: int, device,
                   infer_packed_trunk: bool = False,
                   raw_end_turn_offset: float = 0.0,
                   memory: Optional[int] = None,
-                  log_decisions: bool = False):
+                  log_decisions: bool = False, log_memories: bool = False):
     """`raw_temperature`: sims == 0 only -- the joint-temperature raw
     player (tools/raw_player.py; 0 = argmax). None = the legacy
     factored sampler, the pre-2026-09-04 'raw' procedure.
@@ -514,7 +517,8 @@ def _build_player(spec: str, label: str, sims: int, device,
     model with a memory uses (`_effective_memory`); the raw player, MCTS
     and the turn search carry it from one decision to the next.
     `log_decisions`: the raw player logs its decisions
-    (tools/decision_log.py)."""
+    (tools/decision_log.py); `log_memories`: and the memory each read
+    (tools/memory_log.py)."""
     if memory is not None and (plan_tournament or (sims == 0 and raw_temperature is None)):
         raise SystemExit(f"{spec} has a memory, which the legacy sampler and the plan tournament "
                          f"do not carry: play it raw with a temperature, with MCTS or with the turn search")
@@ -530,7 +534,7 @@ def _build_player(spec: str, label: str, sims: int, device,
     if inference_address is not None:
         return _remote_player(inference_address, raw_temperature, raw_seed,
                               relevant_set, infer_bf16, infer_packed_trunk,
-                              raw_end_turn_offset, memory, log_decisions)
+                              raw_end_turn_offset, memory, log_decisions, log_memories)
     if memory is not None and infer_compile:
         raise SystemExit(f"{spec} has a memory, which a player keeps from one call to the next, and a "
                          f"compiled model may overwrite its outputs at its next call: play it with "
@@ -575,7 +579,7 @@ def _build_player(spec: str, label: str, sims: int, device,
         from tools.raw_player import RawPolicyPlayer
         return RawPolicyPlayer(policy, raw_temperature, seed=raw_seed,
                                end_turn_offset=raw_end_turn_offset, memory_slots=memory,
-                               log_decisions=log_decisions), counter
+                               log_decisions=log_decisions, log_memories=log_memories), counter
     return policy, counter
 
 
@@ -675,6 +679,10 @@ def main(argv) -> int:
                     help="Both raw players log their decisions (tools/decision_log.py) and "
                          "the game record carries the log as `decisions`. Logging changes "
                          "no choice; the result records decisions_logged.")
+    ap.add_argument("--log-memories", action="store_true",
+                    help="With --log-decisions: the memory each decision read is kept too, in "
+                         "files beside the game record (tools/memory_log.py). It changes no "
+                         "choice.")
     ap.add_argument("--memory-a", type=int, default=None,
                     help="The memory slots player A uses when its model has a memory "
                          "(default: all of the checkpoint's); recorded as memory_a, "
@@ -846,6 +854,8 @@ def main(argv) -> int:
         _why = end_turn_refusal(_side, _spec, _sims, _temp, _offset)
         if _why is not None:
             raise SystemExit(_why)
+    if args.log_memories and not args.log_decisions:
+        raise SystemExit("--log-memories keeps the memory of each logged decision: it needs --log-decisions")
     if args.log_decisions:
         _why = decision_log_refusal((("a", args.spec_a, sims_a, args.raw_temperature_a),
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
@@ -1122,7 +1132,7 @@ def main(argv) -> int:
         inference_address=args.inference_address_a,
         infer_packed_trunk=inf_packed,
         raw_end_turn_offset=args.raw_end_turn_offset_a,
-        memory=memory_a, log_decisions=args.log_decisions)
+        memory=memory_a, log_decisions=args.log_decisions, log_memories=args.log_memories)
     pb, cnt_b = _build_player(
         args.spec_b, args.label_b, sims_b, device,
         turn_search=not (args.no_turn_search or args.no_turn_search_b),
@@ -1135,7 +1145,7 @@ def main(argv) -> int:
         inference_address=args.inference_address_b,
         infer_packed_trunk=inf_packed,
         raw_end_turn_offset=args.raw_end_turn_offset_b,
-        memory=memory_b, log_decisions=args.log_decisions)
+        memory=memory_b, log_decisions=args.log_decisions, log_memories=args.log_memories)
 
     rng = random.Random(args.seed)
     setup = random_setup(rng, forced_faction=forced_faction)
@@ -1313,6 +1323,11 @@ def main(argv) -> int:
         _n = len(sim.command_history)
         decisions = merge_logs([pa.pop_decision_log(game_label, _n), pb.pop_decision_log(game_label, _n)])
     _rec_path = out_path.with_name(out_path.stem + ".game.jsonl.gz")
+    if args.log_memories:                  # before the record: a record of such a game has its memories
+        from tools.memory_log import write_memories
+        for _player in (pa, pb):
+            for _side, _rows in _player.pop_memory_log(game_label).items():
+                write_memories(out_path.parent, out_path.stem, _side, _rows)
     _rec_tmp = _rec_path.with_name(_rec_path.name + ".tmp")
     _rec_tmp.unlink(missing_ok=True)
     t_record = time.perf_counter()

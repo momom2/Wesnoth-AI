@@ -42,6 +42,17 @@ recomputed in turn as well, in the steps of at least that many tokens
 activations of such a step, for one forward more of its trunk. The two
 ways compute one gradient, and a caller that reads the device's room may
 choose between them a group at a time (`keep_layers_together`).
+
+With `played_memories` a group is walked once, from each side's last
+decision to its first (`_walk_back`). The first of the two forwards above
+gives the backward nothing but the memories the decisions read, and the
+play had them: it kept them beside the records (tools/memory_log.py). So
+each decision has one forward, at the memory it read in play, and its
+backward at once, which hands the decision before it the loss's gradient
+in that memory. It is the same uncut gradient, taken where the play was
+and not where a forward of the pass's own would be: the two differ by the
+rounding of the player's batches and of a float16 row.
+
 Game-sides are dealt to groups longest first, at most
 `streams` to a group and at most `group_decisions` decisions (a game-side
 longer than that is a group of its own), so a group's rows stay near
@@ -58,7 +69,7 @@ is left out and counted. A game-side of this checkpoint that was not
 played as the pass's player (another procedure, memory size or a memory
 reset each turn) is refused.
 
-Two exact checks fail the pass (exit 3), its sums written beside the output
+Exact checks fail the pass (exit 3), its sums written beside the output
 as `<out stem>.refused.pt`:
 - every decision the logs hold for the trained game-sides was trained;
 - the replay identity: with d = logged log p - the pass's log p at each
@@ -70,6 +81,15 @@ as `<out stem>.refused.pt`:
   estimate tools/pg_pass.py holds to that limit over 5,000 games, is
   reported as `kl` and not held to it: over one round's decisions its
   sampling error is of the limit's order (it read 1.1e-4 on those 7,878).
+
+And a third under `played_memories`, where the replay identity says nothing
+of what the decisions wrote: the memory the pass writes at a decision must
+be the one the side's next decision read in play. A side's gap is the sum
+of their differences squared over that of the memory's own changes from one
+decision to the next, and `memory_gap`, the largest of the game-sides', is at
+most MEMORY_GAP_LIMIT. On the tests' games it reads 1e-5, and 0.3 to 1 for a
+side whose rows are one decision out of place, which the replay identity
+there does not see.
 
 The log has a line of what the replay of a start's games counted
 (tools/pg_positions.py): a warning when a count that should read 0 does not.
@@ -107,7 +127,8 @@ grad.pt holds:
     norm_by_group    its norm over each group of parameters
                      (wesnoth_ai/param_groups.py): the value head's is the
                      cross-entropy's gradient, the others' the policy's
-    replay           kl, half_mean_square, mean_abs, max_abs, limit
+    replay           kl, half_mean_square, mean_abs, max_abs, limit; memory_gap
+                     under played_memories
     value            the mean cross-entropy and the mean squared error of
                      the head's expectation against z, before the step
     weight           lam, the weights' mean square and what it is at lam = 1
@@ -132,12 +153,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
 import torch
 from torch.utils.checkpoint import checkpoint
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from tools.memory_log import read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
                               save_progress)
@@ -154,6 +177,7 @@ from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 log = logging.getLogger("pg_game_pass")
 
 EXIT_REFUSED = 3
+MEMORY_GAP_LIMIT = 0.01     # differences a tenth of the memory's own change from one decision to the next
 
 
 class GamePassRefused(RuntimeError):
@@ -180,6 +204,7 @@ class GamePassConfig:
     replay_kl_limit: float = REPLAY_KL_LIMIT
     value_loss: bool = True                 # train the value head on z (module docstring)
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
+    played_memories: bool = False           # walk back over the memories the play kept (module docstring)
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -275,7 +300,7 @@ class GamePass:
     def __init__(self, checkpoint_path: Optional[Path], records: Dict[str, Path], device: torch.device,
                  config: GamePassConfig = GamePassConfig(), network=None):
         from tools.eval_provenance import file_sha256
-        self.config, self.device = config, device
+        self.config, self.device, self.records = config, device, records
         self.checkpoint_sha256 = None if network is not None else file_sha256(checkpoint_path)
         self.encoder, self.model = network if network is not None else load_network(checkpoint_path, device)
         self.named = named_model_parameters(self.model, self.encoder)
@@ -338,10 +363,9 @@ class GamePass:
             error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
         return loss, out.memory_padded, diff, ce, error
 
-    def _forward_group(self, group: Sequence[GameSide]) -> Tuple[torch.Tensor, Dict]:
-        """The group's loss, every game-side from its first decision to its
-        last, and its readings."""
-        router = PGMemoryRouter(self.model, self.device, {})
+    def _rows_of(self, group: Sequence[GameSide]) -> Tuple[List, List, Tuple[float, float]]:
+        """The group's positions and the weight of each, a list a game-side,
+        and the sums of the weights' squares (at the pass's lambda, at 1)."""
         rows = [self.loader.side(g.file, g.side) for g in group]
         for g, r in zip(group, rows):
             if len(r) != self.lengths[g]:
@@ -352,6 +376,22 @@ class GamePass:
         weights = [self._weights(g, r) for g, r in zip(group, rows)]
         squares = (sum(a * a for ws in weights for a in ws),
                    sum((self.z[g] - p.v) ** 2 for g, r in zip(group, rows) for p in r))
+        return rows, weights, squares
+
+    def _targets(self, group: Sequence[GameSide], live: Sequence[int], positions, weights, t: int):
+        """What a time step's loss reads beside its positions, on the device:
+        the results, the weights and the logged log probabilities."""
+        z = to_device(torch.tensor([self.z[group[i]] for i in live]), self.device, pin=False)
+        w = to_device(torch.tensor([weights[i][t] for i in live]), self.device, pin=False)
+        logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device,
+                           pin=False)
+        return w, z, logged
+
+    def _forward_group(self, group: Sequence[GameSide]) -> Tuple[torch.Tensor, Dict]:
+        """The group's loss, every game-side from its first decision to its
+        last, and its readings."""
+        router = PGMemoryRouter(self.model, self.device, {})
+        rows, weights, squares = self._rows_of(group)
         total = torch.zeros((), device=self.device)
         sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
         n = shadow = steps_run = 0
@@ -359,10 +399,7 @@ class GamePass:
             live = [i for i, r in enumerate(rows) if t < len(r)]
             steps = [Step(slot=i, game_side=group[i], offset=t, k=self.config.slots, starts=t == 0) for i in live]
             positions = [rows[i][t] for i in live]
-            z = to_device(torch.tensor([self.z[group[i]] for i in live]), self.device, pin=False)
-            w = to_device(torch.tensor([weights[i][t] for i in live]), self.device, pin=False)
-            logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device,
-                               pin=False)
+            w, z, logged = self._targets(group, live, positions, weights, t)
             if self.recompute:
                 held = _HeldMemories(router.batch(steps))
                 loss, mem_padded, diff, ce, error = checkpoint(self._step, positions, held, w, z, logged,
@@ -378,6 +415,50 @@ class GamePass:
             steps_run += 1
         return total, {"sums": sums, "decisions": n, "shadow": shadow, "steps": steps_run, "squares": squares}
 
+    def _walk_back(self, group: Sequence[GameSide], scale: float) -> Tuple[torch.Tensor, Dict]:
+        """The group's loss and readings, as `_forward_group`'s; `scale`
+        times its gradient is added to the parameters' (module docstring).
+        `owed`: for each side, that gradient in the memory it held after the
+        decision being walked, summed over the later decisions that read it.
+        A refused decision reads what the next one reads: its own write was
+        undone in play. The readings have `memory_gap` too (module docstring)."""
+        rows, weights, squares = self._rows_of(group)
+        slots, d, steps = self.config.slots, self.model.d_model, max(len(r) for r in rows)
+        read = [read_memories(self.records[g.file].parent, g.file, g.side, (len(r), slots, d))
+                for g, r in zip(group, rows)]
+        # Up to its first decision that was not refused, a side reads the learned initial memory.
+        first = [next((t for t, p in enumerate(r) if not p.shadow), len(r)) for r in rows]
+        owed, after = (torch.zeros(len(group), slots, d, device=self.device) for _ in range(2))
+        total = torch.zeros((), device=self.device)
+        sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
+        gap = torch.zeros(2, len(group), dtype=torch.float64, device=self.device)
+        for t in reversed(range(steps)):
+            live = [i for i, r in enumerate(rows) if t < len(r)]
+            positions = [rows[i][t] for i in live]
+            w, z, logged = self._targets(group, live, positions, weights, t)
+            facts = to_device(torch.tensor([live, [t <= first[i] for i in live], [not p.shadow for p in positions],
+                                            [t + 1 < len(rows[i]) for i in live]]), self.device, pin=False)
+            at, (starts, wrote, more) = facts[0], facts[1:, :, None, None].bool()
+            held = to_device(torch.from_numpy(np.stack([read[i][t] for i in live]).astype(np.float32)),
+                             self.device).requires_grad_()
+            memory = torch.where(starts, self.model.initial_memory(slots).to(self.device), held)
+            loss, written, diff, ce, error = self._step(
+                positions, MemoryBatch(padded=memory, counts=[slots] * len(live)), w, z, logged)
+            later = owed.index_select(0, at)
+            torch.autograd.backward((loss * scale, written), (None, later * wrote))
+            owed.index_copy_(0, at, held.grad + later * ~wrote)
+            with torch.no_grad():
+                following = after.index_select(0, at)
+                gap.index_add_(1, at, torch.stack([((x.double() - following) ** 2 * (wrote & more)).sum((1, 2))
+                                                   for x in (written, memory)]))
+                after.index_copy_(0, at, memory)
+            total += loss.detach()
+            _add_readings(sums, diff, ce, error)
+        apart, changed = to_host(gap)
+        return total, {"sums": sums, "decisions": sum(len(r) for r in rows), "steps": steps, "squares": squares,
+                       "shadow": sum(p.shadow for r in rows for p in r),
+                       "memory_gap": float((apart / changed.clamp_min(1e-30)).max())}     # 0: a side of one decision
+
     def _group_gradient(self, group: Sequence[GameSide]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """The group's ascent direction per parameter (summed over its
         decisions) and its readings, `loss` the group's summed loss among
@@ -387,9 +468,12 @@ class GamePass:
         is run again at half the scale."""
         while True:
             scale = None if self.loss_scale is None else self.loss_scale.scale
-            loss, readings = self._forward_group(group)
+            if self.config.played_memories:
+                loss, readings = self._walk_back(group, 1.0 if scale is None else scale)
+            else:
+                loss, readings = self._forward_group(group)
+                (loss if scale is None else loss * scale).backward()
             readings["loss"] = float(loss.detach())
-            (loss if scale is None else loss * scale).backward()
             grads = [(n, p) for n, p in self.named if p.grad is not None]
             finite = bool(torch.stack([torch.isfinite(p.grad).all() for _, p in grads]).all())
             if scale is not None and not finite:
@@ -477,7 +561,8 @@ class GamePass:
             s["squares"] = [a + b for a, b in zip(s["squares"], r["squares"])]
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
-                           "norm_per_side": norm / len(group)})
+                           "norm_per_side": norm / len(group),
+                           **({"memory_gap": r["memory_gap"]} if self.config.played_memories else {})})
             s["done"] = k + 1
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
@@ -522,6 +607,8 @@ class GamePass:
             "peak_memory_mb": peak_mb(self.device, s),
             "checkpoint_sha256": self.checkpoint_sha256, "config": asdict(self.config),
         }
+        if self.config.played_memories:
+            result["replay"]["memory_gap"] = max(g["memory_gap"] for g in groups)
         expected = sum(self.lengths.values())
         if decisions != expected:
             raise GamePassRefused(result, f"the pass trained {decisions} decisions of the logs' {expected}")
@@ -529,6 +616,10 @@ class GamePass:
             raise GamePassRefused(result, f"the replay's second-order KL {result['replay']['half_mean_square']:.3g} "
                                           f"nats per decision exceeds its limit {result['replay']['limit']:.3g} "
                                           f"({json.dumps(result['replay'])})")
+        if not result["replay"].get("memory_gap", 0.0) <= MEMORY_GAP_LIMIT:
+            raise GamePassRefused(result, f"a game-side's memories kept by the play are not those the pass writes: "
+                                          f"a gap of {result['replay']['memory_gap']:.3g}, over "
+                                          f"{MEMORY_GAP_LIMIT:g}")
         return result
 
 
@@ -582,6 +673,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
                     help="recompute each trunk layer in turn in the steps of at least this many tokens "
                          "(0: every step; default: none): less of the device's memory, one forward more")
+    ap.add_argument("--played-memories", action="store_true",
+                    help="walk each game-side back over the memories its play kept beside the record "
+                         "(run_elo_batch --log-memories): one forward a decision, not two")
     ap.add_argument("--replay-kl-limit", type=float, default=REPLAY_KL_LIMIT)
     ap.add_argument("--no-value-loss", action="store_true", help="leave the value head untrained")
     ap.add_argument("--lam", type=float, default=defaults.lam,
@@ -610,7 +704,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam,
-                            recompute_layers_from=args.recompute_layers_from)
+                            recompute_layers_from=args.recompute_layers_from,
+                            played_memories=args.played_memories)
     partial = partial_of(args.out)
     try:
         result = GamePass(args.checkpoint, records, torch.device(args.device), config).run(partial)

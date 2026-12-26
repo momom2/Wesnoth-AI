@@ -25,7 +25,10 @@ One round is one optimizer step:
    game stand in for part of the result, each later change of the estimate
    counting for --lam times the one before it (generalised advantage
    estimation, the pass's `lambda_weights`). Its exact checks (every logged
-   decision trained, the replay identity) stop the run.
+   decision trained, the replay identity) stop the run. Under
+   --played-memories the play keeps the memory each decision read
+   (tools/memory_log.py), and a round whose play did has the pass walk
+   back over them: one forward a decision and not two.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
    state carried from round to round. A gradient that is not finite stops
    the run.
@@ -96,8 +99,9 @@ partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
-the latest KEEP_LATEST rounds'; a round's grad.pt and the optimizer's
-state go when the next round's step is done.
+the latest KEEP_LATEST rounds'; a round's grad.pt and the memories its
+play kept go when its step is done, the optimizer's state when the next
+round's is.
 
 Exit 0 at --max-rounds, 2 on a STOP file, 5 on a display-driver reset or a
 failed tool, 6 on the kill criterion.
@@ -141,6 +145,7 @@ KILL_SE = 3.0               # the kill criterion's standard errors
 BLOWUP_FACTOR = 10.0        # the blow-up warning's factor over the median norm
 BLOWUP_MIN_ROUNDS = 5       # rounds of norms before the warning reads
 KEEP_LATEST = 2             # rounds whose checkpoints are kept beside the pool's
+PLAYED_MEMORIES = "games_*/*.memory.npy"    # in a round's directory (tools/memory_log.py)
 JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
 EXIT_STOP, EXIT_FAILED, EXIT_KILL = 2, 5, 6
@@ -351,7 +356,8 @@ class Loop:
         d = round_dir(self.out, k) / f"games_{name}"
         budget, limit = play_limits(self.a.play_cut_min)
         cmd = play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, d, games, seed_base, self.a.jobs,
-                        self.a.worker_games, limit, self.a.max_batch) + ["--time-budget-min", str(budget)]
+                        self.a.worker_games, limit, self.a.max_batch,
+                        self.a.played_memories) + ["--time-budget-min", str(budget)]
         tag = f"round {k} games ({name})"
         # The set is one part for the driver's ends in a row, played again or not.
         rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS, part=tag)
@@ -393,6 +399,7 @@ class Loop:
                     "--lam", str(self.a.lam)]
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
+                   + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
@@ -447,12 +454,13 @@ class Loop:
         self.prune(k)
 
     def prune(self, done: int) -> None:
-        """What a finished round no longer needs: the round before's
-        gradient and optimizer state, and the checkpoints `prunable` names."""
-        for k in range(max(0, done - KEEP_LATEST - 1), done):
-            for name in ("grad.pt", "adam.pt"):
-                (round_dir(self.out, k) / name).unlink(missing_ok=True)
-        (round_dir(self.out, done) / "grad.pt").unlink(missing_ok=True)
+        """What a finished round no longer needs: its gradient and the
+        memories its play kept, the optimizer's state of the round before,
+        and the checkpoints `prunable` names."""
+        for k in range(max(0, done - KEEP_LATEST - 1), done + 1):
+            d = round_dir(self.out, k)
+            for path in [d / "grad.pt", *d.glob(PLAYED_MEMORIES)] + ([d / "adam.pt"] if k < done else []):
+                path.unlink(missing_ok=True)
         for k in prunable(done, [m["step"] for m in self.pool()]):
             (round_dir(self.out, k) / "pi.pt").unlink(missing_ok=True)
 
@@ -566,6 +574,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
                     help="the pass recomputes each trunk layer in turn in the steps of at least this many tokens, "
                          "for less of the card's memory (tools/pg_game_pass.py; default: in none)")
+    ap.add_argument("--played-memories", action="store_true",
+                    help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
+                         "and the pass walks back over them with one forward a decision, not two")
     ap.add_argument("--pass-workers", type=int, default=6)
     ap.add_argument("--jobs", type=int, default=JOBS)
     ap.add_argument("--worker-games", type=int, default=WORKER_GAMES)
