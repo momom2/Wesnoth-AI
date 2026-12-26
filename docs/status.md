@@ -7,7 +7,7 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-25.
+Last updated 2026-12-26.
 
 ## Now (2026-12-25)
 
@@ -580,6 +580,11 @@ both sides, 3,200 decisive games on the same seeds:
     ± 16 Elo over two matches. By the rule's arithmetic a round then gains
     about 0.13 Elo, and 0.05 at 1e-5. The rate goes in at a later move of
     the pin (departure 21), and is halved if the loop's matches stop rising.
+  - **A round may get about a fifth shorter** (2026-12-26, item 22): its pass
+    would run one forward a decision and not two, over the memories that the
+    play keeps. The gradient is the same on the processor. The card reads it
+    at a stop on December 27, by a rule written beforehand (branch
+    `feature/pass-reads-played-memories`).
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row

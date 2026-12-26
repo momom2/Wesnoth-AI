@@ -157,10 +157,11 @@ nats, which asks for about 1.3e-5.
     readings of 2026-12-19 that were made for another question:
     `training/metrics/players_kl_20261219/pairs.jsonl`). Round 1040's network
     plays 0.005 nats a decision away from the one 16 rounds before it, then
-    0.046 at 80 rounds, 0.062 at 176, 0.084 at 240, 0.130 at 368 and 0.185 at
-    432. A loop that pulled its network back would show a distance that stops
-    growing. So a higher rate with an average for a player has nothing for it
-    there. By the rule's arithmetic an average of that loop's level stretch
+    0.046 at 80 rounds, 0.062 at 176, 0.084 at 240, 0.155 at 304, 0.130 at 368
+    and 0.185 at 432. (Round 736's, at 304, chooses more sharply than the
+    others.) A loop that pulled its network back would show a distance that
+    stops growing. So a higher rate with an average for a player has nothing
+    for it there. By the rule's arithmetic an average of that loop's level stretch
     would play 11 to 25 Elo better than its last network. No match was played
     for that: 1,600 games would read it to 9.
 - **That the cost grows with the square of the rate.** One size of push is
