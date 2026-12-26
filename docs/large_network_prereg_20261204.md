@@ -10060,3 +10060,25 @@ they raise it.
     matches say (`docs/own_games_rate_prereg_20261225.md`).
   - **Next:** the second stop of the night, with the two matches and the
     servers.
+- **2026-12-26, 14:45: an ordinary restart of the machine had put the run in
+  the serialized mode, and it goes back to the faster one.**
+  - **The cause of `LAUNCH_WAIT`:** a restart ordered in the ordinary way at
+    11:01 ended the tool, and no runner saw that end. The run started again by
+    itself at 11:04 and wrote the file, as it must, so every step since has
+    waited at each launch. It was no fault of the card: no display reset, no
+    display driver installed, and the driver is the one the mode's order test
+    passed on. With this written, the session removes the file and stops the
+    run once, on the same pin, so that its next start is in the faster mode.
+  - **What it cost:** from step 9,355 to 9,444 the steps took 109.2 ± 1.5 ms a
+    decision, where steps 9,201 to 9,400 took 89.3 ± 1.2: about half an hour. The
+    session's own watch ended with the restart, and the file was read only at
+    14:43.
+  - **Every step computed again is the same to the bit** (item 16, change 6), on
+    22 of 22 since step 9,001. Steps 9,314 to 9,329 ran in the faster mode, first
+    with their layers together, then with only the largest time steps in turn.
+    Steps 9,352 to 9,356 ran in the faster mode and then in the serialized one,
+    and 9,355 once more between the two, in turn.
+  - **Item 19's first use in the teaching.** At 09:53 the tool started with the
+    other programs at 4,039 MB. Its 35 steps with only the largest time steps
+    in turn took 81.3 ± 1.4 ms a decision (the line is 97.6, over 100 such
+    steps, so not read yet), and it held 3,252 MB at most (the line is 3,830).
