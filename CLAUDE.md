@@ -230,6 +230,11 @@ The user's, with dates. Ask before acting against one.
   wait either (`training/metrics/wait_cause_20261216/README.md`). Their
   reads from the card go through its `to_host`, which waits for the card
   where the runtime's settings do not.
+- **AMD's runtime keeps what a process frees,** up to an eighth of the
+  card, and Windows counts it as the process's: after
+  `torch.cuda.empty_cache()` the card's memory reads as before. The
+  inference servers start with `GPU_RESOURCE_CACHE_SIZE=64` for that
+  (`training/metrics/serve_memory_20261225/README.md`).
 - **The teaching's legs may wait at each copy only**
   (`scripts/teach_legs_local.py --wait-copies-only`:
   `AMD_SERIALIZE_COPY=3` in the other setting's place). Any end of the

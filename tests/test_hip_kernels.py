@@ -682,6 +682,38 @@ def test_packed_fp16_trunk_matches_padded_fp32():
         assert diff <= 0.02 * max(scale, 1.0), (f, diff, scale)
 
 
+@rocm
+def test_a_server_serves_the_same_without_the_trunks_float32_weights():
+    """A process that only serves moves the trunk's float32 weights off the
+    card (WesnothModel.release_trunk_weights): the fused loop's answers stay
+    the same to the bit, a forward holds less by about those weights' size,
+    and one in float32 fails instead of serving something else."""
+    from wesnoth_ai.model import WesnothModel
+    torch.manual_seed(25)
+    model = WesnothModel(d_model=128, num_layers=2, num_heads=4, d_ff=256).to(DEV).eval()
+    rng = random.Random(26)
+    sizes = [(rng.randint(1, 30), rng.randint(0, 7), rng.randint(100, 600)) for _ in range(12)]
+    g = torch.Generator(device=DEV).manual_seed(27)
+    B, d = len(sizes), 128
+    H_max, U_max, R_max = (max(s[i] for s in sizes) for i in (2, 0, 1))
+    streams = tuple(torch.randn(B, n, d, generator=g, device=DEV) for n in (H_max, U_max, R_max, 1, 1)) + (sizes,)
+
+    def fp16():
+        torch.cuda.reset_peak_memory_stats()
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
+            return model.forward_streams(*streams, packed=True).float32(), torch.cuda.max_memory_allocated()
+    before, _ = fp16()                                             # it makes the copy, and its answers stay
+    held = fp16()[1]
+    model.release_trunk_weights(DEV)
+    after, holds = fp16()
+    linears = sum(p.numel() * 4 for n, p in model.encoder.named_parameters() if "norm" not in n)
+    assert held - holds >= 0.8 * linears
+    for f in FIELDS:
+        assert _worst(after, before, f)[0] == 0.0, f
+    with pytest.raises(RuntimeError), torch.no_grad():
+        model.forward_streams(*streams, packed=True)
+
+
 def test_misaligned_and_malformed_inputs_never_reach_a_kernel():
     """The kernels read raw pointers with 16-byte loads: a contiguous view
     starting off a 16-byte boundary is copied (contiguous() alone returns

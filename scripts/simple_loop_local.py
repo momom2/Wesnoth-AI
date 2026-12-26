@@ -390,7 +390,10 @@ class Loop:
             cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
-                    "--lam", str(self.a.lam)] + self.waits.options())
+                    "--lam", str(self.a.lam)]
+                   + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
+                      if self.a.recompute_layers_from is not None else [])
+                   + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
                                guard=(lambda: self.pass_guard(k)) if self.waits.flag else None)
@@ -560,6 +563,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--seed", type=int, default=20261117, help="the past selves' draws")
     ap.add_argument("--streams", type=int, default=32, help="the pass's game-sides a group")
     ap.add_argument("--group-decisions", type=int, default=8192, help="the pass's decisions a group")
+    ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
+                    help="the pass recomputes each trunk layer in turn in the steps of at least this many tokens, "
+                         "for less of the card's memory (tools/pg_game_pass.py; default: in none)")
     ap.add_argument("--pass-workers", type=int, default=6)
     ap.add_argument("--jobs", type=int, default=JOBS)
     ap.add_argument("--worker-games", type=int, default=WORKER_GAMES)

@@ -566,15 +566,14 @@ both sides, 3,200 decisive games on the same seeds:
   - **A trial round at this size went through** (2026-12-25, item 18;
     `training/metrics/loop_trial_20261225/README.md`): 128 games and one step
     in 1 hour 51 minutes, by itself, in the teaching's faster mode.
-  - **Before it:** the win estimate (next item), the card's memory and the
-    learning rate.
-  - **The card's memory.** The own games would stand aside whenever other
-    programs hold 3,000 MB of the card, which they often do. Two changes that
-    compute nothing otherwise should raise that to about 4,200 MB (item 20,
-    branch `feature/server-reads-the-copy-alone`). The pass's part is read:
-    731 MB less, the same gradient to the bit. The servers' part frees the
-    weights, but the card's runtime kept them for the process (2026-12-26);
-    one setting mends that, and it is read once more.
+  - **Before it:** the win estimate (next item). The card's memory and the
+    learning rate are settled.
+  - **The card's memory** (2026-12-26, item 20;
+    `training/metrics/serve_memory_20261225/README.md`). The own games go on
+    beside 4,300 MB held by other programs, where the trial round allowed
+    3,000. Their two servers hold 2,904 MB together, where they held about
+    4,900, and their pass 3,375. Nothing is computed otherwise. It takes
+    effect at the next move of the pin.
   - **The learning rate is read** (2026-12-26,
     `docs/own_games_rate_prereg_20261225.md`): 5e-6, not the small loop's
     1e-5. Pushed by the luck of twelve self-play steps, the network lost 40

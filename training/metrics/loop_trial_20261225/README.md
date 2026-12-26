@@ -152,7 +152,8 @@ The answers to the six questions, in their order. The numbers are in
      would need another form. Item 20's change should take about 1,150 MB off
      the two servers.
    - The level goes into the chain with that item's readings, before step 7
-     starts.
+     starts. (Read on 2026-12-26: 4,300 MB,
+     `training/metrics/serve_memory_20261225/README.md`.)
 3. **It took 1 hour 51 minutes:** 23 for the games, 87 for the pass (11.1
    decisions a second). With a match every 16 rounds that makes 12 to 13
    rounds a day. The estimate of five weeks was made for 10 to 12, so it

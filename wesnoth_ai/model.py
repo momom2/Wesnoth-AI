@@ -71,7 +71,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
-from wesnoth_ai.fp16_weights import RegionCasts, copy_block
+from wesnoth_ai.fp16_weights import RegionCasts, copy_block, linear_halves
 
 __all__ = [
     "WesnothModel", "autocast_dtype",
@@ -262,6 +262,7 @@ class WesnothModel(nn.Module):
         self._packed_compile: Optional[CompiledPackedTrunk] = None
         self._compiled_weights: Optional[PackedTrunkWeights] = None   # the copy the compiled loop last read
         self._trunk_casts: Optional[RegionCasts] = None    # an open autocast_with_copy block's float16 weights
+        self._released_on: Optional[torch.device] = None   # where release_trunk_weights left the copy alone
         # The packed trunk's training variants (wesnoth_ai/trunk_modes.py),
         # set by the sequence trainer through set_trunk_mode; None runs
         # packed_trunk as before.
@@ -973,11 +974,13 @@ class WesnothModel(nn.Module):
 
     def _trunk_options(self) -> dict:
         """packed_trunk's `recompute_layers_from`, and the float16 weights
-        of an `autocast_with_copy` block, each named only where it is set:
-        the call is the plain one everywhere else."""
+        of an `autocast_with_copy` block or of a server that holds no
+        others, each named only where it is set: the call is the plain one
+        everywhere else."""
         options = {} if self.recompute_layers_from is None else {"recompute_layers_from": self.recompute_layers_from}
-        if self._trunk_casts is not None:
-            options["casts"] = self._trunk_casts
+        casts = self._trunk_casts if self._released_on is None else self._served_half
+        if casts is not None:
+            options["casts"] = casts
         return options
 
     def _inference_layers(self, x: torch.Tensor, index) -> torch.Tensor:
@@ -1318,6 +1321,29 @@ class WesnothModel(nn.Module):
         if not w.holds(self.encoder):
             w.refresh(self.encoder, self._weights_version)
         return w
+
+    def release_trunk_weights(self, device: torch.device) -> None:
+        """For a process that only serves, on the packed trunk under the
+        float16 autocast (tools/eval_inference_server.py): moves the float32
+        weights of the trunk's linears off `device`. Every forward then reads
+        their float16 copy: the fused fp16 loop as before, packed_trunk in
+        place of the autocast's casts, whose values the copy has to the bit.
+        For the larger network that is 577 MB of the 610 its weights take
+        (MB of 2**20 bytes, as Windows' count is read). A forward outside
+        that autocast or on the padded trunk fails afterwards: its weights
+        have another dtype or are on another device than its input."""
+        self._released_on = torch.zeros(0, device=device).device      # with its index, as a batch's tensors name it
+        for p, _ in self._weight_copy(torch.float16, torch.float32, self._released_on).linears(self.encoder):
+            p.data = p.data.cpu()
+        torch.cuda.empty_cache()
+
+    def _served_half(self, p: Optional[torch.Tensor]) -> Optional[torch.Tensor]:
+        """packed_trunk's `casts` after release_trunk_weights: a linear's
+        weight or bias in the float16 copy. It carries no gradient."""
+        if torch.is_grad_enabled():
+            raise RuntimeError("a network whose float32 weights were released only serves: no gradient")
+        copy = self._weight_copy(torch.float16, torch.float32, self._released_on)
+        return None if p is None else linear_halves(self.encoder, copy)[id(p)][1]
 
     def heads_from(self, inputs: dict) -> "PaddedOutput":
         """This network's heads on arguments `keeping_head_inputs` kept."""

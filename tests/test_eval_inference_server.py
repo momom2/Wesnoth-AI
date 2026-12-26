@@ -569,6 +569,28 @@ def test_startup_failure_reports_the_servers_stderr(tmp_path):
     assert ".inference_server_t.log" in msg
 
 
+def test_a_server_starts_with_the_runtimes_own_cache_limited(tmp_path, monkeypatch):
+    """AMD's runtime would keep what loading frees, an eighth of the card
+    (training/metrics/serve_memory_20261225). A limit already in the
+    environment stays."""
+    from tools import eval_inference_server as eis
+    limits = []
+
+    def popen(cmd, env, **kw):
+        limits.append(env["GPU_RESOURCE_CACHE_SIZE"])
+        raise OSError("not started")
+
+    monkeypatch.setattr(eis.subprocess, "Popen", popen)
+    monkeypatch.delenv("GPU_RESOURCE_CACHE_SIZE", raising=False)
+    for already in (None, "128"):
+        if already:
+            monkeypatch.setenv("GPU_RESOURCE_CACHE_SIZE", already)
+        with pytest.raises(OSError, match="not started"):
+            eis.launch_inference_server("x.pt", tmp_path, "t", device="cuda", infer_bf16=None, window_ms=1.0,
+                                        max_batch=2)
+    assert limits == ["64", "128"]
+
+
 def _tiny_checkpoint(path: Path) -> str:
     """A random tiny net whose vocab holds the ladder unit types (a
     checkpoint's vocab is what the server hands the workers)."""

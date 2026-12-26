@@ -231,13 +231,12 @@ def test_a_device_without_the_distance_kernels_keeps_the_reference(monkeypatch):
     assert (out.float() - reference_with_term(q, k, v, cu_host, table, places)).abs().max().item() < 2e-2
 
 
-def _network(heads: int, seed: int):
+def _network(heads: int, seed: int, d: int = 128):
     """A small random network with a loud table, and streams of random
     sizes with their places: (model, streams, places)."""
     from wesnoth_ai.model import WesnothModel
     torch.manual_seed(seed)
-    d = 128
-    model = WesnothModel(d_model=d, num_layers=2, num_heads=heads, d_ff=256, attention_distance=True).to(DEV).eval()
+    model = WesnothModel(d_model=d, num_layers=2, num_heads=heads, d_ff=2 * d, attention_distance=True).to(DEV).eval()
     gen = torch.Generator().manual_seed(seed + 1)
     with torch.no_grad():
         model.distance_table.copy_(torch.randn(heads, DISTANCE_ENTRIES, generator=gen))
@@ -288,6 +287,28 @@ def test_a_distance_networks_fused_fp16_loop_matches_fp32(heads):
         diff, scale = _worst(got, ref, f)
         assert diff <= 0.02 * max(scale, 1.0), (f, diff, scale)
     assert max(_worst(silent, ref, f)[0] for f in FIELDS) > 0.05, "the table barely moves the output"
+
+
+@rocm
+@pytest.mark.parametrize("heads, d", [(4, 128), (16, 1024)], ids=["the fused loop", "the larger network's width"])
+def test_a_server_with_the_term_serves_the_same_without_the_trunks_float32_weights(heads, d):
+    """What tests/test_hip_kernels.py asks of a network without the term. The
+    larger network has it and is 1,024 wide, which the fused loop has no
+    kernel for: packed_trunk serves it, on autocast's casts until then."""
+    model, streams, places = _network(heads, seed=14, d=d)
+
+    def fp16():
+        torch.cuda.reset_peak_memory_stats()
+        with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
+            return model.forward_streams(*streams, places=places).float32(), torch.cuda.max_memory_allocated()
+    before, _ = fp16()                                             # its answers stay on the card for both readings
+    held = fp16()[1]
+    model.release_trunk_weights(DEV)
+    after, holds = fp16()
+    linears = sum(p.numel() * 4 for n, p in model.encoder.named_parameters() if "norm" not in n)
+    assert held - holds >= 0.8 * linears
+    for f in FIELDS:
+        assert _worst(after, before, f)[0] == 0.0, f
 
 
 @rocm

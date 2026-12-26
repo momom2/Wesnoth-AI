@@ -4363,6 +4363,14 @@ session to read it.
         part.
       - **The level** otherwise takes what the two servers hold in that
         reading as the games' part, beside the pass's 3,375 MB.
+    - **Read at the third stop (2026-12-26, 02:56 to 03:02): it passes.** The
+      two servers hold 2,904 MB together, 1,454 and 1,450, and served 14,336
+      positions, 4% more than at first.
+    - **The level of the own games is 4,300 MB:** the pass is the round's
+      largest part now, and 8,176 less its 3,375, less 500, is 4,301. The
+      branch is merged with it in the chain (0.62.0). It takes effect at the
+      next move of the pin. The legs' matches should hold less as well then,
+      which is not read yet.
 21. **2026-12-26 (target: before step 7, at a later move of the pin). The own
     games start at a learning rate of 5e-6, where it was 1e-5.**
     - **Why.** Two matches say what the luck of self-play's steps costs this

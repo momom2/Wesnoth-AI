@@ -32,8 +32,8 @@ one. No part starts while the machine's user's programs have the card
 would leave the part too little. That is 4,000 MB for the loop's parts
 (the registrations' departures of 2026-12-08: at 2,600 MB for every part,
 the desktop's ordinary programs held the rounds back), 4,200 MB for the
-teaching's pass, 4,650 MB for a leg's match, and 3,300 MB for the
-larger network's own games (departures 6 and 19 of the larger network's
+teaching's pass, 4,650 MB for a leg's match, and 4,300 MB for the
+larger network's own games (departures 6, 19 and 20 of the larger network's
 registration, and OWN_MB below). A step of the teaching starts keeping
 its layers together under 3,400 MB, which takes more of the card, and
 the steps after it go on under 3,700 MB (departures 9 and 10,
@@ -97,10 +97,10 @@ STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the l
 # its log, 2026-12-14 to 12-24), and up to 2,740 with every time step's layers in turn. With the larger ones in turn
 # it should hold a little more than the 3,440 (item 19). A leg's match held 2,988 MB with a forward capped at 8
 # positions, 2,172 of them the larger network's server. Their levels leave each that much and 500 MB, the teaching's
-# at its largest time steps less. Among the larger network's own games, those against a past self serve two such
-# networks at once: twice 2,172 MB by that reading, which 3,300 leaves with 500 more, and so it does the pass with its
-# layers kept together (4,003 MB, the teaching's highest to step 8,000).
-LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 3300
+# at its largest time steps less. The larger network's own games hold the most in their pass, 3,375 MB with its
+# largest time steps in turn; the two servers of those against a past self hold 2,904 together (2026-12-26,
+# training/metrics/serve_memory_20261225). OWN_MB leaves the pass that and 500.
+LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 4300
 # A step of the teaching with its layers kept together was read at 3,702 MB on the largest group of a chunk, and
 # is 3,975 MB by the same formula for the heaviest step of 14 chunks (2026-12-14, departure 9): 8,176 less
 # that, less 500 MB. With more held by the other programs, a fresh process recomputes in turn the layers of the
@@ -321,7 +321,9 @@ class Chain:
         decisions a group, and time cuts for a round of about 2.5 hours. A
         forward is capped as in the legs' matches. Step 7 was registered at
         32 positions: the two servers of the games against a past self would
-        not fit beside the other programs there.
+        not fit beside the other programs there. For the same reason the pass
+        recomputes the layers of its largest time steps in turn, as the
+        teaching's does with the card short.
 
         While LAUNCH_WAIT stands in the teaching's folder, its cause is not
         found, and the loop's pass runs on the same card: it is started
@@ -345,7 +347,8 @@ class Chain:
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start["checkpoint"],
             "--lr", "1e-5", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
-            "--max-batch", str(FORWARD_CAP), "--match-games-per-h", "600", "--play-cut-min", "120",
+            "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM),
+            "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
             "--keep-awake"] + mode + YIELD_OWN)
         log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")
