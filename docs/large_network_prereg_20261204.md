@@ -4580,6 +4580,10 @@ session to read it.
     - **The way back** is 8cdf1630 until the loop has begun. Code from before this
       departure refuses the loop's `config.json`, so afterwards it is a commit of
       this departure or a later one.
+    - **In force since 21:44 on 2026-12-27, from step 10,274** (3662605e,
+      0.63.5), by `move_pin.py` at a stop of its own. Between the two steps lay
+      under three minutes, two of them the stop's held-out reading. No step was
+      computed twice.
 
 ## Results
 

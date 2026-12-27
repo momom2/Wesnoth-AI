@@ -611,7 +611,7 @@ both sides, 3,200 decisive games on the same seeds:
     program's name that Windows cannot print, games killed for their time, a
     file held open, a night's sleep of the machine, a change of the run's code
     that fails. How to look after them, and what to do when they stand, is in
-    that item. It reaches the run at the pin's next move.
+    that item. In the run's code since 21:44 that day.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   improved little since step 3,000, probably because no loss trains the row
@@ -1599,8 +1599,9 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at 8cdf1630 (0.63.1)
-  since 2026-12-27, 14:34 (3babd82c, 0.60.7, from 2026-12-25, 22:08;
+  `wesnoth_runs\worktrees\run-20261207`, detached at 3662605e (0.63.5)
+  since 2026-12-27, 21:44 (8cdf1630, 0.63.1, from 14:34 that day;
+  3babd82c, 0.60.7, from 2026-12-25, 22:08;
   e054acd3, 0.58.0, from 2026-12-23, 04:55;
   8727e953, 0.57.0, from 2026-12-21, 07:08;
   94794db3, 0.56.0, from 2026-12-20, 20:08;
@@ -1648,7 +1649,8 @@ both sides, 3,200 decisive games on the same seeds:
   - **Item 18 moved it to 3babd82c (0.60.7) on 2026-12-25 at 22:08,** at the
     stop of the trial round, and **departure 23 to 8cdf1630 (0.63.1) on
     2026-12-27 at 14:34,** with the mend of the tables' gradient and what the
-    own games take from items 20 to 22. What is taught does not change.
+    own games take from items 20 to 22. **Departure 24 to 3662605e (0.63.5)
+    that day at 21:44,** from step 10,274. What is taught does not change.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).
