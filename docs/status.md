@@ -115,9 +115,11 @@ where things stand.
       (`training/metrics/embedding_race_20261227/README.md`). The step's
       gradient moved by 1 part in 100 billion, so nothing is lost in what the
       network learned.
-    - **The mend** (`wesnoth_ai/tables.py`, 0.63.1) goes into the run at its next
-      stop (departure 23), and the faster mode with it. Until then the run
-      waits at each launch, about a third more time a step.
+    - **The mend** (`wesnoth_ai/tables.py`, 0.63.1) is in the run since step 10,023
+      (departure 23), and the faster mode with it. On the card none of 64,000
+      calls beside another program lost a piece, where PyTorch's form lost one
+      in 40 of 21,000. From step 10,007 until then the run waited at each
+      launch.
     - **A pass of self-play came out the same to the bit** in the mode and
       twice with the waits, on two games (2026-12-25, the trial's takes).
   - **It shares the card with the user's programs.** A process that starts
@@ -585,20 +587,20 @@ both sides, 3,200 decisive games on the same seeds:
     `training/metrics/serve_memory_20261225/README.md`). The own games go on
     beside 4,300 MB held by other programs, where the trial round allowed
     3,000. Their two servers hold 2,904 MB together, where they held about
-    4,900, and their pass 3,375. Nothing is computed otherwise. It takes
-    effect at the next move of the pin.
+    4,900, and their pass 3,375. Nothing is computed otherwise. It is in the
+    run's code since December 27 (departure 23).
   - **The learning rate is read** (2026-12-26,
     `docs/own_games_rate_prereg_20261225.md`): 5e-6, not the small loop's
     1e-5. Pushed by the luck of twelve self-play steps, the network lost 40
     ± 16 Elo over two matches. By the rule's arithmetic a round then gains
-    about 0.13 Elo, and 0.05 at 1e-5. The rate goes in at a later move of
-    the pin (departure 21), and is halved if the loop's matches stop rising.
+    about 0.13 Elo, and 0.05 at 1e-5. The rate is in the run's code
+    (departures 21 and 23), and is halved if the loop's matches stop rising.
   - **A round gets about a fifth shorter** (2026-12-27, item 22;
     `training/metrics/played_memories_20261226/README.md`): its pass runs one
     forward a decision and not two, over the memories that the play keeps. On
     the card it takes 0.755 of the time and is as close to the float32
     gradient as the form it replaces. A round then takes about 90 minutes, so
-    about 16 fit in a day. It takes effect at the next move of the pin.
+    about 16 fit in a day. It is in the run's code since the same stop.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row

@@ -4478,6 +4478,11 @@ session to read it.
       the mend should add under 1%. If it is over 5% more, the look-ups are
       timed inside the pass.
     - **The way back** is 3babd82c with the wait at each launch.
+    - **Read at the stop (14:32 to 14:34): it holds.** With 512 reads a call none of
+      64,000 calls beside the other process was wrong, where PyTorch's own form
+      lost a piece in 40 of 21,000. In the copy with one group held back,
+      0 of 500 calls against 500 of 500. The run goes on from step
+      10,023 on 8cdf1630 in the faster mode (14:36).
 
 ## Results
 

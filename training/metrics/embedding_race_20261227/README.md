@@ -88,10 +88,13 @@ hexes' columns, 26 rows read in turn (`columns`).
   round differently in its last bits, as it is added up in parts.
 - **What it costs:** 0.36 ms for the tokens' rows and about 0.1 ms for each
   other large table, so under 1 ms of a time step's 340.
-- **Still to be read,** at the stop that takes it into the run: the mend's
-  form beside the other process, where PyTorch's form loses a piece in one
-  call of 500 to 700, and in the copy with one group held back by 8,192
-  clocks. Not one call may be wrong (`--only held,beside --seconds 30`).
+- **Read at the stop that took it into the run** (14:32 to 14:34, `mend.json`,
+  `--only held,beside --seconds 30`): not one call wrong.
+  - Beside the other process, 0 of 64,000 calls, where PyTorch's own form
+    lost a piece in 40 of 21,000. At its rates about 105 of the
+    mend's calls would have.
+  - With one group held back by 8,192 clocks, 0 of 500 calls against
+    500 of 500.
 
 ## Running it
 
