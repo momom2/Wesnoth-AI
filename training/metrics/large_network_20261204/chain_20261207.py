@@ -19,8 +19,9 @@ docs/large_network_prereg_20261204.md, step 5):
    leg's match, with the larger shape's settings and no last round (the
    same registration, step 7). Once it has begun (its r0000_step.done), a
    start goes straight on with it, from its own folder: it asks nothing of
-   the parts before. To go back to the teaching, move that folder away and
-   delete the teaching's ENDED.
+   the parts before. To go back to the teaching while stored games are
+   left, delete the teaching's ENDED, then move that folder away; with none
+   left, that begins the loop anew.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -73,7 +74,7 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu,
+    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu, write_stop,
 )
 from scripts.unwaited import LAUNCH_WAIT  # noqa: E402
 
@@ -149,7 +150,7 @@ class Chain:
 
     def fail(self, why: str) -> None:
         log(self.out, f"STOPPED: {why}")
-        (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+        write_stop(self.out, why)
         raise SystemExit(5)
 
     def run(self, part: str, python: str, cmd: List[str], env: Optional[dict] = None) -> int:

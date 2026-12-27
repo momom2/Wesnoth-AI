@@ -99,8 +99,8 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam and --recompute-layers-from not under a
-pass's partial save), round_0007/ (games_self/,
+other options may change, --lam, --recompute-layers-from and --pass-workers
+not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -131,7 +131,7 @@ from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner,
     below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool, write_stop,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 from scripts.mode_driver import ModeDriver  # noqa: E402
@@ -321,7 +321,7 @@ class Loop:
             if why:
                 if guard is None:
                     self.waits.put_back(why)
-                self.write_stop(why)
+                write_stop(self.out, why)
                 raise Stopped(why)
             if stopped is not None:
                 raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
@@ -351,17 +351,8 @@ class Loop:
                            did="finished", stall_min=self.pass_stall_min, ordinary=(0,), own_stops=(PASS_REFUSED,),
                            driver=self.driver, settle_s=self.settle_s)
 
-    def write_stop(self, why: str) -> None:
-        """`why` in the STOP file. One that a person wrote there since the
-        last look, be it empty, stays above it, and the words between tell
-        it from the run's own, which scripts/move_pin.py may remove."""
-        stop = self.out / "STOP"
-        before = "\nA STOP stood here when the run wrote: " if stop.exists() else ""
-        with open(stop, "a", encoding="utf-8") as f:
-            f.write(f"{before}{why}\n")
-
     def fail(self, why: str) -> None:
-        self.write_stop(why)
+        write_stop(self.out, why)
         raise RunFailed(why)
 
     # ---- a round ----------------------------------------------------------------
@@ -381,8 +372,10 @@ class Loop:
         rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS, part=tag)
         missing = games - count_results(d)
         if missing > LOST_MAX or (missing > 0 and rc in MATCH_SHORT):
-            log(self.out, f"{tag}: ended rc={rc}, short of {missing} games ({forget_killed(d)} killed past their "
-                          f"time): played again once from the games on disk")
+            killed, held = forget_killed(d)
+            log(self.out, f"{tag}: ended rc={rc}, short of {missing} games ({killed} killed past their time"
+                          + (f", {held} of them held open by another program and left out" if held else "")
+                          + "): played again once from the games on disk")
             rc = self.gpu_tool(f"{tag} again", cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS,
                                part=tag)
             missing = games - count_results(d)
@@ -517,7 +510,7 @@ class Loop:
                            rode_out=lambda: len(driver_ends(d)))
         if rc == EXIT_HALTED:
             why = f"the match at step {k} stopped itself (rc {EXIT_HALTED})"
-            self.write_stop(why)
+            write_stop(self.out, why)
             raise Stopped(why)
         result = _read_json(d / "result.json", None)
         if rc != 0 or result is None or result.get("elo") is None or not result.get("complete"):
@@ -535,7 +528,7 @@ class Loop:
                       f"({result['wins']} of {result['decisive']} decisive games)")
         why = kill_reason(matches)
         if why:
-            self.write_stop(f"kill criterion: {why}")
+            write_stop(self.out, f"kill criterion: {why}")
             log(self.out, f"KILL CRITERION: {why}")
             raise SystemExit(EXIT_KILL)
 
@@ -584,6 +577,9 @@ def check_config(out: Path, config: dict) -> None:
         _write_json(path, {**saved, **added})
     if saved and added:
         log(out, f"config.json has a new entry from this start on: {added}")
+    unread = {k: v for k, v in saved.items() if k not in config}
+    if unread:
+        log(out, f"config.json has entries that this code does not compare: {unread}")
 
 
 def reference() -> str:
@@ -674,7 +670,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     LaunchWaits(args.out, None, "pass").close_open()       # also at a start that the STOP file ends
     if (args.out / "STOP").exists():
-        why = (args.out / "STOP").read_text(encoding="utf-8").strip()
+        why = (args.out / "STOP").read_text(encoding="utf-8", errors="replace").strip()
         log(args.out, f"STOP found ({why}): not starting; delete it to resume")
         return EXIT_STOP
     if not (args.out / "r0000_step.done").exists() and not args.start.is_file():

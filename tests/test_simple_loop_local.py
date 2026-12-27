@@ -487,11 +487,13 @@ def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_c
         path.write_text(json.dumps(text), encoding="utf-8")
         assert sl.main(base + ["--lr", "1e-5"]) == 0
         assert json.loads(path.read_text(encoding="utf-8")) == {**text, **held}
-    assert "new entry from this start on: {'reference'" in (path.parent / "runner.log").read_text(encoding="utf-8")
+    said = (path.parent / "runner.log").read_text(encoding="utf-8")
+    assert "new entry from this start on: {'reference'" in said
+    assert "entries that this code does not compare: {'of_newer_code': 1}" in said
     with monkeypatch.context() as m, pytest.raises(SystemExit, match="CONFIG_DIFFERS.*reference"):
         m.setattr(sl.reference_player, "load", lambda: {"label": "new", "checkpoint_sha256": "f" * 64, "decode": {}})
         sl.main(base + ["--lr", "1e-5"])
-    (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-8")
+    (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-16")          # as PowerShell's `>` writes it
     assert sl.main(base + ["--lr", "1e-5"]) == sl.EXIT_STOP
 
 

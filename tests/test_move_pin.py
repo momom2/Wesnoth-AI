@@ -7,13 +7,12 @@ import sys
 import threading
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import psutil
 import pytest
 
 from scripts import move_pin as mp
-from scripts.simple_loop_local import Loop
+from scripts.local_machine import write_stop
 
 pytestmark = pytest.mark.slow
 last_step, git = mp.last_step, mp.git
@@ -52,10 +51,7 @@ class Run:
         """The runner's own stop: its words in its log, and the STOP."""
         with open(self.teaching / "runner.log", "a", encoding="utf-8") as f:
             f.write(f"2026-12-23 04:00:00 {before}{why}{after}\n")
-        self.write_stop(why)
-
-    def write_stop(self, why):
-        (self.teaching / "STOP").write_text(why + "\n")
+        write_stop(self.teaching, why)                          # the runners' own way
 
     def start(self):
         if self.on or self.foreign(self):
@@ -76,9 +72,6 @@ class LoopRun(Run):
 
     def halt(self, why, before="FAILED: ", after="; the STOP file is written"):
         super().halt(why, before, after)
-
-    def write_stop(self, why):
-        Loop.write_stop(SimpleNamespace(out=self.teaching), why)            # the loop's own way
 
 
 def steps(run, on):
@@ -132,6 +125,12 @@ def a_person_stops_without_a_word(run, on):
     a_person_stops(run, on, "")
 
 
+def a_person_stops_before_the_leg_fails(run, on):
+    time.sleep(0.3)
+    (run.teaching / "STOP").write_text("I want the card")
+    dies(run, on)
+
+
 def a_person_stops_the_old(run, on):
     (dies if on == "new" else a_person_stops)(run, on)
 
@@ -152,6 +151,10 @@ def a_round(run, on, fails="none"):
         run.step()
 
 
+def games_that_fail(run, on):
+    a_round(run, on, "play")
+
+
 def a_pass_that_fails(run, on):
     a_round(run, on, "pass")
 
@@ -170,16 +173,24 @@ def a_person_stops_without_a_word_before_it_fails(run, on):
     a_person_stops_before_it_fails(run, on, "")
 
 
-def the_games_run_out(run, on):
+def the_games_run_out(run, on, fails="none"):
     """The stored games were used up at the stop: no step comes any more, and the network's own games begin in the
-    folder beside. They end one day."""
+    folder beside, where the run goes on from then on."""
     loop = run.teaching.with_name("loop")
-    loop.mkdir(exist_ok=True)
-    for part in ("r0000_step", "m0000_match", "r0001_play", "r0001_pass", "r0001_step"):
-        time.sleep(0.15)
-        (loop / f"{part}.done").write_text("done\n")
-    time.sleep(3.0)
-    run.die()
+    if not loop.exists():
+        loop.mkdir()
+        for marker in ("r0000_step", "m0000_match"):
+            (loop / f"{marker}.done").write_text("done\n")
+    run.teaching, run.__class__ = loop, LoopRun
+    a_round(run, on, fails)
+
+
+def the_games_run_out_and_the_pass_fails(run, on):
+    the_games_run_out(run, on, "pass")
+
+
+def the_games_run_out_and_the_step_fails(run, on):
+    the_games_run_out(run, on, "step")
 
 
 def halts_in_a_match(run, on):
@@ -270,6 +281,11 @@ SCENES = {
         (3, False, "old", "old", "", True), {"behave": a_person_stops_the_old}),
     "a person's STOP that says STOP": ((3, False, "new", "new", "", True), {"behave": a_person_stops_with_a_word}),
     "a person's STOP that is empty": ((3, False, "new", "new", "", True), {"behave": a_person_stops_without_a_word}),
+    "a person's STOP, then a leg that fails": (
+        (3, False, "new", "new", "", True), {"behave": a_person_stops_before_the_leg_fails}),
+    "a person's STOP during the checkout": (
+        (3, False, "old", "new", "", True),
+        {"at_the_checkout": lambda r: (r.teaching / "STOP").write_text("I want the card")}),
     "a person's line under the program's STOP": (
         (3, False, "old", "old", "", True), {"prepare": add_a_line, "closing": 0.5}),
     "the task's start gives no answer": (MOVED, {"no_answer": True}),
@@ -287,6 +303,8 @@ SCENES = {
     "the worktree is changed": (
         (1, True, "old", "old", "M f.txt", False), {"prepare": lambda r: (r.worktree / "f.txt").write_text("9")}),
     "the stored games run out at the stop": (MOVED, {"behave": the_games_run_out}),
+    "they run out, and the new commit's pass fails": (WENT_BACK, {"behave": the_games_run_out_and_the_pass_fails}),
+    "they run out, and the new commit's step fails": (WENT_BACK, {"behave": the_games_run_out_and_the_step_fails}),
     "at a leg's last step": (REFUSED, {"step": 8000}),
     "near the leg's end": (REFUSED, {"step": 7900}),
 }
@@ -340,6 +358,8 @@ def play(how, tmp_path, monkeypatch):
 
     def ran(cmd, **kw):
         if cmd[0] != "schtasks":
+            if "checkout" in cmd:
+                how.get("at_the_checkout", lambda r: None)(run)
             return real(cmd, **kw)
         run.start()
         if how.get("no_answer"):
@@ -358,7 +378,8 @@ def play(how, tmp_path, monkeypatch):
         assert awake == ([] if rc == 1 else [False])               # held awake from before the STOP
         time.sleep(how.get("after", 0.3))
         return (rc, run.on, names[run.code], names[git(worktree, "rev-parse", "HEAD")[:8]],
-                git(worktree, "status", "--porcelain", "-uno"), (teaching / "STOP").exists())
+                git(worktree, "status", "--porcelain", "-uno"),
+                any((d / "STOP").exists() for d in (teaching, teaching.with_name("loop"))))
     finally:
         run.quit = True
 
@@ -382,6 +403,8 @@ LOOP_SCENES = {
         WENT_BACK, False, {"behave": a_pass_that_fails, "done": []}),
     "the new commit's step fails after its pass": (
         WENT_BACK, False, {"behave": a_step_that_fails, "done": []}),
+    "the new commit's games fail after its pass and step": (
+        WENT_BACK, False, {"behave": games_that_fail, "done": []}),
     "a person's STOP, then a part that fails": (
         (3, False, "new", "new", "", True), False, {"behave": a_person_stops_before_it_fails}),
     "a person's empty STOP, then a part that fails": (

@@ -135,6 +135,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from scripts.local_machine import write_stop  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS, group_norms, norm, squares  # noqa: E402
 from tools.pg_ema import EMA_PROBE_EVERY, ROWS as EMA_ROWS, TeachingEMA, atomic_save, settings_refused  # noqa: E402
 from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides  # noqa: E402
@@ -600,7 +601,7 @@ class Teaching:
         """Stop for a reason that a plain restart must not ignore: a STOP
         file holds it."""
         log.error("PG_TEACH_STOPPED %s", why)
-        (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+        write_stop(self.out, why)
         self.save()
         self.export()
         return code

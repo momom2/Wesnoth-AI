@@ -6,10 +6,11 @@ The run's folder is the teaching's, or the one of the network's own games
 (scripts/simple_loop_local.py, "the loop"). The program writes a STOP
 there, waits until the run's programs have ended, checks the new commit
 out, removes the STOP and starts the run's scheduled task. Then it watches
-until the new commit has shown that it works: a step of the teaching, or a
-pass and an optimizer's step of the loop (`done_so_far`). Where the run ends
-before that, the old commit comes back and the task is started again. Start
-it outside any session: closing a session ends the tasks it started.
+until the new commit has shown that it works: a step of the teaching, or the
+games, the pass and the step of a round of the loop (`done_so_far`). Where
+the run ends before that, the old commit comes back and the task is started
+again. Start it outside any session: closing a session ends the tasks it
+started.
 
 The teaching reads the STOP between two steps, the loop between two of its
 programs: up to an hour and a quarter later. The watch on the loop then
@@ -17,6 +18,10 @@ takes up to a whole round, and a match where one is due. A pass of the loop
 that was stopped for the user's programs has saved what it had summed, and
 only the same code takes that up: a move to another commit deletes the save,
 and the pass starts over.
+
+Not for a commit that changes the rules or what the network reads: the pass
+of the one refuses the games that the other has played in the round. Such a
+change comes between two rounds, by hand.
 
 A program named after `--` has the card between the run's end and its start,
 for JOB_S at most, whatever comes of it. A display reset meanwhile writes
@@ -27,8 +32,9 @@ Refused, with nothing touched, unless the run is at work from the clean
 commit named, with no STOP and no LAUNCH_WAIT and no other program like this
 one about. The teaching must be taking steps, more than 100 of them before
 the next leg's end. Once its STOP is written, whatever fails is said and
-tried again on the old commit; only a STOP that someone else wrote or added
-a line to, or a display reset's, leaves the run standing.
+tried again on the old commit. What leaves the run standing is a STOP that
+someone else wrote or added a line to, a display reset's, the kill
+criterion's, or that of a match which stopped itself.
 
 Exit 0: the run goes on from the new commit. 1: refused. 2: it goes on from
 the old one. 3: the run stands; the last line says why.
@@ -65,6 +71,8 @@ MOVERS = ("move_pin.py", "loop_trial.py")          # programs that stop the run 
 OWN_WORDS = (("runner.log", "STOPPED: ", ""), ("teach.log", "PG_TEACH_STOPPED ", ""),
              ("runner.log", "FAILED: ", "; the STOP file is written"),
              ("runner.log", "STOPPED: ", "; delete the STOP file to resume"))
+PARTS = ("_play.done", "_pass.done", "_step.done")               # the markers of a round of the loop
+SHOWN = "a step of the teaching, or the games, the pass and the step of a round"
 LEG, MARGIN = 1000, 100
 LOOK_S, SAY_S, ALIVE_S, CHECKOUT_S, JOB_S = 5.0, 45 * 60.0, 90.0, 60.0, 2 * 3600.0
 STARTS = 5                       # of one commit: the launcher refuses while it sees a python that bears a run's name
@@ -124,13 +132,21 @@ def is_loop(run: Path) -> bool:
     return (run / "r0000_step.done").exists()
 
 
-def done_so_far(run: Path) -> float:
-    """What the run has done. One more is a step of the teaching, or a pass and an optimizer's step of the loop, half
-    each: games alone show little, since the pass is what checks them. The loop beside the teaching counts too: it
-    begins where the stored games run out, and no step comes after that."""
+def at_work(run: Path) -> Path:
+    """The folder that the run is at work in: the loop's beside the teaching once the network's own games have begun,
+    which is the chain's rule too (`own_games_begun`)."""
+    loop = run.with_name("loop")
+    return loop if is_loop(loop) else run
+
+
+def done_so_far(run: Path) -> int:
+    """What the run has done, in thirds of what shows that a commit works (SHOWN): a round's games, its pass and its
+    step, each of which can fail by itself, or a step of the teaching for all three. Three parts of the loop in a row
+    are one of each, wherever in a round they begin. The loop beside the teaching counts too: it begins where the
+    stored games run out, and no step comes after that. The marker of its start network's copy is no part."""
     loop = run if is_loop(run) else run.with_name("loop")
-    rounds = sum(p.name.endswith(("_pass.done", "_step.done")) for p in loop.glob("r*.done")) / 2
-    return rounds if loop == run else last_step(run) + rounds
+    parts = sum(p.name.endswith(PARTS) and p.name != "r0000_step.done" for p in loop.glob("r*.done"))
+    return parts if loop == run else 3 * last_step(run) + parts
 
 
 def wait(until, seconds: float) -> bool:
@@ -195,6 +211,12 @@ def starts(worktree: Path, commit: str, run: Path) -> bool:
     stuck half-way), the STOP removed, the task started until the run is
     alive. Whether it lives until it has shown that it works
     (`done_so_far`), however long it waits for the card."""
+    stop = run / "STOP"
+
+    def words():
+        return stop.read_bytes() if stop.exists() else None
+    read = words()
+
     def out():
         if not at(worktree, commit):
             for save in run.glob("round_*/grad.partial.pt*"):
@@ -207,7 +229,9 @@ def starts(worktree: Path, commit: str, run: Path) -> bool:
     before = []
     if not wait(lambda: before.append(done_so_far(run)) or True, CHECKOUT_S):
         raise RuntimeError("what the run has done cannot be read")
-    (run / "STOP").unlink(missing_ok=True)
+    if words() not in (None, read):         # by a person, while the checkout waited for a file or a lock
+        raise RuntimeError("the STOP was written to since it was read")
+    stop.unlink(missing_ok=True)
     for _ in range(STARTS):
         start_task()
         if wait(run_alive, ALIVE_S):
@@ -216,32 +240,32 @@ def starts(worktree: Path, commit: str, run: Path) -> bool:
     else:
         return False
     say(f"the run is alive on {commit}")
-    unit = "a pass and a step of the loop" if is_loop(run) else "a step"
 
     def works():
-        return done_so_far(run) >= before[0] + 1
+        return done_so_far(run) >= before[0] + 3
     while not wait(lambda: works() or ended(), SAY_S):
-        say(f"the run is alive, {unit} is still to come: watching on")
+        say(f"the run is alive, still to come: {SHOWN}. Watching on")
     lives = wait(works, 2 * LOOK_S)
-    say(f"done since: {unit}" if lives else f"the run has ended before {unit}")
+    say(f"{'done since' if lives else 'the run has ended before'}: {SHOWN}")
     return lives
 
 
-def go_on(worktree: Path, old: str, new: str, run: Path) -> int:
-    """From a STOP of this program's to a run that works again, on the new commit or else on the old: the exit
-    status."""
+def go_on(worktree: Path, old: str, new: str, stopped: Path) -> int:
+    """From a STOP of this program's in the folder `stopped` to a run that works again, on the new commit or else on
+    the old: the exit status."""
     commit, going_back = new, False
     for _ in range(20):
         try:
             if not wait(ended, SAY_S):
                 say("the run's programs are alive: waiting on")
                 continue
+            run = at_work(stopped)                  # the teaching may have gone over to the loop since
             said = not_to_remove(run, going_back)
             if said:
                 say(f"THE RUN STANDS on a STOP that is not this program's: {said[:300]}")
                 return 3
             if starts(worktree, commit, run):
-                if (run / "LAUNCH_WAIT").exists():
+                if (at_work(stopped) / "LAUNCH_WAIT").exists():
                     say("LAUNCH_WAIT stands: the run waits for each launch until a session has read its cause")
                 return 2 if going_back else 0
             say(f"back to {old}")

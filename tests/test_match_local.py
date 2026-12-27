@@ -622,6 +622,16 @@ def test_run_tool_cuts_a_tool_past_its_time(tmp_path):
     assert "past 0 min, cut" in (tmp_path / "runner.log").read_text(encoding="utf-8")
 
 
+def test_a_night_that_the_machine_slept_does_not_cut_a_tool(tmp_path, monkeypatch):
+    """The limit is on the tool's running. The clock goes on while the
+    machine sleeps, here by a night at each poll."""
+    clock, nights = time.monotonic, []
+    monkeypatch.setattr(time, "monotonic", lambda: clock() + 8 * 3600.0 * len(nights))
+    rc = lm.run_tool(tmp_path, "tool", ["-c", "import time; time.sleep(1.5)"], "tool.log", 60, sys.executable,
+                     poll=lambda: nights.append(1), poll_s=0.2)
+    assert rc == 0 and nights
+
+
 # A tool that starts a grandchild and prints its pid, then sleeps: a cut must
 # end both (on Windows the venv's python.exe is a launcher, so even the tool
 # is a grandchild of the process run_tool starts).

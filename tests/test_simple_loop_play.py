@@ -98,8 +98,11 @@ def test_a_killed_games_result_that_is_held_open_stays_a_missing_game(tmp_path, 
         unlink(path, missing_ok=missing_ok)
     monkeypatch.setattr(Path, "unlink", held)
     fake = TimedOut(slp.LOST_MAX + 1, plays=1)
-    assert _loop(tmp_path, fake, "--max-rounds", "1").run() == 0
+    loop = _loop(tmp_path, fake, "--max-rounds", "1")
+    assert loop.run() == 0
     assert refused and fake.held == [0, GAMES - PAST - slp.LOST_MAX]
+    assert (f"({slp.LOST_MAX + 1} killed past their time, 1 of them held open by another program and left out)"
+            in (loop.out / "runner.log").read_text(encoding="utf-8"))
 
 
 def test_a_games_time_limit_sits_within_the_plays_budget(tmp_path):

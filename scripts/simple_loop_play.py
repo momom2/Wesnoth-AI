@@ -95,17 +95,16 @@ def count_results(d: Path) -> int:
     return sum(outcome != TIMED_OUT for outcome in _outcomes(d).values())
 
 
-def forget_killed(d: Path) -> int:
-    """Deletes the results of the set's games killed past their time, and
-    says how many: run_elo_batch takes a slot with a result for played, and
-    plays it again without one. A result that another program holds open
-    stays, and its game stays missing."""
-    deleted = 0
-    for p, outcome in _outcomes(d).items():
-        if outcome == TIMED_OUT:
-            try:
-                p.unlink()
-            except OSError:
-                continue
-            deleted += 1
-    return deleted
+def forget_killed(d: Path) -> Tuple[int, int]:
+    """Deletes the results of the set's games killed past their time:
+    run_elo_batch takes a slot with a result for played, and plays it again
+    without one. How many were killed, and how many of their results stay,
+    another program holding them open: those games stay missing."""
+    killed = [p for p, outcome in _outcomes(d).items() if outcome == TIMED_OUT]
+    held = 0
+    for p in killed:
+        try:
+            p.unlink()
+        except OSError:
+            held += 1
+    return len(killed), held

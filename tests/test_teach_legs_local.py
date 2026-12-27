@@ -132,6 +132,18 @@ def test_legs_and_matches_until_a_match_reads_the_threshold(tmp_path):
     assert _legs(tmp_path, fake).run() == 0 and len(fake.calls) == 6
 
 
+def test_what_a_person_wrote_in_stop_stays_above_the_runs_own_reason(tmp_path):
+    """The leg fails by itself before its tool has read the STOP."""
+    class Stopped(FakeTools):
+        def __call__(self, out, name, *rest, **kw):
+            (Path(out) / "STOP").write_text("I want the card\n", encoding="utf-8")
+            return super().__call__(out, name, *rest, **kw)
+    legs = _legs(tmp_path, Stopped(elo=lambda step: 0.0, fail={"leg to step 10": 1}))
+    assert legs.run() == tl.EXIT_FAILED
+    said = (legs.out / "STOP").read_text(encoding="utf-8").split("A STOP stood here when the run wrote: ")
+    assert said[0].strip() == "I want the card" and said[1].startswith("the leg to step 10 ended rc=1")
+
+
 def test_without_a_threshold_no_reading_ends_the_teaching(tmp_path):
     """The user's word of 2026-12-08: no reading ends the teaching. Without
     --threshold a match far above any level is one more reading, and the

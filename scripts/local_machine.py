@@ -439,11 +439,23 @@ def code_version(cwd: Path = REPO) -> str:
     return (head or "unknown") + ("+dirty" if dirty else "")
 
 
+def write_stop(out: Path, why: str) -> None:
+    """`why` in the STOP file of `out`, for a stop that a plain restart must
+    not ignore. What stands there already stays above it, be it an empty file
+    that a person wrote since the last look. The words between tell it from
+    the run's own, which scripts/move_pin.py may remove."""
+    stop = out / "STOP"
+    before = "\nA STOP stood here when the run wrote: " if stop.exists() else ""
+    with open(stop, "a", encoding="utf-8") as f:
+        f.write(f"{before}{why}\n")
+
+
 def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str, *,
              poll: Optional[Callable[[], Optional[str]]] = None, poll_s: float = 60.0,
              cwd: Path = REPO, serialize: Optional[bool] = None) -> int:
     """One tool to its end or its cut, its output appended to out/log_name:
-    its exit status, 124 when cut at timeout_min. Given `poll`, it is asked
+    its exit status, 124 when cut after timeout_min of its running (a night
+    that the machine slept is not in them). Given `poll`, it is asked
     every poll_s seconds while the tool runs; when it returns a reason, the
     tool is killed and ToolStopped(reason) raised, unless the tool ended by
     itself while the poll was asked: its status is then returned, so that a
@@ -462,18 +474,21 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
         f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(full)}\n")
         f.flush()
         p = subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
-        deadline = time.monotonic() + timeout_min * 60
+        # Counted in waits for the tool, as the stall is (scripts/unwaited.py), and not on the clock, which goes on
+        # while the machine sleeps.
+        left = timeout_min * 60
         try:
             while True:
-                left = deadline - time.monotonic()
                 if left <= 0:
                     log(out, f"{name}: past {timeout_min:.0f} min, cut")
                     kill_tree(p)
                     return 124
+                wait_s = left if poll is None else min(left, poll_s)
                 try:
-                    return p.wait(timeout=left if poll is None else min(left, poll_s))
+                    return p.wait(timeout=wait_s)
                 except subprocess.TimeoutExpired:
-                    why = poll() if poll is not None and time.monotonic() < deadline else None
+                    left -= wait_s
+                    why = poll() if poll is not None and left > 0 else None
                     if why:
                         rc = p.poll()
                         if rc is not None:
@@ -635,7 +650,7 @@ class Steps:
                 why = reset_reason(n, name)
                 if rc == 0:                     # its product may be whole: the lead decides, never a plain rerun
                     why += f"; {name} returned 0, so check its product before running it again"
-                (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+                write_stop(self.out, why)
                 raise Stopped(why)
         return rc
 

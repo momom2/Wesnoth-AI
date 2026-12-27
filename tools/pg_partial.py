@@ -137,10 +137,12 @@ def load_partial(partial: Path, mine: Dict) -> Optional[Dict]:
 
 def drop_partial(partial: Path) -> None:
     """A partial save, and one cut short while it was written: the pass
-    they were of has its result. One that another program holds open is
-    left where it is: the result stands, and no later round reads it."""
+    they were of has ended, with its result or refused. One that another
+    program holds open is left where it is. After a result nothing reads
+    it. After a refusal the pass's next start would go on from it: it is to
+    be deleted first."""
     for path in (partial, _tmp(partial)):
         try:
             path.unlink(missing_ok=True)
         except OSError as e:
-            log.warning("a partial save is left behind: %s", e)
+            log.error("a partial save is left behind, to be deleted before this pass is run again: %s", e)

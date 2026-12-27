@@ -106,7 +106,7 @@ from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, ToolStopped, below_normal_priority, default_tools_python,
     display_driver_starts_since, display_resets_since, keep_awake, log, reference_flags, require_visible_gpu,
-    reset_reason, run_match, run_tool,
+    reset_reason, run_match, run_tool, write_stop,
 )
 from scripts.match_sides import (  # noqa: E402
     Candidate, Reference, candidate_decode, opponent, parse_reference, sampled,
@@ -509,7 +509,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         rc = m.play()
     except Halted as e:
-        (args.out / "STOP").write_text(f"{e}\n", encoding="utf-8")
+        write_stop(args.out, str(e))
         m.note(f"STOPPED: {e}")
         log(args.out, f"STOPPED: {e}; the STOP file is written, delete it to resume")
         return EXIT_HALTED
