@@ -1,0 +1,15 @@
+Written on 2026-12-27 at 13:54, before the race test ran on the card (stop 6 of the teaching).
+
+What it asks: does the backward of PyTorch's embedding (torch 2.14.0, Embedding.cu, up to 3,072 reads a call,
+512 at a time on this card) lose a piece of a gradient on the RX 6600?
+
+- Shown: PyTorch's own kernel, called as the teaching calls it, gives a wrong sum of whole numbers at least once,
+  beside another program or alone, and on the pattern where every row is read once every wrong row was read at a
+  place 496 to 511 modulo 512, its wrong numbers zero. Then the cause of step 9,551 is taken as this one: probable,
+  since the step itself cannot be computed again. The mend (fix/look-up-one-batch) goes in, and the faster mode comes
+  back with it.
+- Wrong sums at other places, or not zero: another fault. Nothing goes in before it is understood.
+- No wrong sum in any part with PyTorch's kernel: the race is possible by the source and not shown on the card. The
+  copy with one thread group held back then says only how long a delay it takes. The run stays in the safe mode and
+  the search goes on (the size of a lost piece against step 9,551's difference; the other kernels of the encoder).
+- With 512 reads a call: no wrong sum in any part, or the mend does not mend.

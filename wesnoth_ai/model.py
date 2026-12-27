@@ -69,6 +69,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        extra_streams, material_batch, memory_batch, pad_encoded_places,
                                        pad_encoded_streams, pad_sighting_streams, padded_index,
                                        padded_trunk_index, random_padded_streams, stream_widths)
+from wesnoth_ai.tables import Table, look_up
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
 from wesnoth_ai.fp16_weights import RegionCasts, copy_block, linear_halves
@@ -85,25 +86,6 @@ def autocast_dtype(model) -> torch.dtype:
     """The dtype of `model`'s inference autocast (its
     `infer_autocast_dtype`; bfloat16 for a model built before it existed)."""
     return getattr(model, "infer_autocast_dtype", torch.bfloat16)
-
-
-# The most rows one call of `look_up` reads. Up to here an embedding's backward
-# on a GPU adds in a fixed order (torch 2.14.0, aten/src/ATen/native/cuda/
-# Embedding.cu, embedding_dense_backward_cuda, "To ensure determinism"). Past
-# it, a table of fewer rows than the card has compute units is added to by
-# atomics, "which are non-deterministic" (EmbeddingBackwardKernel.cu).
-LOOK_UP_ROWS = 3072
-
-
-def look_up(table: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
-    """The rows of `table` [n, d] at `index`: what index_select reads, with a
-    gradient that repeats on a GPU. The end-turn row is read once for each
-    sample, and a kind's row once for each of its tokens. index_select's
-    backward adds the gradients of a row read twice in the order it reaches
-    them (Indexing.cu, index_add_cuda_impl), so a training step taken again
-    from a save would not come out the same."""
-    parts = [F.embedding(part, table) for part in index.split(LOOK_UP_ROWS)]
-    return parts[0] if len(parts) == 1 else torch.cat(parts)
 
 
 def _check_packed_index(prebuilt: PackedEmbeddedIndex, sizes, sightings, mem) -> None:
@@ -175,7 +157,7 @@ class WesnothModel(nn.Module):
         # Distinguish streams at attention time. The sighting and memory
         # rows exist only in a model that reads those streams, so obs8's
         # table keeps its shape.
-        self.token_kind_embed = nn.Embedding(
+        self.token_kind_embed = Table(
             TokenKind.COUNT_EXTENDED if self.extended_streams else TokenKind.COUNT, d_model)
 
         layer = nn.TransformerEncoderLayer(
@@ -766,7 +748,7 @@ class WesnothModel(nn.Module):
             blocks.append(self.slot_memory.tokens(extras.memory))
         L = H_max + U_max + R_max + S_max + K_max + 2
         padded = torch.cat(blocks + [global_batch, end_turn_batch], dim=1).reshape(B * L, d)
-        x = look_up(padded, index.src) + look_up(self.token_kind_embed.weight, index.kind)   # [total, d]
+        x = look_up(padded, index.src) + self.token_kind_embed(index.kind)   # [total, d]
         distance = None
         if self.attention_distance:
             if places is None or tuple(places.shape) != (B, L - K_max - 2):
@@ -871,7 +853,7 @@ class WesnothModel(nn.Module):
             layout, index = prebuilt.layout, prebuilt.index
         distance = None
         with region("order"):
-            x = look_up(tokens, index.src) + look_up(self.token_kind_embed.weight, index.kind)
+            x = look_up(tokens, index.src) + self.token_kind_embed(index.kind)
             if self.attention_distance:
                 if streams.positions is None:
                     raise ValueError("a network with the distance term needs the staged batch's position "
@@ -941,7 +923,7 @@ class WesnothModel(nn.Module):
                              "and without the distance term")
         rows = [self.slot_memory.stream_rows(memory, index.memory_rows)] if memory.K_max else []
         tokens = torch.cat(list(before) + rows + list(after))
-        x = look_up(tokens, index.index.src) + look_up(self.token_kind_embed.weight, index.index.kind)
+        x = look_up(tokens, index.index.src) + self.token_kind_embed(index.index.kind)
         x = self._packed_layers(x, index.index)
         new_memory = None
         if memory.K_max:

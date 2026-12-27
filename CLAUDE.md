@@ -310,6 +310,9 @@ The user's, with dates. Ask before acting against one.
   - `fp16_weights.py`: the packed trunk's linears read their float16
     weights from the model's frozen copy under the passes' float16
     autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).
+  - `tables.py`: rows read from a table at most 512 a call, so that the
+    card gives their whole gradient, and the same each time (`look_up`,
+    `Table`).
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.

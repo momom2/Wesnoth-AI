@@ -3830,6 +3830,7 @@ session to read it.
           commit mends it, and the 16 steps wait for it. `leg_end.py` goes by
           the commit it names as `FIX`: that becomes at once one that the run
           does not have, and later the one that mends it.
+        - **It fired on 2026-12-27** (change 7 below).
       - **Steps that the code before it takes,** up to step 9,000. Steps
         computed first by the old code and again by the new one go by these
         lines too.
@@ -3886,6 +3887,31 @@ session to read it.
         - The kinds' table repeats on the card too: one group of self-play
           games with 230 time steps over 3,072 tokens gave the same gradient
           to the bit twice (item 20, "Read at the first stop").
+    - **Change 7 (2026-12-27, 14:05). A step taken again did not come out the
+      same. Its probable cause is a flaw of PyTorch's, not of the mode: the
+      mode comes back with the mend.**
+      - **What fired.** 31 steps of the tenth leg were taken twice, and 29 agree
+        to the bit. Step 9,551's losses agree and the encoder's update does not
+        (1.1e-8 of itself). Step 9,552 starts from the weights that left, and
+        parts. Since the stop of 13:36, after step 10,006, the run waits at
+        each launch.
+      - **The cause** (`training/metrics/embedding_race_20261227/README.md`):
+        the one that change 6 names as suspected. When another program uses the
+        card, PyTorch's kernel for these rows now and then drops a piece of a
+        gradient. Beside another process 41 of its 25,250 calls lost one, each
+        where the source puts it. Alone on the card none of 47,500 did.
+      - **That it struck at step 9,551 is probable, not shown.** The step's
+        first taking ended 58 seconds before the run gave the card to a program
+        of the user's. The weights it started from are not kept, so it cannot
+        be taken a third time.
+      - **It is a race inside one kernel,** so waiting at each launch does not
+        prevent it. Step 2,490 of 2026-12-16, probably the same event, ran with
+        that wait.
+      - **The mend** (`wesnoth_ai/tables.py`, `main` since 0.63.1): a table is
+        read at most 512 rows a call. It goes into the run with departure 23,
+        and the mode with it.
+      - **The rule stands as written:** from the first step the new code takes, a
+        step taken again must come out the same to the bit.
 17. **2026-12-21 (target: the sixth leg's end, step 6,000). The run
     stands after the leg's match for a match of the averaged weights
     (pause G).**
@@ -4430,6 +4456,28 @@ session to read it.
       merged, with `--played-memories` in the chain's `own_games` (0.63.0). By
       that ratio a round takes about 90 minutes and not 111, so about 16 fit in
       a day. It takes effect at the next move of the pin.
+23. **2026-12-27, 14:05 (target: a stop this afternoon, once the test run of
+    `main` at 0.63.1 is green). The run moves to that commit.**
+    - **The teaching** reads its tables 512 rows a call (item 16, change 7) and
+      goes back to the faster mode: `LAUNCH_WAIT` is removed, its cause being
+      recorded. Nothing else of it changes. Over three small games on the
+      processor its pass gives the same gradients to the bit on the run's code
+      (3babd82c) and on `main` before the mend.
+    - **The legs' matches** are served by item 20's servers: the same values, and
+      less of the card.
+    - **Step 7** takes items 20, 21 and 22: beside 4,300 MB of other programs, at
+      a learning rate of 5e-6, one forward a decision.
+    - **What decides, at the stop itself,** about two minutes of the card
+      (`embedding_race.py --only held,beside --seconds 30`). With 512 reads a
+      call not one call may lose a piece: neither beside the other process, nor
+      in the copy of the kernel with one group of threads held back. If one
+      does, the program at the stop writes `LAUNCH_WAIT` again, and the run
+      goes on with the wait at each launch.
+    - **What is read after it:** the time of a decision over the first 100 steps
+      that keep their layers together. The tenth leg's reads 87.5 ± 0.5 ms, and
+      the mend should add under 1%. If it is over 5% more, the look-ups are
+      timed inside the pass.
+    - **The way back** is 3babd82c with the wait at each launch.
 
 ## Results
 

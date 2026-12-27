@@ -32,6 +32,8 @@ from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 import torch
 import torch.nn as nn
 
+from wesnoth_ai.tables import Table
+
 PRED_IDX = {"dies": 0, "flips": 1}
 GBC_HORIZONS = (1, 2)
 
@@ -54,7 +56,7 @@ class GBCHeads(nn.Module):
                  horizons: Tuple[int, ...] = GBC_HORIZONS):
         super().__init__()
         self.horizons = tuple(horizons)
-        self.pred_embed = nn.Embedding(len(PRED_IDX), d_model)
+        self.pred_embed = Table(len(PRED_IDX), d_model)
         self.head_a = nn.Sequential(
             nn.Linear(2 * d_model, d_model),
             nn.GELU(),

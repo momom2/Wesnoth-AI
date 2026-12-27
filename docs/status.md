@@ -108,6 +108,16 @@ where things stand.
       same to the bit. One difference, and the run waits at each launch.
     - **16 steps computed with the wait at each launch came out the same to
       the bit** (2026-12-26, steps 9,058 to 9,073).
+    - **One step computed twice did not, and the cause is probably PyTorch's**
+      (2026-12-27, step 9,551; item 16, change 7). When another program uses
+      the card, one of its kernels now and then drops a piece of a gradient.
+      That is shown on the card, 41 calls in 25,250
+      (`training/metrics/embedding_race_20261227/README.md`). The step's
+      gradient moved by 1 part in 100 billion, so nothing is lost in what the
+      network learned.
+    - **The mend** (`wesnoth_ai/tables.py`, 0.63.1) goes into the run at its next
+      stop (departure 23), and the faster mode with it. Until then the run
+      waits at each launch, about a third more time a step.
     - **A pass of self-play came out the same to the bit** in the mode and
       twice with the waits, on two games (2026-12-25, the trial's takes).
   - **It shares the card with the user's programs.** A process that starts
@@ -1464,8 +1474,8 @@ both sides, 3,200 decisive games on the same seeds:
           37.9 of clock: the tool stood aside for the user's programs
           7 hours 36 minutes.
         - One of the 31 steps computed again did not come out the same
-          (9,551), so the run waits at each launch until the cause is
-          found (item 16, change 6).
+          (9,551), so the run waits at each launch until its cause is
+          mended (item 16, changes 6 and 7).
 
   Beyond round 1040 the simple loop's relaunch waits for the user's
   word.

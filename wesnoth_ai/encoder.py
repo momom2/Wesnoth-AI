@@ -33,6 +33,7 @@ import torch.nn as nn
 from wesnoth_ai.attention_distance import state_places
 from wesnoth_ai.host_copy import host_buffer, to_device
 from wesnoth_ai.packed_trunk import EmbeddedStreams, FlatLayout
+from wesnoth_ai.tables import Table
 
 from wesnoth_ai.classes import (
     Alignment,
@@ -737,7 +738,7 @@ class GameStateEncoder(nn.Module):
 
         widths = self.widths
         # --- hex embeddings -------------------------------------------
-        self.terrain_embed  = nn.Embedding(widths.terrains, d_model)
+        self.terrain_embed  = Table(widths.terrains, d_model)
         # Bit positions for the multi-hot read of a terrain mask; not a
         # parameter, not in the state_dict.
         self.register_buffer("_terrain_bits", torch.arange(widths.terrains, dtype=torch.int64),
@@ -750,17 +751,17 @@ class GameStateEncoder(nn.Module):
         self.dynamic_flag_proj = nn.Linear(widths.hex_dynamic, d_model, bias=False)
 
         # --- shared position embeddings --------------------------------
-        self.pos_x_embed = nn.Embedding(MAX_MAP_SIZE, d_model)
-        self.pos_y_embed = nn.Embedding(MAX_MAP_SIZE, d_model)
+        self.pos_x_embed = Table(MAX_MAP_SIZE, d_model)
+        self.pos_y_embed = Table(MAX_MAP_SIZE, d_model)
 
         # --- unit embeddings ------------------------------------------
-        self.unit_type_embed = nn.Embedding(MAX_UNIT_TYPES, d_model)
+        self.unit_type_embed = Table(MAX_UNIT_TYPES, d_model)
         # Version 1's columns of the unit row; a later version's added
         # columns have a projection of their own (`unit_feat_proj2`, below).
         self.unit_base_feats = (UNIT_FEAT_DIM_PARITY if self.unit_row_version != 1
                                 else widths.unit_feats)
         self.unit_feat_proj  = nn.Linear(self.unit_base_feats, d_model)
-        self.side_embed      = nn.Embedding(widths.side_codes, d_model)
+        self.side_embed      = Table(widths.side_codes, d_model)
 
         # --- global ---------------------------------------------------
         self.global_proj = nn.Linear(widths.global_feats, d_model)
@@ -770,8 +771,8 @@ class GameStateEncoder(nn.Module):
         # model can learn a conditioning distinction (Drakes-as-us
         # plays differently than Drakes-as-them). Small init so
         # untrained faction tokens don't swamp the global_token.
-        self.our_faction_embed   = nn.Embedding(MAX_FACTIONS, d_model)
-        self.their_faction_embed = nn.Embedding(MAX_FACTIONS, d_model)
+        self.our_faction_embed   = Table(MAX_FACTIONS, d_model)
+        self.their_faction_embed = Table(MAX_FACTIONS, d_model)
         nn.init.normal_(self.our_faction_embed.weight,   std=0.02)
         nn.init.normal_(self.their_faction_embed.weight, std=0.02)
 

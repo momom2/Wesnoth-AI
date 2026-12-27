@@ -205,16 +205,19 @@ own group and by the weights kept at step 8,000.
   by other kernels.
 - **Step 2,490 of 2026-12-16.** One of its three computations gave the same
   losses and the same update of the trunk, but its encoder's update differs
-  about 1,500 times more than on any of steps 8,231 to 8,240. Its cause is
-  still not known. A reviewer gave a lead: PyTorch's kernel for up to 3,072
-  reads takes them 512 at a time, with no barrier between two such batches. A
-  thread held back there would drop a piece of one row's gradient. Whether
-  anything holds one back is not known. The same event would break the
-  criterion again without any fault of the mode.
+  about 1,500 times more than on any of steps 8,231 to 8,240. A reviewer gave
+  a lead: PyTorch's kernel for up to 3,072 reads takes them 512 at a time, with
+  no barrier between two such batches. A thread held back there would drop a
+  piece of one row's gradient.
+  - **Shown on the card on 2026-12-27**, after step 9,551 had broken the
+    criterion in the same way: beside another program the kernel does drop
+    such pieces (`../embedding_race_20261227/README.md`). So this is the
+    probable cause of both steps, and no fault of the mode.
 
 ## The fix, and what will test the explanation
 
-- **`look_up` reads both tables as an embedding, at most 3,072 rows a call.**
+- **`look_up` reads both tables as an embedding, at most 3,072 rows a call**
+  (512 since 2026-12-27, `wesnoth_ai/tables.py`, for the reason above).
   Its backward adds a row's gradients in a fixed order by PyTorch's own source
   (`aten/src/ATen/native/cuda/Embedding.cu`, "To ensure determinism"). The
   values it reads are the same to the bit.

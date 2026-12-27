@@ -1,0 +1,265 @@
+{
+ "torch": "2.14.0+rocm10.1.0",
+ "card": "AMD Radeon RX 6600",
+ "only": "held,graphics,beside,alone,times",
+ "held 0 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 0,
+  "seconds": 0.7,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "held 64 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 0,
+  "seconds": 0.6,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "held 128 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 0,
+  "seconds": 0.6,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "held 256 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 0,
+  "seconds": 0.6,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "held 512 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 0,
+  "seconds": 0.6,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "held 1024 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 317,
+  "seconds": 0.6,
+  "numbers_wrong": 33721,
+  "of_them_zero": 33721,
+  "blocks_of_32_features_wrong": 983,
+  "read_at": {
+   "499": 285,
+   "1011": 165,
+   "1523": 134
+  },
+  "read_at_mod_512": [
+   499
+  ]
+ },
+ "held 2048 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 500,
+  "seconds": 0.6,
+  "numbers_wrong": 1176521,
+  "of_them_zero": 1176521,
+  "blocks_of_32_features_wrong": 15528,
+  "read_at": {
+   "499": 500,
+   "1011": 499,
+   "1523": 499
+  },
+  "read_at_mod_512": [
+   499
+  ]
+ },
+ "held 4096 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 500,
+  "seconds": 0.6,
+  "numbers_wrong": 1531577,
+  "of_them_zero": 1531577,
+  "blocks_of_32_features_wrong": 16000,
+  "read_at": {
+   "499": 500,
+   "1011": 500,
+   "1523": 500
+  },
+  "read_at_mod_512": [
+   499
+  ]
+ },
+ "held 8192 clocks": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 500,
+  "seconds": 0.6,
+  "numbers_wrong": 1530982,
+  "of_them_zero": 1530982,
+  "blocks_of_32_features_wrong": 16000,
+  "read_at": {
+   "499": 500,
+   "1011": 500,
+   "1523": 500
+  },
+  "read_at_mod_512": [
+   499
+  ]
+ },
+ "held 8192 clocks, with the barrier": {
+  "pattern": "tokens",
+  "calls": 500,
+  "calls_wrong": 0,
+  "seconds": 0.6,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "beside pixel shaders, tokens": {
+  "pattern": "tokens",
+  "calls": 13000,
+  "calls_wrong": 1,
+  "seconds": 60.0,
+  "numbers_wrong": 255,
+  "of_them_zero": 255,
+  "blocks_of_32_features_wrong": 1,
+  "read_at": {
+   "1008": 1,
+   "1009": 1,
+   "1012": 1,
+   "1013": 1,
+   "1016": 1,
+   "1017": 1,
+   "1020": 1,
+   "1021": 1
+  },
+  "read_at_mod_512": [
+   496,
+   497,
+   500,
+   501,
+   504,
+   505,
+   508,
+   509
+  ]
+ },
+ "beside pixel shaders, columns": {
+  "pattern": "columns",
+  "calls": 95000,
+  "calls_wrong": 1,
+  "seconds": 60.1,
+  "numbers_wrong": 128,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 1
+ },
+ "beside pixel shaders, kinds": {
+  "pattern": "kinds",
+  "calls": 89250,
+  "calls_wrong": 0,
+  "seconds": 60.2,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "beside pixel shaders, tokens, 512 reads a call": {
+  "pattern": "tokens",
+  "calls": 9750,
+  "calls_wrong": 0,
+  "seconds": 60.9,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "beside pixel shaders, columns, 512 reads a call": {
+  "pattern": "columns",
+  "calls": 88250,
+  "calls_wrong": 0,
+  "seconds": 60.0,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "the pixel shaders": {
+  "starts": 25,
+  "drawn_by": [
+   "ANGLE (AMD, AMD Radeon RX 6600 (0x000073FF) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  ],
+  "errors": [
+   0
+  ],
+  "ms_a_frame": [
+   6.8,
+   7.0,
+   7.0
+  ]
+ },
+ "beside another process's products and copies, tokens": {
+  "pattern": "tokens",
+  "calls": 10750,
+  "calls_wrong": 21,
+  "seconds": 26.1,
+  "numbers_wrong": 3039,
+  "of_them_zero": 3039,
+  "blocks_of_32_features_wrong": 25,
+  "read_at": {
+   "496": 6,
+   "498": 9,
+   "500": 8,
+   "502": 10,
+   "504": 10,
+   "505": 1,
+   "506": 13,
+   "508": 16,
+   "509": 1,
+   "510": 15
+  },
+  "read_at_mod_512": [
+   496,
+   498,
+   500,
+   502,
+   504,
+   505,
+   506,
+   508,
+   509,
+   510
+  ]
+ },
+ "beside another process's products and copies, columns": {
+  "pattern": "columns",
+  "calls": 14500,
+  "calls_wrong": 20,
+  "seconds": 7.8,
+  "numbers_wrong": 4478,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 37
+ },
+ "alone, tokens": {
+  "pattern": "tokens",
+  "calls": 47500,
+  "calls_wrong": 0,
+  "seconds": 60.2,
+  "numbers_wrong": 0,
+  "of_them_zero": 0,
+  "blocks_of_32_features_wrong": 0
+ },
+ "milliseconds of a read and its gradient": {
+  "tokens, 3072 reads a call": 0.232,
+  "tokens, 512 reads a call": 0.594,
+  "columns, 3072 reads a call": 0.119,
+  "columns, 512 reads a call": 0.216,
+  "kinds, 3072 reads a call": 0.204,
+  "kinds, 512 reads a call": 0.283
+ }
+}
