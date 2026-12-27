@@ -4,7 +4,8 @@
 The games are played the way stage 1 plays them: `elo_eval_game.main` with
 both seats on one tiny network at temperature 1, no end_turn offset, 64
 memory slots, `--log-decisions` (the raw player's own log,
-tools/decision_log.py), behind the shared-inference transport (server-side
+tools/decision_log.py) and `--log-memories` (what each decision read of
+its memory, tools/memory_log.py), behind the shared-inference transport (server-side
 priors), its forward served in this process as the CPU inference server
 serves it. Each game writes its record and its match result as a match
 does. Three things differ from a box match, each by a patch for the game's
@@ -148,7 +149,7 @@ def selfplay_games(checkpoint: Path, out_dir: Path, slots: Sequence[Tuple[int, i
                 "--memory-a", str(SLOTS), "--memory-b", str(SLOTS), "--max-turns", str(max_turns),
                 "--device", "cpu", "--inference-address-a", transport.address,
                 "--inference-address-b", transport.address, "--no-infer-bf16", "--no-infer-compile",
-                "--no-infer-packed-trunk", "--log-decisions"]
+                "--no-infer-packed-trunk", "--log-decisions", "--log-memories"]
         with ExitStack() as patches:
             patches.enter_context(mock.patch.object(eg, "_shared_client", lambda address: transport))
             patches.enter_context(mock.patch.object(eg, "random_setup",

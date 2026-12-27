@@ -4423,6 +4423,13 @@ session to read it.
     - **Expected:** about 3,750 s for the trial's pass, so a round of 86
       minutes and not 111, and about 16 rounds a day where there would be 12 to
       13.
+    - **Read on 2026-12-27, 13:36 to 13:47: all four hold** (the branch's
+      note). The walk takes 0.755 of today's time. It is 1.2% of the float32
+      gradient's norm from it, where today's form is 1.3%. It holds 54 MB more
+      of the card, and the check on the memories reads 2.6e-6. The branch is
+      merged, with `--played-memories` in the chain's `own_games` (0.63.0). By
+      that ratio a round takes about 90 minutes and not 111, so about 16 fit in
+      a day. It takes effect at the next move of the pin.
 
 ## Results
 

@@ -51,6 +51,8 @@ class FakeTools:
             d.mkdir(parents=True, exist_ok=True)
             for i in range(int(arg("--games"))):
                 (d / f"game_x_{int(arg('--seed-base')) + i}.json").write_text("{}", encoding="utf-8")
+            if "--log-memories" in cmd:
+                (d / "game_x_1.side1.memory.npy").write_bytes(b"rows")
             return 4
         if tool == "tools/pg_game_pass.py":
             grad = Path(arg("--out"))
@@ -274,6 +276,23 @@ def test_a_finished_round_keeps_the_pool_and_the_latest_checkpoints_only(tmp_pat
     assert sl.prunable(5, [0, 2, 4]) == [1, 3] and sl.prunable(1, [0]) == []
 
 
+def test_a_pass_walks_back_over_the_memories_its_rounds_play_kept(tmp_path):
+    """Under --played-memories a round's play keeps them and its pass walks
+    back over them; they are gone when the round is done. A round played
+    before the option came has the pass with two forwards."""
+    loop = _loop(tmp_path, FakeTools(fail={"round 1 pass": sl.PASS_REFUSED}), "--max-rounds", "2")
+    with pytest.raises(sl.RunFailed):
+        loop.run()
+    (loop.out / "STOP").unlink()
+    fake = FakeTools()
+    assert _loop(tmp_path, fake, "--max-rounds", "2", "--played-memories").run() == 0
+    by_name = dict(fake.calls)
+    assert "round 1 games (self)" not in by_name and "--played-memories" not in by_name["round 1 pass"]
+    assert all("--log-memories" in by_name[f"round 2 games ({name})"] for name in ("self", "past"))
+    assert "--played-memories" in by_name["round 2 pass"]
+    assert not list(loop.out.glob("round_*/" + sl.PLAYED_MEMORIES))
+
+
 def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     """A set of games that ends short is played again once from the games on
     disk; more than LOST_MAX still missing ends the run."""
@@ -456,13 +475,14 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     plain = FakeTools()
     assert _loop(tmp_path / "plain", plain, "--max-rounds", "1").run() == 0
     for _, cmd in plain.calls:
-        assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from"} & set(cmd), cmd
+        assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from",
+                    "--log-memories", "--played-memories"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
     assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
-                 "--match-games-per-h", "600", "--recompute-layers-from", "2750").run() == 0
+                 "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--played-memories").run() == 0
     seen = set()
     for _, cmd in fake.calls:
         seen.add(cmd[0])

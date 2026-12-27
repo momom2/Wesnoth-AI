@@ -1,0 +1,25 @@
+as it is: 213 decisions of 4 game-sides in 618 s, norm 110.39, replay {'kl': -2.3241272268099315e-05, 'half_mean_square': 1.6377370159488672e-06, 'mean_abs': 0.001032663990145448, 'max_abs': 0.008886346948943746, 'limit': 0.0001}
+{'played_memories': True}: 213 decisions of 4 game-sides in 474 s, norm 110.39, replay {'kl': -2.3241272268099342e-05, 'half_mean_square': 1.6377370159488676e-06, 'mean_abs': 0.0010326639901454481, 'max_abs': 0.008886346948943746, 'limit': 0.0001, 'memory_gap': 0.0}
+  exact         all             norm 110.4 difference 1.69e-08 cosine 1.00000000
+  exact         encoder         norm 6.995 difference 2.53e-07 cosine 1.00000000
+  exact         trunk           norm 89.62 difference 6.63e-09 cosine 1.00000000
+  exact         actor_head      norm 8.676 difference 0 cosine 1.00000000
+  exact         type_head       norm 14.98 difference 0 cosine 1.00000000
+  exact         target_proj     norm 3.266 difference 0 cosine 1.00000000
+  exact         weapon_head     norm 0.7593 difference 0 cosine 1.00000000
+  exact         value_head      norm 61.44 difference 0 cosine 1.00000000
+  exact         memory_initial  norm 0.08318 difference 5.81e-08 cosine 1.00000000
+  exact         memory_slots    norm 0.1502 difference 0 cosine 1.00000000
+  exact         memory_write    norm 4.321 difference 0 cosine 1.00000000
+{'played_memories': True}: 213 decisions of 4 game-sides in 475 s, norm 110.39, replay {'kl': -2.2847143277096994e-05, 'half_mean_square': 1.6372035337580292e-06, 'mean_abs': 0.0010327410311273342, 'max_abs': 0.008874426019988668, 'limit': 0.0001, 'memory_gap': 7.86982974133684e-07}
+  float16_rows  all             norm 110.4 difference 0.000604 cosine 0.99999982
+  float16_rows  encoder         norm 6.995 difference 0.000305 cosine 0.99999996
+  float16_rows  trunk           norm 89.62 difference 0.000741 cosine 0.99999973
+  float16_rows  actor_head      norm 8.676 difference 5.62e-06 cosine 1.00000000
+  float16_rows  type_head       norm 14.98 difference 2.25e-06 cosine 1.00000000
+  float16_rows  target_proj     norm 3.266 difference 1.27e-05 cosine 1.00000000
+  float16_rows  weapon_head     norm 0.7593 difference 7.58e-06 cosine 1.00000000
+  float16_rows  value_head      norm 61.44 difference 4.47e-06 cosine 1.00000000
+  float16_rows  memory_initial  norm 0.08318 difference 0.00242 cosine 0.99999707
+  float16_rows  memory_slots    norm 0.1502 difference 0.00265 cosine 0.99999650
+  float16_rows  memory_write    norm 4.321 difference 0.00107 cosine 0.99999943

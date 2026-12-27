@@ -171,18 +171,19 @@ def test_a_game_with_the_memory_on_the_server_plays_as_with_it_on_the_wire(tmp_p
     game-side's memory between its decisions and one sending it over the
     wire: the same commands and turn digests, the same bytes in every
     reply's priors and value. The game's release leaves the server
-    holding no state. A third server keeps the memory under the pipelined
-    serve loop (--pipelined): the same game again."""
+    holding no state. Two more under the pipelined serve loop
+    (--pipelined), one keeping the memory and one sending it: the same game
+    again."""
     import tools.elo_eval_game as eg
     from tools.eval_inference_server import launch_inference_server
     spec = _memory_checkpoint(tmp_path / "memory.pt")
     games, outputs, stats = {}, {}, {}
-    for mode in ("wire", "server", "pipelined"):
+    for mode in ("wire", "server", "pipelined", "pipelined_wire"):
         outputs[mode] = _Outputs(monkeypatch)
         server = launch_inference_server(spec, tmp_path, mode, device="cpu", infer_bf16=None,
                                          window_ms=1.0, max_batch=4, torch_threads=2,
-                                         startup_timeout_s=300.0, server_memory=mode != "wire",
-                                         pipelined=mode == "pipelined")
+                                         startup_timeout_s=300.0, server_memory=not mode.endswith("wire"),
+                                         pipelined=mode.startswith("pipelined"))
         try:
             games[mode] = tmp_path / mode
             assert eg.main(_game_argv(spec, 22, games[mode], server.address)) == 0
@@ -201,7 +202,9 @@ def test_a_game_with_the_memory_on_the_server_plays_as_with_it_on_the_wire(tmp_p
         assert memory["refused"] == 0 and memory["held"] == 0 and memory["released"] == 2
         assert stats[mode]["server_memory"] is True and stats[mode]["pipelined"] is (mode == "pipelined")
     assert all(isinstance(row[5], bytes) for row in wire)
-    assert stats["wire"]["server_memory"] is False
+    assert _commands(games["wire"], 22) == _commands(games["pipelined_wire"], 22)
+    assert [*outputs["pipelined_wire"].by_game.values()] == [wire] and stats["pipelined_wire"]["pipelined"] is True
+    assert stats["wire"]["server_memory"] is stats["pipelined_wire"]["server_memory"] is False
 
 
 @needs_core

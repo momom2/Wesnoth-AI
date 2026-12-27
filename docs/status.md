@@ -564,7 +564,8 @@ both sides, 3,200 decisive games on the same seeds:
     (two to seven), one to two weeks sooner than from the last weights, if
     a round is worth the same to both. The date stands, and so do these
     figures with the matches of steps 8,000 and 9,000 in them.
-    - They take 10 to 12 rounds a day. The trial round's time makes 12 to 13.
+    - They take 10 to 12 rounds a day. The trial round's time makes 12 to 13,
+      and about 16 with the shorter pass below.
   - **A trial round at this size went through** (2026-12-25, item 18;
     `training/metrics/loop_trial_20261225/README.md`): 128 games and one step
     in 1 hour 51 minutes, by itself, in the teaching's faster mode.
@@ -582,11 +583,12 @@ both sides, 3,200 decisive games on the same seeds:
     ± 16 Elo over two matches. By the rule's arithmetic a round then gains
     about 0.13 Elo, and 0.05 at 1e-5. The rate goes in at a later move of
     the pin (departure 21), and is halved if the loop's matches stop rising.
-  - **A round may get about a fifth shorter** (2026-12-26, item 22): its pass
-    would run one forward a decision and not two, over the memories that the
-    play keeps. The gradient is the same on the processor. The card reads it
-    at a stop on December 27, by a rule written beforehand (branch
-    `feature/pass-reads-played-memories`).
+  - **A round gets about a fifth shorter** (2026-12-27, item 22;
+    `training/metrics/played_memories_20261226/README.md`): its pass runs one
+    forward a decision and not two, over the memories that the play keeps. On
+    the card it takes 0.755 of the time and is as close to the float32
+    gradient as the form it replaces. A round then takes about 90 minutes, so
+    about 16 fit in a day. It takes effect at the next move of the pin.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   not improved since step 3,000, probably because no loss trains the row

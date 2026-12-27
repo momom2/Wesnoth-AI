@@ -56,21 +56,24 @@ def play_limits(cut_min: float) -> Tuple[float, float]:
 
 
 def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
-              jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0) -> List[str]:
+              jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0,
+              log_memories: bool = False) -> List[str]:
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
     without a winner is kept, and trains at z = 0), a game killed past
     game_timeout_min minutes (`play_limits`). `max_batch` caps the
     positions of one forward (0: the games in flight, the tool's
-    default)."""
+    default). `log_memories`: the memory each decision read is kept too
+    (tools/memory_log.py)."""
     return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
              "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
              "--per-game-timeout-min", f"{game_timeout_min:g}", "--seed-base", str(seed_base)] + POOL
             + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
-            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else []))
+            + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else [])
+            + (["--log-memories"] if log_memories else []))
 
 
 def count_results(d: Path) -> int:

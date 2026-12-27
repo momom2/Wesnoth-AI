@@ -325,7 +325,9 @@ class Chain:
         32 positions: the two servers of the games against a past self would
         not fit beside the other programs there. For the same reason the pass
         recomputes the layers of its largest time steps in turn, as the
-        teaching's does with the card short.
+        teaching's does with the card short. The play keeps the memories its
+        decisions read, and the pass walks back over them, one forward a
+        decision (training/metrics/played_memories_20261226).
 
         While LAUNCH_WAIT stands in the teaching's folder, its cause is not
         found, and the loop's pass runs on the same card: it is started
@@ -349,7 +351,7 @@ class Chain:
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start["checkpoint"],
             "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
-            "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM),
+            "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM), "--played-memories",
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
             "--keep-awake"] + mode + YIELD_OWN)

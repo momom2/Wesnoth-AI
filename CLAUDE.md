@@ -326,7 +326,8 @@ The user's, with dates. Ask before acting against one.
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
     `elo_collect.py`, `game_record.py`;
   - the loop that runs today: `pg_game_pass.py` (a group's backward
-    pass; its partial saves in `pg_partial.py`), `pg_adam_step.py`, and
+    pass; its partial saves in `pg_partial.py`; the memories the play may
+    keep for it in `memory_log.py`), `pg_adam_step.py`, and
     `pg_teach.py` (the larger network's teaching from stored games; the
     averages of its weights, one of which plays the legs' matches, in
     `pg_ema.py`);

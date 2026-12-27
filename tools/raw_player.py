@@ -23,7 +23,9 @@ the sampled action, the network's raw law over the legal list (before
 the temperature and the offset) and the value head's reading;
 `pop_decision_log` hands a finished game's entries to the caller, who
 records them. Logging reads the law only: the choices and the random
-draws are the same with it on or off.
+draws are the same with it on or off. With `log_memories` too, the
+memory each logged decision read is kept beside its entry
+(`pop_memory_log`, tools/memory_log.py).
 
 Result provenance: `tools/eval_procedure.procedure_of` tags this
 player "raw:t<temperature>"; the legacy sampler stays "raw".
@@ -36,6 +38,7 @@ import numpy as np
 import torch
 
 from tools.decision_log import compact_columns, decision_entry, finish_log, value_of
+from tools.memory_log import memory_row
 from wesnoth_ai.action_sampler import enumerate_legal_actions_with_priors
 from wesnoth_ai.memory import MemoryState
 from wesnoth_ai.stage_timing import stage
@@ -100,7 +103,7 @@ class RawPolicyPlayer:
                  seed: Optional[int] = None, forbid_end_turn: bool = False,
                  compact_selection: bool = True,
                  end_turn_offset: float = 0.0, memory_slots: Optional[int] = None,
-                 log_decisions: bool = False):
+                 log_decisions: bool = False, log_memories: bool = False):
         if temperature < 0.0:
             raise ValueError("temperature must be >= 0 (0 = argmax)")
         self._base = base
@@ -137,6 +140,12 @@ class RawPolicyPlayer:
         # Per game, the decision log's entries so far (tools/decision_log.py).
         self.log_decisions = bool(log_decisions)
         self._decision_logs: Dict[str, List[dict]] = {}
+        # Per game and side, the memory each of these entries read.
+        self.log_memories = bool(log_memories)
+        if self.log_memories and not (self.log_decisions and self.memory_slots):
+            raise ValueError("log_memories keeps the memory of each logged decision: it needs log_decisions "
+                             "and a player with a memory")
+        self._memory_logs: Dict[str, Dict[int, List[np.ndarray]]] = {}
 
     def _select_compact(self, compact, encoded) -> Tuple[Dict, Optional[int]]:
         """(the choice on the compact arrays, its index in them; None when
@@ -204,6 +213,10 @@ class RawPolicyPlayer:
                                kind=arrays["kind"], target=arrays["target"], weapon=arrays["weapon"],
                                prior=arrays["prior"], pick=pick, value=value_of(output))
         self._decision_logs.setdefault(game_label, []).append(entry)
+        if self.log_memories:
+            (_, side), read = self._undo[game_label]
+            self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(
+                memory_row(read, output.memory))
 
     def pop_decision_log(self, game_label: str, n_commands: int) -> List[dict]:
         """The decisions of game `game_label`, which ended with
@@ -211,6 +224,12 @@ class RawPolicyPlayer:
         `cmd` and `refused` final (`decision_log.finish_log`), handed
         over once; `decision_log.merge_logs` joins the players' logs."""
         return finish_log(self._decision_logs.pop(game_label, []), n_commands)
+
+    def pop_memory_log(self, game_label: str) -> Dict[int, np.ndarray]:
+        """Per side this player decided for in game `game_label`, what each
+        entry of its decision log read of its memory, in the log's order
+        (tools/memory_log.py), handed over once."""
+        return {side: np.stack(rows) for side, rows in self._memory_logs.pop(game_label, {}).items()}
 
     def _forward(self, base, encoded, game_label: str, game_state):
         """The model's output, the side's memory read and written when the
