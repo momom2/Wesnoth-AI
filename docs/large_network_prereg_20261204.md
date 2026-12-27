@@ -4483,6 +4483,10 @@ session to read it.
       lost a piece in 40 of 21,000. In the copy with one group held back,
       0 of 500 calls against 500 of 500. The run goes on from step
       10,023 on 8cdf1630 in the faster mode (14:36).
+    - **Read after it (17:35): the mend costs no time that shows.** Steps
+      10,024 to 10,123, all with their layers together, took 87.3 ± 2.1 ms a
+      decision against 87.5 ± 0.5 (`leg_end.py`). A time step took
+      328 ± 6 ms, against 328 ± 2 over the tenth leg.
 
 ## Results
 

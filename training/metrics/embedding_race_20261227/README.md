@@ -87,7 +87,9 @@ hexes' columns, 26 rows read in turn (`columns`).
 - The values read are the same to the bit. The sum of a row's gradients may
   round differently in its last bits, as it is added up in parts.
 - **What it costs:** 0.36 ms for the tokens' rows and about 0.1 ms for each
-  other large table, so under 1 ms of a time step's 340.
+  other large table, so under 1 ms of a time step's 340. In the run nothing
+  shows: a time step took 328 ± 6 ms over its first 100 steps with the mend,
+  against 328 ± 2 over the 1,000 steps before.
 - **Read at the stop that took it into the run** (14:32 to 14:34, `mend.json`,
   `--only held,beside --seconds 30`): not one call wrong.
   - Beside the other process, 0 of 64,000 calls, where PyTorch's own form

@@ -119,7 +119,8 @@ where things stand.
       (departure 23), and the faster mode with it. On the card none of 64,000
       calls beside another program lost a piece, where PyTorch's form lost one
       in 40 of 21,000. From step 10,007 until then the run waited at each
-      launch.
+      launch. The mend costs no time that shows: 87.3 ± 2.1 ms a decision
+      over the first 100 steps, against 87.5 ± 0.5 before.
     - **A pass of self-play came out the same to the bit** in the mode and
       twice with the waits, on two games (2026-12-25, the trial's takes).
   - **It shares the card with the user's programs.** A process that starts
