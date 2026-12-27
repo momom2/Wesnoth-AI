@@ -92,6 +92,19 @@ def keep_awake() -> None:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
+def awake_clock() -> float:
+    """Seconds on a clock that stands still while the machine sleeps, for
+    the limit on a tool's running (`run_tool`): QueryUnbiasedInterruptTime,
+    in units of 100 ns. Windows' time.monotonic() goes on through a sleep;
+    Linux's does not."""
+    if sys.platform != "win32":
+        return time.monotonic()
+    import ctypes
+    now = ctypes.c_ulonglong()
+    ctypes.WinDLL("kernel32").QueryUnbiasedInterruptTime(ctypes.byref(now))
+    return now.value / 1e7
+
+
 RESET_CHECK_TIMED_OUT = -1         # display_resets_since's answer when its query gave no count: the run stops
 
 
@@ -474,21 +487,18 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
         f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(full)}\n")
         f.flush()
         p = subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
-        # Counted in waits for the tool, as the stall is (scripts/unwaited.py), and not on the clock, which goes on
-        # while the machine sleeps.
-        left = timeout_min * 60
+        deadline = awake_clock() + timeout_min * 60
         try:
             while True:
+                left = deadline - awake_clock()
                 if left <= 0:
                     log(out, f"{name}: past {timeout_min:.0f} min, cut")
                     kill_tree(p)
                     return 124
-                wait_s = left if poll is None else min(left, poll_s)
                 try:
-                    return p.wait(timeout=wait_s)
+                    return p.wait(timeout=left if poll is None else min(left, poll_s))
                 except subprocess.TimeoutExpired:
-                    left -= wait_s
-                    why = poll() if poll is not None and left > 0 else None
+                    why = poll() if poll is not None and awake_clock() < deadline else None
                     if why:
                         rc = p.poll()
                         if rc is not None:

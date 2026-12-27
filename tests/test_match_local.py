@@ -623,13 +623,24 @@ def test_run_tool_cuts_a_tool_past_its_time(tmp_path):
 
 
 def test_a_night_that_the_machine_slept_does_not_cut_a_tool(tmp_path, monkeypatch):
-    """The limit is on the tool's running. The clock goes on while the
-    machine sleeps, here by a night at each poll."""
+    """The limit is on the tool's running. Windows' monotonic clock goes on
+    while the machine sleeps, here by a night at each poll; the one that the
+    limit is read on does not."""
     clock, nights = time.monotonic, []
+    monkeypatch.setattr(lm, "awake_clock", clock)
     monkeypatch.setattr(time, "monotonic", lambda: clock() + 8 * 3600.0 * len(nights))
     rc = lm.run_tool(tmp_path, "tool", ["-c", "import time; time.sleep(1.5)"], "tool.log", 60, sys.executable,
                      poll=lambda: nights.append(1), poll_s=0.2)
     assert rc == 0 and nights
+
+
+def test_the_time_that_a_poll_takes_is_in_the_tools_limit(tmp_path):
+    """Only the last poll before the cut can add to the limit, however slow
+    each one is: a limit of 1 s, asked every 0.1 s, polls of 0.5 s."""
+    before, polls = lm.awake_clock(), []
+    rc = lm.run_tool(tmp_path, "tool", ["-c", "import time; time.sleep(60)"], "tool.log", 1 / 60, sys.executable,
+                     poll=lambda: polls.append(time.sleep(0.5)), poll_s=0.1)
+    assert rc == 124 and len(polls) <= 2 and lm.awake_clock() - before >= 1.0
 
 
 # A tool that starts a grandchild and prints its pid, then sleeps: a cut must
