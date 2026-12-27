@@ -106,10 +106,12 @@ def test_a_resume_under_another_checkpoint_is_refused(tmp_path, monkeypatch):
     assert rb.main(_batch_argv(out, str(spec))) == rb.EXIT_COMPLETE
 
 
-def test_a_timeout_artifact_carries_the_checkpoints(tmp_path, monkeypatch):
+@pytest.mark.parametrize("logged", [False, True])
+def test_a_timeout_artifact_carries_what_a_resume_asks_of_it(tmp_path, monkeypatch, logged):
     """The driver writes the no-result artifact of a game it killed on
     timeout; without the checkpoint fields, every resume of the outdir
-    would refuse it as a file that cannot say which weights played."""
+    would refuse it as a file that cannot say which weights played, and
+    without `decisions_logged` one of a set that logs its decisions would."""
     from tools import run_elo_batch as rb
     script = tmp_path / "sleeper.py"
     script.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
@@ -120,10 +122,14 @@ def test_a_timeout_artifact_carries_the_checkpoints(tmp_path, monkeypatch):
     monkeypatch.setitem(rb._FLAGS_MEMO, str(spec), ("full", "set", 0))
     out = tmp_path / "games"
     argv = _batch_argv(out, str(spec))
+    if logged:                                             # both sides are raw players then
+        argv[argv.index("dummy")] = str(spec)
+        argv += ["--raw-temperature-b", "0", "--log-decisions"]
     rb.main(argv + ["--per-game-timeout-min", "0.0001"])
     (art,) = [json.loads(p.read_text(encoding="utf-8")) for p in out.glob("game_*.json")]
     assert art["outcome_a"] == "timeout_kill"
-    assert art["checkpoint_sha256_a"] == _sha(spec) and art["checkpoint_sha256_b"] is None
+    assert art["checkpoint_sha256_a"] == _sha(spec)
+    assert art["checkpoint_sha256_b"] == (_sha(spec) if logged else None) and art["decisions_logged"] is logged
     assert rb.main(argv) == rb.EXIT_GUARD_SPENT
 
 

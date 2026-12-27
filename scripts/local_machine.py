@@ -49,9 +49,12 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 def log(out: Path, msg: str, name: str = "runner.log") -> None:
-    """`msg` stamped, printed and appended to out/name."""
+    """`msg` stamped, printed and appended to out/name. It may name a
+    program of the user's. A runner's output goes to a file in Windows'
+    code page, where printing a letter that the page lacks raises: the
+    print is in ASCII, with any other letter escaped."""
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
-    print(line, flush=True)
+    print(line.encode("ascii", "backslashreplace").decode("ascii"), flush=True)
     with open(out / name, "a", encoding="utf-8") as f:
         f.write(line + "\n")
 

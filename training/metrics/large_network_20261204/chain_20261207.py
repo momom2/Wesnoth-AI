@@ -17,7 +17,10 @@ docs/large_network_prereg_20261204.md, step 5):
    average of the weights plays the matches (item 17, change 2);
 7. the simple loop from the last average of the weights that played a
    leg's match, with the larger shape's settings and no last round (the
-   same registration, step 7).
+   same registration, step 7). Once it has begun (its r0000_step.done), a
+   start goes straight on with it, from its own folder: it asks nothing of
+   the parts before. To go back to the teaching, move that folder away and
+   delete the teaching's ENDED.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -27,7 +30,8 @@ commit), with the main checkout's .venv for the CPU tools and the ROCm
 venv for the GPU's. Each part leaves a marker in --out and a line in its
 runner.log, and the same command goes on after the last marker. A STOP
 file in --out ends it before the next part, and a part that fails writes
-one. No part starts while the machine's user's programs have the card
+one. One in the teaching's folder keeps the loop from starting after it.
+No part starts while the machine's user's programs have the card
 (scripts/gpu_yield.py): 25% of an engine, or as much of its memory as
 would leave the part too little. That is 4,000 MB for the loop's parts
 (the registrations' departures of 2026-12-08: at 2,600 MB for every part,
@@ -120,6 +124,11 @@ YIELD_OWN = ["--yield-gpu", "25", "--yield-gpu-mb", str(OWN_MB)]
 # Departure 13's numbers: the series of 26 matches, one match's standard error.
 SERIES, SERIES_SE, MATCH_SE = 195.6, 2.8, 14.4
 GATE = SERIES - 3 * MATCH_SE                                          # +152.4: the switch match's gate
+
+
+def own_games_begun() -> bool:
+    """Whether the network's own games have started: the loop's marker of its start network's copy."""
+    return (BIG_LOOP / "r0000_step.done").is_file()
 
 
 class Chain:
@@ -312,27 +321,15 @@ class Chain:
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 
-    def own_games(self) -> int:
-        """Step 7: the simple loop from the last average of the weights that
+    def start_network(self) -> str:
+        """What the loop starts from: the last average of the weights that
         played a leg's match (legs.json). That is the teaching's last
         match, unless its average could not be written and the last weights
-        played it, which play worse (item 17). The size's settings are step
-        1's and step 4's: 64 games in flight, 4 game-sides and at most 2,600
-        decisions a group, and time cuts for a round of about 2.5 hours. The
-        learning rate was read from two matches; it is halved when the loop's
-        matches stop rising (docs/own_games_rate_prereg_20261225.md). A
-        forward is capped as in the legs' matches. Step 7 was registered at
-        32 positions: the two servers of the games against a past self would
-        not fit beside the other programs there. For the same reason the pass
-        recomputes the layers of its largest time steps in turn, as the
-        teaching's does with the card short. The play keeps the memories its
-        decisions read, and the pass walks back over them, one forward a
-        decision (training/metrics/played_memories_20261226).
-
-        While LAUNCH_WAIT stands in the teaching's folder, its cause is not
-        found, and the loop's pass runs on the same card: it is started
-        without the option."""
+        played it, which play worse (item 17). Once the loop has begun, its
+        own copy of that network: the same file, by its hash."""
         part = "7_own_games"
+        if own_games_begun():
+            return str(BIG_LOOP / "round_0000" / "pi.pt")
         if not (TEACH / "ENDED").is_file():
             self.fail(f"the teaching ended without its ENDED file ({TEACH}): the loop does not start")
         legs = json.loads((TEACH / "legs.json").read_text(encoding="utf-8"))
@@ -344,17 +341,40 @@ class Chain:
         if start is not legs[-1]:
             log(self.out, f"{part}: {legs[-1].get('weights')} played the match at step {legs[-1]['step']}: the loop "
                           f"starts from the average of step {start['step']}")
-        mode = [COPIES_IN_QUEUE, "--order-test", str(MODE_ORDER_TEST)]
-        if (TEACH / LAUNCH_WAIT).is_file():
-            log(self.out, f"{part}: {TEACH / LAUNCH_WAIT} stands: the loop's pass runs serialized")
-            mode = []
+        return start["checkpoint"]
+
+    def own_games(self) -> int:
+        """Step 7: the simple loop from `start_network`. The size's
+        settings are step 1's and step 4's: 64 games in flight, 4 game-sides
+        and at most 2,600 decisions a group, and time cuts for a round of
+        about 2.5 hours. The learning rate was read from two matches; it is
+        halved when the loop's matches stop rising
+        (docs/own_games_rate_prereg_20261225.md). A
+        forward is capped as in the legs' matches. Step 7 was registered at
+        32 positions: the two servers of the games against a past self would
+        not fit beside the other programs there. For the same reason the pass
+        recomputes the layers of its largest time steps in turn, as the
+        teaching's does with the card short. The play keeps the memories its
+        decisions read, and the pass walks back over them, one forward a
+        decision (training/metrics/played_memories_20261226).
+
+        A LAUNCH_WAIT that stands in the teaching's folder when the loop
+        begins goes with the run: its cause is not found, and the loop's pass
+        runs on the same card. It is copied into the loop's folder, where it
+        holds until it is removed, as one of the loop's own does."""
+        part = "7_own_games"
+        start = self.start_network()
+        if not own_games_begun() and (TEACH / LAUNCH_WAIT).is_file():
+            BIG_LOOP.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(TEACH / LAUNCH_WAIT, BIG_LOOP / LAUNCH_WAIT)
+            log(self.out, f"{part}: the teaching's {LAUNCH_WAIT} stands, and is copied: the pass runs serialized")
         rc = self.run(part, TOOLS, [
-            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start["checkpoint"],
+            "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start,
             "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
             "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM), "--played-memories",
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
-            "--keep-awake"] + mode + YIELD_OWN)
+            "--keep-awake", COPIES_IN_QUEUE, "--order-test", str(MODE_ORDER_TEST)] + YIELD_OWN)
         log(self.out, f"{part}: the loop ended rc={rc} ({BIG_LOOP / 'runner.log'})")
         return rc
 
@@ -362,6 +382,8 @@ class Chain:
         if self.stop_asked():
             log(self.out, "STOP found: nothing is run; delete it to resume")
             return 2
+        if own_games_begun():
+            return self.own_games()
         self.kernel_tests()
         self.widen()
         switch = self.switch_match()
@@ -374,7 +396,8 @@ class Chain:
         rc = self.teaching()
         if rc != 0:
             return rc
-        if self.stop_asked():
+        if self.stop_asked() or (TEACH / "STOP").exists():
+            log(self.out, "STOP found: the network's own games are not started; delete it to resume")
             return 2
         return self.own_games()
 
@@ -384,7 +407,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--out", type=Path, default=RUNS / "chain_20261207")
     args = ap.parse_args(argv)
     require_visible_gpu()
-    for path in (Path(ROCM), Path(TOOLS), FRESH, LOOP_START, REPO / "training" / "checkpoints" / "own2.pt"):
+    needed = [Path(ROCM), Path(TOOLS), REPO / "training" / "checkpoints" / "own2.pt"]
+    for path in needed + ([] if own_games_begun() else [FRESH, LOOP_START]):
         if not path.exists():
             raise SystemExit(f"missing: {path}")
     args.out.mkdir(parents=True, exist_ok=True)

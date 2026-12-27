@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts import teach_legs_local as tl  # noqa: E402
+from scripts import teach_legs_local as tl, unwaited  # noqa: E402
 from scripts.mode_driver import AGAIN, MODE_DRIVER, ModeDriver  # noqa: E402
 from scripts.unwaited import LAUNCH_WAIT, LEG_OPEN  # noqa: E402
 from helpers.driver_readings import DRIVER, NEW_DRIVER, write_verdict  # noqa: E402
@@ -294,20 +294,33 @@ def test_a_wrong_typed_verdict_that_raised_before_is_refused_without_an_error(tm
     assert "failed (" not in (_text(legs, "warnings.log") or "")
 
 
-def test_a_warning_the_console_cannot_print_does_not_crash_the_reading(tmp_path, monkeypatch):
-    """Fix 4's warning cannot fail: a driver whose name the console's
-    encoding lacks (cp1252 has no U+2212) makes the runner's log raise in
-    its print after LAUNCH_WAIT is written. That start runs serialized,
-    the warning is in both logs, and nothing is raised."""
+def test_a_log_that_cannot_be_written_does_not_crash_the_reading(tmp_path, monkeypatch):
+    """Fix 4's warning cannot fail: the runner's log raises after
+    LAUNCH_WAIT is written. That start runs serialized, the warning is in
+    both logs, and nothing is raised."""
+    legs, _ = _legs(tmp_path, lambda: NEW_DRIVER, Starts())
+
+    def denied(*args, **kw):
+        raise PermissionError(13, "denied")
+    monkeypatch.setattr(unwaited, "log", denied)
+    why = legs.waits.refused()
+    assert "failed (PermissionError" in why and "this start runs serialized" in why
+    assert "is not the one of the order test's end" in _text(legs, LAUNCH_WAIT)
+    assert "failed (PermissionError" in _text(legs, "warnings.log")
+    assert "WARNING: the reading of the driver" in _text(legs, "runner.log")
+    assert _text(legs, MODE_DRIVER) is None
+
+
+def test_a_driver_whose_name_the_console_lacks_is_read_as_any_other(tmp_path, monkeypatch):
+    """cp1252 has no U+2212: the runner's log prints an escape of it
+    (scripts/local_machine.py, `log`), and the reading ends as it does for
+    another name."""
     odd = [{**NEW_DRIVER[0], "DriverDesc": "a display adapter \u2212 2"}]
     legs, _ = _legs(tmp_path, lambda: odd, Starts())
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict"))
     why = legs.waits.refused()
-    assert "failed (UnicodeEncodeError" in why and "this start runs serialized" in why
-    assert "is not the one of the order test's end" in _text(legs, LAUNCH_WAIT)
-    assert "failed (UnicodeEncodeError" in _text(legs, "warnings.log")
-    assert "WARNING: the reading of the driver" in _text(legs, "runner.log")
-    assert _text(legs, MODE_DRIVER) is None
+    assert why.startswith("the display driver is not the one of the order test's end") and "adapter \u2212 2" in why
+    assert why in _text(legs, LAUNCH_WAIT) and "failed (" not in (_text(legs, "warnings.log") or "")
 
 
 def test_a_start_of_the_same_driver_is_lifted_only_by_an_order_test_ended_after_it(tmp_path):

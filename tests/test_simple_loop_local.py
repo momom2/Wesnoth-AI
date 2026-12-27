@@ -5,6 +5,7 @@ and pruning are real. The play's tests (tests/test_simple_loop_play.py)
 use the fakes and _loop from here."""
 from __future__ import annotations
 
+import io
 import json
 import re
 import subprocess
@@ -293,6 +294,36 @@ def test_a_pass_walks_back_over_the_memories_its_rounds_play_kept(tmp_path):
     assert not list(loop.out.glob("round_*/" + sl.PLAYED_MEMORIES))
 
 
+def test_a_file_that_cannot_be_deleted_waits_for_the_next_rounds_prune(tmp_path, monkeypatch):
+    """Windows refuses to delete a file another program has open. The run
+    goes on, says so, and the next round deletes it."""
+    unlink, refused = Path.unlink, []
+
+    def held_open_in_round_1(path, missing_ok=False):
+        if path.exists() and not any(r.name == path.name for r in refused):
+            refused.append(path)
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        unlink(path, missing_ok=missing_ok)
+    monkeypatch.setattr(Path, "unlink", held_open_in_round_1)
+    loop = _loop(tmp_path, FakeTools(), "--max-rounds", "4", "--played-memories")
+    assert loop.run() == 0
+    assert {p.name for p in refused} == {"grad.pt", "adam.pt", "pi.pt", "game_x_1.side1.memory.npy"}
+    assert not any(p.exists() for p in refused)
+    assert "left for the next round's prune" in (loop.out / "runner.log").read_text(encoding="utf-8")
+
+
+def test_a_letter_the_console_lacks_ends_no_run(tmp_path, monkeypatch):
+    """A runner's output goes to a file in Windows' code page, and its log
+    may name a program of the user's: the log has the name, the output an
+    escape of it."""
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    lm.log(tmp_path, "not started, the GPU is in use by \u65e5\u672c.exe")
+    console.flush()
+    assert "by \u65e5\u672c.exe" in (tmp_path / "runner.log").read_text(encoding="utf-8")
+    assert b"by \\u65e5\\u672c.exe" in console.buffer.getvalue()
+
+
 def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
     """A set of games that ends short is played again once from the games on
     disk; more than LOST_MAX still missing ends the run."""
@@ -442,6 +473,14 @@ def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_c
     assert sl.main(base + ["--lr", "1e-5", "--lam", "0.99"]) == 0
     with pytest.raises(SystemExit, match="CONFIG_DIFFERS.*past_games"):
         sl.main(base + ["--lr", "1e-5", "--past-games", "0"])
+    # The matches of a run are against one player. A folder from before the entry gets it.
+    path = tmp_path / "run" / "config.json"
+    held = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({k: v for k, v in held.items() if k != "reference"}), encoding="utf-8")
+    assert sl.main(base + ["--lr", "1e-5"]) == 0 and json.loads(path.read_text(encoding="utf-8")) == held
+    with monkeypatch.context() as m, pytest.raises(SystemExit, match="CONFIG_DIFFERS.*reference"):
+        m.setattr(sl.reference_player, "load", lambda: {"label": "new", "checkpoint_sha256": "f" * 64, "decode": {}})
+        sl.main(base + ["--lr", "1e-5"])
     (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-8")
     assert sl.main(base + ["--lr", "1e-5"]) == sl.EXIT_STOP
 

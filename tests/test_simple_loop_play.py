@@ -29,17 +29,22 @@ def test_the_past_self_is_a_pure_draw_that_covers_the_pool():
 
 
 class TimedOut(FakeTools):
-    """Its self-play sets have their first `n` games killed past their time,
-    as run_elo_batch records them: a result file and no record."""
+    """The first `plays` plays of its self-play set have their first `n`
+    games killed past their time, as run_elo_batch records them: a result
+    file and no record. `held` is how many results each play found."""
 
-    def __init__(self, n, **kw):
+    def __init__(self, n, plays=2, **kw):
         super().__init__(**kw)
-        self.n = n
+        self.n, self.plays, self.held = n, plays, []
 
     def __call__(self, out, name, cmd, *rest, **kw):
+        ours = cmd[0] == "tools/run_elo_batch.py" and "(self)" in name
+        folder = Path(cmd[cmd.index("--outdir") + 1]) if ours else None
+        if ours:
+            self.held.append(len(list(folder.glob("game_*.json"))))
         rc = super().__call__(out, name, cmd, *rest, **kw)
-        if cmd[0] == "tools/run_elo_batch.py" and "(self)" in name:
-            for p in sorted(Path(cmd[cmd.index("--outdir") + 1]).glob("game_*.json"))[:self.n]:
+        if ours and len(self.held) <= self.plays:
+            for p in sorted(folder.glob("game_*.json"))[:self.n]:
                 p.write_text(json.dumps({"outcome_a": slp.TIMED_OUT, "timeout_min": slp.GAME_TIMEOUT_MIN}),
                              encoding="utf-8")
         return rc
@@ -49,9 +54,10 @@ def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
     """The play kills a game past its own limit (`play_limits`), not
     run_elo_batch's 20 minutes. Such a game leaves no record for the pass,
     so it counts as missing: up to LOST_MAX the set is accepted and says
-    so, past it the run ends. Every slot was played (status 4), so nothing
-    is played again."""
-    for name in ("few", "many"):
+    so. Past it, though every slot was played (status 4), the killed games
+    are played again once, their results deleted before; still past it, the
+    run ends."""
+    for name in ("few", "many", "once"):
         (tmp_path / name).mkdir()
     fake = TimedOut(slp.LOST_MAX)
     loop = _loop(tmp_path / "few", fake, "--max-rounds", "1")
@@ -65,7 +71,11 @@ def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
     fake = TimedOut(slp.LOST_MAX + 1)
     with pytest.raises(sl.RunFailed, match=f"{slp.LOST_MAX + 1} of {GAMES - PAST} games missing"):
         _loop(tmp_path / "many", fake, "--max-rounds", "1").run()
-    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)"]
+    assert [n for n, _ in fake.calls if "games" in n] == ["round 1 games (self)", "round 1 games (self) again"]
+
+    fake = TimedOut(slp.LOST_MAX + 1, plays=1)
+    assert _loop(tmp_path / "once", fake, "--max-rounds", "1").run() == 0
+    assert fake.held == [0, GAMES - PAST - slp.LOST_MAX - 1]
 
     d = tmp_path / "count"
     d.mkdir()

@@ -1333,6 +1333,7 @@ def main(argv: List[str]) -> int:
              # absent = B 1 / fp32 / eager; an artifact without them
              # aborted every resume of a cuda outdir (2026-09-04 review).
              "mcts_batch": args.mcts_batch_size,
+             "decisions_logged": bool(args.log_decisions),
              "infer_bf16": (shared_bf16 if servers
                             else _effective_precision(args, "infer_bf16")),
              "infer_compile": (bool(args.compile_packed) if servers
