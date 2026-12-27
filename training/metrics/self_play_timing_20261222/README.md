@@ -151,7 +151,7 @@ Elo by itself.
      runner. With an `ENDED` file written in the teaching's folder after a
      leg's match, the teaching's runner runs nothing more and the chain
      goes on to the network's own games.
-3. **The win estimate,** which has not improved since step 3,000. With it
+3. **The win estimate,** which has improved little since step 3,000. With it
    a round teaches about 0.7 of what it would with the small network's
    estimates, and self-play is not expected to mend it. Cause, cost and a
    proposed change: `training/metrics/value_probe_20261222/README.md`.

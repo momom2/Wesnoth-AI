@@ -10178,6 +10178,14 @@ they raise it.
       (`training/metrics/self_play_timing_20261222/from_average_10000.txt`).
     - By the course on the taught games it stands at about +143 (+128 to
       +155) and +169 (`two_models.py` there, run on this day's log).
+  - **Which of the two readings is right, read at 21:00 that day: the copying
+    goes on.** On 56 held-out game-sides, 10,295 decisions, the average's KL
+    from the players fell by 0.0165 ± 0.0029 over the last leg, after 0.0205
+    and 0.0287: more than twice the probe's fall. By these games the average
+    stands at +134 to +142 at step 15,000 and at +138 to +161 when the stored
+    games run out. The forecast for the eleventh leg's match stays +119; they
+    give +125 (`training/metrics/value_probe_20261222/README.md`, last
+    section).
   - **How close the network comes to the players' moves** (the KL;
     `leg_end.py`):
     - on the games it was being taught, in means of 200 steps: 0.545, 0.519,
@@ -10190,6 +10198,10 @@ they raise it.
     (`log_gap.py`), from 0.191 over the ninth leg to 0.179 over this one: too
     slow to matter. On the held-out games it reads 0.708 ± 0.013 over the leg,
     and 0.713 ± 0.013 over the leg before.
+    - Read at 21:00: "too slow to matter" may be wrong for the average, which
+      self-play starts from. On the 56 held-out game-sides its estimate is
+      worth 0.773 ± 0.022 of the players' to self-play, after 0.739, 0.752 and
+      0.733 at the three legs' ends before. It is read again at step 11,000.
   - **The time:** 26.4 hours of steps in 37.9 of clock, for 1,041,259
     decisions, 10,390,760 in all, at chunk 341 of the stored games' 838.
     - A decision took 87.5 ± 0.5 ms (96.2 by the sums over the ninth leg, 91.2

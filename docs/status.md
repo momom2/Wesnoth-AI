@@ -38,12 +38,15 @@ where things stand.
     unless the user says otherwise. The average plays the legs'
     matches from step 8,000 on (item 17, change 2). They read +107, +113
     and +111 where about +108, +116 and +122 were forecast.
-  - **Copying may be slowing** (2026-12-27). On the held-out games the
-    average's KL from the players fell by 0.007 nats over the last leg,
-    after 0.037, 0.030 and 0.024. On the games it was being taught the
-    network's own fell by 0.028 ± 0.006, on the course of the legs before.
-    The forecast is about +119 for step 11,000 (one standard deviation
-    about 14). For step 15,000 the one reading gives +124, the other +143.
+  - **Copying goes on, each leg bringing a little less** (2026-12-27, 21:00;
+    `training/metrics/value_probe_20261222/README.md`, last section). The
+    run's own 15 held-out game-sides had said that it was slowing. On 56 of
+    them the average's KL from the players fell by 0.0165 ± 0.0029 nats over
+    the last leg, after 0.0205 and 0.0287. The forecast is about +119 for step
+    11,000 (one standard deviation about 14), as registered; for step 15,000
+    these games give +134 to +142, and +138 to +161 for the end of the stored
+    games. By these forecasts copying alone does not reach the small
+    network's +195.6.
   - **How far the student is from its teachers** (2026-12-19,
     `training/metrics/players_kl_20261219/`): on the probe's held-out
     games, the stored small networks of rounds 736 to 1040 read a KL
@@ -604,7 +607,7 @@ both sides, 3,200 decisive games on the same seeds:
     about 16 fit in a day. It is in the run's code since the same stop.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
-  not improved since step 3,000, probably because no loss trains the row
+  improved little since step 3,000, probably because no loss trains the row
   its head reads. By a first-order model, a round of self-play with it
   teaches about 0.7 of what it would with the small network's estimates.
   - **Proposed, waiting for the user's word:** (1) the head is taught the
@@ -620,9 +623,14 @@ both sides, 3,200 decisive games on the same seeds:
     games the first step should add about 0.04 to the 0.7 (between 0 and
     0.08), and the second is very likely needed. On the network's own 16
     games the odds' lesson carries: +0.063 ± 0.010, where today's lesson
-    given the same way adds +0.014 ± 0.015. The averages of steps 7,000 to
-    9,000 read 0.733, 0.752 and 0.739 on that scale: copying alone does not
-    raise it.
+    given the same way adds +0.014 ± 0.015.
+  - **Copying alone may raise it after all, slowly** (2026-12-27). The
+    averages of steps 7,000 to 10,000 read 0.733, 0.752, 0.739 and 0.773 on
+    that scale, and the gap to the players in the run's log has fallen by
+    0.0042 ± 0.0015 a leg since step 3,000, of about 0.19. Three legs may have
+    brought what the first step is expected to bring, so there is less to gain
+    from the change than was proposed on 2026-12-22. It is read again at step
+    11,000.
   - **Until then nothing changes.**
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").
