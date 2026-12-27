@@ -302,11 +302,15 @@ def test_the_resets_of_a_pass_in_the_mode_are_read_strictly(tmp_path, monkeypatc
 @pytest.fixture
 def chain(tmp_path, monkeypatch):
     """The chain (training/metrics/large_network_20261204/
-    chain_20261207.py) on a teaching's folder of its own: `chain.own(legs)`
-    runs its step 7 on that legs.json and gives the loop's arguments."""
+    chain_20261207.py) on folders of its own, its runners stood in for:
+    `chain.own(legs)` runs its step 7 on that legs.json and gives the loop's
+    arguments, and `chain.go()` runs all of it and gives its status and the
+    commands of the runners it started."""
     from training.metrics.large_network_20261204 import chain_20261207 as chain
     chained = []
     monkeypatch.setattr(chain, "TEACH", tmp_path / "teaching")
+    monkeypatch.setattr(chain, "BIG_LOOP", tmp_path / "loop")
+    monkeypatch.setattr(chain, "LOOP", tmp_path / "simple_loop")
     monkeypatch.setattr(chain.Chain, "run", lambda self, name, python, cmd, env=None: chained.append(cmd) or 0)
     chain.TEACH.mkdir()
 
@@ -316,7 +320,12 @@ def chain(tmp_path, monkeypatch):
         cmd = chained.pop()
         assert cmd[0] == "scripts/simple_loop_local.py" and chained == []
         return sl.parse_args(cmd[1:])
+
+    def go():
+        chained.clear()
+        return chain.Chain(tmp_path).go(), list(chained)
     monkeypatch.setattr(chain, "own", own, raising=False)
+    monkeypatch.setattr(chain, "go", go, raising=False)
     return chain
 
 
@@ -349,15 +358,51 @@ def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tm
             in (tmp_path / "runner.log").read_text(encoding="utf-8"))
 
 
-def test_the_chains_own_games_are_serialized_while_the_teachings_wait_stands(tmp_path, chain):
-    """LAUNCH_WAIT in the teaching's folder: what wrote it is not found, so
-    the loop's pass is not started in the mode on the same card."""
+def test_the_teachings_launch_wait_goes_with_the_run_into_its_own_games(tmp_path, chain):
+    """LAUNCH_WAIT in the teaching's folder as the loop begins: what wrote
+    it is not found, and the loop's pass runs on the same card. So it stands
+    in the loop's folder too, where it takes the mode out of each pass
+    (scripts/unwaited.py) until it is removed. A later start does not bring
+    it back."""
+    why = "the leg to step 9000 ended rc=1\n"
     (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
-    (chain.TEACH / LAUNCH_WAIT).write_text("the leg to step 9000 ended rc=1\n", encoding="utf-8")
-    args = chain.own([AVERAGE])
-    assert not args.copies_in_queue and args.order_test is None
-    (chain.TEACH / LAUNCH_WAIT).unlink()
-    assert chain.own([AVERAGE]).copies_in_queue
+    (chain.TEACH / LAUNCH_WAIT).write_text(why, encoding="utf-8")
+    copy = chain.BIG_LOOP / LAUNCH_WAIT
+    assert chain.own([AVERAGE]).copies_in_queue and copy.read_text(encoding="utf-8") == why
+    (chain.BIG_LOOP / "r0000_step.done").write_text("begun\n", encoding="utf-8")
+    copy.unlink()
+    assert chain.own([AVERAGE]).copies_in_queue and not copy.exists()
+
+
+def test_the_chain_goes_on_with_its_own_games_without_the_parts_before_them(tmp_path, chain):
+    """A STOP in the teaching's folder at its end holds the network's own
+    games back. Once they have begun, a start goes straight on with them
+    from the loop's own copy of its start network, whatever has become of
+    the parts before: a teaching without its ENDED would teach again."""
+    result = chain.LOOP / "switch_rows3" / "match" / "result.json"
+    result.parent.mkdir(parents=True)
+    result.write_text(json.dumps({"elo": 200.0, "se": 14.0, "complete": True}), encoding="utf-8")
+    before = [tmp_path / name for name in ("1_kernel_tests.done", "2_widen.done", "3_switch_match.done",
+                                           "4_rounds.done", "level.json")]
+    before += [chain.TEACH / name for name in ("ENDED", "STOP")]
+    for path in before:
+        path.write_text("done\n", encoding="utf-8")
+    (chain.TEACH / "legs.json").write_text(json.dumps([AVERAGE]), encoding="utf-8")
+
+    def started():
+        rc, commands = chain.go()
+        return rc, [cmd[0] for cmd in commands]
+    teaching, loop = "scripts/teach_legs_local.py", "scripts/simple_loop_local.py"
+    assert started() == (2, [teaching])
+    (chain.TEACH / "STOP").unlink()
+    assert started() == (0, [teaching, loop])
+    chain.BIG_LOOP.mkdir()
+    (chain.BIG_LOOP / "r0000_step.done").write_text("begun\n", encoding="utf-8")
+    for path in (*before, result, chain.TEACH / "legs.json"):
+        path.unlink(missing_ok=True)
+    rc, (cmd,) = chain.go()
+    assert rc == 0 and cmd[0] == loop
+    assert sl.parse_args(cmd[1:]).start == chain.BIG_LOOP / "round_0000" / "pi.pt"
 
 
 def test_the_mode_and_its_order_test_go_together(tmp_path):

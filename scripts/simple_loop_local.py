@@ -15,8 +15,9 @@ One round is one optimizer step:
    pool is the start network and every checkpoint a match has read. A
    game killed past its time limit (`play_limits`: GAME_TIMEOUT_MIN
    minutes, or the play's time budget when that is shorter) leaves no
-   record and is missing: a set short of more than LOST_MAX games ends
-   the run. The play's seeds, command line and limits are in
+   record and is missing: a set short of more than LOST_MAX games is
+   played again once, its killed games too, and then ends the run. The
+   play's seeds, command line and limits are in
    scripts/simple_loop_play.py.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
@@ -50,7 +51,8 @@ The run resumes from its own markers (`r0007_play.done`, `r0007_pass.done`,
 `r0007_step.done`, `m0024_match.done`): the same command again goes on
 where it stopped, a match from the games on disk, a pass from its partial
 save (round_0007/grad.partial.pt, tools/pg_game_pass.py). A start with
-another --lam, or on other code (a moved pin), refuses that save and the
+another --lam, or on other code (a pin moved by hand:
+scripts/move_pin.py deletes the save), refuses that save and the
 run stops: remove the save to run the pass from its start, and under
 --copies-in-queue the LAUNCH_WAIT that this stop wrote. A STOP file in
 --out ends it before the next tool; a display-driver reset during a GPU tool
@@ -93,9 +95,12 @@ scripts/unwaited.py says what writes the file and how the driver is read.
   saved groups and not their backward: remove the save as well to have
   every group summed again.
 
-In --out: config.json (a later start with another configuration is
-refused; --lr, --lam and --max-rounds may change, --lam not under a pass's
-partial save), round_0007/ (games_self/,
+In --out: config.json (a later start with other --games, --past-games,
+--match-every, --early-match, --match-games, --seed, --streams,
+--group-decisions or start network is refused, and one on code that pins
+another reference player: the kill criterion compares the matches. The
+other options may change, --lam, --recompute-layers-from and --pass-workers
+not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -126,15 +131,16 @@ from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner,
     below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool, write_stop,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 from scripts.mode_driver import ModeDriver  # noqa: E402
 from scripts.simple_loop_play import (  # noqa: E402
     GAME_TIMEOUT_MIN, LOST_MAX, PAST_SEED_OFFSET, PLAY_DRAIN_MIN, PLAY_ENDS, ROUND_SEEDS, SEED_BASE, SLOTS,
-    count_results, draw_past, play_argv, play_limits, round_seeds,
+    count_results, draw_past, forget_killed, play_argv, play_limits, round_seeds,
 )
 from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
+from tools import reference_player  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
 
 GAMES = 128                 # a round's games (user ruling 2026-11-17, a number to revise)
@@ -315,7 +321,7 @@ class Loop:
             if why:
                 if guard is None:
                     self.waits.put_back(why)
-                (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+                write_stop(self.out, why)
                 raise Stopped(why)
             if stopped is not None:
                 raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
@@ -346,12 +352,15 @@ class Loop:
                            driver=self.driver, settle_s=self.settle_s)
 
     def fail(self, why: str) -> None:
-        (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+        write_stop(self.out, why)
         raise RunFailed(why)
 
     # ---- a round ----------------------------------------------------------------
     def play(self, k: int, name: str, label_b: str, spec_b: Path, games: int, seed_base: int) -> None:
-        """One of round k's two sets of games, played again once when short."""
+        """One of round k's two sets of games, played again once when short:
+        also when every slot was played and more than LOST_MAX games were
+        killed past their time (a server that hung, the machine asleep).
+        Those play again."""
         theta = checkpoint_of(self.out, k - 1)
         d = round_dir(self.out, k) / f"games_{name}"
         budget, limit = play_limits(self.a.play_cut_min)
@@ -361,11 +370,15 @@ class Loop:
         tag = f"round {k} games ({name})"
         # The set is one part for the driver's ends in a row, played again or not.
         rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS, part=tag)
-        if rc in MATCH_SHORT and count_results(d) < games:
-            log(self.out, f"{tag}: ended rc={rc}, short: played again once from the games on disk")
+        missing = games - count_results(d)
+        if missing > LOST_MAX or (missing > 0 and rc in MATCH_SHORT):
+            killed, held = forget_killed(d)
+            log(self.out, f"{tag}: ended rc={rc}, short of {missing} games ({killed} killed past their time"
+                          + (f", {held} of them held open by another program and left out" if held else "")
+                          + "): played again once from the games on disk")
             rc = self.gpu_tool(f"{tag} again", cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS,
                                part=tag)
-        missing = games - count_results(d)
+            missing = games - count_results(d)
         if missing > LOST_MAX:
             self.fail(f"{tag}: rc={rc} with {missing} of {games} games missing, past {LOST_MAX}")
         if missing > 0:
@@ -456,13 +469,22 @@ class Loop:
     def prune(self, done: int) -> None:
         """What a finished round no longer needs: its gradient and the
         memories its play kept, the optimizer's state of the round before,
-        and the checkpoints `prunable` names."""
+        and the checkpoints `prunable` names. Windows refuses to delete a
+        file another program has open (a virus scanner, for one): it is
+        left for the prune of the next rounds, which go over the same."""
+        old = [round_dir(self.out, k) / "pi.pt" for k in prunable(done, [m["step"] for m in self.pool()])]
         for k in range(max(0, done - KEEP_LATEST - 1), done + 1):
             d = round_dir(self.out, k)
-            for path in [d / "grad.pt", *d.glob(PLAYED_MEMORIES)] + ([d / "adam.pt"] if k < done else []):
+            old += [d / "grad.pt", *d.glob(PLAYED_MEMORIES)] + ([d / "adam.pt"] if k < done else [])
+        refused = []
+        for path in old:
+            try:
                 path.unlink(missing_ok=True)
-        for k in prunable(done, [m["step"] for m in self.pool()]):
-            (round_dir(self.out, k) / "pi.pt").unlink(missing_ok=True)
+            except OSError as e:
+                refused.append(e)
+        if refused:
+            log(self.out, f"round {done}: {len(refused)} old file(s) not deleted, left for the next round's prune "
+                          f"({refused[0]})")
 
     # ---- a match ------------------------------------------------------------------
     def match(self, k: int) -> None:
@@ -488,7 +510,7 @@ class Loop:
                            rode_out=lambda: len(driver_ends(d)))
         if rc == EXIT_HALTED:
             why = f"the match at step {k} stopped itself (rc {EXIT_HALTED})"
-            (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+            write_stop(self.out, why)
             raise Stopped(why)
         result = _read_json(d / "result.json", None)
         if rc != 0 or result is None or result.get("elo") is None or not result.get("complete"):
@@ -506,7 +528,7 @@ class Loop:
                       f"({result['wins']} of {result['decisive']} decisive games)")
         why = kill_reason(matches)
         if why:
-            (self.out / "STOP").write_text(f"kill criterion: {why}\n", encoding="utf-8")
+            write_stop(self.out, f"kill criterion: {why}")
             log(self.out, f"KILL CRITERION: {why}")
             raise SystemExit(EXIT_KILL)
 
@@ -542,16 +564,29 @@ class Loop:
 
 def check_config(out: Path, config: dict) -> None:
     """The run's configuration in out/config.json: written at the first
-    start, and a later start with another one is refused."""
+    start, and a later start with another one is refused. An entry that
+    only this code names is added to the file, and one that only the file
+    has stays there: the run can go to newer code and come back."""
     path = out / "config.json"
-    if path.exists():
-        saved = json.loads(path.read_text(encoding="utf-8"))
-        if saved != config:
-            diff = {k: (saved.get(k), config.get(k)) for k in sorted(set(saved) | set(config))
-                    if saved.get(k) != config.get(k)}
-            raise SystemExit(f"CONFIG_DIFFERS: {out} was started with another configuration: {diff}")
-        return
-    _write_json(path, config)
+    saved = _read_json(path, {})
+    diff = {k: (saved[k], config[k]) for k in sorted(saved) if k in config and saved[k] != config[k]}
+    if diff:
+        raise SystemExit(f"CONFIG_DIFFERS: {out} was started with another configuration: {diff}")
+    added = {k: v for k, v in config.items() if k not in saved}
+    if added:
+        _write_json(path, {**saved, **added})
+    if saved and added:
+        log(out, f"config.json has a new entry from this start on: {added}")
+    unread = {k: v for k, v in saved.items() if k not in config}
+    if unread:
+        log(out, f"config.json has entries that this code does not compare: {unread}")
+
+
+def reference() -> str:
+    """The player the matches are against: its checkpoint and its decode."""
+    ref = reference_player.load()
+    return (f"{ref['label']} {ref['checkpoint_sha256']}, memory {ref.get('memory_slots')}, "
+            f"{json.dumps(ref['decode'], sort_keys=True)}")
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
@@ -635,7 +670,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     LaunchWaits(args.out, None, "pass").close_open()       # also at a start that the STOP file ends
     if (args.out / "STOP").exists():
-        why = (args.out / "STOP").read_text(encoding="utf-8").strip()
+        why = (args.out / "STOP").read_text(encoding="utf-8", errors="replace").strip()
         log(args.out, f"STOP found ({why}): not starting; delete it to resume")
         return EXIT_STOP
     if not (args.out / "r0000_step.done").exists() and not args.start.is_file():
@@ -646,7 +681,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             "early_match": args.early_match,
                             "match_games": args.match_games, "seed": args.seed, "slots": SLOTS,
                             "seed_base": SEED_BASE, "streams": args.streams,
-                            "group_decisions": args.group_decisions})
+                            "group_decisions": args.group_decisions, "reference": reference()})
     if not args.normal_priority:
         below_normal_priority()
     if args.keep_awake:

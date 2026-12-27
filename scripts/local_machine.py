@@ -49,9 +49,12 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 def log(out: Path, msg: str, name: str = "runner.log") -> None:
-    """`msg` stamped, printed and appended to out/name."""
+    """`msg` stamped, printed and appended to out/name. It may name a
+    program of the user's. A runner's output goes to a file in Windows'
+    code page, where printing a letter that the page lacks raises: the
+    print is in ASCII, with any other letter escaped."""
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
-    print(line, flush=True)
+    print(line.encode("ascii", "backslashreplace").decode("ascii"), flush=True)
     with open(out / name, "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
@@ -87,6 +90,19 @@ def keep_awake() -> None:
     k32.SetThreadExecutionState.restype = ctypes.c_uint32
     if not k32.SetThreadExecutionState(0x80000000 | 0x00000001):     # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
         raise ctypes.WinError(ctypes.get_last_error())
+
+
+def awake_clock() -> float:
+    """Seconds on a clock that stands still while the machine sleeps, for
+    the limit on a tool's running (`run_tool`): QueryUnbiasedInterruptTime,
+    in units of 100 ns. Windows' time.monotonic() goes on through a sleep;
+    Linux's does not."""
+    if sys.platform != "win32":
+        return time.monotonic()
+    import ctypes
+    now = ctypes.c_ulonglong()
+    ctypes.WinDLL("kernel32").QueryUnbiasedInterruptTime(ctypes.byref(now))
+    return now.value / 1e7
 
 
 RESET_CHECK_TIMED_OUT = -1         # display_resets_since's answer when its query gave no count: the run stops
@@ -436,11 +452,23 @@ def code_version(cwd: Path = REPO) -> str:
     return (head or "unknown") + ("+dirty" if dirty else "")
 
 
+def write_stop(out: Path, why: str) -> None:
+    """`why` in the STOP file of `out`, for a stop that a plain restart must
+    not ignore. What stands there already stays above it, be it an empty file
+    that a person wrote since the last look. The words between tell it from
+    the run's own, which scripts/move_pin.py may remove."""
+    stop = out / "STOP"
+    before = "\nA STOP stood here when the run wrote: " if stop.exists() else ""
+    with open(stop, "a", encoding="utf-8") as f:
+        f.write(f"{before}{why}\n")
+
+
 def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str, *,
              poll: Optional[Callable[[], Optional[str]]] = None, poll_s: float = 60.0,
              cwd: Path = REPO, serialize: Optional[bool] = None) -> int:
     """One tool to its end or its cut, its output appended to out/log_name:
-    its exit status, 124 when cut at timeout_min. Given `poll`, it is asked
+    its exit status, 124 when cut after timeout_min of its running (a night
+    that the machine slept is not in them). Given `poll`, it is asked
     every poll_s seconds while the tool runs; when it returns a reason, the
     tool is killed and ToolStopped(reason) raised, unless the tool ended by
     itself while the poll was asked: its status is then returned, so that a
@@ -459,10 +487,10 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
         f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(full)}\n")
         f.flush()
         p = subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
-        deadline = time.monotonic() + timeout_min * 60
+        deadline = awake_clock() + timeout_min * 60
         try:
             while True:
-                left = deadline - time.monotonic()
+                left = deadline - awake_clock()
                 if left <= 0:
                     log(out, f"{name}: past {timeout_min:.0f} min, cut")
                     kill_tree(p)
@@ -470,7 +498,7 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
                 try:
                     return p.wait(timeout=left if poll is None else min(left, poll_s))
                 except subprocess.TimeoutExpired:
-                    why = poll() if poll is not None and time.monotonic() < deadline else None
+                    why = poll() if poll is not None and awake_clock() < deadline else None
                     if why:
                         rc = p.poll()
                         if rc is not None:
@@ -632,7 +660,7 @@ class Steps:
                 why = reset_reason(n, name)
                 if rc == 0:                     # its product may be whole: the lead decides, never a plain rerun
                     why += f"; {name} returned 0, so check its product before running it again"
-                (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+                write_stop(self.out, why)
                 raise Stopped(why)
         return rc
 

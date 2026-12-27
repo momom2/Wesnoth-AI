@@ -603,7 +603,7 @@ def test_note1s_own_timeouts_are_the_codes():
     # comes once it has answered: a poll begun just short of it adds its two samplers' 120 s.
     busy = inspect.getsource(gpu_yield.GpuYield.busy_now)
     assert "self._sample()" in busy and "self._memory_sample()" in busy
-    assert "poll() if poll is not None and time.monotonic() < deadline" in inspect.getsource(local_machine.run_tool)
+    assert "poll() if poll is not None and awake_clock() < deadline" in inspect.getsource(local_machine.run_tool)
 
 
 def test_no_command_line_of_the_pause_names_a_tool_of_the_run():

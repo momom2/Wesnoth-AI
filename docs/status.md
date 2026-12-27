@@ -605,6 +605,13 @@ both sides, 3,200 decisive games on the same seeds:
     the card it takes 0.755 of the time and is as close to the float32
     gradient as the form it replaces. A round then takes about 90 minutes, so
     about 16 fit in a day. It is in the run's code since the same stop.
+  - **What could have stranded them is mended** (2026-12-27, item 24). They
+    run for weeks with no last round, and perhaps nobody there. Rare events
+    would have stopped them for good or sent the run back to the teaching: a
+    program's name that Windows cannot print, games killed for their time, a
+    file held open, a night's sleep of the machine, a change of the run's code
+    that fails. How to look after them, and what to do when they stand, is in
+    that item. It reaches the run at the pin's next move.
 - **How the larger network is taught who is winning** (2026-12-22;
   `training/metrics/value_probe_20261222/README.md`). Its win estimate has
   improved little since step 3,000, probably because no loss trains the row
@@ -794,13 +801,14 @@ both sides, 3,200 decisive games on the same seeds:
     the user** (step 7 of the registration, written 2026-12-08): the
     simple loop with the larger shape's settings, started by the chain
     when the stored games are used up, with no last round. A round
-    takes about 2.6 hours, so a match comes about every 42 hours. No
-    round has been played at this shape yet.
+    should take about 90 minutes (item 22), so a match comes about once a
+    day. One round was tried at this shape, on 2026-12-25 (item 18).
   - **The runs wait for the card and resume by themselves** (0.44.0).
     A tool does not start, and one in flight is stopped and run again
     later, while the user's programs use 25% of a GPU engine or hold
-    more of the card's memory than the part can spare: 4,000 MB for the
-    loop's parts, 3,300 MB for the teaching's. Until 2026-12-08 the
+    more of the card's memory than the part can spare: 4,200 MB for the
+    teaching, 4,650 for its matches and 4,300 for the larger network's own
+    games. Until 2026-12-08 the
     level was 2,600 MB for every part, and the desktop's ordinary
     programs (2,626 to 2,846 MB) held round 1031 back for over two
     hours. `scripts/teach_legs_local.py` runs the teaching's legs and
@@ -1591,8 +1599,10 @@ both sides, 3,200 decisive games on the same seeds:
 - **The run's code is pinned, and `main` does not reach it** (read
   2026-12-18). The chain (the teaching now, the larger network's own
   games after it) runs from the worktree
-  `wesnoth_runs\worktrees\run-20261207`, detached at e054acd3 (0.58.0)
-  since 2026-12-23, 04:55 (8727e953, 0.57.0, from 2026-12-21, 07:08;
+  `wesnoth_runs\worktrees\run-20261207`, detached at 8cdf1630 (0.63.1)
+  since 2026-12-27, 14:34 (3babd82c, 0.60.7, from 2026-12-25, 22:08;
+  e054acd3, 0.58.0, from 2026-12-23, 04:55;
+  8727e953, 0.57.0, from 2026-12-21, 07:08;
   94794db3, 0.56.0, from 2026-12-20, 20:08;
   554355c3, 0.54.6, from 2026-12-19, 13:20;
   9bb85614, 0.54.0, from 06:49 that day; b4717c21, 0.53.3, from
@@ -1632,8 +1642,13 @@ both sides, 3,200 decisive games on the same seeds:
     at 04:55,** at a stop between steps 7,051 and 7,052: the 0.998
     average of the weights plays the legs' matches. What is taught
     does not change. The move is one program's work now, outside any
-    session (`wesnoth_runs\tools\move_pin.py`): it goes back to the
-    old commit where the run takes no step on the new one.
+    session (`scripts/move_pin.py`): it goes back to the old commit where
+    the run ends before a step of the teaching on the new one, or before a
+    round's games, pass and step.
+  - **Item 18 moved it to 3babd82c (0.60.7) on 2026-12-25 at 22:08,** at the
+    stop of the trial round, and **departure 23 to 8cdf1630 (0.63.1) on
+    2026-12-27 at 14:34,** with the mend of the tables' gradient and what the
+    own games take from items 20 to 22. What is taught does not change.
 - **The Rust wheel:** both venvs hold the same phase-44 wheel (one
   binary, dated 2026-12-07), built from the source that `main` and the
   run's worktree both hold (the same source hash).

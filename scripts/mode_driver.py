@@ -99,9 +99,8 @@ def _read_object(path: Path) -> Dict:
 
 def _warn(out: Path, why: str) -> None:
     """`why` in out/runner.log (as a WARNING) and out/warnings.log, raising
-    nothing: written straight to the files (not through `log`, whose print
-    can fail on a character the console's encoding lacks), then printed to
-    stderr with any such character escaped."""
+    nothing: written straight to the files (not through `log`, which may be
+    what failed), then printed to stderr, in ASCII."""
     when = time.strftime("%Y-%m-%d %H:%M:%S")
     for name, line in (("runner.log", f"WARNING: {why}"), ("warnings.log", why)):
         try:

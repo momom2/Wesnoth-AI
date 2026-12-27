@@ -6,11 +6,13 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import psutil
 import pytest
 
 from scripts import move_pin as mp
+from scripts.local_machine import write_stop
 
 pytestmark = pytest.mark.slow
 last_step, git = mp.last_step, mp.git
@@ -45,17 +47,31 @@ class Run:
             (self.teaching / "LEG_OPEN").unlink(missing_ok=True)
             self.die()
 
-    def halt(self, why):
+    def halt(self, why, before="STOPPED: ", after=""):
         """The runner's own stop: its words in its log, and the STOP."""
         with open(self.teaching / "runner.log", "a", encoding="utf-8") as f:
-            f.write(f"2026-12-23 04:00:00 STOPPED: {why}\n")
-        (self.teaching / "STOP").write_text(why + "\n")
+            f.write(f"2026-12-23 04:00:00 {before}{why}{after}\n")
+        write_stop(self.teaching, why)                          # the runners' own way
 
     def start(self):
         if self.on or self.foreign(self):
             return
         self.code, self.on = git(self.worktree, "rev-parse", "HEAD")[:8], True
         threading.Thread(target=self.behave, args=(self, self.code), daemon=True).start()
+
+
+class LoopRun(Run):
+    """The run at the network's own games: a step here is the next part of a round, in their order, with its marker."""
+
+    def next_part(self):
+        return next(f"r{k:04d}_{part}" for k in range(1, 99) for part in ("play", "pass", "step")
+                    if not (self.teaching / f"r{k:04d}_{part}.done").exists())
+
+    def step(self):
+        (self.teaching / f"{self.next_part()}.done").write_text("done\n")
+
+    def halt(self, why, before="FAILED: ", after="; the STOP file is written"):
+        super().halt(why, before, after)
 
 
 def steps(run, on):
@@ -109,6 +125,12 @@ def a_person_stops_without_a_word(run, on):
     a_person_stops(run, on, "")
 
 
+def a_person_stops_before_the_leg_fails(run, on):
+    time.sleep(0.3)
+    (run.teaching / "STOP").write_text("I want the card")
+    dies(run, on)
+
+
 def a_person_stops_the_old(run, on):
     (dies if on == "new" else a_person_stops)(run, on)
 
@@ -116,6 +138,65 @@ def a_person_stops_the_old(run, on):
 def resets(run, on):
     time.sleep(0.3)
     run.halt("1 display-driver reset(s) (System event 4101) during the leg to step 8000")
+    run.die()
+
+
+def a_round(run, on, fails="none"):
+    """The loop's next parts, one more than a round has. The part of the new commit that is named ends it."""
+    for _ in range(4):
+        time.sleep(0.15)
+        if on == "new" and run.next_part().endswith(fails):
+            run.halt(f"round 1's {fails} ended rc=1")
+            return run.die()
+        run.step()
+
+
+def games_that_fail(run, on):
+    a_round(run, on, "play")
+
+
+def a_pass_that_fails(run, on):
+    a_round(run, on, "pass")
+
+
+def a_step_that_fails(run, on):
+    a_round(run, on, "step")
+
+
+def a_person_stops_before_it_fails(run, on, said="I want the card"):
+    time.sleep(0.3)
+    (run.teaching / "STOP").write_text(said)
+    a_pass_that_fails(run, on)
+
+
+def a_person_stops_without_a_word_before_it_fails(run, on):
+    a_person_stops_before_it_fails(run, on, "")
+
+
+def the_games_run_out(run, on, fails="none"):
+    """The stored games were used up at the stop: no step comes any more, and the network's own games begin in the
+    folder beside, where the run goes on from then on."""
+    loop = run.teaching.with_name("loop")
+    if not loop.exists():
+        loop.mkdir()
+        for marker in ("r0000_step", "m0000_match"):
+            (loop / f"{marker}.done").write_text("done\n")
+    run.teaching, run.__class__ = loop, LoopRun
+    a_round(run, on, fails)
+
+
+def the_games_run_out_and_the_pass_fails(run, on):
+    the_games_run_out(run, on, "pass")
+
+
+def the_games_run_out_and_the_step_fails(run, on):
+    the_games_run_out(run, on, "step")
+
+
+def halts_in_a_match(run, on):
+    """The loop's match halted itself: the reason has another STOP beside the match's games."""
+    time.sleep(0.3)
+    run.halt("the match at step 16 stopped itself (rc 5)", "STOPPED: ", "; delete the STOP file to resume")
     run.die()
 
 
@@ -200,6 +281,11 @@ SCENES = {
         (3, False, "old", "old", "", True), {"behave": a_person_stops_the_old}),
     "a person's STOP that says STOP": ((3, False, "new", "new", "", True), {"behave": a_person_stops_with_a_word}),
     "a person's STOP that is empty": ((3, False, "new", "new", "", True), {"behave": a_person_stops_without_a_word}),
+    "a person's STOP, then a leg that fails": (
+        (3, False, "new", "new", "", True), {"behave": a_person_stops_before_the_leg_fails}),
+    "a person's STOP during the checkout": (
+        (3, False, "old", "new", "", True),
+        {"at_the_checkout": lambda r: (r.teaching / "STOP").write_text("I want the card")}),
     "a person's line under the program's STOP": (
         (3, False, "old", "old", "", True), {"prepare": add_a_line, "closing": 0.5}),
     "the task's start gives no answer": (MOVED, {"no_answer": True}),
@@ -212,9 +298,13 @@ SCENES = {
         (1, False, "old", "old", "", True), {"prepare": lambda r: (r.teaching / "STOP").write_text("mine"),
                                              "after": 0.8}),
     "a match plays": (REFUSED, {"prepare": lambda r: setattr(r, "tool", False)}),
+    "another program like it is alive": (REFUSED, {"movers": [99]}),
     "the tool's launches wait": (MOVED, {"prepare": lambda r: (r.teaching / "LEG_OPEN").unlink()}),
     "the worktree is changed": (
         (1, True, "old", "old", "M f.txt", False), {"prepare": lambda r: (r.worktree / "f.txt").write_text("9")}),
+    "the stored games run out at the stop": (MOVED, {"behave": the_games_run_out}),
+    "they run out, and the new commit's pass fails": (WENT_BACK, {"behave": the_games_run_out_and_the_pass_fails}),
+    "they run out, and the new commit's step fails": (WENT_BACK, {"behave": the_games_run_out_and_the_step_fails}),
     "at a leg's last step": (REFUSED, {"step": 8000}),
     "near the leg's end": (REFUSED, {"step": 7900}),
 }
@@ -238,21 +328,38 @@ def play(how, tmp_path, monkeypatch):
         ids.append(git(worktree, "rev-parse", "HEAD")[:8])
     names = dict(zip(ids, ("old", "new")))
     git(worktree, "checkout", "-q", "--detach", ids[0])
-    (teaching / "log.jsonl").write_text(json.dumps({"step": how.get("step", 7050)}) + "\n")
-    for file in ("LEG_OPEN", "runner.log", "teach.log"):
-        (teaching / file).write_text("begun\n")
-    behave = how.get("behave", steps)
-    run = Run(worktree, teaching, lambda r, commit: behave(r, names[commit]), how.get("foreign", lambda r: False),
-              how.get("closing", 0.1), how.get("reads_after", 0.1))
-
-    def alive(names=mp.RUN_NAMES):
-        return [1] if run.on and (run.tool or names == mp.RUN_NAMES) else []
-    monkeypatch.setattr(mp, "run_alive", fails_at(how.get("alive_fails_at"), OSError(1450, "no resources"), alive))
+    files = {"LEG_OPEN": "begun\n", "runner.log": "begun\n"}
+    if how.get("loop"):
+        files.update({"round_0001/grad.partial.pt": "a pass's save", "r0000_step.done": "",
+                      **{f"r0001_{part}.done": "" for part in how.get("done", ["play"])}})
+        (teaching / "round_0001").mkdir()
+    else:
+        files.update({"log.jsonl": json.dumps({"step": how.get("step", 7050)}) + "\n", "teach.log": "begun\n"})
+    for file, text in files.items():
+        (teaching / file).write_text(text)
+    behave = how.get("behave", a_round if how.get("loop") else steps)
+    run = (LoopRun if how.get("loop") else Run)(
+        worktree, teaching, lambda r, commit: behave(r, names[commit]), how.get("foreign", lambda r: False),
+        how.get("closing", 0.1), how.get("reads_after", 0.1))
+    alive = fails_at(how.get("alive_fails_at"), OSError(1450, "no resources"),
+                     lambda names: [1] if run.on and (run.tool or names == mp.RUN_NAMES) else [])
+    monkeypatch.setattr(mp, "run_alive", lambda names=mp.RUN_NAMES: (
+        how.get("movers", []) if names == mp.MOVERS else alive(names)))
     monkeypatch.setattr(mp, "last_step", fails_at(how.get("log_fails_at"), PermissionError(13, "denied"), last_step))
+    unlink, held = Path.unlink, ["grad.partial.pt"] if how.get("save_is_held") else []
+
+    def unlink_unless_held(path, missing_ok=False):
+        if path.name in held:
+            held.remove(path.name)
+            raise PermissionError(13, "another program has it open", str(path))
+        unlink(path, missing_ok=missing_ok)
+    monkeypatch.setattr(Path, "unlink", unlink_unless_held)
     real = subprocess.run
 
     def ran(cmd, **kw):
         if cmd[0] != "schtasks":
+            if "checkout" in cmd:
+                how.get("at_the_checkout", lambda r: None)(run)
             return real(cmd, **kw)
         run.start()
         if how.get("no_answer"):
@@ -271,7 +378,8 @@ def play(how, tmp_path, monkeypatch):
         assert awake == ([] if rc == 1 else [False])               # held awake from before the STOP
         time.sleep(how.get("after", 0.3))
         return (rc, run.on, names[run.code], names[git(worktree, "rev-parse", "HEAD")[:8]],
-                git(worktree, "status", "--porcelain", "-uno"), (teaching / "STOP").exists())
+                git(worktree, "status", "--porcelain", "-uno"),
+                any((d / "STOP").exists() for d in (teaching, teaching.with_name("loop"))))
     finally:
         run.quit = True
 
@@ -280,6 +388,40 @@ def play(how, tmp_path, monkeypatch):
 def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, monkeypatch):
     want, how = SCENES[name]
     assert play(how, tmp_path, monkeypatch) == want
+
+
+# (what `play` gives, whether the partial save of the loop's pass still stands, the scene)
+LOOP_SCENES = {
+    "plain": (MOVED, False, {}),
+    "the commit stays": ((0, True, "old", "old", "", False), True, {"the_same_commit": True}),
+    "the save is held open for a moment": (MOVED, False, {"save_is_held": True}),
+    # The part that was at work at the STOP is the old commit's: the first of these runs the new one's step first.
+    "the new commit's pass fails, the STOP in a pass": (WENT_BACK, False, {"behave": a_pass_that_fails}),
+    "the new commit's pass fails, the STOP in a step": (
+        WENT_BACK, False, {"behave": a_pass_that_fails, "done": ["play", "pass"]}),
+    "the new commit's pass fails, the STOP in the games": (
+        WENT_BACK, False, {"behave": a_pass_that_fails, "done": []}),
+    "the new commit's step fails after its pass": (
+        WENT_BACK, False, {"behave": a_step_that_fails, "done": []}),
+    "the new commit's games fail after its pass and step": (
+        WENT_BACK, False, {"behave": games_that_fail, "done": []}),
+    "a person's STOP, then a part that fails": (
+        (3, False, "new", "new", "", True), False, {"behave": a_person_stops_before_it_fails}),
+    "a person's empty STOP, then a part that fails": (
+        (3, False, "new", "new", "", True), False, {"behave": a_person_stops_without_a_word_before_it_fails}),
+    "a match halts itself on the new commit": (
+        (3, False, "new", "new", "", True), False, {"behave": halts_in_a_match}),
+    "the loop is not running": (REFUSED, True, {"prepare": lambda r: setattr(r, "tool", False)}),
+}
+
+
+@pytest.mark.parametrize("name", LOOP_SCENES)
+def test_the_networks_own_games_go_on_or_stand_on_anothers_stop(name, tmp_path, monkeypatch):
+    """The same program on the loop's folder. The save that a pass left when it was stopped goes with a move to
+    another commit: the pass refuses one that other code wrote."""
+    want, saved, how = LOOP_SCENES[name]
+    assert play({**how, "loop": True}, tmp_path, monkeypatch) == want
+    assert (tmp_path / "teaching" / "round_0001" / "grad.partial.pt").exists() == saved
 
 
 # A program that has the card at the stop: it notes its process, whether the run has ended (LEG_OPEN goes just before)
@@ -322,7 +464,7 @@ def test_a_stop_after_the_legs_match_is_not_refused_for_the_steps_left(tmp_path,
     subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c",
                     "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "1"], check=True)
     commit = git(tmp_path, "rev-parse", "HEAD")[:8]
-    monkeypatch.setattr(mp, "run_alive", lambda names: [1])
+    monkeypatch.setattr(mp, "run_alive", lambda names: [] if names == mp.MOVERS else [1])
     monkeypatch.setattr(mp.sys, "argv", ["loop_trial.py"])
     (tmp_path / "log.jsonl").write_text(json.dumps({"step": 7950}) + "\n")
     assert "50 steps are left" in mp.refusal(tmp_path, commit, commit, tmp_path)

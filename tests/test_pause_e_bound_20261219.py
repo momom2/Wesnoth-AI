@@ -100,7 +100,7 @@ def test_the_order_tests_own_timeouts_are_the_codes():
     assert "for _ in range(2)" in resets and "timeout=120" in resets
     assert "timeout=120" in inspect.getsource(local_machine.display_driver_starts_since)
     assert inspect.getsource(local_machine.code_version).count("timeout=30") == 2
-    assert "poll() if poll is not None and time.monotonic() < deadline" in inspect.getsource(local_machine.run_tool)
+    assert "poll() if poll is not None and awake_clock() < deadline" in inspect.getsource(local_machine.run_tool)
 
 
 def note3_file(path: str) -> str:

@@ -124,7 +124,7 @@ from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, DRIVER_QUIET_MIN, WAIT_COPIES_ONLY, DriverRideout, ToolStopped, WatchedRunner,
     below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool,
+    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool, write_stop,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 from scripts.mode_driver import ModeDriver  # noqa: E402
@@ -233,7 +233,7 @@ class Legs:
     def halt(self, why: str) -> int:
         """Stop for a reason a plain restart must not ignore."""
         log(self.out, f"STOPPED: {why}")
-        (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+        write_stop(self.out, why)
         return EXIT_FAILED
 
     def end(self, name: str, line: str) -> int:

@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import random
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from scripts.match_local import POOL
 
@@ -76,16 +76,35 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
             + (["--log-memories"] if log_memories else []))
 
 
+def _outcomes(d: Path) -> Dict[Path, Optional[str]]:
+    """The outcome of each result file in `d` that reads."""
+    out = {}
+    for p in d.glob("game_*.json"):
+        try:
+            out[p] = json.loads(p.read_text(encoding="utf-8")).get("outcome_a")
+        except (OSError, ValueError):
+            continue
+    return out
+
+
 def count_results(d: Path) -> int:
     """The games of a set the pass can train on: the result files in `d`
     whose outcome reads and is not TIMED_OUT. A game killed past its time
     is a missing game, and so is a result that does not read
     (run_elo_batch plays its slot again)."""
-    n = 0
-    for p in d.glob("game_*.json"):
+    return sum(outcome != TIMED_OUT for outcome in _outcomes(d).values())
+
+
+def forget_killed(d: Path) -> Tuple[int, int]:
+    """Deletes the results of the set's games killed past their time:
+    run_elo_batch takes a slot with a result for played, and plays it again
+    without one. How many were killed, and how many of their results stay,
+    another program holding them open: those games stay missing."""
+    killed = [p for p, outcome in _outcomes(d).items() if outcome == TIMED_OUT]
+    held = 0
+    for p in killed:
         try:
-            outcome = json.loads(p.read_text(encoding="utf-8")).get("outcome_a")
-        except (OSError, ValueError):
-            continue
-        n += outcome != TIMED_OUT
-    return n
+            p.unlink()
+        except OSError:
+            held += 1
+    return len(killed), held

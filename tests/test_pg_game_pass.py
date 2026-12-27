@@ -439,7 +439,7 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     import wesnoth_ai
     from tools.pg_game_pass import GamePass, GamePassConfig, main
     from tools.pg_loss_scale import LossScale
-    from tools.pg_partial import partial_of
+    from tools.pg_partial import drop_partial, partial_of
     games, records, _ = _games_with_results(tmp_path)
     out = tmp_path / "grad.pt"
     partial = partial_of(out)
@@ -511,6 +511,9 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     def timeless(groups):
         return [{k: v for k, v in g.items() if k != "seconds"} for g in groups]
     assert timeless(again["groups"]) == timeless(straight["groups"])
+    # A save that cannot be deleted (Windows, where another program has it open) ends no pass: a folder is as good.
+    partial.mkdir()
+    drop_partial(partial)
 
 
 def test_a_partial_save_is_tied_to_the_kind_of_device_and_to_the_groups_as_dealt(tmp_path):

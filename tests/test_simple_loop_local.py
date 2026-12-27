@@ -5,6 +5,7 @@ and pruning are real. The play's tests (tests/test_simple_loop_play.py)
 use the fakes and _loop from here."""
 from __future__ import annotations
 
+import io
 import json
 import re
 import subprocess
@@ -187,13 +188,19 @@ def test_the_weights_lambda_reaches_the_pass_and_a_round_records_the_one_its_pas
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):
     """A pass that an exact check refuses writes STOP and ends the run. With
     STOP gone, the run goes on at that pass: no game is played again and no
-    finished round repeated."""
-    fake = FakeTools(fail={"round 2 pass": sl.PASS_REFUSED})
-    loop = _loop(tmp_path, fake, "--max-rounds", "3")
+    finished round repeated. What a person wrote in STOP while the pass ran
+    stays there, above the run's own reason."""
+    class Stopped(FakeTools):
+        def __call__(self, out, name, *rest, **kw):
+            if name == "round 2 pass":
+                (Path(out) / "STOP").write_text("I want the card\n", encoding="utf-8")
+            return super().__call__(out, name, *rest, **kw)
+    loop = _loop(tmp_path, Stopped(fail={"round 2 pass": sl.PASS_REFUSED}), "--max-rounds", "3")
     with pytest.raises(sl.RunFailed, match="exact check"):
         loop.run()
     stop = loop.out / "STOP"
-    assert "round 2's pass" in stop.read_text(encoding="utf-8")
+    said = stop.read_text(encoding="utf-8").split("A STOP stood here when the run wrote: ")
+    assert said[0].strip() == "I want the card" and said[1].startswith("round 2's pass ended")
     with pytest.raises(lm.Stopped):
         _loop(tmp_path, FakeTools(), "--max-rounds", "3").run()
     stop.unlink()
@@ -291,6 +298,36 @@ def test_a_pass_walks_back_over_the_memories_its_rounds_play_kept(tmp_path):
     assert all("--log-memories" in by_name[f"round 2 games ({name})"] for name in ("self", "past"))
     assert "--played-memories" in by_name["round 2 pass"]
     assert not list(loop.out.glob("round_*/" + sl.PLAYED_MEMORIES))
+
+
+def test_a_file_that_cannot_be_deleted_waits_for_the_next_rounds_prune(tmp_path, monkeypatch):
+    """Windows refuses to delete a file another program has open. The run
+    goes on, says so, and the next round deletes it."""
+    unlink, refused = Path.unlink, []
+
+    def held_open_in_round_1(path, missing_ok=False):
+        if path.exists() and not any(r.name == path.name for r in refused):
+            refused.append(path)
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        unlink(path, missing_ok=missing_ok)
+    monkeypatch.setattr(Path, "unlink", held_open_in_round_1)
+    loop = _loop(tmp_path, FakeTools(), "--max-rounds", "4", "--played-memories")
+    assert loop.run() == 0
+    assert {p.name for p in refused} == {"grad.pt", "adam.pt", "pi.pt", "game_x_1.side1.memory.npy"}
+    assert not any(p.exists() for p in refused)
+    assert "left for the next round's prune" in (loop.out / "runner.log").read_text(encoding="utf-8")
+
+
+def test_a_letter_the_console_lacks_ends_no_run(tmp_path, monkeypatch):
+    """A runner's output goes to a file in Windows' code page, and its log
+    may name a program of the user's: the log has the name, the output an
+    escape of it."""
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    lm.log(tmp_path, "not started, the GPU is in use by \u65e5\u672c.exe")
+    console.flush()
+    assert "by \u65e5\u672c.exe" in (tmp_path / "runner.log").read_text(encoding="utf-8")
+    assert b"by \\u65e5\\u672c.exe" in console.buffer.getvalue()
 
 
 def test_a_round_short_of_its_games_is_played_again_once_then_refused(tmp_path):
@@ -442,7 +479,21 @@ def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_c
     assert sl.main(base + ["--lr", "1e-5", "--lam", "0.99"]) == 0
     with pytest.raises(SystemExit, match="CONFIG_DIFFERS.*past_games"):
         sl.main(base + ["--lr", "1e-5", "--past-games", "0"])
-    (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-8")
+    # The matches of a run are against one player. A folder from before the entry gets it, and one that newer code
+    # gave an entry is not refused by this one: the run can come back from that code.
+    path = tmp_path / "run" / "config.json"
+    held = json.loads(path.read_text(encoding="utf-8"))
+    for text in ({k: v for k, v in held.items() if k != "reference"}, {**held, "of_newer_code": 1}):
+        path.write_text(json.dumps(text), encoding="utf-8")
+        assert sl.main(base + ["--lr", "1e-5"]) == 0
+        assert json.loads(path.read_text(encoding="utf-8")) == {**text, **held}
+    said = (path.parent / "runner.log").read_text(encoding="utf-8")
+    assert "new entry from this start on: {'reference'" in said
+    assert "entries that this code does not compare: {'of_newer_code': 1}" in said
+    with monkeypatch.context() as m, pytest.raises(SystemExit, match="CONFIG_DIFFERS.*reference"):
+        m.setattr(sl.reference_player, "load", lambda: {"label": "new", "checkpoint_sha256": "f" * 64, "decode": {}})
+        sl.main(base + ["--lr", "1e-5"])
+    (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-16")          # as PowerShell's `>` writes it
     assert sl.main(base + ["--lr", "1e-5"]) == sl.EXIT_STOP
 
 

@@ -4483,10 +4483,103 @@ session to read it.
       lost a piece in 40 of 21,000. In the copy with one group held back,
       0 of 500 calls against 500 of 500. The run goes on from step
       10,023 on 8cdf1630 in the faster mode (14:36).
-    - **Read after it (17:35): the mend costs no time that shows.** Steps
+    - **Read after it (17:30): the mend costs no time that shows.** Steps
       10,024 to 10,123, all with their layers together, took 87.3 ± 2.1 ms a
       decision against 87.5 ± 0.5 (`leg_end.py`). A time step took
       328 ± 6 ms, against 328 ± 2 over the tenth leg.
+24. **2026-12-27, 21:22 (target: before step 7, at a later move of the pin).
+    Most of what could have stranded the own games is mended before they
+    begin.**
+    - **Why.** Step 7 follows the teaching by itself and has no last round, so
+      for weeks nobody may be there when something goes wrong. Four readers
+      went over the switch and the first weeks, each checked by a second, with
+      the real chain and runners on stand-in tools. The planned path was right.
+      Some rare events would have stopped the run for good, or sent it back to
+      the teaching.
+    - **What changes** (branch `fix/self-play-unattended`). No game, gradient,
+      step or match is computed otherwise.
+      - **The log.** A runner's line that names a program with a letter that
+        Windows' code page lacks no longer ends the run. This holds for the
+        teaching too.
+      - **Killed games.** A game killed past its time (60 minutes) no longer
+        keeps its set from being resumed. A set short of more than two games is
+        played once more, its killed games too, before the run stops.
+      - **Time limits** are read on a clock that stands still while the machine
+        sleeps. A night that the machine slept would have cut a pass or a match,
+        and so ended the run. What the card does across a sleep has not been
+        tried.
+      - **Files held open.** A file that another program has open for a moment no
+        longer ends the run when it is deleted: an old round's files, a killed
+        game's result, the pass's save.
+      - **The chain.** Once the loop has begun, a start of the chain goes
+        straight on with it, from the loop's own copy of its start network. It
+        asked for the parts before at each start: with the teaching's folder
+        gone, it would have taught from the fresh network again.
+      - **`LAUNCH_WAIT`** in the teaching's folder at the switch is copied into
+        the loop's, where it holds until it is removed. Before, it kept the loop
+        out of the faster mode until it was removed and the chain started again.
+      - **STOP.** One in the teaching's folder during its last match holds the
+        loop back. One that a person writes stays above the reason that the run
+        writes itself, in the teaching's folder too.
+      - **`scripts/move_pin.py`** takes the loop's folder too. It goes back to
+        the old commit unless the new one has played a round's games, done a pass
+        and taken an optimizer's step (`done_so_far`), also where the teaching
+        goes over to the loop meanwhile. Two stops made without this program have
+        left the teaching standing for hours.
+      - **`config.json`** names the reference player. A pin with another one is
+        refused: matches against a stronger reference would have read as a loss
+        and fired the kill criterion.
+    - **How it was checked.** Two readers tried to break the first form
+      (2a4da008) and two the second (1e0620ea). They found more ways that could
+      leave the run standing, most of them in what the forms had added. All but
+      one are mended, with tests (5144bef2). The one left: `move_pin.py` is not
+      for a commit that changes the rules or what the network reads, which comes
+      between two rounds, by hand. The full test run then failed that form's time
+      limits, which left the runner's own checks out of a tool's time; 81f161c2
+      mends it. The readers' own scenes, run again on the last form, end as they
+      should.
+    - **What stays as it is.**
+      - A failed pass or step stops the run with a STOP that names the part.
+      - A wait for the card has no limit. The loop's `runner.log` names the
+        program that has it.
+      - Files are not flushed to the disk before they take their names. It would
+        cost about 0.7 minutes a day, where a power cut costs an expected 0.1.
+      - No second trial round is run. It would cost about two hours of the card
+        for sure, which is more than it should save. The session watches the first
+        round instead.
+    - **Running the own games:**
+      - **To stop them:** a STOP in the loop's folder (`large_network\loop`). It
+        is read between two of its programs, up to 75 minutes later, or about 90
+        while `LAUNCH_WAIT` stands.
+      - **When they stand:** the loop's STOP names the part, and the round's
+        `round_NNNN.log` the cause. Without a STOP the reason is at the end of
+        `chain_20261207\7_own_games.log`, `chain_20261207.console.log` or
+        `chain_20261207\restart_task.log`. A match that stopped itself leaves a
+        second STOP, in `loop\matches\step_NNNN`. Once the cause is dealt with and
+        every STOP is gone, the task "Wesnoth AI - restart training at sign-in"
+        starts the run.
+      - **After a power cut** a pass may not read its files. Then that round's
+        `games_*\*.memory.npy` and `grad.partial.pt` go, before `LAUNCH_WAIT` and
+        the STOP do. For a `grad.json` that does not read, it is `rNNNN_pass.done`,
+        `grad.pt` and `grad.json`.
+      - **Main memory.** With 64 games at a time, a round's larger set and a match
+        start only with 19,200 MB free. Refused twice, the run ends with a STOP
+        that counts missing games. So nothing of the session's over 15 GB runs
+        beside it.
+      - **Item 21's rule** on the rate is read after each match, by
+        `training/metrics/own_games_rate_20261225/line.py`. No runner does it.
+      - **Back to the teaching,** after a switch by hand and while stored games
+        are left: a STOP in the loop's folder; once the run has ended, the
+        teaching's `ENDED` deleted, then the loop's folder moved away (a
+        `LAUNCH_WAIT` in it copied to the teaching's first), and the task started.
+        With no stored games left, this begins the loop anew.
+      - **What must stay on the disk.** Until the loop has begun (its
+        `r0000_step.done`): the teaching's folder, the small loop's, the chain's,
+        and the two start networks. Always: `training\checkpoints\own2.pt` in the
+        pinned worktree, which git does not hold.
+    - **The way back** is 8cdf1630 until the loop has begun. Code from before this
+      departure refuses the loop's `config.json`, so afterwards it is a commit of
+      this departure or a later one.
 
 ## Results
 
