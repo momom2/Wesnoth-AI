@@ -10086,3 +10086,67 @@ they raise it.
     12 steps since took 84.8 ms a decision. `scripts/move_pin.py` had refused
     this stop: it asked for `LEG_OPEN`, which only the faster mode writes. It
     asks now whether the teaching's tool is alive (0.62.6).
+- **2026-12-27, 13:22: after 10,000 steps the larger network plays 111.2 ± 12.9
+  Elo above the reference player, where about +122 was forecast.** That is
+  within the forecast's error (14), and 2 Elo under step 9,000's +113.1: the
+  last three matches show no gain beyond their errors. What is taught does not
+  change.
+  - **The match.** The 0.998 average of the weights won 524 of 800 games, all
+    decided, in 70 minutes (12:12 to 13:22). It draws its moves at temperature
+    1, the reference plays its pinned decode, both in fp16.
+  - **Against step 9,000's match:** -1.9 Elo, with an error of 18, or 15 when
+    the seeds they share are counted
+    (`training/metrics/ema_match_20261221/pair_ema_010000.txt`).
+  - **Two readings of its progress do not agree, and one leg does not settle
+    which is right:**
+    - on the held-out games the average's KL from the players fell by 0.007
+      nats (0.463 to 0.456), where the forecast had 0.017 to 0.021 and the
+      three legs before gave 0.037, 0.030 and 0.024;
+    - on the games it was being taught, each new to it, the network's own KL
+      fell by 0.028 ± 0.006, on the course of the three legs before (0.040,
+      0.036 and 0.032).
+  - **Forecast of the eleventh leg's match, written at 13:43, six steps into
+    the leg:** about +119. One standard deviation is about 14, the match's own
+    error counted, so a reading under +91 or over +147 would be a surprise.
+    - By the held-out games the average then stands at about +124 at step
+      15,000 and +130 when the stored games run out, where step 9,000's
+      forecast had +141 and +158
+      (`training/metrics/self_play_timing_20261222/from_average_10000.txt`).
+    - By the course on the taught games it stands at about +143 (+128 to
+      +155) and +169 (`two_models.py` there, run on this day's log).
+  - **How close the network comes to the players' moves** (the KL;
+    `leg_end.py`):
+    - on the games it was being taught, in means of 200 steps: 0.545, 0.519,
+      0.536, 0.542 and 0.536 (the ninth leg ended at 0.553);
+    - on the held-out games, every 100 steps: 0.580, 0.571, 0.583, 0.603,
+      0.600, 0.596, 0.610, 0.585, 0.599 and 0.581;
+    - the average on the same games: 0.454 at step 9,500 and 0.456 at 10,000.
+  - **The win estimate:** its gap to the players on the games it was being
+    taught moves by -0.0042 ± 0.0015 per 1,000 steps since step 3,000
+    (`log_gap.py`), from 0.191 over the ninth leg to 0.179 over this one: too
+    slow to matter. On the held-out games it reads 0.708 ± 0.013 over the leg,
+    and 0.713 ± 0.013 over the leg before.
+  - **The time:** 26.4 hours of steps in 37.9 of clock, for 1,041,259
+    decisions, 10,390,760 in all, at chunk 341 of the stored games' 838.
+    - A decision took 87.5 ± 0.5 ms (96.2 by the sums over the ninth leg, 91.2
+      over this one).
+    - The tool stood aside for the user's programs six times, 7 hours 36
+      minutes in all. The rest of the clock is the session's stops of the
+      night of December 26 and the restart of the machine that day.
+  - **The averages** cost 0.66% of the steps' time (line (e), limit 2.5%),
+    their probes 0.52% (line (a), limit 2%), and 0.54 s at most for a swap (line
+    (d), limit 5 s): they are read every 500 steps now. The guard on the
+    tool's memory read 8,369 and 9,822 MB at steps 9,500 and 10,000, under its
+    10,800. The 0.998 average stands 0.135 ± 0.004 nats closer to the players
+    than the last weights over its 16 readings, and that is its rule's answer:
+    it fires, for a match that was played at step 7,000.
+  - **One step was computed twice** because a gradient passed what 16-bit
+    numbers hold: 9,697.
+  - **The card:** no display reset, no start of the display driver, no warning in
+    the tool's log. The tool held 3,903 MB at most. Item 19's speed line is not
+    read yet: 35 of its 100 steps.
+  - **31 steps were computed again after a stop, and one of them did not come
+    out the same.** At step 9,551 the losses agree to the bit and the encoder's
+    update does not, so step 9,552's losses are 5 to 16 parts in a million
+    apart. By change 6 of item 16 the run waits at each launch from the stop of
+    13:36 on (step 10,006), until the cause is found and recorded.

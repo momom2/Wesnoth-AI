@@ -1,0 +1,7 @@
+ema_010000: +111.2 +- 12.9 Elo, 524 of 800 decisive games, 0 without a result, complete True, ['raw:t1 against raw:t0+eo-1.5']
+ema_009000: +113.1 +- 12.9 Elo, 526 of 800 decisive games, 0 without a result, complete True, ['raw:t1 against raw:t0+eo-1.5']
+difference -1.9 +- 18.3 (the matches as independent), line 36.5
+800 games shared by seed and side, dealt alike: True
+wins a game 0.6550 and 0.6575: -0.0025 +- 0.0198 (-0.13 errors); results correlated +0.31, so the difference's error is about 15.2 Elo
+ema_010000: ended by {'leader_killed': 800}, 17.9 turns, decisions a game 235 against 221, checkpoint ['f0cf3ece74b0'], code ['0.60.7']
+ema_009000: ended by {'leader_killed': 800}, 18.1 turns, decisions a game 238 against 223, checkpoint ['3b3c55df65f8'], code ['0.58.0']

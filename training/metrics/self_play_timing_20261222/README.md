@@ -80,6 +80,17 @@ would come within 5 Elo of the small network after 4.7 weeks (2.3 to 6.5),
 against 6.3 from the last weights, and after 6.7 (3.3 to 9.4) with the win
 estimate as it stands. So nothing below moves.
 
+**And on 2026-12-27, with step 10,000's match** (+111.2 ± 12.9;
+`from_average_10000.txt`): the average's KL on the held-out games fell by 0.007
+nats over that leg, so its forms now give +124 (+117 to +130) at step 15,000 and
++130 at the stored games' end, and 5.5 weeks (2.8 to 7.4) to within 5 Elo of the
+small network, or 7.8 (4.0 to 10.9) with the win estimate as it stands. The
+games being taught still show the old course: `two_models.py`, run again on that
+day's log, gives +143 (+128 to +155) and +169. Its costs of a date are what they
+were, to 3 Elo. By the held-out games copying would bring some 2 Elo a day from
+here to step 15,000, about what self-play is expected to: the date matters
+little by them too.
+
 - **At step 15,000 the average would stand at about +140** (+120 to +152),
   the last weights at about +97 (+73 to +111). The average's own KL on the
   probe falls 0.036 nats a leg now, eight fits give the form of its slowing,
@@ -155,4 +166,4 @@ Elo by itself.
 - `catchup.py`: the rounds from one level to another.
 - `from_average.py [LAST]`: the same from the averaged weights, with the run
   as it stood at step LAST (`from_average.txt` at step 7,000,
-  `from_average_8000.txt`, `from_average_9000.txt`).
+  `from_average_8000.txt`, `from_average_9000.txt`, `from_average_10000.txt`).
