@@ -86,6 +86,22 @@ def test_a_game_killed_past_its_time_is_a_missing_game(tmp_path):
     assert slp.count_results(d) == 2
 
 
+def test_a_killed_games_result_that_is_held_open_stays_a_missing_game(tmp_path, monkeypatch):
+    """Windows refuses to delete a file another program has open. The other
+    killed games are played again, and the count decides."""
+    unlink, refused = Path.unlink, []
+
+    def held(path, missing_ok=False):
+        if path.name.startswith("game_x_") and path.name.endswith(".json") and refused in ([], [path]):
+            refused[:] = [path]
+            raise PermissionError(13, "The process cannot access the file", str(path))
+        unlink(path, missing_ok=missing_ok)
+    monkeypatch.setattr(Path, "unlink", held)
+    fake = TimedOut(slp.LOST_MAX + 1, plays=1)
+    assert _loop(tmp_path, fake, "--max-rounds", "1").run() == 0
+    assert refused and fake.held == [0, GAMES - PAST - slp.LOST_MAX]
+
+
 def test_a_games_time_limit_sits_within_the_plays_budget(tmp_path):
     """At the default cut (45 min) the play's budget is 35 min, and a
     game's limit is that budget, not GAME_TIMEOUT_MIN, which could never

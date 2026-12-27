@@ -321,7 +321,7 @@ class Loop:
             if why:
                 if guard is None:
                     self.waits.put_back(why)
-                (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+                self.write_stop(why)
                 raise Stopped(why)
             if stopped is not None:
                 raise Stopped(f"STOP found while {name} waited for the GPU") from stopped
@@ -351,8 +351,17 @@ class Loop:
                            did="finished", stall_min=self.pass_stall_min, ordinary=(0,), own_stops=(PASS_REFUSED,),
                            driver=self.driver, settle_s=self.settle_s)
 
+    def write_stop(self, why: str) -> None:
+        """`why` in the STOP file. One that a person wrote there since the
+        last look, be it empty, stays above it, and the words between tell
+        it from the run's own, which scripts/move_pin.py may remove."""
+        stop = self.out / "STOP"
+        before = "\nA STOP stood here when the run wrote: " if stop.exists() else ""
+        with open(stop, "a", encoding="utf-8") as f:
+            f.write(f"{before}{why}\n")
+
     def fail(self, why: str) -> None:
-        (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+        self.write_stop(why)
         raise RunFailed(why)
 
     # ---- a round ----------------------------------------------------------------
@@ -508,7 +517,7 @@ class Loop:
                            rode_out=lambda: len(driver_ends(d)))
         if rc == EXIT_HALTED:
             why = f"the match at step {k} stopped itself (rc {EXIT_HALTED})"
-            (self.out / "STOP").write_text(why + "\n", encoding="utf-8")
+            self.write_stop(why)
             raise Stopped(why)
         result = _read_json(d / "result.json", None)
         if rc != 0 or result is None or result.get("elo") is None or not result.get("complete"):
@@ -526,7 +535,7 @@ class Loop:
                       f"({result['wins']} of {result['decisive']} decisive games)")
         why = kill_reason(matches)
         if why:
-            (self.out / "STOP").write_text(f"kill criterion: {why}\n", encoding="utf-8")
+            self.write_stop(f"kill criterion: {why}")
             log(self.out, f"KILL CRITERION: {why}")
             raise SystemExit(EXIT_KILL)
 
@@ -563,14 +572,18 @@ class Loop:
 def check_config(out: Path, config: dict) -> None:
     """The run's configuration in out/config.json: written at the first
     start, and a later start with another one is refused. An entry that
-    the file lacks, as one from before the code named it does, is added."""
+    only this code names is added to the file, and one that only the file
+    has stays there: the run can go to newer code and come back."""
     path = out / "config.json"
     saved = _read_json(path, {})
-    diff = {k: (saved[k], config.get(k)) for k in sorted(saved) if saved[k] != config.get(k)}
+    diff = {k: (saved[k], config[k]) for k in sorted(saved) if k in config and saved[k] != config[k]}
     if diff:
         raise SystemExit(f"CONFIG_DIFFERS: {out} was started with another configuration: {diff}")
-    if saved != config:
-        _write_json(path, config)
+    added = {k: v for k, v in config.items() if k not in saved}
+    if added:
+        _write_json(path, {**saved, **added})
+    if saved and added:
+        log(out, f"config.json has a new entry from this start on: {added}")
 
 
 def reference() -> str:

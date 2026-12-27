@@ -188,13 +188,19 @@ def test_the_weights_lambda_reaches_the_pass_and_a_round_records_the_one_its_pas
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):
     """A pass that an exact check refuses writes STOP and ends the run. With
     STOP gone, the run goes on at that pass: no game is played again and no
-    finished round repeated."""
-    fake = FakeTools(fail={"round 2 pass": sl.PASS_REFUSED})
-    loop = _loop(tmp_path, fake, "--max-rounds", "3")
+    finished round repeated. What a person wrote in STOP while the pass ran
+    stays there, above the run's own reason."""
+    class Stopped(FakeTools):
+        def __call__(self, out, name, *rest, **kw):
+            if name == "round 2 pass":
+                (Path(out) / "STOP").write_text("I want the card\n", encoding="utf-8")
+            return super().__call__(out, name, *rest, **kw)
+    loop = _loop(tmp_path, Stopped(fail={"round 2 pass": sl.PASS_REFUSED}), "--max-rounds", "3")
     with pytest.raises(sl.RunFailed, match="exact check"):
         loop.run()
     stop = loop.out / "STOP"
-    assert "round 2's pass" in stop.read_text(encoding="utf-8")
+    said = stop.read_text(encoding="utf-8").split("A STOP stood here when the run wrote: ")
+    assert said[0].strip() == "I want the card" and said[1].startswith("round 2's pass ended")
     with pytest.raises(lm.Stopped):
         _loop(tmp_path, FakeTools(), "--max-rounds", "3").run()
     stop.unlink()
@@ -473,11 +479,15 @@ def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_c
     assert sl.main(base + ["--lr", "1e-5", "--lam", "0.99"]) == 0
     with pytest.raises(SystemExit, match="CONFIG_DIFFERS.*past_games"):
         sl.main(base + ["--lr", "1e-5", "--past-games", "0"])
-    # The matches of a run are against one player. A folder from before the entry gets it.
+    # The matches of a run are against one player. A folder from before the entry gets it, and one that newer code
+    # gave an entry is not refused by this one: the run can come back from that code.
     path = tmp_path / "run" / "config.json"
     held = json.loads(path.read_text(encoding="utf-8"))
-    path.write_text(json.dumps({k: v for k, v in held.items() if k != "reference"}), encoding="utf-8")
-    assert sl.main(base + ["--lr", "1e-5"]) == 0 and json.loads(path.read_text(encoding="utf-8")) == held
+    for text in ({k: v for k, v in held.items() if k != "reference"}, {**held, "of_newer_code": 1}):
+        path.write_text(json.dumps(text), encoding="utf-8")
+        assert sl.main(base + ["--lr", "1e-5"]) == 0
+        assert json.loads(path.read_text(encoding="utf-8")) == {**text, **held}
+    assert "new entry from this start on: {'reference'" in (path.parent / "runner.log").read_text(encoding="utf-8")
     with monkeypatch.context() as m, pytest.raises(SystemExit, match="CONFIG_DIFFERS.*reference"):
         m.setattr(sl.reference_player, "load", lambda: {"label": "new", "checkpoint_sha256": "f" * 64, "decode": {}})
         sl.main(base + ["--lr", "1e-5"])

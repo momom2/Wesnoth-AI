@@ -137,6 +137,10 @@ def load_partial(partial: Path, mine: Dict) -> Optional[Dict]:
 
 def drop_partial(partial: Path) -> None:
     """A partial save, and one cut short while it was written: the pass
-    they were of has its result."""
+    they were of has its result. One that another program holds open is
+    left where it is: the result stands, and no later round reads it."""
     for path in (partial, _tmp(partial)):
-        path.unlink(missing_ok=True)
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as e:
+            log.warning("a partial save is left behind: %s", e)

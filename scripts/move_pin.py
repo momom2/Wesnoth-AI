@@ -6,16 +6,17 @@ The run's folder is the teaching's, or the one of the network's own games
 (scripts/simple_loop_local.py, "the loop"). The program writes a STOP
 there, waits until the run's programs have ended, checks the new commit
 out, removes the STOP and starts the run's scheduled task. Then it watches
-until the run has done something: a step of the teaching, or a part of the
-loop (a round's games, its pass, or a match). Where the run ends before
-that, the old commit comes back and the task is started again. Start it
-outside any session: closing a session ends the tasks it started.
+until the new commit has shown that it works: a step of the teaching, or a
+pass and an optimizer's step of the loop (`done_so_far`). Where the run ends
+before that, the old commit comes back and the task is started again. Start
+it outside any session: closing a session ends the tasks it started.
 
 The teaching reads the STOP between two steps, the loop between two of its
-programs: up to an hour and a quarter later. A pass of the loop that was
-stopped for the user's programs has saved what it had summed, and only the
-same code takes that up: a move to another commit deletes the save, and
-the pass starts over.
+programs: up to an hour and a quarter later. The watch on the loop then
+takes up to a whole round, and a match where one is due. A pass of the loop
+that was stopped for the user's programs has saved what it had summed, and
+only the same code takes that up: a move to another commit deletes the save,
+and the pass starts over.
 
 A program named after `--` has the card between the run's end and its start,
 for JOB_S at most, whatever comes of it. A display reset meanwhile writes
@@ -123,12 +124,13 @@ def is_loop(run: Path) -> bool:
     return (run / "r0000_step.done").exists()
 
 
-def done_so_far(run: Path) -> int:
-    """What the run has done, a number that grows: the teaching's last step, or how many parts the loop has marked
-    done. Its optimizer's step is not counted: that one takes seconds, and no card."""
-    if is_loop(run):
-        return sum(not p.name.endswith("_step.done") for p in run.glob("[rm]*_*.done"))
-    return last_step(run)
+def done_so_far(run: Path) -> float:
+    """What the run has done. One more is a step of the teaching, or a pass and an optimizer's step of the loop, half
+    each: games alone show little, since the pass is what checks them. The loop beside the teaching counts too: it
+    begins where the stored games run out, and no step comes after that."""
+    loop = run if is_loop(run) else run.with_name("loop")
+    rounds = sum(p.name.endswith(("_pass.done", "_step.done")) for p in loop.glob("r*.done")) / 2
+    return rounds if loop == run else last_step(run) + rounds
 
 
 def wait(until, seconds: float) -> bool:
@@ -191,15 +193,14 @@ def starts(worktree: Path, commit: str, run: Path) -> bool:
     """With no program of the run alive: the commit checked out (-f: the
     tree was read clean before the STOP, so this undoes only a checkout that
     stuck half-way), the STOP removed, the task started until the run is
-    alive. Whether it lives until it has done something (`done_so_far`),
-    however long it waits for the card."""
-    if not at(worktree, commit):
-        for save in run.glob("round_*/grad.partial.pt*"):
-            save.unlink()
-            say(f"{save} is deleted: only the code that wrote it goes on from it")
-
+    alive. Whether it lives until it has shown that it works
+    (`done_so_far`), however long it waits for the card."""
     def out():
-        git(worktree, "checkout", "-q", "-f", "--detach", commit, check=False)
+        if not at(worktree, commit):
+            for save in run.glob("round_*/grad.partial.pt*"):
+                save.unlink()
+                say(f"{save} is deleted: only the code that wrote it goes on from it")
+            git(worktree, "checkout", "-q", "-f", "--detach", commit, check=False)
         return at(worktree, commit)
     if not wait(out, CHECKOUT_S):
         raise RuntimeError(f"the worktree is not the clean {commit} after its checkouts")
@@ -215,11 +216,14 @@ def starts(worktree: Path, commit: str, run: Path) -> bool:
     else:
         return False
     say(f"the run is alive on {commit}")
-    unit = "part of the loop" if is_loop(run) else "step"
-    while not wait(lambda: done_so_far(run) > before[0] or ended(), SAY_S):
-        say(f"the run is alive and has done no {unit} yet: watching on")
-    lives = wait(lambda: done_so_far(run) > before[0], 2 * LOOK_S)
-    say(f"a {unit} is done" if lives else f"the run has ended before a {unit}")
+    unit = "a pass and a step of the loop" if is_loop(run) else "a step"
+
+    def works():
+        return done_so_far(run) >= before[0] + 1
+    while not wait(lambda: works() or ended(), SAY_S):
+        say(f"the run is alive, {unit} is still to come: watching on")
+    lives = wait(works, 2 * LOOK_S)
+    say(f"done since: {unit}" if lives else f"the run has ended before {unit}")
     return lives
 
 
