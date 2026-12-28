@@ -175,11 +175,12 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
+from tools.turn_walk import TurnWalk  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
-    action_log_probs, both_sides_estimates, lambda_weights, value_cross_entropy,
+    READINGS, add_readings, both_sides_estimates, lambda_weights, signed_loss,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
@@ -261,19 +262,6 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
     return out, others
 
 
-def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor) -> None:
-    """One time step's readings added into a group's `sums` in place. The
-    maximum is written into its element: assigned, it would be copied there,
-    a card-to-card copy, which --wait-copies-only waits for
-    (training/metrics/one_copy_staging_20261218/DESIGN.md, note 1)."""
-    sums[0] += diff.abs().sum()
-    torch.maximum(sums[1], diff.abs().max(), out=sums[1])
-    sums[2] += diff.sum()
-    sums[3] += (diff * diff).sum()
-    sums[4] += ce.sum()
-    sums[5] += error.sum()
-
-
 class _HeldMemories:
     """The memories a recomputed step reads, for its two forwards: the
     router's tensor, in the graph, for the first; from `release` on, a copy
@@ -330,6 +318,11 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = LossScale() if config.fp16 else None
+        # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
+        self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
+                               recompute=self.recompute, value_loss=config.value_loss) if self.model.turn_form else None)
+        if self.turns is not None and config.played_memories:
+            raise ValueError("the play keeps no memories of a network that reads a side's turn as one sequence")
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -373,17 +366,7 @@ class GamePass:
             with self.model.keeping_head_inputs(sink):
                 out = self.model.forward_embedded(streams, memory=mems, packed=self.config.packed)
             value_logits = self.model.value_logits_detached(sink[-1]) if self.config.value_loss else None
-        out = out.float32()
-        lp = action_log_probs(out, batch)
-        loss = -(w * lp).sum()
-        ce = torch.zeros(len(w), dtype=torch.float64, device=self.device)
-        if value_logits is not None:
-            rows = value_cross_entropy(value_logits.float(), z)
-            loss = loss + rows.sum()
-            ce = rows.detach().double()
-        with torch.no_grad():
-            diff = logged - lp.detach().double()
-            error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
+        loss, diff, ce, error = signed_loss(out.float32(), value_logits, batch, w, z, logged)
         return loss, out.memory_padded, diff, ce, error
 
     def _rows_of(self, group: Sequence[GameSide]) -> Tuple[List, List, Tuple[float, float]]:
@@ -414,10 +397,13 @@ class GamePass:
     def _forward_group(self, group: Sequence[GameSide]) -> Tuple[torch.Tensor, Dict]:
         """The group's loss, every game-side from its first decision to its
         last, and its readings."""
-        router = PGMemoryRouter(self.model, self.device, {})
         rows, weights, squares = self._rows_of(group)
+        if self.turns is not None:
+            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group])
+            return total, {**readings, "squares": squares}
+        router = PGMemoryRouter(self.model, self.device, {})
         total = torch.zeros((), device=self.device)
-        sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
+        sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
         n = shadow = steps_run = 0
         for t in range(max(len(r) for r in rows)):
             live = [i for i, r in enumerate(rows) if t < len(r)]
@@ -433,7 +419,7 @@ class GamePass:
                 loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
             total = total + loss
             router.wrote(steps, mem_padded, [p.shadow for p in positions])
-            _add_readings(sums, diff, ce, error)
+            add_readings(sums, diff, ce, error)
             n += len(live)
             shadow += sum(p.shadow for p in positions)
             steps_run += 1
@@ -459,7 +445,7 @@ class GamePass:
         first = [next((t for t, p in enumerate(r) if not p.shadow), len(r)) for r in rows]
         owed, after = (torch.zeros(len(group), slots, d, device=self.device) for _ in range(2))
         total = torch.zeros((), device=self.device)
-        sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
+        sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
         # A side's largest difference between a memory written and the next one read, and its memory's own changes.
         apart, changed = (torch.zeros(len(group), dtype=torch.float64, device=self.device) for _ in range(2))
         n = shadow = 0
@@ -485,7 +471,7 @@ class GamePass:
                 changed.index_add_(0, at, own)
                 after.index_copy_(0, at, memory)
             total += loss.detach()
-            _add_readings(sums, diff, ce, error)
+            add_readings(sums, diff, ce, error)
             n += len(live)
             shadow += sum(p.shadow for p in positions)
         writes = torch.tensor([sum(not p.shadow for p in r[:-1]) for r in rows])

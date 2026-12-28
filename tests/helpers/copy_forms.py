@@ -35,7 +35,7 @@ from torch.utils._python_dispatch import TorchDispatchMode
 _NEG_INF = float("-inf")
 
 # The functions, new and old, at whose lines the copies were made.
-SITES = ("_log_softmax_masked", "log_softmax_masked", "action_log_probs", "_add_readings", "add_readings")
+SITES = ("_log_softmax_masked", "log_softmax_masked", "action_log_probs", "add_readings")
 
 
 def log_softmax_masked(logits: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
@@ -68,8 +68,7 @@ def old_forms() -> Dict[Tuple[object, str], object]:
     return {(own_loss, "_log_softmax_masked"): log_softmax_masked,
             (pg_loss, "_log_softmax_masked"): log_softmax_masked,
             (pg_loss, "action_log_probs"): action_log_probs,
-            (game_pass, "action_log_probs"): action_log_probs,
-            (game_pass, "_add_readings"): add_readings}
+            (game_pass, "add_readings"): add_readings}
 
 
 @contextmanager

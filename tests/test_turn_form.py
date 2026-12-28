@@ -232,26 +232,10 @@ def test_the_laws_kl_is_that_of_the_enumerated_actions():
 
 # ---- play is what a pass over the turns computes ----------------------------
 
-@functools.lru_cache(maxsize=None)
-def _played():
-    """Two games of a turn-form network, the second with two of its recruits refused."""
-    import atexit
-    import shutil
-    import tempfile
-    from helpers import pg_games
-    root = Path(tempfile.mkdtemp(prefix="turn_games_"))
-    atexit.register(shutil.rmtree, root, True)
-    vocab, encoder, model = pg_games.tiny_network(turn_form=True)
-    with torch.no_grad():
-        model.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(3))
-    checkpoint = pg_games.save_network(root / "net.pt", vocab, encoder, model)
-    records = pg_games.selfplay_games(checkpoint, root / "games", [(1, 13), (1, 52)], {52: (0, 2)})
-    return SimpleNamespace(root=root, vocab=vocab, encoder=encoder, model=model, records=records, checkpoint=checkpoint)
-
-
 def test_a_played_game_is_what_a_pass_over_its_turns_computes():
+    from helpers.pg_games import played_turn_games
     from tools.pg_positions import positions_of, read_record
-    games = _played()
+    games = played_turn_games()
     refused = longest = 0
     for stem, path in games.records.items():
         for rows in positions_of(read_record(path), *games.vocab, game=stem).sides.values():

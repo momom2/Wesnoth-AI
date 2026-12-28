@@ -32,21 +32,25 @@ OUTCOMES = {"g0": "win", "g1": "loss", "g2": "cap"}
 
 
 def _games_with_results(tmp_path, outcomes=OUTCOMES):
-    """The suite's games copied with side A's results rewritten, the
-    records' winners with them: (the suite, {game: record path}, {(game,
-    side): z})."""
+    """The suite's games with side A's results rewritten: (the suite,
+    {game: record path}, {(game, side): z})."""
     from helpers.pg_games import played_games
+    games = played_games()
+    return games, *with_results(games.records, {games.names[n]: o for n, o in outcomes.items()}, tmp_path / "games")
+
+
+def with_results(played, outcomes, dst):
+    """The games of `played` ({game: record path}) copied to `dst` with side
+    A's results `outcomes` ({game: result}) in place of their own, the
+    records' winners with them: ({game: record path}, {(game, side): z})."""
     from tools.game_record import GameRecordLog
     from tools.pg_positions import read_record, result_path
-    games = played_games()
-    dst = tmp_path / "games"
     dst.mkdir(parents=True)
-    for f in games.games.iterdir():
+    for f in next(iter(played.values())).parent.iterdir():
         shutil.copy(f, dst / f.name)
-    records = {stem: dst / path.name for stem, path in games.records.items()}
+    records = {stem: dst / path.name for stem, path in played.items()}
     z = {}
-    for name, outcome in outcomes.items():
-        stem = games.names[name]
+    for stem, outcome in outcomes.items():
         path = records[stem]
         res = json.loads(result_path(path).read_text(encoding="utf-8"))
         res["outcome_a"] = outcome
@@ -59,7 +63,7 @@ def _games_with_results(tmp_path, outcomes=OUTCOMES):
             path.unlink()
             GameRecordLog(path).write(rec)
         z[(stem, side_a)], z[(stem, 3 - side_a)] = z_a, -z_a
-    return games, records, z
+    return records, z
 
 
 def _run(games, records, scale=None, **config):
@@ -102,11 +106,10 @@ def _reference(games, records, z, leave_out=(), lam=1.0, both=False):
     parameters that of minus the cross-entropy of its law against z; divided
     by the game-sides."""
     from helpers.pg_games import side_forwards
-    from tools.pg_game_pass import value_cross_entropy
     from tools.pg_pass import load_network
     from tools.pg_positions import positions_of, read_record
     from wesnoth_ai.param_groups import group_of, named_model_parameters
-    from wesnoth_ai.pg_loss import action_log_probs
+    from wesnoth_ai.pg_loss import action_log_probs, value_cross_entropy
     encoder, model = load_network(games.checkpoint, CPU)
     policy, value, sides = torch.zeros(()), torch.zeros(()), 0
     for game, path in records.items():
