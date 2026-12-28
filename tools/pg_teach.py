@@ -251,6 +251,12 @@ def step_readings(r: Dict) -> Dict[str, float]:
     return out
 
 
+def laws_said(row: Dict) -> str:
+    """What a line of the log says of the two KLs, where the loss is theirs."""
+    return (f"KL from the teacher's laws {row['law_kl']:.4f}, its win estimate's {row['value_law_kl']:.4f}; "
+            if "law_kl" in row else "")
+
+
 class TeachPass(GamePass):
     """The loop's pass with weight 1 on every decision, on a network held in
     memory, over the game-sides `players` names (game -> the sha256 of the
@@ -607,14 +613,16 @@ class Teaching:
         self.probes[self.step] = row
         if first:                                   # after the row is kept; later readings count nothing
             self._replayed("the probe's games", probe_pass.loader)
-        log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
+        log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; %spolicy CE %.4f, KL from the players "
                  "%.4f, value CE %.4f (squared error %.3f, the players' %.3f)", self.step, row["game_sides"],
-                 row["decisions"], row["seconds"], row["policy_ce"], row["teacher_kl"], row["value_ce"],
-                 row["value_se"], row["teacher_value_se"])
+                 row["decisions"], row["seconds"], laws_said(row), row["policy_ce"], row["teacher_kl"],
+                 row["value_ce"], row["value_se"], row["teacher_value_se"])
         first = self.probes[min(self.probes)]
-        if row["policy_ce"] > first["policy_ce"]:
-            return (f"the probe at step {self.step} reads the policy's cross-entropy at {row['policy_ce']:.4f} nats "
-                    f"a decision, above the first probe's {first['policy_ce']:.4f} (step {first['step']})")
+        taught, name = (("law_kl", "KL from the teacher's laws") if "law_kl" in row
+                        else ("policy_ce", "cross-entropy"))
+        if row[taught] > first[taught]:
+            return (f"the probe at step {self.step} reads the policy's {name} at {row[taught]:.4f} nats "
+                    f"a decision, above the first probe's {first[taught]:.4f} (step {first['step']})")
         return None
 
     def _held_out(self) -> Tuple[TeachPass, bool]:
@@ -713,9 +721,10 @@ class Teaching:
                            **step_readings(r), **applied, "loss_scale": r["scale"], "seconds": seconds, **layers,
                            "apply_seconds": time.perf_counter() - t0, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
                     self._append("log.jsonl", row)
-                    log.info("step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
+                    log.info("step %d: %d game-sides, %d decisions in %.0f s; %spolicy CE %.4f, KL from the players "
                              "%.4f, value CE %.4f (squared error %.3f, the players' %.3f); lr %.3g, update %.3g",
-                             self.step, len(group), row["decisions"], seconds, row["policy_ce"], row["teacher_kl"],
+                             self.step, len(group), row["decisions"], seconds, laws_said(row), row["policy_ce"],
+                             row["teacher_kl"],
                              row["value_ce"], row["value_se"], row["teacher_value_se"], row["lr"],
                              row["update_norm"])
                     taken += 1

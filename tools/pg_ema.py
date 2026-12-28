@@ -356,9 +356,10 @@ class TeachingEMA:
         self.probed.add((row["step"], row["decay"]))
         raw = row["raw_teacher_kl"]
         log.info("EMA probe at step %d, decay %s (%d updates, mean age %.0f steps): KL from the players %.4f%s; "
-                 "policy CE %.4f, value CE %.4f; %.0f s, %.2f s writing and checking the weights", row["step"],
+                 "%spolicy CE %.4f, value CE %.4f; %.0f s, %.2f s writing and checking the weights", row["step"],
                  row["decay"], row["updates"], row["mean_age"], row["teacher_kl"],
                  "" if raw is None else f" against the weights of record's {raw:.4f} ({row['teacher_kl'] - raw:+.4f})",
+                 "" if "law_kl" not in row else f"KL from the teacher's laws {row['law_kl']:.4f}; ",
                  row["policy_ce"], row["value_ce"], row["seconds"], row["swap_seconds"])
 
     def export(self, checkpoint: Callable[..., Dict], step: int) -> None:
