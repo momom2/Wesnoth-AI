@@ -1,0 +1,132 @@
+[
+ {
+  "name": "old",
+  "rc": 0,
+  "wall_s": 108.1,
+  "ms_a_decision": [
+   8.011,
+   2.344,
+   2.06,
+   2.016
+  ],
+  "decisions": 26087,
+  "replay": 6.117400912480655e-06,
+  "norm": 57.73752947404168,
+  "peak_mb": 1373.61279296875,
+  "against_first": null
+ },
+ {
+  "name": "new",
+  "rc": 0,
+  "wall_s": 101.1,
+  "ms_a_decision": [
+   7.451,
+   2.158,
+   1.913,
+   1.881
+  ],
+  "decisions": 26087,
+  "replay": 6.31559654460363e-06,
+  "norm": 57.74707591920436,
+  "peak_mb": 1373.31201171875,
+  "against_first": {
+   "same_bits": 2,
+   "of": 140,
+   "whole": 0.009438237636640498,
+   "worst": [
+    [
+     6.0898722,
+     "model.actor_head.bias"
+    ],
+    [
+     0.0828835,
+     "encoder.global_proj.bias"
+    ],
+    [
+     0.0525226,
+     "encoder.global_proj.weight"
+    ],
+    [
+     0.0468205,
+     "model.token_kind_embed.weight"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "old",
+  "rc": 0,
+  "wall_s": 108.7,
+  "ms_a_decision": [
+   8.052,
+   2.349,
+   2.057,
+   2.017
+  ],
+  "decisions": 26087,
+  "replay": 6.117400912480655e-06,
+  "norm": 57.73752947404168,
+  "peak_mb": 1373.61279296875,
+  "against_first": {
+   "same_bits": 140,
+   "of": 140,
+   "whole": 0.0,
+   "worst": [
+    [
+     0.0,
+     "model.weapon_q_proj.weight"
+    ],
+    [
+     0.0,
+     "model.weapon_q_proj.bias"
+    ],
+    [
+     0.0,
+     "model.weapon_k_proj.weight"
+    ],
+    [
+     0.0,
+     "model.weapon_head.2.weight"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "new",
+  "rc": 0,
+  "wall_s": 100.7,
+  "ms_a_decision": [
+   7.399,
+   2.157,
+   1.909,
+   1.884
+  ],
+  "decisions": 26087,
+  "replay": 6.31559654460363e-06,
+  "norm": 57.74707591920436,
+  "peak_mb": 1373.31201171875,
+  "against_first": {
+   "same_bits": 2,
+   "of": 140,
+   "whole": 0.009438237636640498,
+   "worst": [
+    [
+     6.0898722,
+     "model.actor_head.bias"
+    ],
+    [
+     0.0828835,
+     "encoder.global_proj.bias"
+    ],
+    [
+     0.0525226,
+     "encoder.global_proj.weight"
+    ],
+    [
+     0.0468205,
+     "model.token_kind_embed.weight"
+    ]
+   ]
+  }
+ }
+]

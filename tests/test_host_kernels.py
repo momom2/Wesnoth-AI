@@ -58,11 +58,20 @@ def the_turns_kernels():
 
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
     t = hip_turns.fixed_turns(32, CPU, seed=1)
-    assert hip_turns.tables_of(t.lives, 32).forward.table[-1, 3] % hip_kernels._BK, "the last list ends inside a tile"
+    assert hip_turns.tables_of(t.lives, 32).forward.table[-1, 3] % 2, "the last list ends with one row of a pair"
     with host_kernels.on_the_host(change), torch.no_grad():
         with host_kernels.mock.patch.object(hip_turns, "_self_test_forward", lambda *_: None):
             spoil(hip_turns.tables_of(t.lives, 32).forward)
             hip_turns.hip_turn_attention(t.q, t.k, t.v, t.lives, DistanceTerm(t.table, t.places))
+
+
+def _tiled(change):
+    """The attention over whole segments, whose tiles go through shared
+    memory; one segment has fewer rows than a block has threads."""
+    (q, k, v), _, places, table, cu_host, cu = hip_distance.fixed_problem([150, 20], 3, 32, CPU, 1)
+    with host_kernels.on_the_host(change), torch.no_grad():
+        with host_kernels.mock.patch.object(hip_distance, "_self_test_forward", lambda *_: None):
+            hip_distance.hip_distance_attention(q, k, v, cu, 150, DistanceTerm(table, places))
 
 
 def _replaced(old: str, new: str):
@@ -85,19 +94,19 @@ def a_list_that_names_the_row_before_the_first():
 
 
 def a_list_read_past_its_end():
-    _forward(_replaced("if (kb + j < nk) {", "if (kb + j < nk + 1) {"))
+    _forward(_replaced("b = list[two ? j + 1 : j];", "b = list[j + 1];"))
 
 
 def a_tile_wider_than_its_shared_memory():
-    _forward(_replaced("__shared__ int Kn[DIST ? BK : 1];", "__shared__ int Kn[DIST ? BK - 1 : 1];"))
+    _tiled(_replaced("__shared__ int Kn[DIST ? BK : 1];", "__shared__ int Kn[DIST ? BK - 1 : 1];"))
 
 
 def a_missing_barrier():
-    _forward(_replaced("DIST_NOWHERE;\n        __syncthreads();", "DIST_NOWHERE;"))
+    _tiled(_replaced("DIST_NOWHERE;\n        }\n        __syncthreads();", "DIST_NOWHERE;\n        }"))
 
 
 def threads_that_part_at_a_barrier():
-    _forward(_replaced("if (q0 >= n) return;", "if (q0 >= n || tid >= n) return;"))
+    _tiled(_replaced("if (q0 >= n) return;", "if (q0 >= n || tid >= n) return;"))
 
 
 # ---------------------------------------------------------------------

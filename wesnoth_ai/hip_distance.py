@@ -87,30 +87,19 @@ DIST_BWD_INSTANCE(64, DQ_QPT64, KV_KPT64, KV_BQ64)
 '''
 
 
-def tiled_forward(instances: str) -> str:
-    """The forward's template and `instances` of it, at the tiling of the
-    kernels without the term."""
+def _forward_source() -> str:
+    """The forward's template at the tiling of the kernels without the term."""
     return forward_template() + (
-        instances.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_BK))
+        _FORWARD_INSTANCES.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_BK))
         .replace("QPT32_VALUE", str(_QPT[32])).replace("QPT64_VALUE", str(_QPT[64])))
 
 
-def tiled_backward(instances: str) -> str:
-    """The backward's templates and `instances` of them, at the tiling of
-    the kernels without the term."""
-    s = instances.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_DQ_BK))
+def _backward_source() -> str:
+    s = _BACKWARD_INSTANCES.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_DQ_BK))
     for d in HEAD_DIMS:
         s = (s.replace(f"DQ_QPT{d}", str(_DQ_QPT[d])).replace(f"KV_KPT{d}", str(_KV_KPT[d]))
              .replace(f"KV_BQ{d}", str(_KV_BQ[d])))
     return backward_template() + s
-
-
-def _forward_source() -> str:
-    return tiled_forward(_FORWARD_INSTANCES)
-
-
-def _backward_source() -> str:
-    return tiled_backward(_BACKWARD_INSTANCES)
 
 
 class _Kernels:

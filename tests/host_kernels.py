@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 from unittest import mock
 
+import numpy as np
 import torch
 
 from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_turns
@@ -95,11 +96,13 @@ static inline float shim_log2f(float x)
     for (int n = 1; n < 40; n += 2) { sum += power / n; power *= z * z; }
     return (float)(e + 2. * sum * 1.4426950408889634);
 }
+static inline float shim_fmaf(float a, float b, float c) { return (float)((double)a * b + c); }
 static inline float shim_fmaxf(float a, float b) { return a != a ? b : b != b ? a : a > b ? a : b; }
 #define __builtin_amdgcn_fdot2 shim_fdot2
 #define __builtin_amdgcn_exp2f shim_exp2f
 #define log2f shim_log2f
 #define fmaxf shim_fmaxf
+#define __builtin_fmaf shim_fmaf
 #define sqrtf __builtin_sqrtf
 
 #define MOST_THREADS MOST_THREADS_VALUE
@@ -243,12 +246,21 @@ class _Beside:
             self._free = lambda: libc.munmap(ctypes.c_void_p(self.base), ctypes.c_size_t(room + 2 * page))
         self.address = self.base + page + (0 if first else room - size)
         ctypes.memmove(self.address, address, size)
+        self.before = self.bytes()
 
     def bytes(self) -> bytes:
         return ctypes.string_at(self.address, self.size)
 
     def give_back(self) -> None:
-        ctypes.memmove(self.source, self.address, self.size)
+        """The bytes that the launch changed: those between a tensor's
+        elements can be another's of the same launch (dq, dk and dv beside
+        each other)."""
+        if not self.size:
+            return
+        after, before = (np.frombuffer(b, np.uint8) for b in (self.bytes(), self.before))
+        there = np.ctypeslib.as_array(ctypes.cast(self.source, ctypes.POINTER(ctypes.c_uint8)), (self.size,))
+        changed = after != before
+        there[changed] = after[changed]
 
     def free(self) -> None:
         self._free()
