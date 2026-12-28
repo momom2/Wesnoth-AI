@@ -206,9 +206,11 @@ def _with_hexes(raw, keep: np.ndarray):
 class TurnLayout:
     """The index arrays of a batch of turns, one packed segment each (numpy,
     int64 but for `life`). Rows are addressed by their offset in the packed
-    [total, d]; `src` gives each one's row in the staged batch's stream order
-    with the memory rows (one block of `slots` a turn) before the globals, as
-    model._forward_embedded_packed lays them."""
+    [total, d]; `src` gives each one's row among the tokens
+    (turn_form.turn_tokens), each of which is read once: the staged batch's
+    stream order, with the memory rows before the globals (one block of
+    `slots` a turn and, with the closing blocks, the same again for them), and
+    the end_turn row once a decision."""
     src: np.ndarray                     # [total]
     kind: np.ndarray                    # [total] TokenKind
     age: np.ndarray                     # [total] AGE_*
@@ -260,17 +262,18 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     counts[:, _GLOBAL] = counts[:, _END] = 1
     counts[:, _CLOSING] = np.where(last, k if closing else 0, 0)
 
-    # Where each block's rows lie in the stream order: every decision's hexes, then the units, the
-    # recruits, the sightings, one block of memory rows a turn, one global row a decision, one end_turn row.
+    # Where each block's rows lie among the tokens: every decision's hexes, then the units, the recruits, the
+    # sightings, one block of memory rows a turn, one more a closing block, a global and an end_turn row a decision.
     source = np.empty_like(counts)
     base = 0
     for j in (_HEX, _UNIT, _RECRUIT, _SIGHTING):
         source[:, j] = base + _exclusive_cumsum(counts[:, j])[:-1]
         base += int(counts[:, j].sum())
-    source[:, _MEMORY] = source[:, _CLOSING] = base + turn_of * k
-    base += len(turns) * k
+    source[:, _MEMORY] = base + turn_of * k
+    source[:, _CLOSING] = base + (len(turns) + turn_of) * k
+    base += (2 if closing else 1) * len(turns) * k
     source[:, _GLOBAL] = base + np.arange(n, dtype=np.int64)
-    source[:, _END] = base + n
+    source[:, _END] = base + n + np.arange(n, dtype=np.int64)
     flat = counts.reshape(-1)
     src = _segment_sources(counts, source)
 

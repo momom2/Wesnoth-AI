@@ -22,7 +22,7 @@ from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
 from wesnoth_ai.packed_trunk import EmbeddedStreams
-from wesnoth_ai.tables import look_up
+from wesnoth_ai.tables import take_each
 from wesnoth_ai.turn_attention import TurnLives
 from wesnoth_ai.turn_rows import N_AGES, NEAR, TurnBuilder, TurnLayout, TurnRows, turn_layout
 
@@ -47,7 +47,8 @@ class TurnIndex:
     """A TurnLayout on the compute device (int64 views of one buffer; the
     offsets and the lives int32, as the kernels read them). The trunk reads
     it as it reads a packed_trunk.PackedIndex. A player's new rows have no
-    lives: `kept` says what each of them reads."""
+    lives: `kept` says what each of them reads. `back`: the row that reads
+    each token, for the gradient (None for a player)."""
     src: torch.Tensor
     kind: torch.Tensor
     age: torch.Tensor
@@ -58,21 +59,24 @@ class TurnIndex:
     closing: Optional[torch.Tensor]
     heads: Optional[TurnHeadIndex]
     kept: Optional[object] = None           # a turn_cache.TurnCache's rows, which the new ones read besides
+    back: Optional[torch.Tensor] = None
 
 
 def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
     """One host-to-device copy of every array of `layout`, split into views."""
     closing = layout.closing if layout.closing is not None else np.zeros(0, dtype=np.int64)
-    parts = [layout.src, layout.kind, layout.age, layout.life.astype(np.int64), layout.cu_seqlens, closing,
+    back = np.empty_like(layout.src)
+    back[layout.src] = np.arange(len(back), dtype=np.int64)
+    parts = [layout.src, back, layout.kind, layout.age, layout.life.astype(np.int64), layout.cu_seqlens, closing,
              layout.actor, layout.glob, layout.hex_at, layout.hex_row]
     flat = to_device(torch.from_numpy(np.concatenate(parts)), device)
-    src, kind, age, life, cu, close, actor, glob, hex_at, hex_row = torch.split(flat, [len(p) for p in parts])
+    src, back, kind, age, life, cu, close, actor, glob, hex_at, hex_row = torch.split(flat, [len(p) for p in parts])
     heads = TurnHeadIndex(actor=actor, glob=glob, actor_kind=torch.from_numpy(layout.actor_kind), sizes=layout.sizes,
                           A_max=layout.A_max, H_max=layout.H_max, hex_at=hex_at, hex_row=hex_row)
     cu_host = layout.cu_seqlens.tolist()
     return TurnIndex(src=src, kind=kind, age=age, life=TurnLives(life.to(torch.int32), layout.life, cu_host),
                      cu_seqlens=cu.to(torch.int32), cu_host=cu_host, max_len=layout.max_len,
-                     closing=close if layout.closing is not None else None, heads=heads)
+                     closing=close if layout.closing is not None else None, heads=heads, back=back)
 
 
 def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False) -> TurnLayout:
@@ -92,10 +96,10 @@ def turn_form_of(ck: Dict, near: int = NEAR) -> Dict:
 
 
 def hex_reads(model, rows: torch.Tensor) -> torch.Tensor:
-    """[R, width]: what the heads read of the hex rows whose outputs are
+    """[R, width]: what a player's heads read of the hex rows whose outputs are
     `rows` [R, d]: the target's key and, for a network whose weapon reads its
     target, the pointer's key. A hex row counts at many decisions, so its
-    keys are taken once."""
+    keys are taken once and kept."""
     keys = model.target_k_proj(rows)
     return keys if model.weapon_k_proj is None else torch.cat([keys, model.weapon_k_proj(rows)], dim=1)
 
@@ -117,14 +121,17 @@ def turn_tokens(model, streams: EmbeddedStreams, index: TurnIndex,
     recruits and sightings, a global row each); `memory`: what each turn
     reads, the same slots for every turn (None: no turn begins among the rows,
     turn_cache.py)."""
-    tokens = streams.tokens
+    n = len(streams.sizes)
+    others, glob, end = streams.tokens.split([streams.tokens.shape[0] - n - 1, n, 1])
+    parts = [others, glob, end.expand(n, -1)]
     if memory is not None:
         if any(k != memory.K_max for k in memory.counts):
             raise ValueError("the turns of a batch read the same number of memory slots")
-        before = tokens.shape[0] - len(streams.sizes) - 1      # but the global rows and the end_turn row
-        held = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
-        tokens = torch.cat([tokens[:before], held.to(tokens.dtype), tokens[before:]])
-    x = look_up(tokens, index.src) + model.token_kind_embed(index.kind) + model.turn_age_embed(index.age)
+        held = model.slot_memory.tokens(memory).reshape(-1, model.d_model).to(others.dtype)
+        parts[1:1] = [held] if index.closing is None else [held, held]
+    tokens = torch.cat(parts)
+    x = tokens.index_select(0, index.src) if index.back is None else take_each(tokens, index.src, index.back)
+    x = x + model.token_kind_embed(index.kind) + model.turn_age_embed(index.age)
     if not model.attention_distance:
         return x, None
     if streams.positions is None:

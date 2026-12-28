@@ -33,7 +33,7 @@ import torch
 import torch.nn.functional as F
 
 from wesnoth_ai.host_copy import host_buffer, to_device
-from wesnoth_ai.model_output import weapon_logits_for, weapon_slots
+from wesnoth_ai.model_output import hexes_scored, target_logits_for, weapon_logits_for, weapon_slots
 from wesnoth_ai.packed_trunk import FlatLayout
 from wesnoth_ai.sequence_records import OwnTarget
 from wesnoth_ai.server_priors import (KIND_ATTACK, KIND_END_TURN, KIND_MOVE, KIND_RECRUIT,
@@ -223,11 +223,9 @@ def legal_log_probs(padded, batch: OwnBatch) -> torch.Tensor:
     lp = lp + torch.where(unit_kind, log_type.gather(2, kind.clamp(max=KIND_MOVE).unsqueeze(2)).squeeze(2),
                           torch.zeros_like(lp))
 
-    H = padded.target_logits.shape[2]
-    target_rows = padded.target_logits.float()[rows][b, a]                               # [n, K, H]
-    attack = _unpack_bits(v["attack_bits"], H)[b, a]
-    move = _unpack_bits(v["move_bits"], H)[b, a]
-    union = _unpack_bits(v["union_bits"], H)[b, a]
+    H = hexes_scored(padded)
+    target_rows = target_logits_for(padded, rows.unsqueeze(1).expand(n, K), a)          # [n, K, H]
+    attack, move, union = (_unpack_bits(v[bits][b, a], H) for bits in ("attack_bits", "move_bits", "union_bits"))
     is_attack = (kind == KIND_ATTACK).unsqueeze(2)
     valid = torch.where(is_attack, attack, torch.where((kind == KIND_MOVE).unsqueeze(2), move, union))
     log_target = _log_softmax_masked(target_rows, valid)
