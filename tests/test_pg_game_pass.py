@@ -83,12 +83,24 @@ def _blend(v, z, lam):
             + lam ** (last - t) * z - v[t] for t in range(len(v))]
 
 
-def _reference(games, records, z, leave_out=(), lam=1.0):
+def _both(rows, others):
+    """Each decision's estimate averaged with minus the last one the other
+    side logged before it, by code of its own; the first ones, with none
+    before them, alone."""
+    out = []
+    for p in rows:
+        before = [o for o in others if o.index < p.index]
+        out.append((p.v - before[-1].v) / 2 if before else p.v)
+    return out
+
+
+def _reference(games, records, z, leave_out=(), lam=1.0, both=False):
     """Each game-side walked alone, its memory's gradient never cut, by code
     of its own (helpers.pg_games.side_forwards): the gradient of
     sum w_t log pi on every parameter, w_t the side's `_blend` (z - v_t at
-    lam = 1), and on the value head's parameters that of minus the
-    cross-entropy of its law against z; divided by the game-sides."""
+    lam = 1; with `both`, over `_both`'s estimates), and on the value head's
+    parameters that of minus the cross-entropy of its law against z; divided
+    by the game-sides."""
     from helpers.pg_games import side_forwards
     from tools.pg_game_pass import value_cross_entropy
     from tools.pg_pass import load_network
@@ -103,7 +115,8 @@ def _reference(games, records, z, leave_out=(), lam=1.0):
             if (game, side) in leave_out:
                 continue
             sides += 1
-            weights = _blend([p.v for p in rows], z[(game, side)], lam)
+            v = _both(rows, pos.sides[3 - side]) if both else [p.v for p in rows]
+            weights = _blend(v, z[(game, side)], lam)
             for w, (out, batch) in zip(weights, side_forwards(encoder, model, rows)):
                 policy = policy + w * action_log_probs(out, batch)[0]
                 value = value - value_cross_entropy(out.value_logits.float(), torch.tensor([z[(game, side)]]))[0]
@@ -478,6 +491,7 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     assert saved["identity"]["torch"] == torch.__version__
 
     for changed, differs in (({"lam": 0.9}, "config.lam"),
+                             ({"both_estimates": True}, "config.both_estimates"),
                              ({"games_of": dict(list(records.items())[1:])}, "groups_sha256")):
         other = made(**changed)
         try:
@@ -565,6 +579,46 @@ def test_under_lambda_each_game_side_is_weighted_by_its_own_later_estimates(tmp_
     assert weight["mean_square"] == pytest.approx(sum(a * a for a in faded) / len(faded))
     assert weight["mean_square_at_1"] == pytest.approx(sum(a * a for a in today) / len(today))
     assert weight["mean_square"] < 0.9 * weight["mean_square_at_1"]     # the games are long enough to tell the two
+
+
+@needs_core
+def test_the_weight_can_read_both_sides_estimates(tmp_path):
+    """With `both_estimates` the estimate of a decision is the mean of its
+    side's own and minus the other side's latest one, in the games against
+    itself and in one where the other side is not trained: the pass is the
+    uncut gradient under those weights. It records the option, the
+    weights' mean square, and what it is at lambda 1 over the own
+    estimates, as without the option."""
+    from tools.pg_positions import positions_of, read_record
+    games, records, z = _games_with_results(tmp_path)
+    lam = 0.9
+    config = {"streams": 2, "group_decisions": 40, "recompute": True, "lam": lam}
+    result = _run(games, records, both_estimates=True, **config)
+    alone = _run(games, records, **config)
+    names = result["names"]
+    ref = _flat(_reference(games, records, z, lam=lam, both=True), names)
+    assert torch.allclose(_flat(result["total"], names), ref, rtol=1e-4, atol=1e-6 * float(ref.abs().max()))
+    assert not torch.allclose(_flat(alone["total"], names), ref, rtol=1e-2, atol=1e-3 * float(ref.abs().max()))
+    weights = []
+    for game, path in records.items():
+        sides = positions_of(read_record(path), *games.vocab, game=game).sides
+        for side, rows in sides.items():
+            weights += _blend(_both(rows, sides[3 - side]), z[(game, side)], lam)
+    weight = result["weight"]
+    assert weight["both_estimates"] is True and alone["weight"]["both_estimates"] is False
+    assert weight["mean_square"] == pytest.approx(sum(a * a for a in weights) / len(weights))
+    assert weight["mean_square_at_1"] == pytest.approx(alone["weight"]["mean_square_at_1"])
+
+
+def test_an_estimate_is_averaged_with_the_other_sides_latest_one():
+    """The own estimate alone before the other side has decided anything,
+    then the mean with the other side's last one before the decision, its
+    sign turned, whatever came after it."""
+    from wesnoth_ai.pg_loss import both_sides_estimates
+    own = [(0, 0.2), (1, 0.4), (4, 0.6), (5, 0.0), (9, -0.5)]
+    other = [(2, 0.1), (3, -0.2), (6, 0.3), (7, 0.5), (10, 1.0)]
+    assert both_sides_estimates(own, other) == pytest.approx([0.2, 0.4, 0.4, 0.1, -0.5])
+    assert both_sides_estimates(own, []) == [v for _, v in own] and both_sides_estimates([], other) == []
 
 
 def test_the_lambda_weight_fades_each_later_change_of_the_estimate():
