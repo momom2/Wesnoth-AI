@@ -1353,8 +1353,10 @@ class WesnothModel(nn.Module):
     def _fresh_fp16_copy(self) -> PackedTrunkWeights:
         """The float16 copy `autocast_with_copy` reads, made again first
         where the weight version or any parameter of the encoder moved since
-        it was made: an in-place write nobody announced is seen too."""
-        w = self._weight_copy(torch.float16, torch.float32, next(self.encoder.parameters()).device)
+        it was made: an in-place write nobody announced is seen too. After
+        release_trunk_weights it stays where that left it."""
+        device = next(self.encoder.parameters()).device if self._released_on is None else self._released_on
+        w = self._weight_copy(torch.float16, torch.float32, device)
         if not w.holds(self.encoder):
             w.refresh(self.encoder, self._weights_version)
         return w

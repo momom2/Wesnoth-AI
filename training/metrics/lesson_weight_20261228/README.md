@@ -1,8 +1,8 @@
 # Which weight for self-play's lesson, read over a whole network
 
 Registered on 2026-12-28, before it runs (`docs/work_plan_20261228.md`, D). About
-45 minutes of the card, at a stop of the run before the larger network's own
-games begin.
+100 minutes of the card by arithmetic (first written as 45, for the turn form that
+reads fewer hexes), at a stop of the run before the larger network's own games begin.
 
 **The question.** Self-play credits a decision with the later changes of its
 side's win estimate, each fading by λ = 0.99 a decision, and at last the result.

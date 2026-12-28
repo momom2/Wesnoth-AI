@@ -358,6 +358,53 @@ def test_a_batch_that_fails_among_the_open_turns_is_no_refusal(monkeypatch):
         ask(2)
 
 
+def test_an_observation_the_encoder_refuses_changes_nothing():
+    """So the service can ask the rest of its batch again, one by one."""
+    import dataclasses
+
+    from tools.serve_turns import TurnAsk, TurnStore, serve_turns
+    from wesnoth_ai.turn_rows import TurnBuilder
+    encoder, _, whole = _pair(layers=1)
+    turn = next(t for t in _turns(_suite().games) if len(t) > 1)
+    server = SimpleNamespace(_model=whole, _device=CPU, _encoder=encoder, _use_bf16=lambda: False)
+    store, builder = TurnStore(whole, CPU), TurnBuilder(NEAR)
+    first, second = (TurnAsk(step=builder.add(p.raw), key=1, number=1, at=at) for at, p in enumerate(turn[:2]))
+    raw = first.step.raw
+    unknown = dataclasses.replace(raw, unit_type_ids=np.full_like(np.asarray(raw.unit_type_ids), 30000))
+    other = TurnAsk(step=dataclasses.replace(first.step, raw=unknown), key=2, number=1, at=0)
+    serve_turns(server, store, [7], [first], [turn[0].masks])
+    with pytest.raises(IndexError):
+        serve_turns(server, store, [7, 8], [second, other], [turn[1].masks, turn[0].masks])
+    assert list(store._open) == [1] and store._open[1].turn.decisions == 1
+    serve_turns(server, store, [7], [second], [turn[1].masks])
+
+
+def test_a_turn_that_logs_no_decision_logs_no_memory(monkeypatch):
+    """The pass counts a side's turns in its log: a memory that no entry stands
+    beside would shift every later one."""
+    from tools import turn_player
+
+    class Built(list):
+        def add(self, raw):
+            self.append(raw)
+    monkeypatch.setattr(turn_player, "model_memory_slots", lambda base: 2)
+    monkeypatch.setattr(turn_player, "TurnBuilder", lambda near: Built())
+    player = turn_player.TurnPlayer(None, 1.0, near=1, server="here", memory_slots=2, log_decisions=True, log_memories=True)
+
+    def decide(side, turn, logged):
+        begins = player._sides.get(("g", side)) is None or player._sides[("g", side)].turn != turn
+        read = torch.full((2, 3), float(10 * turn + side), dtype=torch.float16) if begins else None
+        base = SimpleNamespace(_inference_model=lambda encoded, memory: SimpleNamespace(memory=read))
+        state = SimpleNamespace(global_info=SimpleNamespace(current_side=side, turn_number=turn))
+        out = player._forward(base, SimpleNamespace(_raw=None), "g", state)
+        if logged:
+            player._log_memory("g", out)
+    for side, turn, logged in ((1, 1, True), (1, 1, True), (2, 1, False), (1, 2, True), (2, 2, True), (2, 2, True)):
+        decide(side, turn, logged)
+    logs = player.pop_memory_log("g")
+    assert {side: rows[:, 0, 0].tolist() for side, rows in logs.items()} == {1: [11.0, 21.0], 2: [22.0]}
+
+
 def test_the_turns_over_are_told_to_the_server_they_were_played_on(monkeypatch):
     from tools import turn_player
     monkeypatch.setattr(turn_player, "model_memory_slots", lambda base: 64)

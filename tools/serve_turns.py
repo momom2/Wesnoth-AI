@@ -12,6 +12,7 @@ memories for that pass (tools/memory_log.py) asks for the one each turn reads.
 """
 from __future__ import annotations
 
+import contextlib
 import time
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
@@ -24,7 +25,7 @@ from wesnoth_ai.host_copy import to_device, to_host
 from wesnoth_ai.leaf_wire import ALL_FIELDS, _leaf_arrays
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model import autocast_dtype
-from wesnoth_ai.turn_cache import KeptTurn, TurnCache
+from wesnoth_ai.turn_cache import ROWS_A_GAME, KeptTurn, TurnCache
 from wesnoth_ai.turn_rows import TurnStep
 
 _SCALARS = ("our_faction_id", "their_faction_id", "hex_subset", "n_units", "n_recruits", "n_hexes", "key", "number",
@@ -83,12 +84,13 @@ class _Open:
 
 class TurnStore:
     """The open turns and the memories of every game-side, by key. Used by one
-    serve thread."""
+    serve thread. `games`: how many are in flight, for the first size of the
+    tables (0: turn_cache.START_MB)."""
 
-    def __init__(self, model, device: torch.device, max_keys: int = 64):
+    def __init__(self, model, device: torch.device, max_keys: int = 64, games: int = 0):
         self.slots, self.d = int(model.memory_slots), int(model.d_model)
         self.device = device
-        self.cache = TurnCache(model, device)
+        self.cache = TurnCache(model, device, rows=games * ROWS_A_GAME)
         self.states = torch.zeros(1 + int(max_keys), self.slots, self.d, device=device)
         self.states[0] = model.initial_memory(self.slots).detach().to(device)
         self._open: Dict[int, _Open] = {}
@@ -160,40 +162,44 @@ class TurnStore:
                 "released": self.released}
 
 
-def serve_turns(server, store: TurnStore, cids: Sequence[int], asks: Sequence[TurnAsk], packs: Sequence):
-    """One batch of decisions, `asks` with their masks `packs`, answered:
-    (an inference_seam.ServedBatch, by leaf the memory its turn reads, float16
-    [slots, d], where it was asked for). A decision that does not follow is
-    refused with nothing changed (ValueError). A failure after that leaves
-    turns half read, of this batch's sides and of those it closed: StateLost."""
+@contextlib.contextmanager
+def _through_the_turns():
     from tools.serve_loop import StateLost
-    store.check(asks)
     try:
-        return _served(server, store, cids, asks, packs)
+        yield
     except Exception as e:
         raise StateLost("a batch failed on its way through the open turns") from e
 
 
-def _served(server, store: TurnStore, cids: Sequence[int], asks: Sequence[TurnAsk], packs: Sequence):
+def serve_turns(server, store: TurnStore, cids: Sequence[int], asks: Sequence[TurnAsk], packs: Sequence):
+    """One batch of decisions, `asks` with their masks `packs`, answered:
+    (an inference_seam.ServedBatch, by leaf the memory its turn reads, float16
+    [slots, d], where it was asked for). A decision that does not follow, or
+    an observation the encoder refuses, fails with nothing changed. A failure
+    after that leaves turns half read, of this batch's sides and of those it
+    closed: StateLost."""
     from tools.inference_seam import ServedBatch
     from wesnoth_ai.server_priors import start_priors
     model, device, low = server._model, server._device, server._use_bf16()
+    begins = [i for i, ask in enumerate(asks) if ask.at == 0]
+    store.check(asks)
     with torch.no_grad():
         with model.autocast_with_copy(device.type, autocast_dtype(model) if low else None, low):
-            held = store.take(cids, asks)
             streams = server._encoder.encode_from_raw_embedded([ask.step.raw for ask in asks], device=device)
-            begins = [i for i, ask in enumerate(asks) if ask.at == 0]
-            memory = store.read([held[i] for i in begins]) if begins else None
-            out = store.cache.decide(streams, [h.turn for h in held], [ask.step for ask in asks], memory)
-        out = out.float32()
-        names = [n for n in ("value", "value_logits", "cliffness", "moves_left") if getattr(out, n) is not None]
-        compact, host = start_priors(out, list(packs), [getattr(out, n) for n in names]).finish()
-        kept = {}
-        if any(asks[i].log for i in begins):
-            states = to_host(memory.padded, torch.float16).numpy()
-            kept = {i: states[n] for n, i in enumerate(begins) if asks[i].log}
-    return ServedBatch(compact=compact, extras=dict(zip(names, host)), actor_kind=np.asarray(out.actor_kind.cpu()),
-                       sizes=[tuple(s) for s in out.sizes]), kept
+            with _through_the_turns():
+                held = store.take(cids, asks)
+                memory = store.read([held[i] for i in begins]) if begins else None
+                out = store.cache.decide(streams, [h.turn for h in held], [ask.step for ask in asks], memory)
+        with _through_the_turns():
+            out = out.float32()
+            names = [n for n in ("value", "value_logits", "cliffness", "moves_left") if getattr(out, n) is not None]
+            compact, host = start_priors(out, list(packs), [getattr(out, n) for n in names]).finish()
+            kept = {}
+            if any(asks[i].log for i in begins):
+                states = to_host(memory.padded, torch.float16).numpy()
+                kept = {i: states[n] for n, i in enumerate(begins) if asks[i].log}
+            return ServedBatch(compact=compact, extras=dict(zip(names, host)),
+                               actor_kind=np.asarray(out.actor_kind.cpu()), sizes=[tuple(s) for s in out.sizes]), kept
 
 
 def turn_infer_fn(server, store: TurnStore) -> Callable:

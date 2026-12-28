@@ -25,7 +25,7 @@ from wesnoth_ai import fp16_weights  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.attention_distance import DistanceTerm, place_codes  # noqa: E402
 from wesnoth_ai.model import WesnothModel  # noqa: E402
-from wesnoth_ai.packed_trunk import PackedIndex  # noqa: E402
+from wesnoth_ai.packed_trunk import PackedIndex, PackedTrunkWeights  # noqa: E402
 
 CPU = torch.device("cpu")
 LENGTHS = (7, 11, 5)
@@ -242,6 +242,23 @@ def test_a_released_network_answers_from_the_copy_alone(term):
         assert torch.equal(rows(model), others)
     with pytest.raises(RuntimeError, match="no gradient"):
         rows(model)
+
+
+def test_a_released_networks_blocks_read_one_copy(monkeypatch):
+    """The float32 weights of a served network go to the processor and its
+    copy stays on the card: a block must not make it again for where the
+    weights are, nor the forward in it for where the copy was (each batch of
+    the turn form's server did both, 2026-12-28). `cpu:0` stands for the card."""
+    model, x, card = _model(), torch.randn(sum(LENGTHS), 32), torch.device("cpu:0")
+    model.release_trunk_weights(CPU)
+    model._released_on = card
+    made, build = [], PackedTrunkWeights.build.__func__
+    monkeypatch.setattr(PackedTrunkWeights, "build", classmethod(
+        lambda cls, encoder, dtype, device, *a, **kw: made.append(device) or build(cls, encoder, dtype, device, *a, **kw)))
+    for _ in range(3):
+        with torch.no_grad(), model.autocast_with_copy("cpu", torch.float16, True):
+            model._packed_layers(x, _index())
+    assert made == [card]                               # the first one of this test's own making
 
 
 @needs_core

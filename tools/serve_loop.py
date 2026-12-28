@@ -482,7 +482,9 @@ class InferenceService:
                 break
             leaves = self._read(ready, batch, leaves)
         st.window_s += time.monotonic() - t1
-        return batch
+        # A connection that closed after its request was read has had its states released: answering it would hold
+        # new ones for nobody.
+        return [p for p in batch if p.conn in self._cids]
 
     def _infer(self, batch: List[Request], gpu: Dict[str, float]) -> list:
         replies = self._infer_fn(batch, stats=gpu)
@@ -539,6 +541,8 @@ class InferenceService:
                 try:
                     replies.extend(self._infer([p], gpu))
                     errors.append(None)
+                except StateLost:
+                    return self._give_up(batch, traceback.format_exc())
                 except Exception:                  # noqa: BLE001
                     replies.append(None)
                     errors.append(traceback.format_exc())

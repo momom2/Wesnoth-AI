@@ -576,7 +576,7 @@ The user's, with dates. Ask before acting against one.
   it.** `tests/host_kernels.py` builds the HIP kernels' own sources with
   clang and ends a check that touches memory outside its tensors, which on
   the card can take a restart of the machine to mend
-  (`tests/test_host_kernels.py`, in CI too).
+  (`pytest -m "" tests/test_host_kernels.py`, in CI too).
 
 ## Working style
 
