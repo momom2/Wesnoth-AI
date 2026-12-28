@@ -243,7 +243,8 @@ def test_the_heads_read_each_hex_by_its_row_in_force(pointer, monkeypatch):
 def test_the_kept_rows_give_the_whole_turns_answers(structure):
     """Turns of several lengths asked decision by decision, a batch holding
     whichever are still open, in a table so small that it grows and that
-    blocks move: every answer and every memory is the whole turn's."""
+    blocks move: every answer and every memory is the whole turn's, whether a
+    turn that is over is closed by itself or with the others' next decisions."""
     from wesnoth_ai.turn_cache import KeptTurn, TurnCache
     from wesnoth_ai.turn_rows import TurnBuilder
     encoder, _, whole = _pair(layers=2, **structure)
@@ -257,7 +258,15 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
     cache = TurnCache(whole, CPU, rows=256)
     from wesnoth_ai import turn_cache
     kept, builders, asked, moved = {}, {}, 0, 0
-    entering = list(range(len(turns)))
+    entering, over, ended, closed = list(range(len(turns))), [], {}, {True: 0, False: 0}
+
+    def read_by(some):
+        return MemoryBatch(padded=memory[some], counts=[64] * len(some)) if some else None
+
+    def left(written, by_itself):
+        for w, i in zip([] if written is None else written, over, strict=True):
+            assert torch.allclose(w, want[i][1][0], atol=2e-5)
+            closed[by_itself] += 1
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(turn_cache, "SPARE", 0)
         while entering or kept:
@@ -266,21 +275,22 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
             begin, entering = entering[:3], entering[3:]
             live = sorted(kept, key=lambda i: (i * 7) % 5)                  # not in the order they began
             steps = [builders[i].add(turns[i][len(builders[i])].raw) for i in live]
-            read = [i for i in live if i in begin]
             starts = {i: kept[i].start for i in live if i not in begin}
-            out = cache.decide(encoder.embed_staged(encoder.stage_raws([s.raw for s in steps], device=CPU)),
-                               [kept[i] for i in live], steps,
-                               MemoryBatch(padded=memory[read], counts=[64] * len(read)) if read else None)
+            out, written = cache.decide(encoder.embed_staged(encoder.stage_raws([s.raw for s in steps], device=CPU)),
+                                        [kept[i] for i in live], steps, read_by([i for i in live if i in begin]),
+                                        [ended[i] for i in over], read_by(over))
+            left(written, False)
             moved += sum(kept[i].start != at for i, at in starts.items())
             for b, i in enumerate(live):
                 _same(want[i][0], len(builders[i]) - 1, _one(out, b))
                 asked += 1
             over = [i for i in live if len(builders[i]) == len(turns[i])]
-            if over:
-                written = cache.close([kept.pop(i) for i in over], MemoryBatch(padded=memory[over], counts=[64] * len(over)))
-                for w, i in zip(written, over):
-                    assert torch.allclose(w, want[i][1][0], atol=2e-5)
+            ended = {i: kept.pop(i) for i in over}
+            if over and (len(over) > 1 or not (entering or kept)):
+                left(cache.close(list(ended.values()), read_by(over)), True)
+                over = []
     assert asked == sum(map(len, turns)) and moved > 5 and cache.rows > 256
+    assert sum(closed.values()) == len(turns) and all(closed.values())
     assert cache._blocks.free == [(0, cache.rows)] and not cache._held.any()                 # every row was given back
 
 

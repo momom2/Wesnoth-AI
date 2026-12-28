@@ -5,9 +5,10 @@ The player (tools/turn_player.py) keeps the rows of its side's turn and sends,
 at each decision, what the decision adds to them (turn_rows.TurnStep) with its
 legality masks. The server keeps what later decisions read of the rows already
 read (wesnoth_ai/turn_cache.py) and each game-side's memory (`TurnStore`), and
-forwards the new rows alone. A turn's memory is written once it is over: when
-a request says so, or when the game-side's next one begins. So a game is
-played as a pass over its whole turns reads it. A player that keeps the
+forwards the new rows alone. A turn's memory is written once it is over: with
+the batch in which a request says so, or before the batch in which the
+game-side's next turn begins. So a game is played as a pass over its whole
+turns reads it. A player that keeps the
 memories for that pass (tools/memory_log.py) asks for the one each turn reads.
 """
 from __future__ import annotations
@@ -107,25 +108,26 @@ class TurnStore:
                 raise ValueError(f"decision {ask.at} of turn {ask.number} of a side of which this server holds " + (
                     "none" if held is None or held.turn is None else f"{held.turn.decisions} of turn {held.number}"))
 
-    def take(self, cids: Sequence[int], asks: Sequence[TurnAsk]) -> List[_Open]:
-        """The game-sides of a batch that `check` passed. The turns a request
-        says are over, and the one before a turn that begins, are closed
-        first: their memories are written, for the next ones to read. A turn
-        said to be over late, after the side's next one began, is not that
-        one: the numbers tell them apart."""
-        over = [held for ask in asks for key, number in ask.over
-                if (held := self._open.get(key)) is not None and held.number == number]
+    def take(self, cids: Sequence[int], asks: Sequence[TurnAsk]) -> Tuple[List[_Open], List[_Open]]:
+        """(The game-sides of a batch that `check` passed, those whose turn a
+        request says is over: their memories are to be written with the batch,
+        `wrote`). A turn that begins while the side's last one is open waits
+        for its memory: that one is closed first. A turn said to be over late,
+        after the side's next one began, is not that one: the numbers tell
+        them apart."""
         out = [self._open.setdefault(ask.key, _Open(cid)) for cid, ask in zip(cids, asks)]
         begins = [(held, ask) for held, ask in zip(out, asks) if ask.at == 0]
-        self._close(list({id(h): h for h in [*over, *(h for h, _ in begins)] if h.turn is not None}.values()))
+        first = [held for held, _ in begins if held.turn is not None]
+        if first:
+            self.wrote(first, self.cache.close([held.turn for held in first], self.read(first)))
         for held, ask in begins:
             held.turn, held.number = KeptTurn(), ask.number
-        return out
+        over = {key: held for ask in asks for key, number in ask.over
+                if (held := self._open.get(key)) is not None and held.turn is not None and held.number == number}
+        return out, list(over.values())
 
-    def _close(self, over: Sequence[_Open]) -> None:
-        if not over:
-            return
-        written = self.cache.close([held.turn for held in over], self.read(over))
+    def wrote(self, over: Sequence[_Open], written: torch.Tensor) -> None:
+        """The turns `over` are closed and left `written`."""
         for held in over:
             held.turn = None
             held.row = held.row or self._row()
@@ -187,9 +189,12 @@ def serve_turns(server, store: TurnStore, cids: Sequence[int], asks: Sequence[Tu
         with model.autocast_with_copy(device.type, autocast_dtype(model) if low else None, low):
             streams = server._encoder.encode_from_raw_embedded([ask.step.raw for ask in asks], device=device)
             with _through_the_turns():
-                held = store.take(cids, asks)
+                held, over = store.take(cids, asks)
                 memory = store.read([held[i] for i in begins]) if begins else None
-                out = store.cache.decide(streams, [h.turn for h in held], [ask.step for ask in asks], memory)
+                out, written = store.cache.decide(streams, [h.turn for h in held], [ask.step for ask in asks], memory,
+                                                  [h.turn for h in over], store.read(over) if over else None)
+                if over:
+                    store.wrote(over, written)
         with _through_the_turns():
             out = out.float32()
             names = [n for n in ("value", "value_logits", "cliffness", "moves_left") if getattr(out, n) is not None]

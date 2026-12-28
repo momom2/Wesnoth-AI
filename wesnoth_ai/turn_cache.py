@@ -15,9 +15,10 @@ output the table keeps what the heads read of it (turn_form.hex_reads), and of
 the other rows' nothing: they leave with the next decision. A new row reads
 its turn's places that hold a row, by their list (wesnoth_ai/hip_turns.py).
 
-A turn's memory is written once the turn is over (`close`): the closing
-block's rows take the memory rows' places and read all that was in force after
-the last decision.
+A turn's memory is written once the turn is over: the closing block's rows take
+the memory rows' places and read all that was in force after the last decision.
+They go through with the next decisions of other turns (`decide`), or by
+themselves where a decision waits for that memory (`close`).
 
 The larger network's rows take 51 KB each, a game's open turn about 40 MB.
 """
@@ -223,11 +224,14 @@ class TurnCache:
 
     # ---- the player's calls ------------------------------------------------
     @torch.no_grad()
-    def decide(self, streams, turns: Sequence[KeptTurn], steps: Sequence[TurnStep], memory: Optional[MemoryBatch]):
-        """The outputs of one decision of each of `turns`, in their order.
-        `steps`: what each decision adds to its turn; `streams`: the steps'
-        rows embedded, in the same order; `memory`: what the turns that begin
-        here read, in their order (None: none begins)."""
+    def decide(self, streams, turns: Sequence[KeptTurn], steps: Sequence[TurnStep], memory: Optional[MemoryBatch],
+               over: Sequence[KeptTurn] = (), over_read: Optional[MemoryBatch] = None):
+        """(The outputs of one decision of each of `turns`, in their order,
+        `close`'s memories of the turns `over`, None without any). `steps`:
+        what each decision adds to its turn; `streams`: the steps' rows
+        embedded, in the same order; `memory`: what the turns that begin here
+        read, in their order (None: none begins). `over`: other turns, over
+        now, `over_read` what each of them read."""
         n, k = len(turns), 0 if memory is None else memory.K_max
         first = np.array([t.decisions == 0 for t in turns])
         raws = [s.raw for s in steps]
@@ -284,36 +288,53 @@ class TurnCache:
 
         def tokens_of(index, src, kind, age, *heads):
             index.src, index.kind, index.age, held["heads"] = src, kind, age, heads
-            return turn_tokens(self.model, streams, index, memory)
+            tokens, distance = turn_tokens(self.model, streams, index, memory)
+            if not over:
+                return tokens, distance
+            closing, nowhere = self._closing_tokens(over_read)
+            return torch.cat([tokens, closing]), None if distance is None else DistanceTerm(
+                distance.table, torch.cat([distance.places, nowhere]))
 
-        x = self._forward(turns, places, longs, tokens_of)
+        x = self._forward([*turns, *over], [*places, *self._closing_places(over, over_read)], longs, tokens_of)
+        x, closed = x.split([int(lengths.sum()), x.shape[0] - int(lengths.sum())])
         at_actor, at_glob, hex_at, hex_place, in_force = held["heads"]
         reads = hex_reads(self.model, x.index_select(0, hex_at))
         if self.reads is None:
             self.reads = torch.empty((self.rows, reads.shape[1]), dtype=reads.dtype, device=self.device)
         self.reads.index_copy_(0, hex_place, reads)
-        return self.model.turn_heads(x, TurnHeadIndex(
+        out = self.model.turn_heads(x, TurnHeadIndex(
             actor=at_actor, glob=at_glob, actor_kind=torch.from_numpy(actor_kind),
-            sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)], A_max=A_max, H_max=max(H)), self.reads.index_select(0, in_force).view(n, max(H), -1))
+            sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)], A_max=A_max, H_max=max(H)),
+            self.reads.index_select(0, in_force).view(n, max(H), -1))
+        return out, self._written(over, closed, over_read) if over else None
 
     @torch.no_grad()
     def close(self, turns: Sequence[KeptTurn], memory: MemoryBatch) -> torch.Tensor:
         """The memories that `turns`, over now, leave [turns, slots, d];
         `memory`: what each of them read. Their rows go."""
-        model, n, k = self.model, len(turns), memory.K_max
-        places = [self._places_for(t, t.memory, k) for t in turns]
-
         def tokens_of(index):
-            x = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
-            kind, age = (torch.full((n * k,), int(v), dtype=torch.int64, device=self.device)
-                         for v in (TokenKind.MEMORY, AGE_CLOSING))
-            x = x + model.token_kind_embed(kind) + model.turn_age_embed(age)
-            if self.places is None:
-                return x, None
-            nowhere = torch.full((n * k,), NO_PLACE_CODE, dtype=torch.int32, device=self.device)
-            return x, DistanceTerm(model.distance_table, nowhere)
+            tokens, nowhere = self._closing_tokens(memory)
+            return tokens, None if nowhere is None else DistanceTerm(self.model.distance_table, nowhere)
 
-        x = self._forward(turns, places, [], tokens_of)
+        return self._written(turns, self._forward(turns, self._closing_places(turns, memory), [], tokens_of), memory)
+
+    # ---- the closing blocks ------------------------------------------------
+    def _closing_places(self, turns: Sequence[KeptTurn], memory: Optional[MemoryBatch]) -> List[np.ndarray]:
+        return [self._places_for(t, t.memory, memory.K_max) for t in turns]
+
+    def _closing_tokens(self, memory: MemoryBatch) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """The closing blocks of turns that read `memory`, as the first layer
+        reads them, and their places on the board: none."""
+        model = self.model
+        x = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
+        kind, age = (torch.full((len(x),), int(v), dtype=torch.int64, device=self.device)
+                     for v in (TokenKind.MEMORY, AGE_CLOSING))
+        x = x + model.token_kind_embed(kind) + model.turn_age_embed(age)
+        return x, None if self.places is None else torch.full((len(x),), NO_PLACE_CODE, dtype=torch.int32,
+                                                              device=self.device)
+
+    def _written(self, turns: Sequence[KeptTurn], x: torch.Tensor, memory: MemoryBatch) -> torch.Tensor:
+        """The memories that the closing blocks' outputs `x` leave; the turns' rows go."""
         for t in turns:
             self.drop(t)
-        return model.slot_memory.write(x.view(n, k, model.d_model), memory)
+        return self.model.slot_memory.write(x.view(len(turns), memory.K_max, self.model.d_model), memory)
