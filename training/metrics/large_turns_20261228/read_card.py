@@ -36,6 +36,7 @@ def main() -> int:
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--round", type=int, required=True)
     ap.add_argument("--games", type=int, default=6)
+    ap.add_argument("--near", type=int, default=1)
     ap.add_argument("--groups", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=12.0, help="no setting starts later than this")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -49,7 +50,10 @@ def main() -> int:
     laws = teacher.write(records, [(g, s) for g in names for s in (1, 2)])
     del teacher
     print("the teacher's laws:", laws, flush=True)
-    network = network_of(turn_form_of(torch.load(args.start, map_location="cpu", weights_only=True)), device)
+    start = torch.load(args.start, map_location="cpu", weights_only=True)
+    network = network_of(turn_form_of(start, args.near, refresh=True), device)
+    with torch.no_grad():                       # its layer is made at zero, where most of its gradients are too
+        network[1].hex_refresh.out.weight.normal_(std=0.01, generator=torch.Generator(device).manual_seed(0))
     result = {"laws": laws, "settings": []}
     first = None
     for rows, in_turn_from in (*SETTINGS, SETTINGS[0]):
@@ -83,6 +87,7 @@ def main() -> int:
             apart = [sum(float(((g[n] - f[n]) ** 2).sum()) for n in f) for f, g in zip(first, grads)]
             size = [sum(float((x ** 2).sum()) for x in f.values()) for f in first]
             row["gradient_apart"] = [round((a / s) ** 0.5, 7) for a, s in zip(apart, size)]
+            row["same_bits"] = [all(torch.equal(g[n], f[n]) for n in f) for f, g in zip(first, grads)]
         n, seconds = (sum(g[x] for g in row["groups"]) for x in ("decisions", "seconds"))
         row["ms_a_decision"] = round(1e3 * seconds / max(1, n), 2)
         result["settings"].append(row)

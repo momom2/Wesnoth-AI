@@ -331,8 +331,7 @@ def test_the_worker_takes_the_teachings_next_group_both_ways_and_reads_it_exact_
     assert [r["way"] for r in rows] == ["old", "new", "old", "old", "new"]
     assert {r["group"] for r in rows} == {int(state["group"])} and {r["chunk"] for r in rows} == {int(state["chunk"])}
     origin = {r["way"]: set(r["forms"].values()) for r in rows}
-    assert origin == {"old": {"helpers.copy_forms"},
-                      "new": {"wesnoth_ai.own_loss", "wesnoth_ai.pg_loss", "tools.pg_game_pass"}}
+    assert origin == {"old": {"helpers.copy_forms"}, "new": {"wesnoth_ai.own_loss", "wesnoth_ai.pg_loss"}}
     d = check.decide(rows)
     assert d["exact"] == "yes" and d["loss_and_sums_the_same"] and d["not_repeated_by_the_old_way"] == {}
     assert d["differ_in_any_take"] == [] and all(r[k]["bits_differ"] == [] for r in rows for k in r

@@ -146,7 +146,8 @@ def _teach(taught, out, *more):
     run, _, laws, start = taught
     return main(["--start", str(start), "--run", str(run), "--rounds", "1", "2", "--out", str(out), "--lr", "3e-3",
                  "--warmup", "0", "--seed", "3", "--device", "cpu", "--workers", "0", "--chunk-games", "2",
-                 "--streams", "2", "--probe-games", "1", "--probe-every", "2", "--turn-form", "--laws", str(laws), *more])
+                 "--streams", "2", "--probe-games", "1", "--probe-every", "2", "--turn-form", "2", "--hex-refresh",
+                 "--laws", str(laws), *more])
 
 
 def _rows(path):
@@ -164,7 +165,7 @@ def test_taught_whole_laws_a_step_is_the_gradient_of_the_kls(taught):
     from wesnoth_ai.param_groups import named_model_parameters
     from wesnoth_ai.turn_form import turn_form_of
     run, _, laws, start = taught
-    ck = turn_form_of(torch.load(start, map_location="cpu", weights_only=True))
+    ck = turn_form_of(torch.load(start, map_location="cpu", weights_only=True), refresh=True)
     network = network_of(ck, CPU)
     records, players = round_games(run, 1, 1)
     made = TeachPass(network, records, players, CPU, GamePassConfig(streams=8, recompute=True), "order", laws)
@@ -193,7 +194,8 @@ def test_the_teaching_of_whole_laws_goes_on_where_it_stopped_and_keeps_its_teach
     assert _teach(taught, tmp_path / "whole") == 0
     assert _teach(taught, tmp_path / "cut", "--steps", "2") == 0 and _teach(taught, tmp_path / "cut") == 0
     a, b = (torch.load(tmp_path / d / "pi.pt", map_location="cpu", weights_only=True) for d in ("whole", "cut"))
-    assert a["turn_form"] and a["teaching"]["step"] > 3 and a["model_state"]["turn_age_embed.weight"].any()
+    assert (a["turn_form"], a["hex_refresh"]) == (2, True) and a["teaching"]["step"] > 3
+    assert all(a["model_state"][name].any() for name in ("turn_age_embed.weight", "hex_refresh.out.weight"))
     for part in ("model_state", "encoder_state"):
         assert all(torch.equal(x, b[part][name]) for name, x in a[part].items())
     # The laws written on the way, a chunk's before its first step, are the ones written before.
@@ -207,7 +209,7 @@ def test_the_teaching_of_whole_laws_goes_on_where_it_stopped_and_keeps_its_teach
     assert 0 < probes[-1]["law_kl"] < 0.9 * probes[0]["law_kl"]
     assert probes[-1]["value_law_kl"] < probes[0]["value_law_kl"] and probes[-1]["policy_ce"] < probes[0]["policy_ce"]
     held = json.loads((tmp_path / "whole" / "config.json").read_text(encoding="utf-8"))
-    assert held["turn_form"] and held["teacher_sha256"] == file_sha256(games.checkpoint)
+    assert (held["turn_form"], held["hex_refresh"]) == (2, True) and held["teacher_sha256"] == file_sha256(games.checkpoint)
     other = tmp_path / "laws"
     other.mkdir()
     (other / "teacher.json").write_text(json.dumps({"checkpoint_sha256": "another"}), encoding="utf-8")
@@ -227,7 +229,7 @@ def test_a_run_from_before_the_turn_form_goes_on(taught, tmp_path):
             "--probe-games", "0", "--probe-every", "0", "--steps", "1"]
     assert main(args) == 0
     held = json.loads((out / "config.json").read_text(encoding="utf-8"))
-    del held["turn_form"], held["teacher_sha256"]
+    del held["turn_form"], held["hex_refresh"], held["teacher_sha256"]
     (out / "config.json").write_text(json.dumps(held), encoding="utf-8")
     assert main(args) == 0 and len(_rows(out / "log.jsonl")) == 2
     assert not torch.load(out / "pi.pt", map_location="cpu", weights_only=True).get("turn_form")
