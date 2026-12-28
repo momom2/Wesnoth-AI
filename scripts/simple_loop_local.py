@@ -30,7 +30,8 @@ One round is one optimizer step:
    side's latest one, sign turned. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
-   and not two. The pass's exact checks (every logged decision trained, the
+   and not two. A pass starts at the loss scale at which the round before's
+   ended (tools/pg_loss_scale.py). The pass's exact checks (every logged decision trained, the
    replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
    state carried from round to round. A gradient that is not finite stops
@@ -408,6 +409,7 @@ class Loop:
         t_pass = time.time()
         if not self.steps.done(part):
             dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
+            before = round_dir(self.out, k - 1) / "grad.json"
             cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
@@ -417,6 +419,7 @@ class Loop:
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
+                   + (["--loss-scale-from", str(before)] if before.exists() else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),

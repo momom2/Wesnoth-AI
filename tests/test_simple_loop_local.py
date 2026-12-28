@@ -150,6 +150,8 @@ def test_a_round_plays_passes_and_steps_and_a_match_reads_every_second(tmp_path)
     assert "--fp16" in the_pass and "--packed-trunk" in the_pass and _flag(the_pass, "--lam") == "1.0"
     assert [(p["lam"], p["weight_mean_square"]) for p in loop.progress()] == [(1.0, 0.8)] * 4
     assert loop.progress()[0]["grad_norm_by_group"] == {"trunk": 0.6, "value_head": 0.8}
+    assert _flag(the_pass, "--loss-scale-from") == str(sl.round_dir(out, 2) / "grad.json")
+    assert "--loss-scale-from" not in by_name["round 1 pass"]
     assert "--state" not in by_name["round 1 step"]
     step = by_name["round 3 step"]
     assert _flag(step, "--state") == str(sl.round_dir(out, 2) / "adam.pt") and _flag(step, "--lr") == "1e-05"

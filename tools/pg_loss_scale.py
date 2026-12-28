@@ -20,7 +20,10 @@ are larger than a mean loss's, and each overflow costs the window's forward
 and backward again. INITIAL_SCALE is set where it was measured to hold: on
 16 of the 2026-10-28 pilot's games, 27 windows ran at 2**10 without an
 overflow (2026-10-29, training/metrics/hip_backward_20261029/README.md).
-GradScaler's 2**16 start was not tried.
+GradScaler's 2**16 start was not tried. Where a turn is read as one sequence a
+row's gradient sums over the decisions that read it, and the first two passes
+fell to 2**9 and 2**8 (2026-12-28). So the simple loop starts each pass where
+the one before ended (`after`), as GradScaler goes on from step to step.
 """
 from __future__ import annotations
 
@@ -45,6 +48,12 @@ class LossScale:
     def __post_init__(self) -> None:
         if self.smallest is None:
             self.smallest = self.scale
+
+    @classmethod
+    def after(cls, left: dict) -> "LossScale":
+        """Where another pass left its scale (its `summary`), its finite
+        windows in a row counted on; this pass's own counts start at zero."""
+        return cls(scale=float(left["scale"]), finite_run=int(left["finite_run"]))
 
     def overflowed(self) -> None:
         """A window's scaled gradient was not finite: halve the scale (the

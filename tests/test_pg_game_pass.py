@@ -225,6 +225,32 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp
 
 
 @needs_core
+def test_a_pass_goes_on_from_the_loss_scale_the_one_before_ended_at(tmp_path):
+    """So a run of passes looks for its scale once, not once a pass; after
+    enough finite groups in a row, counted across passes, it doubles."""
+    from tools.pg_game_pass import main
+    from tools.pg_loss_scale import GROWTH_INTERVAL
+    games, records, _ = _games_with_results(tmp_path)
+    found = _run(games, records, streams=2, fp16=True, scale=2.0 ** 127)["loss_scale"]
+    assert found["overflows"] > 0
+    after = _run(games, records, streams=2, fp16=True, loss_scale=found)
+    assert after["loss_scale"]["overflows"] == 0
+    assert {g["scale"] for g in after["groups"]} == {found["scale"]}
+
+    def told(out, *more):
+        folder = next(iter(records.values())).parent
+        assert main(["--checkpoint", str(games.checkpoint), "--games", str(folder), "--out", str(tmp_path / f"{out}.pt"),
+                     "--device", "cpu", "--fp16", "--streams", "2", *more]) == 0
+        return json.loads((tmp_path / f"{out}.json").read_text(encoding="utf-8"))
+    first = told("first")
+    report = {"loss_scale": {**first["loss_scale"], "scale": 64.0, "finite_run": GROWTH_INTERVAL - 1}}
+    (tmp_path / "before.json").write_text(json.dumps(report), encoding="utf-8")
+    second = told("second", "--loss-scale-from", str(tmp_path / "before.json"))
+    assert [g["scale"] for g in second["groups"]] == [64.0] + [128.0] * (len(first["groups"]) - 1)
+    assert second["loss_scale"]["growths"] == 1 and second["norm"] == pytest.approx(first["norm"], rel=1e-5)
+
+
+@needs_core
 def test_the_walk_refuses_memories_that_are_not_the_plays(tmp_path):
     """One side's rows a decision late, or one of its rows the one before
     it: what the pass writes at a decision is not what the file has the next
