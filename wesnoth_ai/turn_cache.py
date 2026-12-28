@@ -17,9 +17,12 @@ leave out the rows born after the last query, and here none is.
 A turn's memory is written once the turn is over (`close`): the closing
 block's rows take the memory rows' places and read all that was in force after
 the last decision.
+
+The larger network's rows take 51 KB each, a game's open turn about 40 MB.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import List, Optional, Sequence, Tuple
 
@@ -36,10 +39,12 @@ from wesnoth_ai.turn_attention import NEVER, life_codes, reference_cached_attent
 from wesnoth_ai.turn_form import TurnIndex, turn_tokens
 from wesnoth_ai.turn_rows import AGE_CLOSING, AGE_FIRST, AGE_LATER, TurnStep
 
+log = logging.getLogger("turn_cache")
+
 # The places a turn's block has beyond its first decision's rows: enemies come into sight and hexes with them.
 SPARE = 96
-# The rows the table starts with; it doubles when a block does not fit.
-ROWS = 32_768
+# The memory the table starts with, in MB; it grows by half when a block does not fit.
+START_MB = 640
 _NOBODY = 0                             # the life of a place that holds no row: it counts for no query
 _NONE = np.zeros(0, dtype=np.int64)
 
@@ -108,8 +113,10 @@ class _Kept:
 class TurnCache:
     """The kept rows of open turns (module docstring)."""
 
-    def __init__(self, model, device: torch.device, rows: int = ROWS):
-        self.model, self.device, self.rows = model, device, int(rows)
+    def __init__(self, model, device: torch.device, rows: Optional[int] = None):
+        self.model, self.device = model, device
+        # A row's keys and values at every layer and its output, in float16.
+        self.rows = int(rows or START_MB * 2 ** 20 // ((2 * len(model.encoder.layers) + 1) * 2 * model.d_model))
         self.keys: List[torch.Tensor] = []              # a layer's, [rows, heads, head_dim], made at its first use
         self.values: List[torch.Tensor] = []
         self.out: Optional[torch.Tensor] = None         # [rows, d], the trunk's
@@ -130,21 +137,27 @@ class TurnCache:
         return [*self.keys, *self.values, *(t for t in (self.out, self.places) if t is not None)]
 
     def _block(self, n: int) -> int:
-        """The first row of a free block of `n`, the table doubled until one fits."""
+        """The first row of a free block of `n`; the table grows until one fits."""
         while (at := self._blocks.take(n)) is None:
-            old, self.rows = self.rows, 2 * self.rows
-
-            def grown(t):
-                new = torch.empty((self.rows, *t.shape[1:]), dtype=t.dtype, device=t.device)
-                new[:old] = t
-                return new
-
-            self.keys, self.values = [grown(t) for t in self.keys], [grown(t) for t in self.values]
-            self.out = None if self.out is None else grown(self.out)
-            self.places = None if self.places is None else grown(self.places)
-            self._life = np.concatenate([self._life, np.full(old, _NOBODY, dtype=np.int32)])
-            self._blocks.give(old, old)
+            old, more = self.rows, max(n, self.rows // 2)
+            self.rows += more
+            # One table after the other, each old one given back before the next: the device never holds two of all.
+            for held in (self.keys, self.values):
+                for layer in range(len(held)):
+                    held[layer] = self._grown(held[layer])
+            self.out = None if self.out is None else self._grown(self.out)
+            self.places = None if self.places is None else self._grown(self.places)
+            self._life = np.concatenate([self._life, np.full(more, _NOBODY, dtype=np.int32)])
+            self._blocks.give(old, more)
+            log.info("the kept rows' tables grew from %d to %d rows", old, self.rows)
         return at
+
+    def _grown(self, t: torch.Tensor) -> torch.Tensor:
+        new = torch.empty((self.rows, *t.shape[1:]), dtype=t.dtype, device=t.device)
+        new[:t.shape[0]] = t
+        if t.is_cuda:
+            torch.cuda.empty_cache()                        # the table before this one
+        return new
 
     def drop(self, turn: KeptTurn) -> None:
         """The turn's rows go."""

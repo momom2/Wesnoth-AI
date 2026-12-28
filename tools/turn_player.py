@@ -7,18 +7,23 @@ with the same draws. What differs is what the network is shown: per side the
 player keeps the rows of the turn it is in (turn_rows.TurnBuilder) and sends
 what each decision adds. A decision the engine refused stays in the turn like
 any other: the next one adds what the refusal changed.
+
+Once a side has ended its turn, the process's next request says so
+(`TurnAsk.over`): a server that both sides play on lets go of the turn's rows
+at the other side's first decision, not at the side's own next one.
 """
 from __future__ import annotations
 
 import itertools
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Dict, List, Tuple
 
 from tools.raw_player import RawPolicyPlayer, model_memory_slots
 from tools.serve_turns import TurnAsk
 from wesnoth_ai.turn_rows import TurnBuilder
 
 _KEYS = itertools.count()               # a game-side's key, never used twice in a process
+_OVER: List[int] = []                   # the keys of the turns ended since the process's last request
 
 
 @dataclass
@@ -49,7 +54,16 @@ class TurnPlayer(RawPolicyPlayer):
         elif held.turn != turn:
             held.turn, held.builder = turn, TurnBuilder()
         step = held.builder.add(encoded._raw)
-        return base._inference_model(encoded, memory=TurnAsk(step=step, key=held.key, at=len(held.builder) - 1))
+        over = tuple(_OVER)
+        del _OVER[:len(over)]
+        return base._inference_model(encoded, memory=TurnAsk(step=step, key=held.key, at=len(held.builder) - 1,
+                                                             over=over))
+
+    def select_action(self, game_state, *, game_label: str = "default", sim=None) -> Dict:
+        action = super().select_action(game_state, game_label=game_label, sim=sim)
+        if action.get("type") == "end_turn":
+            _OVER.append(self._sides[(game_label, int(game_state.global_info.current_side))].key)
+        return action
 
     def drop_pending(self, game_label: str) -> None:
         super().drop_pending(game_label)

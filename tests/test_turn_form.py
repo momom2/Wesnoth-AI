@@ -243,6 +243,38 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
     assert cache._blocks.free == [(0, cache.rows)] and not cache._life.any()                 # every row was given back
 
 
+def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
+    """A side ends its turn: the other side's first request says so, and the
+    server writes the memory and lets go of the rows then, not when the side's
+    next turn begins; what that turn reads is the same."""
+    from types import SimpleNamespace
+
+    from tools.serve_turns import TurnAsk, TurnStore, decode_turn_request, encode_turn_request, serve_turns
+    from wesnoth_ai.turn_rows import TurnBuilder
+    encoder, _, whole = _pair(layers=1)
+    mine, other, after = [t for t in _turns(_suite().games) if len(t) > 1][:3]
+    server = SimpleNamespace(_model=whole, _device=CPU, _encoder=encoder, _use_bf16=lambda: False)
+
+    def play(told):
+        store = TurnStore(whole, CPU)
+
+        def ask(positions, key, over=()):
+            builder = TurnBuilder()
+            for at, p in enumerate(positions):
+                sent = TurnAsk(step=builder.add(p.raw), key=key, at=at, over=over if at == 0 else ())
+                (masks, got), = decode_turn_request(encode_turn_request([(None, p.masks, sent)]))
+                assert got.over == sent.over
+                yield serve_turns(server, store, [7], [got], [masks]).extras["value"]
+
+        out = list(ask(mine, 1))
+        for value in ask(other, 2, over=(1, 99) if told else ()):
+            out.append(value)
+            assert (store._open[(7, 1)].turn is None) == told
+        return np.concatenate([*out, *ask(after, 1)])
+
+    assert np.allclose(play(True), play(False), atol=1e-6)
+
+
 def _one(out, b):
     """Row `b` of a batch's outputs as a batch of its own."""
     import dataclasses

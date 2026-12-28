@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools import turn_data  # noqa: E402
+from tools.eval_provenance import file_sha256  # noqa: E402
 from tools.pg_game_pass import game_records  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_positions import positions_of, read_record  # noqa: E402
@@ -76,6 +77,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
+    turn_data.hold_teacher(args.out, file_sha256(args.teacher))
     ck = torch.load(args.teacher, map_location="cpu", weights_only=True)
     encoder, model = network_of(ck, device)
     settings = dict(types=ck["unit_type_to_id"], factions=ck["faction_to_id"], near=1, laws=None, verify=False,

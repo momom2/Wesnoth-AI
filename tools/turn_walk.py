@@ -1,6 +1,6 @@
-"""The self-play pass's loss for a network that reads a side's turn as one
-sequence (wesnoth_ai/turn_form.py): tools/pg_game_pass.py's, over a group of
-game-sides walked a turn at a time.
+"""The loss of a pass over whole games for a network that reads a side's turn as
+one sequence (wesnoth_ai/turn_form.py): tools/pg_game_pass.py's, over a group
+of game-sides walked a turn at a time.
 
 Every decision has the loss it has in the other form: minus its weight times
 the log probability of its action, and the value head's cross-entropy against
@@ -8,6 +8,11 @@ the result, on the trunk's detached row. What differs is what a forward holds:
 one turn of each game-side, all its decisions at once, each reading what
 entered the turn up to it. The memory is written once a turn, and its gradient
 goes back through every turn of the game-side.
+
+Given a teacher's laws (tools/turn_laws.py), a decision's loss is instead the
+KL from the teacher's whole legal law plus the KL from its law of the win
+estimate, whose gradient reaches the trunk too; the readings against the
+played action and the result are taken all the same.
 
 A refused decision is a decision like any other: the next one reads the board
 as the refusal left it, and the memory is written after the turn's last one.
@@ -22,7 +27,7 @@ import itertools
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import torch
 from torch.utils.checkpoint import checkpoint
@@ -32,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_pass import head_shapes  # noqa: E402
 from wesnoth_ai.host_copy import to_device  # noqa: E402
+from wesnoth_ai.law_loss import ChoiceBatch, Law, choices_of, law_kl, stage_choices, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import READINGS, add_readings, signed_loss, stage_actions  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
@@ -43,20 +49,37 @@ ROWS = 12_000
 
 @dataclass
 class _Turn:
-    """One turn of a game-side: its rows, its decisions and the weight of each."""
+    """One turn of a game-side: its rows, its decisions, and of each the
+    weight and the teacher's law where there is one."""
     rows: TurnRows
     positions: List                         # tools/pg_positions.PGPosition
     weights: Sequence[float]
+    laws: Optional[Sequence[Law]] = None
 
 
-def turns_of(positions: Sequence, weights: Sequence[float]) -> List[_Turn]:
+def turns_of(positions: Sequence, weights: Sequence[float], laws: Optional[Sequence[Law]] = None) -> List[_Turn]:
     """A game-side's turns, from its positions in play order."""
+    if laws is not None and len(laws) != len(positions):
+        raise ValueError(f"{len(laws)} laws for {len(positions)} decisions")
     out, at = [], 0
     for _, group in itertools.groupby(positions, key=lambda p: p.turn):
         ps = list(group)
-        out.append(_Turn(rows=whole_turn([p.raw for p in ps]), positions=ps, weights=weights[at:at + len(ps)]))
+        out.append(_Turn(rows=whole_turn([p.raw for p in ps]), positions=ps, weights=weights[at:at + len(ps)],
+                         laws=None if laws is None else laws[at:at + len(ps)]))
         at += len(ps)
     return out
+
+
+class _Forwarded(NamedTuple):
+    """What a forward leaves: its summed loss, its decisions' readings
+    (`pg_loss.signed_loss`), the memories written (None: no turn follows) and,
+    under a teacher's laws, the sums of the two KLs."""
+    loss: torch.Tensor
+    diff: torch.Tensor
+    ce: torch.Tensor
+    error: torch.Tensor
+    written: Optional[torch.Tensor]
+    kls: Optional[torch.Tensor]
 
 
 class TurnWalk:
@@ -83,17 +106,23 @@ class TurnWalk:
             held += n
         return parts
 
-    def _step(self, staged, index, batch, memory, w, z, logged):
-        """One turn of each game-side of a forward: its summed loss, the
-        memories written and its decisions' readings (`pg_loss.signed_loss`)."""
+    def _step(self, staged, index, batch, laws: Optional[ChoiceBatch], memory, w, z, logged) -> _Forwarded:
+        """One turn of each game-side of a forward."""
         held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
         sink: List[dict] = []
         with self.model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
             streams = self.encoder.embed_staged(staged)
             with self.model.keeping_head_inputs(sink):
                 out, written = self.model.forward_turns(streams, index, held)
-            value_logits = self.model.value_logits_detached(sink[-1]) if self.value_loss else None
-        return (*signed_loss(out.float32(), value_logits, batch, w, z, logged), written)
+            value_logits = self.model.value_logits_detached(sink[-1]) if self.value_loss and laws is None else None
+        out = out.float32()
+        if laws is None:
+            return _Forwarded(*signed_loss(out, value_logits, batch, w, z, logged), written, None)
+        policy, value = law_kl(out, laws).sum(), value_kl(out.value_logits, laws).sum()
+        with torch.no_grad():
+            _, *readings = signed_loss(out, out.value_logits, batch, w, z, logged)
+            kls = torch.stack([policy, value]).double()
+        return _Forwarded(policy + value, *readings, written, kls)
 
     def _staged(self, turns: Sequence[_Turn], results: Sequence[float], closing: bool):
         """`_step`'s arguments but for the memory, on the device."""
@@ -105,34 +134,43 @@ class TurnWalk:
         w = to_device(torch.tensor([a for x in turns for a in x.weights]), self.device, pin=False)
         z = to_device(torch.tensor([results[j] for j in layout.turn_of]), self.device, pin=False)
         logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device, pin=False)
-        return staged, turn_index(layout, self.device), batch, w, z, logged
+        laws = None if turns[0].laws is None else stage_choices(
+            [choices_of(p.masks) for p in positions], layout.A_max, layout.H_max, self.device,
+            [a for x in turns for a in x.laws])
+        return staged, turn_index(layout, self.device), batch, laws, w, z, logged
 
-    def forward(self, positions: Sequence[Sequence], weights: Sequence[Sequence[float]],
-                z: Sequence[float]) -> Tuple[torch.Tensor, Dict]:
+    def forward(self, positions: Sequence[Sequence], weights: Sequence[Sequence[float]], z: Sequence[float],
+                laws: Optional[Sequence[Sequence[Law]]] = None) -> Tuple[torch.Tensor, Dict]:
         """(a group's summed loss, its readings): per game-side its positions
-        in play order, the weight of each, and the game-side's result."""
-        sides = [turns_of(ps, ws) for ps, ws in zip(positions, weights)]
+        in play order, the weight of each, the game-side's result, and the
+        teacher's laws where the loss is theirs."""
+        sides = [turns_of(ps, ws, ls) for ps, ws, ls in zip(positions, weights, laws or [None] * len(positions))]
         memory = self.model.initial_memory(self.slots).to(self.device)[None].expand(len(sides), -1, -1)
         total = torch.zeros((), device=self.device)
         sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
+        kls = torch.zeros(2, dtype=torch.float64, device=self.device)
         n = shadow = forwards = rows = 0
         for t in range(max(len(s) for s in sides)):
             live = [i for i, s in enumerate(sides) if t < len(s)]
             for part in self._parts(sides, live, t):
                 turns = [sides[i][t] for i in part]
                 more = any(t + 1 < len(sides[i]) for i in part)
-                staged, index, batch, *targets = self._staged(turns, [z[i] for i in part], closing=more)
+                staged, index, batch, taught, *targets = self._staged(turns, [z[i] for i in part], closing=more)
                 at = to_device(torch.tensor(part), self.device, pin=False)
-                args = (staged, index, batch, memory.index_select(0, at), *targets)
-                loss, diff, ce, error, written = (
-                    checkpoint(self._step, *args, use_reentrant=False, preserve_rng_state=False)
-                    if self.recompute else self._step(*args))
-                if written is not None:
-                    memory = memory.index_copy(0, at, written)
-                total = total + loss
-                add_readings(sums, diff, ce, error)
-                n += len(diff)
+                args = (staged, index, batch, taught, memory.index_select(0, at), *targets)
+                done = (checkpoint(self._step, *args, use_reentrant=False, preserve_rng_state=False)
+                        if self.recompute else self._step(*args))
+                if done.written is not None:
+                    memory = memory.index_copy(0, at, done.written)
+                total = total + done.loss
+                add_readings(sums, done.diff, done.ce, done.error)
+                if done.kls is not None:
+                    kls += done.kls
+                n += len(done.diff)
                 shadow += sum(p.shadow for x in turns for p in x.positions)
                 forwards += 1
                 rows += index.cu_host[-1]
-        return total, {"sums": sums, "decisions": n, "shadow": shadow, "steps": forwards, "rows": rows}
+        readings = {"sums": sums, "decisions": n, "shadow": shadow, "steps": forwards, "rows": rows}
+        if laws is not None:
+            readings.update(law_kls=kls, logged=sum(p.logp for ps in positions for p in ps))
+        return total, readings

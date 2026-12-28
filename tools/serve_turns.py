@@ -5,9 +5,9 @@ The player (tools/turn_player.py) keeps the rows of its side's turn and sends,
 at each decision, what the decision adds to them (turn_rows.TurnStep) with its
 legality masks. The server keeps what later decisions read of the rows already
 read (wesnoth_ai/turn_cache.py) and each game-side's memory (`TurnStore`), and
-forwards the new rows alone. A turn is over when the game-side's next one
-begins; its memory is written then. So a game is played as a pass over its
-whole turns reads it.
+forwards the new rows alone. A turn's memory is written once it is over: when
+a request says so, or when the game-side's next one begins. So a game is
+played as a pass over its whole turns reads it.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.leaf_wire import ALL_FIELDS, _leaf_arrays
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model import autocast_dtype
-from wesnoth_ai.turn_cache import ROWS, KeptTurn, TurnCache
+from wesnoth_ai.turn_cache import KeptTurn, TurnCache
 from wesnoth_ai.turn_rows import TurnStep
 
 _SCALARS = ("our_faction_id", "their_faction_id", "hex_subset", "n_units", "n_recruits", "n_hexes", "key", "at")
@@ -33,10 +33,12 @@ _SCALARS = ("our_faction_id", "their_faction_id", "hex_subset", "n_units", "n_re
 class TurnAsk:
     """One decision asked of a turn-form server, in the place of a player's
     MemoryState: what it adds to its turn, the game-side's key among its
-    client's, and the decision's number in the turn."""
+    client's, the decision's number in the turn, and the keys whose turn is
+    over (one this server does not know is another server's)."""
     step: TurnStep
     key: int
     at: int
+    over: Tuple[int, ...] = ()
 
 
 def encode_turn_request(items: Sequence[Tuple], prefix: Sequence[int] = ()) -> bytes:
@@ -47,17 +49,18 @@ def encode_turn_request(items: Sequence[Tuple], prefix: Sequence[int] = ()) -> b
         raw = ask.step.raw
         scalars = (int(raw.our_faction_id), int(raw.their_faction_id), int(bool(raw.hex_subset)), int(masks.n_units),
                    int(masks.n_recruits), int(masks.n_hexes), int(ask.key), int(ask.at))
-        leaves.append((scalars, list(_leaf_arrays(raw, masks, None)) + [ask.step.hex_rows, ask.step.dead]))
+        leaves.append((scalars, list(_leaf_arrays(raw, masks, None))
+                       + [ask.step.hex_rows, ask.step.dead, np.array(ask.over, dtype=np.int64)]))
     return encode_bundle(leaves, prefix)
 
 
 def decode_turn_request(buf, offset: int = 0) -> List[Tuple]:
     """(PackedMasks, TurnAsk) per leaf of a message `encode_turn_request` wrote."""
     out = []
-    for scalars, vals in decode_bundle(buf, len(_SCALARS), len(ALL_FIELDS) + 2, offset):
+    for scalars, vals in decode_bundle(buf, len(_SCALARS), len(ALL_FIELDS) + 3, offset):
         raw, masks = raw_and_masks(scalars[:6], vals)
-        step = TurnStep(raw=raw, hex_rows=vals[-2], dead=vals[-1])
-        out.append((masks, TurnAsk(step=step, key=scalars[6], at=scalars[7])))
+        step = TurnStep(raw=raw, hex_rows=vals[-3], dead=vals[-2])
+        out.append((masks, TurnAsk(step=step, key=scalars[6], at=scalars[7], over=tuple(vals[-1].tolist()))))
     return out
 
 
@@ -73,10 +76,10 @@ class TurnStore:
     """The open turns and the memories of every game-side, by connection and
     key. Used by one serve thread."""
 
-    def __init__(self, model, device: torch.device, max_keys: int = 64, rows: int = ROWS):
+    def __init__(self, model, device: torch.device, max_keys: int = 64):
         self.slots, self.d = int(model.memory_slots), int(model.d_model)
         self.device = device
-        self.cache = TurnCache(model, device, rows)
+        self.cache = TurnCache(model, device)
         self.states = torch.zeros(1 + int(max_keys), self.slots, self.d, device=device)
         self.states[0] = model.initial_memory(self.slots).detach().to(device)
         self._open: Dict[Tuple[int, int], _Open] = {}
@@ -85,17 +88,19 @@ class TurnStore:
         self.released = 0
 
     def take(self, cids: Sequence[int], asks: Sequence[TurnAsk]) -> List[_Open]:
-        """The game-sides of a batch. A turn's first decision ends the turn
-        before it: its memory is written, for the new one to read."""
+        """The game-sides of a batch. The turns a request says are over, and
+        the one before a turn that begins, are closed first: their memories
+        are written, for the next ones to read."""
         keys = [(cid, ask.key) for cid, ask in zip(cids, asks)]
         for key, ask in zip(keys, asks):
             held = self._open.get(key)
             if ask.at and (held is None or held.turn is None or held.turn.decisions != ask.at):
                 raise ValueError(f"decision {ask.at} of a turn of which this server holds "
                                  f"{'nothing' if held is None or held.turn is None else f'{held.turn.decisions} decisions'}")
+        over = [self._open.get((cid, key)) for cid, ask in zip(cids, asks) for key in ask.over]
         out = [self._open.setdefault(key, _Open()) for key in keys]
         begins = [held for held, ask in zip(out, asks) if ask.at == 0]
-        self._close([held for held in begins if held.turn is not None])
+        self._close(list({id(h): h for h in [*over, *begins] if h is not None and h.turn is not None}.values()))
         for held in begins:
             held.turn = KeptTurn()
         return out

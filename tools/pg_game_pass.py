@@ -175,7 +175,7 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
-from tools.turn_walk import TurnWalk  # noqa: E402
+from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
@@ -216,6 +216,7 @@ class GamePassConfig:
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
+    turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -320,7 +321,8 @@ class GamePass:
         self.loss_scale = LossScale() if config.fp16 else None
         # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
-                               recompute=self.recompute, value_loss=config.value_loss) if self.model.turn_form else None)
+                               recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
+                      if self.model.turn_form else None)
         if self.turns is not None and config.played_memories:
             raise ValueError("the play keeps no memories of a network that reads a side's turn as one sequence")
         if config.played_memories:
@@ -346,6 +348,10 @@ class GamePass:
             other = self.loader.side(side.file, 3 - side.side)
             v = both_sides_estimates([(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
         return lambda_weights(v, self.z[side], self.config.lam)
+
+    def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
+        """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
+        return None
 
     # ---- one time step ----------------------------------------------------
     def _step(self, positions, mems, w, z, logged):
@@ -399,7 +405,7 @@ class GamePass:
         last, and its readings."""
         rows, weights, squares = self._rows_of(group)
         if self.turns is not None:
-            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group])
+            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group], self._laws(group))
             return total, {**readings, "squares": squares}
         router = PGMemoryRouter(self.model, self.device, {})
         total = torch.zeros((), device=self.device)

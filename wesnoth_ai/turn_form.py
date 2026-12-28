@@ -12,7 +12,7 @@ turn's memory is written.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -23,7 +23,7 @@ from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
 from wesnoth_ai.packed_trunk import EmbeddedStreams, WindowHeadIndex
 from wesnoth_ai.tables import look_up
-from wesnoth_ai.turn_rows import TurnBuilder, TurnLayout, TurnRows, turn_layout
+from wesnoth_ai.turn_rows import N_AGES, TurnBuilder, TurnLayout, TurnRows, turn_layout
 
 
 @dataclass
@@ -60,6 +60,17 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
 def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False) -> TurnLayout:
     """`turn_rows.turn_layout` with the model's tables of kinds."""
     return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing, last_only=last_only)
+
+
+def turn_form_of(ck: Dict) -> Dict:
+    """The checkpoint as a turn-form network's: `ck` itself if it is one,
+    else its weights with the ages' vectors at zero, which computes at a
+    turn's first decision what `ck` computes."""
+    if ck.get("turn_form"):
+        return ck
+    state = dict(ck["model_state"])
+    state["turn_age_embed.weight"] = torch.zeros(N_AGES, int(ck["arch"]["d_model"]))
+    return {**ck, "model_state": state, "turn_form": True}
 
 
 def whole_turn(raws: Sequence, near: Optional[int] = None) -> TurnRows:

@@ -46,8 +46,7 @@ from tools.turn_data import (SideKey, SideTurn, TurnLoader, TurnSide, copies_in_
 from wesnoth_ai.host_copy import copy_into, to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import law_kl, stage_choices, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
-from wesnoth_ai.turn_rows import N_AGES  # noqa: E402
+from wesnoth_ai.turn_form import layout_of, turn_form_of, turn_index  # noqa: E402
 
 log = logging.getLogger("turn_teach")
 
@@ -71,16 +70,6 @@ class TeachConfig:
             return self.lr * step / self.warmup
         part = (step - self.warmup) / max(1, self.steps - self.warmup)
         return self.lr * (self.last_rate + (1 - self.last_rate) * 0.5 * (1 + math.cos(math.pi * min(1.0, part))))
-
-
-def turn_form_of(ck: Dict) -> Dict:
-    """The checkpoint as a turn-form network's: `ck` itself if it is one,
-    else its weights with the ages' vectors at zero."""
-    if ck.get("turn_form"):
-        return ck
-    state = dict(ck["model_state"])
-    state["turn_age_embed.weight"] = torch.zeros(N_AGES, int(ck["arch"]["d_model"]))
-    return {**ck, "model_state": state, "turn_form": True}
 
 
 class TurnPass:

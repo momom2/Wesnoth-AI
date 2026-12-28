@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import json
 import multiprocessing as mp
 import os
 import sys
@@ -79,6 +80,22 @@ class TurnSide:
 
 def law_file(folder: Path, game: str, side: int) -> Path:
     return Path(folder) / f"{game}.s{side}.npz"
+
+
+def hold_teacher(folder: Path, sha256: str) -> None:
+    """Marks a folder of laws as one teacher's; another's is refused."""
+    path = Path(folder) / "teacher.json"
+    if path.is_file():
+        held = teacher_of(folder)
+        if held != sha256:
+            raise SystemExit(f"{folder} holds the laws of another teacher ({held[:12]}, not {sha256[:12]})")
+    else:
+        path.write_text(json.dumps({"checkpoint_sha256": sha256}) + "\n", encoding="utf-8")
+
+
+def teacher_of(folder: Path) -> str:
+    """The sha256 of the checkpoint whose laws `folder` holds."""
+    return json.loads((Path(folder) / "teacher.json").read_text(encoding="utf-8"))["checkpoint_sha256"]
 
 
 def write_laws(path: Path, laws: Sequence[Law]) -> None:
