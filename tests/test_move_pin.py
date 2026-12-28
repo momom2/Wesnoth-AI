@@ -2,6 +2,7 @@
 program's. Scratch repositories and a stand-in run: no program of the real run is looked at. What holds a file or a lock
 lets go after a while, as in life; a foreign program makes the launcher refuse and is not the run."""
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -193,6 +194,68 @@ def the_games_run_out_and_the_step_fails(run, on):
     the_games_run_out(run, on, "step")
 
 
+def goes_over_to_turns(run, on, then=lambda run: None):
+    """The new commit's teaching reads whole turns, in a folder of its own beside; the old one knows its own alone."""
+    time.sleep(0.3)
+    run.teaching = run.teaching.with_name("turns" if on == "new" else "teaching")
+    if on == "new":
+        run.teaching.mkdir()
+        then(run)
+        if not run.on:
+            return
+        (run.teaching / "log.jsonl").write_text(json.dumps({"step": 1}) + "\n")
+    else:
+        run.step()
+
+
+def fails_in_turns(run, on):
+    def fail(run):
+        run.halt("the leg to step 1000 ended rc=1")
+        (run.teaching / "LAUNCH_WAIT").write_text("the leg failed")
+        run.die()
+    goes_over_to_turns(run, on, fail)
+
+
+def a_person_stops_the_turns(run, on):
+    def stop(run):
+        (run.teaching / "STOP").write_text("I want the card")
+        run.die()
+    goes_over_to_turns(run, on, stop)
+
+
+def goes_back_to_decisions(run, on, then=lambda run: run.step()):
+    """The run is given by its folder of whole turns, and the new commit is one that knows the other folder alone."""
+    time.sleep(0.3)
+    run.teaching = run.teaching.with_name("teaching" if on == "new" else "turns")
+    (then if on == "new" else lambda run: run.step())(run)
+
+
+def a_person_stops_the_way_back(run, on):
+    def stop(run):
+        (run.teaching / "STOP").write_text("I want the card")
+        run.die()
+    goes_back_to_decisions(run, on, stop)
+
+
+def stood_in_teaching(run):
+    before = run.teaching.with_name("teaching")
+    before.mkdir()
+    (before / "log.jsonl").write_text(json.dumps({"step": 10793}) + "\n")
+    os.utime(before / "log.jsonl", (time.time() - 9999,) * 2)
+
+
+def tried_the_turns_before(run):
+    run.teaching.with_name("turns").mkdir()
+    (run.teaching.with_name("turns") / "STOP").write_text("the leg to step 1000 ended rc=1")
+
+
+def is_in_the_turns(run):
+    beside = run.teaching.with_name("turns")
+    beside.mkdir()
+    time.sleep(0.05)
+    (beside / "log.jsonl").write_text(json.dumps({"step": 50}) + "\n")
+
+
 def halts_in_a_match(run, on):
     """The loop's match halted itself: the reason has another STOP beside the match's games."""
     time.sleep(0.3)
@@ -305,6 +368,17 @@ SCENES = {
     "the stored games run out at the stop": (MOVED, {"behave": the_games_run_out}),
     "they run out, and the new commit's pass fails": (WENT_BACK, {"behave": the_games_run_out_and_the_pass_fails}),
     "they run out, and the new commit's step fails": (WENT_BACK, {"behave": the_games_run_out_and_the_step_fails}),
+    "the teaching goes over to whole turns": (MOVED, {"behave": goes_over_to_turns}),
+    "it goes over, and the new commit's leg fails": (WENT_BACK, {"behave": fails_in_turns}),
+    "it goes over, and a person stops it there": (
+        (3, False, "new", "new", "", False), {"behave": a_person_stops_the_turns}),
+    "it has gone over, and this is the folder before": (REFUSED, {"prepare": is_in_the_turns}),
+    "a try before it has left its STOP": (REFUSED, {"prepare": tried_the_turns_before}),
+    "back to the teaching of decisions": (
+        MOVED, {"folder": "turns", "prepare": stood_in_teaching, "behave": goes_back_to_decisions}),
+    "back to it, and a person stops it there": (
+        (3, False, "new", "new", "", False),
+        {"folder": "turns", "prepare": stood_in_teaching, "behave": a_person_stops_the_way_back}),
     "at a leg's last step": (REFUSED, {"step": 8000}),
     "near the leg's end": (REFUSED, {"step": 7900}),
 }
@@ -316,7 +390,7 @@ def play(how, tmp_path, monkeypatch):
     for limit, seconds in (("LOOK_S", 0.05), ("SAY_S", 2.0), ("ALIVE_S", 0.6), ("CHECKOUT_S", 6.0),
                            ("JOB_S", how.get("job_s", 30.0))):
         monkeypatch.setattr(mp, limit, seconds)
-    worktree, teaching, ids = tmp_path / "worktree", tmp_path / "teaching", []
+    worktree, teaching, ids = tmp_path / "worktree", tmp_path / how.get("folder", "teaching"), []
     worktree.mkdir(), teaching.mkdir()
     for args in (("init", "-q"), ("config", "user.email", "t@example.invalid"), ("config", "user.name", "t"),
                  ("config", "commit.gpgsign", "false")):
@@ -388,6 +462,8 @@ def play(how, tmp_path, monkeypatch):
 def test_the_run_takes_steps_again_or_stands_on_anothers_stop(name, tmp_path, monkeypatch):
     want, how = SCENES[name]
     assert play(how, tmp_path, monkeypatch) == want
+    if how.get("behave") is fails_in_turns:                 # the old commit waits for its launches too
+        assert (tmp_path / "teaching" / "LAUNCH_WAIT").read_text() == "the leg failed"
 
 
 # (what `play` gives, whether the partial save of the loop's pass still stands, the scene)
@@ -473,4 +549,4 @@ def test_a_stop_after_the_legs_match_is_not_refused_for_the_steps_left(tmp_path,
     assert "50 steps are left" in mp.refusal(tmp_path, commit, commit, tmp_path)
     assert mp.refusal(tmp_path, commit, commit, tmp_path, legs_end=True) is None
     (tmp_path / "LAUNCH_WAIT").write_text("x")
-    assert mp.refusal(tmp_path, commit, commit, tmp_path, legs_end=True) == "LAUNCH_WAIT stands"
+    assert mp.refusal(tmp_path, commit, commit, tmp_path, legs_end=True) == f"LAUNCH_WAIT stands in {tmp_path}"

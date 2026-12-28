@@ -22,11 +22,11 @@ from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 
 def _service(window_s: float, max_batch: int, poison=None, health=None, pipelined: bool = False,
              device_s: float = 0.0, poison_at: str = "launch", log=None, retried=None, release=None,
-             on_forward=None):
+             on_forward=None, error=ValueError):
     """An in-process service over a fake model: each request carries one
     int64, its reply the value doubled; the batch sizes it saw are the
     coalescer's record. A request holding `poison` makes the forward
-    raise; `health` is the device probe. `on_forward` is called with each
+    raise `error`; `health` is the device probe. `on_forward` is called with each
     forward's requests (`infer_fn`, which the pipelined loop also calls
     for its retries, and the pipelined launch).
 
@@ -49,7 +49,7 @@ def _service(window_s: float, max_batch: int, poison=None, health=None, pipeline
 
     def answer(requests, values):
         if poison is not None and poison in values:
-            raise ValueError(f"poisoned position {poison}")
+            raise error(f"poisoned position {poison}")
         return [ok_message(r.rid, struct.pack("<q", 2 * v)) for r, v in zip(requests, values)]
 
     def infer(requests, stats=None):
@@ -405,6 +405,23 @@ def test_a_device_that_fails_its_probe_stops_the_service(pipelined, poison_at):
         svc.stop()
 
 
+@pytest.mark.parametrize("pipelined, poison_at", [(False, "launch"), (True, "launch"), (True, "complete")],
+                         ids=["serial", "pipelined-launch", "pipelined-complete"])
+def test_a_failure_among_the_kept_states_stops_the_service(pipelined, poison_at):
+    """The device passes its probe, but the infer_fn says that what it keeps
+    between requests is lost: no request is asked again, and the server ends."""
+    from tools.serve_loop import StateLost
+    asked = []
+    svc, address, _ = _service(window_s=0.25, max_batch=8, poison=13, health=lambda: None, retried=asked,
+                               error=StateLost, pipelined=pipelined, poison_at=poison_at)
+    try:
+        replies = _send_together(address, [11, 13])
+        assert all(r[1] is None and "StateLost" in r[2] for r in replies.values()) and len(asked) == (not pipelined)
+        assert "StateLost" in svc.serve_until_closed(threading.Event().wait, poll_s=0.01)
+    finally:
+        svc.stop()
+
+
 def test_the_pipelined_loop_answers_every_client_its_own_reply():
     """Sixteen games of fifteen decisions each through the pipelined loop
     over a fake device of 10 ms a batch: every reply is its own request's,
@@ -506,6 +523,41 @@ def test_a_batch_that_cannot_be_finished_leaves_the_next_answered():
         svc.stop()
 
 
+def test_states_lost_on_a_retry_stop_the_service():
+    """A batch is refused as a whole; asked again alone, one of its requests
+    loses what the server keeps: that is no fault of the one request."""
+    from tools.serve_loop import StateLost
+
+    def fails(requests):
+        raise (ValueError("one of the two") if len(requests) > 1 else StateLost("half read"))
+    svc, address, _ = _service(window_s=0.25, max_batch=8, health=lambda: None, on_forward=fails)
+    try:
+        replies = _send_together(address, [11, 13])
+        assert all(r[1] is None and "half read" in r[2] for r in replies.values())
+        assert "half read" in svc.fatal
+    finally:
+        svc.stop()
+
+
+def test_a_connection_that_closed_before_its_batch_is_not_answered():
+    """A worker dies while its requests wait: the server has let go of what it
+    kept for them, and answering them would hold new states for nobody."""
+    asked, released = [], []
+    svc, address, _ = _service(window_s=0.6, max_batch=8, retried=asked, release=released.append)
+    gone, stays, got = Client(address), Client(address), {}
+    try:
+        gone.send_bytes(_request(13))
+        time.sleep(0.2)                                 # read, and its batch still open
+        gone.close()
+        _wait_for(lambda: released)
+        stays.send_bytes(_request(5))
+        _read_reply(stays, got, "stays").join(10)
+        assert got == {"stays": (5, [10])} and asked == [[5]]
+    finally:
+        stays.close()
+        svc.stop()
+
+
 def test_a_retry_skips_a_connection_that_closed_while_its_batch_ran():
     """A batch fails at its completion after one of its clients has gone,
     its memory states released: the retries one at a time serve only the
@@ -572,26 +624,29 @@ def test_startup_failure_reports_the_servers_stderr(tmp_path):
 def test_a_server_starts_with_the_runtimes_own_cache_limited(tmp_path, monkeypatch):
     """AMD's runtime would keep what loading frees, an eighth of the card
     (training/metrics/serve_memory_20261225). A limit already in the
-    environment stays."""
+    environment stays. A turn-form network's copies go in the kernels' queue
+    where its batches overlap."""
     from tools import eval_inference_server as eis
-    limits = []
+    limits, queues = [], []
 
     def popen(cmd, env, **kw):
         limits.append(env["GPU_RESOURCE_CACHE_SIZE"])
+        queues.append(env.get("PAL_DISABLE_SDMA"))
         raise OSError("not started")
 
     monkeypatch.setattr(eis.subprocess, "Popen", popen)
-    monkeypatch.delenv("GPU_RESOURCE_CACHE_SIZE", raising=False)
+    for name in ("GPU_RESOURCE_CACHE_SIZE", "PAL_DISABLE_SDMA"):
+        monkeypatch.delenv(name, raising=False)
     for already in (None, "128"):
         if already:
             monkeypatch.setenv("GPU_RESOURCE_CACHE_SIZE", already)
         with pytest.raises(OSError, match="not started"):
             eis.launch_inference_server("x.pt", tmp_path, "t", device="cuda", infer_bf16=None, window_ms=1.0,
-                                        max_batch=2)
-    assert limits == ["64", "128"]
+                                        max_batch=2, copies_in_queue=already is not None)
+    assert limits == ["64", "128"] and queues == [None, "1"]
 
 
-def _tiny_checkpoint(path: Path) -> str:
+def _tiny_checkpoint(path: Path, **form) -> str:
     """A random tiny net whose vocab holds the ladder unit types (a
     checkpoint's vocab is what the server hands the workers)."""
     import torch
@@ -599,7 +654,7 @@ def _tiny_checkpoint(path: Path) -> str:
     from wesnoth_ai.transformer_policy import TransformerPolicy
     torch.manual_seed(1)
     pol = TransformerPolicy(device=torch.device("cpu"), d_model=32, num_layers=1,
-                            num_heads=2, d_ff=64)
+                            num_heads=2, d_ff=64, **form)
     for seed in range(3):
         pol._inference_encoder.register_names(fresh_scenario_sim(seed=seed).gs)
     pol.save_checkpoint(path)
@@ -608,9 +663,11 @@ def _tiny_checkpoint(path: Path) -> str:
 
 # The pipelined end-to-end game is in the slow tier: the serial one already
 # takes about 20 s on the desktop, and CI runs both.
-@pytest.mark.parametrize("pipelined", [False, pytest.param(True, marks=pytest.mark.slow)],
-                         ids=["serial", "pipelined"])
-def test_shared_inference_end_to_end(tmp_path, pipelined):
+@pytest.mark.parametrize("pipelined, form", [
+    (False, {}), pytest.param(True, {}, marks=pytest.mark.slow),
+    pytest.param(True, {"turn_form": 5, "memory_slots": 4, "relevant_set_hexes": True, "relevant_set_version": 2},
+                 marks=pytest.mark.slow)], ids=["serial", "pipelined", "pipelined-turns"])
+def test_shared_inference_end_to_end(tmp_path, pipelined, form):
     """Two 2-turn games, both sides the same tiny checkpoint at argmax
     through ONE server, two workers: result files carry the shared
     provenance, including the checkpoint the server loaded, and the
@@ -618,7 +675,7 @@ def test_shared_inference_end_to_end(tmp_path, pipelined):
     Pipelined too (--inference-pipelined), which the server records."""
     import hashlib
     from tools.run_elo_batch import EXIT_GUARD_SPENT, main
-    spec = _tiny_checkpoint(tmp_path / "tiny.pt")
+    spec = _tiny_checkpoint(tmp_path / "tiny.pt", **form)
     out = tmp_path / "games"
     rc = main(["x", "--label-a", "A", "--spec-a", spec, "--label-b", "B",
                "--spec-b", spec, "--outdir", str(out), "--games", "2",

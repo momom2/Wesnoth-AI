@@ -400,7 +400,7 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
             f"pass the server's precision (--infer-bf16/--no-infer-bf16, "
             f"--infer-packed-trunk/--no-infer-packed-trunk) so the result "
             f"file says what ran")
-    if log_memories and h.get("server_memory"):
+    if log_memories and h.get("server_memory") and not h.get("turn_form"):
         raise SystemExit(f"--log-memories: the inference server at {address} keeps the memory states "
                          f"(start it with --no-server-memory)")
     counter = _CountingModel(RemoteModel(client))
@@ -415,9 +415,13 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
         unit_row_version=int(h.get("unit_row_version", 1)))
     base = SimpleNamespace(_inference_model=counter, _inference_encoder=encoder,
                            _lock=threading.Lock(), _decision_step=0)
-    return RawPolicyPlayer(base, raw_temperature, seed=raw_seed,
-                           end_turn_offset=raw_end_turn_offset, memory_slots=memory,
-                           log_decisions=log_decisions, log_memories=log_memories), counter
+    player, form = RawPolicyPlayer, {}
+    if h.get("turn_form"):                  # a network that reads its side's turn as one sequence
+        from tools.turn_player import TurnPlayer
+        player, form = TurnPlayer, {"near": int(h["turn_form"]), "server": str(address)}
+    return player(base, raw_temperature, seed=raw_seed,
+                  end_turn_offset=raw_end_turn_offset, memory_slots=memory,
+                  log_decisions=log_decisions, log_memories=log_memories, **form), counter
 
 
 _MEMORY_CACHE: dict = {}

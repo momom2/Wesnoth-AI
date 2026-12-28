@@ -56,14 +56,15 @@ LABELS = ("A", "B")
 SUITE = {"g0": (13, 1, ()), "g1": (52, 1, (0, 2)), "g2": (102, 1, ())}
 
 
-def tiny_network(seed: int = 4):
+def tiny_network(seed: int = 4, **structure):
     """(vocabularies, encoder, model) of a tiny network of the recipe's
-    structure (tools/sequence_setup.build_modules), in eval mode."""
+    structure (tools/sequence_setup.build_modules, `structure` its named
+    options), in eval mode."""
     from tools.preencode_sequences import fresh_vocab
     from tools.sequence_setup import build_modules
     torch.manual_seed(seed)
     vocab = fresh_vocab()
-    encoder, model = build_modules(*vocab, torch.device("cpu"), TINY_ARCH)
+    encoder, model = build_modules(*vocab, torch.device("cpu"), TINY_ARCH, **structure)
     return vocab, encoder.eval(), model.eval()
 
 
@@ -101,9 +102,22 @@ class InProcessTransport:
                                   server_memory=False)
         self.broken = False
         self.address = "in-process"
+        self._turns = None
+        if self.hello["turn_form"]:
+            from tools.serve_turns import TurnStore, turn_infer_fn
+            self._turns = turn_infer_fn(self._server, TurnStore(policy._inference_model, cpu))
 
     def infer_batch(self, items):
-        return self._server.infer_batch(items)
+        if self._turns is None:
+            return self._server.infer_batch(items)
+        # A turn-form network's request and reply, as they cross the wire.
+        from tools.inference_seam import output_from_wire
+        from tools.serve_loop import KIND_INFER, REPLY_HEAD_BYTES
+        from tools.serve_turns import encode_turn_request
+        from wesnoth_ai.byte_wire import decode_replies
+        message = encode_turn_request(items, prefix=(KIND_INFER, 0, len(items)))
+        [reply] = self._turns([SimpleNamespace(rid=0, cid=0, leaves=len(items), message=message)])
+        return [output_from_wire(w) for w in decode_replies(bytearray(reply), REPLY_HEAD_BYTES)]
 
     def close(self) -> None:
         pass
@@ -242,6 +256,21 @@ def moved_network(checkpoint: Path, direction: Dict[str, torch.Tensor], s: float
             owner, _, rest = name.partition(".")
             modules[owner].get_parameter(rest).add_(s * d)
     return encoder, model
+
+
+@functools.lru_cache(maxsize=None)
+def played_turn_games(near: int = 1) -> SimpleNamespace:
+    """Two games of a network that reads a side's turn as one sequence
+    (wesnoth_ai/turn_form.py), the second with two of its recruits refused."""
+    root = Path(tempfile.mkdtemp(prefix="turn_games_"))
+    atexit.register(shutil.rmtree, root, True)
+    vocab, encoder, model = tiny_network(turn_form=near)
+    with torch.no_grad():
+        model.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(3))
+    checkpoint = save_network(root / "net.pt", vocab, encoder, model)
+    records = selfplay_games(checkpoint, root / "games", [(1, 13), (1, 52)], {52: (0, 2)})
+    return SimpleNamespace(root=root, games=root / "games", vocab=vocab, encoder=encoder, model=model,
+                           records=records, checkpoint=checkpoint)
 
 
 @functools.lru_cache(maxsize=None)

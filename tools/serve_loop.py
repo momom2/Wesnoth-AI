@@ -230,6 +230,11 @@ class _Ready:
         return [key.fileobj for key, _ in self._sel.select(timeout)]
 
 
+class StateLost(Exception):
+    """An `infer_fn` failed on the way through what it keeps between requests,
+    so that it no longer is what its clients' next requests go on from."""
+
+
 class InferenceService:
     """Accepts connections on `listener`, answers a hello with `hello`,
     coalesces infer requests and replies through `infer_fn`.
@@ -249,7 +254,9 @@ class InferenceService:
     call, so a service that kept answering would fail every game that
     reaches it while its process looked alive (2026-09-14: 40 of 40
     games). When the probe fails, the service answers the batch with the
-    fault, stops, and keeps the fault in `fatal`."""
+    fault, stops, and keeps the fault in `fatal`. It does so too where
+    `infer_fn` raises StateLost; after any other failure each request of the
+    batch is asked again alone."""
 
     pipelined = False                    # tools/serve_pipelined.py's subclass
 
@@ -475,7 +482,9 @@ class InferenceService:
                 break
             leaves = self._read(ready, batch, leaves)
         st.window_s += time.monotonic() - t1
-        return batch
+        # A connection that closed after its request was read has had its states released: answering it would hold
+        # new ones for nobody.
+        return [p for p in batch if p.conn in self._cids]
 
     def _infer(self, batch: List[Request], gpu: Dict[str, float]) -> list:
         replies = self._infer_fn(batch, stats=gpu)
@@ -492,8 +501,19 @@ class InferenceService:
         must not cost the other games their play."""
         try:
             return self._infer(batch, gpu), [None] * len(batch)
+        except StateLost:
+            self.stats.failed_batches += 1
+            return self._give_up(batch, traceback.format_exc())
         except Exception:                          # noqa: BLE001
             return self._recover(batch, gpu, traceback.format_exc())
+
+    def _give_up(self, batch: List[Request], why: str) -> Tuple[list, list]:
+        """The batch refused, and every later one: this server cannot serve on."""
+        if self.fatal is None:
+            self.fatal = why
+        self.stats.failed_requests += len(batch)
+        log.error("a failed batch left the server unable to serve; stopping:\n%s", self.fatal)
+        return [None] * len(batch), [self.fatal] * len(batch)
 
     def _recover(self, batch: List[Request], gpu: Dict[str, float], error: str) -> Tuple[list, list]:
         """(replies, errors) for a batch whose forward raised `error`: the
@@ -503,12 +523,7 @@ class InferenceService:
         self.stats.failed_batches += 1
         probe = self._probe_failure()
         if probe is not None:
-            if self.fatal is None:
-                self.fatal = f"{error}\nthen the device failed its health probe:\n{probe}"
-            self.stats.failed_requests += len(batch)
-            log.error("a failed batch left the device unable to serve; stopping:\n%s",
-                      self.fatal)
-            return [None] * len(batch), [self.fatal] * len(batch)
+            return self._give_up(batch, f"{error}\nthen the device failed its health probe:\n{probe}")
         if len(batch) == 1:
             replies, errors = [None], [error]
         else:
@@ -526,6 +541,8 @@ class InferenceService:
                 try:
                     replies.extend(self._infer([p], gpu))
                     errors.append(None)
+                except StateLost:
+                    return self._give_up(batch, traceback.format_exc())
                 except Exception:                  # noqa: BLE001
                     replies.append(None)
                     errors.append(traceback.format_exc())

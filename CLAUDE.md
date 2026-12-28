@@ -323,9 +323,16 @@ The user's, with dates. Ask before acting against one.
   - `fp16_weights.py`: the packed trunk's linears read their float16
     weights from the model's frozen copy under the passes' float16
     autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).
-  - `tables.py`: rows read from a table at most 512 a call, so that the
-    card gives their whole gradient, and the same each time (`look_up`,
-    `Table`).
+  - `tables.py`: rows read from a table or a tensor more than once, whose
+    gradient the card gives whole, and the same each time (`look_up`,
+    `Table`, `take_rows`): torch's own ways do not.
+  - The turn form, a side's turn read as one sequence
+    (`docs/turn_sequence_prereg_20261228.md`): `turn_rows.py`, the rows that
+    each decision adds and those it puts out of force; `turn_form.py`, the
+    sequence and what the heads read of it; `turn_attention.py`, which rows a
+    row reads; `hip_turns.py`, its kernels; `turn_cache.py`, what a player
+    keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
+    laws.
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.
@@ -347,6 +354,11 @@ The user's, with dates. Ask before acting against one.
     `pg_teach.py` (the larger network's teaching from stored games; the
     averages of its weights, one of which plays the legs' matches, in
     `pg_ema.py`);
+  - the same in the turn form: `turn_walk.py` (the pass, a turn at a time),
+    `turn_laws.py` and `turn_data.py` (a teacher's laws at the stored games'
+    decisions, written and read), `serve_turns.py` and `turn_player.py` (its
+    server and its player), `turn_teach.py` (the small network's teaching in
+    the form's tests), `check_turn_kernels.py`;
   - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
     `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,
@@ -558,6 +570,11 @@ The user's, with dates. Ask before acting against one.
 - **CI has no GPU and no corpora,** so the CUDA tests and the tests that
   read replay or imitation data skip there. The HIP tests
   (`tests/test_hip_kernels.py`) run on the desktop under the ROCm venv.
+- **A new or changed kernel passes on the processor before the card runs
+  it.** `tests/host_kernels.py` builds the HIP kernels' own sources with
+  clang and ends a check that touches memory outside its tensors, which on
+  the card can take a restart of the machine to mend
+  (`pytest -m "" tests/test_host_kernels.py`, in CI too).
 
 ## Working style
 

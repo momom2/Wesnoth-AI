@@ -175,11 +175,12 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
-from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
+from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
+from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
-    action_log_probs, both_sides_estimates, lambda_weights, value_cross_entropy,
+    READINGS, add_readings, both_sides_estimates, lambda_weights, signed_loss,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
@@ -215,6 +216,8 @@ class GamePassConfig:
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
+    turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
+    loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -259,19 +262,6 @@ def own_sides(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, slots: 
                                        f"its result {z:+.0f}")
             out[GameSide(game, side)] = f
     return out, others
-
-
-def _add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor) -> None:
-    """One time step's readings added into a group's `sums` in place. The
-    maximum is written into its element: assigned, it would be copied there,
-    a card-to-card copy, which --wait-copies-only waits for
-    (training/metrics/one_copy_staging_20261218/DESIGN.md, note 1)."""
-    sums[0] += diff.abs().sum()
-    torch.maximum(sums[1], diff.abs().max(), out=sums[1])
-    sums[2] += diff.sum()
-    sums[3] += (diff * diff).sum()
-    sums[4] += ce.sum()
-    sums[5] += error.sum()
 
 
 class _HeldMemories:
@@ -324,12 +314,19 @@ class GamePass:
         games = {g.file for group in self.groups for g in group}
         self.loader = PositionLoader({g: records[g] for g in games}, dict(self.encoder.unit_type_to_id),
                                      dict(self.encoder.faction_to_id), workers=config.workers,
-                                     verify=config.verify, unit_row_version=self.encoder.unit_row_version)
+                                     verify=config.verify, unit_row_version=self.encoder.unit_row_version,
+                                     near=self.model.turn_form)
         cuda = device.type == "cuda"
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
-        self.loss_scale = LossScale() if config.fp16 else None
+        self.loss_scale = None
+        if config.fp16:
+            self.loss_scale = LossScale() if config.loss_scale is None else LossScale.after(config.loss_scale)
+        # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
+        self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
+                               recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
+                      if self.model.turn_form else None)
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -354,6 +351,10 @@ class GamePass:
             v = both_sides_estimates([(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
         return lambda_weights(v, self.z[side], self.config.lam)
 
+    def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
+        """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
+        return None
+
     # ---- one time step ----------------------------------------------------
     def _step(self, positions, mems, w, z, logged):
         """The step's signed loss, its new memories and its readings: the
@@ -373,17 +374,7 @@ class GamePass:
             with self.model.keeping_head_inputs(sink):
                 out = self.model.forward_embedded(streams, memory=mems, packed=self.config.packed)
             value_logits = self.model.value_logits_detached(sink[-1]) if self.config.value_loss else None
-        out = out.float32()
-        lp = action_log_probs(out, batch)
-        loss = -(w * lp).sum()
-        ce = torch.zeros(len(w), dtype=torch.float64, device=self.device)
-        if value_logits is not None:
-            rows = value_cross_entropy(value_logits.float(), z)
-            loss = loss + rows.sum()
-            ce = rows.detach().double()
-        with torch.no_grad():
-            diff = logged - lp.detach().double()
-            error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
+        loss, diff, ce, error = signed_loss(out.float32(), value_logits, batch, w, z, logged)
         return loss, out.memory_padded, diff, ce, error
 
     def _rows_of(self, group: Sequence[GameSide]) -> Tuple[List, List, Tuple[float, float]]:
@@ -414,10 +405,13 @@ class GamePass:
     def _forward_group(self, group: Sequence[GameSide]) -> Tuple[torch.Tensor, Dict]:
         """The group's loss, every game-side from its first decision to its
         last, and its readings."""
-        router = PGMemoryRouter(self.model, self.device, {})
         rows, weights, squares = self._rows_of(group)
+        if self.turns is not None:
+            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group], self._laws(group))
+            return total, {**readings, "squares": squares}
+        router = PGMemoryRouter(self.model, self.device, {})
         total = torch.zeros((), device=self.device)
-        sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
+        sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
         n = shadow = steps_run = 0
         for t in range(max(len(r) for r in rows)):
             live = [i for i, r in enumerate(rows) if t < len(r)]
@@ -433,7 +427,7 @@ class GamePass:
                 loss, mem_padded, diff, ce, error = self._step(positions, router.batch(steps), w, z, logged)
             total = total + loss
             router.wrote(steps, mem_padded, [p.shadow for p in positions])
-            _add_readings(sums, diff, ce, error)
+            add_readings(sums, diff, ce, error)
             n += len(live)
             shadow += sum(p.shadow for p in positions)
             steps_run += 1
@@ -448,8 +442,11 @@ class GamePass:
         undone in play. The readings have `memory_gap` too (module docstring)."""
         rows, weights, squares = self._rows_of(group)
         slots, d, steps = self.config.slots, self.model.d_model, max(len(r) for r in rows)
-        read = [read_memories(self.records[g.file].parent, g.file, g.side, (len(r), slots, d))
-                for g, r in zip(group, rows)]
+        kept = [len(r) if self.turns is None else len({p.turn for p in r}) for r in rows]
+        read = [read_memories(self.records[g.file].parent, g.file, g.side, (k, slots, d)) for g, k in zip(group, kept)]
+        if self.turns is not None:
+            total, readings = self.turns.walk_back(rows, weights, [self.z[g] for g in group], read, scale)
+            return total, {**readings, "squares": squares}
         for g, r, kept in zip(group, rows, read):
             for t, p in enumerate(r[:-1]):
                 if p.shadow and not np.array_equal(kept[t], kept[t + 1]):
@@ -459,7 +456,7 @@ class GamePass:
         first = [next((t for t, p in enumerate(r) if not p.shadow), len(r)) for r in rows]
         owed, after = (torch.zeros(len(group), slots, d, device=self.device) for _ in range(2))
         total = torch.zeros((), device=self.device)
-        sums = torch.zeros(6, dtype=torch.float64, device=self.device)   # |d|, max |d|, d, d^2, CE, error^2
+        sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
         # A side's largest difference between a memory written and the next one read, and its memory's own changes.
         apart, changed = (torch.zeros(len(group), dtype=torch.float64, device=self.device) for _ in range(2))
         n = shadow = 0
@@ -485,7 +482,7 @@ class GamePass:
                 changed.index_add_(0, at, own)
                 after.index_copy_(0, at, memory)
             total += loss.detach()
-            _add_readings(sums, diff, ce, error)
+            add_readings(sums, diff, ce, error)
             n += len(live)
             shadow += sum(p.shadow for p in positions)
         writes = torch.tensor([sum(not p.shadow for p in r[:-1]) for r in rows])
@@ -704,6 +701,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--slots", type=int, default=defaults.slots, help="the memory size the player played at")
     ap.add_argument("--workers", type=int, default=defaults.workers, help="replay processes")
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
+    ap.add_argument("--loss-scale-from", type=Path, default=None, metavar="GRAD_JSON",
+                    help="under --fp16, start at the loss scale at which the pass of this report ended")
     ap.add_argument("--packed-trunk", action="store_true",
                     help="the packed trunk (tools/pg_pass.py); default: the trunk the forward picks")
     ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
@@ -717,6 +716,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--lam", type=float, default=defaults.lam,
                     help="the weight's lambda: each later change of the value estimate counts for this much of "
                          "the one before it (1: the result less the estimate)")
+    ap.add_argument("--turn-rows", type=int, default=ROWS,
+                    help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
+                         "(tools/turn_walk.py): less of the device's memory, the same gradient")
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
@@ -736,6 +738,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if why:
             log.error("PG_GAME_PASS_NOT_STARTED %s", why)
             return 1
+        let_copies_run()                                   # a part is staged while the card computes the one before
     records = game_records(args.games)
     if args.limit_games > 0:
         records = dict(list(records.items())[:args.limit_games])
@@ -743,8 +746,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
-                            recompute_layers_from=args.recompute_layers_from,
-                            played_memories=args.played_memories)
+                            recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
+                            played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
+                            else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
     partial = partial_of(args.out)
     try:
         result = GamePass(args.checkpoint, records, torch.device(args.device), config).run(partial)

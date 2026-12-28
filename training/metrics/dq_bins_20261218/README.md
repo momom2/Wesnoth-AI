@@ -346,6 +346,19 @@ that every line the check mirrors is in the source, that a changed kernel
 is refused, that this group passes, and that shrunk declarations and
 corrupted layouts are refused.
 
+2026-12-28: the template has gained a flag, TURN, for the turns' kernels
+(`wesnoth_ai/hip_turns.py`), whose blocks read the rows of a list. It is false
+in every kernel that existed before it, and their machine code is what it was:
+the ten without the term and the eight with it, by `same_code.py`'s
+comparison. The mirror was read again against the changed text, and its hash
+updated, in `step3880/bounds.json` too: with the flag false the keys are the
+segment's rows in order, and no index and no shared array changes. The mirror
+does not cover the turns' kernels. `tests/test_host_kernels.py` runs those, and
+these, on the processor beside memory that they may not touch.
+`dq_bins.py` refuses to compare templates that differ in more than the bins'
+declaration, so it no longer takes `--old-ref 1b4a86c5` from a checkout with
+the flag: to run it again, check out a commit from before.
+
 The check's own arithmetic is held to the kernel's apart from that:
 `tests/test_dq_bounds_literal.py` transcribes `attn_bwd_dq` statement by
 statement, in plain loops over every block, thread, row, tile and key,

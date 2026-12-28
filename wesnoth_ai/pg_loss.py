@@ -104,6 +104,46 @@ def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
     return -((1.0 - upper) * at_lo + upper * at_hi)
 
 
+# What a pass adds up over its decisions, in this order: the differences between the logged log probabilities
+# and its own (their absolute values, the largest of these, their sum, their squares), the value head's
+# cross-entropies and the squared errors of its expectation.
+READINGS = 6
+
+
+def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: torch.Tensor, z: torch.Tensor,
+                logged: torch.Tensor):
+    """(the summed loss of a forward's decisions, and each one's readings:
+    the logged log probability less its own, the value head's cross-entropy
+    against `z`, the squared error of its expectation). The loss is minus
+    each weight times the log probability of the action, plus the
+    cross-entropies of `value_logits` ([n, K], from the trunk's detached rows)
+    where given. `out`: the forward's outputs in float32."""
+    lp = action_log_probs(out, batch)
+    loss = -(w * lp).sum()
+    ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
+    if value_logits is not None:
+        rows = value_cross_entropy(value_logits.float(), z)
+        loss = loss + rows.sum()
+        ce = rows.detach().double()
+    with torch.no_grad():
+        diff = logged - lp.detach().double()
+        error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
+    return loss, diff, ce, error
+
+
+def add_readings(sums: torch.Tensor, diff: torch.Tensor, ce: torch.Tensor, error: torch.Tensor) -> None:
+    """A forward's readings added into `sums` ([READINGS]) in place. The
+    maximum is written into its element: assigned, it would be copied there,
+    a card-to-card copy, which --wait-copies-only waits for
+    (training/metrics/one_copy_staging_20261218/DESIGN.md, note 1)."""
+    sums[0] += diff.abs().sum()
+    torch.maximum(sums[1], diff.abs().max(), out=sums[1])
+    sums[2] += diff.sum()
+    sums[3] += (diff * diff).sum()
+    sums[4] += ce.sum()
+    sums[5] += error.sum()
+
+
 def both_sides_estimates(own: Sequence[Tuple[int, float]], other: Sequence[Tuple[int, float]]) -> List[float]:
     """A game-side's chances at each of its decisions, read twice and
     averaged: its own estimate, and the other side's latest one with its

@@ -32,7 +32,8 @@ Why it is safe:
   `infer_fn`, but for one whose connection has closed: its memory states
   went at the close, and a retry would hold new ones nothing releases).
   A fault that fails the probe stops the service after the batch in
-  flight is answered.
+  flight is answered. So does a batch that fails half way through what the
+  server keeps (`serve_loop.StateLost`), of which nothing is asked again.
 - stop() answers the batch in flight before the connections close.
 
 The replies a client receives for a given batch are the serial loop's
@@ -50,7 +51,7 @@ from dataclasses import dataclass, field
 from multiprocessing.connection import Listener
 from typing import Any, Callable, Dict, List, Optional
 
-from tools.serve_loop import InferenceService, Request
+from tools.serve_loop import InferenceService, Request, StateLost
 
 log = logging.getLogger("serve_loop")
 
@@ -130,6 +131,9 @@ class PipelinedInferenceService(InferenceService):
         t0 = time.monotonic()
         try:
             item.launched = self._launch_fn(batch, stats=item.gpu)
+        except StateLost:
+            item.replies, item.errors = self._lost(batch)
+            item.done.set()
         except Exception:                          # noqa: BLE001
             item.replies, item.errors = self._recover(batch, item.gpu, traceback.format_exc())
             item.done.set()
@@ -154,11 +158,17 @@ class PipelinedInferenceService(InferenceService):
                     raise RuntimeError(f"a launched batch completed {len(replies)} replies "
                                        f"for {len(item.batch)} requests")
                 item.replies, item.errors = replies, [None] * len(item.batch)
+            except StateLost:
+                item.replies, item.errors = self._lost(item.batch)
             except Exception:                      # noqa: BLE001
                 item.replies, item.errors = self._recover(item.batch, item.gpu, traceback.format_exc())
             item.launched = None
         self._deliver(item.batch, item.replies, item.errors, item.gpu,
                       item.infer_s + time.monotonic() - t0)
+
+    def _lost(self, batch: List[Request]) -> tuple:
+        self.stats.failed_batches += 1
+        return self._give_up(batch, traceback.format_exc())
 
     def _wait_device(self) -> None:
         """The waiter thread: each launched batch's device wait, in launch

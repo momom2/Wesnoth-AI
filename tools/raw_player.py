@@ -214,9 +214,12 @@ class RawPolicyPlayer:
                                prior=arrays["prior"], pick=pick, value=value_of(output))
         self._decision_logs.setdefault(game_label, []).append(entry)
         if self.log_memories:
-            (_, side), read = self._undo[game_label]
-            self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(
-                memory_row(read, output.memory))
+            self._log_memory(game_label, output)
+
+    def _log_memory(self, game_label: str, output) -> None:
+        """The memory the decision just logged read."""
+        (_, side), read = self._undo[game_label]
+        self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(memory_row(read, output.memory))
 
     def pop_decision_log(self, game_label: str, n_commands: int) -> List[dict]:
         """The decisions of game `game_label`, which ended with

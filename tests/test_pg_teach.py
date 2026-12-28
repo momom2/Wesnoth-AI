@@ -90,12 +90,12 @@ def test_the_teaching_pass_is_the_gradient_of_the_played_actions_log_probability
     estimate from the players is 0 and the cross-entropy is minus the mean
     log probability."""
     from helpers.pg_games import side_forwards
-    from tools.pg_game_pass import GamePassConfig, value_cross_entropy
+    from tools.pg_game_pass import GamePassConfig
     from tools.pg_pass import load_network
     from tools.pg_positions import positions_of, read_record, result_path
     from tools.pg_teach import TeachPass, round_games, step_readings
     from wesnoth_ai.param_groups import group_of, named_model_parameters
-    from wesnoth_ai.pg_loss import action_log_probs
+    from wesnoth_ai.pg_loss import action_log_probs, value_cross_entropy
     games, run = _run_dir(tmp_path, 1)
     records, players = round_games(run, 1, 1)
     assert len(records) == 3 and set(players.values()) == {games.sha256}
@@ -531,8 +531,8 @@ def test_a_fresh_network_has_the_shape_asked_and_nothing_of_its_source(tmp_path)
     assert a["unit_type_to_id"] == vocab[0] and a["faction_to_id"] == vocab[1]
     assert set(a) == {"observation_epoch", "arch", "relevant_set_hexes", "fog_hides_enemy_villages",
                       "terrain_multi_hot", "observation_parity", "memory_slots", "relevant_set_version",
-                      "unit_row_version", "weapon_target", "attention_distance", "model_state", "encoder_state",
-                      "unit_type_to_id", "faction_to_id", "fresh"}
+                      "unit_row_version", "weapon_target", "attention_distance", "turn_form", "model_state",
+                      "encoder_state", "unit_type_to_id", "faction_to_id", "fresh"}
     assert a["fresh"]["seed"] == 5 and len(a["fresh"]["vocabulary_sha256"]) == 64
     assert float(a["model_state"]["distance_table"].abs().max()) == 0.0
     assert a["model_state"]["distance_table"].shape[0] == 4

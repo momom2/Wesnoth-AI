@@ -26,6 +26,11 @@ sum of tools/match_luck.attack_luck's terms over the attacks among the
 commands before its index, in its side's frame (the label's per-decision
 correction, tools/pg_corrections.py). Its own attack is never in it.
 
+For a network that reads a side's turn as one sequence (`near`, its
+`turn_form`), a position holds what its decision adds to the turn instead of
+its whole observation: the processes that replay the games build the turns
+too, at 0.17 ms a decision, and not the one that feeds the device.
+
 So a decision sees, of its index's rejections, as many as the refused
 recruits before it at that index. A record whose rejections do not fit
 that count, whose decisions fall out of order, or whose logged action is
@@ -40,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import itertools
 import json
 import logging
 import math
@@ -58,6 +64,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of, side_counts  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, KIND_RECRUIT, PackedMasks  # noqa: E402
+from wesnoth_ai.turn_rows import TurnBuilder, TurnStep  # noqa: E402
 
 log = logging.getLogger("pg_positions")
 
@@ -87,7 +94,7 @@ class PositionError(ValueError):
 @dataclass
 class PGPosition:
     """One logged decision at its replayed position."""
-    raw: object                     # RawEncoded: observation, true faction and masks left out
+    raw: object                     # RawEncoded: observation, true faction and masks left out; None with `step`
     masks: PackedMasks              # the legality masks the player decided under
     action: ActionKey
     shadow: bool                    # refused: reads the memory from before it, writes nothing
@@ -96,6 +103,8 @@ class PGPosition:
     v: float = 0.0                  # the logged value head's reading, the deciding side's frame
     luck: Optional[Tuple[float, ...]] = None   # with `luck`: the luck dealt before it (match_luck.COLUMNS),
     #                                            its side's frame
+    turn: int = 0                   # the game's turn it was decided in (its side's turn: only the side to move decides)
+    step: Optional[TurnStep] = None    # with `near`: what it adds to that turn
 
 
 @dataclass
@@ -172,13 +181,14 @@ def action_is_legal(masks: PackedMasks, action: ActionKey) -> bool:
 
 def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
                  game: Optional[str] = None, verify: bool = True, luck: bool = False,
-                 unit_row_version: int = 1) -> GamePositions:
+                 unit_row_version: int = 1, near: int = 0) -> GamePositions:
     """Every logged decision of `rec` at its position, by side, in log
     order. With `verify`, the record's fingerprints are checked as
     `game_record.walk` checks them; with `luck`, each position carries the
     luck dealt before it (module docstring). `unit_row_version` is the
     unit row the positions are encoded with, the reading network's
-    (encoder.py, "The unit row, version 2")."""
+    (encoder.py, "The unit row, version 2"), and `near` its `turn_form`
+    (module docstring)."""
     from tools.game_record import _check, start_core
     from tools.match_luck import COLUMNS, attack_luck
     decisions = decisions_of(rec)
@@ -233,6 +243,12 @@ def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str,
     counts.update(decisions=len(decisions), shadow=sum(d.refused for d in decisions),
                   side1=len(out.sides[1]), side2=len(out.sides[2]))
     out.counts = dict(counts)
+    if near:
+        for positions in out.sides.values():
+            for _, turn in itertools.groupby(positions, key=lambda p: p.turn):
+                builder = TurnBuilder(near)
+                for p in turn:
+                    p.step, p.raw = builder.add(p.raw), None
     return out
 
 
@@ -264,7 +280,7 @@ def _position(cs, d: Decision, i: int, type_to_id, faction_to_id, counts: Counte
     # and the true enemy faction stay out.
     raw = dataclasses.replace(raw, observation=None, their_faction_id=0, core_masks=None)
     return PGPosition(raw=raw, masks=masks, action=d.action, shadow=d.refused, index=i, logp=d.logp,
-                      v=finite_v(d.v, counts))
+                      v=finite_v(d.v, counts), turn=int(cs.core.turn_number))
 
 
 def finite_v(v, counts: Counter) -> float:
@@ -446,29 +462,24 @@ def refuse_foreign(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, sl
 _W: Dict = {}
 
 
-def _worker_init(type_to_id, faction_to_id, verify, luck=False, unit_row_version=1) -> None:
-    _W.update(type_to_id=type_to_id, faction_to_id=faction_to_id, verify=verify, luck=luck,
-              unit_row_version=unit_row_version)
+def _worker_init(settings: Dict) -> None:
+    _W.update(settings)
 
 
 def _build(game: str, path: str) -> GamePositions:
-    return positions_of(read_record(Path(path)), _W["type_to_id"], _W["faction_to_id"], game=game,
-                        verify=_W["verify"], luck=_W["luck"], unit_row_version=_W["unit_row_version"])
+    return positions_of(read_record(Path(path)), game=game, **_W)
 
 
 class PositionLoader:
     """Games' positions built ahead on `workers` processes (0: on the
-    calling thread, when asked) and kept until `keep_only` drops them;
-    with `luck`, each carries the luck dealt before it (`positions_of`)."""
+    calling thread, when asked) and kept until `keep_only` drops them.
+    The other arguments are `positions_of`'s."""
 
     def __init__(self, paths: Dict[str, Path], type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
-                 workers: int = 0, verify: bool = True, luck: bool = False, unit_row_version: int = 1):
+                 workers: int = 0, verify: bool = True, luck: bool = False, unit_row_version: int = 1, near: int = 0):
         self.paths = {g: Path(p) for g, p in paths.items()}
-        self.vocab = (type_to_id, faction_to_id)
-        self.verify = bool(verify)
-        self.luck = bool(luck)
-        # The unit row the positions are encoded with: the reading network's.
-        self.unit_row_version = int(unit_row_version)
+        self.settings = {"type_to_id": type_to_id, "faction_to_id": faction_to_id, "verify": bool(verify),
+                         "luck": bool(luck), "unit_row_version": int(unit_row_version), "near": int(near)}
         self._games: Dict[str, object] = {}
         # The replay's counts, summed over the games built (each once).
         self.counts: Counter = Counter()
@@ -476,8 +487,7 @@ class PositionLoader:
         self._pool = None
         if workers > 0:
             self._pool = ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"), initializer=_worker_init,
-                                             initargs=(type_to_id, faction_to_id, self.verify, self.luck,
-                                                       self.unit_row_version))
+                                             initargs=(self.settings,))
         self.wait_seconds = 0.0
 
     def prefetch(self, games: Iterable[str]) -> None:
@@ -494,9 +504,7 @@ class PositionLoader:
                 self.prefetch([game])
                 got = self._games[game]
             else:
-                got = self._games[game] = positions_of(read_record(self.paths[game]), *self.vocab, game=game,
-                                                       verify=self.verify, luck=self.luck,
-                                                       unit_row_version=self.unit_row_version)
+                got = self._games[game] = positions_of(read_record(self.paths[game]), game=game, **self.settings)
         if not isinstance(got, GamePositions):
             t0 = time.perf_counter()
             got = self._games[game] = got.result()

@@ -32,21 +32,25 @@ OUTCOMES = {"g0": "win", "g1": "loss", "g2": "cap"}
 
 
 def _games_with_results(tmp_path, outcomes=OUTCOMES):
-    """The suite's games copied with side A's results rewritten, the
-    records' winners with them: (the suite, {game: record path}, {(game,
-    side): z})."""
+    """The suite's games with side A's results rewritten: (the suite,
+    {game: record path}, {(game, side): z})."""
     from helpers.pg_games import played_games
+    games = played_games()
+    return games, *with_results(games.records, {games.names[n]: o for n, o in outcomes.items()}, tmp_path / "games")
+
+
+def with_results(played, outcomes, dst):
+    """The games of `played` ({game: record path}) copied to `dst` with side
+    A's results `outcomes` ({game: result}) in place of their own, the
+    records' winners with them: ({game: record path}, {(game, side): z})."""
     from tools.game_record import GameRecordLog
     from tools.pg_positions import read_record, result_path
-    games = played_games()
-    dst = tmp_path / "games"
     dst.mkdir(parents=True)
-    for f in games.games.iterdir():
+    for f in next(iter(played.values())).parent.iterdir():
         shutil.copy(f, dst / f.name)
-    records = {stem: dst / path.name for stem, path in games.records.items()}
+    records = {stem: dst / path.name for stem, path in played.items()}
     z = {}
-    for name, outcome in outcomes.items():
-        stem = games.names[name]
+    for stem, outcome in outcomes.items():
         path = records[stem]
         res = json.loads(result_path(path).read_text(encoding="utf-8"))
         res["outcome_a"] = outcome
@@ -59,7 +63,7 @@ def _games_with_results(tmp_path, outcomes=OUTCOMES):
             path.unlink()
             GameRecordLog(path).write(rec)
         z[(stem, side_a)], z[(stem, 3 - side_a)] = z_a, -z_a
-    return games, records, z
+    return records, z
 
 
 def _run(games, records, scale=None, **config):
@@ -102,11 +106,10 @@ def _reference(games, records, z, leave_out=(), lam=1.0, both=False):
     parameters that of minus the cross-entropy of its law against z; divided
     by the game-sides."""
     from helpers.pg_games import side_forwards
-    from tools.pg_game_pass import value_cross_entropy
     from tools.pg_pass import load_network
     from tools.pg_positions import positions_of, read_record
     from wesnoth_ai.param_groups import group_of, named_model_parameters
-    from wesnoth_ai.pg_loss import action_log_probs
+    from wesnoth_ai.pg_loss import action_log_probs, value_cross_entropy
     encoder, model = load_network(games.checkpoint, CPU)
     policy, value, sides = torch.zeros(()), torch.zeros(()), 0
     for game, path in records.items():
@@ -222,6 +225,32 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp
 
 
 @needs_core
+def test_a_pass_goes_on_from_the_loss_scale_the_one_before_ended_at(tmp_path):
+    """So a run of passes looks for its scale once, not once a pass; after
+    enough finite groups in a row, counted across passes, it doubles."""
+    from tools.pg_game_pass import main
+    from tools.pg_loss_scale import GROWTH_INTERVAL
+    games, records, _ = _games_with_results(tmp_path)
+    found = _run(games, records, streams=2, fp16=True, scale=2.0 ** 127)["loss_scale"]
+    assert found["overflows"] > 0
+    after = _run(games, records, streams=2, fp16=True, loss_scale=found)
+    assert after["loss_scale"]["overflows"] == 0
+    assert {g["scale"] for g in after["groups"]} == {found["scale"]}
+
+    def told(out, *more):
+        folder = next(iter(records.values())).parent
+        assert main(["--checkpoint", str(games.checkpoint), "--games", str(folder), "--out", str(tmp_path / f"{out}.pt"),
+                     "--device", "cpu", "--fp16", "--streams", "2", *more]) == 0
+        return json.loads((tmp_path / f"{out}.json").read_text(encoding="utf-8"))
+    first = told("first")
+    report = {"loss_scale": {**first["loss_scale"], "scale": 64.0, "finite_run": GROWTH_INTERVAL - 1}}
+    (tmp_path / "before.json").write_text(json.dumps(report), encoding="utf-8")
+    second = told("second", "--loss-scale-from", str(tmp_path / "before.json"))
+    assert [g["scale"] for g in second["groups"]] == [64.0] + [128.0] * (len(first["groups"]) - 1)
+    assert second["loss_scale"]["growths"] == 1 and second["norm"] == pytest.approx(first["norm"], rel=1e-5)
+
+
+@needs_core
 def test_the_walk_refuses_memories_that_are_not_the_plays(tmp_path):
     """One side's rows a decision late, or one of its rows the one before
     it: what the pass writes at a decision is not what the file has the next
@@ -271,17 +300,14 @@ def test_a_group_whose_memories_the_play_did_not_keep_has_two_forwards(tmp_path,
 
 @needs_core
 @pytest.mark.parametrize("packed", [True, False])
-def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, monkeypatch, packed):
+def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, packed):
     """On a GPU index_select's backward adds a row's gradients in the order
-    it reaches them, and an embedding's may lose some of a call's that reads
-    more than tables.READS rows, so that a step taken again from a save
-    would not come out the same. The end-turn row is read once for each
-    game-side, a kind's once for each of its tokens, a map column's once for
-    each of its hexes. The heads' padded indices read rows twice too, but
-    those reads carry no gradient."""
-    from wesnoth_ai import tables
+    it reaches them, and an embedding's may lose some of a long call's, so
+    that a step taken again from a save would not come out the same. The
+    end-turn row is read once for each game-side, a kind's once for each of
+    its tokens, a map column's once for each of its hexes. The heads' padded
+    indices read rows twice too, but those reads carry no gradient."""
     from tools.pg_game_pass import GamePass, GamePassConfig
-    monkeypatch.setattr(tables, "READS", 100)                # these maps are small
     games, records, _ = _games_with_results(tmp_path)
     p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=4, group_decisions=10 ** 6, packed=packed))
     loss, _ = p._forward_group(p.groups[0])
@@ -294,28 +320,29 @@ def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, mon
             twice.append(len(read) - len(read.unique()))
         return hook
 
-    seen, todo, reads = set(), [loss.grad_fn], []
+    seen, todo, names = set(), [loss.grad_fn], set()
     while todo:
         node = todo.pop()
         if node is None or node in seen:
             continue
         seen.add(node)
         todo += [n for n, _ in node.next_functions]
+        names.add(node.name())
         if node.name() == "IndexSelectBackward0":
             node.register_prehook(count_repeats_of(node._saved_index))
-        elif node.name() == "EmbeddingBackward0":
-            reads.append(node._saved_indices.numel())
     loss.backward()
     assert len(p.groups[0]) > 1 and twice and not any(twice)
-    assert max(reads) == 100
+    assert "_TakeOfFewBackward" in names and "EmbeddingBackward0" not in names
 
 
-def test_a_long_lookup_reads_what_index_select_reads():
-    from wesnoth_ai.tables import READS, look_up
+@pytest.mark.parametrize("rows", [7, 700])
+def test_a_long_lookup_reads_what_index_select_reads(rows):
+    from wesnoth_ai.tables import SHORT, look_up
+    assert (rows > SHORT) == (rows == 700)                    # the two ways a gradient is summed
     rng = torch.Generator().manual_seed(7)
-    index = torch.randint(0, 7, (2 * READS + 90,), generator=rng)
+    index = torch.randint(0, rows, (1114,), generator=rng)
     weigh = torch.randn(len(index), 5, generator=rng)
-    ours, plain = (torch.randn(7, 5, generator=torch.Generator().manual_seed(8), requires_grad=True) for _ in range(2))
+    ours, plain = (torch.randn(rows, 5, generator=torch.Generator().manual_seed(8), requires_grad=True) for _ in range(2))
     assert torch.equal(look_up(ours, index), plain.index_select(0, index))
     assert torch.equal(look_up(ours, index.view(2, -1)), look_up(ours.detach(), index).view(2, -1, 5))
     (look_up(ours, index) * weigh).sum().backward()
@@ -325,6 +352,23 @@ def test_a_long_lookup_reads_what_index_select_reads():
 
 
 @needs_core
+def test_rows_taken_and_added_in_a_fixed_order_are_index_selects_and_index_adds():
+    from wesnoth_ai.tables import add_rows, take_rows
+    gen = torch.Generator().manual_seed(0)
+    index = torch.randint(0, 40, (900,), generator=gen)
+    index[index == 7] = 8                                             # a row that nothing reads
+    x, y = torch.randn(41, 5, generator=gen), torch.randn(900, 5, generator=gen)
+    for ours, theirs, at, cotangent in ((take_rows, lambda t, i: t.index_select(0, i), x, y),
+                                        (lambda t, i: add_rows(t, i, 41), lambda t, i: torch.zeros(41, 5).index_add(0, i, t), y, x)):
+        a, b = at.clone().requires_grad_(), at.clone().requires_grad_()
+        got, want = ours(a, index), theirs(b, index)
+        assert torch.allclose(got, want, atol=1e-5)
+        got.backward(cotangent)
+        want.backward(cotangent)
+        assert torch.allclose(a.grad, b.grad, atol=1e-5) and a.grad.dtype == a.dtype
+    assert add_rows(y[:, 0].half(), index, 41).shape == (41,) and add_rows(y[:0], index[:0], 3).eq(0).all()
+
+
 def test_recomputing_each_step_in_the_backward_pass_changes_no_bit_of_the_gradient(tmp_path):
     """The same groups with each step's forward recomputed in the backward
     pass, its inputs staged a second time and the memories it read copied
@@ -804,7 +848,7 @@ def test_the_value_cross_entropy_projects_the_result_on_the_atoms():
     first, 0 the middle of an odd count); one between two atoms shares it in
     proportion. Lowering the cross-entropy moves the law's expectation
     toward the result."""
-    from tools.pg_game_pass import value_cross_entropy
+    from wesnoth_ai.pg_loss import value_cross_entropy
     K = VALUE_N_ATOMS
     torch.manual_seed(0)
     logits = torch.randn(4, K)

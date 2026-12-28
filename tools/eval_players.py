@@ -247,8 +247,9 @@ CHECKPOINT_STRUCT_FLAGS = ("moves_left",
 # memory's slot count sizes parameters; the relevant set's version selects
 # the hex stream the encoder builds; the unit row's version decides whether
 # the encoder has the projection of version 2's added columns; the weapon
-# pointer's width decides whether the network has it.
-CHECKPOINT_STRUCT_INTS = ("memory_slots", "relevant_set_version", "unit_row_version", "weapon_target")
+# pointer's width decides whether the network has it; the turn form's radius
+# decides whether a turn is read as one sequence, and which hexes again.
+CHECKPOINT_STRUCT_INTS = ("memory_slots", "relevant_set_version", "unit_row_version", "weapon_target", "turn_form")
 
 
 def peek_checkpoint_arch(

@@ -14,15 +14,18 @@ docs/large_network_prereg_20261204.md, step 5):
    series (a reading: it decides nothing since 2026-12-08);
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
    reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
-   average of the weights plays the matches (item 17, change 2). It ends
-   after the match at step LAST_STEP, with stored games left: on
-   2026-12-28 the user asked to plan an earlier switch, and when; the step
-   is the session's answer (item 25);
+   average of the weights plays the matches (item 17, change 2). Since item
+   26 the network reads a side's turn as one sequence and learns the small
+   network's whole laws, in a folder of its own, from the average that the
+   teaching before it left (that one's folder stays as it was: the way back
+   is the commit before). It ends after the match at step LAST_STEP, with
+   stored games left: on 2026-12-28 the user asked to plan an earlier
+   switch, and when; the step is the session's answer;
 7. the simple loop from the last average of the weights that played a
    leg's match, with the larger shape's settings and no last round (the
    same registration, step 7). Once it has begun (its r0000_step.done), a
    start goes straight on with it, from its own folder: it asks nothing of
-   the parts before. Item 25 says how to go back to the teaching: with
+   the parts before. Item 26 says how to go back to the teaching: with
    this LAST_STEP, its ENDED deleted and that folder moved away, a start
    would begin the loop anew.
 
@@ -42,11 +45,7 @@ would leave the part too little. That is 4,000 MB for the loop's parts
 the desktop's ordinary programs held the rounds back), 4,200 MB for the
 teaching's pass, 4,650 MB for a leg's match, and 4,300 MB for the
 larger network's own games (departures 6, 19 and 20 of the larger network's
-registration, and OWN_MB below). A step of the teaching starts keeping
-its layers together under 3,400 MB, which takes more of the card, and
-the steps after it go on under 3,700 MB (departures 9 and 10,
-2026-12-14). Over that, the largest time steps alone recompute theirs in
-turn (departure 19). The copies of the teaching, and of
+registration, and OWN_MB below). The copies of the teaching, and of
 the loop's pass in step 7, go in the kernels' queue, and the runtime
 waits at no copy and no launch, until anything goes wrong
 (scripts/unwaited.py, "The wait for the card";
@@ -77,16 +76,17 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu, write_stop,
+    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, put_in_place, require_visible_gpu, write_stop,
 )
 from scripts.unwaited import LAUNCH_WAIT  # noqa: E402
 
 HOME = Path.home()
 RUNS = HOME / "wesnoth_runs"
 LOOP = RUNS / "simple_loop"
-TEACH = RUNS / "large_network" / "teaching"
+BEFORE = RUNS / "large_network" / "teaching"     # the teaching of decisions read one by one, until item 26
+TEACH = RUNS / "large_network" / "turns"         # the teaching of whole turns
+LAWS = RUNS / "large_network" / "laws"           # the teacher's laws at the stored games' decisions, a file a game-side
 BIG_LOOP = RUNS / "large_network" / "loop"
-FRESH = RUNS / "large_network" / "fresh_d1024_l12_seed20261204.pt"
 LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
@@ -109,19 +109,12 @@ STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the l
 # largest time steps in turn; the two servers of those against a past self hold 2,904 together (2026-12-26,
 # training/metrics/serve_memory_20261225). OWN_MB leaves the pass that and 500.
 LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 4300
-# A step of the teaching with its layers kept together was read at 3,702 MB on the largest group of a chunk, and
-# is 3,975 MB by the same formula for the heaviest step of 14 chunks (2026-12-14, departure 9): 8,176 less
-# that, less 500 MB. With more held by the other programs, a fresh process recomputes in turn the layers of the
-# time steps from IN_TURN_FROM tokens up. A step starts keeping them together 300 MB lower, the margin departure 6
-# took over what the other programs were seen to hold, so that a reading near the level does not turn the choice at
-# every step.
-KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
-# Time steps this large hold 1.9% of the tokens (steps 8,001 to 8,470): one more forward of their layers should cost
-# half a percent of the time. With every time step's layers in turn, as until departure 19 (2026-12-25), a decision
-# took 20 to 25% longer.
+# Forwards of this many rows and more recompute the trunk's layers in turn in the backward pass, for less of the
+# card's memory, at the price of one more forward of them.
 IN_TURN_FROM = 2750
-LAST_STEP = 15000      # the leg after which the network plays its own games (item 25), a multiple of the legs' 1,000
-FORWARD_CAP = 8        # positions a forward of the larger network's play holds at most, in every game it plays
+LAST_STEP = 3000       # the leg after which the network plays its own games (item 26), a multiple of the legs' 1,000
+TURN_ROWS = 4000       # rows a forward of whole turns holds at most, in the teaching and in the loop's pass
+TURN_JOBS = 32         # games in flight where the larger network plays: a game's open turn is about 40 MB on the card
 MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
 YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB), "--match-yield-gpu-mb", str(MATCH_MB)]
@@ -308,22 +301,47 @@ class Chain:
         log(self.out, f"5_level: the two matches' mean is {mean:+.1f} against the series' {SERIES:+.1f} "
                       f"(+- {se:.1f}): the level {'stands' if stands else 'moved'} under the new inputs")
 
+    def carry_wait(self, part: str, source: Path, to: Path) -> None:
+        """A LAUNCH_WAIT that stands in the folder of the part before goes
+        with the run: its cause is not found, and the next part runs on the
+        same card. It is copied into that part's folder as it begins, where
+        it holds until it is removed, as one of its own does."""
+        if (source / LAUNCH_WAIT).is_file():
+            to.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / LAUNCH_WAIT, to / LAUNCH_WAIT)
+            log(self.out, f"{part}: the {LAUNCH_WAIT} of {source} stands, and is copied: the card's part runs serialized")
+
+    def start_of_the_teaching(self, part: str) -> Path:
+        """The average that the teaching before this one left: its tool wrote
+        it at its last stop. Copied once, so that a later start goes on with
+        the same file whatever becomes of that folder."""
+        start = TEACH / "start.pt"
+        if not start.is_file():
+            self.carry_wait(part, BEFORE, TEACH)
+            TEACH.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(BEFORE / f"pi_ema_{MATCH_AVERAGE}.pt", TEACH / "start.pt.tmp")
+            put_in_place(TEACH / "start.pt.tmp", start)
+        return start
+
     def teaching(self) -> int:
         part = "6_teaching"
+        start = self.start_of_the_teaching(part)
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000",
-            "--last-step", str(LAST_STEP), "--python", ROCM,
-            "--tools-python", TOOLS, "--match-max-batch", str(FORWARD_CAP), "--keep-awake", COPIES_IN_QUEUE,
+            "--last-step", str(LAST_STEP), "--python", ROCM, "--tools-python", TOOLS,
+            "--match-jobs", str(TURN_JOBS), "--match-max-batch", str(TURN_JOBS), "--keep-awake", COPIES_IN_QUEUE,
             "--order-test", str(MODE_ORDER_TEST),
             "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [
-            "--", "--start", str(FRESH), "--run", str(LOOP), "--rounds", "609", str(LAST_ROUND), "--lr", "1e-4",
-            "--warmup", "100", "--seed", "20261204", "--streams", "4", "--chunk-games", "64",
+            "--", "--start", str(start), "--turn-form", "5", "--turn-rows", str(TURN_ROWS),
+            "--laws", str(LAWS),
+            "--teacher", str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt"),
+            "--run", str(LOOP), "--rounds", "609", str(END_ROUND), "--lr", "1e-4",
+            "--warmup", "100", "--seed", "20261228", "--streams", "4", "--chunk-games", "64",
             "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",
             # Averages of the weights (tools/pg_ema.py), read on the probe's games every 500 steps: a leg's end, where
             # one of them plays the match, always has its reading.
             "--ema-decays", "0.99", "0.998", "--ema-probe-every", "500", "--device", "cuda",
-            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", str(IN_TURN_FROM),
-            "--keep-layers-under-mb", str(KEEP_LAYERS_MB), "--keep-layers-until-mb", str(KEEP_LAYERS_UNTIL_MB)])
+            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", str(IN_TURN_FROM)])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 
@@ -350,34 +368,20 @@ class Chain:
         return start["checkpoint"]
 
     def own_games(self) -> int:
-        """Step 7: the simple loop from `start_network`. The size's
-        settings are step 1's and step 4's: 64 games in flight, 4 game-sides
-        and at most 2,600 decisions a group, and time cuts for a round of
-        about 2.5 hours. The learning rate was read from two matches; it is
-        halved when the loop's matches stop rising
-        (docs/own_games_rate_prereg_20261225.md). A
-        forward is capped as in the legs' matches. Step 7 was registered at
-        32 positions: the two servers of the games against a past self would
-        not fit beside the other programs there. For the same reason the pass
-        recomputes the layers of its largest time steps in turn, as the
-        teaching's does with the card short. The play keeps the memories its
-        decisions read, and the pass walks back over them, one forward a
-        decision (training/metrics/played_memories_20261226).
-
-        A LAUNCH_WAIT that stands in the teaching's folder when the loop
-        begins goes with the run: its cause is not found, and the loop's pass
-        runs on the same card. It is copied into the loop's folder, where it
-        holds until it is removed, as one of the loop's own does."""
+        """Step 7: the simple loop from `start_network`, with the teaching's
+        settings of the card: TURN_JOBS games in flight, 4 game-sides and at
+        most 2,600 decisions a group, and time cuts far above a round's
+        length. The learning rate was read from two matches; it is halved
+        when the loop's matches stop rising
+        (docs/own_games_rate_prereg_20261225.md)."""
         part = "7_own_games"
         start = self.start_network()
-        if not own_games_begun() and (TEACH / LAUNCH_WAIT).is_file():
-            BIG_LOOP.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(TEACH / LAUNCH_WAIT, BIG_LOOP / LAUNCH_WAIT)
-            log(self.out, f"{part}: the teaching's {LAUNCH_WAIT} stands, and is copied: the pass runs serialized")
+        if not own_games_begun():
+            self.carry_wait(part, TEACH, BIG_LOOP)
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start,
-            "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
-            "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM), "--played-memories",
+            "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", str(TURN_JOBS),
+            "--recompute-layers-from", str(IN_TURN_FROM), "--turn-rows", str(TURN_ROWS), "--played-memories",
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
             "--keep-awake", COPIES_IN_QUEUE, "--order-test", str(MODE_ORDER_TEST)] + YIELD_OWN)
@@ -397,7 +401,8 @@ class Chain:
             return 2
         self.rounds()
         self.level(switch)
-        if self.stop_asked():
+        if self.stop_asked() or (BEFORE / "STOP").exists():
+            log(self.out, "STOP found: the teaching is not started; delete it to resume")
             return 2
         rc = self.teaching()
         if rc != 0:
@@ -414,7 +419,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     require_visible_gpu()
     needed = [Path(ROCM), Path(TOOLS), REPO / "training" / "checkpoints" / "own2.pt"]
-    for path in needed + ([] if own_games_begun() else [FRESH, LOOP_START]):
+    for path in needed + ([] if own_games_begun() else [LOOP_START]):
         if not path.exists():
             raise SystemExit(f"missing: {path}")
     args.out.mkdir(parents=True, exist_ok=True)

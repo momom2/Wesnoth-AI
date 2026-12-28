@@ -13,6 +13,11 @@ hash is not MIRRORED_SHA256: a kernel changed anywhere but in the values
 read here is read again against the mirror first, and the hash updated
 with it. SITES pairs each index dq_bounds.check computes with the line of
 the source it mirrors (tests/test_dq_bounds.py checks every one is there).
+
+The template's TURN flag (2026-12-28, wesnoth_ai/hip_turns.py) is false in
+every kernel read here: the rows are then those of the segment, in order, and
+the lists are never read. hip_turns' kernels, which set it, are not mirrored;
+tests/test_host_kernels.py runs those.
 """
 from __future__ import annotations
 
@@ -25,8 +30,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 INT_MIN, INT_MAX = -2 ** 31, 2 ** 31 - 1
-MIRRORED_SHA256 = "5f167ba8c9bcdcabe064c3b8dc69aca15510dfddcd4364651fcda09320490ef7"
-DKDV = "template <int NT, int KPT, int BQ, int D, bool DIST>"   # where the mirrored code ends
+MIRRORED_SHA256 = "17c639944c0525829be28c6618e79bd87acca4e6220168fd1bfe22b9c46421e9"
+DKDV = "template <int NT, int KPT, int BQ, int D, bool DIST, bool TURN = false>"   # where the mirrored code ends
 # The dq entry points' parameters in order and the element type the kernel
 # reads each through ("int" and "float": passed by value). The entry
 # without the term takes the first 18.
@@ -43,10 +48,11 @@ SITES = {
     "store_row: dst[c]": "((h8*)dst)[c] = t;",
     "store_pairs: dst": "*(h8*)dst = __builtin_shufflevector(a, b, 0, 8, 1, 9, 2, 10, 3, 11);",
     "store_pairs: dst + 4": "*(h8*)(dst + 4) = __builtin_shufflevector(a, b, 4, 12, 5, 13, 6, 14, 7, 15);",
-    "cu[seg], cu[seg + 1]": "const int start = cu[seg], n = cu[seg + 1] - start;",
-    "q0": "const int q0 = blockIdx.x * BQ;",
+    "cu[seg], cu[seg + 1]": "const int start = cu[seg], n = TURN ? cu[seg + 1] : cu[seg + 1] - start;",
+    "q0": "const int q0 = TURN ? 0 : blockIdx.x * BQ;",
+    "nk": "const int nk = TURN ? cu[seg + 3] : n;",
     "Tb[i], tab[hd * DIST_ENTRIES + i]":
-        "for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];",
+        "for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i] * (TURN ? LOG2E : 1.f);",
     "Bn[tid][e] = 0.f": "for (int e = 0; e < DIST_ENTRIES; ++e) Bn[tid][e] = 0.f;",
     "qi": "const int qi = q0 + r * NT + tid;",
     "pos[start + qi]": "qn[r] = (DIST && active[r]) ? pos[start + qi] : DIST_NOWHERE;",
@@ -57,17 +63,20 @@ SITES = {
     "delta": "delta[(long long)hd * ls + row] = dsum;",
     "lse": "lr[r] = lse[(long long)hd * ls + row] * LOG2E;",
     "Ks, Vs: j, c": "const int j = i / CH, c = i % CH;",
-    "k": "tk = ((const h8*)(k + (long long)(start + kb + j) * sk + hd * D))[c];",
-    "v": "tv = ((const h8*)(v + (long long)(start + kb + j) * sv + hd * D))[c];",
+    "k, v: row": "const int row = TURN ? rows[kb + j] : start + kb + j;",
+    "k": "tk = ((const h8*)(k + (long long)row * sk + hd * D))[c];",
+    "v": "tv = ((const h8*)(v + (long long)row * sv + hd * D))[c];",
     "Ks[j][c * 4] =": "*(h8*)&Ks[j][c * 4] = tk;",
     "Vs[j][c * 4] =": "*(h8*)&Vs[j][c * 4] = tv;",
     "Kp: jj, c": "const int jj = i / CH, c = i % CH;",
     "j0": "const int j0 = kb + 2 * jj;",
-    "k[start + j0]": "if (j0 < n) a = ((const h8*)(k + (long long)(start + j0) * sk + hd * D))[c];",
-    "k[start + j0 + 1]": "if (j0 + 1 < n) b = ((const h8*)(k + (long long)(start + j0 + 1) * sk + hd * D))[c];",
+    "k[start + j0]":
+        "if (j0 < nk) a = ((const h8*)(k + (long long)(TURN ? rows[j0] : start + j0) * sk + hd * D))[c];",
+    "k[start + j0 + 1]":
+        "if (j0 + 1 < nk) b = ((const h8*)(k + (long long)(TURN ? rows[j0 + 1] : start + j0 + 1) * sk + hd * D))[c];",
     "Kp[jj][c * 8] =": "store_pairs(&Kp[jj][c * 8], a, b);",
-    "Kn[j], pos[start + kb + j]":
-        "for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;",
+    "Kn: j": "for (int j = tid; DIST && j < BK; j += NT)",
+    "Kn[j], pos[start + kb + j]": "Kn[j] = kb + j < nk ? pos[TURN ? rows[kb + j] : start + kb + j] : DIST_NOWHERE;",
     "Ks[j][c * 4]": "const h8 kk = *(const h8*)&Ks[j][c * 4];",
     "Vs[j][c * 4]": "const h8 vv = *(const h8*)&Vs[j][c * 4];",
     "Kn[j]": "const int kn = DIST ? Kn[j] : 0;",
@@ -75,7 +84,7 @@ SITES = {
     "Bn[tid][e] +=": "if (DIST) Bn[tid][e] += (valid && active[r]) ? ds[h][r] : 0.f;",
     "Kp[jj][c * 4]": "const h8 kk = *(const h8*)&Kp[jj][c * 4];",
     "dq": "if (active[r]) store_row<D>(dq + (long long)(start + q0 + r * NT + tid) * sdq + hd * D, acc[r], scale);",
-    "block": "const long long block = ((long long)seg * gridDim.y + hd) * gridDim.x + blockIdx.x;",
+    "block": "const long long block = ((long long)(TURN ? 0 : seg) * gridDim.y + hd) * gridDim.x + blockIdx.x;",
     "Bn[u][e]": "for (int u = 0; u < NT; ++u) sum += Bn[u][e];",
     "dtab": "dtab[block * DIST_ENTRIES + e] = sum;",
 }

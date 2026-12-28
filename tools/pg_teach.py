@@ -45,6 +45,16 @@ readings (log.jsonl) are taken before the step on games not yet taught, so
 they are held-out readings too, but of other games each step, and a
 group's length moves them.
 
+**Whole laws** (--laws, for a network that reads a side's turn as one sequence,
+which --turn-form makes of the start). A decision is then taught the whole
+legal law of a teacher, --teacher, and its law of the win estimate, in the
+place of the player's move and the result: the loss is the two KLs
+(tools/turn_walk.py). Every side of the games is taught, whoever played it.
+The laws are kept in the folder --laws, a file a game-side
+(tools/turn_laws.py), and a chunk's missing ones are written before its
+first step. The readings against the played moves are taken all the same,
+with the two KLs beside them (`law_kl`, `value_law_kl`).
+
 **The card's room.** --recompute-layers-from has the pass recompute each
 layer in turn at the time steps of that many tokens or more: less of the
 device's memory, one forward more of those (tools/pg_game_pass.py). "In
@@ -126,7 +136,7 @@ import os
 import random
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -143,11 +153,15 @@ from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_positions import disagreements  # noqa: E402
 from tools.sequence_setup import ARCH  # noqa: E402
+from tools.turn_data import hold_teacher, law_file, read_laws, teacher_of  # noqa: E402
+from tools.turn_laws import Teacher  # noqa: E402
 from wesnoth_ai.checkpoint_structure import checkpoint_structure  # noqa: E402
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 from wesnoth_ai.host_copy import copy_into, to_host  # noqa: E402
 from wesnoth_ai.param_groups import named_model_parameters  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
+from wesnoth_ai.turn_form import turn_form_of  # noqa: E402
+from wesnoth_ai.turn_rows import NEAR  # noqa: E402
 
 log = logging.getLogger("pg_teach")
 
@@ -226,11 +240,22 @@ def step_readings(r: Dict) -> Dict[str, float]:
     cross-entropy (the loss is minus the log probabilities' sum plus the
     value head's cross-entropies), the KL estimate from the players' laws,
     the value head's cross-entropy and squared error, and the squared error
-    of the estimates the players logged."""
+    of the estimates the players logged. Taught whole laws, whose loss is
+    their two KLs, it has these too: `law_kl` and `value_law_kl`."""
     n = max(1, int(r["decisions"]))
     sums = [float(x) for x in r["sums"]]
-    return {"policy_ce": (r["loss"] - sums[4]) / n, "teacher_kl": sums[2] / n, "value_ce": sums[4] / n,
-            "value_se": sums[5] / n, "teacher_value_se": r["squares"][1] / n}
+    out = {"policy_ce": (r["loss"] - sums[4]) / n, "teacher_kl": sums[2] / n, "value_ce": sums[4] / n,
+           "value_se": sums[5] / n, "teacher_value_se": r["squares"][1] / n}
+    if "law_kls" in r:                       # sums[2]: the logged log probabilities less the network's
+        kl, value_kl = (float(x) for x in r["law_kls"])
+        out.update(policy_ce=(sums[2] - r["logged"]) / n, law_kl=kl / n, value_law_kl=value_kl / n)
+    return out
+
+
+def laws_said(row: Dict) -> str:
+    """What a line of the log says of the two KLs, where the loss is theirs."""
+    return (f"KL from the teacher's laws {row['law_kl']:.4f}, its win estimate's {row['value_law_kl']:.4f}; "
+            if "law_kl" in row else "")
 
 
 class TeachPass(GamePass):
@@ -238,15 +263,20 @@ class TeachPass(GamePass):
     memory, over the game-sides `players` names (game -> the sha256 of the
     network whose sides are taught). Its groups stand in an order shuffled
     by `order_seed`. It holds no replay check: the logged probabilities are
-    another network's."""
+    another network's. `laws`: the folder of a teacher's laws, which the
+    decisions are taught in place of the players' moves."""
 
     def __init__(self, network, records: Dict[str, Path], players: Dict[str, str], device: torch.device,
-                 config: GamePassConfig, order_seed: str):
-        self.players = dict(players)
+                 config: GamePassConfig, order_seed: str, laws: Optional[Path] = None):
+        self.players, self.laws = dict(players), laws
+        if laws is not None and not network[1].turn_form:
+            raise ValueError("whole laws are taught to a network that reads a side's turn as one sequence")
         super().__init__(None, records, device, config, network=network)
         random.Random(order_seed).shuffle(self.groups)
 
     def _sides(self, facts):
+        if self.laws is not None:               # the teacher's laws stand at every decision, whoever took it
+            return {GameSide(g, side): f for g, of in facts.items() for side, f in of.items()}, 0
         sides: Dict[GameSide, dict] = {}
         others = 0
         for sha in sorted({self.players[g] for g in facts}):
@@ -259,23 +289,25 @@ class TeachPass(GamePass):
     def _weights(self, side, rows):
         return [1.0] * len(rows)
 
+    def _laws(self, group):
+        return None if self.laws is None else [read_laws(law_file(self.laws, g.file, g.side)) for g in group]
+
     def read(self) -> Dict[str, float]:
         """`step_readings` over every group, forward only: nothing is
         trained and no gradient is kept. The games' positions stay in the
         loader, so a second reading replays nothing."""
         recompute, self.recompute = self.recompute, False
-        total = {"loss": 0.0, "decisions": 0, "sums": [0.0] * 6, "squares": [0.0, 0.0]}
+        total: Dict = {}
         try:
             with torch.no_grad():
                 for group in self.groups:
                     loss, r = self._forward_group(group)
-                    total["loss"] += float(loss)
-                    total["decisions"] += int(r["decisions"])
-                    total["sums"] = [a + float(b) for a, b in zip(total["sums"], r["sums"])]
-                    total["squares"] = [a + b for a, b in zip(total["squares"], r["squares"])]
+                    for name, x in {**r, "loss": loss}.items():
+                        total[name] = total.get(name, 0.0) + to_host(torch.as_tensor(x)).double()
         finally:
             self.recompute = recompute
-        return {"game_sides": len(self.sides), "decisions": total["decisions"], **step_readings(total)}
+        total = {name: [float(v) for v in x] if x.dim() else float(x) for name, x in total.items()}
+        return {"game_sides": len(self.sides), "decisions": int(total["decisions"]), **step_readings(total)}
 
 
 @dataclass(frozen=True)
@@ -294,6 +326,8 @@ class TeachConfig:
     packed: Optional[bool] = None           # None: the trunk the forward picks
     probe_games: int = 8                    # games held out for the probe, the first of the sample's order
     probe_every: int = 25                   # steps between two probes (0: no probe)
+    turn_form: int = 0                      # the start is made to read a side's turn as one sequence (turn_form_of)
+    teacher_sha256: str = ""                # the network whose whole laws are taught ("": the players' moves are)
 
 
 class Teaching:
@@ -305,7 +339,8 @@ class Teaching:
                  recompute_layers_from: Optional[int] = None, keep_layers_under_mb: float = 0.0,
                  keep_layers_until_mb: float = 0.0,
                  card: Callable[[], Optional[Tuple[float, float]]] = card_memory,
-                 ema_decays: Sequence[float] = (), ema_probe_every: int = 0):
+                 ema_decays: Sequence[float] = (), ema_probe_every: int = 0, laws: Optional[Path] = None,
+                 teacher: Optional[Path] = None, turn_rows: int = GamePassConfig.turn_rows):
         # The EMA reading's settings (tools/pg_ema.py), outside the config too: they change nothing taught.
         refused = settings_refused(ema_decays, config.probe_every, ema_probe_every)
         if refused:
@@ -313,8 +348,9 @@ class Teaching:
         self.out, self.config, self.device = Path(out), config, device
         self.records, self.players = dict(records), dict(players)
         self.workers, self.verify = int(workers), bool(verify)
+        self.laws, self.teacher = None if laws is None else Path(laws), teacher
         # How the pass computes the gradient, not what is taught: outside the config that a going-on is held to.
-        self.recompute_layers_from = recompute_layers_from
+        self.recompute_layers_from, self.turn_rows = recompute_layers_from, int(turn_rows)
         # A step starts keeping its layers together when `card` reads the others at less than the first (0: every
         # step as set above), and the steps after it go on while it reads them at less than the second.
         self.keep_layers_under_mb, self.card = float(keep_layers_under_mb), card
@@ -328,6 +364,8 @@ class Teaching:
         state_path = self.out / "state.pt"
         state = torch.load(state_path, map_location="cpu", weights_only=True) if state_path.is_file() else None
         ck = state["checkpoint"] if state else torch.load(start, map_location="cpu", weights_only=True)
+        if config.turn_form:
+            ck = turn_form_of(ck, config.turn_form)
         self.encoder, self.model = network_of(ck, device)
         self.named = named_model_parameters(self.model, self.encoder)
         self.names = [n for n, _ in self.named]
@@ -373,7 +411,9 @@ class Teaching:
         path = self.out / "config.json"
         mine = asdict(self.config)
         if path.is_file():
-            held = json.loads(path.read_text(encoding="utf-8"))
+            added = {f.name: f.default for f in fields(TeachConfig)
+                     if f.name in ("turn_form", "teacher_sha256")}
+            held = {**added, **json.loads(path.read_text(encoding="utf-8"))}      # a run from before they existed
             if held != mine:
                 differ = sorted(k for k in set(held) | set(mine) if held.get(k) != mine.get(k))
                 raise ValueError(f"{path} holds another teaching: {', '.join(differ)} differ")
@@ -460,13 +500,26 @@ class Teaching:
         return path
 
     # ---- the pass, the step and the probe ---------------------------------
+    def _write_laws(self, games: Sequence[str]) -> None:
+        """The teacher's laws of `games` that the folder lacks. The teacher is on the device for that long."""
+        if self.teacher is None:
+            return
+        keys = [(g, side) for g in games for side in (1, 2)]
+        if any(not law_file(self.laws, *k).exists() for k in keys):
+            done = Teacher(self.teacher, self.laws, self.device, slots=self.config.slots,
+                           workers=max(1, self.workers)).write(self.records, keys)
+            log.info("the teacher's laws: %s", json.dumps(done))
+            if done["left"]:
+                raise RuntimeError(f"{done['left']} game-sides have no laws in {self.laws} (a STOP file there?)")
+
     def _pass(self, games: Sequence[str], order_seed: str, workers: int) -> TeachPass:
+        self._write_laws(games)
         c = self.config
         config = GamePassConfig(streams=c.streams, group_decisions=c.group_decisions, slots=c.slots,
                                 workers=workers, fp16=c.fp16, packed=c.packed, verify=self.verify,
-                                recompute_layers_from=self.recompute_layers_from)
+                                recompute_layers_from=self.recompute_layers_from, turn_rows=self.turn_rows)
         p = TeachPass((self.encoder, self.model), {g: self.records[g] for g in games},
-                      {g: self.players[g] for g in games}, self.device, config, order_seed)
+                      {g: self.players[g] for g in games}, self.device, config, order_seed, self.laws)
         if self.loss_scale is not None:
             p.loss_scale = self.loss_scale           # one scale for the whole teaching, not one a chunk
         return p
@@ -562,14 +615,16 @@ class Teaching:
         self.probes[self.step] = row
         if first:                                   # after the row is kept; later readings count nothing
             self._replayed("the probe's games", probe_pass.loader)
-        log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
+        log.info("probe at step %d: %d game-sides, %d decisions in %.0f s; %spolicy CE %.4f, KL from the players "
                  "%.4f, value CE %.4f (squared error %.3f, the players' %.3f)", self.step, row["game_sides"],
-                 row["decisions"], row["seconds"], row["policy_ce"], row["teacher_kl"], row["value_ce"],
-                 row["value_se"], row["teacher_value_se"])
+                 row["decisions"], row["seconds"], laws_said(row), row["policy_ce"], row["teacher_kl"],
+                 row["value_ce"], row["value_se"], row["teacher_value_se"])
         first = self.probes[min(self.probes)]
-        if row["policy_ce"] > first["policy_ce"]:
-            return (f"the probe at step {self.step} reads the policy's cross-entropy at {row['policy_ce']:.4f} nats "
-                    f"a decision, above the first probe's {first['policy_ce']:.4f} (step {first['step']})")
+        taught, name = (("law_kl", "KL from the teacher's laws") if "law_kl" in row
+                        else ("policy_ce", "cross-entropy"))
+        if row[taught] > first[taught]:
+            return (f"the probe at step {self.step} reads the policy's {name} at {row[taught]:.4f} nats "
+                    f"a decision, above the first probe's {first[taught]:.4f} (step {first['step']})")
         return None
 
     def _held_out(self) -> Tuple[TeachPass, bool]:
@@ -668,9 +723,10 @@ class Teaching:
                            **step_readings(r), **applied, "loss_scale": r["scale"], "seconds": seconds, **layers,
                            "apply_seconds": time.perf_counter() - t0, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
                     self._append("log.jsonl", row)
-                    log.info("step %d: %d game-sides, %d decisions in %.0f s; policy CE %.4f, KL from the players "
+                    log.info("step %d: %d game-sides, %d decisions in %.0f s; %spolicy CE %.4f, KL from the players "
                              "%.4f, value CE %.4f (squared error %.3f, the players' %.3f); lr %.3g, update %.3g",
-                             self.step, len(group), row["decisions"], seconds, row["policy_ce"], row["teacher_kl"],
+                             self.step, len(group), row["decisions"], seconds, laws_said(row), row["policy_ce"],
+                             row["teacher_kl"],
                              row["value_ce"], row["value_se"], row["teacher_value_se"], row["lr"],
                              row["update_norm"])
                     taken += 1
@@ -708,6 +764,16 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--probe-games", type=int, default=defaults.probe_games, help="games held out for the probe")
     ap.add_argument("--probe-every", type=int, default=defaults.probe_every, help="steps between probes (0: none)")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--turn-form", type=int, nargs="?", default=0, const=NEAR, metavar="NEAR",
+                    help="teach the start to read a side's turn as one sequence, in which the hexes at most NEAR from a "
+                         f"unit that changed are read again (wesnoth_ai/turn_form.py; NEAR alone: {NEAR})")
+    ap.add_argument("--laws", type=Path, default=None, metavar="DIR",
+                    help="with a network of that form: teach the whole laws kept there, in place of the players' "
+                         "moves and the results")
+    ap.add_argument("--teacher", type=Path, default=None, metavar="CHECKPOINT",
+                    help="with --laws: the network whose laws they are, which writes those that are missing")
+    ap.add_argument("--turn-rows", type=int, default=GamePassConfig.turn_rows,
+                    help="rows a forward of turns holds at most (less of the device's memory; the same gradient)")
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
     ap.add_argument("--packed-trunk", action="store_true")
     ap.add_argument("--workers", type=int, default=3, help="replay processes")
@@ -741,24 +807,34 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
         ap.error("--keep-layers-under-mb chooses between the two ways of --recompute-layers-from: give that too")
     if args.keep_layers_until_mb and not args.keep_layers_until_mb >= args.keep_layers_under_mb > 0:
         ap.error("--keep-layers-until-mb goes with --keep-layers-under-mb and is at least as large")
+    if args.teacher is not None and args.laws is None:
+        ap.error("--teacher writes its laws into --laws: name the folder")
     refused = settings_refused(args.ema_decays, args.probe_every, args.ema_probe_every)
     if refused:
         ap.error(refused)
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     from tools.eval_provenance import file_sha256
     records, players = round_games(args.run, *args.rounds)
+    teacher = ""
+    if args.laws is not None:
+        if args.teacher is not None:
+            args.laws.mkdir(parents=True, exist_ok=True)
+            hold_teacher(args.laws, file_sha256(args.teacher))
+        teacher = teacher_of(args.laws)
     config = TeachConfig(start_sha256=file_sha256(args.start), games=len(records),
                          games_digest=games_digest(players), seed=args.seed, lr=args.lr, warmup=args.warmup,
                          chunk_games=args.chunk_games, streams=args.streams, group_decisions=args.group_decisions,
                          slots=args.slots, fp16=args.fp16, packed=True if args.packed_trunk else None,
-                         probe_games=args.probe_games, probe_every=args.probe_every)
+                         probe_games=args.probe_games, probe_every=args.probe_every, turn_form=args.turn_form,
+                         teacher_sha256=teacher)
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
                         workers=args.workers, verify=not args.no_verify,
                         recompute_layers_from=args.recompute_layers_from,
                         keep_layers_under_mb=args.keep_layers_under_mb,
                         keep_layers_until_mb=args.keep_layers_until_mb,
-                        ema_decays=args.ema_decays, ema_probe_every=args.ema_probe_every)
+                        ema_decays=args.ema_decays, ema_probe_every=args.ema_probe_every, laws=args.laws,
+                        teacher=args.teacher, turn_rows=args.turn_rows)
     return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
                         until_step=args.until_step)
 

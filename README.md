@@ -141,7 +141,10 @@ from its policy, then one backward pass over those games
 (`tools/pg_adam_step.py`). A match every 16 rounds reads the network
 against the reference player. A network ten times larger is being taught
 on that loop's stored games (`tools/pg_teach.py`, run by
-[`scripts/teach_legs_local.py`](scripts/teach_legs_local.py)). The
+[`scripts/teach_legs_local.py`](scripts/teach_legs_local.py)). It reads a
+side's turn as one sequence, the board once and then what each decision
+changes ([`wesnoth_ai/turn_form.py`](wesnoth_ai/turn_form.py)), and learns
+the small network's whole law over the moves. The
 search-based self-play (`tools/az_loop.py`, `tools/sim_self_play.py`,
 `tools/mcts.py`) is no longer used for training.
 

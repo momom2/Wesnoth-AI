@@ -54,6 +54,14 @@ dS before its rounding. No kernel of this module has the term:
 wesnoth_ai/hip_distance.py instantiates the templates with it, and the
 kernels here compile to the instructions they had before it
 (training/metrics/large_network_20261204/same_code.py).
+
+They can take their rows from the host besides, as the forward's can (TURN;
+wesnoth_ai/turn_attention.py). The dq kernel's blocks are then queries that
+read the same rows, and their list; the dkdv kernel's are keys whose lives are
+much alike, and the stretch of the queries that read one of them, where a pair
+that does not count has P = 0 and adds nothing. No kernel of this module does
+either: wesnoth_ai/hip_turns.py instantiates the templates so, in modules of
+its own.
 """
 from __future__ import annotations
 
@@ -70,6 +78,7 @@ from wesnoth_ai.hip_kernels import (
     hip_varlen_attention_lse, launch, load_module, module_function, reference_attention,
 )
 from wesnoth_ai.hip_kernels import _kernel_view
+from wesnoth_ai.turn_attention import NEVER
 
 log = logging.getLogger(__name__)
 
@@ -98,6 +107,21 @@ typedef _Float16 h2 __attribute__((ext_vector_type(2)));
 typedef _Float16 h8 __attribute__((ext_vector_type(8)));
 #define LOG2E 1.4426950408889634f
 DISTANCE_SOURCE_HERE
+
+// A row's life (wesnoth_ai/turn_attention.py) is one int: its birth in the
+// low 16 bits and its death in the high 16, both unsigned, birth < death.
+// The pair (query i, key j) counts where birth_j <= birth_i < death_j. A key
+// that is not there has the code 0 (it lives no time) and a query that is not
+// there the birth NEVER_BORN (no key outlives it): their pairs never count.
+#define NO_KEY_LIFE 0
+#define NEVER_BORN NEVER_VALUE
+__device__ __forceinline__ int birth_of(int life) { return life & 0xffff; }
+// By two comparisons, which read the key's two halves in place: its span
+// held for one comparison would take a register the dkdv kernel has not.
+__device__ __forceinline__ bool life_counts(int birth, int key_life)
+{
+    return birth_of(key_life) <= birth && birth < (int)((unsigned)key_life >> 16);
+}
 
 __device__ __forceinline__ h2 pair_of(h8 t, int e) { return h2{t[2 * e], t[2 * e + 1]}; }
 
@@ -146,13 +170,16 @@ __device__ __forceinline__ void store_row(_Float16* dst, const float* acc, float
 // in one bank. The final sum (lane l sums entries l and l + 32 over the
 // threads) is free of conflicts either way
 // (training/metrics/dq_bins_20261218/README.md).
-template <int NT, int QPT, int BK, int D, bool DIST>
+// TURN: cu is the blocks' table, `list` the rows' lists and tab the raw table,
+// as the forward's; the grid is (blocks, heads).
+template <int NT, int QPT, int BK, int D, bool DIST, bool TURN = false>
 __device__ __forceinline__ void attn_bwd_dq(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     const _Float16* __restrict__ o, const _Float16* __restrict__ g, const float* __restrict__ lse,
     float* __restrict__ delta, _Float16* __restrict__ dq, const int* __restrict__ cu,
     int sq, int sk, int sv, int so, int sg, int sdq, int ls, float scale_log2, float scale,
-    const int* __restrict__ pos, const float* __restrict__ tab, float* __restrict__ dtab)
+    const int* __restrict__ pos, const float* __restrict__ tab, float* __restrict__ dtab,
+    const int* __restrict__ list = nullptr)
 {
     constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     __shared__ __attribute__((aligned(16))) h2 Ks[BK][C];
@@ -161,13 +188,15 @@ __device__ __forceinline__ void attn_bwd_dq(
     __shared__ int Kn[DIST ? BK : 1];                                   // the tile's keys' places
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];                       // the head's entries
     __shared__ float Bn[DIST ? NT : 1][DIST ? DIST_ENTRIES + 1 : 1];    // a thread's bins of dS, padded by one
-    const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
-    const int start = cu[seg], n = cu[seg + 1] - start;
-    const int q0 = blockIdx.x * BQ;
+    const int seg = TURN ? 4 * blockIdx.x : blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
+    const int start = cu[seg], n = TURN ? cu[seg + 1] : cu[seg + 1] - start;
+    const int q0 = TURN ? 0 : blockIdx.x * BQ;
     if (q0 >= n) return;
+    const int* __restrict__ rows = TURN ? list + cu[seg + 2] : nullptr;
+    const int nk = TURN ? cu[seg + 3] : n;
     if (DIST) {
         // Read after the key loop's first __syncthreads().
-        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i] * (TURN ? LOG2E : 1.f);
         for (int e = 0; e < DIST_ENTRIES; ++e) Bn[tid][e] = 0.f;
     }
     h2 qr[QPT][C], gr[QPT][C];
@@ -206,13 +235,14 @@ __device__ __forceinline__ void attn_bwd_dq(
         #pragma unroll
         for (int d = 0; d < D; ++d) acc[r][d] = 0.f;
     }
-    for (int kb = 0; kb < n; kb += BK) {
+    for (int kb = 0; kb < nk; kb += BK) {
         for (int i = tid; i < BK * CH; i += NT) {
             const int j = i / CH, c = i % CH;
             h8 tk = (h8)(0), tv = (h8)(0);
-            if (kb + j < n) {
-                tk = ((const h8*)(k + (long long)(start + kb + j) * sk + hd * D))[c];
-                tv = ((const h8*)(v + (long long)(start + kb + j) * sv + hd * D))[c];
+            if (kb + j < nk) {
+                const int row = TURN ? rows[kb + j] : start + kb + j;
+                tk = ((const h8*)(k + (long long)row * sk + hd * D))[c];
+                tv = ((const h8*)(v + (long long)row * sv + hd * D))[c];
             }
             *(h8*)&Ks[j][c * 4] = tk;
             *(h8*)&Vs[j][c * 4] = tv;
@@ -221,13 +251,12 @@ __device__ __forceinline__ void attn_bwd_dq(
             const int jj = i / CH, c = i % CH;
             const int j0 = kb + 2 * jj;
             h8 a = (h8)(0), b = (h8)(0);
-            if (j0 < n) a = ((const h8*)(k + (long long)(start + j0) * sk + hd * D))[c];
-            if (j0 + 1 < n) b = ((const h8*)(k + (long long)(start + j0 + 1) * sk + hd * D))[c];
+            if (j0 < nk) a = ((const h8*)(k + (long long)(TURN ? rows[j0] : start + j0) * sk + hd * D))[c];
+            if (j0 + 1 < nk) b = ((const h8*)(k + (long long)(TURN ? rows[j0 + 1] : start + j0 + 1) * sk + hd * D))[c];
             store_pairs(&Kp[jj][c * 8], a, b);
         }
-        if (DIST) {
-            for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;
-        }
+        for (int j = tid; DIST && j < BK; j += NT)
+            Kn[j] = kb + j < nk ? pos[TURN ? rows[kb + j] : start + kb + j] : DIST_NOWHERE;
         __syncthreads();
         h2 dsp[QPT][BK / 2];
         #pragma unroll
@@ -253,7 +282,7 @@ __device__ __forceinline__ void attn_bwd_dq(
                         }
                     }
                 }
-                const bool valid = kb + j < n;
+                const bool valid = kb + j < nk;
                 const int kn = DIST ? Kn[j] : 0;
                 #pragma unroll
                 for (int r = 0; r < QPT; ++r) {
@@ -290,7 +319,7 @@ __device__ __forceinline__ void attn_bwd_dq(
         if (active[r]) store_row<D>(dq + (long long)(start + q0 + r * NT + tid) * sdq + hd * D, acc[r], scale);
     if (DIST) {
         // After the key loop's last __syncthreads(): every thread's bins are written.
-        const long long block = ((long long)seg * gridDim.y + hd) * gridDim.x + blockIdx.x;
+        const long long block = ((long long)(TURN ? 0 : seg) * gridDim.y + hd) * gridDim.x + blockIdx.x;
         for (int e = tid; e < DIST_ENTRIES; e += NT) {
             float sum = 0.f;
             for (int u = 0; u < NT; ++u) sum += Bn[u][e];
@@ -301,14 +330,21 @@ __device__ __forceinline__ void attn_bwd_dq(
 
 // dK and dV. Grid (key blocks, heads, segments); NT threads, KPT key rows
 // a thread; BQ queries a tile. Reads the D the dq kernel wrote. DIST: the
-// scores carry the distance term (pos and tab as the forward's).
-template <int NT, int KPT, int BQ, int D, bool DIST>
+// scores carry the distance term (pos and tab as the forward's). TURN: the
+// host tells each block its rows (turn_attention.read_blocks). cu is then the
+// blocks' table, four numbers each: where the block's keys begin in `list`,
+// how many they are (at most NT * KPT), and the stretch of rows that holds
+// every query of one of them, its first and the one after its last; the pairs
+// whose rows' lives do not say so do not count (life [rows]). The grid is
+// (blocks, heads), and tab the raw table.
+template <int NT, int KPT, int BQ, int D, bool DIST, bool TURN = false>
 __device__ __forceinline__ void attn_bwd_dkdv(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     const _Float16* __restrict__ g, const float* __restrict__ lse, const float* __restrict__ delta,
     _Float16* __restrict__ dk, _Float16* __restrict__ dv, const int* __restrict__ cu,
     int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, float scale_log2, float scale,
-    const int* __restrict__ pos, const float* __restrict__ tab)
+    const int* __restrict__ pos, const float* __restrict__ tab, const int* __restrict__ list = nullptr,
+    const int* __restrict__ life = nullptr)
 {
     constexpr int C = D / 2, CH = D / 8, BKV = NT * KPT;
     __shared__ __attribute__((aligned(16))) h2 Qs[BQ][C];
@@ -317,28 +353,32 @@ __device__ __forceinline__ void attn_bwd_dkdv(
     __shared__ __attribute__((aligned(16))) h2 Gp[BQ / 2][D];
     __shared__ float Ls[BQ], Dl[BQ];
     __shared__ int Qn[DIST ? BQ : 1];                 // the tile's queries' places
+    __shared__ int Qbirth[TURN ? BQ : 1];             // the tile's queries' births
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];     // the head's entries
-    const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
-    const int start = cu[seg], n = cu[seg + 1] - start;
-    const int k0 = blockIdx.x * BKV;
-    if (k0 >= n) return;
+    const int seg = TURN ? 4 * blockIdx.x : blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
+    const int start = TURN ? 0 : cu[seg], n = TURN ? cu[seg + 3] : cu[seg + 1] - start;     // n: the queries' end
+    const int k0 = TURN ? 0 : blockIdx.x * BKV, nk = TURN ? cu[seg + 1] : n;
+    if (k0 >= nk) return;
+    const int* __restrict__ rows = TURN ? list + cu[seg] : nullptr;
+    const int qfirst = TURN ? cu[seg + 2] : 0;
     if (DIST) {
         // Read after the query loop's first __syncthreads().
-        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i] * (TURN ? LOG2E : 1.f);
     }
     h2 kr[KPT][C], vr[KPT][C];
     bool active[KPT];
-    int kn[KPT];
+    int kn[KPT], kl[KPT];
     #pragma unroll
     for (int r = 0; r < KPT; ++r) {
         const int kj = k0 + r * NT + tid;
-        active[r] = kj < n;
-        kn[r] = (DIST && active[r]) ? pos[start + kj] : DIST_NOWHERE;
+        active[r] = kj < nk;
+        kn[r] = (DIST && active[r]) ? pos[TURN ? rows[kj] : start + kj] : DIST_NOWHERE;
+        kl[r] = (TURN && active[r]) ? life[rows[kj]] : NO_KEY_LIFE;
         #pragma unroll
         for (int c = 0; c < C; ++c) { kr[r][c] = (h2)(0); vr[r][c] = (h2)(0); }
         if (active[r]) {
-            load_row<D>(kr[r], k + (long long)(start + kj) * sk + hd * D);
-            load_row<D>(vr[r], v + (long long)(start + kj) * sv + hd * D);
+            load_row<D>(kr[r], k + (long long)(TURN ? rows[kj] : start + kj) * sk + hd * D);
+            load_row<D>(vr[r], v + (long long)(TURN ? rows[kj] : start + kj) * sv + hd * D);
         }
     }
     float gk[KPT][D], gv[KPT][D];
@@ -347,7 +387,7 @@ __device__ __forceinline__ void attn_bwd_dkdv(
         #pragma unroll
         for (int d = 0; d < D; ++d) { gk[r][d] = 0.f; gv[r][d] = 0.f; }
     }
-    for (int qb = 0; qb < n; qb += BQ) {
+    for (int qb = qfirst; qb < n; qb += BQ) {
         for (int i = tid; i < BQ * CH; i += NT) {
             const int j = i / CH, c = i % CH;
             h8 tq = (h8)(0), tg = (h8)(0);
@@ -379,6 +419,7 @@ __device__ __forceinline__ void attn_bwd_dkdv(
             Ls[i] = ok ? lse[(long long)hd * ls + start + qb + i] * LOG2E : __builtin_inff();
             Dl[i] = ok ? delta[(long long)hd * ls + start + qb + i] : 0.f;
             if (DIST) Qn[i] = ok ? pos[start + qb + i] : DIST_NOWHERE;
+            if (TURN) Qbirth[i] = ok ? birth_of(life[start + qb + i]) : NEVER_BORN;
         }
         __syncthreads();
         h2 pp[KPT][BQ / 2], dsp[KPT][BQ / 2];
@@ -407,11 +448,13 @@ __device__ __forceinline__ void attn_bwd_dkdv(
                 }
                 const float li = Ls[i], di = Dl[i];
                 const int qn = DIST ? Qn[i] : 0;
+                const int birth = TURN ? Qbirth[i] : 0;
                 #pragma unroll
                 for (int r = 0; r < KPT; ++r) {
                     float x = sd[r] * scale_log2;
                     if (DIST) x += Tb[dist_entry(qn, kn[r])];
-                    const float p = __builtin_amdgcn_exp2f(x - li);
+                    x = (!TURN || life_counts(birth, kl[r])) ? x - li : -__builtin_inff();
+                    const float p = __builtin_amdgcn_exp2f(x);
                     pv[h][r] = p;
                     ds[h][r] = p * (pd[r] - di);
                 }
@@ -444,7 +487,7 @@ __device__ __forceinline__ void attn_bwd_dkdv(
     #pragma unroll
     for (int r = 0; r < KPT; ++r) {
         if (active[r]) {
-            const long long row = start + k0 + r * NT + tid;
+            const long long row = TURN ? rows[r * NT + tid] : start + k0 + r * NT + tid;
             store_row<D>(dk + row * sdk + hd * D, gk[r], scale);
             store_row<D>(dv + row * sdv + hd * D, gv[r], 1.f);
         }
@@ -476,7 +519,7 @@ BWD_INSTANCE(64, DQ_QPT64, KV_KPT64, KV_BQ64)
 
 def backward_template() -> str:
     """The two kernels' templates, for a module that instantiates them."""
-    return _TEMPLATE.replace("DISTANCE_SOURCE_HERE", distance_source())
+    return _TEMPLATE.replace("DISTANCE_SOURCE_HERE", distance_source()).replace("NEVER_VALUE", str(NEVER))
 
 
 def _source() -> str:

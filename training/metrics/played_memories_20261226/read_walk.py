@@ -24,9 +24,11 @@ sys.path.insert(0, str(REPO))
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import require_visible_gpu  # noqa: E402
 from scripts.simple_loop_play import GAME_TIMEOUT_MIN, count_results, play_argv  # noqa: E402
-from training.metrics.large_network_20261204.chain_20261207 import FORWARD_CAP, IN_TURN_FROM, MATCH_MB  # noqa: E402
+from training.metrics.large_network_20261204.chain_20261207 import IN_TURN_FROM, MATCH_MB  # noqa: E402
 from training.metrics.serve_memory_20261225.pass_memory import pass_cmd  # noqa: E402
-from training.metrics.serve_memory_20261225.serve_memory import SEED_BASE, WORKER_GAMES, last_counters, watched  # noqa: E402
+from training.metrics.serve_memory_20261225.serve_memory import (  # noqa: E402
+    FORWARD_CAP, SEED_BASE, WORKER_GAMES, last_counters, watched,
+)
 
 GAMES = 8
 WAYS = {"two_forwards": [], "walk_back": ["--played-memories"]}

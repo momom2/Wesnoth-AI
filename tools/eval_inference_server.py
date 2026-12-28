@@ -107,6 +107,9 @@ SERVER_SCRIPT = TOOLS_DIR / "eval_inference_server.py"
 # its own it keeps an eighth of the card (rocclr/device/pal/palsettings.cpp). That held what loading a network frees,
 # about 1,000 MB a server (training/metrics/serve_memory_20261225).
 RUNTIME_KEEPS = {"GPU_RESOURCE_CACHE_SIZE": "64"}
+# Every copy in the kernels' own queue, so that a batch's copies wait for no batch before it (wesnoth_ai/host_copy.py,
+# `let_copies_run`).
+COPIES_IN_QUEUE = {"PAL_DISABLE_SDMA": "1"}
 
 ADDR_PREFIX = "__ADDR__ "
 INFO_PREFIX = "__INFO__ "
@@ -161,8 +164,13 @@ class EvalInferenceClient:
         rid = self._rid
         self._rid += 1
         with stage("pack"):
-            served = self._served_keys(items)
-            request = encode_request(items, prefix=(KIND_INFER, rid, len(items)), served=served)
+            if self.hello.get("turn_form"):
+                from tools.serve_turns import encode_turn_request
+                served, self._holds = None, True
+                request = encode_turn_request(items, prefix=(KIND_INFER, rid, len(items)))
+            else:
+                served = self._served_keys(items)
+                request = encode_request(items, prefix=(KIND_INFER, rid, len(items)), served=served)
         try:
             with stage("round_trip"):
                 self._conn.send_bytes(request)
@@ -313,13 +321,15 @@ def launch_inference_server(spec: str, outdir: Path, tag: str, *, device: str,
                             profile_batches: int = 0, profile_after: int = 0,
                             bf16_residual: bool = False, fused_relu: bool = False,
                             fp8: bool = False, timeline_s: float = 0.0,
-                            fp16: bool = False, pipelined: bool = False) -> InferenceServerHandle:
+                            fp16: bool = False, pipelined: bool = False,
+                            copies_in_queue: bool = False) -> InferenceServerHandle:
     """Popen one server for `spec` and wait for its address and info
     lines. Stderr goes to `outdir/.inference_server_<tag>.log`, stats
     to `.inference_server_<tag>.json` (dot-prefixed: the result globs
     never see them), and with `timeline_s` its counters every that many
     seconds to `.inference_server_<tag>.timeline.jsonl`. `pipelined`: the
-    serve loop overlaps batches on the device (tools/serve_pipelined.py)."""
+    serve loop overlaps batches on the device (tools/serve_pipelined.py);
+    a turn-form network's needs `copies_in_queue` for it on a ROCm build."""
     outdir = Path(outdir)
     stats_path = outdir / f".inference_server_{tag}.json"
     cmd = [python or sys.executable, "-u", str(SERVER_SCRIPT), "--spec", str(spec),
@@ -355,7 +365,8 @@ def launch_inference_server(spec: str, outdir: Path, tag: str, *, device: str,
     log_path = outdir / f".inference_server_{tag}.log"
     errf = open(log_path, "w+b")
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=errf, text=True, bufsize=1, env={**RUNTIME_KEEPS, **os.environ})
+                            stderr=errf, text=True, bufsize=1,
+                            env={**RUNTIME_KEEPS, **(COPIES_IN_QUEUE if copies_in_queue else {}), **os.environ})
     lines: "queue.Queue[Optional[str]]" = queue.Queue()
 
     def _pump():
@@ -583,6 +594,10 @@ def server_hello(spec, checkpoint_sha256: str, encoder, model, *, device: str, b
         "relevant_set_version": int(getattr(encoder, "relevant_set_version", 1)),
         "unit_row_version": int(getattr(encoder, "unit_row_version", 1)),
         "memory_slots": int(getattr(model, "memory_slots", 0) or 0),
+        # The network reads a side's turn as one sequence: another player and
+        # another request (tools/turn_player.py, tools/serve_turns.py); the
+        # number is how far from a changed unit the hexes are read again.
+        "turn_form": int(getattr(model, "turn_form", 0)),
         "type_to_id": dict(encoder.unit_type_to_id),
         "faction_to_id": dict(encoder.faction_to_id),
     }
@@ -705,6 +720,7 @@ def main(argv: List[str]) -> int:
     from tools.eval_players import _load_policy
     from tools.inference_seam import InferenceServer
     from tools.eval_provenance import file_sha256
+    from wesnoth_ai.host_copy import copies_wait, let_copies_run
     from wesnoth_ai.model import autocast_dtype
     from wesnoth_ai.packed_trunk import check_packed_trunk_supported, varlen_attention_applies
     torch.set_num_threads(max(1, args.torch_threads))
@@ -788,6 +804,15 @@ def main(argv: List[str]) -> int:
             log.info("packed compile warmup: %s", model.warmup_packed_compile())
             compiled = True
     packed_embed = bool(args.packed_embed and packed)
+    if model.turn_form:
+        if args.graphed:
+            raise SystemExit("a turn-form network is served by tools/serve_turns.py: not with --graphed")
+        args.rust_stage = False
+        log.info("a turn-form network: a decision forwards what it adds to its side's turn, and the server keeps the "
+                 "turns and the memories whatever --server-memory says (tools/serve_turns.py)")
+        if copies_wait(device) and not let_copies_run() and args.pipelined:
+            args.pipelined = False
+            log.info("--pipelined is off: this server's copies wait for the device (PAL_DISABLE_SDMA is not set)")
     rust_stage = bool(args.rust_stage)
     if rust_stage and not cuda:
         # The Rust stage writes the embedded path's buffers (stage_raws's
@@ -801,7 +826,10 @@ def main(argv: List[str]) -> int:
                     "Python path serves")
         rust_stage = False
     memory = None
-    if args.server_memory and int(getattr(model, "memory_slots", 0) or 0):
+    if model.turn_form:
+        from tools.serve_turns import TurnStore
+        memory = TurnStore(model, device, games=args.max_batch)
+    elif args.server_memory and int(getattr(model, "memory_slots", 0) or 0):
         from tools.serve_stage import ServerMemory
         memory = ServerMemory(model, device)
     graphed = None
@@ -832,7 +860,12 @@ def main(argv: List[str]) -> int:
                          priors_only=bool(args.priors_only), bf16_residual=bf16_residual,
                          fused_relu=fused_relu, fp8=fp8, fp16=fp16, pipelined=bool(args.pipelined))
     listener = pipe_listener()
-    infer_fn = _model_infer_fn(server, rust_stage=rust_stage, memory=memory)
+    if model.turn_form:
+        from tools.serve_turns import turn_infer_fn, turn_launch_fn
+        infer_fn, launch_fn = turn_infer_fn(server, memory), turn_launch_fn(server, memory)
+    else:
+        infer_fn = _model_infer_fn(server, rust_stage=rust_stage, memory=memory)
+        launch_fn = _model_launch_fn(server, memory=memory)
     profiler = None
     if args.profile_batches > 0:
         from tools.server_profile import BatchProfiler
@@ -847,8 +880,7 @@ def main(argv: List[str]) -> int:
                       release_fn=None if memory is None else memory.release_connection)
     if args.pipelined:
         from tools.serve_pipelined import PipelinedInferenceService
-        service = PipelinedInferenceService(listener, infer_fn, _model_launch_fn(server, memory=memory),
-                                            hello, **service_kw)
+        service = PipelinedInferenceService(listener, infer_fn, launch_fn, hello, **service_kw)
     else:
         service = InferenceService(listener, infer_fn, hello, **service_kw)
     service.start()
