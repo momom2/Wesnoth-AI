@@ -3,8 +3,10 @@
     python move_pin.py <pinned worktree> <its commit> <new commit> <the run's folder> "<why>" [-- <a program> ...]
 
 The run's folder is the teaching's, or the one of the network's own games
-(scripts/simple_loop_local.py, "the loop"). The program writes a STOP
-there, waits until the run's programs have ended, checks the new commit
+(scripts/simple_loop_local.py, "the loop"). The teaching has two, that of
+decisions and that of whole turns, and a move may lead from the one to the
+other: both are looked at whichever is named (`folders`). The program writes
+a STOP there, waits until the run's programs have ended, checks the new commit
 out, removes the STOP and starts the run's scheduled task. Then it watches
 until the new commit has shown that it works: a step of the teaching, or the
 games, the pass and the step of a round of the loop (`done_so_far`). Where
@@ -129,14 +131,16 @@ def last_step(teaching: Path) -> int:
     return int(json.loads(tail(teaching / "log.jsonl").strip().splitlines()[-1])["step"])
 
 
-def turns(run: Path) -> Path:
-    """The folder beside the teaching's in which it goes on since it reads whole turns (item 26 of
-    docs/large_network_prereg_20261204.md): the commits before know nothing of it."""
-    return run.with_name("turns")
-
-
 def is_loop(run: Path) -> bool:
     return (run / "r0000_step.done").exists()
+
+
+def folders(run: Path) -> list:
+    """`run` and, for a folder of the teaching, the other one beside it. The teaching of decisions stands in
+    teaching/, that of whole turns, which goes on from it, in turns/ (item 26 of
+    docs/large_network_prereg_20261204.md): the commits before that one work in teaching/ whichever is given."""
+    beside = [] if is_loop(run) else [run.with_name(name) for name in ("teaching", "turns")]
+    return [run, *(d for d in beside if d != run and d.is_dir())]
 
 
 def at_work(run: Path) -> Path:
@@ -151,14 +155,12 @@ def done_so_far(run: Path) -> int:
     step, each of which can fail by itself, or a step of the teaching for all three. Three parts of the loop in a row
     are one of each, wherever in a round they begin. The loop beside the teaching counts too: it begins where the
     teaching ends, and no step comes after that. The marker of its start network's copy is no part. So does the
-    teaching of whole turns beside the one before it."""
+    teaching's other folder."""
     loop = run if is_loop(run) else run.with_name("loop")
     parts = sum(p.name.endswith(PARTS) and p.name != "r0000_step.done" for p in loop.glob("r*.done"))
     if loop == run:
         return parts
-    beside = turns(run)
-    steps = last_step(run) + (last_step(beside) if beside != run and (beside / "log.jsonl").exists() else 0)
-    return 3 * steps + parts
+    return 3 * sum(last_step(d) for d in folders(run) if d == run or (d / "log.jsonl").exists()) + parts
 
 
 def wait(until, seconds: float) -> bool:
@@ -182,9 +184,10 @@ def refusal(worktree: Path, old: str, new: str, run: Path, legs_end: bool = Fals
         return f"the pinned worktree is not the clean {old}"
     if not git(worktree, "rev-parse", f"{new}^{{commit}}").startswith(new):
         return f"{new} is not a commit's own name"
-    for name in ("STOP", "LAUNCH_WAIT"):
-        if (run / name).exists():
-            return f"{name} stands"
+    for folder in folders(run):
+        for name in ("STOP", "LAUNCH_WAIT"):
+            if (folder / name).exists():
+                return f"{name} stands in {folder}"
     # A virtual environment's python starts another with the same arguments: this program's own are not another's.
     if set(run_alive(MOVERS)) - {os.getpid(), *(p.pid for p in psutil.Process().parents())}:
         return "another program that stops the run and starts it again is alive"
@@ -192,9 +195,9 @@ def refusal(worktree: Path, old: str, new: str, run: Path, legs_end: bool = Fals
         return None if run_alive((LOOP,)) else "the loop is not running"
     if not run_alive((TOOL,)):               # a match plays, or the run waits for the card
         return "the run is not taking steps"
-    logs = [d / "log.jsonl" for d in (run, turns(run)) if (d / "log.jsonl").exists()]
-    if logs and max(logs, key=lambda p: p.stat().st_mtime).parent != run:
-        return f"the run takes its steps in {turns(run)}"
+    logs = [d / "log.jsonl" for d in folders(run) if (d / "log.jsonl").exists()]
+    if logs and (at_work_in := max(logs, key=lambda p: p.stat().st_mtime).parent) != run:
+        return f"the run takes its steps in {at_work_in}"
     left = LEG - last_step(run) % LEG
     if not legs_end and (left <= MARGIN or left == LEG):
         return f"{left % LEG} steps are left to the leg's end"
@@ -275,16 +278,17 @@ def go_on(worktree: Path, old: str, new: str, stopped: Path) -> int:
                 say("the run's programs are alive: waiting on")
                 continue
             run = at_work(stopped)                  # the teaching may have gone over to the loop since
-            other = turns(stopped)                  # or, on the new commit, to the folder of whole turns
-            if going_back and (other / "LAUNCH_WAIT").exists() and not (run / "LAUNCH_WAIT").exists():
-                # The old commit works in the folder before: what went wrong in the other one is not found yet.
-                (run / "LAUNCH_WAIT").write_bytes((other / "LAUNCH_WAIT").read_bytes())
-            said = not_to_remove(run, going_back) or not_to_remove(other, going_back)
+            others = [d for d in folders(stopped) if d != run]      # or, on the new commit, to its other folder
+            for other in others:
+                if going_back and (other / "LAUNCH_WAIT").exists() and not (run / "LAUNCH_WAIT").exists():
+                    # The old commit works in the folder given: what went wrong in the other one is not found yet.
+                    (run / "LAUNCH_WAIT").write_bytes((other / "LAUNCH_WAIT").read_bytes())
+            said = next(filter(None, (not_to_remove(d, going_back) for d in (run, *others))), None)
             if said:
                 say(f"THE RUN STANDS on a STOP that is not this program's: {said[:300]}")
                 return 3
             if starts(worktree, commit, run):
-                if any((d / "LAUNCH_WAIT").exists() for d in (at_work(stopped), turns(stopped))):
+                if any((d / "LAUNCH_WAIT").exists() for d in (at_work(stopped), *folders(stopped))):
                     say("LAUNCH_WAIT stands: the run waits for each launch until a session has read its cause")
                 return 2 if going_back else 0
             say(f"back to {old}")

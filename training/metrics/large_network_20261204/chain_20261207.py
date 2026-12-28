@@ -76,7 +76,7 @@ sys.path.insert(0, str(REPO))
 
 from scripts.gpu_yield import GpuYield, tree_pids  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
-    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, require_visible_gpu, write_stop,
+    COPIES_IN_QUEUE, SERIALIZE_ENV, display_resets_since, keep_awake, log, put_in_place, require_visible_gpu, write_stop,
 )
 from scripts.unwaited import LAUNCH_WAIT  # noqa: E402
 
@@ -320,7 +320,7 @@ class Chain:
             self.carry_wait(part, BEFORE, TEACH)
             TEACH.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(BEFORE / f"pi_ema_{MATCH_AVERAGE}.pt", TEACH / "start.pt.tmp")
-            os.replace(TEACH / "start.pt.tmp", start)
+            put_in_place(TEACH / "start.pt.tmp", start)
         return start
 
     def teaching(self) -> int:

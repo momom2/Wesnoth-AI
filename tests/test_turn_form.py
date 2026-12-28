@@ -311,9 +311,10 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
 
 
 def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
-    """A side ends its turn: the other side's first request says so, and the
-    server writes the memory and lets go of the rows then, not when the side's
-    next turn begins; what that turn reads is the same."""
+    """A side ends its turn: the process's next request says so, whichever game
+    it is of, and the server writes the memory and lets go of the rows then,
+    not when the side's next turn begins; what that turn reads is the same.
+    Said once more after that turn has begun, it closes nothing."""
     from types import SimpleNamespace
 
     from tools.serve_turns import TurnAsk, TurnStore, decode_turn_request, encode_turn_request, serve_turns
@@ -325,23 +326,72 @@ def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
     def play(told):
         store = TurnStore(whole, CPU)
 
-        def ask(positions, key, over=()):
+        def ask(positions, key, number=1, over=(), cid=7):
             builder = TurnBuilder(NEAR)
             for at, p in enumerate(positions):
-                sent = TurnAsk(step=builder.add(p.raw), key=key, at=at, over=over if at == 0 else (), log=at < 2)
+                sent = TurnAsk(step=builder.add(p.raw), key=key, number=number, at=at, over=over if at == 0 else (),
+                               log=at < 2)
                 (masks, got), = decode_turn_request(encode_turn_request([(None, p.masks, sent)]))
-                assert (got.over, got.log) == (sent.over, sent.log)
-                batch, kept = serve_turns(server, store, [7], [got], [masks])
+                assert (got.key, got.number, got.at, got.over, got.log) == (key, number, at, sent.over, sent.log)
+                batch, kept = serve_turns(server, store, [cid], [got], [masks])
                 assert [m.shape for m in kept.values()] == ([(store.slots, store.d)] if at == 0 else [])
                 yield batch.extras["value"]
 
-        out = list(ask(mine, 1))
-        for value in ask(other, 2, over=(1, 99) if told else ()):
+        side = 5 << 32
+        out = list(ask(mine, side))
+        for value in ask(other, 2, over=((side, 1), (99, 1)) if told else (), cid=8):
             out.append(value)
-            assert (store._open[(7, 1)].turn is None) == told
-        return np.concatenate([*out, *ask(after, 1)])
+            assert (store._open[side].turn is None) == told
+        next_turn = ask(after, side, number=2)
+        out.append(next(next_turn))
+        for _ in ask(other, 3, over=((side, 1),), cid=8):
+            assert store._open[side].turn.decisions == 1
+        out += next_turn
+        store.release_connection(8)
+        assert list(store._open) == [side]
+        return np.concatenate(out)
 
     assert np.allclose(play(True), play(False), atol=1e-6)
+
+
+def test_a_batch_that_fails_among_the_open_turns_is_no_refusal(monkeypatch):
+    """A decision that does not follow on what the server holds is refused
+    with nothing changed, so that the rest of its batch can be asked again. A
+    failure further on has moved the turns: the server must not go on."""
+    from types import SimpleNamespace
+
+    from tools.serve_loop import StateLost
+    from tools.serve_turns import TurnAsk, TurnStore, serve_turns
+    from wesnoth_ai.turn_rows import TurnBuilder
+    encoder, _, whole = _pair(layers=1)
+    turn = next(t for t in _turns(_suite().games) if len(t) > 2)
+    server = SimpleNamespace(_model=whole, _device=CPU, _encoder=encoder, _use_bf16=lambda: False)
+    store, builder = TurnStore(whole, CPU), TurnBuilder(NEAR)
+    asks = [TurnAsk(step=builder.add(p.raw), key=1, number=1, at=at) for at, p in enumerate(turn)]
+
+    def ask(k):
+        return serve_turns(server, store, [7], [asks[k]], [turn[k].masks])[0].extras["value"]
+    ask(0)
+    with pytest.raises(ValueError, match="this server holds 1 of turn 1"):
+        ask(2)
+    assert store._open[1].turn.decisions == 1
+    ask(1)                                              # goes on where it was
+
+    def out_of_memory(*_, **__):
+        raise RuntimeError("out of memory")
+    monkeypatch.setattr(store.cache, "decide", out_of_memory)
+    with pytest.raises(StateLost):
+        ask(2)
+
+
+def test_the_turns_over_are_told_to_the_server_they_were_played_on(monkeypatch):
+    from tools import turn_player
+    monkeypatch.setattr(turn_player, "model_memory_slots", lambda base: 64)
+    monkeypatch.setattr(turn_player, "_OVER", {})
+    one, two, elsewhere = (turn_player.TurnPlayer(None, 1.0, near=1, server=s, memory_slots=64)
+                           for s in ("here", "here", "there"))
+    one._over.extend([(5, 1), (6, 3)])                   # as `select_action` does at an end_turn
+    assert elsewhere._ended() == () and two._ended() == ((5, 1), (6, 3)) and one._ended() == ()
 
 
 def _one(out, b):
@@ -364,7 +414,7 @@ def _joint(out, masks):
 
 
 def test_the_laws_kl_is_that_of_the_enumerated_actions():
-    from wesnoth_ai.law_loss import choices_of, law_kl, laws_of, stage_choices, value_kl
+    from wesnoth_ai.law_loss import choices_of, law_fits, law_kl, laws_of, stage_choices, value_kl
     encoder, _, p_net = _pair(seed=4)
     _, _, q_net = _pair(seed=5)
     turns = _suite().turns[:8]
@@ -375,6 +425,7 @@ def test_the_laws_kl_is_that_of_the_enumerated_actions():
     choices = [choices_of(m) for m in masks]
     A, H = layout.A_max, layout.H_max
     laws = laws_of(p_out, choices, stage_choices(choices, A, H, CPU))
+    assert all(map(law_fits, laws, choices)) and not all(map(law_fits, laws, choices[1:]))
     batch = stage_choices(choices, A, H, CPU, laws)
     kl = law_kl(q_out, batch)
     kinds = set()

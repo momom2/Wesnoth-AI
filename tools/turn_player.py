@@ -8,9 +8,9 @@ player keeps the rows of the turn it is in (turn_rows.TurnBuilder) and sends
 what each decision adds. A decision the engine refused stays in the turn like
 any other: the next one adds what the refusal changed.
 
-Once a side has ended its turn, the process's next request says so
-(`TurnAsk.over`): a server that both sides play on lets go of the turn's rows
-at the other side's first decision, not at the side's own next one.
+Once a side has ended its turn, the process's next request to the same server
+says so (`TurnAsk.over`), whichever game it is of: the server lets go of the
+turn's rows then, not when the side's next turn begins.
 
 With `log_memories` it keeps, per turn of a side, the memory the turn read
 (tools/memory_log.py).
@@ -18,30 +18,35 @@ With `log_memories` it keeps, per turn of a side, the memory the turn read
 from __future__ import annotations
 
 import itertools
+import os
+from collections import deque
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Deque, Dict, Optional, Tuple
 
 from tools.raw_player import RawPolicyPlayer, model_memory_slots
 from tools.serve_turns import TurnAsk
 from wesnoth_ai.turn_rows import TurnBuilder
 
-_KEYS = itertools.count()               # a game-side's key, never used twice in a process
-_OVER: List[int] = []                   # the keys of the turns ended since the process's last request
+_KEYS = itertools.count(os.getpid() << 32)              # a game-side's key: no other's on this machine
+_OVER: Dict[str, Deque[Tuple[int, int]]] = {}           # by server, the turns over that it has not been told of
 
 
 @dataclass
 class _Side:
     key: int
-    turn: int
-    builder: TurnBuilder
+    turn: int = -1                                      # the game's number of the turn it is in
+    number: int = 0                                     # how many turns it has begun
+    builder: Optional[TurnBuilder] = None
 
 
 class TurnPlayer(RawPolicyPlayer):
-    """`near`: the network's `turn_form` (wesnoth_ai/checkpoint_structure.py)."""
+    """`near`: the network's `turn_form` (wesnoth_ai/checkpoint_structure.py);
+    `server`: the address of the server that `base` asks."""
 
-    def __init__(self, base, temperature: float, near: int, **kw):
+    def __init__(self, base, temperature: float, near: int, server: str, **kw):
         super().__init__(base, temperature, **kw)
         self.near = int(near)
+        self._over = _OVER.setdefault(server, deque())
         slots = model_memory_slots(base)
         if self.memory_slots != slots:
             raise ValueError(f"a turn-form network of {slots} memory slots plays with all of them, not "
@@ -52,18 +57,27 @@ class TurnPlayer(RawPolicyPlayer):
         side, turn = int(game_state.global_info.current_side), int(game_state.global_info.turn_number)
         held = self._sides.get((game_label, side))
         if held is None:
-            held = self._sides[(game_label, side)] = _Side(key=next(_KEYS), turn=turn, builder=TurnBuilder(self.near))
-        elif held.turn != turn:
-            held.turn, held.builder = turn, TurnBuilder(self.near)
+            held = self._sides[(game_label, side)] = _Side(key=next(_KEYS))
+        if held.turn != turn:
+            held.turn, held.number, held.builder = turn, held.number + 1, TurnBuilder(self.near)
         step = held.builder.add(encoded._raw)
-        over = tuple(_OVER)
-        del _OVER[:len(over)]
         begins = len(held.builder) == 1
-        output = base._inference_model(encoded, memory=TurnAsk(step=step, key=held.key, at=len(held.builder) - 1,
-                                                               over=over, log=self.log_memories and begins))
+        output = base._inference_model(encoded, memory=TurnAsk(
+            step=step, key=held.key, number=held.number, at=len(held.builder) - 1, over=self._ended(),
+            log=self.log_memories and begins))
         if self.log_memories and begins:
             self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(output.memory.numpy())
         return output
+
+    def _ended(self) -> Tuple[Tuple[int, int], ...]:
+        """The turns over that the server has not been told of, taken off the
+        list one by one: the process's other threads take from it too."""
+        out = []
+        while True:
+            try:
+                out.append(self._over.popleft())
+            except IndexError:
+                return tuple(out)
 
     def _log_memory(self, game_label: str, output) -> None:
         """Nothing for each decision: the turn's memory is kept at its first."""
@@ -71,7 +85,8 @@ class TurnPlayer(RawPolicyPlayer):
     def select_action(self, game_state, *, game_label: str = "default", sim=None) -> Dict:
         action = super().select_action(game_state, game_label=game_label, sim=sim)
         if action.get("type") == "end_turn":
-            _OVER.append(self._sides[(game_label, int(game_state.global_info.current_side))].key)
+            held = self._sides[(game_label, int(game_state.global_info.current_side))]
+            self._over.append((held.key, held.number))
         return action
 
     def drop_pending(self, game_label: str) -> None:

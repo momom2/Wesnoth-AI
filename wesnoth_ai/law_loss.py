@@ -78,6 +78,13 @@ def choices_of(masks: PackedMasks) -> Choices:
         hit_weapons=np.asarray(masks.n_attacks)[attackers][hit_row].astype(np.int64))
 
 
+def law_fits(law: Law, choices: Choices) -> bool:
+    """Whether the law has as many entries as these choices, factor by factor."""
+    return ((law.actor.size, law.type.size, law.target.size, law.weapon.size)
+            == (np.count_nonzero(choices.actor_ok), np.count_nonzero(choices.type_ok),
+                np.count_nonzero(np.unpackbits(choices.row_bits)), int(choices.hit_weapons.sum())))
+
+
 @dataclass
 class ChoiceBatch:
     """A batch's choices on the device, and the teacher's laws where given."""

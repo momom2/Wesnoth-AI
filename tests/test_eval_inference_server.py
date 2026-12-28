@@ -22,11 +22,11 @@ from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 
 def _service(window_s: float, max_batch: int, poison=None, health=None, pipelined: bool = False,
              device_s: float = 0.0, poison_at: str = "launch", log=None, retried=None, release=None,
-             on_forward=None):
+             on_forward=None, error=ValueError):
     """An in-process service over a fake model: each request carries one
     int64, its reply the value doubled; the batch sizes it saw are the
     coalescer's record. A request holding `poison` makes the forward
-    raise; `health` is the device probe. `on_forward` is called with each
+    raise `error`; `health` is the device probe. `on_forward` is called with each
     forward's requests (`infer_fn`, which the pipelined loop also calls
     for its retries, and the pipelined launch).
 
@@ -49,7 +49,7 @@ def _service(window_s: float, max_batch: int, poison=None, health=None, pipeline
 
     def answer(requests, values):
         if poison is not None and poison in values:
-            raise ValueError(f"poisoned position {poison}")
+            raise error(f"poisoned position {poison}")
         return [ok_message(r.rid, struct.pack("<q", 2 * v)) for r, v in zip(requests, values)]
 
     def infer(requests, stats=None):
@@ -401,6 +401,21 @@ def test_a_device_that_fails_its_probe_stops_the_service(pipelined, poison_at):
         assert _send_together(address, [5]) == {5: (5, [10])}
         assert svc.fatal is None
         assert svc.serve_until_closed(lambda: None, poll_s=0.01) is None   # stdin closed
+    finally:
+        svc.stop()
+
+
+def test_a_failure_among_the_kept_states_stops_the_service():
+    """The device passes its probe, but the infer_fn says that what it keeps
+    between requests is lost: no request is asked again, and the server ends."""
+    from tools.serve_loop import StateLost
+    asked = []
+    svc, address, _ = _service(window_s=0.25, max_batch=8, poison=13, health=lambda: None, retried=asked,
+                               error=StateLost)
+    try:
+        replies = _send_together(address, [11, 13])
+        assert all(r[1] is None and "StateLost" in r[2] for r in replies.values()) and len(asked) == 1
+        assert "StateLost" in svc.serve_until_closed(threading.Event().wait, poll_s=0.01)
     finally:
         svc.stop()
 

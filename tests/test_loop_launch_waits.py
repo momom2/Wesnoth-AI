@@ -311,6 +311,7 @@ def chain(tmp_path, monkeypatch):
     chained = []
     monkeypatch.setattr(chain, "BEFORE", tmp_path / "teaching")
     monkeypatch.setattr(chain, "TEACH", tmp_path / "turns")
+    monkeypatch.setattr(chain, "LAWS", tmp_path / "laws")
     monkeypatch.setattr(chain, "BIG_LOOP", tmp_path / "loop")
     monkeypatch.setattr(chain, "LOOP", tmp_path / "simple_loop")
     monkeypatch.setattr(chain.Chain, "run", lambda self, name, python, cmd, env=None: chained.append(cmd) or 0)

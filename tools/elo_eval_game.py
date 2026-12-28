@@ -418,7 +418,7 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
     player, form = RawPolicyPlayer, {}
     if h.get("turn_form"):                  # a network that reads its side's turn as one sequence
         from tools.turn_player import TurnPlayer
-        player, form = TurnPlayer, {"near": int(h["turn_form"])}
+        player, form = TurnPlayer, {"near": int(h["turn_form"]), "server": str(address)}
     return player(base, raw_temperature, seed=raw_seed,
                   end_turn_offset=raw_end_turn_offset, memory_slots=memory,
                   log_decisions=log_decisions, log_memories=log_memories, **form), counter

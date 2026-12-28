@@ -401,6 +401,14 @@ def tool_waits(env: dict) -> str:
     return "unserialized"
 
 
+def put_in_place(part: Path, path: Path) -> None:
+    """The finished file `part` under the name `path`: its bytes are on the
+    disk before the name is, so that a power cut leaves no torn file there."""
+    with open(part, "r+b") as f:
+        os.fsync(f.fileno())
+    os.replace(part, path)
+
+
 def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
     """The environment a tool runs in: this process's, with the waits the
     tool is to have and no other. `serialize` None: serialized unless

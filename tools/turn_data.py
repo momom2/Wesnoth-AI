@@ -31,8 +31,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from scripts.local_machine import put_in_place  # noqa: E402
 from tools.pg_positions import _record_facts, positions_of, read_record  # noqa: E402
-from wesnoth_ai.law_loss import Choices, Law, choices_of  # noqa: E402
+from wesnoth_ai.law_loss import Choices, Law, choices_of, law_fits  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey  # noqa: E402
 from wesnoth_ai.turn_form import whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
@@ -90,7 +91,9 @@ def hold_teacher(folder: Path, sha256: str) -> None:
         if held != sha256:
             raise SystemExit(f"{folder} holds the laws of another teacher ({held[:12]}, not {sha256[:12]})")
     else:
-        path.write_text(json.dumps({"checkpoint_sha256": sha256}) + "\n", encoding="utf-8")
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps({"checkpoint_sha256": sha256}) + "\n", encoding="utf-8")
+        put_in_place(part, path)
 
 
 def teacher_of(folder: Path) -> str:
@@ -104,7 +107,7 @@ def write_laws(path: Path, laws: Sequence[Law]) -> None:
     np.savez(part, **{f: np.concatenate([getattr(x, f) for x in laws]) for f in _FACTORS},
              value=np.stack([x.value for x in laws]),
              counts=np.array([[getattr(x, f).size for f in _FACTORS] for x in laws], dtype=np.int32))
-    part.replace(path)
+    put_in_place(part, path)
 
 
 def read_laws(path: Path) -> List[Law]:
@@ -123,10 +126,11 @@ def side_turns(positions: Sequence, laws: Optional[Sequence[Law]], near: int) ->
     out, at = [], 0
     for number, group in itertools.groupby(positions, key=lambda p: p.turn):
         ps = list(group)
-        out.append(SideTurn(number=number, rows=whole_turn([p.raw for p in ps], near),
-                            choices=[choices_of(p.masks) for p in ps], actions=[p.action for p in ps],
-                            logp=[p.logp for p in ps], v=[p.v for p in ps],
-                            laws=None if laws is None else list(laws[at:at + len(ps)])))
+        choices, of = [choices_of(p.masks) for p in ps], None if laws is None else list(laws[at:at + len(ps)])
+        if of is not None and not all(map(law_fits, of, choices)):
+            raise ValueError(f"turn {number}: a law was written over other choices than its decision has")
+        out.append(SideTurn(number=number, rows=whole_turn([p.raw for p in ps], near), choices=choices,
+                            actions=[p.action for p in ps], logp=[p.logp for p in ps], v=[p.v for p in ps], laws=of))
         at += len(ps)
     return out
 
