@@ -15,7 +15,10 @@ taught network is left out while its held-out KL is over MATCH_KL. Exit status 0
 
 The second test (the registration's "Second test"): `forms` teaches each of FORMS to step FIRST of the first test's
 schedule, on the same games in the same order, and names the one that goes on; `finish` teaches it to the last step;
-`form_match` and `plain_match` play it and the first test's network, whatever their KL."""
+`form_match` and `plain_match` play it and the first test's network, whatever their KL.
+
+The third test (the registration's "Third test"): `wide` teaches the form that reads the hexes again farther from a
+changed unit, without the refresh, and `wide_match` plays it, whatever its KL."""
 from __future__ import annotations
 
 import argparse
@@ -52,6 +55,8 @@ FORMS = {"refresh": ["--refresh"], "refresh_near2": ["--refresh", "--near", "2"]
 FIRST = 300                       # the step at which they are compared
 WORTH = 0.9                       # a form that costs more goes on when its KL is under this share of the cheaper one's
 REMEDY = 0.75                     # and the one that goes on has a KL under this share of the plain form's
+WIDE = "near5"                    # the third test's folder: the hexes within 5 of a changed unit are read again
+WIDE_HOW = ["--near", "5", "--lr", "3e-5"]
 MOST_WAIT_MIN = 20.0
 CARD_MB, SPARE_MB = 8176, 500     # the card, and what the levels leave free (chain_20261207.py)
 SMALL_MB = 4000                   # what others may hold beside the small network's tools (the chain's LOOP_MB)
@@ -161,6 +166,14 @@ class Test:
     def plain_match(self) -> str:
         return self.play("plain_match", "turn1040-plain", self.out / PLAIN / "pi_ema.pt", ["--sampled-candidate"])
 
+    # ---- the third test's --------------------------------------------------
+    def wide(self) -> str:
+        self.taught("wide", WIDE, WIDE_HOW)
+        return json.dumps(self.probe("average", WIDE))
+
+    def wide_match(self) -> str:
+        return self.play("wide_match", "turn1040-near5", self.out / WIDE / "pi_ema.pt", ["--sampled-candidate"])
+
     def average(self) -> str:
         return self.play("average", "avg0736-1024", AVERAGE, ["--t1", "--against", "s1040", str(TEACHER)])
 
@@ -177,7 +190,8 @@ class Test:
 
 FIRST_TEST = ("kernels", "laws", "teach", "match", "average", "average_reference")
 SECOND_TEST = ("forms", "finish", "form_match", "plain_match")
-PARTS = FIRST_TEST + SECOND_TEST
+THIRD_TEST = ("wide", "wide_match")
+PARTS = FIRST_TEST + SECOND_TEST + THIRD_TEST
 
 
 def main(argv: Optional[List[str]] = None) -> int:
