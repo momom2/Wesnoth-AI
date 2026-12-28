@@ -30,7 +30,9 @@ One round is one optimizer step:
    side's latest one, sign turned. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
-   and not two. The pass's exact checks (every logged decision trained, the
+   and not two. Under --turn-share it learns from a weighted draw of the
+   turns, on average the gradient of all of them (tools/turn_draw.py). The
+   pass's exact checks (every logged decision trained, the
    replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
    state carried from round to round. A gradient that is not finite stops
@@ -416,7 +418,8 @@ class Loop:
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
-                   + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
+                   + (["--played-memories", *(["--turn-share", str(self.a.turn_share)] if self.a.turn_share < 1 else [])]
+                      if any(d.glob(PLAYED_MEMORIES)) else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
@@ -450,6 +453,7 @@ class Loop:
             weight = reading.get("weight") or {}
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
+                    "draw": reading.get("draw"),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
@@ -623,6 +627,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--played-memories", action="store_true",
                     help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
                          "and the pass walks back over them with one forward a decision, not two")
+    ap.add_argument("--turn-share", type=float, default=1.0, metavar="SHARE",
+                    help="the pass learns from a weighted draw of the turns that takes about this share of its time "
+                         "(tools/turn_draw.py; needs --played-memories; a change is a numbered departure)")
     ap.add_argument("--pass-workers", type=int, default=6)
     ap.add_argument("--jobs", type=int, default=JOBS)
     ap.add_argument("--worker-games", type=int, default=WORKER_GAMES)
@@ -667,6 +674,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lr must be positive")
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
+    if not 0.0 < args.turn_share <= 1.0 or (args.turn_share < 1.0 and not args.played_memories):
+        ap.error("--turn-share must lie in 0..1, and under 1 it needs --played-memories")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
     if not args.play_cut_min > PLAY_DRAIN_MIN:
@@ -699,6 +708,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         keep_awake()
     log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}, "
+                  f"{f'a draw of {args.turn_share:g} of the turns, ' if args.turn_share < 1 else ''}"
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), a match every {args.match_every} rounds, python "
                   f"{args.python}, tools {args.tools_python}"

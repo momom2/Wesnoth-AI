@@ -111,23 +111,26 @@ READINGS = 6
 
 
 def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: torch.Tensor, z: torch.Tensor,
-                logged: torch.Tensor):
+                logged: torch.Tensor, times: Optional[torch.Tensor] = None):
     """(the summed loss of a forward's decisions, and each one's readings:
     the logged log probability less its own, the value head's cross-entropy
     against `z`, the squared error of its expectation). The loss is minus
     each weight times the log probability of the action, plus the
     cross-entropies of `value_logits` ([n, K], from the trunk's detached rows)
-    where given. `out`: the forward's outputs in float32."""
+    where given. `out`: the forward's outputs in float32. `times`: how many
+    times each decision counts (tools/turn_draw.py), in the loss and in the
+    value head's two readings; None: once each."""
     lp = action_log_probs(out, batch)
-    loss = -(w * lp).sum()
+    counted = 1.0 if times is None else times
+    loss = -(counted * w * lp).sum()
     ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
     if value_logits is not None:
-        rows = value_cross_entropy(value_logits.float(), z)
+        rows = counted * value_cross_entropy(value_logits.float(), z)
         loss = loss + rows.sum()
         ce = rows.detach().double()
     with torch.no_grad():
         diff = logged - lp.detach().double()
-        error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
+        error = counted * (out.value.detach().double().squeeze(1) - z.double()) ** 2
     return loss, diff, ce, error
 
 
