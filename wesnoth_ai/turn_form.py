@@ -18,7 +18,6 @@ import numpy as np
 import torch
 
 from wesnoth_ai.attention_distance import DistanceTerm, stream_places
-from wesnoth_ai.hex_refresh import HexRefresh
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
@@ -34,9 +33,6 @@ class TurnHeadIndex:
     kinds and sizes)."""
     actor: torch.Tensor                 # [n * A_max]
     glob: torch.Tensor                  # [n]
-    start: torch.Tensor                 # [n] the first of the rows that enter with the decision
-    count: torch.Tensor                 # [n] how many the hexes read of them (hex_refresh.py): none at a turn's first one
-    most: int                           # the largest count
     actor_kind: torch.Tensor            # [n, A_max], on the host
     sizes: List[Tuple[int, int, int]]
     A_max: int
@@ -66,12 +62,11 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
     """One host-to-device copy of every array of `layout`, split into views."""
     closing = layout.closing if layout.closing is not None else np.zeros(0, dtype=np.int64)
     parts = [layout.src, layout.kind, layout.age, layout.life.astype(np.int64), layout.cu_seqlens, closing,
-             layout.actor, layout.glob, layout.fresh_start, layout.fresh_count, layout.hex_at, layout.hex_row]
+             layout.actor, layout.glob, layout.hex_at, layout.hex_row]
     flat = to_device(torch.from_numpy(np.concatenate(parts)), device)
-    src, kind, age, life, cu, close, actor, glob, start, count, hex_at, hex_row = torch.split(flat, [len(p) for p in parts])
-    heads = TurnHeadIndex(actor=actor, glob=glob, start=start, count=count, most=int(layout.fresh_count.max()),
-                          actor_kind=torch.from_numpy(layout.actor_kind), sizes=layout.sizes, A_max=layout.A_max,
-                          H_max=layout.H_max, hex_at=hex_at, hex_row=hex_row)
+    src, kind, age, life, cu, close, actor, glob, hex_at, hex_row = torch.split(flat, [len(p) for p in parts])
+    heads = TurnHeadIndex(actor=actor, glob=glob, actor_kind=torch.from_numpy(layout.actor_kind), sizes=layout.sizes,
+                          A_max=layout.A_max, H_max=layout.H_max, hex_at=hex_at, hex_row=hex_row)
     return TurnIndex(src=src, kind=kind, age=age, life=life.to(torch.int32), cu_seqlens=cu.to(torch.int32),
                      cu_host=layout.cu_seqlens.tolist(), max_len=layout.max_len,
                      closing=close if layout.closing is not None else None, heads=heads)
@@ -82,23 +77,24 @@ def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_
     return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing, last_only=last_only)
 
 
-def turn_form_of(ck: Dict, near: int = NEAR, refresh: bool = False) -> Dict:
+def turn_form_of(ck: Dict, near: int = NEAR) -> Dict:
     """The checkpoint as a turn-form network's: `ck` itself if it is one,
     else its weights with the ages' vectors at zero, which computes at a
     turn's first decision what `ck` computes. `near`: how far from a unit
-    that changed the hexes are read again; `refresh`: with the layer that
-    brings the hexes up to date (hex_refresh.py), which adds nothing yet."""
+    that changed the hexes are read again."""
     if ck.get("turn_form"):
         return ck
-    d = int(ck["arch"]["d_model"])
-    state = dict(ck["model_state"])
-    state["turn_age_embed.weight"] = torch.zeros(N_AGES, d)
-    if refresh:
-        with torch.random.fork_rng(devices=[]):
-            torch.manual_seed(0)
-            layer = HexRefresh(d, int(ck["arch"]["num_heads"]))
-        state.update({f"hex_refresh.{k}": v for k, v in layer.state_dict().items()})
-    return {**ck, "model_state": state, "turn_form": int(near), "hex_refresh": bool(refresh)}
+    ages = torch.zeros(N_AGES, int(ck["arch"]["d_model"]))
+    return {**ck, "model_state": {**ck["model_state"], "turn_age_embed.weight": ages}, "turn_form": int(near)}
+
+
+def hex_reads(model, rows: torch.Tensor) -> torch.Tensor:
+    """[R, width]: what the heads read of the hex rows whose outputs are
+    `rows` [R, d]: the target's key and, for a network whose weapon reads its
+    target, the pointer's key. A hex row counts at many decisions, so its
+    keys are taken once."""
+    keys = model.target_k_proj(rows)
+    return keys if model.weapon_k_proj is None else torch.cat([keys, model.weapon_k_proj(rows)], dim=1)
 
 
 def whole_turn(raws: Sequence, near: int) -> TurnRows:

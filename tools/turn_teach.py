@@ -65,7 +65,6 @@ class TeachConfig:
     seed: int = 20261228
     fp16: bool = True
     near: int = NEAR                    # how far from a changed unit row the hexes are read again
-    refresh: bool = False               # the hexes brought up to date before the heads (wesnoth_ai/hex_refresh.py)
 
     def rate(self, step: int) -> float:
         """The learning rate of step `step` (the first is 1)."""
@@ -136,7 +135,7 @@ class Teaching:
     def __init__(self, out: Path, start: Path, records: Dict[str, Path], laws: Path, held_out: int, workers: int,
                  device: torch.device, config: TeachConfig):
         self.out, self.config, self.device = out, config, device
-        self.ck = turn_form_of(torch.load(start, map_location="cpu", weights_only=True), config.near, config.refresh)
+        self.ck = turn_form_of(torch.load(start, map_location="cpu", weights_only=True), config.near)
         self.encoder, self.model = network_of(self.ck, device)
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
         self.opt = torch.optim.Adam(self.params, lr=config.lr, betas=(BETA1, BETA2), eps=EPS)
@@ -316,8 +315,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--seed", type=int, default=TeachConfig.seed)
     ap.add_argument("--near", type=int, default=NEAR,
                     help="the hexes read again: those within this distance of a unit that changed")
-    ap.add_argument("--refresh", action="store_true",
-                    help="bring the hexes up to date before the heads read them (wesnoth_ai/hex_refresh.py)")
     ap.add_argument("--until", type=int, default=0, help="end after this step of the --steps the rate is laid out over")
     ap.add_argument("--held-out", type=int, default=16, help="game-sides the probe reads and no step teaches")
     ap.add_argument("--probe-every", type=int, default=100)
@@ -332,8 +329,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(args.out / "teach.log", encoding="utf-8")])
     config = TeachConfig(steps=args.steps, lr=args.lr, warmup=args.warmup, last_rate=args.last_rate, group=args.group,
-                         value_weight=args.value_weight, ema=args.ema, seed=args.seed, near=args.near,
-                         refresh=args.refresh)
+                         value_weight=args.value_weight, ema=args.ema, seed=args.seed, near=args.near)
     teaching = Teaching(args.out, args.start, game_records(args.games), args.laws, args.held_out, args.workers,
                         torch.device(args.device), config)
     (args.out / "config.json").write_text(json.dumps({**dataclasses.asdict(config), "start": str(args.start),

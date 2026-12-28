@@ -78,9 +78,7 @@ def main() -> int:
     del teacher
     print("the teacher's laws:", laws, flush=True)
     start = torch.load(args.start, map_location="cpu", weights_only=True)
-    network = network_of(turn_form_of(start, args.near, refresh=True), device)
-    with torch.no_grad():                       # its layer is made at zero, where most of its gradients are too
-        network[1].hex_refresh.out.weight.normal_(std=0.01, generator=torch.Generator(device).manual_seed(0))
+    network = network_of(turn_form_of(start, args.near), device)
     result = {"laws": laws, "settings": []}
     first = None
     for rows, in_turn_from in ([args.profile] if args.profile else (*SETTINGS, SETTINGS[0])):

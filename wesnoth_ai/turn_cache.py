@@ -3,7 +3,7 @@
 `WesnothModel.forward_turns` reads whole turns. A player asks for one decision
 at a time, and nothing a row reads comes after it: the rows of the earlier
 decisions stay as they were computed. So a decision forwards the rows that
-enter with it alone (about 80, where the board has 460), against what was kept
+enter with it alone (about 100, where the board has 460), against what was kept
 of the others: their keys and values at every layer, and what the heads read of
 the hexes in force. The answer is the one the whole turn's forward gives
 (tests/test_turn_form.py).
@@ -11,7 +11,7 @@ the hexes in force. The answer is the one the whole turn's forward gives
 `TurnCache` keeps the rows of many turns in one table, a block a turn. The
 rows that enter with a decision take the places of those that stop counting
 with it, so a turn's block stays about as large as its board. Of a hex row's
-output the table keeps what the heads read of it (hex_refresh.reads_of), and of
+output the table keeps what the heads read of it (turn_form.hex_reads), and of
 the other rows' nothing: they leave with the next decision. The kernels ask
 for a turn's rows in order of birth (wesnoth_ai/hip_turns.py); they use it to
 leave out the rows born after the last query, and here none is.
@@ -32,14 +32,13 @@ import numpy as np
 import torch
 
 from wesnoth_ai.attention_distance import NO_PLACE_CODE, DistanceTerm
-from wesnoth_ai.hex_refresh import reads_of
 from wesnoth_ai.hip_turns import hip_turn_applies, hip_turn_attention_cached
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
 from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources, packed_trunk
 from wesnoth_ai.turn_attention import NEVER, life_codes, reference_cached_attention
-from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, turn_tokens
+from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, hex_reads, turn_tokens
 from wesnoth_ai.turn_rows import AGE_CLOSING, AGE_FIRST, AGE_LATER, TurnStep
 
 log = logging.getLogger("turn_cache")
@@ -122,7 +121,7 @@ class TurnCache:
         self.rows = int(rows or START_MB * 2 ** 20 // ((2 * len(model.encoder.layers) + 2) * 2 * model.d_model))
         self.keys: List[torch.Tensor] = []              # a layer's, [rows, heads, head_dim], made at its first use
         self.values: List[torch.Tensor] = []
-        self.reads: Optional[torch.Tensor] = None       # [rows, width], the hex rows' (hex_refresh.reads_of)
+        self.reads: Optional[torch.Tensor] = None       # [rows, width], the hex rows' (turn_form.hex_reads)
         self.places = (torch.full((self.rows,), NO_PLACE_CODE, dtype=torch.int32, device=device)
                        if model.attention_distance else None)
         self._life = np.full(self.rows, _NOBODY, dtype=np.int32)
@@ -279,10 +278,9 @@ class TurnCache:
             hexes[i, :H[i]], hexes[i, H[i]:] = t.start + in_force, t.start + in_force[0]
             places.append(taken)
         flat = counts.reshape(-1)
-        count = np.where(first, 0, lengths)
         longs = [_segment_sources(counts, source), np.repeat(np.tile(kinds, n), flat),
                  np.repeat(np.repeat(np.where(first, AGE_FIRST, AGE_LATER), 7), flat), actor.reshape(-1),
-                 starts + lengths - 2, starts, count, np.repeat(starts, counts[:, 0]) + _ragged_arange(counts[:, 0]),
+                 starts + lengths - 2, np.repeat(starts, counts[:, 0]) + _ragged_arange(counts[:, 0]),
                  np.concatenate(entered), hexes.reshape(-1)]
         held = {}
 
@@ -291,15 +289,14 @@ class TurnCache:
             return turn_tokens(self.model, streams, index, memory)
 
         x = self._forward(turns, places, longs, tokens_of)
-        at_actor, at_glob, at_start, how_many, hex_at, hex_place, in_force = held["heads"]
-        reads = reads_of(self.model, x.index_select(0, hex_at))
+        at_actor, at_glob, hex_at, hex_place, in_force = held["heads"]
+        reads = hex_reads(self.model, x.index_select(0, hex_at))
         if self.reads is None:
             self.reads = torch.empty((self.rows, reads.shape[1]), dtype=reads.dtype, device=self.device)
         self.reads.index_copy_(0, hex_place, reads)
         return self.model.turn_heads(x, TurnHeadIndex(
-            actor=at_actor, glob=at_glob, start=at_start, count=how_many, most=int(count.max()),
-            actor_kind=torch.from_numpy(actor_kind), sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)],
-            A_max=A_max, H_max=max(H)), self.reads.index_select(0, in_force).view(n, max(H), -1))
+            actor=at_actor, glob=at_glob, actor_kind=torch.from_numpy(actor_kind),
+            sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)], A_max=A_max, H_max=max(H)), self.reads.index_select(0, in_force).view(n, max(H), -1))
 
     @torch.no_grad()
     def close(self, turns: Sequence[KeptTurn], memory: MemoryBatch) -> torch.Tensor:

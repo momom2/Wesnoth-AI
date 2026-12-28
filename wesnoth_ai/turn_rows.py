@@ -9,10 +9,9 @@ turn's first decision, and each later decision adds what is new:
   as they stand now: they take the place of the last decision's;
 - the hexes that are new to the observation, whose own row changed, or that
   lie within `NEAR` of a hex where a unit row changed, came or went. A hex row
-  computed at the turn's start knows the units that stood near it then, and
-  Wesnoth's fights and zones of control reach the neighbouring hexes, so those
-  are read again. Such a row takes the place of the hex's last one. A hex that
-  leaves the observation stops counting.
+  computed at the turn's start knows the units as they stood then, and the
+  heads choose a target by it. Such a row takes the place of the hex's last
+  one. A hex that leaves the observation stops counting.
 
 At every decision, then, the rows in force are the observation the encoder
 gives for it, row for row and value for value. What is older than the
@@ -38,9 +37,10 @@ import numpy as np
 from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources
 from wesnoth_ai.turn_attention import NEVER, life_codes
 
-# The hexes read again around a unit row that changed: Wesnoth's fights, zones
-# of control and leadership act on neighbouring hexes.
-NEAR = 1
+# How far from a unit row that changed the hexes are read again. A network that reads each decision alone, its weights put
+# in this form untaught, stands 1.40 nats from its own law with 1, 0.86 with 3, 0.49 with 5 and 0.02 with every hex, for
+# 72, 94, 124 and 435 rows a decision (docs/turn_sequence_prereg_20261228.md, "Third test").
+NEAR = 5
 # The three ages a row can enter at, each with its own learned vector
 # (turn_form.py): the turn's first decision, a later one, the closing block.
 AGE_FIRST, AGE_LATER, AGE_CLOSING = 0, 1, 2
@@ -216,8 +216,6 @@ class TurnLayout:
     cu_seqlens: np.ndarray              # [turns + 1]
     max_len: int
     closing: Optional[np.ndarray]       # [turns * slots] the closing block's rows; None without one
-    fresh_start: np.ndarray             # [n] per decision, the first of the rows that enter with it
-    fresh_count: np.ndarray             # [n] how many they are; 0 at a turn's first decision (hex_refresh.py)
     actor: np.ndarray                   # [n * A_max] per decision, padded with its end_turn row
     hex_at: np.ndarray                  # [hex rows] each one's offset, in the stream's order
     hex_row: np.ndarray                 # [n * H_max] per decision, each hex's row in force, by its number in hex_at; 0 beyond
@@ -303,7 +301,6 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     hex_rows = [h for t in turns for h in t.hex_rows]
     if last_only:                                                # the heads' decisions, from here on
         hex_rows, counts, at, turn_of = [hex_rows[i] for i in np.flatnonzero(last)], counts[last], at[last], turn_of[last]
-        first = first[last]
         last = np.ones(len(turns), dtype=bool)
     n = len(hex_rows)
     U, R = counts[:, _UNIT], counts[:, _RECRUIT]
@@ -326,6 +323,5 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
         cu_seqlens=_exclusive_cumsum(lengths), max_len=int(lengths.max()),
         closing=((at[last, _CLOSING][:, None] + np.arange(k, dtype=np.int64)[None, :]).reshape(-1)
                  if closing else None),
-        fresh_start=at[:, _HEX].copy(), fresh_count=np.where(first, 0, counts[:, :_CLOSING].sum(axis=1)),
         actor=actor.reshape(-1), hex_at=hex_at, hex_row=hex_row.reshape(-1), glob=at[:, _GLOBAL].copy(), actor_kind=actor_kinds,
         sizes=[(int(u), int(r), int(h)) for u, r, h in zip(U, R, H)], turn_of=turn_of, A_max=A_max, H_max=H_max)

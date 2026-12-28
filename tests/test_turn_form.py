@@ -48,14 +48,13 @@ def _suite():
     return SimpleNamespace(games=games, turns=list(_turns(games)))
 
 
-def _pair(layers: int = 1, seed: int = 4, refresh: bool = False, **structure):
-    """A tiny network and the turn-form one of the same weights (`refresh`:
-    with the layer that brings its hexes up to date)."""
+def _pair(layers: int = 1, seed: int = 4, **structure):
+    """A tiny network and the turn-form one of the same weights."""
     from helpers import pg_games
     from unittest import mock
     with mock.patch.dict(pg_games.TINY_ARCH, num_layers=layers):
         _, encoder, alone = pg_games.tiny_network(seed, **structure)
-        _, _, whole = pg_games.tiny_network(seed, turn_form=NEAR, hex_refresh=refresh, **structure)
+        _, _, whole = pg_games.tiny_network(seed, turn_form=NEAR, **structure)
     if structure.get("attention_distance"):
         torch.nn.init.normal_(alone.distance_table, generator=torch.Generator().manual_seed(seed))
     whole.load_state_dict({**whole.state_dict(), **alone.state_dict()})
@@ -99,11 +98,12 @@ def _same(whole, i, alone, tol=2e-5):
     assert torch.allclose(a, b, atol=tol, rtol=tol), "weapons"
 
 
-def test_the_rows_in_force_at_a_decision_are_its_observation():
+@pytest.mark.parametrize("near, share", [(1, 0.6), (NEAR, 1.0)])
+def test_the_rows_in_force_at_a_decision_are_its_observation(near, share):
     from wesnoth_ai.turn_rows import TurnBuilder
     longest = added = whole = 0
     for turn in _suite().turns:
-        builder = TurnBuilder(NEAR)
+        builder = TurnBuilder(near)
         for p in turn:
             builder.add(p.raw)
         rows = builder.rows()
@@ -117,7 +117,7 @@ def test_the_rows_in_force_at_a_decision_are_its_observation():
         longest = max(longest, len(turn))
         added += len(born)
         whole += sum(len(p.raw.hex_xs) for p in turn)
-    assert longest >= 5 and added < 0.6 * whole              # small maps: much of the board is near a fight
+    assert longest >= 5 and added < share * whole            # small maps: much of the board is near a fight
 
 
 def test_a_turns_first_decision_is_the_network_that_reads_each_decision_alone():
@@ -198,72 +198,48 @@ def test_the_closing_block_takes_the_memory_rows_place():
         assert set(dies[memory & (born == 0).numpy()].tolist()) == {len(turn)}
 
 
-# ---- the hexes brought up to date before the heads ---------------------------
+# ---- the heads read a hex by its row in force -------------------------------
 
 @pytest.mark.parametrize("pointer", [0, 8])
-def test_the_refresh_begins_as_nothing_and_reads_the_rows_that_entered_with_the_decision(pointer, monkeypatch):
-    """The scores of whole turns against each decision's own: its hexes brought
-    up to date by an attention over the rows that entered with it, then the
-    heads' two maps. Outputs and gradients."""
-    encoder, _, plain = _pair(layers=2, weapon_target=pointer)
-    _, _, whole = _pair(layers=2, refresh=True, weapon_target=pointer)
+def test_the_heads_read_each_hex_by_its_row_in_force(pointer, monkeypatch):
+    """A hex row's keys are taken once and read at many decisions: scores and
+    gradients against the two maps of each decision's own hexes."""
+    encoder, _, whole = _pair(layers=2, weapon_target=pointer)
     turns = sorted(_suite().turns, key=len)[-3:]
-    memory = _some_memory(plain, len(turns))
-    without, _, layout = _read(encoder, plain, turns, memory)
-    out, _, _ = _read(encoder, whole, turns, memory)
-    assert torch.equal(out.target_logits, without.target_logits)
-
-    layer, seen = whole.hex_refresh, []
-    maps = [layer.out.weight, layer.out.bias, *([whole.weapon_k_proj.weight] if pointer else [])]
-    with torch.no_grad():
-        for i, w in enumerate(maps):
-            w.normal_(std=0.1, generator=torch.Generator().manual_seed(1 + i))
-    heads = whole.turn_heads
-    monkeypatch.setattr(whole, "turn_heads", lambda x, *rest: seen.append(x) or heads(x, *rest))
-    grad = torch.enable_grad
-    monkeypatch.setattr(torch, "no_grad", grad)
-    out, _, _ = _read(encoder, whole, turns, memory)
+    heads, seen = whole.turn_heads, []
+    monkeypatch.setattr(whole, "turn_heads", lambda x, index, reads: seen.append(x) or heads(x, index, reads))
+    maps = [f for f in (whole.target_k_proj, whole.weapon_k_proj) if f is not None]
+    outputs = []
+    keys = maps[0].register_forward_hook(lambda _, rows, out: outputs.append(rows[0]))
+    monkeypatch.setattr(torch, "no_grad", torch.enable_grad)
+    out, _, layout = _read(encoder, whole, turns, _some_memory(whole, len(turns)))
     monkeypatch.undo()
-    x, = seen
-    born = births(torch.from_numpy(layout.life))
-    before = np.concatenate([[0], np.cumsum(np.bincount(layout.turn_of))])
+    keys.remove()
+    (x,), (hexes,) = seen, outputs                              # the trunk's outputs; the hex rows' among them
+    assert torch.equal(hexes, x[torch.from_numpy(layout.hex_at)]) and len(hexes) == len(layout.hex_at)
     actors, rows_of = (torch.from_numpy(a).view(layout.decisions, -1) for a in (layout.actor, layout.hex_row))
     weigh = torch.Generator().manual_seed(9)
     mine, theirs = [], []
     for i, (U, R, H) in enumerate(layout.sizes):
-        A, t = U + R + 1, layout.turn_of[i]
-        hexes = x[torch.from_numpy(layout.hex_at)[rows_of[i, :H]]]
-        lo, hi = layout.cu_seqlens[t:t + 2]
-        entered = lo + torch.nonzero(born[lo:hi] == i - before[t])[:, 0]
-        entered = entered[torch.from_numpy(layout.age)[entered] == 1]               # not the closing block
-        if i > before[t]:
-            fresh = layer.norm(x[entered])
-            q = layer.query(layer.norm(hexes)).view(H, layer.heads, -1).transpose(0, 1)
-            k, v = (f(fresh).view(len(fresh), layer.heads, -1).transpose(0, 1) for f in (layer.key, layer.value))
-            read = torch.softmax(q @ k.transpose(1, 2) / math.sqrt(q.shape[-1]), -1) @ v
-            hexes = hexes + layer.out(read.transpose(0, 1).reshape(H, -1))
-        want = whole.target_q_proj(x[actors[i, :A]]) @ whole.target_k_proj(hexes).T / math.sqrt(whole.d_model)
-        assert torch.allclose(out.target_logits[i, :A, :H], want, atol=1e-5)
-        assert torch.allclose(want, without.target_logits[i, :A, :H], atol=1e-3) == (i == before[t])
-        pairs = [(out.target_logits[i, :A, :H], want)]
+        A, own = U + R + 1, hexes[rows_of[i, :H]]
+        pairs = [(out.target_logits[i, :A, :H],
+                  whole.target_q_proj(x[actors[i, :A]]) @ whole.target_k_proj(own).T / math.sqrt(whole.d_model))]
         if pointer:
-            pairs.append((out.weapon_k[i, :H], whole.weapon_k_proj(hexes)))
-            assert torch.allclose(*pairs[-1], atol=1e-5)
+            pairs.append((out.weapon_k[i, :H], whole.weapon_k_proj(own)))
         for a, b in pairs:
+            assert torch.allclose(a, b, atol=1e-5)
             w = torch.randn(a.shape, generator=weigh)
             mine.append((a * w).sum())
             theirs.append((b * w).sum())
-    weights = [x, *layer.parameters(), whole.target_k_proj.weight, *([whole.weapon_k_proj.weight] if pointer else [])]
+    weights = [x, *(f.weight for f in maps)]
     grads = [torch.autograd.grad(sum(scores), weights, retain_graph=True) for scores in (mine, theirs)]
-    most = max(float(g.abs().max()) for g in grads[1])
-    assert all(float(g.abs().max()) > 1e-4 * most for w, g in zip(weights, grads[1]) if w is not layer.key.bias)
-    assert all(torch.allclose(a, b, atol=1e-6 * most, rtol=1e-4) for a, b in zip(*grads))
+    for a, b in zip(*grads):
+        assert b.any() and torch.allclose(a, b, atol=1e-6 * float(b.abs().max()), rtol=1e-4)
 
 
 # ---- a player's open turns ---------------------------------------------------
 
-@pytest.mark.parametrize("structure", [{}, {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True},
-                                       {"refresh": True}])
+@pytest.mark.parametrize("structure", [{}, {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True}])
 def test_the_kept_rows_give_the_whole_turns_answers(structure):
     """Turns of several lengths asked decision by decision, a batch holding
     whichever are still open, in a table so small that it grows and that
@@ -275,8 +251,6 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
         whole.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(2))
         if "attention_distance" in structure:
             whole.distance_table.normal_(generator=torch.Generator().manual_seed(3))
-        if "refresh" in structure:
-            whole.hex_refresh.out.weight.normal_(generator=torch.Generator().manual_seed(3))
     turns = sorted(_turns(_suite().games, unit_row_version=structure.get("unit_row_version", 1)), key=len)[-9:]
     memory = _some_memory(whole, len(turns))
     want = [_read(encoder, whole, [t], memory[i:i + 1]) for i, t in enumerate(turns)]
@@ -441,11 +415,11 @@ def test_the_laws_kl_is_that_of_the_enumerated_actions():
 
 # ---- play is what a pass over the turns computes ----------------------------
 
-@pytest.mark.parametrize("near, refresh", [(1, False), (2, True)])
-def test_a_played_game_is_what_a_pass_over_its_turns_computes(near, refresh):
+@pytest.mark.parametrize("near", [1, 2])
+def test_a_played_game_is_what_a_pass_over_its_turns_computes(near):
     from helpers.pg_games import played_turn_games
     from tools.pg_positions import positions_of, read_record
-    games = played_turn_games(near, refresh)
+    games = played_turn_games(near)
     refused = longest = 0
     for stem, path in games.records.items():
         for rows in positions_of(read_record(path), *games.vocab, game=stem).sides.values():
@@ -463,7 +437,7 @@ def test_a_played_game_is_what_a_pass_over_its_turns_computes(near, refresh):
 
 # ---- the teaching -----------------------------------------------------------
 
-@pytest.mark.parametrize("form", [[], ["--refresh", "--near", "2"]])
+@pytest.mark.parametrize("form", [[], ["--near", "2"]])
 def test_the_teaching_brings_a_network_near_its_teacher_and_goes_on_where_it_stopped(tmp_path, form):
     from helpers import pg_games
     from tools import turn_laws, turn_teach
@@ -491,7 +465,7 @@ def test_the_teaching_brings_a_network_near_its_teacher_and_goes_on_where_it_sto
     assert len((cut / "log.jsonl").read_text(encoding="utf-8").splitlines()) == 4
     teach("cut", [])
     a, b = (torch.load(d / "pi.pt", map_location="cpu", weights_only=True) for d in (whole, cut))
-    assert a["turn_form"] == (2 if form else 1) and a["hex_refresh"] == bool(form)
+    assert a["turn_form"] == (2 if form else NEAR)
     assert a["turn_teaching"]["step"] == 6
     for part in ("model_state", "encoder_state"):
         for name, x in a[part].items():

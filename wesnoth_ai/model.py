@@ -47,7 +47,6 @@ import torch.nn.functional as F
 
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, NO_PLACE_CODE, DistanceTerm, stream_places
 from wesnoth_ai.encoder import EncodedState
-from wesnoth_ai.hex_refresh import HexRefresh, TurnHexes, reads_of, turn_scores
 from wesnoth_ai.hip_distance import hip_distance_applies, hip_distance_attention
 from wesnoth_ai.memory import MemoryBatch, MemoryState, SlotMemory, stream_row_index
 from wesnoth_ai.model_output import (
@@ -72,7 +71,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.tables import Table, look_up, take_rows
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
-from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, turn_tokens
+from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, hex_reads, turn_tokens
 from wesnoth_ai.turn_rows import N_AGES
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
 from wesnoth_ai.fp16_weights import RegionCasts, copy_block, linear_halves
@@ -138,10 +137,8 @@ class WesnothModel(nn.Module):
         attention_distance: bool = False,
         # A side's turn read as one sequence (wesnoth_ai/turn_form.py): how
         # far from a unit that changed the hexes are read again, 0 for a
-        # network that reads each decision alone; and the hexes brought up to
-        # date before the heads (wesnoth_ai/hex_refresh.py).
+        # network that reads each decision alone.
         turn_form: int = 0,
-        hex_refresh: bool = False,
     ):
         super().__init__()
         self.d_model     = d_model
@@ -360,9 +357,6 @@ class WesnothModel(nn.Module):
         self.turn_age_embed = Table(N_AGES, d_model) if self.turn_form else None
         if self.turn_form:
             nn.init.zeros_(self.turn_age_embed.weight)
-        if hex_refresh and not self.turn_form:
-            raise ValueError("the hexes of a network that reads each decision alone are up to date")
-        self.hex_refresh = HexRefresh(d_model, num_heads) if hex_refresh else None
 
     @property
     def extended_streams(self) -> bool:
@@ -1040,18 +1034,12 @@ class WesnothModel(nn.Module):
     def turn_heads(self, x: torch.Tensor, index: "TurnHeadIndex", reads: torch.Tensor) -> "PaddedOutput":
         """The heads of a turn-form network over the trunk's outputs `x` of
         the rows that enter with each decision, a decision's in a row;
-        `reads` [n, H_max, width]: what hex_refresh.reads_of gives of each
+        `reads` [n, H_max, width]: what turn_form.hex_reads gives of each
         decision's hexes in force."""
         d, n = self.d_model, len(index.sizes)
         actor_ctx = x.index_select(0, index.actor).view(n, index.A_max, d)
         global_ctx = x.index_select(0, index.glob).view(n, 1, d)
-        fresh = None
-        if self.hex_refresh is not None and index.most:
-            nth = torch.arange(index.most, device=x.device)[None]
-            at = index.start[:, None] + torch.where(nth < index.count[:, None], nth, 0)
-            fresh = x.index_select(0, at.view(-1)).view(n, index.most, d)
-        return self._heads(actor_ctx, None, global_ctx, index.actor_kind, index.sizes, None,
-                           hexes=TurnHexes(reads, fresh, index.count))
+        return self._heads(actor_ctx, None, global_ctx, index.actor_kind, index.sizes, None, reads=reads)
 
     def forward_turns(self, streams: EmbeddedStreams, index: TurnIndex,
                       memory: MemoryBatch) -> Tuple["PaddedOutput", Optional[torch.Tensor]]:
@@ -1077,7 +1065,7 @@ class WesnothModel(nn.Module):
                 written = self.slot_memory.write(h, memory)
         with region("heads"):
             heads = index.heads
-            reads = take_rows(reads_of(self, x.index_select(0, heads.hex_at)), heads.hex_row)
+            reads = take_rows(hex_reads(self, x.index_select(0, heads.hex_at)), heads.hex_row)
             return self.turn_heads(x, heads, reads.view(len(heads.sizes), heads.H_max, -1)), written
 
     # ------------------------------------------------------------------
@@ -1410,12 +1398,12 @@ class WesnothModel(nn.Module):
                unit_ctx, material: Optional[torch.Tensor] = None,
                memory_padded: Optional[torch.Tensor] = None,
                memory_counts: Optional[List[int]] = None,
-               hexes: Optional[TurnHexes] = None) -> "PaddedOutput":
+               reads: Optional[torch.Tensor] = None) -> "PaddedOutput":
         """The four heads on contextualized actor [B, A_max, d], hex
         [B, H_max, d] and global [B, 1, d] rows, whichever trunk produced
         them; the belief head on the hex rows when the model has one.
-        The new memory states ride along. `hexes`: a turn-form network's, in
-        `hex_ctx`'s place (None there)."""
+        The new memory states ride along. `reads`: a turn-form network's
+        (`turn_heads`), in `hex_ctx`'s place (None there)."""
         sink = getattr(self, "_head_sink", None)
         if sink is not None:
             sink.append(dict(actor_ctx=actor_ctx, hex_ctx=hex_ctx, global_ctx=global_ctx, actor_kind=actor_kind,
@@ -1424,19 +1412,19 @@ class WesnothModel(nn.Module):
         d = self.d_model
         device, dtype = actor_ctx.device, actor_ctx.dtype
         B, A_max, _ = actor_ctx.shape
-        H_max = hexes.reads.size(1) if hexes is not None else hex_ctx.size(1)
+        H_max = (hex_ctx if reads is None else reads).size(1)
         actor_logits = self.actor_head(actor_ctx).squeeze(-1)           # [B, A_max]
         type_logits = self.type_head(actor_ctx)                          # [B, A_max, T]
         weapon_logits = self.weapon_head(actor_ctx)                      # [B, A_max, W]
         keys = None
         if H_max == 0:
             target_logits = torch.zeros(B, A_max, 0, device=device, dtype=dtype)
-        elif hexes is not None:
-            target_logits, keys = turn_scores(self, self.target_q_proj(actor_ctx), hexes)
-            target_logits = target_logits / (d ** 0.5)
         else:
             q = self.target_q_proj(actor_ctx)                            # [B, A_max, d]
-            k = self.target_k_proj(hex_ctx)                              # [B, H_max, d]
+            if reads is None:
+                k = self.target_k_proj(hex_ctx)                          # [B, H_max, d]
+            else:
+                k, keys = torch.split(reads, [d, reads.shape[2] - d], dim=2)
             target_logits = torch.bmm(q, k.transpose(1, 2)) / (d ** 0.5)  # [B, A_max, H_max]
         weapon_actor_logits, weapon_logits, weapon_q, weapon_k = self._weapon_pointer(
             weapon_logits, actor_ctx, hex_ctx, keys)
@@ -1455,7 +1443,7 @@ class WesnothModel(nn.Module):
             moves_left = (torch.sigmoid(self.moves_left_head(g.detach()))
                           if self.moves_left_head is not None else None)
             belief_logits = (self.belief_head(hex_ctx).squeeze(-1)             # [B, H_max]
-                             if self.belief_head is not None and hexes is None else None)
+                             if self.belief_head is not None and reads is None else None)
         return PaddedOutput(
             actor_logits=actor_logits, actor_kind=actor_kind, type_logits=type_logits,
             target_logits=target_logits, weapon_logits=weapon_logits, value=value,

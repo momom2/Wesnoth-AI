@@ -327,7 +327,6 @@ class TeachConfig:
     probe_games: int = 8                    # games held out for the probe, the first of the sample's order
     probe_every: int = 25                   # steps between two probes (0: no probe)
     turn_form: int = 0                      # the start is made to read a side's turn as one sequence (turn_form_of)
-    hex_refresh: bool = False               # and to bring its hexes up to date before a target is chosen
     teacher_sha256: str = ""                # the network whose whole laws are taught ("": the players' moves are)
 
 
@@ -366,7 +365,7 @@ class Teaching:
         state = torch.load(state_path, map_location="cpu", weights_only=True) if state_path.is_file() else None
         ck = state["checkpoint"] if state else torch.load(start, map_location="cpu", weights_only=True)
         if config.turn_form:
-            ck = turn_form_of(ck, config.turn_form, config.hex_refresh)
+            ck = turn_form_of(ck, config.turn_form)
         self.encoder, self.model = network_of(ck, device)
         self.named = named_model_parameters(self.model, self.encoder)
         self.names = [n for n, _ in self.named]
@@ -413,7 +412,7 @@ class Teaching:
         mine = asdict(self.config)
         if path.is_file():
             added = {f.name: f.default for f in fields(TeachConfig)
-                     if f.name in ("turn_form", "hex_refresh", "teacher_sha256")}
+                     if f.name in ("turn_form", "teacher_sha256")}
             held = {**added, **json.loads(path.read_text(encoding="utf-8"))}      # a run from before they existed
             if held != mine:
                 differ = sorted(k for k in set(held) | set(mine) if held.get(k) != mine.get(k))
@@ -768,9 +767,6 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--turn-form", type=int, nargs="?", default=0, const=NEAR, metavar="NEAR",
                     help="teach the start to read a side's turn as one sequence, in which the hexes at most NEAR from a "
                          f"unit that changed are read again (wesnoth_ai/turn_form.py; NEAR alone: {NEAR})")
-    ap.add_argument("--hex-refresh", action="store_true",
-                    help="with --turn-form: a layer brings the hexes up to date before a target is chosen "
-                         "(wesnoth_ai/hex_refresh.py)")
     ap.add_argument("--laws", type=Path, default=None, metavar="DIR",
                     help="with a network of that form: teach the whole laws kept there, in place of the players' "
                          "moves and the results")
@@ -813,8 +809,6 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
         ap.error("--keep-layers-until-mb goes with --keep-layers-under-mb and is at least as large")
     if args.teacher is not None and args.laws is None:
         ap.error("--teacher writes its laws into --laws: name the folder")
-    if args.hex_refresh and not args.turn_form:
-        ap.error("--hex-refresh is a layer of the networks --turn-form makes")
     refused = settings_refused(args.ema_decays, args.probe_every, args.ema_probe_every)
     if refused:
         ap.error(refused)
@@ -832,7 +826,7 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                          chunk_games=args.chunk_games, streams=args.streams, group_decisions=args.group_decisions,
                          slots=args.slots, fp16=args.fp16, packed=True if args.packed_trunk else None,
                          probe_games=args.probe_games, probe_every=args.probe_every, turn_form=args.turn_form,
-                         hex_refresh=args.hex_refresh, teacher_sha256=teacher)
+                         teacher_sha256=teacher)
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
                         workers=args.workers, verify=not args.no_verify,

@@ -332,7 +332,7 @@ class Chain:
             "--match-jobs", str(TURN_JOBS), "--match-max-batch", str(TURN_JOBS), "--keep-awake", COPIES_IN_QUEUE,
             "--order-test", str(MODE_ORDER_TEST),
             "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [
-            "--", "--start", str(start), "--turn-form", "1", "--hex-refresh", "--turn-rows", str(TURN_ROWS),
+            "--", "--start", str(start), "--turn-form", "5", "--turn-rows", str(TURN_ROWS),
             "--laws", str(LAWS),
             "--teacher", str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt"),
             "--run", str(LOOP), "--rounds", "609", str(END_ROUND), "--lr", "1e-4",
