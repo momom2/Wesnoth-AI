@@ -21,9 +21,10 @@ loop to play again.
 A worker reads its first order once it has imported torch, seconds after
 its start, and a pipe holds no more than a few orders until then (4 KB on
 Windows). So a thread of its own writes each worker's orders, and
-`WorkerPool.start` starts the workers together. Written by the loop, the
-orders held it at each worker until that worker was up: twelve started one
-after the other over 40 s, in a set of games that took 119
+`WorkerPool.start` starts the workers together, each on a thread too: to
+make a process can itself take a second or two on Windows. Written by the
+loop, the orders held it at each worker until that worker was up: twelve
+started one after the other over 40 s, in a set of games that took 119
 (training/metrics/turn_speed_20261228/README.md).
 """
 from __future__ import annotations
@@ -33,6 +34,7 @@ import queue
 import subprocess
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -222,22 +224,25 @@ class WorkerPool:
         self._slots = max(1, int(slots))
         self._errdir = Path(errdir)
         self._workers: List[Worker] = []
+        self._starting: List["Future[Worker]"] = []
         self._ended = threading.Event()
         self._spawned = 0
         # Logs of workers that died; kept so a caller can read why, and
         # so `shutdown()` can say how many there were.
         self._dead_logs: List[Path] = []
 
-    def _spawn(self) -> Worker:
+    def _spawn(self, on: ThreadPoolExecutor) -> "Future[Worker]":
         self._spawned += 1
-        w = Worker(self._cmd, self._errdir / f".worker_{self._spawned}.log", self._slots, self._ended)
-        self._workers.append(w)
-        return w
+        return on.submit(Worker, self._cmd, self._errdir / f".worker_{self._spawned}.log", self._slots, self._ended)
 
     def start(self, games: int) -> None:
-        """Starts the workers that `games` games at once take, together."""
-        while len(self._workers) < min(self._n, -(-games // self._slots)):
-            self._spawn()
+        """Starts the workers that `games` games at once take, together, and
+        does not wait for them."""
+        n = min(self._n, -(-games // self._slots)) - len(self.workers)
+        if n > 0:
+            threads = ThreadPoolExecutor(n)
+            self._starting = [self._spawn(threads) for _ in range(n)]
+            threads.shutdown(wait=False)
 
     def wait(self, timeout: float) -> None:
         """Until a game ends, `timeout` seconds at most."""
@@ -260,7 +265,7 @@ class WorkerPool:
         polled.
         """
         keep, drop = [], []
-        for w in self._workers:
+        for w in self.workers:
             (keep if (w.alive() or w.in_flight) else drop).append(w)
         self._workers = keep
         for w in drop:
@@ -282,7 +287,9 @@ class WorkerPool:
         if free:
             w = min(free, key=lambda w: w.in_flight)
         elif len(live) < self._n:
-            w = self._spawn()
+            with ThreadPoolExecutor(1) as thread:
+                w = self._spawn(thread).result()
+            self._workers.append(w)
         else:
             raise RuntimeError("no free worker slot (the loop admits at most n * slots jobs)")
         handle = w.submit(argv)
@@ -291,6 +298,8 @@ class WorkerPool:
 
     @property
     def workers(self) -> List[Worker]:
+        starting, self._starting = self._starting, []
+        self._workers += [s.result() for s in starting]
         return list(self._workers)
 
     @property
