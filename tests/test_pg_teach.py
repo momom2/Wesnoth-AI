@@ -531,8 +531,8 @@ def test_a_fresh_network_has_the_shape_asked_and_nothing_of_its_source(tmp_path)
     assert a["unit_type_to_id"] == vocab[0] and a["faction_to_id"] == vocab[1]
     assert set(a) == {"observation_epoch", "arch", "relevant_set_hexes", "fog_hides_enemy_villages",
                       "terrain_multi_hot", "observation_parity", "memory_slots", "relevant_set_version",
-                      "unit_row_version", "weapon_target", "attention_distance", "model_state", "encoder_state",
-                      "unit_type_to_id", "faction_to_id", "fresh"}
+                      "unit_row_version", "weapon_target", "attention_distance", "turn_form", "model_state",
+                      "encoder_state", "unit_type_to_id", "faction_to_id", "fresh"}
     assert a["fresh"]["seed"] == 5 and len(a["fresh"]["vocabulary_sha256"]) == 64
     assert float(a["model_state"]["distance_table"].abs().max()) == 0.0
     assert a["model_state"]["distance_table"].shape[0] == 4
