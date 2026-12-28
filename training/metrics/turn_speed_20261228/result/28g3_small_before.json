@@ -1,0 +1,250 @@
+{
+ "4": {
+  "plain": {
+   "ms_a_batch": 8.7,
+   "decisions_a_second": 460,
+   "phases_ms_a_batch": {
+    "embed": 0.85,
+    "decide": 2.8,
+    "priors": 1.03,
+    "finish (waits)": 3.73
+   },
+   "memory_mb": {
+    "peak": 128,
+    "kept": 158
+   },
+   "store": {
+    "held": 8,
+    "rows": 65,
+    "kept_rows": 2632,
+    "released": 0
+   }
+  },
+  "apart": {
+   "ms_a_batch": 10.47,
+   "decisions_a_second": 382,
+   "phases_ms_a_batch": {
+    "embed": 1.41,
+    "decide": 7.19,
+    "priors": 1.52,
+    "finish (waits)": 0.04
+   },
+   "memory_mb": {
+    "peak": 128,
+    "kept": 158
+   },
+   "store": {
+    "held": 8,
+    "rows": 65,
+    "kept_rows": 2632,
+    "released": 0
+   }
+  },
+  "ahead": {
+   "ms_a_batch": 6.26,
+   "decisions_a_second": 639,
+   "phases_ms_a_batch": {
+    "embed": 0.89,
+    "decide": 2.89,
+    "priors": 1.0,
+    "finish (waits)": 0.07
+   },
+   "memory_mb": {
+    "peak": 167,
+    "kept": 194
+   },
+   "store": {
+    "held": 16,
+    "rows": 65,
+    "kept_rows": 5468,
+    "released": 0
+   }
+  }
+ },
+ "16": {
+  "plain": {
+   "ms_a_batch": 16.36,
+   "decisions_a_second": 978,
+   "phases_ms_a_batch": {
+    "embed": 1.04,
+    "decide": 3.32,
+    "priors": 1.2,
+    "finish (waits)": 10.44
+   },
+   "memory_mb": {
+    "peak": 266,
+    "kept": 376
+   },
+   "store": {
+    "held": 32,
+    "rows": 65,
+    "kept_rows": 10530,
+    "released": 0
+   }
+  },
+  "apart": {
+   "ms_a_batch": 18.15,
+   "decisions_a_second": 882,
+   "phases_ms_a_batch": {
+    "embed": 1.71,
+    "decide": 13.92,
+    "priors": 2.09,
+    "finish (waits)": 0.05
+   },
+   "memory_mb": {
+    "peak": 266,
+    "kept": 376
+   },
+   "store": {
+    "held": 32,
+    "rows": 65,
+    "kept_rows": 10530,
+    "released": 0
+   }
+  },
+  "ahead": {
+   "ms_a_batch": 14.42,
+   "decisions_a_second": 1109,
+   "phases_ms_a_batch": {
+    "embed": 1.19,
+    "decide": 4.26,
+    "priors": 1.44,
+    "finish (waits)": 0.14
+   },
+   "memory_mb": {
+    "peak": 364,
+    "kept": 498
+   },
+   "store": {
+    "held": 64,
+    "rows": 65,
+    "kept_rows": 16864,
+    "released": 0
+   }
+  }
+ },
+ "32": {
+  "plain": {
+   "ms_a_batch": 28.81,
+   "decisions_a_second": 1111,
+   "phases_ms_a_batch": {
+    "embed": 1.32,
+    "decide": 3.94,
+    "priors": 2.22,
+    "finish (waits)": 20.87
+   },
+   "memory_mb": {
+    "peak": 577,
+    "kept": 752
+   },
+   "store": {
+    "held": 64,
+    "rows": 65,
+    "kept_rows": 18720,
+    "released": 2
+   }
+  },
+  "apart": {
+   "ms_a_batch": 31.77,
+   "decisions_a_second": 1007,
+   "phases_ms_a_batch": {
+    "embed": 2.17,
+    "decide": 23.76,
+    "priors": 5.24,
+    "finish (waits)": 0.07
+   },
+   "memory_mb": {
+    "peak": 577,
+    "kept": 752
+   },
+   "store": {
+    "held": 64,
+    "rows": 65,
+    "kept_rows": 18720,
+    "released": 2
+   }
+  },
+  "ahead": {
+   "ms_a_batch": 25.03,
+   "decisions_a_second": 1278,
+   "phases_ms_a_batch": {
+    "embed": 1.47,
+    "decide": 5.62,
+    "priors": 2.08,
+    "finish (waits)": 0.23
+   },
+   "memory_mb": {
+    "peak": 772,
+    "kept": 876
+   },
+   "store": {
+    "held": 128,
+    "rows": 132,
+    "kept_rows": 33732,
+    "released": 0
+   }
+  }
+ },
+ "64": {
+  "plain": {
+   "ms_a_batch": 52.97,
+   "decisions_a_second": 1208,
+   "phases_ms_a_batch": {
+    "embed": 1.79,
+    "decide": 4.94,
+    "priors": 3.51,
+    "finish (waits)": 42.13
+   },
+   "memory_mb": {
+    "peak": 1028,
+    "kept": 2060
+   },
+   "store": {
+    "held": 128,
+    "rows": 132,
+    "kept_rows": 33280,
+    "released": 4
+   }
+  },
+  "apart": {
+   "ms_a_batch": 56.89,
+   "decisions_a_second": 1125,
+   "phases_ms_a_batch": {
+    "embed": 2.83,
+    "decide": 43.8,
+    "priors": 9.53,
+    "finish (waits)": 0.1
+   },
+   "memory_mb": {
+    "peak": 1028,
+    "kept": 2060
+   },
+   "store": {
+    "held": 128,
+    "rows": 132,
+    "kept_rows": 33280,
+    "released": 4
+   }
+  },
+  "ahead": {
+   "ms_a_batch": 50.41,
+   "decisions_a_second": 1269,
+   "phases_ms_a_batch": {
+    "embed": 1.96,
+    "decide": 7.66,
+    "priors": 4.15,
+    "finish (waits)": 0.47
+   },
+   "memory_mb": {
+    "peak": 1378,
+    "kept": 1908
+   },
+   "store": {
+    "held": 256,
+    "rows": 266,
+    "kept_rows": 59971,
+    "released": 0
+   }
+  }
+ }
+}

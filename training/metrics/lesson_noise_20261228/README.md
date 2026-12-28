@@ -23,6 +23,8 @@ choice was: far from any gain, the lesson's squared size is almost all noise.
 | How much of the lesson passes through the memory? | 0.6% of the squared gradient | the same |
 | Copying: the move that was played, or the teacher's whole law? | The whole law cuts the squared gradient at the outputs by 3.3 to 4.3 times on each of ten game-sides, the larger network's average at step 10,000 against the small network | `soft_noise.py`, `data/soft_noise.jsonl.gz` |
 | A median in place of the mean as the baseline | nothing at λ 0.99 | `median_base.py` |
+| How does the estimate move over a game? (all 1,040 rounds, games against itself) | The mean of both sides' estimates moves almost as a true chance would: its squared change over k of a side's decisions grows by 0.0030 a decision at any k from 12 to 120, about 0.8 over a game, and 0.0045 in the first. One side's own estimate moves 0.012 in one decision, and about 0.05 of its squared change over many is error that comes and goes | `structure.py` |
+| Another shape of the weight, at λ 0.95 with both estimates? (pace by the survey's reading, 1.83 ± 0.09 as it is) | Nothing to gain: cut off at 0.05, 0.1, 0.2 and 0.4 it reads 1.45, 1.59, 1.76 and 1.87; its root 1.75; times (1 - v²) 1.94 | the survey's `slopes4.py` |
 
 ## What follows
 

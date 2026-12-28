@@ -1,0 +1,1318 @@
+{
+ "size": 16,
+ "ms_a_batch": 40.30878249977832,
+ "ops": [
+  {
+   "op": "aten::addmm",
+   "calls": 44.1,
+   "ms": 12.152
+  },
+  {
+   "op": "aten::copy_",
+   "calls": 90.6,
+   "ms": 5.041
+  },
+  {
+   "op": "aten::add",
+   "calls": 41.6,
+   "ms": 3.337
+  },
+  {
+   "op": "aten::native_layer_norm",
+   "calls": 16.0,
+   "ms": 1.257
+  },
+  {
+   "op": "aten::index_copy_",
+   "calls": 17.6,
+   "ms": 1.243
+  },
+  {
+   "op": "aten::gather",
+   "calls": 18.1,
+   "ms": 1.103
+  },
+  {
+   "op": "aten::index",
+   "calls": 16.0,
+   "ms": 0.949
+  },
+  {
+   "op": "aten::clamp_min",
+   "calls": 12.0,
+   "ms": 0.907
+  },
+  {
+   "op": "aten::bitwise_and",
+   "calls": 17.0,
+   "ms": 0.904
+  },
+  {
+   "op": "aten::masked_fill_",
+   "calls": 6.0,
+   "ms": 0.806
+  },
+  {
+   "op": "aten::mm",
+   "calls": 8.0,
+   "ms": 0.802
+  },
+  {
+   "op": "aten::fill_",
+   "calls": 13.9,
+   "ms": 0.7
+  },
+  {
+   "op": "aten::where",
+   "calls": 22.0,
+   "ms": 0.687
+  },
+  {
+   "op": "aten::mul",
+   "calls": 10.1,
+   "ms": 0.554
+  },
+  {
+   "op": "aten::sub",
+   "calls": 9.6,
+   "ms": 0.492
+  },
+  {
+   "op": "aten::ne",
+   "calls": 4.0,
+   "ms": 0.446
+  },
+  {
+   "op": "aten::cat",
+   "calls": 7.1,
+   "ms": 0.427
+  },
+  {
+   "op": "aten::index_select",
+   "calls": 23.1,
+   "ms": 0.421
+  },
+  {
+   "op": "aten::_softmax",
+   "calls": 7.0,
+   "ms": 0.392
+  },
+  {
+   "op": "aten::cumsum",
+   "calls": 1.0,
+   "ms": 0.373
+  },
+  {
+   "op": "aten::gt",
+   "calls": 7.0,
+   "ms": 0.351
+  },
+  {
+   "op": "aten::linear",
+   "calls": 85.0,
+   "ms": 0.314
+  },
+  {
+   "op": "aten::bitwise_not",
+   "calls": 6.0,
+   "ms": 0.312
+  },
+  {
+   "op": "aten::arange",
+   "calls": 10.0,
+   "ms": 0.268
+  },
+  {
+   "op": "aten::sum",
+   "calls": 4.0,
+   "ms": 0.263
+  },
+  {
+   "op": "aten::__rshift__",
+   "calls": 4.0,
+   "ms": 0.235
+  },
+  {
+   "op": "aten::_to_copy",
+   "calls": 83.6,
+   "ms": 0.229
+  },
+  {
+   "op": "aten::lt",
+   "calls": 4.0,
+   "ms": 0.224
+  },
+  {
+   "op": "aten::eq",
+   "calls": 4.0,
+   "ms": 0.211
+  },
+  {
+   "op": "aten::bmm",
+   "calls": 1.0,
+   "ms": 0.197
+  },
+  {
+   "op": "aten::empty",
+   "calls": 128.9,
+   "ms": 0.166
+  },
+  {
+   "op": "aten::floor_divide",
+   "calls": 3.0,
+   "ms": 0.153
+  },
+  {
+   "op": "aten::empty_strided",
+   "calls": 83.6,
+   "ms": 0.141
+  },
+  {
+   "op": "aten::view",
+   "calls": 176.0,
+   "ms": 0.131
+  },
+  {
+   "op": "aten::as_strided",
+   "calls": 314.2,
+   "ms": 0.122
+  },
+  {
+   "op": "aten::pow",
+   "calls": 2.0,
+   "ms": 0.115
+  },
+  {
+   "op": "aten::div",
+   "calls": 2.0,
+   "ms": 0.113
+  },
+  {
+   "op": "aten::gelu",
+   "calls": 2.0,
+   "ms": 0.107
+  },
+  {
+   "op": "aten::bitwise_or",
+   "calls": 2.0,
+   "ms": 0.106
+  },
+  {
+   "op": "aten::ge",
+   "calls": 2.0,
+   "ms": 0.096
+  },
+  {
+   "op": "_TakeOfFew",
+   "calls": 17.0,
+   "ms": 0.095
+  },
+  {
+   "op": "aten::t",
+   "calls": 51.1,
+   "ms": 0.079
+  },
+  {
+   "op": "aten::to",
+   "calls": 109.3,
+   "ms": 0.074
+  },
+  {
+   "op": "aten::any",
+   "calls": 1.0,
+   "ms": 0.066
+  },
+  {
+   "op": "aten::transpose",
+   "calls": 52.1,
+   "ms": 0.058
+  },
+  {
+   "op": "aten::searchsorted",
+   "calls": 1.0,
+   "ms": 0.054
+  },
+  {
+   "op": "aten::clamp_",
+   "calls": 1.0,
+   "ms": 0.054
+  },
+  {
+   "op": "aten::resize_",
+   "calls": 42.1,
+   "ms": 0.053
+  },
+  {
+   "op": "aten::sqrt",
+   "calls": 1.0,
+   "ms": 0.052
+  },
+  {
+   "op": "aten::layer_norm",
+   "calls": 16.0,
+   "ms": 0.049
+  },
+  {
+   "op": "aten::expand",
+   "calls": 62.2,
+   "ms": 0.046
+  },
+  {
+   "op": "aten::reshape",
+   "calls": 68.1,
+   "ms": 0.045
+  },
+  {
+   "op": "aten::select",
+   "calls": 28.0,
+   "ms": 0.036
+  },
+  {
+   "op": "aten::sigmoid",
+   "calls": 0.6,
+   "ms": 0.03
+  },
+  {
+   "op": "aten::tanh",
+   "calls": 0.6,
+   "ms": 0.029
+  },
+  {
+   "op": "aten::slice",
+   "calls": 12.7,
+   "ms": 0.028
+  },
+  {
+   "op": "aten::split_with_sizes",
+   "calls": 5.0,
+   "ms": 0.026
+  },
+  {
+   "op": "aten::unsqueeze",
+   "calls": 16.0,
+   "ms": 0.026
+  },
+  {
+   "op": "aten::unbind",
+   "calls": 8.0,
+   "ms": 0.022
+  },
+  {
+   "op": "aten::matmul",
+   "calls": 9.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::scalar_tensor",
+   "calls": 11.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::masked_fill",
+   "calls": 6.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::relu",
+   "calls": 8.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::__and__",
+   "calls": 17.0,
+   "ms": 0.011
+  },
+  {
+   "op": "aten::rsub",
+   "calls": 3.5,
+   "ms": 0.011
+  },
+  {
+   "op": "aten::softmax",
+   "calls": 7.0,
+   "ms": 0.009
+  },
+  {
+   "op": "aten::clone",
+   "calls": 6.0,
+   "ms": 0.009
+  },
+  {
+   "op": "aten::squeeze",
+   "calls": 3.0,
+   "ms": 0.005
+  },
+  {
+   "op": "aten::empty_like",
+   "calls": 6.0,
+   "ms": 0.005
+  },
+  {
+   "op": "detach",
+   "calls": 4.0,
+   "ms": 0.004
+  }
+ ],
+ "places": [
+  {
+   "op": "aten::addmm",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 16.0,
+   "ms": 5.826
+  },
+  {
+   "op": "aten::addmm",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 16.0,
+   "ms": 3.807
+  },
+  {
+   "op": "aten::add",
+   "at": "packed_trunk.py(623): _layer",
+   "calls": 16.0,
+   "ms": 1.562
+  },
+  {
+   "op": "aten::native_layer_norm",
+   "at": "packed_trunk.py(623): _layer",
+   "calls": 16.0,
+   "ms": 1.134
+  },
+  {
+   "op": "aten::index_copy_",
+   "at": "turn_cache.py(80): attend",
+   "calls": 16.0,
+   "ms": 1.089
+  },
+  {
+   "op": "aten::copy_",
+   "at": "model.py(1401): _heads",
+   "calls": 18.0,
+   "ms": 0.852
+  },
+  {
+   "op": "aten::copy_",
+   "at": "host_copy.py(133): to_device",
+   "calls": 4.8,
+   "ms": 0.842
+  },
+  {
+   "op": "aten::gather",
+   "at": "tables.py(49): forward",
+   "calls": 13.2,
+   "ms": 0.789
+  },
+  {
+   "op": "aten::addmm",
+   "at": "model.py(1401): _heads",
+   "calls": 6.0,
+   "ms": 0.762
+  },
+  {
+   "op": "aten::where",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 22.0,
+   "ms": 0.661
+  },
+  {
+   "op": "aten::clamp_min",
+   "at": "packed_trunk.py(623): _layer",
+   "calls": 8.0,
+   "ms": 0.654
+  },
+  {
+   "op": "aten::bitwise_and",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 13.0,
+   "ms": 0.64
+  },
+  {
+   "op": "aten::index",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 12.0,
+   "ms": 0.606
+  },
+  {
+   "op": "aten::fill_",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 12.0,
+   "ms": 0.572
+  },
+  {
+   "op": "aten::add",
+   "at": "encoder.py(1247): _unit_embedding",
+   "calls": 8.0,
+   "ms": 0.48
+  },
+  {
+   "op": "aten::copy_",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 12.0,
+   "ms": 0.468
+  },
+  {
+   "op": "aten::copy_",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 8.0,
+   "ms": 0.412
+  },
+  {
+   "op": "aten::copy_",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 8.0,
+   "ms": 0.411
+  },
+  {
+   "op": "aten::add",
+   "at": "encoder.py(1240): _hex_embedding",
+   "calls": 4.0,
+   "ms": 0.358
+  },
+  {
+   "op": "aten::copy_",
+   "at": "model_output.py(289): float32",
+   "calls": 7.0,
+   "ms": 0.352
+  },
+  {
+   "op": "aten::copy_",
+   "at": "encoder.py(840): unit_row_tokens",
+   "calls": 7.0,
+   "ms": 0.347
+  },
+  {
+   "op": "aten::gt",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 7.0,
+   "ms": 0.337
+  },
+  {
+   "op": "aten::index_select",
+   "at": "tables.py(49): forward",
+   "calls": 17.2,
+   "ms": 0.276
+  },
+  {
+   "op": "aten::ne",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 1.0,
+   "ms": 0.272
+  },
+  {
+   "op": "aten::addmm",
+   "at": "encoder.py(840): unit_row_tokens",
+   "calls": 2.0,
+   "ms": 0.262
+  },
+  {
+   "op": "aten::masked_fill_",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 3.0,
+   "ms": 0.255
+  },
+  {
+   "op": "aten::masked_fill_",
+   "at": "server_priors.py(408): <genexpr>",
+   "calls": 3.0,
+   "ms": 0.252
+  },
+  {
+   "op": "aten::sub",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 5.0,
+   "ms": 0.245
+  },
+  {
+   "op": "aten::mul",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 5.0,
+   "ms": 0.244
+  },
+  {
+   "op": "aten::add",
+   "at": "encoder.py(1255): _sighting_embedding",
+   "calls": 4.0,
+   "ms": 0.223
+  },
+  {
+   "op": "aten::index",
+   "at": "model_output.py(368): weapon_logits_for",
+   "calls": 3.0,
+   "ms": 0.218
+  },
+  {
+   "op": "aten::mm",
+   "at": "turn_form.py(98): hex_reads",
+   "calls": 2.0,
+   "ms": 0.218
+  },
+  {
+   "op": "aten::lt",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 4.0,
+   "ms": 0.216
+  },
+  {
+   "op": "aten::bmm",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.204
+  },
+  {
+   "op": "aten::copy_",
+   "at": "encoder.py(1240): _hex_embedding",
+   "calls": 4.0,
+   "ms": 0.199
+  },
+  {
+   "op": "aten::eq",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 4.0,
+   "ms": 0.198
+  },
+  {
+   "op": "aten::copy_",
+   "at": "turn_form.py(98): hex_reads",
+   "calls": 4.0,
+   "ms": 0.197
+  },
+  {
+   "op": "aten::addmm",
+   "at": "memory.py(115): write",
+   "calls": 1.2,
+   "ms": 0.178
+  },
+  {
+   "op": "aten::cat",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 3.0,
+   "ms": 0.16
+  },
+  {
+   "op": "aten::copy_",
+   "at": "encoder.py(849): terrain_tokens",
+   "calls": 3.0,
+   "ms": 0.16
+  },
+  {
+   "op": "aten::_softmax",
+   "at": "server_priors.py(408): <genexpr>",
+   "calls": 3.0,
+   "ms": 0.158
+  },
+  {
+   "op": "aten::bitwise_and",
+   "at": "server_priors.py(286): _unpack_bits",
+   "calls": 3.0,
+   "ms": 0.156
+  },
+  {
+   "op": "aten::ne",
+   "at": "server_priors.py(286): _unpack_bits",
+   "calls": 3.0,
+   "ms": 0.155
+  },
+  {
+   "op": "aten::gather",
+   "at": "turn_cache.py(169): decide",
+   "calls": 2.0,
+   "ms": 0.153
+  },
+  {
+   "op": "aten::_softmax",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 3.0,
+   "ms": 0.151
+  },
+  {
+   "op": "aten::mm",
+   "at": "encoder.py(840): unit_row_tokens",
+   "calls": 2.0,
+   "ms": 0.151
+  },
+  {
+   "op": "aten::sub",
+   "at": "server_priors.py(286): _unpack_bits",
+   "calls": 3.0,
+   "ms": 0.15
+  },
+  {
+   "op": "aten::bitwise_not",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 3.0,
+   "ms": 0.15
+  },
+  {
+   "op": "aten::arange",
+   "at": "server_priors.py(286): _unpack_bits",
+   "calls": 6.0,
+   "ms": 0.149
+  },
+  {
+   "op": "aten::__rshift__",
+   "at": "server_priors.py(286): _unpack_bits",
+   "calls": 3.0,
+   "ms": 0.149
+  },
+  {
+   "op": "aten::floor_divide",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 3.0,
+   "ms": 0.148
+  },
+  {
+   "op": "aten::mm",
+   "at": "encoder.py(1240): _hex_embedding",
+   "calls": 2.0,
+   "ms": 0.148
+  },
+  {
+   "op": "aten::bitwise_not",
+   "at": "server_priors.py(408): <genexpr>",
+   "calls": 3.0,
+   "ms": 0.147
+  },
+  {
+   "op": "aten::copy_",
+   "at": "encoder.py(1255): _sighting_embedding",
+   "calls": 3.0,
+   "ms": 0.144
+  },
+  {
+   "op": "aten::copy_",
+   "at": "model.py(373): _weapon_pointer",
+   "calls": 3.0,
+   "ms": 0.143
+  },
+  {
+   "op": "aten::copy_",
+   "at": "encoder.py(1262): _global_embedding",
+   "calls": 3.0,
+   "ms": 0.142
+  },
+  {
+   "op": "aten::addmm",
+   "at": "model.py(373): _weapon_pointer",
+   "calls": 1.0,
+   "ms": 0.137
+  },
+  {
+   "op": "aten::add",
+   "at": "encoder.py(1262): _global_embedding",
+   "calls": 2.0,
+   "ms": 0.129
+  },
+  {
+   "op": "aten::cumsum",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 1.0,
+   "ms": 0.117
+  },
+  {
+   "op": "aten::add",
+   "at": "turn_form.py(116): turn_tokens",
+   "calls": 2.0,
+   "ms": 0.114
+  },
+  {
+   "op": "aten::addmm",
+   "at": "encoder.py(1255): _sighting_embedding",
+   "calls": 1.0,
+   "ms": 0.11
+  },
+  {
+   "op": "aten::pow",
+   "at": "model.py(1401): _heads",
+   "calls": 2.0,
+   "ms": 0.106
+  },
+  {
+   "op": "aten::addmm",
+   "at": "encoder.py(1262): _global_embedding",
+   "calls": 1.0,
+   "ms": 0.106
+  },
+  {
+   "op": "aten::add",
+   "at": "encoder.py(840): unit_row_tokens",
+   "calls": 2.0,
+   "ms": 0.104
+  },
+  {
+   "op": "aten::gelu",
+   "at": "model.py(1401): _heads",
+   "calls": 2.0,
+   "ms": 0.103
+  },
+  {
+   "op": "aten::arange",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 4.0,
+   "ms": 0.102
+  },
+  {
+   "op": "aten::clamp_min",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 2.0,
+   "ms": 0.1
+  },
+  {
+   "op": "aten::bitwise_or",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 2.0,
+   "ms": 0.099
+  },
+  {
+   "op": "aten::mul",
+   "at": "model.py(1401): _heads",
+   "calls": 2.0,
+   "ms": 0.097
+  },
+  {
+   "op": "aten::sum",
+   "at": "model.py(1401): _heads",
+   "calls": 2.0,
+   "ms": 0.097
+  },
+  {
+   "op": "aten::mm",
+   "at": "encoder.py(849): terrain_tokens",
+   "calls": 1.0,
+   "ms": 0.095
+  },
+  {
+   "op": "aten::ge",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 2.0,
+   "ms": 0.093
+  },
+  {
+   "op": "aten::mm",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.092
+  },
+  {
+   "op": "aten::sum",
+   "at": "model_output.py(368): weapon_logits_for",
+   "calls": 1.0,
+   "ms": 0.088
+  },
+  {
+   "op": "aten::mul",
+   "at": "model_output.py(368): weapon_logits_for",
+   "calls": 1.0,
+   "ms": 0.079
+  },
+  {
+   "op": "aten::index_copy_",
+   "at": "turn_cache.py(169): decide",
+   "calls": 1.0,
+   "ms": 0.066
+  },
+  {
+   "op": "aten::fill_",
+   "at": "turn_cache.py(267): <genexpr>",
+   "calls": 1.2,
+   "ms": 0.065
+  },
+  {
+   "op": "aten::cat",
+   "at": "turn_form.py(116): turn_tokens",
+   "calls": 1.0,
+   "ms": 0.064
+  },
+  {
+   "op": "aten::sum",
+   "at": "encoder.py(1268): _their_faction_term",
+   "calls": 1.0,
+   "ms": 0.063
+  },
+  {
+   "op": "aten::index_select",
+   "at": "none",
+   "calls": 1.2,
+   "ms": 0.063
+  },
+  {
+   "op": "aten::add",
+   "at": "memory.py(100): tokens",
+   "calls": 1.2,
+   "ms": 0.063
+  },
+  {
+   "op": "aten::copy_",
+   "at": "turn_cache.py(149): _forward",
+   "calls": 1.0,
+   "ms": 0.061
+  },
+  {
+   "op": "aten::any",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 1.0,
+   "ms": 0.061
+  },
+  {
+   "op": "aten::add",
+   "at": "turn_cache.py(262): _closing_tokens",
+   "calls": 1.2,
+   "ms": 0.06
+  },
+  {
+   "op": "aten::index_select",
+   "at": "model.py(1034): turn_heads",
+   "calls": 2.0,
+   "ms": 0.059
+  },
+  {
+   "op": "aten::mul",
+   "at": "memory.py(115): write",
+   "calls": 1.2,
+   "ms": 0.059
+  },
+  {
+   "op": "aten::empty",
+   "at": "packed_trunk.py(623): _layer",
+   "calls": 48.0,
+   "ms": 0.059
+  },
+  {
+   "op": "aten::index",
+   "at": "model_output.py(355): target_logits_for",
+   "calls": 1.0,
+   "ms": 0.058
+  },
+  {
+   "op": "aten::cat",
+   "at": "encoder.py(1375): embed_staged",
+   "calls": 1.0,
+   "ms": 0.058
+  },
+  {
+   "op": "aten::mul",
+   "at": "encoder.py(1268): _their_faction_term",
+   "calls": 1.0,
+   "ms": 0.058
+  },
+  {
+   "op": "aten::bitwise_and",
+   "at": "encoder.py(849): terrain_tokens",
+   "calls": 1.0,
+   "ms": 0.057
+  },
+  {
+   "op": "aten::gather",
+   "at": "turn_form.py(116): turn_tokens",
+   "calls": 1.0,
+   "ms": 0.057
+  },
+  {
+   "op": "_TakeOfFew",
+   "at": "tables.py(100): look_up",
+   "calls": 17.2,
+   "ms": 0.056
+  },
+  {
+   "op": "aten::div",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.055
+  },
+  {
+   "op": "aten::cat",
+   "at": "turn_form.py(98): hex_reads",
+   "calls": 1.0,
+   "ms": 0.053
+  },
+  {
+   "op": "aten::__rshift__",
+   "at": "encoder.py(849): terrain_tokens",
+   "calls": 1.0,
+   "ms": 0.053
+  },
+  {
+   "op": "aten::linear",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 24.0,
+   "ms": 0.052
+  },
+  {
+   "op": "aten::gather",
+   "at": "model.py(1034): turn_heads",
+   "calls": 1.0,
+   "ms": 0.052
+  },
+  {
+   "op": "aten::_softmax",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.052
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "model.py(1401): _heads",
+   "calls": 18.0,
+   "ms": 0.051
+  },
+  {
+   "op": "aten::gather",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 1.0,
+   "ms": 0.051
+  },
+  {
+   "op": "aten::clamp_",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 1.0,
+   "ms": 0.051
+  },
+  {
+   "op": "aten::clamp_min",
+   "at": "model_output.py(368): weapon_logits_for",
+   "calls": 1.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::div",
+   "at": "model_output.py(368): weapon_logits_for",
+   "calls": 1.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::clamp_min",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::linear",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 24.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::sqrt",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::sub",
+   "at": "model.py(1401): _heads",
+   "calls": 1.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::add",
+   "at": "model_output.py(368): weapon_logits_for",
+   "calls": 1.0,
+   "ms": 0.05
+  },
+  {
+   "op": "aten::searchsorted",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 1.0,
+   "ms": 0.049
+  },
+  {
+   "op": "aten::layer_norm",
+   "at": "packed_trunk.py(623): _layer",
+   "calls": 16.0,
+   "ms": 0.045
+  },
+  {
+   "op": "aten::linear",
+   "at": "model.py(1401): _heads",
+   "calls": 14.0,
+   "ms": 0.042
+  },
+  {
+   "op": "aten::cat",
+   "at": "turn_cache.py(229): tokens_of",
+   "calls": 0.6,
+   "ms": 0.034
+  },
+  {
+   "op": "aten::cat",
+   "at": "memory.py(115): write",
+   "calls": 0.6,
+   "ms": 0.033
+  },
+  {
+   "op": "aten::sigmoid",
+   "at": "memory.py(115): write",
+   "calls": 0.6,
+   "ms": 0.031
+  },
+  {
+   "op": "aten::tanh",
+   "at": "memory.py(115): write",
+   "calls": 0.6,
+   "ms": 0.031
+  },
+  {
+   "op": "aten::index_copy_",
+   "at": "none",
+   "calls": 0.6,
+   "ms": 0.031
+  },
+  {
+   "op": "aten::empty",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 34.0,
+   "ms": 0.031
+  },
+  {
+   "op": "aten::sub",
+   "at": "memory.py(115): write",
+   "calls": 0.6,
+   "ms": 0.031
+  },
+  {
+   "op": "aten::view",
+   "at": "tables.py(100): look_up",
+   "calls": 34.4,
+   "ms": 0.03
+  },
+  {
+   "op": "aten::add",
+   "at": "memory.py(115): write",
+   "calls": 0.6,
+   "ms": 0.029
+  },
+  {
+   "op": "aten::select",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 24.0,
+   "ms": 0.027
+  },
+  {
+   "op": "aten::t",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 16.0,
+   "ms": 0.026
+  },
+  {
+   "op": "aten::empty_strided",
+   "at": "model.py(1401): _heads",
+   "calls": 18.0,
+   "ms": 0.026
+  },
+  {
+   "op": "aten::view",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 16.0,
+   "ms": 0.024
+  },
+  {
+   "op": "aten::t",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 16.0,
+   "ms": 0.023
+  },
+  {
+   "op": "aten::unbind",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 8.0,
+   "ms": 0.023
+  },
+  {
+   "op": "aten::resize_",
+   "at": "tables.py(49): forward",
+   "calls": 17.2,
+   "ms": 0.022
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 8.0,
+   "ms": 0.022
+  },
+  {
+   "op": "aten::linear",
+   "at": "encoder.py(840): unit_row_tokens",
+   "calls": 8.0,
+   "ms": 0.021
+  },
+  {
+   "op": "aten::as_strided",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 56.0,
+   "ms": 0.02
+  },
+  {
+   "op": "aten::empty",
+   "at": "hip_turns.py(476): hip_turn_attention_cached",
+   "calls": 8.0,
+   "ms": 0.02
+  },
+  {
+   "op": "aten::transpose",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 16.0,
+   "ms": 0.02
+  },
+  {
+   "op": "aten::as_strided",
+   "at": "packed_trunk.py(429): torch_views",
+   "calls": 37.0,
+   "ms": 0.019
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "encoder.py(840): unit_row_tokens",
+   "calls": 7.0,
+   "ms": 0.018
+  },
+  {
+   "op": "aten::reshape",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 21.0,
+   "ms": 0.017
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 8.0,
+   "ms": 0.017
+  },
+  {
+   "op": "aten::resize_",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 16.0,
+   "ms": 0.016
+  },
+  {
+   "op": "aten::scalar_tensor",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 11.0,
+   "ms": 0.016
+  },
+  {
+   "op": "aten::copy_",
+   "at": "server_priors.py(333): start_priors",
+   "calls": 2.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::linear",
+   "at": "turn_form.py(98): hex_reads",
+   "calls": 4.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::empty_strided",
+   "at": "host_copy.py(133): to_device",
+   "calls": 4.8,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::linear",
+   "at": "encoder.py(1240): _hex_embedding",
+   "calls": 4.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::transpose",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 16.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 9.0,
+   "ms": 0.014
+  },
+  {
+   "op": "aten::expand",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 16.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::empty",
+   "at": "tables.py(49): forward",
+   "calls": 17.2,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "turn_form.py(98): hex_reads",
+   "calls": 4.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::view",
+   "at": "packed_trunk.py(623): _layer",
+   "calls": 32.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "model_output.py(289): float32",
+   "calls": 7.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::reshape",
+   "at": "tables.py(100): look_up",
+   "calls": 17.2,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::to",
+   "at": "model.py(1401): _heads",
+   "calls": 20.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::empty_strided",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 8.0,
+   "ms": 0.013
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "host_copy.py(133): to_device",
+   "calls": 4.8,
+   "ms": 0.012
+  },
+  {
+   "op": "aten::as_strided",
+   "at": "packed_trunk.py(633): _linear",
+   "calls": 32.0,
+   "ms": 0.012
+  },
+  {
+   "op": "aten::empty_strided",
+   "at": "packed_trunk.py(697): _self_attention",
+   "calls": 8.0,
+   "ms": 0.012
+  },
+  {
+   "op": "aten::_to_copy",
+   "at": "encoder.py(1240): _hex_embedding",
+   "calls": 4.0,
+   "ms": 0.012
+  },
+  {
+   "op": "aten::index_select",
+   "at": "turn_cache.py(169): decide",
+   "calls": 2.0,
+   "ms": 0.012
+  },
+  {
+   "op": "aten::unsqueeze",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 10.0,
+   "ms": 0.011
+  },
+  {
+   "op": "aten::empty_strided",
+   "at": "server_priors.py(367): priors_outputs",
+   "calls": 9.0,
+   "ms": 0.011
+  }
+ ]
+}

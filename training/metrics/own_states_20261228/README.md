@@ -29,4 +29,27 @@ built if nothing with a larger measured gain is waiting.
 
 ## Results
 
-(To be written as they come.)
+**1.17 ± 0.07 times as far on its own games: in between** (2026-12-28; the laws from 451406e2,
+19:04 to 19:16, read on the processor at 19:17; `result/result.json`). KL from the teacher's law
+to the copy's, nats a decision, the errors over 56 games drawn again:
+
+| | on its own games (15,968 decisions) | on the teacher's (15,325) |
+|---|---|---|
+| all, the turns weighed alike | 0.467 ± 0.027 | 0.400 ± 0.011 |
+| turns 1 to 5 | 0.391 ± 0.019 | 0.347 ± 0.014 |
+| 6 to 10 | 0.442 ± 0.026 | 0.413 ± 0.014 |
+| 11 to 20 | 0.483 ± 0.022 | 0.408 ± 0.014 |
+| 21 and later | 0.62 ± 0.10 | 0.443 ± 0.029 |
+| of the choice of the unit | 0.227 ± 0.016 | 0.172 ± 0.006 |
+| of the choice of the target | 0.224 ± 0.013 | 0.211 ± 0.006 |
+| of the win estimate | 0.108 ± 0.007 | 0.100 ± 0.005 |
+
+The gap grows with the turns, as positions drift away from those the small network reaches. It
+is too small to be why a copy at a like distance plays 50 Elo worse, and it is under the 1.25 at
+which the teacher's law on the copy's own games would be built at once. By the rule it is built
+if nothing with a larger measured gain waits, and more does: copying whole laws instead of moves
+played comes first.
+
+Besides: on both sets the copy at step 9,000 is far less sure than its teacher, 1.16 to 1.19
+nats of entropy a decision against 0.70 to 0.73. Copying the moves played leaves that to the
+last; copying the laws shows it at every decision.

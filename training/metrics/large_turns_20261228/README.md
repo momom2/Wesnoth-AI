@@ -114,3 +114,17 @@ kept each game's rows in blocks of a fixed size, 900 rows a game at the end wher
 closing turn's memory into the next batch (38242902) and launches a batch while the last is
 on the card (e43cddd6). So nothing is set from this reading: 3b takes both halves again
 with that code.
+
+**3b. The same with the code of the self-play test: it fits, by 19 MB** (19:16 to 19:26, from
+8f265afe, 270 s of play each; `result/servers.json`).
+
+| | decisions | a second | decisions a batch | the servers hold, MB |
+|---|---|---|---|---|
+| 32 games of the network against itself, one server | 44,820 | 166 | 10.7 | 2,201 |
+| 26 games between two networks, two servers | 17,511 + 17,172 | 128 | 4.3 | 1,685 + 1,671 |
+
+One server answers a sixth more than this afternoon and holds 873 MB less. Two answer as many as
+before: their batches are small, and a decision then takes the card 7.8 ms, where it takes 6.0 in
+batches of 10.7. They hold 3,356 MB together, 980 less, under the 3,375 of the rule. **So the
+settings stay: 32 games in flight, the level 4,300 MB.** The margin is thin, and a round plays for
+longer than 270 s: the first rounds' own readings of the memory say whether it holds.

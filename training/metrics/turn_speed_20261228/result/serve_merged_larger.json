@@ -1,0 +1,82 @@
+{
+ "net": "C:/Users/momom2/wesnoth_runs/turn_test_20261228/larger_untaught.pt",
+ "env": {
+  "AMD_SERIALIZE_KERNEL": null,
+  "AMD_SERIALIZE_COPY": null,
+  "PAL_DISABLE_SDMA": null
+ },
+ "sizes": {
+  "16": {
+   "plain": {
+    "ms_a_batch": 99.45,
+    "decisions_a_second": 161,
+    "rows_a_decision": 115.5,
+    "phases_ms_a_batch": {
+     "embed": 1.56,
+     "decide": 8.7,
+     "priors": 1.44,
+     "finish (waits)": 18.19
+    },
+    "store": {
+     "held": 32,
+     "rows": 65,
+     "kept_rows": 21600,
+     "released": 0
+    }
+   },
+   "apart": {
+    "ms_a_batch": 98.96,
+    "decisions_a_second": 162,
+    "rows_a_decision": 115.5,
+    "phases_ms_a_batch": {
+     "embed": 2.23,
+     "decide": 93.8,
+     "priors": 2.18,
+     "finish (waits)": 0.05
+    },
+    "store": {
+     "held": 32,
+     "rows": 65,
+     "kept_rows": 21600,
+     "released": 0
+    }
+   }
+  },
+  "32": {
+   "plain": {
+    "ms_a_batch": 194.11,
+    "decisions_a_second": 165,
+    "rows_a_decision": 118.8,
+    "phases_ms_a_batch": {
+     "embed": 1.85,
+     "decide": 10.16,
+     "priors": 2.36,
+     "finish (waits)": 11.04
+    },
+    "store": {
+     "held": 64,
+     "rows": 65,
+     "kept_rows": 28800,
+     "released": 0
+    }
+   },
+   "apart": {
+    "ms_a_batch": 194.75,
+    "decisions_a_second": 164,
+    "rows_a_decision": 118.8,
+    "phases_ms_a_batch": {
+     "embed": 3.26,
+     "decide": 184.95,
+     "priors": 5.34,
+     "finish (waits)": 0.09
+    },
+    "store": {
+     "held": 64,
+     "rows": 65,
+     "kept_rows": 28800,
+     "released": 0
+    }
+   }
+  }
+ }
+}

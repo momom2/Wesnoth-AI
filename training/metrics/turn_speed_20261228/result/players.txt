@@ -1,0 +1,10 @@
+When a runner's orders to four players return, seconds; each player reads its first order 2 s after its start.
+Old code (8ef72f8a), orders of 200 bytes:  0.5 x8 | 0.9 x8 | 2.8 x8 | 3.5 x8; all 32 ended at 7.1; players closed in 1.12
+Old code, orders of 1,100 bytes:           0.4 x3, 2.9 x5 | 3.4 x3, 6.0 x5 | 6.5 x3, 9.1 x5 | 9.8 x3, 12.5 x5; ended at 12.6; closed in 0.77
+New code (807732f3), orders of 1,100:      0.4 x8 | 0.8 x8 | 1.8 x8 | 2.9 x8; ended at 6.3; closed in 0.01
+(An order of a real game is about 810 bytes.)
+
+Twelve players that import torch, 96 orders of 700 bytes: seconds until every order was answered, and to close them.
+Taken in turn, three times each and again:
+players made one after the other (8b6a773a):  21.8 15.7 22.8 | 22.3 9.5 22.9    closed in 2.6 0.5 7.4 | 5.9 0.5 4.7
+players made at the same time (8f265afe):      6.1 18.5 11.2 |  7.7 19.1 10.8    closed in 0.5 2.8 0.5 | 0.6 2.8 0.7

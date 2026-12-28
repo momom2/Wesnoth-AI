@@ -1,0 +1,144 @@
+{
+ "share_of_turns": {
+  "(1, 5)": 0.217,
+  "(6, 10)": 0.293,
+  "(11, 20)": 0.371,
+  "(21, 999)": 0.119
+ },
+ "own": {
+  "decisions": 15968,
+  "games": 56,
+  "kl": [
+   0.4672,
+   0.0295
+  ],
+  "kl_back": [
+   0.9612,
+   0.0727
+  ],
+  "entropy_teacher": [
+   0.7271,
+   0.0183
+  ],
+  "entropy_student": [
+   1.1932,
+   0.0435
+  ],
+  "kl_actor": [
+   0.2269,
+   0.0161
+  ],
+  "kl_target": [
+   0.2242,
+   0.0134
+  ],
+  "kl_value": [
+   0.1078,
+   0.007
+  ],
+  "kl, the turns weighed as the first set's": [
+   0.4672,
+   0.0267
+  ],
+  "kl, turns 1 to 5": [
+   0.3914,
+   0.019
+  ],
+  "kl, turns 6 to 10": [
+   0.4417,
+   0.0264
+  ],
+  "kl, turns 11 to 20": [
+   0.4831,
+   0.0222
+  ],
+  "kl, turns 21 to 999": [
+   0.6188,
+   0.1029
+  ],
+  "kl, decisions 1 to 1 of a turn": [
+   0.4942,
+   0.0152
+  ],
+  "kl, decisions 2 to 4 of a turn": [
+   0.4129,
+   0.0169
+  ],
+  "kl, decisions 5 to 9 of a turn": [
+   0.4549,
+   0.016
+  ],
+  "kl, decisions 10 to 1000 of a turn": [
+   0.5062,
+   0.0571
+  ]
+ },
+ "small": {
+  "decisions": 15325,
+  "games": 56,
+  "kl": [
+   0.3991,
+   0.0107
+  ],
+  "kl_back": [
+   0.8431,
+   0.0249
+  ],
+  "entropy_teacher": [
+   0.7043,
+   0.0104
+  ],
+  "entropy_student": [
+   1.1598,
+   0.0178
+  ],
+  "kl_actor": [
+   0.1715,
+   0.0064
+  ],
+  "kl_target": [
+   0.2113,
+   0.0062
+  ],
+  "kl_value": [
+   0.0999,
+   0.0049
+  ],
+  "kl, the turns weighed as the first set's": [
+   0.4003,
+   0.0107
+  ],
+  "kl, turns 1 to 5": [
+   0.3474,
+   0.014
+  ],
+  "kl, turns 6 to 10": [
+   0.4128,
+   0.0135
+  ],
+  "kl, turns 11 to 20": [
+   0.4077,
+   0.0139
+  ],
+  "kl, turns 21 to 999": [
+   0.4431,
+   0.0294
+  ],
+  "kl, decisions 1 to 1 of a turn": [
+   0.4443,
+   0.0189
+  ],
+  "kl, decisions 2 to 4 of a turn": [
+   0.3651,
+   0.0125
+  ],
+  "kl, decisions 5 to 9 of a turn": [
+   0.4063,
+   0.0127
+  ],
+  "kl, decisions 10 to 1000 of a turn": [
+   0.4036,
+   0.0127
+  ]
+ }
+}

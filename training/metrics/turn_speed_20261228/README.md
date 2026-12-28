@@ -1,0 +1,104 @@
+# The turn form made faster on the card
+
+Measured on 2026-12-28, at a stop of the run, while the code of the turn form was made faster.
+Nothing here decides about play: each change was kept once it gave the same answers in less
+time. The network is the third test's (`docs/turn_sequence_prereg_20261228.md`), the small one;
+the larger one is the average at step 10,795, untaught in this form (`../large_turns_20261228`).
+Times are on the RX 6600 with the copies in the kernels' queue, unless said otherwise.
+
+## The server
+
+Milliseconds a batch, on batches cut from real games (`bench_serve.py`, `result/serve_*.json`,
+`result/28g*.json`):
+
+| network, decisions a batch | at first | closings merged | copies without a wait | batches overlapping | only the actors that may act | decisions a second then |
+|---|---|---|---|---|---|---|
+| small, 4 | 12.1 | 10.7 | 8.9 | 6.2 | 6.3 | 634 |
+| small, 16 | 22.2 | 19.9 | 16.5 | 14.3 | 14.2 | 1,128 |
+| small, 32 | 36.0 | 33.5 | 28.9 | 24.6 | 24.1 | 1,328 |
+| small, 64 | 64.8 | 60.1 | 53.5 | 49.6 | 47.9 | 1,336 |
+| larger, 13 | | | | 75.2 | 75.1 | 173 |
+| larger, 32 | 205.6 | 194.1 | 188.1 | 188.7 | 185.9 | 172 |
+
+- *Closings merged:* a turn that ends is closed into the memory inside the next batch, not in
+  a forward of its own. *Batches overlapping:* the server lays out a batch while the card
+  computes the one before.
+- Every step gave the bits of the one before it: 216 of 216 batches of the small network and 54
+  of 54 of the larger for the last column, 120 and 36 for the copies without a wait.
+- Laying out only the actors that may act changes the time little and the memory much: at 64
+  decisions a batch the small network's server kept 1,208 MB in place of 1,908.
+- The first server in real games: 706 decisions a second with 96 games of the small network
+  against itself (mean batch 33.7), 521 for 26 games between two networks on two servers.
+
+**Where a batch's time goes** (`profile_serve.py`, `result/28g7_profile_small.json`,
+`result/28g8_profile_larger.json`; each launch waited for, so more in all than above). Small
+network, 16 decisions, 40.3 ms: matrix products 13.0, copies 5.0, sums 3.3, layer norms 1.3,
+some forty kinds of small operation for the rest; by place, the products of the layers'
+linears 10.8, the choice among legal moves 6.2, the layers' sums, norms and ReLU 3.5, the heads
+2.7. Larger network, 13 decisions, 107.9 ms: products 64.2, copies 6.2, sums 5.8, layer
+norms 2.2.
+
+## The learning pass
+
+Self-play's pass over the same 48 games (26,087 decisions, memories kept by the play), in
+milliseconds a decision by group (`pass_ab.py`, `result/pass_ab.json`, `result/pass_reads.json`):
+
+| code | group 1 | 2 | 3 | 4 | the pass, s | highest memory, MB |
+|---|---|---|---|---|---|---|
+| in the morning (e43cddd6) | 6.81 | 2.99 | 2.57 | 2.51 | 118 | |
+| 0.66.1 (29fa0dd1) | 6.25 | 2.65 | 2.31 | 2.27 | 106 | 1,626 |
+| rows read once each, heads on what is asked (17a3cfc3) | 5.56 | 2.34 | 2.05 | 2.02 | 96 | 1,374 |
+
+- The first group's time holds the kernels' load and a group taken again after an overflow.
+- 16,000, 20,000 and 24,000 rows a forward in place of 12,000: no decision faster, 1,754 to
+  2,516 MB. 12,000 stays.
+- **Two runs must give the same bits,** which the card's faster mode is checked by
+  (`docs/large_network_prereg_20261204.md`, item 16). 0.66.1's did not in 6 of 140 tensors, the
+  short tables' gradients, which it took as one product over all reads. Such a product
+  repeats at 1,500 reads and at most widths not at 3,000 to 5,000 (40 repeats at each size, with
+  other work in the queue; `result/tables.txt`); in blocks of 1,024 or 2,048 reads it always did,
+  in blocks of 4,096 not. Blocks of 1,024 since 17a3cfc3: 140 of 140 tensors the same.
+- rocBLAS's setting for atomic sums (`ROCBLAS_DEFAULT_ATOMICS_MODE=0`) changed nothing: PyTorch
+  sets the mode at each call.
+- A weighted draw of half the turns costs a decision the same time: 80 s in place of 107
+  (`../turn_draw_20261228`).
+
+**Where the pass's time went before 17a3cfc3** (`profile_pass.py`, `result/profile_pass.json`,
+7,921 decisions, 28.5 s in operations): products 9.7 s, the turns' attention 6.8 (backward 5.3),
+copies 2.1, sums 1.4, layer norms 1.3, the biases' gradients 0.8, tables 0.8, and the rest in
+small operations. As the pass runs without waits, by my reckoning about 45% products, 32%
+attention and 23% small operations.
+
+## A round of 256 games, rehearsed
+
+Two rounds of `scripts/simple_loop_local.py` from 29fa0dd1, with the settings of
+`docs/turn_selfplay_prereg_20261228.md` (`result/round.jsonl`):
+
+| round | games | play, s | pass, s | in all, s | decisions learned from | servers at most, MB |
+|---|---|---|---|---|---|---|
+| 1, both sets of games at once | 204 + 52 | 183 | 455, two groups of 20 again after overflows | 641 | 139,706 | 5,000 |
+| 2, one set after the other | 204 + 52 | 203 | 328 | 536 | 114,747 | 2,458 |
+
+The replay's check read 1.4e-5 and -1.1e-5 nats, against its limit of 1e-4.
+
+## A third of a set's time went before its games were in flight
+
+In the rehearsal the twelve players of a set of 204 games started one after the other over 40
+of its 119 seconds, and on average 47 of the 96 games were in flight. The runner wrote each
+game's order into its player's pipe. On Windows a pipe takes about 4 KB until its reader reads,
+an order is about 800 bytes, and a player first reads once it has imported torch. So the runner
+stood at each player in turn until that player was up. Shown on the old code with players that
+read their first order after 2 s: with orders of 200 bytes the runner gave out 32 in 3.5 s, with
+orders of 1,100 bytes in 12.5, held 2.5 s at each player (`result/players.txt`). It had always
+done so, in matches too.
+
+Since 807732f3 each player's orders are written by a thread, and the players start together:
+
+- Twelve players made at once were up after 6 to 19 s in six trials, 12 on average; made one
+  after the other, their orders written by threads, after 9 to 23 s, 19 on average. To make a
+  process takes this machine between a millisecond and a second and a half.
+- They end together too: in most trials in 0.5 to 3 s, in place of about 11 in the rehearsal.
+- The pass starts one set of six helper processes at once, where it started two sets one after
+  the other: its first games are replayed after 9.5 s in place of 16.
+
+What that brings a round is read in the test of self-play (`docs/turn_selfplay_prereg_20261228.md`).

@@ -1,0 +1,126 @@
+{
+ "13": {
+  "plain": {
+   "ms_a_batch": 78.25,
+   "decisions_a_second": 166,
+   "phases_ms_a_batch": {
+    "embed": 1.06,
+    "decide": 4.59,
+    "priors": 1.28,
+    "finish (waits)": 70.89
+   },
+   "memory_mb": {
+    "peak": 853,
+    "kept": 1132
+   },
+   "store": {
+    "held": 26,
+    "rows": 65,
+    "kept_rows": 7605,
+    "released": 0
+   }
+  },
+  "apart": {
+   "ms_a_batch": 80.14,
+   "decisions_a_second": 162,
+   "phases_ms_a_batch": {
+    "embed": 1.82,
+    "decide": 75.93,
+    "priors": 1.92,
+    "finish (waits)": 0.04
+   },
+   "memory_mb": {
+    "peak": 853,
+    "kept": 1132
+   },
+   "store": {
+    "held": 26,
+    "rows": 65,
+    "kept_rows": 7605,
+    "released": 0
+   }
+  },
+  "ahead": {
+   "ms_a_batch": 75.08,
+   "decisions_a_second": 173,
+   "phases_ms_a_batch": {
+    "embed": 1.0,
+    "decide": 9.34,
+    "priors": 1.33,
+    "finish (waits)": 1.38
+   },
+   "memory_mb": {
+    "peak": 1022,
+    "kept": 1156
+   },
+   "store": {
+    "held": 52,
+    "rows": 65,
+    "kept_rows": 10827,
+    "released": 0
+   }
+  }
+ },
+ "32": {
+  "plain": {
+   "ms_a_batch": 187.93,
+   "decisions_a_second": 170,
+   "phases_ms_a_batch": {
+    "embed": 1.49,
+    "decide": 5.98,
+    "priors": 1.76,
+    "finish (waits)": 178.08
+   },
+   "memory_mb": {
+    "peak": 1507,
+    "kept": 2146
+   },
+   "store": {
+    "held": 64,
+    "rows": 65,
+    "kept_rows": 18720,
+    "released": 0
+   }
+  },
+  "apart": {
+   "ms_a_batch": 190.15,
+   "decisions_a_second": 168,
+   "phases_ms_a_batch": {
+    "embed": 2.68,
+    "decide": 184.25,
+    "priors": 2.62,
+    "finish (waits)": 0.07
+   },
+   "memory_mb": {
+    "peak": 1507,
+    "kept": 2146
+   },
+   "store": {
+    "held": 64,
+    "rows": 65,
+    "kept_rows": 18720,
+    "released": 0
+   }
+  },
+  "ahead": {
+   "ms_a_batch": 185.9,
+   "decisions_a_second": 172,
+   "phases_ms_a_batch": {
+    "embed": 1.58,
+    "decide": 29.1,
+    "priors": 1.85,
+    "finish (waits)": 3.25
+   },
+   "memory_mb": {
+    "peak": 2046,
+    "kept": 2282
+   },
+   "store": {
+    "held": 128,
+    "rows": 132,
+    "kept_rows": 29984,
+    "released": 0
+   }
+  }
+ }
+}

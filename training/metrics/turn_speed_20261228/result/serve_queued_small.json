@@ -1,0 +1,222 @@
+{
+ "net": "C:/Users/momom2/wesnoth_runs/turn_test_20261228/near5/pi_ema.pt",
+ "env": {
+  "AMD_SERIALIZE_KERNEL": null,
+  "AMD_SERIALIZE_COPY": null,
+  "PAL_DISABLE_SDMA": "1"
+ },
+ "sizes": {
+  "4": {
+   "plain": {
+    "ms_a_batch": 8.88,
+    "decisions_a_second": 451,
+    "rows_a_decision": 114.7,
+    "phases_ms_a_batch": {
+     "embed": 0.81,
+     "decide": 3.04,
+     "priors": 1.11,
+     "finish (waits)": 3.59
+    },
+    "store": {
+     "held": 8,
+     "rows": 65,
+     "kept_rows": 5400,
+     "released": 0
+    }
+   },
+   "apart": {
+    "ms_a_batch": 10.38,
+    "decisions_a_second": 385,
+    "rows_a_decision": 114.7,
+    "phases_ms_a_batch": {
+     "embed": 1.29,
+     "decide": 7.22,
+     "priors": 1.52,
+     "finish (waits)": 0.03
+    },
+    "store": {
+     "held": 8,
+     "rows": 65,
+     "kept_rows": 5400,
+     "released": 0
+    }
+   },
+   "ahead": {
+    "ms_a_batch": 6.18,
+    "decisions_a_second": 647,
+    "rows_a_decision": 113.4,
+    "phases_ms_a_batch": {
+     "embed": 0.77,
+     "decide": 2.79,
+     "priors": 0.99,
+     "finish (waits)": 0.07
+    },
+    "store": {
+     "held": 16,
+     "rows": 65,
+     "kept_rows": 8100,
+     "released": 0
+    }
+   }
+  },
+  "16": {
+   "plain": {
+    "ms_a_batch": 16.49,
+    "decisions_a_second": 970,
+    "rows_a_decision": 113.5,
+    "phases_ms_a_batch": {
+     "embed": 0.94,
+     "decide": 3.5,
+     "priors": 1.23,
+     "finish (waits)": 10.44
+    },
+    "store": {
+     "held": 32,
+     "rows": 65,
+     "kept_rows": 21600,
+     "released": 0
+    }
+   },
+   "apart": {
+    "ms_a_batch": 18.08,
+    "decisions_a_second": 885,
+    "rows_a_decision": 113.5,
+    "phases_ms_a_batch": {
+     "embed": 1.57,
+     "decide": 14.06,
+     "priors": 2.04,
+     "finish (waits)": 0.04
+    },
+    "store": {
+     "held": 32,
+     "rows": 65,
+     "kept_rows": 21600,
+     "released": 0
+    }
+   },
+   "ahead": {
+    "ms_a_batch": 14.33,
+    "decisions_a_second": 1117,
+    "rows_a_decision": 116.6,
+    "phases_ms_a_batch": {
+     "embed": 1.02,
+     "decide": 3.92,
+     "priors": 1.25,
+     "finish (waits)": 0.14
+    },
+    "store": {
+     "held": 64,
+     "rows": 65,
+     "kept_rows": 32400,
+     "released": 0
+    }
+   }
+  },
+  "32": {
+   "plain": {
+    "ms_a_batch": 28.9,
+    "decisions_a_second": 1107,
+    "rows_a_decision": 116.3,
+    "phases_ms_a_batch": {
+     "embed": 1.15,
+     "decide": 4.3,
+     "priors": 2.2,
+     "finish (waits)": 20.78
+    },
+    "store": {
+     "held": 64,
+     "rows": 65,
+     "kept_rows": 43200,
+     "released": 2
+    }
+   },
+   "apart": {
+    "ms_a_batch": 31.4,
+    "decisions_a_second": 1019,
+    "rows_a_decision": 116.3,
+    "phases_ms_a_batch": {
+     "embed": 1.94,
+     "decide": 23.87,
+     "priors": 5.05,
+     "finish (waits)": 0.05
+    },
+    "store": {
+     "held": 64,
+     "rows": 65,
+     "kept_rows": 43200,
+     "released": 2
+    }
+   },
+   "ahead": {
+    "ms_a_batch": 24.61,
+    "decisions_a_second": 1300,
+    "rows_a_decision": 114.5,
+    "phases_ms_a_batch": {
+     "embed": 1.2,
+     "decide": 5.18,
+     "priors": 1.79,
+     "finish (waits)": 0.21
+    },
+    "store": {
+     "held": 128,
+     "rows": 132,
+     "kept_rows": 64800,
+     "released": 0
+    }
+   }
+  },
+  "64": {
+   "plain": {
+    "ms_a_batch": 53.5,
+    "decisions_a_second": 1196,
+    "rows_a_decision": 114.9,
+    "phases_ms_a_batch": {
+     "embed": 1.58,
+     "decide": 5.74,
+     "priors": 3.78,
+     "finish (waits)": 41.73
+    },
+    "store": {
+     "held": 128,
+     "rows": 132,
+     "kept_rows": 57600,
+     "released": 4
+    }
+   },
+   "apart": {
+    "ms_a_batch": 57.31,
+    "decisions_a_second": 1117,
+    "rows_a_decision": 114.9,
+    "phases_ms_a_batch": {
+     "embed": 2.64,
+     "decide": 44.36,
+     "priors": 9.57,
+     "finish (waits)": 0.09
+    },
+    "store": {
+     "held": 128,
+     "rows": 132,
+     "kept_rows": 57600,
+     "released": 4
+    }
+   },
+   "ahead": {
+    "ms_a_batch": 49.61,
+    "decisions_a_second": 1290,
+    "rows_a_decision": 114.5,
+    "phases_ms_a_batch": {
+     "embed": 1.48,
+     "decide": 7.07,
+     "priors": 3.49,
+     "finish (waits)": 0.43
+    },
+    "store": {
+     "held": 256,
+     "rows": 266,
+     "kept_rows": 129600,
+     "released": 0
+    }
+   }
+  }
+ }
+}

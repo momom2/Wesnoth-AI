@@ -34,12 +34,18 @@ where things stand.
     (586 of 800; the bar was +170), 35 ± 17 under the network it copies on the
     same seeds. A learning step takes 4.5 ms a decision in place of about 15.
   - **For the larger network** a teaching step takes 25 to 37 ms a decision in
-    place of 92, and its server answers 131 to 143 decisions a second in place
+    place of 92, and its servers answer 128 to 166 decisions a second in place
     of 53 (`training/metrics/large_turns_20261228/README.md`).
-  - Self-play ran end to end in it on the card: two rounds of 20 games, and the
-    replay's checks held.
-  - **Next:** a test of self-play with the small network in this form, then the
-    larger network's teaching and its own games (departure 26, not written yet).
+  - **Self-play ran end to end in it on the card:** two rounds of 20 games and
+    two of 256, in 9 and 11 minutes, and the replay's checks held. Since then the
+    server, the learning pass and the start of a set of games are faster
+    (0.67.0, `training/metrics/turn_speed_20261228/README.md`).
+  - **Running since 2026-12-28, 19:59:** the small network's own games in this
+    form, 128 rounds with a less noisy lesson, about 19 hours of the card
+    (`docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held it
+    at +195?
+  - **Then** the larger network's teaching in this form and its own games
+    (departure 26, not written yet).
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
   parameters), taught on the stored games of the small loop's rounds 609
@@ -49,8 +55,9 @@ where things stand.
   network then plays its own games** (departure 25, in the run since
   2026-12-28 at 10:03, from step 10,735: that day the user asked for a plan to
   switch earlier, and when). No match's reading ends it. **It stands at step
-  10,795 since 2026-12-28, 13:45,** for the tests of the turn form (above), and
-  starts again by itself when they end.
+  10,801 since 2026-12-28, 19:44,** for the test of self-play (above), after six
+  hours of the afternoon for the turn form's own tests, and starts again by
+  itself when that ends.
   - It had taken 10,000 steps on 2026-12-27 at 12:06 (10,390,760
     decisions, at chunk 341 of the stored games' 838). Against the
     reference, sampling, its last weights read -750.7 ± 54.0 Elo after
