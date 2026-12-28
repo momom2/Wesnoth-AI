@@ -338,6 +338,39 @@ def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
     assert np.allclose(play(True), play(False), atol=1e-6)
 
 
+def test_a_batch_may_be_launched_before_the_last_one_is_finished():
+    """Two sides' decisions in turn, each launched while the other's last is
+    on the device: every answer and every memory read is what the server
+    gives that finishes one before it launches the next."""
+    from types import SimpleNamespace
+
+    from tools.serve_turns import TurnAsk, TurnStore, launch_turns
+    from wesnoth_ai.turn_rows import TurnBuilder
+    encoder, _, whole = _pair(layers=1)
+    server = SimpleNamespace(_model=whole, _device=CPU, _encoder=encoder, _use_bf16=lambda: False)
+    turns = [t for t in _turns(_suite().games) if len(t) > 1][:4]
+    asks = []
+    for side, mine in enumerate((turns[:2], turns[2:])):
+        for number, turn in enumerate(mine, 1):
+            builder = TurnBuilder(NEAR)
+            asks += [(side, number, at, TurnAsk(step=builder.add(p.raw), key=side, number=number, at=at, log=at == 0),
+                      p.masks) for at, p in enumerate(turn)]
+    asks.sort(key=lambda a: (a[1], a[2], a[0]))                 # the two sides take turns
+
+    def play(ahead):
+        store, flying, out = TurnStore(whole, CPU), [], []
+        for side, _, _, ask, masks in asks:
+            flying.append(launch_turns(server, store, [side], [ask], [masks], event=True))
+            if len(flying) > ahead:
+                out.append(flying.pop(0).finish())
+        return out + [f.finish() for f in flying]
+
+    for (a, read_a), (b, read_b) in zip(play(0), play(1), strict=True):
+        assert np.array_equal(a.extras["value"], b.extras["value"]) and read_a.keys() == read_b.keys()
+        assert np.array_equal(a.compact[0].prior, b.compact[0].prior)
+        assert all(np.array_equal(read_a[k], read_b[k]) for k in read_a)
+
+
 def test_a_batch_that_fails_among_the_open_turns_is_no_refusal(monkeypatch):
     """A decision that does not follow on what the server holds is refused
     with nothing changed, so that the rest of its batch can be asked again. A

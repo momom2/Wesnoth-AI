@@ -29,7 +29,7 @@ Kinds in the compact arrays: 0 attack, 1 move, 2 recruit, 3 end_turn.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -247,18 +247,22 @@ def _unpack_bits(packed: torch.Tensor, H: int) -> torch.Tensor:
 @dataclass(slots=True)
 class PendingPriors:
     """A batch whose device work and device->host copy are queued but
-    not yet waited for; `finish` waits once and unpacks the buffer."""
+    not yet waited for; `finish` waits once and unpacks the buffer: for
+    `done`, an event after the copy, or for all the stream holds."""
     host: torch.Tensor          # uint8, pinned on CUDA
     layout: _Layout
     n_samples: int
     capacity: int
     n_extras: int
     device: torch.device
+    done: Optional[torch.cuda.Event] = None
 
     def finish(self) -> Tuple[List[CompactActions], List[np.ndarray]]:
         """The compact actions per sample and the ride-along tensors
         as host arrays (views into the batch's buffer, in order)."""
-        if self.device.type == "cuda":
+        if self.done is not None:
+            self.done.synchronize()
+        elif self.device.type == "cuda":
             torch.cuda.current_stream(self.device).synchronize()
         hv = self.layout.numpy_views(self.host.numpy())
         ends = hv["ends"].astype(np.int64)
@@ -280,13 +284,14 @@ class PendingPriors:
 
 
 def start_priors(padded, packs: List[PackedMasks],
-                 extras: Sequence[torch.Tensor] = ()) -> PendingPriors:
+                 extras: Sequence[torch.Tensor] = (), event: bool = False) -> PendingPriors:
     """Server side, first half: stage the masks (one host->device
     copy), run the masked softmaxes and the compaction on the device,
     queue the one device->host copy of the results together with
     `extras` (device tensors the caller wants back in the same
     transfer, e.g. the value head). Nothing here waits for the
-    device; `PendingPriors.finish` does, once.
+    device; `PendingPriors.finish` does, once: with `event`, for no
+    work queued after this batch's.
 
     Priors are float64 products of the float32 factors in the
     reference's order of multiplication; entries per sample come out
@@ -305,8 +310,12 @@ def start_priors(padded, packs: List[PackedMasks],
         out_layout, flat_out = priors_outputs(padded, v, capacity, extras)
         host_out = torch.empty(out_layout.nbytes, dtype=torch.uint8, pin_memory=pin)
         host_out.copy_(flat_out, non_blocking=True)
+    done = None
+    if event and device.type == "cuda":
+        done = torch.cuda.Event()
+        done.record(torch.cuda.current_stream(device))
     return PendingPriors(host=host_out, layout=out_layout, n_samples=B, capacity=capacity,
-                         n_extras=len(extras), device=device)
+                         n_extras=len(extras), device=device, done=done)
 
 
 def priors_outputs(padded, v: Dict[str, torch.Tensor], capacity: int,

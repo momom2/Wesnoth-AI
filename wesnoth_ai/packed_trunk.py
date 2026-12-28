@@ -403,7 +403,7 @@ class EmbeddedStreams:
 # ---------------------------------------------------------------------
 
 _NP_DTYPE = {torch.float64: np.float64, torch.float32: np.float32,
-             torch.int64: np.int64, torch.int32: np.int32,
+             torch.int64: np.int64, torch.int32: np.int32, torch.float16: np.float16,
              torch.int8: np.int8, torch.uint8: np.uint8}
 
 

@@ -14,6 +14,11 @@ for it is cleared when torch drops a pinned tensor that a non-waiting copy
 read (training/metrics/wait_cause_20261216/README.md). So no pinned tensor
 is made here on such a build, and nothing is left to that wait.
 
+Unless the process says that its copies run in the kernels' own queue
+(`let_copies_run`): the runtime then has no other engine to copy on and
+puts a barrier before and after each copy, so its order is kept without a
+wait, and copies are made here as on a CUDA build.
+
 A read from the device (`to_host`) waits for the device's queue first on a
 ROCm build whose runtime does not drain it before a read by itself
 (`reads_wait`): neither `AMD_SERIALIZE_COPY` nor the wait after each launch
@@ -34,9 +39,13 @@ from typing import Mapping, Optional
 import torch
 
 
+_copies_run = False                 # `let_copies_run`
+
+
 def copies_wait(device: torch.device) -> bool:
-    """Whether a staging copy to `device` waits for it: a ROCm build's GPU."""
-    return device.type == "cuda" and torch.version.hip is not None
+    """Whether a staging copy to `device` waits for it: a ROCm build's GPU,
+    unless the process's copies run in the kernels' queue (`let_copies_run`)."""
+    return device.type == "cuda" and torch.version.hip is not None and not _copies_run
 
 
 def _atoi(text: str) -> int:
@@ -67,6 +76,20 @@ def _switch(env: Mapping[str, str], name: str, default: bool) -> bool:
     unset. So "yes" and "TRUE" read off, and "2" on."""
     value = env.get(name)
     return default if value is None else value == "true" or _atoi(value) != 0
+
+
+def let_copies_run(env: Optional[Mapping[str, str]] = None) -> bool:
+    """From here on this process waits for no copy to the device, where the
+    runtime's settings put every copy in the kernels' queue; whether they do.
+    `PAL_DISABLE_SDMA` leaves the runtime no queue on the copy engine
+    (`rocclr/device/pal/palvirtual.cpp:972`), and a copy in the kernels' has
+    a barrier on each side (`palresource.cpp:1559-1564` and `:1680-1683`).
+    The card kept that order in every one of the order test's copies
+    (training/metrics/no_drain_20261219/README.md, "The mode"). `env`: this
+    process's environment as its runtime started with it."""
+    global _copies_run
+    _copies_run = _switch(os.environ if env is None else env, "PAL_DISABLE_SDMA", False)
+    return _copies_run
 
 
 def runtime_drains_before_reads(env: Optional[Mapping[str, str]] = None) -> bool:
@@ -110,7 +133,8 @@ def host_buffer(nbytes: int, device: torch.device, zeroed: bool = False) -> torc
 def to_device(host: torch.Tensor, device: torch.device, pin: bool = True) -> torch.Tensor:
     """`host` on `device`: the tensor itself on the CPU. `pin`: where the
     copy does not wait, pin a tensor that is not pinned yet (False for a
-    few elements, whose pinning costs more than their copy)."""
+    few elements, whose pinning costs more than their copy; a ROCm build
+    waits for a copy from ordinary memory, so there they are pinned too)."""
     if device.type == "cpu":
         return host
     if device.type != "cuda":
@@ -120,7 +144,7 @@ def to_device(host: torch.Tensor, device: torch.device, pin: bool = True) -> tor
         dev = host.to(device)
         torch.cuda.synchronize(device)     # and nothing reads it before the copy has landed
         return dev
-    if pin and not host.is_pinned():
+    if (pin or _copies_run) and not host.is_pinned():
         host = host.pin_memory()
     return host.to(device, non_blocking=True)
 

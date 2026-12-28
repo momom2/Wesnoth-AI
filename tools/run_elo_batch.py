@@ -186,19 +186,20 @@ _PEEK_FLAGS = (
     "f = peek_checkpoint_arch(Path(sys.argv[1]), sys.argv[1]); "
     "print(('relset' if f.get('relevant_set_hexes') else 'full') + ' ' "
     "+ ('set' if f.get('terrain_multi_hot') else 'class') + ' ' "
-    "+ str(int(f.get('memory_slots', 0) or 0)))")
+    "+ str(int(f.get('memory_slots', 0) or 0)) + ' ' "
+    "+ str(int(f.get('turn_form', 0) or 0)))")
 _FLAGS_MEMO: dict = {}
 
 
-def _checkpoint_flags(spec: str) -> Tuple[str, str, int]:
-    """(basis, terrain view, memory slots) a checkpoint spec plays in on
-    its own, read ONCE per spec in a child interpreter so the driver stays
-    torch-free. 'random' is a fresh net: the full board, the set view every
-    fresh network carries, no memory; 'dummy' has no encoder."""
+def _checkpoint_flags(spec: str) -> Tuple[str, str, int, int]:
+    """(basis, terrain view, memory slots, turn form) a checkpoint spec
+    plays in on its own, read ONCE per spec in a child interpreter so the
+    driver stays torch-free. 'random' is a fresh net: the full board, the
+    set view every fresh network carries, no memory; 'dummy' has no encoder."""
     if spec == "dummy":
-        return ("full", "class", 0)
+        return ("full", "class", 0, 0)
     if spec == "random":
-        return ("full", "set", 0)
+        return ("full", "set", 0, 0)
     if spec in _FLAGS_MEMO:
         return _FLAGS_MEMO[spec]
     proc = subprocess.run(
@@ -206,11 +207,11 @@ def _checkpoint_flags(spec: str) -> Tuple[str, str, int]:
         capture_output=True, text=True, timeout=600)
     lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
     parts = lines[-1].split() if lines else []
-    if (proc.returncode != 0 or len(parts) != 3 or parts[0] not in BASES
-            or parts[1] not in TERRAIN_VIEWS or not parts[2].isdigit()):
+    if (proc.returncode != 0 or len(parts) != 4 or parts[0] not in BASES
+            or parts[1] not in TERRAIN_VIEWS or not (parts[2].isdigit() and parts[3].isdigit())):
         raise SystemExit(f"could not read the hex basis, terrain view and memory of {spec!r}: "
                          f"{proc.stderr.strip()[-500:]}")
-    _FLAGS_MEMO[spec] = (parts[0], parts[1], int(parts[2]))
+    _FLAGS_MEMO[spec] = (parts[0], parts[1], int(parts[2]), int(parts[3]))
     return _FLAGS_MEMO[spec]
 
 
@@ -1156,6 +1157,7 @@ def main(argv: List[str]) -> int:
                         bf16_residual=bool(args.bf16_residual), fused_relu=bool(args.fused_relu),
                         fp8=fp8, fp16=bool(args.infer_fp16),
                         pipelined=bool(args.inference_pipelined),
+                        copies_in_queue=bool(args.inference_pipelined and _checkpoint_flags(spec)[3]),
                         timeline_s=float(args.inference_timeline_s),
                         profile_batches=int(args.inference_profile_batches),
                         profile_after=int(args.inference_profile_after))
