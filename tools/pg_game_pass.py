@@ -382,7 +382,7 @@ class GamePass:
             raise ValueError("a draw of the turns needs a network that reads a side's turn as one sequence, and the "
                              "memories the play kept")
         logs = side_logs({g.file: self.records[g.file] for g in self.sides}, self.config.workers)
-        read = {g: list(zip(x.place.tolist(), x.v.tolist())) for g, x in logs.items()}
+        read = {g: list(zip(map(int, x.place), map(float, x.v))) for g, x in logs.items()}
         weights = {g: self._lesson(g, read[g], read[GameSide(g.file, 3 - g.side)]) for g in self.sides}
         drawn = draw_turns(logs, {g: w for g, w in weights.items() if self._kept([g])}, self.config.turn_share,
                            f"{self.checkpoint_sha256} {sorted(self.sides)}")
