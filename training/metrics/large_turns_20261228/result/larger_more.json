@@ -1,0 +1,244 @@
+{
+ "laws": {
+  "decisions": 2817,
+  "game_sides": 12,
+  "seconds": 15.8,
+  "left": 0
+ },
+ "settings": [
+  {
+   "rows": 2500,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152772,
+     "forwards": 81,
+     "seconds": 61.09,
+     "scale": 512.0,
+     "policy_ce": 1.4667477929544883,
+     "teacher_kl": 0.7226185786897525,
+     "value_ce": 0.38221537918967363,
+     "value_se": 0.4880942658243011,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7460937607653791,
+     "value_law_kl": 0.08923186173519025
+    },
+    {
+     "decisions": 686,
+     "rows": 93918,
+     "forwards": 50,
+     "seconds": 18.42,
+     "scale": 512.0,
+     "policy_ce": 1.5470565945816594,
+     "teacher_kl": 0.7278451947845769,
+     "value_ce": 0.4568426225323545,
+     "value_se": 0.5801779216682481,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7962104056910245,
+     "value_law_kl": 0.09280497258740855
+    },
+    {
+     "decisions": 924,
+     "rows": 154636,
+     "forwards": 60,
+     "seconds": 33.17,
+     "scale": 512.0,
+     "policy_ce": 1.6871291577626204,
+     "teacher_kl": 0.8591806278102563,
+     "value_ce": 0.42386154452937524,
+     "value_se": 0.5348069406881603,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8663337990577087,
+     "value_law_kl": 0.08963038324624364
+    }
+   ],
+   "peak_allocated_mb": 2674,
+   "peak_reserved_mb": 3158,
+   "ms_a_decision": 40.0
+  },
+  {
+   "rows": 3000,
+   "in_turn_from": 3300,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152772,
+     "forwards": 75,
+     "seconds": 57.7,
+     "scale": 512.0,
+     "policy_ce": 1.4667171641300216,
+     "teacher_kl": 0.722587949865286,
+     "value_ce": 0.38221151829529754,
+     "value_se": 0.4880861700392046,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7461396648850239,
+     "value_law_kl": 0.0892320569595376
+    },
+    {
+     "decisions": 686,
+     "rows": 93918,
+     "forwards": 47,
+     "seconds": 18.23,
+     "scale": 512.0,
+     "policy_ce": 1.5470992586418135,
+     "teacher_kl": 0.7278878588447308,
+     "value_ce": 0.4568325966955013,
+     "value_se": 0.5801571657004305,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7961917139003297,
+     "value_law_kl": 0.09279997851536677
+    },
+    {
+     "decisions": 924,
+     "rows": 154700,
+     "forwards": 57,
+     "seconds": 32.59,
+     "scale": 512.0,
+     "policy_ce": 1.687175022989535,
+     "teacher_kl": 0.8592264930371707,
+     "value_ce": 0.42386279412287237,
+     "value_se": 0.5348097096178408,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8663440955665721,
+     "value_law_kl": 0.0896344751974334
+    }
+   ],
+   "peak_allocated_mb": 2897,
+   "peak_reserved_mb": 3440,
+   "gradient_apart": [
+    0.0061625,
+    0.0050464,
+    0.0047225
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 38.52
+  },
+  {
+   "rows": 3500,
+   "in_turn_from": 3800,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152772,
+     "forwards": 65,
+     "seconds": 56.35,
+     "scale": 512.0,
+     "policy_ce": 1.4666914715733255,
+     "teacher_kl": 0.7225622573085896,
+     "value_ce": 0.3822044994822505,
+     "value_se": 0.48807388467339996,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7461440508510816,
+     "value_law_kl": 0.08923434794825666
+    },
+    {
+     "decisions": 686,
+     "rows": 93982,
+     "forwards": 40,
+     "seconds": 17.76,
+     "scale": 512.0,
+     "policy_ce": 1.5470374133528235,
+     "teacher_kl": 0.7278260135557411,
+     "value_ce": 0.4568268241273896,
+     "value_se": 0.5801411864398078,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7961889460204989,
+     "value_law_kl": 0.09280856027004496
+    },
+    {
+     "decisions": 924,
+     "rows": 154700,
+     "forwards": 55,
+     "seconds": 32.29,
+     "scale": 512.0,
+     "policy_ce": 1.6871766667012456,
+     "teacher_kl": 0.8592281367488813,
+     "value_ce": 0.4238639333491008,
+     "value_se": 0.5348110982863369,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8663445636307522,
+     "value_law_kl": 0.089630318515293
+    }
+   ],
+   "peak_allocated_mb": 3010,
+   "peak_reserved_mb": 3602,
+   "gradient_apart": [
+    0.0069956,
+    0.0073408,
+    0.0049817
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 37.77
+  },
+  {
+   "rows": 2500,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152772,
+     "forwards": 81,
+     "seconds": 60.42,
+     "scale": 512.0,
+     "policy_ce": 1.4667477929544883,
+     "teacher_kl": 0.7226185786897525,
+     "value_ce": 0.38221537918967363,
+     "value_se": 0.4880942658243011,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7460937607653791,
+     "value_law_kl": 0.08923186173519025
+    },
+    {
+     "decisions": 686,
+     "rows": 93918,
+     "forwards": 50,
+     "seconds": 18.42,
+     "scale": 512.0,
+     "policy_ce": 1.5470565945816594,
+     "teacher_kl": 0.7278451947845769,
+     "value_ce": 0.4568426225323545,
+     "value_se": 0.5801779216682481,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7962104056910245,
+     "value_law_kl": 0.09280497258740855
+    },
+    {
+     "decisions": 924,
+     "rows": 154636,
+     "forwards": 60,
+     "seconds": 33.89,
+     "scale": 512.0,
+     "policy_ce": 1.6871291577626204,
+     "teacher_kl": 0.8591806278102563,
+     "value_ce": 0.42386154452937524,
+     "value_se": 0.5348069406881603,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8663337990577087,
+     "value_law_kl": 0.08963038324624364
+    }
+   ],
+   "peak_allocated_mb": 2674,
+   "peak_reserved_mb": 3158,
+   "gradient_apart": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "same_bits": [
+    true,
+    true,
+    true
+   ],
+   "ms_a_decision": 40.02
+  }
+ ]
+}

@@ -77,6 +77,27 @@ layers in turn (2,750 is above every forward but a lone long turn's). Reading 2b
 3,000 and 3,500 rows without the layers in turn before the choice is made. The untaught
 form is 0.80 nats a decision from round 1040's laws, where the small network's was 0.49.
 
+**2b. 3,500 rows a forward, layers in turn from 3,800** (18:56 to 19:04, from 8ef72f8a;
+`result/larger_more.json`). The same three groups:
+
+| rows a forward | layers in turn from | highest memory, MB | ms a decision, groups 2 and 3 |
+|---|---|---|---|
+| 2,500 | 2,750 | 3,158 | 26.9, 35.9; taken again 26.9, 36.7 and the same bits |
+| 3,000 | 3,300 | 3,440 | 26.6, 35.3 |
+| 3,500 | 3,800 | 3,602 | 25.9, 34.9 |
+
+So the rule's choice is `TURN_ROWS = 3500` and `IN_TURN_FROM = 3800`: the fastest under
+3,976 MB. The code of that afternoon, whose turns are read once each and whose heads score
+only what is asked, takes this network's step no faster than the morning's (26.9 against
+27.1): its time is in the trunk.
+
+**4. Where a step's time goes** (18:55, from 451406e2; `result/profile.json`; each launch
+waited for, 686 decisions, 93,982 rows, 23.7 s in operations): matrix products 12.4 s, 53%;
+the turns' attention 4.7 s, 20% (backward 3.1, forward 1.6); the small operations 6.5 s, 28%:
+copies 1.2, sums and additions 1.7, layer norms 0.7, the ReLU both ways 0.5, and many below
+0.3. The products run at about 9 Tflop/s, half of the card's peak at half precision
+(17.9), the wait at each launch included.
+
 **3. The servers: two and a half times the present form's rate, and too much memory for two**
 (16:31 to 16:41, from 451406e2, `../serve_memory_20261225/serve_memory.py`, 270 s of play each).
 

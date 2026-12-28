@@ -47,4 +47,27 @@ at each of its matches.
 
 ## Results
 
-(To be written as they come.)
+**The logs stand in well for the gradients** (2026-12-28, 18:46 to 18:54, from 451406e2;
+`result/result.json`): 1,673 turns of 80 game-sides. How much a draw raises the noise of
+the lesson at λ = 0.95 over both sides' estimates, in squares:
+
+| share of the rows drawn | 0.7 | 0.5 | 0.4 | 0.3 | 0.2 |
+|---|---|---|---|---|---|
+| every turn alike | 1.45 | 2.04 | 2.56 | 3.41 | 5.12 |
+| by the turn's weights | 1.02 | 1.15 | 1.34 | 1.72 | 2.58 |
+| the same, a likely move counted less (the rule the code has) | 1.01 | 1.13 | 1.30 | 1.65 | 2.47 |
+| by the gradient's own size, which no rule can know | 1.01 | 1.10 | 1.24 | 1.54 | 2.26 |
+
+The logs alone had said 1.12, 1.29 and 1.63 at 0.5, 0.4 and 0.3. At λ = 0.97 the rule
+reads the same within 0.02, at 0.99 1.13, 1.33 and 1.73. The turns of a game-side add up
+as if independent (their sum's square is 0.99 of the sum of their squares), which the
+reckoning takes for granted. The memory's part of the gradient, which a draw cuts at
+every turn left out, is 1.0% of its square.
+
+**Not used for now** (19:15). On the 200 games the small network played against itself in
+the turn form in the rehearsal's second round, by the logs, the noise at 0.6, 0.5 and 0.4
+is 1.05, 1.14 and 1.32. With a round's play and fixed time at 150 to 170 s and its pass at
+280 to 290, the draw is worth 1.25 to 1.28 at best, at half the rows: under the 1.3 set
+above. A faster play or a sharper network raises it, so the test of self-play
+(`docs/turn_selfplay_prereg_20261228.md`) reads it again at its matches, on its own
+rounds' logs and times. The code waits on the branch `exp/turn-draw`.

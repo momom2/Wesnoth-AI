@@ -1,0 +1,310 @@
+{
+ "group": 1,
+ "decisions": 686,
+ "rows": 93982,
+ "forwards": 33,
+ "seconds": 24.416135499981465,
+ "all_ops_ms": 23669.1,
+ "ops": [
+  {
+   "op": "aten::addmm",
+   "calls": 4934,
+   "ms": 7922.57
+  },
+  {
+   "op": "aten::mm",
+   "calls": 4713,
+   "ms": 4524.64
+  },
+  {
+   "op": "_HipTurnAttentionBackward",
+   "calls": 396,
+   "ms": 3056.02
+  },
+  {
+   "op": "_HipTurnAttention",
+   "calls": 1032,
+   "ms": 1615.65
+  },
+  {
+   "op": "aten::copy_",
+   "calls": 15567,
+   "ms": 1224.97
+  },
+  {
+   "op": "aten::add_",
+   "calls": 8718,
+   "ms": 762.15
+  },
+  {
+   "op": "aten::add",
+   "calls": 4217,
+   "ms": 566.62
+  },
+  {
+   "op": "aten::sum",
+   "calls": 3593,
+   "ms": 404.93
+  },
+  {
+   "op": "aten::native_layer_norm_backward",
+   "calls": 792,
+   "ms": 360.71
+  },
+  {
+   "op": "aten::native_layer_norm",
+   "calls": 2064,
+   "ms": 307.39
+  },
+  {
+   "op": "aten::clamp_min",
+   "calls": 1197,
+   "ms": 292.76
+  },
+  {
+   "op": "aten::gather",
+   "calls": 3185,
+   "ms": 206.91
+  },
+  {
+   "op": "aten::fill_",
+   "calls": 3734,
+   "ms": 197.02
+  },
+  {
+   "op": "aten::threshold_backward",
+   "calls": 396,
+   "ms": 191.79
+  },
+  {
+   "op": "aten::cat",
+   "calls": 1228,
+   "ms": 190.16
+  },
+  {
+   "op": "MulBackward0",
+   "calls": 372,
+   "ms": 147.31
+  },
+  {
+   "op": "aten::mul",
+   "calls": 1956,
+   "ms": 109.6
+  },
+  {
+   "op": "aten::where",
+   "calls": 2523,
+   "ms": 94.8
+  },
+  {
+   "op": "aten::embedding_dense_backward",
+   "calls": 1249,
+   "ms": 94.01
+  },
+  {
+   "op": "NativeLayerNormBackward0",
+   "calls": 792,
+   "ms": 74.24
+  },
+  {
+   "op": "aten::index",
+   "calls": 1075,
+   "ms": 56.76
+  },
+  {
+   "op": "aten::masked_scatter_",
+   "calls": 264,
+   "ms": 51.77
+  },
+  {
+   "op": "aten::sub",
+   "calls": 961,
+   "ms": 49.91
+  },
+  {
+   "op": "aten::bmm",
+   "calls": 132,
+   "ms": 47.44
+  },
+  {
+   "op": "aten::segment_reduce",
+   "calls": 151,
+   "ms": 38.7
+  },
+  {
+   "op": "aten::bitwise_and",
+   "calls": 668,
+   "ms": 35.03
+  },
+  {
+   "op": "aten::_to_copy",
+   "calls": 14203,
+   "ms": 33.19
+  },
+  {
+   "op": "aten::empty",
+   "calls": 23821,
+   "ms": 31.35
+  },
+  {
+   "op": "aten::arange",
+   "calls": 988,
+   "ms": 30.53
+  },
+  {
+   "op": "_CopiedCast",
+   "calls": 6336,
+   "ms": 30.49
+  },
+  {
+   "op": "aten::bitwise_or",
+   "calls": 616,
+   "ms": 30.06
+  },
+  {
+   "op": "aten::neg",
+   "calls": 442,
+   "ms": 29.59
+  },
+  {
+   "op": "aten::empty_strided",
+   "calls": 15620,
+   "ms": 27.3
+  },
+  {
+   "op": "aten::linear",
+   "calls": 9084,
+   "ms": 27.18
+  },
+  {
+   "op": "aten::_log_softmax",
+   "calls": 495,
+   "ms": 26.61
+  },
+  {
+   "op": "aten::ne",
+   "calls": 484,
+   "ms": 26.34
+  },
+  {
+   "op": "aten::div",
+   "calls": 444,
+   "ms": 25.59
+  },
+  {
+   "op": "aten::sort",
+   "calls": 151,
+   "ms": 25.18
+  },
+  {
+   "op": "aten::exp",
+   "calls": 500,
+   "ms": 24.98
+  },
+  {
+   "op": "aten::eq",
+   "calls": 437,
+   "ms": 24.54
+  },
+  {
+   "op": "aten::index_select",
+   "calls": 3164,
+   "ms": 24.23
+  },
+  {
+   "op": "aten::view",
+   "calls": 26006,
+   "ms": 23.59
+  },
+  {
+   "op": "AddmmBackward0",
+   "calls": 1966,
+   "ms": 22.37
+  },
+  {
+   "op": "aten::__rshift__",
+   "calls": 418,
+   "ms": 22.16
+  },
+  {
+   "op": "aten::index_add_",
+   "calls": 314,
+   "ms": 21.21
+  },
+  {
+   "op": "aten::t",
+   "calls": 13975,
+   "ms": 20.33
+  },
+  {
+   "op": "_CopiedCastBackward",
+   "calls": 3168,
+   "ms": 19.97
+  },
+  {
+   "op": "aten::bitwise_not",
+   "calls": 396,
+   "ms": 19.38
+  },
+  {
+   "op": "aten::abs",
+   "calls": 506,
+   "ms": 19.13
+  },
+  {
+   "op": "aten::any",
+   "calls": 396,
+   "ms": 18.97
+  },
+  {
+   "op": "autograd::engine::evaluate_function: AddmmBackward0",
+   "calls": 1966,
+   "ms": 18.74
+  },
+  {
+   "op": "aten::_local_scalar_dense",
+   "calls": 304,
+   "ms": 15.69
+  },
+  {
+   "op": "aten::as_strided",
+   "calls": 43974,
+   "ms": 14.65
+  },
+  {
+   "op": "aten::all",
+   "calls": 339,
+   "ms": 14.29
+  },
+  {
+   "op": "aten::embedding",
+   "calls": 2498,
+   "ms": 13.39
+  },
+  {
+   "op": "aten::gt",
+   "calls": 250,
+   "ms": 12.89
+  },
+  {
+   "op": "aten::transpose",
+   "calls": 14140,
+   "ms": 12.59
+  },
+  {
+   "op": "aten::to",
+   "calls": 20294,
+   "ms": 12.21
+  },
+  {
+   "op": "aten::_index_put_impl_",
+   "calls": 111,
+   "ms": 12.14
+  },
+  {
+   "op": "autograd::engine::evaluate_function: _CopiedCastBackward",
+   "calls": 3168,
+   "ms": 12.12
+  }
+ ]
+}
