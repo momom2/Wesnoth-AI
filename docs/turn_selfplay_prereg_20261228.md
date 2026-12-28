@@ -85,4 +85,20 @@ fits all the matches on the balance's curve.
 
 ## Results
 
-(To be written as they come.)
+It runs since 2026-12-28, 19:59, on the code of 0.67.0 (7a801a15, CI run 52358698361).
+
+**The matches.** "Corrected" is the reading with the dice and the seeds taken out
+(`training/metrics/turn_selfplay_20261228/level.py`), the one that decides.
+
+| after round | as played | corrected |
+|---|---|---|
+| 0 | +180.3 ± 14.0 (591 of 800) | +190.3 ± 11.4 |
+
+The third test's match of the same network read +174.7 ± 13.9 and +184.6 ± 11.6, so the start is at
+about +187 ± 8 corrected, where the old small network's level is +197.0 ± 2.7.
+
+**The rounds.** A round takes 7 to 8 minutes, as reckoned: rounds 1 to 3 played for 141, 141 and
+153 s and learned for 381, 292 and 311 s (round 1 from 512 game-sides, since its past self was the
+network itself; 460 after that). Our programs hold at most 4,014 MB of the card in a match and
+3,675 MB in a round, of the 5,076 they may. The pass finds the players' log probabilities again to
+a KL of 7e-6.
