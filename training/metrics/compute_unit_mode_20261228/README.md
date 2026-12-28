@@ -31,6 +31,26 @@ Before the reading, the kernels' own tests run on the card with the new build
 (`tests/test_hip_kernels.py`, `tests/test_hip_distance.py`), whose fixed hashes
 hold the bits of the attention and of the norms.
 
-## Results
+## Results (2026-12-28, 11:49 to 11:51, the run stopped; `result.json`)
 
-(To be written as they come.)
+The kernels' own tests passed on the card with the option: 46 of 46.
+
+**1. `-mcumode`: adopted.** The attention of one layer over a real group of the
+teaching (236 time steps, 395,587 rows; the best of five passes, each build
+read twice):
+
+| | `-O3` | with `-mcumode` | |
+|---|---|---|---|
+| the forward | 210.6 ms | 178.4 ms | 15.3% less |
+| the forward with its backward | 1,141 ms | 1,047 ms | 8.3% less |
+
+Every output and gradient has the same bits (one SHA-256 for the four
+readings). A teaching step takes two forwards and a backward of twelve such
+layers: about 1.5 s less a step of this size.
+
+**2. The fused loop at 1,024: rejected.** A full batch of 8 takes
+145.0 ms where the plain loop takes 147.3 (1.6% less, not the 3% expected), and
+the win estimate strays 1.8 times as far from float32's as the plain loop's
+(0.00078 against 0.00043; the limit was 1.5 times; the moves' scores 0.94 times). Its
+kernel instance is taken out again; `read_card.py`'s second part needs it
+(`LN_INSTANCE(8)` in `wesnoth_ai/hip_elementwise.py`, commit a36c7122).

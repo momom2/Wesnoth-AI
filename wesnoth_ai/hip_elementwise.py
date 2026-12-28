@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 # The layer norm: LN_THREADS threads a block, a wave32 a row; the model
 # widths it serves are 128 times LN_NI (own2's 384: 3).
 _LN_THREADS = 128
-_LN_NI = (1, 2, 3, 4, 6, 8)
+_LN_NI = (1, 2, 3, 4, 6)
 _RELU_THREADS = 256         # threads a block, one 8-wide fp16 chunk a thread
 _SELF_TEST_TOL = 2e-2       # an fp16 output against an fp32 reference
 
@@ -118,7 +118,6 @@ LN_INSTANCE(2)
 LN_INSTANCE(3)
 LN_INSTANCE(4)
 LN_INSTANCE(6)
-LN_INSTANCE(8)
 
 // y = relu(y + bias) in place over the contiguous fp16 [rows, n], one
 // 8-wide chunk a thread (chunks = rows n / 8, cpr = n / 8 a row). x < 0 ?

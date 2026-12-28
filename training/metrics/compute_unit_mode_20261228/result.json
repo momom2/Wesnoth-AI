@@ -1,0 +1,151 @@
+{
+ "same_bits": true,
+ "best_ms": {
+  "old": {
+   "forward": 210.59,
+   "both": 1141.34
+  },
+  "new": {
+   "forward": 178.4,
+   "both": 1047.06
+  }
+ },
+ "share": {
+  "forward": 0.8471,
+  "both": 0.9174
+ },
+ "serving": {
+  "what": "serving",
+  "options": "-O3 -mcumode",
+  "batches": 20,
+  "tokens": 0,
+  "ms_a_batch": {
+   "apart": 147.26,
+   "fused": 144.96
+  },
+  "from_float32": {
+   "apart": {
+    "logit": 0.0045642852783203125,
+    "value": 0.0004343986511230469
+   },
+   "fused": {
+    "logit": 0.004310131072998047,
+    "value": 0.0007838606834411621
+   }
+  }
+ },
+ "rows": [
+  {
+   "what": "attention",
+   "options": "-O3",
+   "time_steps": 236,
+   "rows": 395587,
+   "sha256": "111c6fee8fb3cfb1e001e7dc4bbd1b5d7aefac0b8ac417c5d36f67d0031f3eff",
+   "ms": {
+    "forward": [
+     210.68,
+     217.21,
+     217.17,
+     217.17,
+     217.03
+    ],
+    "both": [
+     1141.58,
+     1141.57,
+     1142.64,
+     1144.85,
+     1142.54
+    ]
+   }
+  },
+  {
+   "what": "attention",
+   "options": "-O3 -mcumode",
+   "time_steps": 236,
+   "rows": 395587,
+   "sha256": "111c6fee8fb3cfb1e001e7dc4bbd1b5d7aefac0b8ac417c5d36f67d0031f3eff",
+   "ms": {
+    "forward": [
+     178.4,
+     185.46,
+     185.46,
+     185.49,
+     185.59
+    ],
+    "both": [
+     1047.43,
+     1047.26,
+     1047.43,
+     1048.26,
+     1047.06
+    ]
+   }
+  },
+  {
+   "what": "attention",
+   "options": "-O3 -mcumode",
+   "time_steps": 236,
+   "rows": 395587,
+   "sha256": "111c6fee8fb3cfb1e001e7dc4bbd1b5d7aefac0b8ac417c5d36f67d0031f3eff",
+   "ms": {
+    "forward": [
+     178.56,
+     185.39,
+     185.35,
+     185.26,
+     185.47
+    ],
+    "both": [
+     1047.87,
+     1047.66,
+     1047.94,
+     1047.97,
+     1048.5
+    ]
+   }
+  },
+  {
+   "what": "attention",
+   "options": "-O3",
+   "time_steps": 236,
+   "rows": 395587,
+   "sha256": "111c6fee8fb3cfb1e001e7dc4bbd1b5d7aefac0b8ac417c5d36f67d0031f3eff",
+   "ms": {
+    "forward": [
+     210.59,
+     217.43,
+     216.14,
+     216.9,
+     216.94
+    ],
+    "both": [
+     1141.34,
+     1143.14,
+     1143.68,
+     1142.11,
+     1143.12
+    ]
+   }
+  },
+  {
+   "what": "serving",
+   "options": "-O3 -mcumode",
+   "batches": 20,
+   "tokens": 0,
+   "ms_a_batch": {
+    "apart": 147.26,
+    "fused": 144.96
+   },
+   "from_float32": {
+    "apart": {
+     "logit": 0.0045642852783203125,
+     "value": 0.0004343986511230469
+    },
+    "fused": {
+     "logit": 0.004310131072998047,
+     "value": 0.0007838606834411621
+    }
+   }
+  }
+ ]
+}
