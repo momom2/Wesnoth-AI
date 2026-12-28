@@ -13,6 +13,11 @@ hash is not MIRRORED_SHA256: a kernel changed anywhere but in the values
 read here is read again against the mirror first, and the hash updated
 with it. SITES pairs each index dq_bounds.check computes with the line of
 the source it mirrors (tests/test_dq_bounds.py checks every one is there).
+
+The template's LIFE flag (2026-12-28, wesnoth_ai/hip_turns.py) is false in
+every kernel read here: the key loop then ends at the segment's length, the
+rows' lives are never read, and the flag's own shared array (LIFE_ARRAYS) is
+not used. hip_turns' kernels, which set it, are not mirrored.
 """
 from __future__ import annotations
 
@@ -25,8 +30,10 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 INT_MIN, INT_MAX = -2 ** 31, 2 ** 31 - 1
-MIRRORED_SHA256 = "5f167ba8c9bcdcabe064c3b8dc69aca15510dfddcd4364651fcda09320490ef7"
-DKDV = "template <int NT, int KPT, int BQ, int D, bool DIST>"   # where the mirrored code ends
+MIRRORED_SHA256 = "573159b09a912ec38b872d4b688edcac2bf694683fcb63ae9797146ed4f61f0c"
+DKDV = "template <int NT, int KPT, int BQ, int D, bool DIST, bool LIFE = false>"   # where the mirrored code ends
+ARRAYS = ("Bn", "Kn", "Kp", "Ks", "Tb", "Vs")       # attn_bwd_dq's shared arrays
+LIFE_ARRAYS = ("Kl",)                               # those the LIFE flag adds: unused without it, so the compiler drops them
 # The dq entry points' parameters in order and the element type the kernel
 # reads each through ("int" and "float": passed by value). The entry
 # without the term takes the first 18.
@@ -46,7 +53,7 @@ SITES = {
     "cu[seg], cu[seg + 1]": "const int start = cu[seg], n = cu[seg + 1] - start;",
     "q0": "const int q0 = blockIdx.x * BQ;",
     "Tb[i], tab[hd * DIST_ENTRIES + i]":
-        "for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];",
+        "for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i] * (LIFE ? LOG2E : 1.f);",
     "Bn[tid][e] = 0.f": "for (int e = 0; e < DIST_ENTRIES; ++e) Bn[tid][e] = 0.f;",
     "qi": "const int qi = q0 + r * NT + tid;",
     "pos[start + qi]": "qn[r] = (DIST && active[r]) ? pos[start + qi] : DIST_NOWHERE;",
@@ -66,8 +73,8 @@ SITES = {
     "k[start + j0]": "if (j0 < n) a = ((const h8*)(k + (long long)(start + j0) * sk + hd * D))[c];",
     "k[start + j0 + 1]": "if (j0 + 1 < n) b = ((const h8*)(k + (long long)(start + j0 + 1) * sk + hd * D))[c];",
     "Kp[jj][c * 8] =": "store_pairs(&Kp[jj][c * 8], a, b);",
-    "Kn[j], pos[start + kb + j]":
-        "for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;",
+    "Kn: j": "for (int j = tid; (DIST || LIFE) && j < BK; j += NT) {",
+    "Kn[j], pos[start + kb + j]": "if (DIST) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;",
     "Ks[j][c * 4]": "const h8 kk = *(const h8*)&Ks[j][c * 4];",
     "Vs[j][c * 4]": "const h8 vv = *(const h8*)&Vs[j][c * 4];",
     "Kn[j]": "const int kn = DIST ? Kn[j] : 0;",
@@ -163,8 +170,9 @@ def read_source(module_source: str) -> Source:
                 values[key].extend(g for g in found.groups() if g and re.fullmatch(r"-?\d+|\(.*\)", g.strip()))
                 ln = ln[:len(ln) - len(ln.lstrip())] + pattern.sub(blank, ln.strip())
         out.append(ln)
-    if sorted(s[0] for s in shared) != ["Bn", "Kn", "Kp", "Ks", "Tb", "Vs"]:
+    if sorted(s[0] for s in shared) != sorted(ARRAYS + LIFE_ARRAYS):
         raise NotMirrored(f"attn_bwd_dq's shared arrays are {[s[0] for s in shared]}")
+    shared = [s for s in shared if s[0] not in LIFE_ARRAYS]
     if {key: len(v) for key, v in values.items()} != {"nowhere": 1, "entries": 1, "far": 2, "none": 1} \
             or len(set(values["far"])) != 1:
         raise NotMirrored(f"the term's constants are not where the mirror reads them: {values}")

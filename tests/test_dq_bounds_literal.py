@@ -97,7 +97,7 @@ def literal(k: dq_mirror.Kernel, L: dq_bounds.Launch) -> dict:
                                 h8("o", row * a["so"] + hdx * D + c * 8)
                             keep("delta", hdx * a["ls"] + row)    # delta[(long long)hd * ls + row] = dsum;
                             keep("lse", hdx * a["ls"] + row)      # lr[r] = lse[(long long)hd * ls + row] * LOG2E;
-                for kb in range(0, n, bk):            # for (int kb = 0; kb < n; kb += BK) {
+                for kb in range(0, n, bk):            # for (int kb = 0; kb < kend; kb += BK) { (kend is n without LIFE)
                     kn = [None] * bk
                     for tid in range(nt):
                         for i in range(tid, bk * CH, nt):
