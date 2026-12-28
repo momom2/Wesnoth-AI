@@ -314,3 +314,15 @@ against the copy and 92 for it: 52 Elo less, with a standard error of 17. So her
 a nat of distance costs about 150 Elo. By the first test's rule (+130 to +170) the
 plain form neither passes nor fails; the third test takes the place of its longer
 teaching.
+
+**The third test, a forecast for its match** (written at step 800 of 1,000, at 15:37,
+before the match). The held-out distance:
+
+| step | 0 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 |
+|---|---|---|---|---|---|---|---|---|---|
+| the weights | 0.504 | 0.200 | 0.179 | 0.169 | 0.160 | 0.155 | 0.152 | 0.149 | 0.148 |
+| their average | 0.504 | 0.242 | 0.193 | 0.173 | 0.163 | 0.156 | 0.152 | 0.149 | 0.148 |
+
+At 150 Elo a nat, a copy at 0.147 nats plays about 22 under its teacher: +188, with one
+standard deviation of about 17 (the price of a nat is known to a third, and both matches
+have their dice).
