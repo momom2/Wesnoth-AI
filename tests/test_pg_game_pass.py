@@ -457,9 +457,9 @@ def test_a_stopped_pass_goes_on_from_its_partial_save_to_the_same_result(tmp_pat
     out = tmp_path / "grad.pt"
     partial = partial_of(out)
 
-    def made(lam=1.0, games_of=records):
+    def made(games_of=records, **weight):
         p = GamePass(games.checkpoint, games_of, CPU, GamePassConfig(streams=2, group_decisions=40, fp16=True,
-                                                                     lam=lam, played_memories=played))
+                                                                     played_memories=played, **weight))
         p.loss_scale = LossScale(growth_interval=2)
         return p
 
@@ -589,8 +589,16 @@ def test_the_weight_can_read_both_sides_estimates(tmp_path):
     uncut gradient under those weights. It records the option, the
     weights' mean square, and what it is at lambda 1 over the own
     estimates, as without the option."""
+    from tools.game_record import GameRecordLog
     from tools.pg_positions import positions_of, read_record
     games, records, z = _games_with_results(tmp_path)
+    rng = np.random.default_rng(3)
+    for path in records.values():                    # a fresh network's estimates are all near 0
+        rec = read_record(path)
+        for d in rec["decisions"]:
+            d["v"] = float(rng.uniform(-0.9, 0.9))
+        path.unlink()
+        GameRecordLog(path).write(rec)
     lam = 0.9
     config = {"streams": 2, "group_decisions": 40, "recompute": True, "lam": lam}
     result = _run(games, records, both_estimates=True, **config)
@@ -598,7 +606,7 @@ def test_the_weight_can_read_both_sides_estimates(tmp_path):
     names = result["names"]
     ref = _flat(_reference(games, records, z, lam=lam, both=True), names)
     assert torch.allclose(_flat(result["total"], names), ref, rtol=1e-4, atol=1e-6 * float(ref.abs().max()))
-    assert not torch.allclose(_flat(alone["total"], names), ref, rtol=1e-2, atol=1e-3 * float(ref.abs().max()))
+    assert float((_flat(alone["total"], names) - ref).norm()) > 0.05 * float(ref.norm())
     weights = []
     for game, path in records.items():
         sides = positions_of(read_record(path), *games.vocab, game=game).sides
