@@ -259,3 +259,25 @@ def test_the_worker_processes_build_the_same_positions():
             assert not any(_differs(p.raw, q.raw) or _differs(p.masks, q.masks)
                            for p, q in zip(a.sides[side], b.sides[side]))
     pool.close()
+
+
+def test_a_turn_forms_positions_hold_what_each_decision_adds_to_its_turn():
+    import itertools
+
+    from wesnoth_ai.turn_form import whole_turn
+    from wesnoth_ai.turn_rows import rows_of
+    games = _games()
+    game, path = next(iter(games.records.items()))
+    whole, steps = (positions_of(read_record(path), *games.vocab, game=game, near=near) for near in (0, 5))
+    for side in (1, 2):
+        at = 0
+        for _, turn in itertools.groupby(whole.sides[side], key=lambda p: p.turn):
+            turn = list(turn)
+            of = steps.sides[side][at:at + len(turn)]
+            at += len(turn)
+            want, got = whole_turn([p.raw for p in turn], 5), rows_of([p.step for p in of])
+            assert got.rows == want.rows and np.array_equal(got.hex_death, want.hex_death)
+            assert all(np.array_equal(a, b) for a, b in zip(got.hex_rows, want.hex_rows, strict=True))
+            assert not any(_differs(a, b) for a, b in zip(got.raws, want.raws, strict=True))
+            assert all(p.raw is None and p.logp == q.logp and p.turn == q.turn for p, q in zip(of, turn))
+        assert at == len(steps.sides[side]) > 0

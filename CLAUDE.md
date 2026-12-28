@@ -323,10 +323,9 @@ The user's, with dates. Ask before acting against one.
   - `fp16_weights.py`: the packed trunk's linears read their float16
     weights from the model's frozen copy under the passes' float16
     autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).
-  - `tables.py`: rows read from a table at most 512 a call, so that the
-    card gives their whole gradient, and the same each time (`look_up`,
-    `Table`); rows of a tensor taken more than once, their gradient summed in
-    one fixed order (`take_rows`).
+  - `tables.py`: rows read from a table or a tensor more than once, whose
+    gradient the card gives whole, and the same each time (`look_up`,
+    `Table`, `take_rows`): torch's own ways do not.
   - The turn form, a side's turn read as one sequence
     (`docs/turn_sequence_prereg_20261228.md`): `turn_rows.py`, the rows that
     each decision adds and those it puts out of force; `turn_form.py`, the

@@ -65,6 +65,18 @@ def test_on_a_rocm_build_the_copy_waits_before_and_after(monkeypatch, calls):
     assert calls == ["wait", ("copy", "ordinary", "waited for"), "wait"]
 
 
+def test_a_rocm_process_whose_copies_run_in_the_kernels_queue_waits_for_none(monkeypatch, calls):
+    monkeypatch.setattr(torch.version, "hip", "7.0")
+    monkeypatch.setattr(host_copy, "_copies_run", False)                        # put back after the test
+    assert not host_copy.let_copies_run({}) and copies_wait(CUDA)
+    assert host_copy.let_copies_run({"PAL_DISABLE_SDMA": "1"})
+    assert not copies_wait(CUDA) and not host_copy.reads_wait(CUDA, {})
+    to_device(_Host(calls), CUDA)
+    to_device(_Host(calls), CUDA, pin=False)               # from ordinary memory the runtime would wait
+    copy_into(_Dst(calls, CUDA), "the host's values")
+    assert calls == ["pin", ("copy", "pinned", "not waited for")] * 2 + [("copy into", "the host's values")]
+
+
 def test_on_a_cuda_build_the_copy_is_pinned_and_not_waited_for(monkeypatch, calls):
     monkeypatch.setattr(torch.version, "hip", None)
     assert not copies_wait(CUDA)

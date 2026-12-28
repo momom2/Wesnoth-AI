@@ -242,8 +242,9 @@ def test_the_heads_read_each_hex_by_its_row_in_force(pointer, monkeypatch):
 @pytest.mark.parametrize("structure", [{}, {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True}])
 def test_the_kept_rows_give_the_whole_turns_answers(structure):
     """Turns of several lengths asked decision by decision, a batch holding
-    whichever are still open, in a table so small that it grows and that
-    blocks move: every answer and every memory is the whole turn's."""
+    whichever are still open, in a table so small that it grows: every answer
+    and every memory is the whole turn's, whether a turn that is over is closed
+    by itself or with the others' next decisions."""
     from wesnoth_ai.turn_cache import KeptTurn, TurnCache
     from wesnoth_ai.turn_rows import TurnBuilder
     encoder, _, whole = _pair(layers=2, **structure)
@@ -255,33 +256,39 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
     memory = _some_memory(whole, len(turns))
     want = [_read(encoder, whole, [t], memory[i:i + 1]) for i, t in enumerate(turns)]
     cache = TurnCache(whole, CPU, rows=256)
-    from wesnoth_ai import turn_cache
-    kept, builders, asked, moved = {}, {}, 0, 0
-    entering = list(range(len(turns)))
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(turn_cache, "SPARE", 0)
-        while entering or kept:
-            for i in entering[:3]:                       # three more turns begin with each batch
-                kept[i], builders[i] = KeptTurn(), TurnBuilder(NEAR)
-            begin, entering = entering[:3], entering[3:]
-            live = sorted(kept, key=lambda i: (i * 7) % 5)                  # not in the order they began
-            steps = [builders[i].add(turns[i][len(builders[i])].raw) for i in live]
-            read = [i for i in live if i in begin]
-            starts = {i: kept[i].start for i in live if i not in begin}
-            out = cache.decide(encoder.embed_staged(encoder.stage_raws([s.raw for s in steps], device=CPU)),
-                               [kept[i] for i in live], steps,
-                               MemoryBatch(padded=memory[read], counts=[64] * len(read)) if read else None)
-            moved += sum(kept[i].start != at for i, at in starts.items())
-            for b, i in enumerate(live):
-                _same(want[i][0], len(builders[i]) - 1, _one(out, b))
-                asked += 1
-            over = [i for i in live if len(builders[i]) == len(turns[i])]
-            if over:
-                written = cache.close([kept.pop(i) for i in over], MemoryBatch(padded=memory[over], counts=[64] * len(over)))
-                for w, i in zip(written, over):
-                    assert torch.allclose(w, want[i][1][0], atol=2e-5)
-    assert asked == sum(map(len, turns)) and moved > 5 and cache.rows > 256
-    assert cache._blocks.free == [(0, cache.rows)] and not cache._held.any()                 # every row was given back
+    kept, builders, asked = {}, {}, 0
+    entering, over, ended, closed = list(range(len(turns))), [], {}, {True: 0, False: 0}
+
+    def read_by(some):
+        return MemoryBatch(padded=memory[some], counts=[64] * len(some)) if some else None
+
+    def left(written, by_itself):
+        for w, i in zip([] if written is None else written, over, strict=True):
+            assert torch.allclose(w, want[i][1][0], atol=2e-5)
+            closed[by_itself] += 1
+    while entering or kept:
+        for i in entering[:3]:                           # three more turns begin with each batch
+            kept[i], builders[i] = KeptTurn(), TurnBuilder(NEAR)
+        begin, entering = entering[:3], entering[3:]
+        live = sorted(kept, key=lambda i: (i * 7) % 5)                      # not in the order they began
+        steps = [builders[i].add(turns[i][len(builders[i])].raw) for i in live]
+        out, written = cache.decide(encoder.embed_staged(encoder.stage_raws([s.raw for s in steps], device=CPU)),
+                                    [kept[i] for i in live], steps, read_by([i for i in live if i in begin]),
+                                    [ended[i] for i in over], read_by(over))
+        left(written, False)
+        for b, i in enumerate(live):
+            _same(want[i][0], len(builders[i]) - 1, _one(out, b))
+            asked += 1
+        over = [i for i in live if len(builders[i]) == len(turns[i])]
+        ended = {i: kept.pop(i) for i in over}
+        in_force = np.concatenate([cache._free, *(t.rows for t in [*kept.values(), *ended.values()])])
+        assert np.array_equal(np.sort(in_force), np.arange(cache.rows))      # every place is one row's, or free
+        if over and (len(over) > 1 or not (entering or kept)):
+            left(cache.close(list(ended.values()), read_by(over)), True)
+            over = []
+    assert asked == sum(map(len, turns)) and cache.rows > 256
+    assert sum(closed.values()) == len(turns) and all(closed.values())
+    assert len(cache._free) == cache.rows                                    # every row was given back
 
 
 def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
@@ -326,6 +333,39 @@ def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
         return np.concatenate(out)
 
     assert np.allclose(play(True), play(False), atol=1e-6)
+
+
+def test_a_batch_may_be_launched_before_the_last_one_is_finished():
+    """Two sides' decisions in turn, each launched while the other's last is
+    on the device: every answer and every memory read is what the server
+    gives that finishes one before it launches the next."""
+    from types import SimpleNamespace
+
+    from tools.serve_turns import TurnAsk, TurnStore, launch_turns
+    from wesnoth_ai.turn_rows import TurnBuilder
+    encoder, _, whole = _pair(layers=1)
+    server = SimpleNamespace(_model=whole, _device=CPU, _encoder=encoder, _use_bf16=lambda: False)
+    turns = [t for t in _turns(_suite().games) if len(t) > 1][:4]
+    asks = []
+    for side, mine in enumerate((turns[:2], turns[2:])):
+        for number, turn in enumerate(mine, 1):
+            builder = TurnBuilder(NEAR)
+            asks += [(side, number, at, TurnAsk(step=builder.add(p.raw), key=side, number=number, at=at, log=at == 0),
+                      p.masks) for at, p in enumerate(turn)]
+    asks.sort(key=lambda a: (a[1], a[2], a[0]))                 # the two sides take turns
+
+    def play(ahead):
+        store, flying, out = TurnStore(whole, CPU), [], []
+        for side, _, _, ask, masks in asks:
+            flying.append(launch_turns(server, store, [side], [ask], [masks], event=True))
+            if len(flying) > ahead:
+                out.append(flying.pop(0).finish())
+        return out + [f.finish() for f in flying]
+
+    for (a, read_a), (b, read_b) in zip(play(0), play(1), strict=True):
+        assert np.array_equal(a.extras["value"], b.extras["value"]) and read_a.keys() == read_b.keys()
+        assert np.array_equal(a.compact[0].prior, b.compact[0].prior)
+        assert all(np.array_equal(read_a[k], read_b[k]) for k in read_a)
 
 
 def test_a_batch_that_fails_among_the_open_turns_is_no_refusal(monkeypatch):

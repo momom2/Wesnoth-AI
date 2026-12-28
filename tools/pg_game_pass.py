@@ -189,7 +189,7 @@ from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameE
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.turn_draw import draw_turns, side_logs, turns_in  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
-from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
+from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
@@ -231,6 +231,7 @@ class GamePassConfig:
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     turn_share: float = 1.0                 # the turns learned from, as a share of the pass's time (turn_draw.py)
+    loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -334,12 +335,15 @@ class GamePass:
         games = {g.file for group in self.groups for g in group}
         self.loader = PositionLoader({g: records[g] for g in games}, dict(self.encoder.unit_type_to_id),
                                      dict(self.encoder.faction_to_id), workers=config.workers,
-                                     verify=config.verify, unit_row_version=self.encoder.unit_row_version)
+                                     verify=config.verify, unit_row_version=self.encoder.unit_row_version,
+                                     near=self.model.turn_form)
         cuda = device.type == "cuda"
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
-        self.loss_scale = LossScale() if config.fp16 else None
+        self.loss_scale = None
+        if config.fp16:
+            self.loss_scale = LossScale() if config.loss_scale is None else LossScale.after(config.loss_scale)
         # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
                                recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
@@ -754,6 +758,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--slots", type=int, default=defaults.slots, help="the memory size the player played at")
     ap.add_argument("--workers", type=int, default=defaults.workers, help="replay processes")
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
+    ap.add_argument("--loss-scale-from", type=Path, default=None, metavar="GRAD_JSON",
+                    help="under --fp16, start at the loss scale at which the pass of this report ended")
     ap.add_argument("--packed-trunk", action="store_true",
                     help="the packed trunk (tools/pg_pass.py); default: the trunk the forward picks")
     ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
@@ -794,6 +800,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if why:
             log.error("PG_GAME_PASS_NOT_STARTED %s", why)
             return 1
+        let_copies_run()                                   # a part is staged while the card computes the one before
     records = game_records(args.games)
     if args.limit_games > 0:
         records = dict(list(records.items())[:args.limit_games])
@@ -802,7 +809,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
-                            played_memories=args.played_memories, turn_share=args.turn_share)
+                            played_memories=args.played_memories, turn_share=args.turn_share,
+                            loss_scale=None if args.loss_scale_from is None
+                            else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
     partial = partial_of(args.out)
     try:
         result = GamePass(args.checkpoint, records, torch.device(args.device), config).run(partial)

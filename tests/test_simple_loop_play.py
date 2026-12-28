@@ -28,6 +28,64 @@ def test_the_past_self_is_a_pure_draw_that_covers_the_pool():
         slp.draw_past([], 7, 1)
 
 
+def test_the_two_sets_at_once_are_one_tool_and_a_short_set_plays_again_alone(tmp_path):
+    """Under --sets-at-once one tool plays both sets, by the command lines
+    each has alone; a set left short is then played again by itself."""
+    alone, both = FakeTools(), AtOnce(short="games_past")
+    for name in ("one", "two"):
+        (tmp_path / name).mkdir()
+    one, two = _loop(tmp_path / "one", alone, "--max-rounds", "1"), _loop(tmp_path / "two", both, "--max-rounds", "1",
+                                                                         "--sets-at-once")
+    assert one.run() == two.run() == 0
+    played = [(n, c) for n, c in both.calls if "games" in n]
+    assert [n for n, _ in played] == ["round 1 games", "round 1 games (past) again"]
+    cmd = played[0][1]
+    assert cmd[0] == slp.AT_ONCE and cmd.count(slp.AND) == 1
+    at = cmd.index(slp.AND)
+    want = {n: [str(x).replace(str(tmp_path / "one"), str(tmp_path / "two")) for x in c] for n, c in alone.calls}
+    assert [slp.PLAYER, *cmd[1:at]] == want["round 1 games (self)"]
+    assert [slp.PLAYER, *cmd[at + 1:]] == want["round 1 games (past)"] == played[1][1]
+
+
+@pytest.mark.parametrize("ends, rc", [((4, 0), 4), ((0, 4), 4), ((4, 7), 7), ((3, 0), 3)])
+def test_sets_at_once_end_with_the_first_end_that_is_not_a_plays_own(tmp_path, monkeypatch, ends, rc):
+    """The program plays its sets side by side: each waits for the other to
+    have begun."""
+    player = tmp_path / "player.py"
+    player.write_text("import sys, time, pathlib\n"
+                      "me, other, rc = sys.argv[1:]\n"
+                      "pathlib.Path(me).write_text('')\n"
+                      "end = time.time() + 60\n"
+                      "while not pathlib.Path(other).exists() and time.time() < end:\n"
+                      "    time.sleep(0.02)\n"
+                      "sys.exit(int(rc) if pathlib.Path(other).exists() else 99)\n", encoding="utf-8")
+    monkeypatch.setattr(slp, "PLAYER", str(player))
+    a, b = str(tmp_path / "a"), str(tmp_path / "b")
+    assert slp.main([a, b, str(ends[0]), slp.AND, b, a, str(ends[1])]) == rc
+
+
+class AtOnce(FakeTools):
+    """Plays sets at once as the program does, the set in the folder `short`
+    three games short."""
+
+    def __init__(self, short, **kw):
+        super().__init__(**kw)
+        self.short = short
+
+    def __call__(self, out, name, cmd, *rest, **kw):
+        if cmd[0] != slp.AT_ONCE:
+            return super().__call__(out, name, cmd, *rest, **kw)
+        self.calls.append((name, list(cmd)))
+        at = cmd.index(slp.AND)
+        for one in (cmd[1:at], cmd[at + 1:]):
+            super().__call__(out, name, [slp.PLAYER, *one], *rest, **kw)
+            self.calls.pop()
+            folder = Path(_flag(one, "--outdir"))
+            for p in sorted(folder.glob("game_*.json"))[:3] if folder.name == self.short else []:
+                p.unlink()
+        return 1
+
+
 class TimedOut(FakeTools):
     """The first `plays` plays of its self-play set have their first `n`
     games killed past their time, as run_elo_batch records them: a result

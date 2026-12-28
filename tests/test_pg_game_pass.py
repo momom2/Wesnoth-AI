@@ -225,6 +225,32 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_uncut_gradient(tmp
 
 
 @needs_core
+def test_a_pass_goes_on_from_the_loss_scale_the_one_before_ended_at(tmp_path):
+    """So a run of passes looks for its scale once, not once a pass; after
+    enough finite groups in a row, counted across passes, it doubles."""
+    from tools.pg_game_pass import main
+    from tools.pg_loss_scale import GROWTH_INTERVAL
+    games, records, _ = _games_with_results(tmp_path)
+    found = _run(games, records, streams=2, fp16=True, scale=2.0 ** 127)["loss_scale"]
+    assert found["overflows"] > 0
+    after = _run(games, records, streams=2, fp16=True, loss_scale=found)
+    assert after["loss_scale"]["overflows"] == 0
+    assert {g["scale"] for g in after["groups"]} == {found["scale"]}
+
+    def told(out, *more):
+        folder = next(iter(records.values())).parent
+        assert main(["--checkpoint", str(games.checkpoint), "--games", str(folder), "--out", str(tmp_path / f"{out}.pt"),
+                     "--device", "cpu", "--fp16", "--streams", "2", *more]) == 0
+        return json.loads((tmp_path / f"{out}.json").read_text(encoding="utf-8"))
+    first = told("first")
+    report = {"loss_scale": {**first["loss_scale"], "scale": 64.0, "finite_run": GROWTH_INTERVAL - 1}}
+    (tmp_path / "before.json").write_text(json.dumps(report), encoding="utf-8")
+    second = told("second", "--loss-scale-from", str(tmp_path / "before.json"))
+    assert [g["scale"] for g in second["groups"]] == [64.0] + [128.0] * (len(first["groups"]) - 1)
+    assert second["loss_scale"]["growths"] == 1 and second["norm"] == pytest.approx(first["norm"], rel=1e-5)
+
+
+@needs_core
 def test_the_walk_refuses_memories_that_are_not_the_plays(tmp_path):
     """One side's rows a decision late, or one of its rows the one before
     it: what the pass writes at a decision is not what the file has the next
@@ -274,17 +300,14 @@ def test_a_group_whose_memories_the_play_did_not_keep_has_two_forwards(tmp_path,
 
 @needs_core
 @pytest.mark.parametrize("packed", [True, False])
-def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, monkeypatch, packed):
+def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, packed):
     """On a GPU index_select's backward adds a row's gradients in the order
-    it reaches them, and an embedding's may lose some of a call's that reads
-    more than tables.READS rows, so that a step taken again from a save
-    would not come out the same. The end-turn row is read once for each
-    game-side, a kind's once for each of its tokens, a map column's once for
-    each of its hexes. The heads' padded indices read rows twice too, but
-    those reads carry no gradient."""
-    from wesnoth_ai import tables
+    it reaches them, and an embedding's may lose some of a long call's, so
+    that a step taken again from a save would not come out the same. The
+    end-turn row is read once for each game-side, a kind's once for each of
+    its tokens, a map column's once for each of its hexes. The heads' padded
+    indices read rows twice too, but those reads carry no gradient."""
     from tools.pg_game_pass import GamePass, GamePassConfig
-    monkeypatch.setattr(tables, "READS", 100)                # these maps are small
     games, records, _ = _games_with_results(tmp_path)
     p = GamePass(games.checkpoint, records, CPU, GamePassConfig(streams=4, group_decisions=10 ** 6, packed=packed))
     loss, _ = p._forward_group(p.groups[0])
@@ -297,28 +320,29 @@ def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, mon
             twice.append(len(read) - len(read.unique()))
         return hook
 
-    seen, todo, reads = set(), [loss.grad_fn], []
+    seen, todo, names = set(), [loss.grad_fn], set()
     while todo:
         node = todo.pop()
         if node is None or node in seen:
             continue
         seen.add(node)
         todo += [n for n, _ in node.next_functions]
+        names.add(node.name())
         if node.name() == "IndexSelectBackward0":
             node.register_prehook(count_repeats_of(node._saved_index))
-        elif node.name() == "EmbeddingBackward0":
-            reads.append(node._saved_indices.numel())
     loss.backward()
     assert len(p.groups[0]) > 1 and twice and not any(twice)
-    assert max(reads) == 100
+    assert "_TakeOfFewBackward" in names and "EmbeddingBackward0" not in names
 
 
-def test_a_long_lookup_reads_what_index_select_reads():
-    from wesnoth_ai.tables import READS, look_up
+@pytest.mark.parametrize("rows", [7, 700])
+def test_a_long_lookup_reads_what_index_select_reads(rows):
+    from wesnoth_ai.tables import SHORT, look_up
+    assert (rows > SHORT) == (rows == 700)                    # the two ways a gradient is summed
     rng = torch.Generator().manual_seed(7)
-    index = torch.randint(0, 7, (2 * READS + 90,), generator=rng)
+    index = torch.randint(0, rows, (1114,), generator=rng)
     weigh = torch.randn(len(index), 5, generator=rng)
-    ours, plain = (torch.randn(7, 5, generator=torch.Generator().manual_seed(8), requires_grad=True) for _ in range(2))
+    ours, plain = (torch.randn(rows, 5, generator=torch.Generator().manual_seed(8), requires_grad=True) for _ in range(2))
     assert torch.equal(look_up(ours, index), plain.index_select(0, index))
     assert torch.equal(look_up(ours, index.view(2, -1)), look_up(ours.detach(), index).view(2, -1, 5))
     (look_up(ours, index) * weigh).sum().backward()

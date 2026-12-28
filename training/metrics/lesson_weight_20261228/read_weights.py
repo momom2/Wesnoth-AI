@@ -65,7 +65,7 @@ class Reading(GamePass):
         """The group's gradient under each weight added to `sums` [weight][parameter]; whether they were finite, and
         the squared differences of the log probabilities from the logged ones."""
         rows = [self.loader.side(g.file, g.side) for g in group]
-        sides = [turns_of(r, [0.0] * len(r), None, self.model.turn_form) for r in rows]
+        sides = [turns_of(r, [0.0] * len(r)) for r in rows]
         w = [[np.split(np.asarray(of, dtype=np.float32), np.cumsum([len(t.positions) for t in s])[:-1])
               for of, s in zip(weight, sides)] for weight in self.weights_of(group, rows)]
         first = self.model.initial_memory(self.config.slots).to(self.device)[None]
