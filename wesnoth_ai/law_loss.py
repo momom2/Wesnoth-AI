@@ -31,6 +31,7 @@ from wesnoth_ai.model_output import weapon_logits_for, weapon_slots
 from wesnoth_ai.own_loss import _log_softmax_masked
 from wesnoth_ai.packed_trunk import FlatLayout
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_MOVE, KIND_RECRUIT, PackedMasks
+from wesnoth_ai.tables import add_rows
 
 
 @dataclass(slots=True)
@@ -200,14 +201,14 @@ def law_kl(out, batch: ChoiceBatch) -> torch.Tensor:
     row_kl = _term(p_target, q.target, batch.row_ok)                               # [rows]
     if batch.hit_row.numel():
         hit = p_target[batch.hit_row, batch.hit_target].exp() * _term(p_weapon, q.weapon, q.weapon_ok)
-        row_kl = row_kl.index_add(0, batch.hit_row, hit)
+        row_kl = row_kl + add_rows(hit, batch.hit_row, len(row_kl))
     # A row counts with the probability that the law reaches it: its actor's, and a unit's type's.
     b, a = batch.row_b, batch.row_actor
     kind = batch.row_kind.clamp_max(KIND_MOVE)
     reach = p_actor[b, a] + torch.where(batch.row_kind <= KIND_MOVE, p_type[b, a, kind], torch.zeros_like(p_actor[b, a]))
     per_actor = p_actor.exp() * _term(p_type, q.type, batch.type_ok)
     total = _term(p_actor, q.actor, batch.actor_ok) + per_actor.sum(dim=1)
-    return total.index_add(0, b, reach.exp() * row_kl)
+    return total + add_rows(reach.exp() * row_kl, b, len(total))
 
 
 def value_kl(value_logits: torch.Tensor, batch: ChoiceBatch) -> torch.Tensor:

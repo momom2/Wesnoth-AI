@@ -17,6 +17,10 @@ backwards do not repeat then, or do not give the whole gradient (torch
   (EmbeddingBackwardKernel.cu).
 So a read that will be trained through is made in calls of one batch each.
 The values read are the same to the bit.
+
+Where the rows read are many more than a table's, `take_rows` and `add_rows`
+sum by torch.segment_reduce instead: one thread a number, in the order of the
+reads (SegmentReduce.cu).
 """
 from __future__ import annotations
 
@@ -35,7 +39,15 @@ def look_up(table: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
     return rows.view(*index.shape, table.shape[1])
 
 
-class _Rows(torch.autograd.Function):
+def _summed(values: torch.Tensor, index: torch.Tensor, rows: int) -> torch.Tensor:
+    """[rows, ...]: the sum of the rows of `values` by their number in `index`,
+    in order, in float32."""
+    times = torch.zeros(rows, dtype=torch.int64, device=index.device).index_add_(0, index, torch.ones_like(index))
+    in_order = values.index_select(0, torch.argsort(index, stable=True))
+    return torch.segment_reduce(in_order.float(), "sum", lengths=times)
+
+
+class _Take(torch.autograd.Function):
     @staticmethod
     def forward(ctx, x, index):
         ctx.save_for_backward(index)
@@ -44,18 +56,30 @@ class _Rows(torch.autograd.Function):
 
     @staticmethod
     def backward(ctx, grad):
-        index, = ctx.saved_tensors
-        times = torch.zeros(ctx.rows, dtype=torch.int64, device=index.device).index_add_(0, index, torch.ones_like(index))
-        in_order = grad.index_select(0, torch.argsort(index, stable=True))
-        return torch.segment_reduce(in_order.float(), "sum", lengths=times).to(grad.dtype), None
+        return _summed(grad, ctx.saved_tensors[0], ctx.rows).to(grad.dtype), None
+
+
+class _Add(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, values, index, rows):
+        ctx.save_for_backward(index)
+        return _summed(values, index, rows).to(values.dtype)
+
+    @staticmethod
+    def backward(ctx, grad):
+        return grad.index_select(0, ctx.saved_tensors[0]), None, None
 
 
 def take_rows(x: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
-    """`x.index_select(0, index)` for an `index` that reads rows many times: the
-    gradients of a row's reads are added in the order of the reads, by one
-    thread a number (SegmentReduce.cu), so the sum comes out the same each
-    time."""
-    return _Rows.apply(x, index)
+    """`x.index_select(0, index)`, whose gradient comes out the same each time
+    however often a row is read."""
+    return _Take.apply(x, index)
+
+
+def add_rows(values: torch.Tensor, index: torch.Tensor, rows: int) -> torch.Tensor:
+    """`zeros(rows, ...).index_add(0, index, values)`, which comes out the same
+    each time."""
+    return _Add.apply(values, index, rows)
 
 
 class Table(nn.Embedding):

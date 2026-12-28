@@ -328,6 +328,23 @@ def test_a_long_lookup_reads_what_index_select_reads():
 
 
 @needs_core
+def test_rows_taken_and_added_in_a_fixed_order_are_index_selects_and_index_adds():
+    from wesnoth_ai.tables import add_rows, take_rows
+    gen = torch.Generator().manual_seed(0)
+    index = torch.randint(0, 40, (900,), generator=gen)
+    index[index == 7] = 8                                             # a row that nothing reads
+    x, y = torch.randn(41, 5, generator=gen), torch.randn(900, 5, generator=gen)
+    for ours, theirs, at, cotangent in ((take_rows, lambda t, i: t.index_select(0, i), x, y),
+                                        (lambda t, i: add_rows(t, i, 41), lambda t, i: torch.zeros(41, 5).index_add(0, i, t), y, x)):
+        a, b = at.clone().requires_grad_(), at.clone().requires_grad_()
+        got, want = ours(a, index), theirs(b, index)
+        assert torch.allclose(got, want, atol=1e-5)
+        got.backward(cotangent)
+        want.backward(cotangent)
+        assert torch.allclose(a.grad, b.grad, atol=1e-5) and a.grad.dtype == a.dtype
+    assert add_rows(y[:, 0].half(), index, 41).shape == (41,) and add_rows(y[:0], index[:0], 3).eq(0).all()
+
+
 def test_recomputing_each_step_in_the_backward_pass_changes_no_bit_of_the_gradient(tmp_path):
     """The same groups with each step's forward recomputed in the backward
     pass, its inputs staged a second time and the memories it read copied
