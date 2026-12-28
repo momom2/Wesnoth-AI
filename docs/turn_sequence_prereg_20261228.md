@@ -163,6 +163,93 @@ passes; under +130 it fails; in between, one longer teaching. The distance is
 reported and is no verdict. The cost is about two hours of the card, with the
 run stopped again.
 
+### Departure 1: the second form is not taught to step 300
+
+*Written on 2026-12-28 at 14:16, before the stop, with the second form at step
+40.*
+
+The refresh does not help. At step 300 its held-out distance is 0.411 nats, the
+plain form's 0.413; on the same batches its distance is 0.99 to 1.00 of the plain
+form's all along. By rule 2 the test would end after the second form.
+
+**The cause**, read on the processor over two held-out game-sides (433
+decisions). The heads read two kinds of rows: the actors' (with the global row)
+and the hexes'. Each can be taken from the turn form, or from the same network
+reading the decision alone:
+
+| distance from the teacher, nats | before the teaching | the plain form, taught |
+|---|---|---|
+| the turn's actors, the turn's hexes (the form itself) | 1.404 | 0.277 |
+| the turn's actors, hexes read alone | 0.398 | 0.165 |
+| actors read alone, the turn's hexes | 0.995 | 0.256 |
+| both read alone | 0.025 | 0.143 |
+
+So the lack is where it was thought to be, in the hexes' rows: up to date they
+would bring the taught network from 0.277 to 0.165, next to the 0.143 that its
+short teaching costs it even when it reads each decision alone. What fails is the
+remedy: one new attention, learnt from nothing, does not do in 300 steps what the
+trunk's layers do.
+
+**What does it without any teaching** is to read more hexes again with the
+trunk's own layers. The teacher's weights put in the turn form, by how far from a
+changed unit the hexes are read again:
+
+| hexes read again within | 1 | 2 | 3 | 4 | 5 | 6 | 8 | all |
+|---|---|---|---|---|---|---|---|---|
+| distance, nats | 1.37 | 1.10 | 0.75 | 0.57 | 0.33 | 0.25 | 0.16 | 0.02 |
+| rows a decision (without the memory's) | 76 | 86 | 97 | 110 | 124 | 139 | 167 | 435 |
+
+The second form (within 2, and the refresh) follows the same line: 0.79 to 0.84
+of the plain form's distance on its first 40 batches, for 1.6 times the time. Its
+other 260 steps would say little more, so it is stopped here, and the plain
+form's match is played now (rule 4). The third test is registered below once the
+table is read on more game-sides.
+
+## Third test: more hexes read again
+
+*Registered on 2026-12-28 at 14:25, before it runs, while the plain form's match
+plays.*
+
+**The table on ten held-out game-sides** (2,535 decisions; the teacher's weights
+put in the turn form, nothing taught):
+
+| hexes read again within | 1 | 3 | 4 | 5 |
+|---|---|---|---|---|
+| distance, nats | 1.396 | 0.856 | 0.661 | 0.489 |
+| of it, which unit | 0.387 | 0.183 | 0.145 | 0.110 |
+| of it, which hex | 1.002 | 0.668 | 0.512 | 0.375 |
+| rows a decision (without the memory's) | 72 | 94 | 108 | 124 |
+
+(Here the kind and the hex are read for the unit that played, which stands for a
+draw from the teacher's law.)
+
+**The form.** The turn form as in the first test, without the refresh, whose
+layer is dropped. The hexes within 5 of a unit that changed are read again: as
+far as most units walk in a turn, and so as far as what a unit does to the hexes
+around it reaches. It reads 1.7 times the rows of the first test's form, and 3.5
+times fewer than the form in use. Nothing in the code is new: the radius is a
+number that the checkpoint carries.
+
+**The teaching** is the first test's, on the same games in the same order, with
+one thing changed: the learning rate rises to 3e-5, not 1e-4. The start is three
+times nearer the teacher than the first test's was, and at 1e-4 a turn's first
+decision, where both forms compute the same thing, lost a tenth of a nat that a
+short teaching did not win back.
+
+**The match** is the first test's: 800 games of the average against the
+reference, whatever the distance (`run_test.py --parts wide wide_match`, from the
+branch `exp/turn-radius`).
+
+**What decides** is the match, as before: at +170 or more, with a teaching time a
+decision at most half of the simple loop's pass (15 ms), the form passes; under
++130 it fails; in between, one longer teaching. The distance and its parts are
+reported and are no verdict. The cost is about an hour and a half of the card for
+the teaching and ten minutes for the match, in the stop that is under way.
+
+**If it passes,** the larger network is taught in this form, as the registration
+says above. The plain form's match is read beside it: the smaller radius is
+faster, and may be enough if it plays as well.
+
 ## Results
 
 The test runs on 2026-12-28 from commit 65f86e8a, with the run stopped at step
