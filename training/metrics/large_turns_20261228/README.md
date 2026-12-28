@@ -9,6 +9,10 @@ many it takes its layers in turn.
 
 *Read:* the time a decision, the memory at its highest, and how far each
 setting's gradient is from the first's (float16 rounds each setting otherwise).
+The first setting is taken again at the end: the same bits, which the faster
+mode's rule asks of a step taken again (departure 16). Then one group's gradient
+under the profiler, each launch waited for (`--profile`): where the time goes, for
+the speed work after this.
 
 *Decides:* the run's two settings (`TURN_ROWS` and `IN_TURN_FROM` in
 `training/metrics/large_network_20261204/chain_20261207.py`): the fastest whose

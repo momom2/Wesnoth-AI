@@ -6,9 +6,15 @@ holds and whether it takes its layers in turn (README.md).
 
 Run it as the runs' passes are (the copies in the kernels' queue), at a stop of
 the run. OUT/result.json takes each setting's reading as it comes.
+
+--profile ROWS IN_TURN_FROM: in place of the settings, where one group's
+gradient spends its time at this one, by operation (OUT/profile.json). Run that
+with AMD_SERIALIZE_KERNEL=3, under which an operation's time on the processor is
+its kernel's on the card.
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -28,6 +34,24 @@ from wesnoth_ai.turn_form import turn_form_of  # noqa: E402
 SETTINGS = ((2_500, 2_750), (4_000, 2_750), (4_000, 4_500), (6_000, 2_750), (6_000, 4_500), (12_000, 2_750))
 
 
+def profile(p: TeachPass, out: Path, cuda: bool) -> None:
+    groups = p.group_gradients()
+    next(groups)                                               # the pool filled, the kernels compiled
+    if cuda:
+        torch.cuda.synchronize()
+    with torch.profiler.profile(activities=[torch.profiler.ProfilerActivity.CPU]) as prof:
+        k, _, grad, r, seconds = next(groups)
+        del grad
+    ops = sorted(prof.key_averages(), key=lambda e: -e.self_cpu_time_total)
+    rows = [{"op": e.key, "calls": e.count, "ms": round(e.self_cpu_time_total / 1e3, 2)} for e in ops[:60]]
+    told = {"group": k, "decisions": r["decisions"], "rows": r["rows"], "forwards": r["steps"], "seconds": seconds,
+            "all_ops_ms": round(sum(e.self_cpu_time_total for e in ops) / 1e3, 1), "ops": rows}
+    (out / "profile.json").write_text(json.dumps(told, indent=1) + "\n", encoding="utf-8")
+    print({x: y for x, y in told.items() if x != "ops"}, flush=True)
+    for row in rows[:40]:
+        print(f"{row['ms']:9.1f} ms {row['calls']:7d}  {row['op']}", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out", type=Path)
@@ -39,8 +63,11 @@ def main() -> int:
     ap.add_argument("--near", type=int, default=1)
     ap.add_argument("--groups", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=12.0, help="no setting starts later than this")
+    ap.add_argument("--profile", type=int, nargs=2, default=None, metavar=("ROWS", "IN_TURN_FROM"))
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = ap.parse_args()
+    if args.profile and args.device == "cuda" and os.environ.get("AMD_SERIALIZE_KERNEL") != "3":
+        ap.error("the profile needs AMD_SERIALIZE_KERNEL=3")
     begun, device, cuda = time.time(), torch.device(args.device), args.device == "cuda"
     args.out.mkdir(parents=True, exist_ok=True)
     records, players = round_games(args.run, args.round, args.round)
@@ -56,13 +83,16 @@ def main() -> int:
         network[1].hex_refresh.out.weight.normal_(std=0.01, generator=torch.Generator(device).manual_seed(0))
     result = {"laws": laws, "settings": []}
     first = None
-    for rows, in_turn_from in (*SETTINGS, SETTINGS[0]):
+    for rows, in_turn_from in ([args.profile] if args.profile else (*SETTINGS, SETTINGS[0])):
         if time.time() - begun > 60 * args.minutes:
             print("out of time: the settings left are not read", flush=True)
             break
         config = GamePassConfig(streams=4, group_decisions=2600, workers=0, fp16=cuda, recompute=True, packed=True,
                                 recompute_layers_from=in_turn_from, turn_rows=rows)
         p = TeachPass(network, records, players, device, config, "read_card", args.out / "laws")
+        if args.profile:
+            profile(p, args.out, cuda)
+            return 0
         if cuda:
             torch.cuda.empty_cache()
             torch.cuda.reset_peak_memory_stats()
