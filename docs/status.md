@@ -16,15 +16,23 @@ where things stand.
 
 - **The user is away** for days or weeks since 2026-12-28. The session works
   alone on the training's effectiveness and speed and on better algorithms
-  for self-play (their words: CLAUDE.md, "Rulings in force").
+  for self-play (their words: CLAUDE.md, "Rulings in force"). The order of the
+  work, what each piece should bring and the test that tells:
+  `docs/work_plan_20261228.md`. What it rests on: four readings of where the
+  time goes (`training/metrics/speed_survey_20261228/`), measurements of how
+  noisy the lesson is (`training/metrics/lesson_noise_20261228/`) and a summary
+  of the literature (`docs/literature_20261228.md`). The first piece is a
+  network that reads a turn's board once and not at every decision, tested on
+  the small network (`docs/turn_sequence_prereg_20261228.md`).
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
   parameters), taught on the stored games of the small loop's rounds 609
   to 1027, in legs of 1,000 steps with a match after each as a reading
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   **It ends after the match at step 15,000, between January 2 and 4, and the
-  network then plays its own games** (departure 25: on 2026-12-28 the user
-  asked for a plan to switch earlier, and when). No match's reading ends it.
+  network then plays its own games** (departure 25, in the run since
+  2026-12-28 at 10:03, from step 10,735: that day the user asked for a plan to
+  switch earlier, and when). No match's reading ends it.
   - It had taken 10,000 steps on 2026-12-27 at 12:06 (10,390,760
     decisions, at chunk 341 of the stored games' 838). Against the
     reference, sampling, its last weights read -750.7 ± 54.0 Elo after

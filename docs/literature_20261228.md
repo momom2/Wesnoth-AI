@@ -1,0 +1,82 @@
+# What the literature says about this training, as of 2026-12-28
+
+A summary of six surveys made that day (self-play algorithms, noise and credit,
+optimisation, use of data, games whose turn is a chain of actions, speed). It
+keeps what bears on a decision here. Marks: **shown** in controlled comparisons;
+**used** by strong systems without a comparison; **ours**, a calculation or an
+inference for this project. The order of work that follows from it is in
+`docs/work_plan_20261228.md`.
+
+## Where this project stands
+
+The strongest recent players of long games with hidden information use the same
+kind of algorithm as this one: self-play policy gradients with a win estimate
+and no search in training (Stratego, arXiv 2511.07312; Generals.io, arXiv
+2606.23348; Dou Dizhu). They saw a billion decisions or more; the larger network
+here will see about a million a day. So what limits this training is the noise
+of each game's lesson and the time of the backward pass, not the theory of
+equilibria. (ours)
+
+## What helps, by strength of evidence
+
+1. **The backward pass on part of the decisions.** Generals.io kept the 25% of
+   decisions with the largest advantages and ended 243 Elo above keeping all, at
+   equal hours, five seeds a setting. Two other systems do the same, and Stratego
+   too. All of them are biased: they drop the rest. The unbiased form draws a
+   decision with a probability in proportion to the size of its gradient and
+   divides by it. **Shown** (the biased form); proven (the unbiased one).
+   *Here:* 18 to 25% more noise at a quarter of the decisions, by our own games.
+2. **An average of the weights plays; the raw weights learn.** Generals.io: ahead
+   at every checkpoint after the start of three runs, by 65 Elo on average.
+   Window 1 to 10% of the run. **Shown.** *Here:* the larger network's average
+   plays its matches already; self-play does not use one yet.
+3. **A step that shrinks,** about as one over the round's number, or is cut when
+   gains stop. The five strongest game players read all do it. Its mechanism is
+   noise in the steps, which is what holds the small network's plateau here.
+   **Used**, and shown in supervised training.
+4. **A strong teacher's whole law on the learner's own games, with a weight that
+   fades** ("kickstarting", arXiv 1803.03835): a large student with a small
+   teacher reached the teacher's level in a tenth of the frames and ended 43%
+   above it. With a constant weight it stayed below. **Shown**, in other games.
+   *Here:* the test of October closed 100 of 105 Elo in this form.
+5. **Taking the dice out exactly.** The simulator knows each fight's odds, so the
+   win estimate after the roll less its mean over the outcomes can be taken off
+   the lesson with no bias. It cuts the error of measured strength by 18 to 85%
+   in poker and backgammon (AIVAT, arXiv 1612.06915), and in backgammon it broke
+   a plateau of learning. **Shown** for measuring, once for learning. Nobody has
+   published it for self-play policy gradients. *Here:* fights are 17% of the
+   squared changes of the win estimate, so at most that much.
+6. **A win estimate of its own network, seeing both sides, taught on many
+   rounds.** Unbiased, as long as it sees what the player saw as well. Results
+   are uneven: large in three strategy or simulation games, one to four points of
+   win rate in card games, nothing in one careful mahjong test. **Mixed.** It can
+   be tried on stored games first.
+7. **A lower weight for later changes in the policy's lesson** (λ of 0.5 to 0.95
+   a decision, or a decay counted in turns) than in the win estimate's target.
+   **Used** by all; few comparisons. It trades noise for bias.
+8. **A pull towards the network's own recent average** in place of a bonus for
+   random play. Shown in small games only.
+
+## What it does not support here
+
+Leagues, exploiters and more past opponents; several passes over the same games;
+larger batches for their own sake; another optimizer for its own sake; a bonus
+for random play from a strong start; search as the teacher; learned models of the
+game, since the simulator is exact; hindsight credit; cutting a game into pieces.
+
+## Speed
+
+- The published rates for this family of cards are 5 to 20% above what the pass
+  reaches in products, and two to three times above in attention.
+- **The largest possible gain needs another input:** read the position once a
+  turn and add short rows for what changed. The support is indirect (language
+  models live from it). Nobody has published it for a game of this kind. This is
+  piece A of the plan.
+- Sparse products, fast matrix multiplication, reversible layers and 8-bit or
+  bf16 numbers do not fit this card or this network.
+
+## A sober yardstick
+
+Self-play policy gradients from an already strong chess network, without search,
+gained 10 to 17 Elo, each with an error of 8, and only with a pull towards the
+start or a tuned temperature. Gains here will be slow whatever the method.

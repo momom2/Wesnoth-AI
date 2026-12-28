@@ -13,6 +13,9 @@ leg records and runbooks (index in `archive/README.md`).
 | document | what it is |
 |---|---|
 | status.md | the project's state: the reference player and its lineage, the self-play rounds' results, the open questions, compute |
+| work_plan_20261228.md | the order of the work while the user is away, from 2026-12-28: each piece, what it should bring, the test that tells |
+| literature_20261228.md | what the literature says about this training, as of 2026-12-28, and what it does not support here |
+| turn_sequence_prereg_20261228.md | a side's turn read as one sequence, tested on the small network: the form, the numbers that decide |
 | simple_loop_prereg_20261117.md | the simple loop's pre-registration (2026-11-17): what runs, what is measured, the numbers that decide, the kill criteria, and its departures |
 | input_facts_prereg_20261125.md | the new inputs and the end of the attack from a distance, the simple loop's departure 10, switched in at round 545 |
 | audit_fixes_prereg_20261125.md | three fixes from the blind-spot audit, and a fourth: the simple loop's departure 11, switched in at round 609 |
