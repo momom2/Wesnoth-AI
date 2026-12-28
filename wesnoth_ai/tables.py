@@ -56,8 +56,7 @@ class _TakeOfFew(_Take):
     def backward(ctx, grad):
         index, = ctx.saved_tensors
         reads = grad.new_zeros((ctx.rows, len(index))).scatter_(0, index[None], 1)
-        with torch.autocast(grad.device.type, enabled=False):
-            return reads @ grad, None
+        return reads @ grad, None                   # in the gradient's own type: no backward here runs under autocast
 
 
 class _Add(torch.autograd.Function):
