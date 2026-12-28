@@ -437,6 +437,11 @@ _HIP_NAMES = ("amdhip64_7.dll", "amdhip64_6.dll", "amdhip64*.dll", "libamdhip64.
 _RTC_NAMES = ("hiprtc0*.dll", "libhiprtc.so")
 
 
+# `-mcumode`: a work group stays on one compute unit of its pair and uses that unit's half of the shared memory, whose
+# two halves then serve two groups at once (training/metrics/compute_unit_mode_20261228/README.md).
+COMPILE_OPTIONS = ("-O3", "-mcumode")
+
+
 def compile_source(arch: str, source: str, name: str = "wesnoth_kernels.hip") -> bytes:
     """`source` compiled by hiprtc for `arch`: the code object's bytes."""
     rtc = _rocm_library(_RTC_NAMES)
@@ -446,7 +451,7 @@ def compile_source(arch: str, source: str, name: str = "wesnoth_kernels.hip") ->
     _check_rtc(rtc.hiprtcCreateProgram(ctypes.byref(prog), source.encode(), name.encode(),
                                        0, None, None), "hiprtcCreateProgram")
     try:
-        opts = [f"--offload-arch={arch}".encode(), b"-O3"]
+        opts = [f"--offload-arch={arch}".encode(), *(o.encode() for o in COMPILE_OPTIONS)]
         r = rtc.hiprtcCompileProgram(prog, len(opts), (ctypes.c_char_p * len(opts))(*opts))
         if r != 0:
             size = ctypes.c_size_t()

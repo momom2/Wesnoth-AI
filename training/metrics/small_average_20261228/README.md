@@ -33,4 +33,25 @@ either: that is the user's.
 
 ## Results
 
-(To be written as they come.)
+Both matches played on 2026-12-28, 13:11 to 13:42, 800 decisive games each, no
+game without a result, served in fp16 (`result/`).
+
+| match | Elo | games won |
+|---|---|---|
+| against round 1040's network, both sampling | −20.8 ± 12.3 | 376 of 800 |
+| against the reference, sampling | +209.6 ± 14.6 | 616 of 800 |
+
+**The average is not better: round 1040's network stays the teacher.** The first
+match is under +15 (and under zero). Against the reference the average reads the
+very number round 1040's network reads on the same seeds. That is chance and not
+the same games: 62 of the 800 last as many turns; 101 games lost by round 1040's
+network are won by the average, and 101 the other way round.
+
+**What it says beyond that.** The arithmetic of
+`training/metrics/speed_survey_20261228/algorithm.md` gave an average 11 to 25
+Elo over its members, from the noise that the steps leave in the weights. This
+average reads −21 ± 12 against a member's successor and 0 ± 12 on the reference's
+scale. So the noise in the weights costs little strength here. Two things follow
+for self-play: an average as the network that plays is dropped from the plan
+until something speaks for it, and a smaller step is not to be expected to free
+much strength when the matches flatten.
