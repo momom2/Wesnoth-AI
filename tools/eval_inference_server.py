@@ -818,7 +818,7 @@ def main(argv: List[str]) -> int:
     memory = None
     if model.turn_form:
         from tools.serve_turns import TurnStore
-        memory = TurnStore(model, device)
+        memory = TurnStore(model, device, games=args.max_batch)
     elif args.server_memory and int(getattr(model, "memory_slots", 0) or 0):
         from tools.serve_stage import ServerMemory
         memory = ServerMemory(model, device)

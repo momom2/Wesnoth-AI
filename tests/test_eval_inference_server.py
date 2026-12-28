@@ -521,6 +521,41 @@ def test_a_batch_that_cannot_be_finished_leaves_the_next_answered():
         svc.stop()
 
 
+def test_states_lost_on_a_retry_stop_the_service():
+    """A batch is refused as a whole; asked again alone, one of its requests
+    loses what the server keeps: that is no fault of the one request."""
+    from tools.serve_loop import StateLost
+
+    def fails(requests):
+        raise (ValueError("one of the two") if len(requests) > 1 else StateLost("half read"))
+    svc, address, _ = _service(window_s=0.25, max_batch=8, health=lambda: None, on_forward=fails)
+    try:
+        replies = _send_together(address, [11, 13])
+        assert all(r[1] is None and "half read" in r[2] for r in replies.values())
+        assert "half read" in svc.fatal
+    finally:
+        svc.stop()
+
+
+def test_a_connection_that_closed_before_its_batch_is_not_answered():
+    """A worker dies while its requests wait: the server has let go of what it
+    kept for them, and answering them would hold new states for nobody."""
+    asked, released = [], []
+    svc, address, _ = _service(window_s=0.6, max_batch=8, retried=asked, release=released.append)
+    gone, stays, got = Client(address), Client(address), {}
+    try:
+        gone.send_bytes(_request(13))
+        time.sleep(0.2)                                 # read, and its batch still open
+        gone.close()
+        _wait_for(lambda: released)
+        stays.send_bytes(_request(5))
+        _read_reply(stays, got, "stays").join(10)
+        assert got == {"stays": (5, [10])} and asked == [[5]]
+    finally:
+        stays.close()
+        svc.stop()
+
+
 def test_a_retry_skips_a_connection_that_closed_while_its_batch_ran():
     """A batch fails at its completion after one of its clients has gone,
     its memory states released: the retries one at a time serve only the

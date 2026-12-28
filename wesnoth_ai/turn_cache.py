@@ -44,7 +44,9 @@ log = logging.getLogger("turn_cache")
 
 # The places a turn's block has beyond its first decision's rows: enemies come into sight and hexes with them.
 SPARE = 96
-# The memory the table starts with, in MB; it grows by half when a block does not fit.
+# The rows the table starts with for each game in flight, about one open turn's, or its memory in MB where their number
+# is not known. It grows by half when a block does not fit: once where a server plays both sides of its games.
+ROWS_A_GAME = 600
 START_MB = 640
 _NONE = np.zeros(0, dtype=np.int64)
 

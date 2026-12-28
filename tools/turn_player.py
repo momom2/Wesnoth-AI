@@ -23,6 +23,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Deque, Dict, Optional, Tuple
 
+import numpy as np
+
 from tools.raw_player import RawPolicyPlayer, model_memory_slots
 from tools.serve_turns import TurnAsk
 from wesnoth_ai.turn_rows import TurnBuilder
@@ -52,6 +54,7 @@ class TurnPlayer(RawPolicyPlayer):
             raise ValueError(f"a turn-form network of {slots} memory slots plays with all of them, not "
                              f"{self.memory_slots}")
         self._sides: Dict[Tuple[str, int], _Side] = {}
+        self._read: Dict[str, Tuple[int, np.ndarray]] = {}      # by game, the side to move and what its new turn read
 
     def _forward(self, base, encoded, game_label: str, game_state):
         side, turn = int(game_state.global_info.current_side), int(game_state.global_info.turn_number)
@@ -66,7 +69,7 @@ class TurnPlayer(RawPolicyPlayer):
             step=step, key=held.key, number=held.number, at=len(held.builder) - 1, over=self._ended(),
             log=self.log_memories and begins))
         if self.log_memories and begins:
-            self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(output.memory.numpy())
+            self._read[game_label] = (side, output.memory.numpy())
         return output
 
     def _ended(self) -> Tuple[Tuple[int, int], ...]:
@@ -80,7 +83,11 @@ class TurnPlayer(RawPolicyPlayer):
                 return tuple(out)
 
     def _log_memory(self, game_label: str, output) -> None:
-        """Nothing for each decision: the turn's memory is kept at its first."""
+        """The turn's memory, with its first decision's entry and no other: a
+        turn that logs no decision is none to the pass."""
+        if game_label in self._read:
+            side, read = self._read.pop(game_label)
+            self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(read)
 
     def select_action(self, game_state, *, game_label: str = "default", sim=None) -> Dict:
         action = super().select_action(game_state, game_label=game_label, sim=sim)
@@ -91,5 +98,6 @@ class TurnPlayer(RawPolicyPlayer):
 
     def drop_pending(self, game_label: str) -> None:
         super().drop_pending(game_label)
+        self._read.pop(game_label, None)
         for key in [k for k in self._sides if k[0] == game_label]:
             del self._sides[key]
