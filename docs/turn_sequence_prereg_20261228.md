@@ -108,6 +108,84 @@ tenth to its nineteenth. Reading the hexes again up to two and three hexes away
 brings the mean to 0.99 and 0.76, for 90 and 102 rows a decision. The teaching
 has to close that gap; the untaught numbers only say where it starts.
 
+## Second test: the hexes brought up to date before the choice
+
+*Registered on 2026-12-28 at 12:43, before it runs and while the first test
+teaches (step 430 of 1,000).*
+
+**What the first test shows so far.** The held-out distance falls from 1.52
+nats at the start to 0.470, 0.433, 0.413 and 0.397 at steps 100 to 400 (the
+weights'; their average reads 0.392), and no longer falls fast. At step 282,
+over six held-out game-sides (1,680 decisions), its parts are:
+
+| | which unit | what kind | which hex | which weapon |
+|---|---|---|---|---|
+| every decision | 0.106 | 0.008 | 0.255 | 0.001 |
+| a turn's first | 0.105 | 0.003 | 0.068 | 0.000 |
+| its 2nd to 4th | 0.100 | 0.005 | 0.141 | 0.000 |
+| its 5th to 9th | 0.105 | 0.008 | 0.240 | 0.001 |
+| its 10th to 19th | 0.113 | 0.010 | 0.367 | 0.001 |
+
+The choice of the unit is no worse late in a turn than at its first decision,
+where the two forms compute the same thing: that part is the disturbance of a
+high learning rate. The choice of the hex gets worse all along the turn. Of the
+teacher's probability on hexes read only at the turn's start the network
+misplaces 25%, and on hexes read again since 9%. So what the form lacks is hexes
+that are up to date when the heads read them.
+
+**The remedy.** Before the heads read a decision's hexes, each hex reads, by one
+attention, the rows that entered with that decision: the units, recruits and
+sightings as they stand now, the global row, the hexes read again
+(`wesnoth_ai/hex_refresh.py`, "the refresh"). What it reads is added to the
+hex's output. The layer's last matrix starts at zero, so the network begins as
+the one without it. For the larger network its arithmetic is about 8% of the
+trunk's at a decision, for the small one 12%. A second form also reads again the
+hexes two steps from a unit that changed, not one (about 90 rows a decision in
+place of 80).
+
+**The test** (`run_test.py --parts forms finish form_match plain_match`, from the
+branch `exp/turn-refresh`):
+1. Each of the two forms is taught to step 300 of the first test's schedule, from
+   the same start, on the same games in the same order. The held-out distance of
+   the weights at step 300 is compared with the plain form's 0.413.
+2. The refresh with the hexes at one step goes on, or the one at two steps if its
+   distance is under nine tenths of the other's. If the one that goes on is not
+   at least a quarter under the plain form's (0.31), the test ends there: the
+   lack is elsewhere.
+3. It is taught to step 1,000, and its average plays the 800-game match of the
+   first test, whatever its distance.
+4. The first test's network plays the same match, to read what a distance costs
+   in strength. Nothing is decided by it.
+
+**What decides** is the match, as in the first test: at +170 or more, with a
+teaching time a decision at most half of the simple loop's pass (15 ms), the form
+passes; under +130 it fails; in between, one longer teaching. The distance is
+reported and is no verdict. The cost is about two hours of the card, with the
+run stopped again.
+
 ## Results
 
-(To be written as they come.)
+The test runs on 2026-12-28 from commit 65f86e8a, with the run stopped at step
+10,793 since 11:44 (`training/metrics/turn_sequence_20261228/run_test.py`).
+
+**The kernels** (11:51, `tools/check_turn_kernels.py`, each launch waited for):
+all checks pass. Against float32 on the processor their outputs and gradients
+stand 1e-4 to 6e-4 apart (the bound: 1e-2). Their times beside those of the
+kernels in use, which compute every pair of rows, on five turns of 1,013 rows
+(48% of the pairs count, 63 to 65% are computed):
+
+| | forward | backward |
+|---|---|---|
+| 12 heads of 32, no distance term (the small network) | 0.98 ms, 1.02 of the time | 2.88 ms, 0.74 |
+| 12 heads of 32, with it | 1.34 ms, 0.77 | 5.05 ms, 0.92 |
+| 16 heads of 64, no distance term | 3.55 ms, 0.71 | 12.40 ms, 0.65 |
+| 16 heads of 64, with it (the larger network) | 3.79 ms, 0.72 | 14.10 ms, 0.58 |
+
+**The laws** (11:51 to 12:19): 702,427 decisions of the 2,652 game-sides in 27.5
+minutes, 2.35 ms a decision, 0.75 GB.
+
+**The first test's match is not played** (12:43, written before the teaching's
+end): the distance stands at 0.39 at step 400 and cannot come under the 0.15 that
+the runner asks for. The part is marked as done, so that the small average's two
+matches, which are registered on their own
+(`training/metrics/small_average_20261228/README.md`), run in the same stop.
