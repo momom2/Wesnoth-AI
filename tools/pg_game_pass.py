@@ -173,7 +173,7 @@ from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_ident
                               save_progress)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
-                                disagreements, foreign_sides, record_facts)
+                                disagreements, foreign_sides, record_facts, start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
@@ -300,11 +300,12 @@ class GamePass:
     def __init__(self, checkpoint_path: Optional[Path], records: Dict[str, Path], device: torch.device,
                  config: GamePassConfig = GamePassConfig(), network=None):
         from tools.eval_provenance import file_sha256
+        pool = start_processes(config.workers)             # they load while this process does
         self.config, self.device, self.records = config, device, records
         self.checkpoint_sha256 = None if network is not None else file_sha256(checkpoint_path)
         self.encoder, self.model = network if network is not None else load_network(checkpoint_path, device)
         self.named = named_model_parameters(self.model, self.encoder)
-        facts = record_facts(dict(records), config.workers)
+        facts = record_facts(dict(records), pool=pool)
         self.sides, self.skipped = self._sides(facts)
         self.lengths = {g: int(f["decisions"]) for g, f in self.sides.items()}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
@@ -313,9 +314,9 @@ class GamePass:
             raise ValueError("the checkpoint played no decision of these games")
         games = {g.file for group in self.groups for g in group}
         self.loader = PositionLoader({g: records[g] for g in games}, dict(self.encoder.unit_type_to_id),
-                                     dict(self.encoder.faction_to_id), workers=config.workers,
-                                     verify=config.verify, unit_row_version=self.encoder.unit_row_version,
-                                     near=self.model.turn_form)
+                                     dict(self.encoder.faction_to_id), verify=config.verify,
+                                     unit_row_version=self.encoder.unit_row_version, near=self.model.turn_form,
+                                     pool=pool)
         cuda = device.type == "cuda"
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)

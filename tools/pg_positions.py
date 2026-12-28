@@ -409,15 +409,30 @@ def servings(facts: Dict[str, Dict[int, dict]]) -> List[Optional[str]]:
     return [next(iter(sides.values()))["serving"] for sides in facts.values() if sides]
 
 
-def record_facts(paths: Dict[str, Path], workers: int = 0) -> Dict[str, Dict[int, dict]]:
-    """`_record_facts` of every game, read on `workers` processes (0: here)."""
+def start_processes(workers: int) -> Optional[ProcessPoolExecutor]:
+    """`workers` processes for `record_facts` and `PositionLoader`, all
+    started now: each takes seconds to import torch. None for 0."""
+    if workers <= 0:
+        return None
+    pool = ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"))
+    for _ in range(workers):
+        pool.submit(int)                   # a pool starts a process when a call finds none idle
+    return pool
+
+
+def record_facts(paths: Dict[str, Path], workers: int = 0,
+                 pool: Optional[ProcessPoolExecutor] = None) -> Dict[str, Dict[int, dict]]:
+    """`_record_facts` of every game, read by `pool`, or without one on
+    `workers` processes of their own (0: here)."""
     games = list(paths)
-    if workers > 0:
-        with ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn")) as pool:
-            facts = list(pool.map(_record_facts, [str(paths[g]) for g in games], chunksize=16))
-    else:
-        facts = [_record_facts(str(paths[g])) for g in games]
-    return dict(zip(games, facts))
+    if pool is None and workers <= 0:
+        return {g: _record_facts(str(paths[g])) for g in games}
+    own = start_processes(workers) if pool is None else None
+    try:
+        return dict(zip(games, (pool or own).map(_record_facts, [str(paths[g]) for g in games], chunksize=16)))
+    finally:
+        if own is not None:
+            own.shutdown()
 
 
 def side_lengths(facts: Dict[str, Dict[int, dict]]) -> Dict[GameSide, int]:
@@ -459,24 +474,19 @@ def refuse_foreign(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, sl
                                f"{slots} slots under {procedure}: {shown}")
 
 
-_W: Dict = {}
-
-
-def _worker_init(settings: Dict) -> None:
-    _W.update(settings)
-
-
-def _build(game: str, path: str) -> GamePositions:
-    return positions_of(read_record(Path(path)), game=game, **_W)
+def _build(game: str, path: str, settings: Dict) -> GamePositions:
+    return positions_of(read_record(Path(path)), game=game, **settings)
 
 
 class PositionLoader:
-    """Games' positions built ahead on `workers` processes (0: on the
-    calling thread, when asked) and kept until `keep_only` drops them.
+    """Games' positions built ahead by `pool` (`start_processes`), which
+    `close` ends, or without one on `workers` processes of its own (0: on
+    the calling thread, when asked), and kept until `keep_only` drops them.
     The other arguments are `positions_of`'s."""
 
     def __init__(self, paths: Dict[str, Path], type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
-                 workers: int = 0, verify: bool = True, luck: bool = False, unit_row_version: int = 1, near: int = 0):
+                 workers: int = 0, verify: bool = True, luck: bool = False, unit_row_version: int = 1, near: int = 0,
+                 pool: Optional[ProcessPoolExecutor] = None):
         self.paths = {g: Path(p) for g, p in paths.items()}
         self.settings = {"type_to_id": type_to_id, "faction_to_id": faction_to_id, "verify": bool(verify),
                          "luck": bool(luck), "unit_row_version": int(unit_row_version), "near": int(near)}
@@ -484,10 +494,7 @@ class PositionLoader:
         # The replay's counts, summed over the games built (each once).
         self.counts: Counter = Counter()
         self._counted: set = set()
-        self._pool = None
-        if workers > 0:
-            self._pool = ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"), initializer=_worker_init,
-                                             initargs=(self.settings,))
+        self._pool = pool if pool is not None else start_processes(workers)
         self.wait_seconds = 0.0
 
     def prefetch(self, games: Iterable[str]) -> None:
@@ -495,7 +502,7 @@ class PositionLoader:
             return
         for g in games:
             if g not in self._games:
-                self._games[g] = self._pool.submit(_build, g, str(self.paths[g]))
+                self._games[g] = self._pool.submit(_build, g, str(self.paths[g]), self.settings)
 
     def game(self, game: str) -> GamePositions:
         got = self._games.get(game)
