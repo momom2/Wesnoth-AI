@@ -45,8 +45,8 @@ from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import ChoiceBatch, Law, choices_of, law_kl, stage_choices, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import READINGS, add_readings, signed_loss, stage_actions  # noqa: E402
-from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
+from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
+from wesnoth_ai.turn_rows import TurnRows, rows_of  # noqa: E402
 
 # The rows a forward holds at most. A turn is about 1,500 rows, the longest of 1,000 games under 10,000.
 ROWS = 12_000
@@ -62,15 +62,14 @@ class _Turn:
     laws: Optional[Sequence[Law]] = None
 
 
-def turns_of(positions: Sequence, weights: Sequence[float], laws: Optional[Sequence[Law]], near: int) -> List[_Turn]:
-    """A game-side's turns, from its positions in play order; `near`: the
-    network's `turn_form`."""
+def turns_of(positions: Sequence, weights: Sequence[float], laws: Optional[Sequence[Law]] = None) -> List[_Turn]:
+    """A game-side's turns, from its positions in play order, each with its `step`."""
     if laws is not None and len(laws) != len(positions):
         raise ValueError(f"{len(laws)} laws for {len(positions)} decisions")
     out, at = [], 0
     for _, group in itertools.groupby(positions, key=lambda p: p.turn):
         ps = list(group)
-        out.append(_Turn(rows=whole_turn([p.raw for p in ps], near), positions=ps, weights=weights[at:at + len(ps)],
+        out.append(_Turn(rows=rows_of([p.step for p in ps]), positions=ps, weights=weights[at:at + len(ps)],
                          laws=None if laws is None else laws[at:at + len(ps)]))
         at += len(ps)
     return out
@@ -150,8 +149,7 @@ class TurnWalk:
         """(a group's summed loss, its readings): per game-side its positions
         in play order, the weight of each, the game-side's result, and the
         teacher's laws where the loss is theirs."""
-        sides = [turns_of(ps, ws, ls, self.model.turn_form)
-                 for ps, ws, ls in zip(positions, weights, laws or [None] * len(positions))]
+        sides = [turns_of(*side) for side in zip(positions, weights, laws or [None] * len(positions))]
         memory = self.model.initial_memory(self.slots).to(self.device)[None].expand(len(sides), -1, -1)
         total = torch.zeros((), device=self.device)
         sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
@@ -192,7 +190,7 @@ class TurnWalk:
         over the game-sides, of how far a memory the walk writes is from the
         one the play read next, in units of a turn's own mean change of it
         (squares; tools/pg_game_pass.py)."""
-        sides = [turns_of(ps, ws, None, self.model.turn_form) for ps, ws in zip(positions, weights)]
+        sides = [turns_of(*side) for side in zip(positions, weights)]
         owed, after = (torch.zeros(len(sides), self.slots, self.model.d_model, device=self.device) for _ in range(2))
         apart, changed = (torch.zeros(len(sides), dtype=torch.float64, device=self.device) for _ in range(2))
         total = torch.zeros((), device=self.device)

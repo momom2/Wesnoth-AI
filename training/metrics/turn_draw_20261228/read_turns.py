@@ -36,7 +36,7 @@ def read_side(p, side, metric, scale):
     """(a line a turn, the side's line), or None where a gradient was not finite."""
     rows = p.loader.side(side.file, side.side)
     weights = [w[0] for w in p.weights_of([side], [rows])]
-    turns = turns_of(rows, [0.0] * len(rows), None, p.model.turn_form)
+    turns = turns_of(rows, [0.0] * len(rows))
     params = [x for _, x in p.named]
     cuts = np.cumsum([len(t.positions) for t in turns])[:-1]
     of_turn = [np.split(np.asarray(w, dtype=np.float32), cuts) for w in weights]
