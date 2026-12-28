@@ -176,7 +176,7 @@ from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameE
                                 disagreements, foreign_sides, record_facts)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
-from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
+from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
@@ -738,6 +738,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if why:
             log.error("PG_GAME_PASS_NOT_STARTED %s", why)
             return 1
+        let_copies_run()                                   # a part is staged while the card computes the one before
     records = game_records(args.games)
     if args.limit_games > 0:
         records = dict(list(records.items())[:args.limit_games])
