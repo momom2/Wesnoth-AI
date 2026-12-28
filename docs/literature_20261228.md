@@ -25,7 +25,8 @@ equilibria. (ours)
    too. All of them are biased: they drop the rest. The unbiased form draws a
    decision with a probability in proportion to the size of its gradient and
    divides by it. **Shown** (the biased form); proven (the unbiased one).
-   *Here:* 18 to 25% more noise at a quarter of the decisions, by our own games.
+   *Here:* 16 to 25% more noise at a quarter of the decisions on the small
+   network's games, 57% on the larger one's, 21% at 35%.
 2. **An average of the weights plays; the raw weights learn.** Generals.io: ahead
    at every checkpoint after the start of three runs, by 65 Elo on average.
    Window 1 to 10% of the run. **Shown.** *Here:* the larger network's average

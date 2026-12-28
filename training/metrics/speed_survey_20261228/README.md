@@ -1,4 +1,4 @@
-# Where the time goes: four readings of 2026-12-28
+# Where the time goes, and what a step learns: five readings of 2026-12-28
 
 Made for the work while the user is away (`docs/work_plan_20261228.md`). Each
 read the project's own code, logs and records, at main 0.64.0, beside the run
@@ -11,6 +11,7 @@ or estimated.
 | `play-time.md` | the play, the matches and the pauses of a round; a turn read as one sequence; reading progress for less |
 | `kernels.md` | what the kernels reach of the card's peak, why, and the designs that would do better, with the two-minute readings that decide between them |
 | `earlier-designs.md` | what was tried in the project for self-play's lesson, and what is still open |
+| `algorithm.md` | what self-play's step computes, its signal and its noise over the small network's 1,040 rounds, why those rounds levelled off, and the levers in order |
 
 Their programs and data (scripts, disassembled kernels, two prototypes of the
 attention) are on the desktop, in `C:/Users/momom2/wesnoth_runs/surveys_20261228/`,
