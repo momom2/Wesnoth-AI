@@ -26,8 +26,8 @@ exit code 1:
 The rates count 4 flops a pair, head and dimension in the forward (Q.K^T and
 P.V) and 2.5 times that in the backward (FlashAttention-2's count), as
 training/metrics/hip_backward_20261029 does. The turns' kernels have two: over
-the pairs that count, which is the work asked for, and over the pairs of the
-tiles they read, which compares with the rate of the kernels in use.
+the pairs that count, which is the work asked for, and over the pairs their
+blocks compute, which compares with the rate of the kernels in use.
 
 No launch may come near the 2 s that reset the display: each call is first
 made on one turn, and the check stops if a batch would then take LIMIT_MS.
@@ -59,7 +59,7 @@ from wesnoth_ai.hip_turns import (
     TurnBackward, TurnForward, Turns, backward_errors, fixed_turns, forward_errors, hip_turn_attention_trainable,
     hip_turn_backward_applies, turn_problem,
 )
-from wesnoth_ai.turn_attention import NEVER
+from wesnoth_ai.turn_attention import NEVER, read_blocks, turn_blocks
 
 SHAPES = ((12, 32), (16, 64))        # (heads, head size): the small network's and the larger one's
 TURNS = (3, 5)                       # turns a batch, the fewest and the most
@@ -68,18 +68,25 @@ LIMIT_MS = 200.0
 
 
 def game_turn(rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
-    """The rows' births and deaths in a turn shaped like the games': the whole
-    board at the first decision (about 460 rows), about 13 decisions of about
-    37 rows each, then a last one of 64. A decision's rows die at the next
-    one, but for 3 that take the place of rows of the board."""
-    board, decisions, replacing = int(rng.integers(440, 481)), int(rng.integers(12, 15)), 3
-    births, deaths = [np.zeros(board, dtype=np.int64)], [np.full(board, NEVER)]
-    replaced = rng.permutation(board)
+    """The rows' births and deaths in a turn shaped like the games', whose
+    hexes are read again within 5 of a unit that changed: the whole board at
+    the first decision (380 hexes and about 95 other rows), about 13 decisions
+    of about 105 rows each, then a last one of 64. A later decision reads a
+    stretch of the board's hexes again, whose rows it replaces, and brings 30
+    others that die at the next one."""
+    hexes, others, decisions = 380, 30, int(rng.integers(12, 15))
+    births, deaths = [np.zeros(hexes, dtype=np.int64)], [np.full(hexes, NEVER)]
+    at = np.stack([np.zeros(hexes, dtype=np.int64), np.arange(hexes)])                  # where each hex's row in force is
     for t in range(1, decisions + 1):
-        n = int(rng.integers(32, 43))
-        births.append(np.full(n, t))
-        deaths.append(np.where(np.arange(n) < replacing, NEVER, t + 1))
-        deaths[0][replaced[replacing * (t - 1):replacing * t]] = t
+        n = int(rng.integers(50, 101))
+        first = int(rng.integers(0, hexes - n))
+        for b, i in at[:, first:first + n].T:
+            deaths[b][i] = t
+        at[:, first:first + n] = np.stack([np.full(n, t), np.arange(n)])
+        births.append(np.full(n + others, t))
+        deaths.append(np.where(np.arange(n + others) < n, NEVER, t + 1))
+    births[0], deaths[0] = np.zeros(hexes + others + 64, dtype=np.int64), np.concatenate(
+        [deaths[0], np.full(others, 1), np.full(64, decisions + 1)])                    # the units, and the memory's rows
     births.append(np.full(64, decisions + 1))
     deaths.append(np.full(64, NEVER))
     return np.concatenate(births), np.concatenate(deaths)
@@ -94,8 +101,9 @@ def game_turns(count: int, heads: int, d: int, device: torch.device, seed: int =
 
 @dataclass
 class Pairs:
-    """Pairs of rows a head: all of the segments', those that count, and those
-    of the tiles that the turns' kernels read."""
+    """Pairs of rows a head: all of the turns', those that count, and those
+    that the turns' kernels compute (a block computes its threads' rows over
+    whole tiles, there or not)."""
     total: float = 0
     counted: float = 0
     forward: float = 0
@@ -105,24 +113,22 @@ class Pairs:
 def pairs_of(turns: Turns, d: int) -> Pairs:
     """`turns`' pairs. The backward's are the mean of its two kernels', by
     their work a pair (dq sums S, dP and dQ, dkdv S, dP, dK and dV)."""
-    out = Pairs()
-    for lo, hi in zip(turns.cu_host[:-1], turns.cu_host[1:]):
-        birth, death, n = turns.birth[lo:hi], turns.death[lo:hi], hi - lo
-        out.total += n * n
-        out.counted += int(((birth[None] <= birth[:, None]) & (birth[:, None] < death[None])).sum())
+    life, cu_host = turns.lives.host, turns.cu_host
 
-        def by_query_block(rows: int, tile: int) -> int:
-            blocks = [(q0, min(q0 + rows, n)) for q0 in range(0, n, rows)]
-            keys = [int(np.searchsorted(birth, birth[end - 1], side="right")) for _, end in blocks]
-            return sum((end - q0) * min(-(-k // tile) * tile, n) for (q0, end), k in zip(blocks, keys))
+    def computed(rows: int, others: np.ndarray, tile: int) -> int:
+        return rows * int((-(-others // tile) * tile).sum())
 
-        def by_key_block(rows: int, tile: int) -> int:
-            blocks = [(k0, min(k0 + rows, n)) for k0 in range(0, n, rows)]
-            return sum((end - k0) * (n - int(np.searchsorted(birth, birth[k0])) // tile * tile) for k0, end in blocks)
+    def by_queries(rows: int, tile: int) -> int:
+        return computed(rows, turn_blocks(life, cu_host, rows).table[:, 3], tile)
 
-        out.forward += by_query_block(_NT * _QPT[d], _BK)
-        out.backward += (3 * by_query_block(_NT * _DQ_QPT[d], _DQ_BK) + 4 * by_key_block(_NT * _KV_KPT[d], _KV_BQ[d])) / 7
-    return out
+    def by_keys(rows: int, tile: int) -> int:
+        table = read_blocks(life, cu_host, rows).table
+        return computed(rows, table[:, 3] - table[:, 2], tile)
+
+    asked = turn_blocks(life, cu_host, 1).table
+    return Pairs(total=float((np.diff(cu_host) ** 2).sum()), counted=float(asked[:, 3].sum()),
+                 forward=by_queries(_NT * _QPT[d], _BK),
+                 backward=(3 * by_queries(_NT * _DQ_QPT[d], _DQ_BK) + 4 * by_keys(_NT * _KV_KPT[d], _KV_BQ[d])) / 7)
 
 
 # ---------------------------------------------------------------------
@@ -176,15 +182,13 @@ def _attentions(turns: Turns, distance: bool) -> Tuple[Dict[str, Attention], Lis
     """The trainable attention of `turns` by the kernels in use and by the
     turns', and the tensors to take its gradient in."""
     leaves = [t.detach().requires_grad_(True) for t in (turns.q, turns.k, turns.v)]
-    rows = turns.cu_host[-1]
+    rows, longest = turns.cu_host[-1], int(np.diff(turns.cu_host).max())
     if not distance:
-        return {"in use": lambda: hip_varlen_attention_trainable(*leaves, turns.cu, turns.max_len, rows),
-                "turns'": lambda: hip_turn_attention_trainable(*leaves, turns.cu, turns.max_len, turns.life,
-                                                               rows=rows)}, leaves
+        return {"in use": lambda: hip_varlen_attention_trainable(*leaves, turns.cu, longest, rows),
+                "turns'": lambda: hip_turn_attention_trainable(*leaves, turns.lives)}, leaves
     term = DistanceTerm(turns.table.detach().requires_grad_(True), turns.places)
-    return {"in use": lambda: hip_distance_attention_trainable(*leaves, turns.cu, turns.max_len, term, rows),
-            "turns'": lambda: hip_turn_attention_trainable(*leaves, turns.cu, turns.max_len, turns.life, term,
-                                                           rows)}, leaves + [term.table]
+    return {"in use": lambda: hip_distance_attention_trainable(*leaves, turns.cu, longest, term, rows),
+            "turns'": lambda: hip_turn_attention_trainable(*leaves, turns.lives, term)}, leaves + [term.table]
 
 
 def _call_ms(attention: Attention, leaves: List[torch.Tensor], g: torch.Tensor, reps: int) -> Tuple[float, float]:
@@ -227,7 +231,7 @@ def time_batch(count: int, heads: int, d: int, distance: bool, device: torch.dev
 
         print(f"    {what:8s}  in use {used:6.2f} ms, {rate(pairs.total, used):4.1f} Tflop/s   turns' {own:6.2f} ms, "
               f"{rate(pairs.counted, own):4.1f} on the pairs that count, {rate(computed, own):4.1f} on the "
-              f"{computed / pairs.total:.0%} computed   {own / used:.2f} of the time", flush=True)
+              f"{computed / pairs.counted:.2f} times as many computed   {own / used:.2f} of the time", flush=True)
 
 
 def run(device: torch.device) -> int:

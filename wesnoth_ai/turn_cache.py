@@ -12,9 +12,8 @@ the hexes in force. The answer is the one the whole turn's forward gives
 rows that enter with a decision take the places of those that stop counting
 with it, so a turn's block stays about as large as its board. Of a hex row's
 output the table keeps what the heads read of it (turn_form.hex_reads), and of
-the other rows' nothing: they leave with the next decision. The kernels ask
-for a turn's rows in order of birth (wesnoth_ai/hip_turns.py); they use it to
-leave out the rows born after the last query, and here none is.
+the other rows' nothing: they leave with the next decision. A new row reads
+its turn's places that hold a row, by their list (wesnoth_ai/hip_turns.py).
 
 A turn's memory is written once the turn is over (`close`): the closing
 block's rows take the memory rows' places and read all that was in force after
@@ -32,12 +31,12 @@ import numpy as np
 import torch
 
 from wesnoth_ai.attention_distance import NO_PLACE_CODE, DistanceTerm
-from wesnoth_ai.hip_turns import hip_turn_applies, hip_turn_attention_cached
+from wesnoth_ai.hip_turns import hip_turn_applies, hip_turn_attention_cached, kept_blocks, told
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
 from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources, packed_trunk
-from wesnoth_ai.turn_attention import NEVER, life_codes, reference_cached_attention
+from wesnoth_ai.turn_attention import reference_cached_attention
 from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, hex_reads, turn_tokens
 from wesnoth_ai.turn_rows import AGE_CLOSING, AGE_FIRST, AGE_LATER, TurnStep
 
@@ -47,7 +46,6 @@ log = logging.getLogger("turn_cache")
 SPARE = 96
 # The memory the table starts with, in MB; it grows by half when a block does not fit.
 START_MB = 640
-_NOBODY = 0                             # the life of a place that holds no row: it counts for no query
 _NONE = np.zeros(0, dtype=np.int64)
 
 
@@ -91,12 +89,13 @@ class _Blocks:
 
 class _Kept:
     """What a forward's attentions read beside the new rows (TurnIndex.kept):
-    the n-th call is the n-th layer's."""
+    the n-th call is the n-th layer's. `rows`: where the new rows are kept;
+    `lists`: for each turn the kept rows in force, the new ones among them."""
 
-    def __init__(self, cache: "TurnCache", rows: torch.Tensor, start: torch.Tensor, count: torch.Tensor,
-                 life: torch.Tensor):
-        self.cache, self.rows, self.start, self.count, self.life = cache, rows, start, count, life
+    def __init__(self, cache: "TurnCache", rows: torch.Tensor, lists: Sequence[np.ndarray]):
+        self.cache, self.rows, self.lists = cache, rows, lists
         self.layer = 0
+        self.blocks = None                              # the kernels' of `lists`, made at the first layer
 
     def attend(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, index: TurnIndex,
                distance: Optional[DistanceTerm]) -> torch.Tensor:
@@ -104,12 +103,12 @@ class _Kept:
         self.layer += 1
         keys.index_copy_(0, self.rows, k)
         values.index_copy_(0, self.rows, v)
-        top = self.life.numel()
-        term = () if distance is None else (distance.table, distance.places, self.cache.places[:top])
-        served = hip_turn_applies(q.device, q.dtype, q.shape[-1], distance is not None)
-        return (hip_turn_attention_cached if served else reference_cached_attention)(
-            q, index.cu_seqlens, index.max_len, index.life, keys[:top], values[:top], self.start, self.count, self.life,
-            *term)
+        term = () if distance is None else (distance.table, distance.places, self.cache.places)
+        if not hip_turn_applies(q.device, q.dtype, q.shape[-1], distance is not None):
+            return reference_cached_attention(q, keys, values, index.cu_host, self.lists, *term)
+        if self.blocks is None:
+            self.blocks, = told([kept_blocks(index.cu_host, self.lists, q.shape[-1])], q.device)
+        return hip_turn_attention_cached(q, keys, values, self.blocks, *term)
 
 
 class TurnCache:
@@ -124,7 +123,7 @@ class TurnCache:
         self.reads: Optional[torch.Tensor] = None       # [rows, width], the hex rows' (turn_form.hex_reads)
         self.places = (torch.full((self.rows,), NO_PLACE_CODE, dtype=torch.int32, device=device)
                        if model.attention_distance else None)
-        self._life = np.full(self.rows, _NOBODY, dtype=np.int32)
+        self._held = np.zeros(self.rows, dtype=bool)    # the places that hold a row in force
         self._blocks = _Blocks(self.rows)
 
     # ---- the tables --------------------------------------------------------
@@ -149,7 +148,7 @@ class TurnCache:
                     held[layer] = self._grown(held[layer])
             self.reads = None if self.reads is None else self._grown(self.reads)
             self.places = None if self.places is None else self._grown(self.places)
-            self._life = np.concatenate([self._life, np.full(more, _NOBODY, dtype=np.int32)])
+            self._held = np.concatenate([self._held, np.zeros(more, dtype=bool)])
             self._blocks.give(old, more)
             log.info("the kept rows' tables grew from %d to %d rows", old, self.rows)
         return at
@@ -163,7 +162,7 @@ class TurnCache:
 
     def drop(self, turn: KeptTurn) -> None:
         """The turn's rows go."""
-        self._life[turn.start:turn.start + turn.room] = _NOBODY
+        self._held[turn.start:turn.start + turn.room] = False
         self._blocks.give(turn.start, turn.room)
         turn.room = turn.used = 0
 
@@ -176,10 +175,10 @@ class TurnCache:
                 old, had = turn.start, turn.room
                 room = n + SPARE
                 turn.start, turn.room = self._block(room), room
-                self._life[turn.start:turn.start + turn.used] = self._life[old:old + turn.used]
-                self._life[turn.start + turn.used:turn.start + room] = _NOBODY
+                self._held[turn.start:turn.start + turn.used] = self._held[old:old + turn.used]
+                self._held[turn.start + turn.used:turn.start + room] = False
                 if had:
-                    self._life[old:old + had] = _NOBODY
+                    self._held[old:old + had] = False
                     self._blocks.give(old, had)
                     moves.append((old, turn.start, turn.used))
         if moves:
@@ -193,12 +192,12 @@ class TurnCache:
     def _places_for(self, turn: KeptTurn, gone: np.ndarray, n: int) -> np.ndarray:
         """`n` places of the turn's block for new rows, those of the rows
         `gone` first. The block has the room (`_make_room`)."""
-        self._life[turn.start + gone] = _NOBODY
+        self._held[turn.start + gone] = False
         free = np.concatenate([turn.free, gone])
         more = max(0, n - len(free))
         taken = np.concatenate([free[:n], np.arange(turn.used, turn.used + more)])
         turn.free, turn.used = free[n:], turn.used + more
-        self._life[turn.start + taken] = life_codes(np.array([turn.decisions]), np.array([NEVER]))[0]
+        self._held[turn.start + taken] = True
         return taken
 
     def _forward(self, turns: Sequence[KeptTurn], places: Sequence[np.ndarray], longs: Sequence[np.ndarray],
@@ -209,15 +208,12 @@ class TurnCache:
         and their distance term."""
         lengths = np.array([len(p) for p in places], dtype=np.int64)
         cu = _exclusive_cumsum(lengths)
-        longs = [np.concatenate([t.start + p for t, p in zip(turns, places)]), *longs]
-        ints = [cu, [t.start for t in turns], [t.used for t in turns], self._life[longs[0]],
-                self._life[:max(t.start + t.used for t in turns)]]
-        rows, *longs = torch.split(to_device(torch.from_numpy(np.concatenate(longs)), self.device), [len(x) for x in longs])
-        cu_d, start, used, qlife, life = torch.split(
-            to_device(torch.from_numpy(np.concatenate(ints).astype(np.int32)), self.device), [len(x) for x in ints])
-        index = TurnIndex(src=None, kind=None, age=None, life=qlife, cu_seqlens=cu_d, cu_host=cu.tolist(),
-                          max_len=int(lengths.max()), closing=None, heads=None,
-                          kept=_Kept(self, rows, start, used, life))
+        longs = [np.concatenate([t.start + p for t, p in zip(turns, places)]), cu, *longs]
+        rows, cu_d, *longs = torch.split(to_device(torch.from_numpy(np.concatenate(longs)), self.device),
+                                         [len(x) for x in longs])
+        lists = [t.start + np.flatnonzero(self._held[t.start:t.start + t.used]) for t in turns]
+        index = TurnIndex(src=None, kind=None, age=None, life=None, cu_seqlens=cu_d.to(torch.int32), cu_host=cu.tolist(),
+                          max_len=int(lengths.max()), closing=None, heads=None, kept=_Kept(self, rows, lists))
         x, distance = tokens_of(index, *longs)
         if distance is not None:
             self.places.index_copy_(0, rows, distance.places)

@@ -23,6 +23,7 @@ from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
 from wesnoth_ai.packed_trunk import EmbeddedStreams
 from wesnoth_ai.tables import look_up
+from wesnoth_ai.turn_attention import TurnLives
 from wesnoth_ai.turn_rows import N_AGES, NEAR, TurnBuilder, TurnLayout, TurnRows, turn_layout
 
 
@@ -45,11 +46,12 @@ class TurnHeadIndex:
 class TurnIndex:
     """A TurnLayout on the compute device (int64 views of one buffer; the
     offsets and the lives int32, as the kernels read them). The trunk reads
-    it as it reads a packed_trunk.PackedIndex."""
+    it as it reads a packed_trunk.PackedIndex. A player's new rows have no
+    lives: `kept` says what each of them reads."""
     src: torch.Tensor
     kind: torch.Tensor
     age: torch.Tensor
-    life: torch.Tensor
+    life: Optional[TurnLives]
     cu_seqlens: torch.Tensor
     cu_host: List[int]
     max_len: int
@@ -67,8 +69,9 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
     src, kind, age, life, cu, close, actor, glob, hex_at, hex_row = torch.split(flat, [len(p) for p in parts])
     heads = TurnHeadIndex(actor=actor, glob=glob, actor_kind=torch.from_numpy(layout.actor_kind), sizes=layout.sizes,
                           A_max=layout.A_max, H_max=layout.H_max, hex_at=hex_at, hex_row=hex_row)
-    return TurnIndex(src=src, kind=kind, age=age, life=life.to(torch.int32), cu_seqlens=cu.to(torch.int32),
-                     cu_host=layout.cu_seqlens.tolist(), max_len=layout.max_len,
+    cu_host = layout.cu_seqlens.tolist()
+    return TurnIndex(src=src, kind=kind, age=age, life=TurnLives(life.to(torch.int32), layout.life, cu_host),
+                     cu_seqlens=cu.to(torch.int32), cu_host=cu_host, max_len=layout.max_len,
                      closing=close if layout.closing is not None else None, heads=heads)
 
 

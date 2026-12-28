@@ -281,7 +281,7 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
                 for w, i in zip(written, over):
                     assert torch.allclose(w, want[i][1][0], atol=2e-5)
     assert asked == sum(map(len, turns)) and moved > 5 and cache.rows > 256
-    assert cache._blocks.free == [(0, cache.rows)] and not cache._life.any()                 # every row was given back
+    assert cache._blocks.free == [(0, cache.rows)] and not cache._held.any()                 # every row was given back
 
 
 def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():

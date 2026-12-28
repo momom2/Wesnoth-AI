@@ -6,8 +6,8 @@ count and is the reference these kernels are checked against), with the
 distance term (wesnoth_ai/attention_distance.py) or without it.
 
 Three ways in:
-- `hip_turn_attention`: whole segments, the queries and the keys the same
-  rows, without a backward;
+- `hip_turn_attention`: whole turns, the queries and the keys the same rows,
+  without a backward;
 - `hip_turn_attention_trainable`: the same with the backward (q, k, v and
   the distance table);
 - `hip_turn_attention_cached`: new rows against the keys and values kept from
@@ -15,17 +15,14 @@ Three ways in:
   player that computes each decision's new rows this way gets what one
   forward over the whole turn gives them.
 
-The kernels are the two modules' templates instantiated with their LIFE flag
+The kernels are the two modules' templates instantiated with their TURN flag
 at the tiling the others have, in modules of their own: the forward and the
 backward, each with the term and without it, built when first asked for. A
-device where one of them fails keeps the rest. A pair that does not count has
-the score minus infinity, so the probability 0, and adds nothing to any
-gradient. Rows are ordered by birth within a segment, and the kernels do not
-read the tiles that hold nothing for a block of rows (in the forward and dq,
-the keys born after its last row; in dkdv, the queries born before its first
-key). In a turn shaped like the games' that leaves out a bit over a third of
-the pairs; the tiles of rows already dead, which hold most of the other pairs
-that do not count, are read (tools/check_turn_kernels.py prints both shares).
+device where one of them fails keeps the rest. The host tells each block of
+rows what it reads (wesnoth_ai/turn_attention.py, `Blocks`), so the forward
+and dq read the pairs that count and no other, but for the last tile of a
+list, and dkdv about a quarter more (tools/check_turn_kernels.py prints the
+shares).
 
 The distance table goes to these kernels as it is. They multiply it by
 log2 e as they load it (their scores are in base 2), so no product of it is
@@ -42,7 +39,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -51,14 +48,14 @@ from torch.autograd.function import once_differentiable
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, DistanceTerm, pair_entries
 from wesnoth_ai.hip_attention_grad import _DQ_QPT, _KV_KPT
 from wesnoth_ai.hip_distance import (
-    _LOG2E, _SELF_TEST_REL, _SELF_TEST_TOL, _built, _Kernels, _offsets, check_term, fixed_problem, tiled_backward,
-    tiled_forward,
+    _LOG2E, _SELF_TEST_REL, _SELF_TEST_TOL, _built, _Kernels, check_term, fixed_problem, tiled_backward, tiled_forward,
 )
-from wesnoth_ai.hip_kernels import (
-    _NT, _QPT, HEAD_DIMS, _check_attention_args, _kernel_view, hip_varlen_applies, launch,
-)
+from wesnoth_ai.hip_kernels import _NT, _QPT, HEAD_DIMS, _kernel_view, hip_varlen_applies, launch
 from wesnoth_ai.host_copy import to_device
-from wesnoth_ai.turn_attention import NEVER, life_codes, reference_turn_attention, segment_masks, visible
+from wesnoth_ai.turn_attention import (
+    NEVER, Blocks, TurnLives, life_codes, read_blocks, reading_blocks, reference_turn_attention, segment_masks,
+    turn_blocks, visible,
+)
 
 # The entry points have the term's parameters in every module; without the
 # term they are null and never read.
@@ -66,19 +63,16 @@ _FORWARD_INSTANCES = r'''
 #define TURN_FWD_INSTANCE(D, QPT) \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 turn_attn_fwd_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
-                       const int* cu, int sq, int sk, int sv, int so, float scale_log2, \
-                       const int* kstart, const int* kcount, const int* qlife, const int* klife, \
+                       const int* blocks, const int* rows, int sq, int sk, int sv, int so, float scale_log2, \
                        const int* qpos, const int* kpos, const float* tab) \
 { attn_fwd<NT_VALUE, QPT, BK_VALUE, D, false, false, DIST_VALUE, true>( \
-      q, k, v, o, cu, sq, sk, sv, so, scale_log2, nullptr, 0, nullptr, qpos, tab, \
-      kstart, kcount, qlife, klife, kpos); } \
+      q, k, v, o, blocks, sq, sk, sv, so, scale_log2, nullptr, 0, nullptr, qpos, tab, rows, kpos); } \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 turn_attn_fwd_lse_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
-                           const int* cu, int sq, int sk, int sv, int so, float scale_log2, \
-                           float* lse, int ls, const int* life, const int* pos, const float* tab) \
+                           const int* blocks, const int* rows, int sq, int sk, int sv, int so, float scale_log2, \
+                           float* lse, int ls, const int* pos, const float* tab) \
 { attn_fwd<NT_VALUE, QPT, BK_VALUE, D, true, false, DIST_VALUE, true>( \
-      q, k, v, o, cu, sq, sk, sv, so, scale_log2, lse, ls, nullptr, pos, tab, \
-      nullptr, nullptr, life, life, pos); }
+      q, k, v, o, blocks, sq, sk, sv, so, scale_log2, lse, ls, nullptr, pos, tab, rows, pos); }
 TURN_FWD_INSTANCE(32, QPT32_VALUE)
 TURN_FWD_INSTANCE(64, QPT64_VALUE)
 '''
@@ -87,18 +81,18 @@ _BACKWARD_INSTANCES = r'''
 #define TURN_BWD_INSTANCE(D, QPT, KPT, BQ) \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 turn_attn_bwd_dq_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* o, \
-                          const _Float16* g, const float* lse, float* delta, _Float16* dq, const int* cu, \
-                          int sq, int sk, int sv, int so, int sg, int sdq, int ls, float scale_log2, \
-                          float scale, const int* life, const int* pos, const float* tab, float* dtab) \
+                          const _Float16* g, const float* lse, float* delta, _Float16* dq, const int* blocks, \
+                          const int* rows, int sq, int sk, int sv, int so, int sg, int sdq, int ls, \
+                          float scale_log2, float scale, const int* pos, const float* tab, float* dtab) \
 { attn_bwd_dq<NT_VALUE, QPT, BK_VALUE, D, DIST_VALUE, true>( \
-      q, k, v, o, g, lse, delta, dq, cu, sq, sk, sv, so, sg, sdq, ls, scale_log2, scale, pos, tab, dtab, life); } \
+      q, k, v, o, g, lse, delta, dq, blocks, sq, sk, sv, so, sg, sdq, ls, scale_log2, scale, pos, tab, dtab, rows); } \
 extern "C" __global__ void __launch_bounds__(NT_VALUE) \
 turn_attn_bwd_dkdv_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* g, \
                             const float* lse, const float* delta, _Float16* dk, _Float16* dv, \
-                            const int* cu, int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, \
-                            float scale_log2, float scale, const int* life, const int* pos, const float* tab) \
+                            const int* blocks, const int* rows, int sq, int sk, int sv, int sg, int sdk, int sdv, \
+                            int ls, float scale_log2, float scale, const int* life, const int* pos, const float* tab) \
 { attn_bwd_dkdv<NT_VALUE, KPT, BQ, D, DIST_VALUE, true>( \
-      q, k, v, g, lse, delta, dk, dv, cu, sq, sk, sv, sg, sdk, sdv, ls, scale_log2, scale, pos, tab, life); }
+      q, k, v, g, lse, delta, dk, dv, blocks, sq, sk, sv, sg, sdk, sdv, ls, scale_log2, scale, pos, tab, rows, life); }
 TURN_BWD_INSTANCE(32, DQ_QPT32, KV_KPT32, KV_BQ32)
 TURN_BWD_INSTANCE(64, DQ_QPT64, KV_KPT64, KV_BQ64)
 '''
@@ -112,6 +106,43 @@ def _backward_source(distance: bool) -> str:
     return tiled_backward(_BACKWARD_INSTANCES.replace("DIST_VALUE", "true" if distance else "false"))
 
 
+class Told(NamedTuple):
+    """A turn_attention.Blocks on the device."""
+    table: torch.Tensor                 # int32 [blocks, 4]
+    rows: torch.Tensor                  # int32
+
+
+class TurnTables(NamedTuple):
+    """The blocks of a batch of whole turns, for one head size."""
+    forward: Told
+    dq: Told
+    dkdv: Told
+
+
+def told(blocks: Sequence[Blocks], device: torch.device) -> List[Told]:
+    """`blocks` on the device, in one copy."""
+    parts = [x for b in blocks for x in (b.table.reshape(-1), b.rows)]
+    flat = torch.split(to_device(torch.from_numpy(np.concatenate(parts)), device), [len(x) for x in parts])
+    return [Told(table.view(-1, 4), rows) for table, rows in zip(flat[::2], flat[1::2])]
+
+
+def tables_of(lives: TurnLives, d: int) -> TurnTables:
+    """The kernels' blocks of `lives`' turns for heads of `d`, made when
+    first asked for."""
+    if d not in lives.kept:
+        forward, dq = (turn_blocks(lives.host, lives.cu_host, _NT * per_thread[d]) for per_thread in (_QPT, _DQ_QPT))
+        lives.kept[d] = TurnTables(*told([forward, dq, read_blocks(lives.host, lives.cu_host, _NT * _KV_KPT[d])],
+                                         lives.codes.device))
+    return lives.kept[d]
+
+
+def kept_blocks(cu_q: Sequence[int], lists: Sequence[np.ndarray], d: int) -> Blocks:
+    """The forward's blocks for heads of `d` of a player's new rows: turn b's
+    are the rows `cu_q`[b] to `cu_q`[b + 1], and read the kept rows
+    `lists`[b]."""
+    return reading_blocks(cu_q[:-1], np.diff(cu_q), lists, _NT * _QPT[d])
+
+
 class TurnForward(_Kernels):
     """The forward's module on one device, with the term (`distance`) or without."""
 
@@ -120,27 +151,24 @@ class TurnForward(_Kernels):
         super().__init__(device, _forward_source(distance), "wesnoth_turn_fwd.hip",
                          {"plain": "turn_attn_fwd_f16", "lse": "turn_attn_fwd_lse_f16"})
 
-    def launch(self, q, k, v, out, cu, max_len: int, life, places=None, tab=None,
-               lse: Optional[torch.Tensor] = None, keys: Optional[Tuple] = None) -> None:
-        """The attention of the rows of q, whose segments are `cu`'s. `keys`:
-        (kstart, kcount, klife, kplaces) where the keys are other rows than
-        the queries; else k, v are the queries' own rows. With `lse` (float32
-        [heads, rows]; the queries' own rows only), the variant that also
-        writes each row's log-sum-exp. `places` and the raw table `tab` with
-        the term, None without."""
+    def launch(self, q, k, v, out, blocks: Told, places=None, tab=None, lse: Optional[torch.Tensor] = None,
+               kplaces=None) -> None:
+        """The attention of the rows of q in `blocks`. With `lse` (float32
+        [heads, rows]), the variant that also writes each row's log-sum-exp.
+        `places` and the raw table `tab` with the term, None without;
+        `kplaces`: the keys', where they are other rows than the queries (no
+        `lse` then)."""
         _total, heads, d = q.shape
-        bq = _NT * _QPT[d]
-        grid = ((max_len + bq - 1) // bq, heads, cu.numel() - 1)
-        args = [q, k, v, out, cu, q.stride(0), k.stride(0), v.stride(0), out.stride(0), _LOG2E / math.sqrt(d)]
-        if lse is not None:
-            if keys is not None:
-                raise ValueError("the log-sum-exp is written for whole segments only")
-            launch(self.hip, self.functions["lse"][d], grid, _NT, args + [lse, lse.stride(0), life, places, tab],
-                   q.device)
-            return
-        kstart, kcount, klife, kplaces = (None, None, life, places) if keys is None else keys
-        launch(self.hip, self.functions["plain"][d], grid, _NT,
-               args + [kstart, kcount, life, klife, places, kplaces, tab], q.device)
+        grid = (blocks.table.shape[0], heads, 1)
+        args = [q, k, v, out, blocks.table, blocks.rows, q.stride(0), k.stride(0), v.stride(0), out.stride(0),
+                _LOG2E / math.sqrt(d)]
+        if lse is None:
+            launch(self.hip, self.functions["plain"][d], grid, _NT,
+                   args + [places, places if kplaces is None else kplaces, tab], q.device)
+        elif kplaces is not None:
+            raise ValueError("the log-sum-exp is written for whole turns only")
+        else:
+            launch(self.hip, self.functions["lse"][d], grid, _NT, args + [lse, lse.stride(0), places, tab], q.device)
 
 
 class TurnBackward(_Kernels):
@@ -151,28 +179,26 @@ class TurnBackward(_Kernels):
         super().__init__(device, _backward_source(distance), "wesnoth_turn_bwd.hip",
                          {"dq": "turn_attn_bwd_dq_f16", "dkdv": "turn_attn_bwd_dkdv_f16"})
 
-    def launch(self, q, k, v, o, g, lse, delta, dq, dk, dv, cu, max_len: int, life, places=None,
+    def launch(self, q, k, v, o, g, lse, delta, dq, dk, dv, tables: TurnTables, life, places=None,
                tab=None) -> Optional[torch.Tensor]:
         """dq (writing delta and the table's gradient by block), then dk and
         dv, on torch's current stream. Returns the raw table's gradient,
         float32 [heads, DISTANCE_ENTRIES]; None without the term."""
         _total, heads, d = q.shape
-        segments = cu.numel() - 1
         scale = 1.0 / math.sqrt(d)
         ls = lse.stride(0)
-        bq = _NT * _DQ_QPT[d]
-        blocks = (max_len + bq - 1) // bq
-        # The dq kernel's block (s, h, x) writes row (s * heads + h) * blocks + x; a block without a row, none.
-        dtab = None if tab is None else torch.zeros((segments, heads, blocks, DISTANCE_ENTRIES),
-                                                    dtype=torch.float32, device=q.device)
-        launch(self.hip, self.functions["dq"][d], (blocks, heads, segments), _NT,
-               [q, k, v, o, g, lse, delta, dq, cu, q.stride(0), k.stride(0), v.stride(0), o.stride(0),
-                g.stride(0), dq.stride(0), ls, _LOG2E * scale, scale, life, places, tab, dtab], q.device)
-        bk = _NT * _KV_KPT[d]
-        launch(self.hip, self.functions["dkdv"][d], ((max_len + bk - 1) // bk, heads, segments), _NT,
-               [q, k, v, g, lse, delta, dk, dv, cu, q.stride(0), k.stride(0), v.stride(0), g.stride(0),
+        blocks, rows = tables.dq
+        # The dq kernel's block x of head h writes row h * blocks + x.
+        dtab = None if tab is None else torch.empty((heads, blocks.shape[0], DISTANCE_ENTRIES), dtype=torch.float32,
+                                                    device=q.device)
+        launch(self.hip, self.functions["dq"][d], (blocks.shape[0], heads, 1), _NT,
+               [q, k, v, o, g, lse, delta, dq, blocks, rows, q.stride(0), k.stride(0), v.stride(0), o.stride(0),
+                g.stride(0), dq.stride(0), ls, _LOG2E * scale, scale, places, tab, dtab], q.device)
+        blocks, rows = tables.dkdv
+        launch(self.hip, self.functions["dkdv"][d], (blocks.shape[0], heads, 1), _NT,
+               [q, k, v, g, lse, delta, dk, dv, blocks, rows, q.stride(0), k.stride(0), v.stride(0), g.stride(0),
                 dk.stride(0), dv.stride(0), ls, _LOG2E * scale, scale, life, places, tab], q.device)
-        return None if dtab is None else dtab.sum(dim=(0, 2))
+        return None if dtab is None else dtab.sum(dim=1)
 
 
 # By the term (without, with), then by device.
@@ -208,11 +234,7 @@ class Turns:
     cu: torch.Tensor
     birth: np.ndarray
     death: np.ndarray
-    life: torch.Tensor
-
-    @property
-    def max_len(self) -> int:
-        return max(hi - lo for lo, hi in zip(self.cu_host[:-1], self.cu_host[1:]))
+    lives: TurnLives
 
 
 def turn_problem(births: Sequence[np.ndarray], deaths: Sequence[np.ndarray], heads: int, d: int,
@@ -220,8 +242,9 @@ def turn_problem(births: Sequence[np.ndarray], deaths: Sequence[np.ndarray], hea
     """A problem on turns given by their rows' births and deaths."""
     (q, k, v), g, places, table, cu_host, cu = fixed_problem([len(b) for b in births], heads, d, device, seed)
     birth, death = np.concatenate(births), np.concatenate(deaths)
-    life = to_device(torch.from_numpy(life_codes(birth, death)), device)
-    return Turns(q, k, v, g, places, table, cu_host, cu, birth, death, life)
+    codes = life_codes(birth, death)
+    lives = TurnLives(to_device(torch.from_numpy(codes), device), codes, cu_host)
+    return Turns(q, k, v, g, places, table, cu_host, cu, birth, death, lives)
 
 
 # The self-tests' turns, as {decision: rows born there}. Of a tile of 16 keys
@@ -280,10 +303,10 @@ def closed_form_gradients(q, k, v, g, cu_host: Sequence[int], life: torch.Tensor
 
 def decision_by_decision(kern: TurnForward, turns: Turns) -> torch.Tensor:
     """The turns' attention as a player computes it: at each decision the
-    rows born there, against the keys and values kept so far. Each turn keeps
-    its rows in a stretch of its own, the last turn's first, with rows
-    between two stretches that belong to neither: those hold not-a-number
-    under a life every query would see. A death still to come is not known."""
+    rows born there, against the keys and values kept so far that are in
+    force. Each turn keeps its rows in a stretch of its own, the last turn's
+    first, with rows between two stretches that belong to neither: those hold
+    not-a-number, as do the places of the rows still to come."""
     device = turns.q.device
     _total, heads, d = turns.q.shape
     spans = list(zip(turns.cu_host[:-1], turns.cu_host[1:]))
@@ -293,30 +316,24 @@ def decision_by_decision(kern: TurnForward, turns: Turns) -> torch.Tensor:
         room += spans[s][1] - spans[s][0] + 3
     kept = torch.full((room, 2, heads, d), float("nan"), dtype=torch.float16, device=device)
     kept_places = torch.zeros(room, dtype=torch.int32, device=device)
-    codes = life_codes(np.zeros(room), np.full(room, NEVER))
     tab = turns.table if kern.distance else None
-
-    def ints(values) -> torch.Tensor:
-        return to_device(torch.from_numpy(np.array(values, dtype=np.int32)), device)
-
     out = torch.full(turns.q.shape, float("nan"), dtype=torch.float16, device=device)
     for now in np.unique(turns.birth):
-        fresh, counts = [], []
+        fresh, lists = [], []
         for start, (lo, hi) in zip(starts, spans):
-            n = int(np.searchsorted(turns.birth[lo:hi], now, side="right"))        # the turn's rows so far
+            birth, death = turns.birth[lo:hi], turns.death[lo:hi]
+            n = int(np.searchsorted(birth, now, side="right"))                      # the turn's rows so far
             here, there = slice(start, start + n), slice(lo, lo + n)
             kept[here, 0], kept[here, 1] = turns.k[there], turns.v[there]
             kept_places[here] = turns.places[there]
-            codes[here] = life_codes(turns.birth[there], np.where(turns.death[there] <= now, turns.death[there], NEVER))
-            fresh.append(lo + np.flatnonzero(turns.birth[lo:hi] == now))
-            counts.append(n)
+            fresh.append(lo + np.flatnonzero(birth == now))
+            lists.append(start + np.flatnonzero((birth <= now) & (now < death)))
         rows = to_device(torch.from_numpy(np.concatenate(fresh)), device)
         got = torch.empty((len(rows), heads, d), dtype=torch.float16, device=device)
         k, v = kept.unbind(1)
         places, kplaces = (turns.places[rows], kept_places) if kern.distance else (None, None)
-        kern.launch(turns.q[rows], k, v, got, ints(np.cumsum([0] + [len(f) for f in fresh])),
-                    max(len(f) for f in fresh), turns.life[rows], places, tab,
-                    keys=(ints(starts), ints(counts), ints(codes), kplaces))
+        blocks, = told([kept_blocks(np.cumsum([0] + [len(f) for f in fresh]), lists, d)], device)
+        kern.launch(turns.q[rows], k, v, got, blocks, places, tab, kplaces=kplaces)
         out[rows] = got
     return out
 
@@ -329,8 +346,8 @@ def forward_errors(kern: TurnForward, t: Turns) -> Dict[str, float]:
     with torch.no_grad(), torch.autocast(device.type, enabled=False):
         places, tab = (t.places, t.table) if kern.distance else (None, None)
         out = torch.empty(t.q.shape, dtype=torch.float16, device=device)
-        kern.launch(t.q, t.k, t.v, out, t.cu, t.max_len, t.life, places, tab)
-        masks = segment_masks(t.life, t.cu_host, torch.float32,
+        kern.launch(t.q, t.k, t.v, out, tables_of(t.lives, t.q.shape[-1]).forward, places, tab)
+        masks = segment_masks(t.lives.codes, t.cu_host, torch.float32,
                               DistanceTerm(tab, places) if kern.distance else None)
         want = reference_turn_attention(t.q.float(), t.k.float(), t.v.float(), t.cu_host, masks)
         again = decision_by_decision(kern, t)
@@ -348,11 +365,11 @@ def backward_errors(fwd: TurnForward, bwd: TurnBackward, t: Turns) -> Dict[str, 
         places, tab = (t.places, t.table) if bwd.distance else (None, None)
         out = torch.empty(q.shape, dtype=q.dtype, device=device)
         lse = torch.empty((q.shape[1], q.shape[0]), dtype=torch.float32, device=device)
-        fwd.launch(q, k, v, out, t.cu, t.max_len, t.life, places, tab, lse=lse)
+        tables, life = tables_of(t.lives, q.shape[-1]), t.lives.codes
+        fwd.launch(q, k, v, out, tables.forward, places, tab, lse=lse)
         dq, dk, dv = (torch.empty(q.shape, dtype=torch.float16, device=device) for _ in range(3))
-        dtable = bwd.launch(q, k, v, out, t.g, lse, torch.empty_like(lse), dq, dk, dv, t.cu, t.max_len, t.life,
-                            places, tab)
-        want = closed_form_gradients(q, k, v, t.g, t.cu_host, t.life, tab, places)
+        dtable = bwd.launch(q, k, v, out, t.g, lse, torch.empty_like(lse), dq, dk, dv, tables, life, places, tab)
+        want = closed_form_gradients(q, k, v, t.g, t.cu_host, life, tab, places)
         got = {"out": out, "dq": dq, "dk": dk, "dv": dv, "dtable": dtable}
         return {name: ((got[name].float() - w).abs().max() / w.abs().max()).item() for name, w in want.items()}
 
@@ -397,13 +414,30 @@ def hip_turn_backward_applies(device: torch.device, dtype: torch.dtype, head_dim
             and _backward_for(device, bool(distance)) is not None)
 
 
-def _lives(life: torch.Tensor, rows: torch.Tensor) -> torch.Tensor:
-    """The codes of `rows` [total, heads, head_dim] as the kernels read them:
-    int32 [total], contiguous, on the rows' device."""
-    if life.dtype != torch.int32 or life.numel() != rows.shape[0] or life.device != rows.device:
-        raise ValueError(f"the rows' lives are int32, one a row: {life.dtype} {tuple(life.shape)} on {life.device} "
-                         f"for {rows.shape[0]} rows on {rows.device}")
-    return life.contiguous()
+def _check_rows(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor) -> None:
+    """The kernels read raw pointers: refuse what they would misread. The
+    queries and the keys may be different rows, of the same heads."""
+    if not (q.dtype == k.dtype == v.dtype == torch.float16):
+        raise TypeError(f"the turns' attention takes fp16 q, k, v, not {q.dtype}, {k.dtype}, {v.dtype}")
+    if q.dim() != 3 or k.shape != v.shape or k.shape[1:] != q.shape[1:]:
+        raise ValueError(f"q, k, v are [rows, heads, head_dim] of the same heads: {tuple(q.shape)}, {tuple(k.shape)}, "
+                         f"{tuple(v.shape)}")
+    if q.shape[-1] not in HEAD_DIMS:
+        raise ValueError(f"head_dim {q.shape[-1]} is not one the source instantiates {HEAD_DIMS}")
+    if not (q.device == k.device == v.device):
+        raise ValueError("q, k, v must be on one device")
+
+
+def _check_whole(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, lives: TurnLives) -> None:
+    """`_check_rows` for whole turns, whose rows `lives` counts; the rows past
+    the last turn's end are nobody's."""
+    _check_rows(q, k, v)
+    codes, n = lives.codes, lives.cu_host[-1]
+    if q.shape != k.shape:
+        raise ValueError(f"the queries and the keys of whole turns are the same rows: {tuple(q.shape)}, {tuple(k.shape)}")
+    if codes.dtype != torch.int32 or codes.device != q.device or not codes.numel() == len(lives.host) == n <= q.shape[0]:
+        raise ValueError(f"the rows' lives are int32, one a row: {codes.dtype} {codes.numel()} on {codes.device} and "
+                         f"{len(lives.host)} on the host, for {n} of {q.shape[0]} rows on {q.device}")
 
 
 def _term(table: Optional[torch.Tensor], places: Optional[torch.Tensor], rows: torch.Tensor
@@ -422,113 +456,91 @@ def _no_backward(what: str, *tensors: Optional[torch.Tensor]) -> None:
         raise RuntimeError(f"{what} has no backward")
 
 
-def hip_turn_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu_seqlens: torch.Tensor, max_len: int,
-                       life: torch.Tensor, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
-    """The attention of whole turns: `hip_kernels.hip_varlen_attention`'s
-    convention, with the rows' lives (turn_attention.life_codes: int32
-    [total], ordered by birth within a segment), and with the distance term
-    if one is given. No backward. The caller has checked
-    `hip_turn_applies`."""
+def hip_turn_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, lives: TurnLives,
+                       distance: Optional[DistanceTerm] = None) -> torch.Tensor:
+    """The attention of whole turns, whose rows' `lives` say which row reads
+    which: fp16 q, k, v [rows, heads, head_dim] as
+    `hip_kernels.hip_varlen_attention` takes them, with the distance term if
+    one is given. The output's rows past the last turn's end are left
+    unwritten. No backward. The caller has checked `hip_turn_applies`."""
     table, places = (None, None) if distance is None else (distance.table, distance.places)
     _no_backward("hip_turn_attention", q, k, v, table)
-    _check_attention_args(q, k, v, cu_seqlens)
-    life = _lives(life, q)
+    _check_whole(q, k, v, lives)
     places, tab = _term(table, places, q)
     q, k, v = (_kernel_view(t) for t in (q, k, v))
     out = torch.empty(q.shape, dtype=q.dtype, device=q.device)
-    _forward_for(q.device, tab is not None).launch(q, k, v, out, _offsets(cu_seqlens), int(max_len), life, places, tab)
+    _forward_for(q.device, tab is not None).launch(q, k, v, out, tables_of(lives, q.shape[-1]).forward, places, tab)
     return out
 
 
-def hip_turn_attention_cached(q: torch.Tensor, cu_q: torch.Tensor, max_q: int, qlife: torch.Tensor,
-                              k: torch.Tensor, v: torch.Tensor, kstart: torch.Tensor, kcount: torch.Tensor,
-                              klife: torch.Tensor, table: Optional[torch.Tensor] = None,
-                              qpos: Optional[torch.Tensor] = None, kpos: Optional[torch.Tensor] = None
-                              ) -> torch.Tensor:
-    """The attention of new rows over kept keys and values: fp16 [Q, heads,
-    head_dim], contiguous. No backward.
+def hip_turn_attention_cached(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, blocks: Told,
+                              table: Optional[torch.Tensor] = None, qpos: Optional[torch.Tensor] = None,
+                              kpos: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """The attention of new rows q [Q, heads, head_dim] over kept keys and
+    values k, v [K, heads, head_dim]: fp16 [Q, heads, head_dim], contiguous.
+    No backward.
 
-    q [Q, heads, head_dim] and their lives `qlife` [Q] are packed by segment
-    (offsets `cu_q` [B + 1], `max_q` the longest; a segment may have no new
-    row). k, v [K, heads, head_dim] and their lives `klife` [K] are the kept
-    rows: segment b's are `kcount`[b] rows from row `kstart`[b] on, wherever
-    that lies; the rows of no segment are never read. All are fp16 rows as
-    hip_varlen_attention's (any stride between rows) and int32 numbers on the
-    device. The rows of a segment are ordered by birth, the queries' and the
-    kept ones', and the queries' own keys are among the kept: a query that
-    sees no key gives not-a-number, as a softmax over nothing does. Only the
-    deaths up to the queries' births matter, so a death still to come may
-    stand as NEVER.
-
-    With `table` (the raw distance table [heads, DISTANCE_ENTRIES]), `qpos`
-    [Q] and `kpos` [K] are the rows' places. The caller has checked
-    `hip_turn_applies`."""
+    `blocks` (`kept_blocks`, `told` to the device) gives each new row to one
+    block and each block the kept rows it reads, the new rows' own among
+    them; no other kept row is read. A block without a row to read gives
+    not-a-number, as a softmax over nothing does. With `table` (the raw
+    distance table [heads, DISTANCE_ENTRIES]), `qpos` [Q] and `kpos` [K] are
+    the rows' places. The caller has checked `hip_turn_applies`."""
     _no_backward("hip_turn_attention_cached", q, k, v, table)
-    _check_attention_args(q, q, q, cu_q)
-    _check_attention_args(k, k, v, cu_q)
-    segments = cu_q.numel() - 1
-    if k.shape[1:] != q.shape[1:]:
-        raise ValueError(f"kept rows {tuple(k.shape[1:])} for queries {tuple(q.shape[1:])}")
-    for name, t in (("kstart", kstart), ("kcount", kcount)):
-        if t.numel() != segments or t.device != q.device:
-            raise ValueError(f"{name} has {t.numel()} numbers on {t.device} for {segments} segments on {q.device}")
+    _check_rows(q, k, v)
+    if blocks.table.dtype != torch.int32 or blocks.rows.dtype != torch.int32 or not (
+            blocks.table.device == blocks.rows.device == q.device):
+        raise ValueError(f"the blocks are int32 on the rows' device: {blocks.table.dtype}, {blocks.rows.dtype} on "
+                         f"{blocks.table.device}, {blocks.rows.device} for rows on {q.device}")
     if (table is None) != (qpos is None) or (table is None) != (kpos is None):
         raise ValueError("the distance term takes the table and both rows' places")
-    qlife, klife = _lives(qlife, q), _lives(klife, k)
     places, tab = _term(table, qpos, q)
     kplaces, _ = _term(table, kpos, k)
     q, k, v = (_kernel_view(t) for t in (q, k, v))
     out = torch.empty(q.shape, dtype=q.dtype, device=q.device)
     if q.shape[0]:                                                # a launch of no block is refused
-        _forward_for(q.device, tab is not None).launch(
-            q, k, v, out, _offsets(cu_q), int(max_q), qlife, places, tab,
-            keys=(_offsets(kstart), _offsets(kcount), klife, kplaces))
+        _forward_for(q.device, tab is not None).launch(q, k, v, out, blocks, places, tab, kplaces=kplaces)
     return out
 
 
 class _HipTurnAttention(torch.autograd.Function):
     """The attention of whole turns and its backward: differentiable in q, k,
-    v and the distance table (None without the term). `rows` as
-    hip_attention_grad's; `life` and `places` as the kernels read them;
-    `kernels`: the device's forward and backward."""
+    v and the distance table (None without the term). `places` as the kernels
+    read them; `kernels`: the device's forward and backward."""
 
     @staticmethod
-    def forward(ctx, q, k, v, table, cu_seqlens, max_len: int, rows: Optional[int], life, places, kernels):
+    def forward(ctx, q, k, v, table, lives: TurnLives, places, kernels):
         fwd, bwd = kernels
         qk, kk, vk = (_kernel_view(t) for t in (q, k, v))
-        total, heads, _ = qk.shape
+        total, heads, d = qk.shape
         out = torch.empty(qk.shape, dtype=qk.dtype, device=qk.device)
         lse = torch.empty((heads, total), dtype=torch.float32, device=qk.device)
-        cu = _offsets(cu_seqlens)
         tab = None if table is None else table.float().contiguous()
-        fwd.launch(qk, kk, vk, out, cu, int(max_len), life, places, tab, lse=lse)
-        ctx.save_for_backward(qk, kk, vk, out, lse, cu, life, places, tab)
-        ctx.max_len, ctx.rows, ctx.bwd = int(max_len), rows, bwd
+        fwd.launch(qk, kk, vk, out, tables_of(lives, d).forward, places, tab, lse=lse)
+        ctx.save_for_backward(qk, kk, vk, out, lse, places, tab)
+        ctx.lives, ctx.bwd = lives, bwd
         ctx.table_dtype = None if table is None else table.dtype
         return out
 
     @staticmethod
     @once_differentiable
     def backward(ctx, grad):
-        q, k, v, out, lse, cu, life, places, tab = ctx.saved_tensors
+        q, k, v, out, lse, places, tab = ctx.saved_tensors
         g = _kernel_view(grad.to(torch.float16))
-        alloc = torch.empty if ctx.rows is not None and ctx.rows >= q.shape[0] else torch.zeros
+        alloc = torch.empty if ctx.lives.cu_host[-1] >= q.shape[0] else torch.zeros
         dq, dk, dv = (alloc(q.shape, dtype=torch.float16, device=q.device) for _ in range(3))
-        dtable = ctx.bwd.launch(q, k, v, out, g, lse, torch.empty_like(lse), dq, dk, dv, cu, ctx.max_len, life,
-                                places, tab)
-        return (dq, dk, dv, None if dtable is None else dtable.to(ctx.table_dtype),
-                None, None, None, None, None, None)
+        dtable = ctx.bwd.launch(q, k, v, out, g, lse, torch.empty_like(lse), dq, dk, dv,
+                                tables_of(ctx.lives, q.shape[-1]), ctx.lives.codes, places, tab)
+        return dq, dk, dv, None if dtable is None else dtable.to(ctx.table_dtype), None, None, None
 
 
-def hip_turn_attention_trainable(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu_seqlens: torch.Tensor,
-                                 max_len: int, life: torch.Tensor, distance: Optional[DistanceTerm] = None,
-                                 rows: Optional[int] = None) -> torch.Tensor:
+def hip_turn_attention_trainable(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, lives: TurnLives,
+                                 distance: Optional[DistanceTerm] = None) -> torch.Tensor:
     """`hip_turn_attention` (the same forward arithmetic) with a backward:
     differentiable in q, k, v and the distance table. The caller has checked
     `hip_turn_backward_applies`."""
-    _check_attention_args(q, k, v, cu_seqlens)
-    life = _lives(life, q)
+    _check_whole(q, k, v, lives)
     table, places = (None, None) if distance is None else (distance.table, distance.places)
     places, _ = _term(table, places, q)
     kernels = tuple(f(q.device, distance is not None) for f in (_forward_for, _backward_for))
-    return _HipTurnAttention.apply(q, k, v, table, cu_seqlens, int(max_len), rows, life, places, kernels)
+    return _HipTurnAttention.apply(q, k, v, table, lives, places, kernels)

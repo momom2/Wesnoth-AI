@@ -82,7 +82,7 @@ from wesnoth_ai.hip_distance import (hip_distance_applies, hip_distance_attentio
 from wesnoth_ai.hip_kernels import hip_varlen_applies, hip_varlen_attention
 from wesnoth_ai.hip_turns import (hip_turn_applies, hip_turn_attention, hip_turn_attention_trainable,
                                   hip_turn_backward_applies)
-from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
+from wesnoth_ai.turn_attention import TurnLives, reference_turn_attention, segment_masks
 
 log = logging.getLogger(__name__)
 
@@ -135,7 +135,8 @@ class PackedIndex:
     cu_host: List[int]       # the same offsets on the host, for the SDPA fallback
     max_len: int
     memory: Optional[torch.Tensor] = None
-    life: Optional[torch.Tensor] = None      # turns read as sequences: which row sees which (turn_attention.py)
+    life: Optional[TurnLives] = None         # turns read as sequences: which row sees which (turn_attention.py)
+    kept: Optional[object] = None            # what was kept of the turns the rows add to (turn_cache.py)
 
 
 BatchCounts = Tuple[Tuple[Tuple[int, int, int], ...], Optional[Tuple[int, ...]], Optional[Tuple[int, ...]]]
@@ -496,8 +497,9 @@ def packed_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
     """Self-attention within each segment. q, k, v are
     [total, heads, head_dim]; the result has the same shape. `distance`:
     the distance term of a network that has one. An index whose segments
-    are turns read as sequences says which row sees which (`life`)."""
-    if index.life is not None:
+    are turns read as sequences says which row sees which (`life`), or what
+    was kept of the turns that its rows add to (`kept`)."""
+    if index.life is not None or index.kept is not None:
         return _turn_attention(q, k, v, index, distance)
     if distance is not None:
         return _distance_attention(q, k, v, index, distance)
@@ -537,12 +539,11 @@ def _turn_attention(q, k, v, index: PackedIndex, distance: Optional[DistanceTerm
     termed = distance is not None
     if _wants_grad(q, k, v) or (termed and torch.is_grad_enabled() and distance.table.requires_grad):
         if hip_turn_backward_applies(q.device, q.dtype, q.shape[-1], termed):
-            return hip_turn_attention_trainable(q, k, v, index.cu_seqlens, index.max_len, index.life, distance,
-                                                rows=int(index.cu_host[-1]))
+            return hip_turn_attention_trainable(q, k, v, index.life, distance)
     elif hip_turn_applies(q.device, q.dtype, q.shape[-1], termed):
-        return hip_turn_attention(q, k, v, index.cu_seqlens, index.max_len, index.life, distance)
+        return hip_turn_attention(q, k, v, index.life, distance)
     return reference_turn_attention(q, k, v, index.cu_host,
-                                    segment_masks(index.life, index.cu_host, q.dtype, distance))
+                                    segment_masks(index.life.codes, index.cu_host, q.dtype, distance))
 
 
 def _flash_varlen(q, k, v, cu_seqlens: torch.Tensor, max_len: int) -> torch.Tensor:
@@ -615,7 +616,7 @@ class Segments(NamedTuple):
     cu_seqlens: torch.Tensor
     cu_host: List[int]
     max_len: int
-    life: Optional[torch.Tensor] = None
+    life: Optional[TurnLives] = None
     kept: None = None
 
 
@@ -649,7 +650,7 @@ def _pair(weight: torch.Tensor, bias: Optional[torch.Tensor], casts):
 
 def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_seqlens: torch.Tensor,
                         cu_host: List[int], max_len: int, table: Optional[torch.Tensor],
-                        places: Optional[torch.Tensor], life: Optional[torch.Tensor] = None,
+                        places: Optional[torch.Tensor], life: Optional[TurnLives] = None,
                         casts=None) -> torch.Tensor:
     """`_layer` as a checkpoint runs it: everything on the device comes in
     as a tensor argument, which the step's own checkpoint then recomputes,
