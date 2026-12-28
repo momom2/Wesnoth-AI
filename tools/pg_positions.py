@@ -96,6 +96,7 @@ class PGPosition:
     v: float = 0.0                  # the logged value head's reading, the deciding side's frame
     luck: Optional[Tuple[float, ...]] = None   # with `luck`: the luck dealt before it (match_luck.COLUMNS),
     #                                            its side's frame
+    turn: int = 0                   # the game's turn it was decided in (its side's turn: only the side to move decides)
 
 
 @dataclass
@@ -264,7 +265,7 @@ def _position(cs, d: Decision, i: int, type_to_id, faction_to_id, counts: Counte
     # and the true enemy faction stay out.
     raw = dataclasses.replace(raw, observation=None, their_faction_id=0, core_masks=None)
     return PGPosition(raw=raw, masks=masks, action=d.action, shadow=d.refused, index=i, logp=d.logp,
-                      v=finite_v(d.v, counts))
+                      v=finite_v(d.v, counts), turn=int(cs.core.turn_number))
 
 
 def finite_v(v, counts: Counter) -> float:

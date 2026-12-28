@@ -80,6 +80,9 @@ from wesnoth_ai.hip_attention_grad import hip_varlen_attention_trainable, hip_va
 from wesnoth_ai.hip_distance import (hip_distance_applies, hip_distance_attention,
                                      hip_distance_attention_trainable, hip_distance_backward_applies)
 from wesnoth_ai.hip_kernels import hip_varlen_applies, hip_varlen_attention
+from wesnoth_ai.hip_turns import (hip_turn_applies, hip_turn_attention, hip_turn_attention_trainable,
+                                  hip_turn_backward_applies)
+from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
 
 log = logging.getLogger(__name__)
 
@@ -132,6 +135,7 @@ class PackedIndex:
     cu_host: List[int]       # the same offsets on the host, for the SDPA fallback
     max_len: int
     memory: Optional[torch.Tensor] = None
+    life: Optional[torch.Tensor] = None      # turns read as sequences: which row sees which (turn_attention.py)
 
 
 BatchCounts = Tuple[Tuple[Tuple[int, int, int], ...], Optional[Tuple[int, ...]], Optional[Tuple[int, ...]]]
@@ -491,7 +495,10 @@ def packed_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor,
                      index: PackedIndex, distance: Optional[DistanceTerm] = None) -> torch.Tensor:
     """Self-attention within each segment. q, k, v are
     [total, heads, head_dim]; the result has the same shape. `distance`:
-    the distance term of a network that has one."""
+    the distance term of a network that has one. An index whose segments
+    are turns read as sequences says which row sees which (`life`)."""
+    if index.life is not None:
+        return _turn_attention(q, k, v, index, distance)
     if distance is not None:
         return _distance_attention(q, k, v, index, distance)
     if flash_varlen_applies(q.device, q.dtype):
@@ -517,6 +524,22 @@ def _distance_attention(q, k, v, index: PackedIndex, distance: DistanceTerm) -> 
     elif hip_distance_applies(q.device, q.dtype, q.shape[-1]):
         return hip_distance_attention(q, k, v, index.cu_seqlens, index.max_len, distance)
     return _segment_sdpa(q, k, v, index.cu_host, distance.segment_biases(index.cu_host, q.dtype))
+
+
+def _turn_attention(q, k, v, index: PackedIndex, distance: Optional[DistanceTerm]) -> torch.Tensor:
+    """`packed_attention` of turns read as sequences
+    (wesnoth_ai/turn_attention.py), with or without the distance term: the
+    RX 6600's kernels where they apply (wesnoth_ai/hip_turns.py), the
+    per-segment reference everywhere else."""
+    termed = distance is not None
+    if _wants_grad(q, k, v) or (termed and torch.is_grad_enabled() and distance.table.requires_grad):
+        if hip_turn_backward_applies(q.device, q.dtype, q.shape[-1], termed):
+            return hip_turn_attention_trainable(q, k, v, index.cu_seqlens, index.max_len, index.life, distance,
+                                                rows=int(index.cu_host[-1]))
+    elif hip_turn_applies(q.device, q.dtype, q.shape[-1], termed):
+        return hip_turn_attention(q, k, v, index.cu_seqlens, index.max_len, index.life, distance)
+    return reference_turn_attention(q, k, v, index.cu_host,
+                                    segment_masks(index.life, index.cu_host, q.dtype, distance))
 
 
 def _flash_varlen(q, k, v, cu_seqlens: torch.Tensor, max_len: int) -> torch.Tensor:
@@ -583,10 +606,12 @@ def _same_activation(a, b) -> bool:
 
 class Segments(NamedTuple):
     """What a layer's attention reads of a `PackedIndex`: the segments'
-    offsets on the device and on the host, and the longest segment."""
+    offsets on the device and on the host, the longest segment, and for
+    turns read as sequences which row sees which."""
     cu_seqlens: torch.Tensor
     cu_host: List[int]
     max_len: int
+    life: Optional[torch.Tensor] = None
 
 
 def _layer(layer: nn.TransformerEncoderLayer, x: torch.Tensor, index,
@@ -619,7 +644,8 @@ def _pair(weight: torch.Tensor, bias: Optional[torch.Tensor], casts):
 
 def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_seqlens: torch.Tensor,
                         cu_host: List[int], max_len: int, table: Optional[torch.Tensor],
-                        places: Optional[torch.Tensor], casts=None) -> torch.Tensor:
+                        places: Optional[torch.Tensor], life: Optional[torch.Tensor] = None,
+                        casts=None) -> torch.Tensor:
     """`_layer` as a checkpoint runs it: everything on the device comes in
     as a tensor argument, which the step's own checkpoint then recomputes,
     so a layer's checkpoint holds nothing on the device between its two
@@ -628,7 +654,7 @@ def _layer_from_tensors(layer: nn.TransformerEncoderLayer, x: torch.Tensor, cu_s
     recomputation runs after the autocast block of `casts` has closed, and
     takes autocast's casts as autocast's own block of it would."""
     distance = None if table is None else DistanceTerm(table, places)
-    return _layer(layer, x, Segments(cu_seqlens, cu_host, max_len), distance, casts)
+    return _layer(layer, x, Segments(cu_seqlens, cu_host, max_len, life), distance, casts)
 
 
 def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
@@ -655,7 +681,7 @@ def packed_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor,
         for layer in encoder.layers:
             # No random draw in a layer, so no generator state to keep.
             x = checkpoint(_layer_from_tensors, layer, x, index.cu_seqlens, index.cu_host, index.max_len,
-                           table, places, casts, use_reentrant=False, preserve_rng_state=False)
+                           table, places, index.life, casts, use_reentrant=False, preserve_rng_state=False)
     else:
         for layer in encoder.layers:
             x = _layer(layer, x, index, distance, casts)

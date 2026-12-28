@@ -1,0 +1,92 @@
+"""The network that reads a side's turn as one sequence: its rows on the device
+(the rows' order is wesnoth_ai/turn_rows.py's, which row sees which
+wesnoth_ai/turn_attention.py's, the forward `WesnothModel.forward_turns`).
+
+The network is the one that reads each decision alone, layer for layer and
+head for head: at a turn's first decision the two compute the same thing, and
+a turn-form network can start from the other's weights. It has one table more,
+the vector a row takes by its age (turn_rows.AGE_*): entered with the turn's
+first decision, with a later one, or with the closing block, after which the
+turn's memory is written.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import List, Optional, Sequence, Tuple
+
+import numpy as np
+import torch
+
+from wesnoth_ai.attention_distance import DistanceTerm, stream_places
+from wesnoth_ai.host_copy import to_device
+from wesnoth_ai.memory import MemoryBatch
+from wesnoth_ai.model_output import ActorKind, TokenKind
+from wesnoth_ai.packed_trunk import EmbeddedStreams, WindowHeadIndex
+from wesnoth_ai.tables import look_up
+from wesnoth_ai.turn_rows import TurnBuilder, TurnLayout, TurnRows, turn_layout
+
+
+@dataclass
+class TurnIndex:
+    """A TurnLayout on the compute device (int64 views of one buffer; the
+    offsets and the lives int32, as the kernels read them). The trunk reads
+    it as it reads a packed_trunk.PackedIndex."""
+    src: torch.Tensor
+    kind: torch.Tensor
+    age: torch.Tensor
+    life: torch.Tensor
+    cu_seqlens: torch.Tensor
+    cu_host: List[int]
+    max_len: int
+    closing: Optional[torch.Tensor]
+    heads: WindowHeadIndex
+
+
+def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
+    """One host-to-device copy of every array of `layout`, split into views."""
+    closing = layout.closing if layout.closing is not None else np.zeros(0, dtype=np.int64)
+    parts = [layout.src, layout.kind, layout.age, layout.life.astype(np.int64), layout.cu_seqlens, closing,
+             layout.actor, layout.hex, layout.glob]
+    flat = to_device(torch.from_numpy(np.concatenate(parts)), device)
+    src, kind, age, life, cu, close, actor, hexes, glob = torch.split(flat, [len(p) for p in parts])
+    heads = WindowHeadIndex(actor=actor, hex=hexes, glob=glob, actor_kind=torch.from_numpy(layout.actor_kind),
+                            sizes=layout.sizes, A_max=layout.A_max, H_max=layout.H_max)
+    return TurnIndex(src=src, kind=kind, age=age, life=life.to(torch.int32), cu_seqlens=cu.to(torch.int32),
+                     cu_host=layout.cu_seqlens.tolist(), max_len=layout.max_len,
+                     closing=close if layout.closing is not None else None, heads=heads)
+
+
+def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True) -> TurnLayout:
+    """`turn_rows.turn_layout` with the model's tables of kinds."""
+    return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing)
+
+
+def whole_turn(raws: Sequence, near: Optional[int] = None) -> TurnRows:
+    """The rows of a turn whose decisions are all known."""
+    builder = TurnBuilder() if near is None else TurnBuilder(near)
+    for raw in raws:
+        builder.add(raw)
+    return builder.rows()
+
+
+def turn_tokens(model, streams: EmbeddedStreams, index: TurnIndex,
+                memory: MemoryBatch) -> Tuple[torch.Tensor, Optional[DistanceTerm]]:
+    """The packed rows as the first layer reads them [total, d], and the
+    distance term of a network that has one. `streams`: the staged rows of
+    the turns' decisions, embedded (each decision's own new hexes, units,
+    recruits and sightings, a global row each); `memory`: what each turn
+    reads, the same slots for every turn."""
+    slots = memory.K_max
+    if any(k != slots for k in memory.counts):
+        raise ValueError("the turns of a batch read the same number of memory slots")
+    after = len(streams.sizes) + 1                             # the global rows and the end_turn row
+    before = streams.tokens.shape[0] - after
+    held = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
+    tokens = torch.cat([streams.tokens[:before], held.to(streams.tokens.dtype), streams.tokens[before:]])
+    x = look_up(tokens, index.src) + model.token_kind_embed(index.kind) + model.turn_age_embed(index.age)
+    if not model.attention_distance:
+        return x, None
+    if streams.positions is None:
+        raise ValueError("a network with the distance term needs the staged batch's position fields")
+    places = stream_places(streams.positions, streams.sizes, streams.sighting_counts, tokens.shape[0])
+    return x, DistanceTerm(model.distance_table, places.index_select(0, index.src))

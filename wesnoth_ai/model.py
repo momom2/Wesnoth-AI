@@ -71,6 +71,8 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.tables import Table, look_up
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
+from wesnoth_ai.turn_form import TurnIndex, turn_tokens
+from wesnoth_ai.turn_rows import N_AGES
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
 from wesnoth_ai.fp16_weights import RegionCasts, copy_block, linear_halves
 
@@ -133,6 +135,7 @@ class WesnothModel(nn.Module):
         # a learned number per head and hex distance, added to every pair's
         # attention score in every layer.
         attention_distance: bool = False,
+        turn_form: bool = False,
     ):
         super().__init__()
         self.d_model     = d_model
@@ -343,6 +346,14 @@ class WesnothModel(nn.Module):
         self.attention_distance = bool(attention_distance)
         self.register_parameter("distance_table", nn.Parameter(torch.zeros(num_heads, DISTANCE_ENTRIES))
                                 if self.attention_distance else None)
+        # A side's turn read as one sequence (wesnoth_ai/turn_form.py): the
+        # vector a row takes by when it entered, zero at the start, so the
+        # network begins as the one that reads each decision alone. Such a
+        # network runs `forward_turns` and no other forward.
+        self.turn_form = bool(turn_form)
+        self.turn_age_embed = Table(N_AGES, d_model) if self.turn_form else None
+        if self.turn_form:
+            nn.init.zeros_(self.turn_age_embed.weight)
 
     @property
     def extended_streams(self) -> bool:
@@ -712,7 +723,10 @@ class WesnothModel(nn.Module):
         """The trunk of a forward_streams or forward_embedded call: the
         caller's choice, and for none the packed trunk where it applies. A
         network with the distance term runs the packed trunk alone: the
-        padded trunk's attention carries no such term."""
+        padded trunk's attention carries no such term. A turn-form network
+        reads whole turns (`forward_turns`), never a decision alone."""
+        if self.turn_form:
+            raise ValueError("a turn-form network reads a side's turn as one sequence: forward_turns")
         if self.attention_distance:
             if packed is False:
                 raise NotImplementedError("a network with the distance term runs the packed trunk; the "
@@ -1012,6 +1026,31 @@ class WesnothModel(nn.Module):
         hex_ctx = x.index_select(0, index.hex).view(n, index.H_max, d)
         global_ctx = x.index_select(0, index.glob).view(n, 1, d)
         return self._heads(actor_ctx, hex_ctx, global_ctx, index.actor_kind, index.sizes, None)
+
+    def forward_turns(self, streams: EmbeddedStreams, index: TurnIndex,
+                      memory: MemoryBatch) -> Tuple["PaddedOutput", Optional[torch.Tensor]]:
+        """A turn-form network's forward over whole turns
+        (wesnoth_ai/turn_form.py): every decision's outputs, in the turns'
+        order, and the memory each turn writes [turns, slots, d] (None for
+        an index without the closing block). `streams`: the turns' new rows
+        embedded (turn_rows.TurnRows.raws, staged turn after turn);
+        `memory`: what each turn reads."""
+        if not self.turn_form:
+            raise ValueError("this network reads each decision alone: forward_embedded")
+        if not getattr(self, "_packed_trunk_checked", False):
+            check_packed_trunk_supported(self.encoder)
+            self._packed_trunk_checked = True
+        with region("order"):
+            x, distance = turn_tokens(self, streams, index, memory)
+        with region("trunk"):
+            x = packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
+        written = None
+        if index.closing is not None:
+            with region("memory_write"):
+                h = x.index_select(0, index.closing).view(len(memory.counts), memory.K_max, self.d_model)
+                written = self.slot_memory.write(h, memory)
+        with region("heads"):
+            return self.window_heads(x, index.heads), written
 
     # ------------------------------------------------------------------
     # Compiled packed trunk (design note section 13)
