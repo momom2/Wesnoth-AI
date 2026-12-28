@@ -15,13 +15,13 @@ Three ways in:
   player that computes each decision's new rows this way gets what one
   forward over the whole turn gives them.
 
-The kernels are the two modules' templates instantiated with their TURN flag
-at the tiling the others have, in modules of their own: the forward and the
-backward, each with the term and without it, built when first asked for. A
-device where one of them fails keeps the rest. The host tells each block of
-rows what it reads (wesnoth_ai/turn_attention.py, `Blocks`), so the forward
-and dq read the pairs that count and no other, but for the last tile of a
-list, and dkdv about a quarter more (tools/check_turn_kernels.py prints the
+The kernels are wesnoth_ai/hip_scalar.py's, in modules of their own: the
+forward and the backward, each with the term and without it, built when first
+asked for. A device where one of them fails keeps the rest. A block is one
+wave of 32 rows, and the host tells it what they read
+(wesnoth_ai/turn_attention.py, `Blocks`): the kernels compute the pairs that
+count and about 15 % more, for the lanes without a row and, in dkdv, for the
+queries between those that read a key (tools/check_turn_kernels.py prints the
 shares).
 
 The distance table goes to these kernels as it is. They multiply it by
@@ -46,11 +46,11 @@ import torch
 from torch.autograd.function import once_differentiable
 
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, DistanceTerm, pair_entries
-from wesnoth_ai.hip_attention_grad import _DQ_QPT, _KV_KPT
 from wesnoth_ai.hip_distance import (
-    _LOG2E, _SELF_TEST_REL, _SELF_TEST_TOL, _built, _Kernels, check_term, fixed_problem, tiled_backward, tiled_forward,
+    _LOG2E, _SELF_TEST_REL, _SELF_TEST_TOL, _built, _Kernels, check_term, fixed_problem,
 )
-from wesnoth_ai.hip_kernels import _NT, _QPT, HEAD_DIMS, _kernel_view, hip_varlen_applies, launch
+from wesnoth_ai.hip_kernels import HEAD_DIMS, _kernel_view, hip_varlen_applies, launch
+from wesnoth_ai.hip_scalar import ROWS, scalar_source
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.turn_attention import (
     NEVER, Blocks, TurnLives, life_codes, read_blocks, reading_blocks, reference_turn_attention, segment_masks,
@@ -60,50 +60,52 @@ from wesnoth_ai.turn_attention import (
 # The entry points have the term's parameters in every module; without the
 # term they are null and never read.
 _FORWARD_INSTANCES = r'''
-#define TURN_FWD_INSTANCE(D, QPT) \
-extern "C" __global__ void __launch_bounds__(NT_VALUE) \
+#define TURN_FWD_INSTANCE(D) \
+extern "C" __global__ void __launch_bounds__(ROWS_VALUE) \
 turn_attn_fwd_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
                        const int* blocks, const int* rows, int sq, int sk, int sv, int so, float scale_log2, \
                        const int* qpos, const int* kpos, const float* tab) \
-{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, false, false, DIST_VALUE, true>( \
-      q, k, v, o, blocks, sq, sk, sv, so, scale_log2, nullptr, 0, nullptr, qpos, tab, rows, kpos); } \
-extern "C" __global__ void __launch_bounds__(NT_VALUE) \
+{ attn_fwd<D, false, DIST_VALUE>(q, k, v, o, blocks, rows, sq, sk, sv, so, scale_log2, nullptr, 0, qpos, kpos, tab); } \
+extern "C" __global__ void __launch_bounds__(ROWS_VALUE) \
 turn_attn_fwd_lse_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, _Float16* o, \
                            const int* blocks, const int* rows, int sq, int sk, int sv, int so, float scale_log2, \
                            float* lse, int ls, const int* pos, const float* tab) \
-{ attn_fwd<NT_VALUE, QPT, BK_VALUE, D, true, false, DIST_VALUE, true>( \
-      q, k, v, o, blocks, sq, sk, sv, so, scale_log2, lse, ls, nullptr, pos, tab, rows, pos); }
-TURN_FWD_INSTANCE(32, QPT32_VALUE)
-TURN_FWD_INSTANCE(64, QPT64_VALUE)
+{ attn_fwd<D, true, DIST_VALUE>(q, k, v, o, blocks, rows, sq, sk, sv, so, scale_log2, lse, ls, pos, pos, tab); }
+TURN_FWD_INSTANCE(32)
+TURN_FWD_INSTANCE(64)
 '''
 
 _BACKWARD_INSTANCES = r'''
-#define TURN_BWD_INSTANCE(D, QPT, KPT, BQ) \
-extern "C" __global__ void __launch_bounds__(NT_VALUE) \
+#define TURN_BWD_INSTANCE(D) \
+extern "C" __global__ void __launch_bounds__(ROWS_VALUE) \
 turn_attn_bwd_dq_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* o, \
                           const _Float16* g, const float* lse, float* delta, _Float16* dq, const int* blocks, \
                           const int* rows, int sq, int sk, int sv, int so, int sg, int sdq, int ls, \
                           float scale_log2, float scale, const int* pos, const float* tab, float* dtab) \
-{ attn_bwd_dq<NT_VALUE, QPT, BK_VALUE, D, DIST_VALUE, true>( \
-      q, k, v, o, g, lse, delta, dq, blocks, sq, sk, sv, so, sg, sdq, ls, scale_log2, scale, pos, tab, dtab, rows); } \
-extern "C" __global__ void __launch_bounds__(NT_VALUE) \
+{ attn_dq<D, DIST_VALUE>(q, k, v, o, g, lse, delta, dq, blocks, rows, sq, sk, sv, so, sg, sdq, ls, scale_log2, scale, \
+                         pos, tab, dtab); } \
+extern "C" __global__ void __launch_bounds__(ROWS_VALUE) \
 turn_attn_bwd_dkdv_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* g, \
                             const float* lse, const float* delta, _Float16* dk, _Float16* dv, \
                             const int* blocks, const int* rows, int sq, int sk, int sv, int sg, int sdk, int sdv, \
                             int ls, float scale_log2, float scale, const int* life, const int* pos, const float* tab) \
-{ attn_bwd_dkdv<NT_VALUE, KPT, BQ, D, DIST_VALUE, true>( \
-      q, k, v, g, lse, delta, dk, dv, blocks, sq, sk, sv, sg, sdk, sdv, ls, scale_log2, scale, pos, tab, rows, life); }
-TURN_BWD_INSTANCE(32, DQ_QPT32, KV_KPT32, KV_BQ32)
-TURN_BWD_INSTANCE(64, DQ_QPT64, KV_KPT64, KV_BQ64)
+{ attn_dkdv<D, DIST_VALUE>(q, k, v, g, lse, delta, dk, dv, blocks, rows, sq, sk, sv, sg, sdk, sdv, ls, scale_log2, \
+                           scale, life, pos, tab); }
+TURN_BWD_INSTANCE(32)
+TURN_BWD_INSTANCE(64)
 '''
 
 
+def _with_instances(instances: str, distance: bool) -> str:
+    return scalar_source() + instances.replace("DIST_VALUE", "true" if distance else "false").replace("ROWS_VALUE", str(ROWS))
+
+
 def _forward_source(distance: bool) -> str:
-    return tiled_forward(_FORWARD_INSTANCES.replace("DIST_VALUE", "true" if distance else "false"))
+    return _with_instances(_FORWARD_INSTANCES, distance)
 
 
 def _backward_source(distance: bool) -> str:
-    return tiled_backward(_BACKWARD_INSTANCES.replace("DIST_VALUE", "true" if distance else "false"))
+    return _with_instances(_BACKWARD_INSTANCES, distance)
 
 
 class Told(NamedTuple):
@@ -130,9 +132,9 @@ def tables_of(lives: TurnLives, d: int) -> TurnTables:
     """The kernels' blocks of `lives`' turns for heads of `d`, made when
     first asked for."""
     if d not in lives.kept:
-        forward, dq = (turn_blocks(lives.host, lives.cu_host, _NT * per_thread[d]) for per_thread in (_QPT, _DQ_QPT))
-        lives.kept[d] = TurnTables(*told([forward, dq, read_blocks(lives.host, lives.cu_host, _NT * _KV_KPT[d])],
-                                         lives.codes.device))
+        queries, keys = told([turn_blocks(lives.host, lives.cu_host, ROWS), read_blocks(lives.host, lives.cu_host, ROWS)],
+                             lives.codes.device)
+        lives.kept[d] = TurnTables(queries, queries, keys)
     return lives.kept[d]
 
 
@@ -140,7 +142,7 @@ def kept_blocks(cu_q: Sequence[int], lists: Sequence[np.ndarray], d: int) -> Blo
     """The forward's blocks for heads of `d` of a player's new rows: turn b's
     are the rows `cu_q`[b] to `cu_q`[b + 1], and read the kept rows
     `lists`[b]."""
-    return reading_blocks(cu_q[:-1], np.diff(cu_q), lists, _NT * _QPT[d])
+    return reading_blocks(cu_q[:-1], np.diff(cu_q), lists, ROWS)
 
 
 class TurnForward(_Kernels):
@@ -159,16 +161,16 @@ class TurnForward(_Kernels):
         `kplaces`: the keys', where they are other rows than the queries (no
         `lse` then)."""
         _total, heads, d = q.shape
-        grid = (blocks.table.shape[0], heads, 1)
+        grid = (heads, blocks.table.shape[0], 1)
         args = [q, k, v, out, blocks.table, blocks.rows, q.stride(0), k.stride(0), v.stride(0), out.stride(0),
                 _LOG2E / math.sqrt(d)]
         if lse is None:
-            launch(self.hip, self.functions["plain"][d], grid, _NT,
+            launch(self.hip, self.functions["plain"][d], grid, ROWS,
                    args + [places, places if kplaces is None else kplaces, tab], q.device)
         elif kplaces is not None:
             raise ValueError("the log-sum-exp is written for whole turns only")
         else:
-            launch(self.hip, self.functions["lse"][d], grid, _NT, args + [lse, lse.stride(0), places, tab], q.device)
+            launch(self.hip, self.functions["lse"][d], grid, ROWS, args + [lse, lse.stride(0), places, tab], q.device)
 
 
 class TurnBackward(_Kernels):
@@ -188,14 +190,14 @@ class TurnBackward(_Kernels):
         scale = 1.0 / math.sqrt(d)
         ls = lse.stride(0)
         blocks, rows = tables.dq
-        # The dq kernel's block x of head h writes row h * blocks + x.
+        # The dq kernel's block b of head h writes row h * blocks + b.
         dtab = None if tab is None else torch.empty((heads, blocks.shape[0], DISTANCE_ENTRIES), dtype=torch.float32,
                                                     device=q.device)
-        launch(self.hip, self.functions["dq"][d], (blocks.shape[0], heads, 1), _NT,
+        launch(self.hip, self.functions["dq"][d], (heads, blocks.shape[0], 1), ROWS,
                [q, k, v, o, g, lse, delta, dq, blocks, rows, q.stride(0), k.stride(0), v.stride(0), o.stride(0),
                 g.stride(0), dq.stride(0), ls, _LOG2E * scale, scale, places, tab, dtab], q.device)
         blocks, rows = tables.dkdv
-        launch(self.hip, self.functions["dkdv"][d], (blocks.shape[0], heads, 1), _NT,
+        launch(self.hip, self.functions["dkdv"][d], (heads, blocks.shape[0], 1), ROWS,
                [q, k, v, g, lse, delta, dk, dv, blocks, rows, q.stride(0), k.stride(0), v.stride(0), g.stride(0),
                 dk.stride(0), dv.stride(0), ls, _LOG2E * scale, scale, life, places, tab], q.device)
         return None if dtab is None else dtab.sum(dim=1)

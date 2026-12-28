@@ -330,7 +330,8 @@ The user's, with dates. Ask before acting against one.
     (`docs/turn_sequence_prereg_20261228.md`): `turn_rows.py`, the rows that
     each decision adds and those it puts out of force; `turn_form.py`, the
     sequence and what the heads read of it; `turn_attention.py`, which rows a
-    row reads; `hip_turns.py`, its kernels; `turn_cache.py`, what a player
+    row reads; `hip_turns.py`, its kernels, and `hip_scalar.py`, their source;
+    `turn_cache.py`, what a player
     keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
     laws.
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and

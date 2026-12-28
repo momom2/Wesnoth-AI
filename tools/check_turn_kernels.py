@@ -48,13 +48,12 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from wesnoth_ai.attention_distance import DistanceTerm
-from wesnoth_ai.hip_attention_grad import (
-    _DQ_BK, _DQ_QPT, _KV_BQ, _KV_KPT, hip_varlen_attention_trainable, hip_varlen_backward_applies,
-)
+from wesnoth_ai.hip_attention_grad import hip_varlen_attention_trainable, hip_varlen_backward_applies
 from wesnoth_ai.hip_distance import (
     _SELF_TEST_REL, _SELF_TEST_TOL, hip_distance_attention_trainable, hip_distance_backward_applies,
 )
-from wesnoth_ai.hip_kernels import _BK, _NT, _QPT, HEAD_DIMS
+from wesnoth_ai.hip_kernels import HEAD_DIMS
+from wesnoth_ai.hip_scalar import ROWS
 from wesnoth_ai.hip_turns import (
     TurnBackward, TurnForward, Turns, backward_errors, fixed_turns, forward_errors, hip_turn_attention_trainable,
     hip_turn_backward_applies, turn_problem,
@@ -102,33 +101,26 @@ def game_turns(count: int, heads: int, d: int, device: torch.device, seed: int =
 @dataclass
 class Pairs:
     """Pairs of rows a head: all of the turns', those that count, and those
-    that the turns' kernels compute (a block computes its threads' rows over
-    whole tiles, there or not)."""
+    that the turns' kernels compute (a block computes ROWS rows, there or
+    not, over the rows of its list two by two)."""
     total: float = 0
     counted: float = 0
     forward: float = 0
     backward: float = 0
 
 
-def pairs_of(turns: Turns, d: int) -> Pairs:
+def pairs_of(turns: Turns) -> Pairs:
     """`turns`' pairs. The backward's are the mean of its two kernels', by
     their work a pair (dq sums S, dP and dQ, dkdv S, dP, dK and dV)."""
     life, cu_host = turns.lives.host, turns.cu_host
 
-    def computed(rows: int, others: np.ndarray, tile: int) -> int:
-        return rows * int((-(-others // tile) * tile).sum())
+    def computed(others: np.ndarray) -> int:
+        return ROWS * int((-(-others // 2) * 2).sum())
 
-    def by_queries(rows: int, tile: int) -> int:
-        return computed(rows, turn_blocks(life, cu_host, rows).table[:, 3], tile)
-
-    def by_keys(rows: int, tile: int) -> int:
-        table = read_blocks(life, cu_host, rows).table
-        return computed(rows, table[:, 3] - table[:, 2], tile)
-
-    asked = turn_blocks(life, cu_host, 1).table
+    asked, table = turn_blocks(life, cu_host, 1).table, read_blocks(life, cu_host, ROWS).table
+    by_queries, by_keys = computed(turn_blocks(life, cu_host, ROWS).table[:, 3]), computed(table[:, 3] - table[:, 2])
     return Pairs(total=float((np.diff(cu_host) ** 2).sum()), counted=float(asked[:, 3].sum()),
-                 forward=by_queries(_NT * _QPT[d], _BK),
-                 backward=(3 * by_queries(_NT * _DQ_QPT[d], _DQ_BK) + 4 * by_keys(_NT * _KV_KPT[d], _KV_BQ[d])) / 7)
+                 forward=by_queries, backward=(3 * by_queries + 4 * by_keys) / 7)
 
 
 # ---------------------------------------------------------------------
