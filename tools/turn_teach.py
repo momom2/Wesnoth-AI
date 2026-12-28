@@ -126,7 +126,7 @@ class TurnPass:
             at = to_device(torch.tensor(live), self.device, pin=False)
             read = memory.index_select(0, at)
             args = (staged, index, batch, z, read)
-            loss, written, step_sums, kls = (checkpoint(self._step, *args, use_reentrant=False)
+            loss, written, step_sums, kls = (checkpoint(self._step, *args, use_reentrant=False, preserve_rng_state=False)
                                              if recompute else self._step(*args))
             if written is not None:
                 memory = memory.index_copy(0, at, written)
