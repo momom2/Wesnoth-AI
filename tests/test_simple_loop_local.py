@@ -290,16 +290,18 @@ def test_a_finished_round_keeps_the_pool_and_the_latest_checkpoints_only(tmp_pat
 
 def test_a_pass_walks_back_over_the_memories_its_rounds_play_kept(tmp_path):
     """Under --played-memories a round's play keeps them and its pass walks
-    back over them; they are gone when the round is done. A round played
-    before the option came has the pass with two forwards."""
+    back over them, over a draw of the turns when asked; they are gone when the
+    round is done. A round played before the option came has the pass with two
+    forwards."""
     loop = _loop(tmp_path, FakeTools(fail={"round 1 pass": sl.PASS_REFUSED}), "--max-rounds", "2")
     with pytest.raises(sl.RunFailed):
         loop.run()
     (loop.out / "STOP").unlink()
     fake = FakeTools()
-    assert _loop(tmp_path, fake, "--max-rounds", "2", "--played-memories").run() == 0
+    assert _loop(tmp_path, fake, "--max-rounds", "2", "--played-memories", "--turn-share", "0.4").run() == 0
     by_name = dict(fake.calls)
-    assert "round 1 games (self)" not in by_name and "--played-memories" not in by_name["round 1 pass"]
+    assert "round 1 games (self)" not in by_name and not {"--played-memories", "--turn-share"} & set(by_name["round 1 pass"])
+    assert by_name["round 2 pass"][by_name["round 2 pass"].index("--turn-share") + 1] == "0.4"
     assert all("--log-memories" in by_name[f"round 2 games ({name})"] for name in ("self", "past"))
     assert "--played-memories" in by_name["round 2 pass"]
     assert not list(loop.out.glob("round_*/" + sl.PLAYED_MEMORIES))
