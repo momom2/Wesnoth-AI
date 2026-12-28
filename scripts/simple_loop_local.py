@@ -101,8 +101,8 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --recompute-layers-from and --pass-workers
-not under a pass's partial save), round_0007/ (games_self/,
+other options may change, --lam, --both-estimates, --recompute-layers-from, --turn-rows and
+--pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -415,6 +415,7 @@ class Loop:
                    + (["--both-estimates"] if self.a.both_estimates else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
+                   + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
@@ -616,6 +617,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--recompute-layers-from", type=int, default=None, metavar="TOKENS",
                     help="the pass recomputes each trunk layer in turn in the steps of at least this many tokens, "
                          "for less of the card's memory (tools/pg_game_pass.py; default: in none)")
+    ap.add_argument("--turn-rows", type=int, default=0,
+                    help="rows a forward of the pass holds at most, of a network that reads a side's turn as one "
+                         "sequence (tools/pg_game_pass.py; 0: the tool's default)")
     ap.add_argument("--played-memories", action="store_true",
                     help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
                          "and the pass walks back over them with one forward a decision, not two")

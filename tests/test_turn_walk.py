@@ -195,7 +195,14 @@ def test_the_teaching_of_whole_laws_goes_on_where_it_stopped_and_keeps_its_teach
     assert a["turn_form"] and a["teaching"]["step"] > 3 and a["model_state"]["turn_age_embed.weight"].any()
     for part in ("model_state", "encoder_state"):
         assert all(torch.equal(x, b[part][name]) for name, x in a[part].items())
+    # The laws written on the way, a chunk's before its first step, are the ones written before.
+    on_the_way = tmp_path / "laws_on_the_way"
+    assert _teach(taught, tmp_path / "way", "--laws", str(on_the_way), "--teacher", str(games.checkpoint), "--steps",
+                  "1") == 0
+    written = sorted(p.name for p in on_the_way.glob("*.npz"))
+    assert len(written) == 6 and all((laws / name).exists() for name in written)       # a probe's game, a chunk of two
     probes = _rows(tmp_path / "whole" / "probe.jsonl")
+    assert _rows(tmp_path / "way" / "probe.jsonl")[0]["law_kl"] == pytest.approx(probes[0]["law_kl"], rel=1e-3)
     assert 0 < probes[-1]["law_kl"] < 0.9 * probes[0]["law_kl"]
     assert probes[-1]["value_law_kl"] < probes[0]["value_law_kl"] and probes[-1]["policy_ce"] < probes[0]["policy_ce"]
     held = json.loads((tmp_path / "whole" / "config.json").read_text(encoding="utf-8"))
@@ -205,6 +212,8 @@ def test_the_teaching_of_whole_laws_goes_on_where_it_stopped_and_keeps_its_teach
     (other / "teacher.json").write_text(json.dumps({"checkpoint_sha256": "another"}), encoding="utf-8")
     with pytest.raises(ValueError, match="teacher_sha256 differ"):
         _teach(taught, tmp_path / "whole", "--laws", str(other))
+    with pytest.raises(SystemExit, match="another teacher"):
+        _teach(taught, tmp_path / "whole", "--laws", str(other), "--teacher", str(games.checkpoint))
 
 
 def test_a_run_from_before_the_turn_form_goes_on(taught, tmp_path):

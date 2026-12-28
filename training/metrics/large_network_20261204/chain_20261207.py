@@ -15,16 +15,18 @@ docs/large_network_prereg_20261204.md, step 5):
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
    reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
    average of the weights plays the matches (item 17, change 2). It ends
-   after the match at step LAST_STEP, with stored games left: on
-   2026-12-28 the user asked to plan an earlier switch, and when; the step
-   is the session's answer (item 25);
+   after the match at step LAST_STEP, with stored games left (item 26);
+6b. the same network, from the last average that teaching left, made to
+   read a side's turn as one sequence and taught the small network's whole
+   laws at every decision of the stored games, in legs as before, up to the
+   match at step TURNS_LAST_STEP (item 26);
 7. the simple loop from the last average of the weights that played a
    leg's match, with the larger shape's settings and no last round (the
    same registration, step 7). Once it has begun (its r0000_step.done), a
    start goes straight on with it, from its own folder: it asks nothing of
-   the parts before. Item 25 says how to go back to the teaching: with
-   this LAST_STEP, its ENDED deleted and that folder moved away, a start
-   would begin the loop anew.
+   the parts before. Items 25 and 26 say how to go back to the teaching:
+   with these last steps, its ENDED deleted and that folder moved away, a
+   start would begin the loop anew.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -85,6 +87,8 @@ HOME = Path.home()
 RUNS = HOME / "wesnoth_runs"
 LOOP = RUNS / "simple_loop"
 TEACH = RUNS / "large_network" / "teaching"
+TURNS = RUNS / "large_network" / "turns"          # the teaching in the turn form (item 26)
+LAWS = RUNS / "large_network" / "laws"            # its teacher's laws at the stored games' decisions, a file a game-side
 BIG_LOOP = RUNS / "large_network" / "loop"
 FRESH = RUNS / "large_network" / "fresh_d1024_l12_seed20261204.pt"
 LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
@@ -120,8 +124,11 @@ KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
 # half a percent of the time. With every time step's layers in turn, as until departure 19 (2026-12-25), a decision
 # took 20 to 25% longer.
 IN_TURN_FROM = 2750
-LAST_STEP = 15000      # the leg after which the network plays its own games (item 25), a multiple of the legs' 1,000
+LAST_STEP = 10000      # the last leg of the teaching of decisions one by one (item 26), a multiple of the legs' 1,000
 FORWARD_CAP = 8        # positions a forward of the larger network's play holds at most, in every game it plays
+TURNS_LAST_STEP = 3000 # the leg of the turn form's teaching after which the network plays its own games (item 26)
+TURN_ROWS = 4000       # rows a forward of whole turns holds at most, in the teaching and in the loop's pass
+TURN_JOBS = 32         # games in flight where the larger network plays in the turn form: a game's open turn is about 40 MB
 MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
 YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB), "--match-yield-gpu-mb", str(MATCH_MB)]
@@ -327,21 +334,60 @@ class Chain:
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
 
+    def carry_wait(self, part: str, source: Path, to: Path) -> None:
+        """A LAUNCH_WAIT that stands in the folder of the part before goes
+        with the run: its cause is not found, and the next part runs on the
+        same card. It is copied into that part's folder as it begins, where
+        it holds until it is removed, as one of its own does."""
+        if (source / LAUNCH_WAIT).is_file():
+            to.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / LAUNCH_WAIT, to / LAUNCH_WAIT)
+            log(self.out, f"{part}: the {LAUNCH_WAIT} of {source} stands, and is copied: the card's part runs serialized")
+
+    def turn_teaching(self) -> int:
+        """Item 26: the last average the teaching left (its tool writes one
+        at every stop) learns to read a side's turn as one sequence, from
+        the whole laws of round END_ROUND's network of the small loop."""
+        part = "6b_turns"
+        start = TURNS / "start.pt"
+        if not start.is_file():
+            if not (TEACH / "ENDED").is_file():
+                self.fail(f"the teaching ended without its ENDED file ({TEACH}): the turn form's does not start")
+            self.carry_wait(part, TEACH, TURNS)
+            TURNS.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(TEACH / f"pi_ema_{MATCH_AVERAGE}.pt", TURNS / "start.pt.tmp")
+            os.replace(TURNS / "start.pt.tmp", start)
+        rc = self.run(part, TOOLS, [
+            "scripts/teach_legs_local.py", "--out", str(TURNS), "--leg-steps", "1000",
+            "--last-step", str(TURNS_LAST_STEP), "--python", ROCM, "--tools-python", TOOLS,
+            "--match-jobs", str(TURN_JOBS), "--match-max-batch", str(TURN_JOBS), "--keep-awake", COPIES_IN_QUEUE,
+            "--order-test", str(MODE_ORDER_TEST), "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [
+            "--", "--start", str(start), "--turn-form", "--laws", str(LAWS),
+            "--teacher", str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt"),
+            "--run", str(LOOP), "--rounds", "609", str(END_ROUND), "--lr", "1e-4",
+            "--warmup", "100", "--seed", "20261228", "--streams", "4", "--chunk-games", "64",
+            "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",
+            "--ema-decays", "0.99", "0.998", "--ema-probe-every", "500", "--device", "cuda",
+            "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", str(IN_TURN_FROM),
+            "--turn-rows", str(TURN_ROWS)])
+        log(self.out, f"{part}: the runner ended rc={rc} ({TURNS / 'runner.log'})")
+        return rc
+
     def start_network(self) -> str:
         """What the loop starts from: the last average of the weights that
-        played a leg's match (legs.json). That is the teaching's last
-        match, unless its average could not be written and the last weights
-        played it, which play worse (item 17). Once the loop has begun, its
-        own copy of that network: the same file, by its hash."""
+        played a leg's match of the turn form's teaching (legs.json). That is
+        its last match, unless its average could not be written and the last
+        weights played it, which play worse (item 17). Once the loop has
+        begun, its own copy of that network: the same file, by its hash."""
         part = "7_own_games"
         if own_games_begun():
             return str(BIG_LOOP / "round_0000" / "pi.pt")
-        if not (TEACH / "ENDED").is_file():
-            self.fail(f"the teaching ended without its ENDED file ({TEACH}): the loop does not start")
-        legs = json.loads((TEACH / "legs.json").read_text(encoding="utf-8"))
+        if not (TURNS / "ENDED").is_file():
+            self.fail(f"the teaching ended without its ENDED file ({TURNS}): the loop does not start")
+        legs = json.loads((TURNS / "legs.json").read_text(encoding="utf-8"))
         averages = [line for line in legs if line.get("weights") == f"the {MATCH_AVERAGE} average"]
         if not averages:
-            self.fail(f"no leg's match was played by the {MATCH_AVERAGE} average ({TEACH / 'legs.json'}): the loop "
+            self.fail(f"no leg's match was played by the {MATCH_AVERAGE} average ({TURNS / 'legs.json'}): the loop "
                       f"does not start")
         start = averages[-1]
         if start is not legs[-1]:
@@ -350,34 +396,18 @@ class Chain:
         return start["checkpoint"]
 
     def own_games(self) -> int:
-        """Step 7: the simple loop from `start_network`. The size's
-        settings are step 1's and step 4's: 64 games in flight, 4 game-sides
-        and at most 2,600 decisions a group, and time cuts for a round of
-        about 2.5 hours. The learning rate was read from two matches; it is
-        halved when the loop's matches stop rising
-        (docs/own_games_rate_prereg_20261225.md). A
-        forward is capped as in the legs' matches. Step 7 was registered at
-        32 positions: the two servers of the games against a past self would
-        not fit beside the other programs there. For the same reason the pass
-        recomputes the layers of its largest time steps in turn, as the
-        teaching's does with the card short. The play keeps the memories its
-        decisions read, and the pass walks back over them, one forward a
-        decision (training/metrics/played_memories_20261226).
-
-        A LAUNCH_WAIT that stands in the teaching's folder when the loop
-        begins goes with the run: its cause is not found, and the loop's pass
-        runs on the same card. It is copied into the loop's folder, where it
-        holds until it is removed, as one of the loop's own does."""
+        """Step 7: the simple loop from `start_network`, with TURN_JOBS games
+        in flight, 4 game-sides and at most 2,600 decisions a group. The
+        learning rate was read from two matches; it is halved when the loop's
+        matches stop rising (docs/own_games_rate_prereg_20261225.md)."""
         part = "7_own_games"
         start = self.start_network()
-        if not own_games_begun() and (TEACH / LAUNCH_WAIT).is_file():
-            BIG_LOOP.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(TEACH / LAUNCH_WAIT, BIG_LOOP / LAUNCH_WAIT)
-            log(self.out, f"{part}: the teaching's {LAUNCH_WAIT} stands, and is copied: the pass runs serialized")
+        if not own_games_begun():
+            self.carry_wait(part, TURNS, BIG_LOOP)
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start,
-            "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", "64",
-            "--max-batch", str(FORWARD_CAP), "--recompute-layers-from", str(IN_TURN_FROM), "--played-memories",
+            "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", str(TURN_JOBS),
+            "--recompute-layers-from", str(IN_TURN_FROM), "--turn-rows", str(TURN_ROWS),
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
             "--keep-awake", COPIES_IN_QUEUE, "--order-test", str(MODE_ORDER_TEST)] + YIELD_OWN)
@@ -399,12 +429,13 @@ class Chain:
         self.level(switch)
         if self.stop_asked():
             return 2
-        rc = self.teaching()
-        if rc != 0:
-            return rc
-        if self.stop_asked() or (TEACH / "STOP").exists():
-            log(self.out, "STOP found: the network's own games are not started; delete it to resume")
-            return 2
+        for part, folder in ((self.teaching, TEACH), (self.turn_teaching, TURNS)):
+            rc = part()
+            if rc != 0:
+                return rc
+            if self.stop_asked() or (folder / "STOP").exists():
+                log(self.out, "STOP found: the next part is not started; delete it to resume")
+                return 2
         return self.own_games()
 
 

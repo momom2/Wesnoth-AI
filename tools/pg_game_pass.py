@@ -709,6 +709,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--lam", type=float, default=defaults.lam,
                     help="the weight's lambda: each later change of the value estimate counts for this much of "
                          "the one before it (1: the result less the estimate)")
+    ap.add_argument("--turn-rows", type=int, default=ROWS,
+                    help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
+                         "(tools/turn_walk.py): less of the device's memory, the same gradient")
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
@@ -735,7 +738,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
-                            recompute_layers_from=args.recompute_layers_from,
+                            recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             played_memories=args.played_memories)
     partial = partial_of(args.out)
     try:

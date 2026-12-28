@@ -517,9 +517,10 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
         (tmp_path / name).mkdir()
     fake = FakeTools()
     assert _loop(tmp_path / "large", fake, "--max-rounds", "1", "--max-batch", "32", "--jobs", "64",
-                 "--match-games-per-h", "600", "--recompute-layers-from", "2750").run() == 0
+                 "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000").run() == 0
     by_name = dict(fake.calls)
     assert _flag(by_name["round 1 pass"], "--recompute-layers-from") == "2750"
+    assert _flag(by_name["round 1 pass"], "--turn-rows") == "4000"
     for name in ("round 1 games (self)", "round 1 games (past)"):
         assert _flag(by_name[name], "--inference-max-batch") == "32"
     match = by_name["match at step 0"]
@@ -529,14 +530,15 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     plain = FakeTools()
     assert _loop(tmp_path / "plain", plain, "--max-rounds", "1").run() == 0
     for _, cmd in plain.calls:
-        assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from",
+        assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
                     "--log-memories", "--played-memories"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
     assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
-                 "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--played-memories").run() == 0
+                 "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000",
+                 "--played-memories").run() == 0
     seen = set()
     for _, cmd in fake.calls:
         seen.add(cmd[0])
