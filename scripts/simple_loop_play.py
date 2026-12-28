@@ -1,16 +1,33 @@
 """The simple loop's play (scripts/simple_loop_local.py, step 1 of a
 round): a round's seeds and its past self, run_elo_batch's command line
 for a set of games and its time limits, and the games of a set the pass
-can train on."""
+can train on.
+
+As a program it plays several sets at the same time, each with its own
+servers and workers:
+
+    python scripts/simple_loop_play.py <a set's arguments> --and <another's>
+
+It ends once all have, with the first end that is not a play's own
+(PLAY_ENDS), or the last of those."""
 from __future__ import annotations
 
 import json
 import random
+import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from scripts.match_local import POOL
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
 
+from scripts.local_machine import kill_tree  # noqa: E402
+from scripts.match_local import POOL  # noqa: E402
+
+PLAYER = "tools/run_elo_batch.py"
+AT_ONCE = "scripts/simple_loop_play.py"     # this program, in a runner's command
+AND = "--and"                               # between the sets it plays at the same time
 SLOTS = 64                  # the memory both players play at (configs/reference_player.json's)
 SEED_BASE = 100_000_000     # clear of the earlier rounds' seeds (10M + k * 1M, 39 rounds planned: under 50M)
 ROUND_SEEDS = 1000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +500
@@ -66,7 +83,7 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
     positions of one forward (0: the games in flight, the tool's
     default). `log_memories`: the memory each decision read is kept too
     (tools/memory_log.py)."""
-    return (["tools/run_elo_batch.py", "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
+    return ([PLAYER, "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
              "--outdir", str(outdir), "--games", str(games), "--max-extra-games", "0",
@@ -74,6 +91,15 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
             + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
             + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else [])
             + (["--log-memories"] if log_memories else []))
+
+
+def at_once(sets: List[List[str]]) -> List[str]:
+    """The command that plays the sets of `play_argv`'s command lines at the
+    same time."""
+    cmd = [AT_ONCE]
+    for i, one in enumerate(sets):
+        cmd += ([AND] if i else []) + one[1:]
+    return cmd
 
 
 def _outcomes(d: Path) -> Dict[Path, Optional[str]]:
@@ -108,3 +134,20 @@ def forget_killed(d: Path) -> Tuple[int, int]:
         except OSError:
             held += 1
     return len(killed), held
+
+
+def main(argv: List[str]) -> int:
+    ends = [i for i, a in enumerate(argv) if a == AND] + [len(argv)]
+    sets = [argv[i:j] for i, j in zip([0] + [i + 1 for i in ends], ends)]
+    playing = [subprocess.Popen([sys.executable, "-u", PLAYER, *one], cwd=REPO) for one in sets]
+    try:
+        got = [p.wait() for p in playing]
+    finally:
+        for p in playing:
+            if p.poll() is None:
+                kill_tree(p)
+    return next((rc for rc in got if rc not in PLAY_ENDS), max(got))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

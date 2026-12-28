@@ -1,0 +1,427 @@
+{
+ "laws": {
+  "decisions": 2817,
+  "game_sides": 12,
+  "seconds": 13.4,
+  "left": 0
+ },
+ "settings": [
+  {
+   "rows": 2500,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152772,
+     "forwards": 81,
+     "seconds": 62.31,
+     "scale": 512.0,
+     "policy_ce": 1.4667477910903,
+     "teacher_kl": 0.7226185768255643,
+     "value_ce": 0.38221537918967363,
+     "value_se": 0.4880942658243011,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7460936059019441,
+     "value_law_kl": 0.08923186173519025
+    },
+    {
+     "decisions": 686,
+     "rows": 93918,
+     "forwards": 50,
+     "seconds": 18.56,
+     "scale": 512.0,
+     "policy_ce": 1.5470565659954192,
+     "teacher_kl": 0.7278451661983364,
+     "value_ce": 0.4568426225323545,
+     "value_se": 0.5801779216682481,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.796210224618022,
+     "value_law_kl": 0.09280497258740855
+    },
+    {
+     "decisions": 924,
+     "rows": 154636,
+     "forwards": 60,
+     "seconds": 33.11,
+     "scale": 512.0,
+     "policy_ce": 1.6871291746957582,
+     "teacher_kl": 0.8591806447433941,
+     "value_ce": 0.42386154452937524,
+     "value_se": 0.5348069406881603,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.86633327216297,
+     "value_law_kl": 0.08963038324624364
+    }
+   ],
+   "peak_allocated_mb": 2674,
+   "peak_reserved_mb": 3056,
+   "ms_a_decision": 40.46
+  },
+  {
+   "rows": 4000,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152836,
+     "forwards": 56,
+     "seconds": 62.97,
+     "scale": 512.0,
+     "policy_ce": 1.4667215602042956,
+     "teacher_kl": 0.7225923459395599,
+     "value_ce": 0.38220984044244827,
+     "value_se": 0.4880827544828913,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7461360104832653,
+     "value_law_kl": 0.089234074599294
+    },
+    {
+     "decisions": 686,
+     "rows": 93982,
+     "forwards": 33,
+     "seconds": 20.02,
+     "scale": 512.0,
+     "policy_ce": 1.5470743129585982,
+     "teacher_kl": 0.7278629131615156,
+     "value_ce": 0.4568224844737277,
+     "value_se": 0.5801370697447272,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7961985633950192,
+     "value_law_kl": 0.09280489132611988
+    },
+    {
+     "decisions": 924,
+     "rows": 154764,
+     "forwards": 47,
+     "seconds": 34.32,
+     "scale": 512.0,
+     "policy_ce": 1.6871412640222323,
+     "teacher_kl": 0.8591927340698682,
+     "value_ce": 0.4238682600344003,
+     "value_se": 0.5348204180237448,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8663926947684515,
+     "value_law_kl": 0.08962985780493264
+    }
+   ],
+   "peak_allocated_mb": 2752,
+   "peak_reserved_mb": 3408,
+   "gradient_apart": [
+    0.0061683,
+    0.0070135,
+    0.0053684
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 41.64
+  },
+  {
+   "rows": 4000,
+   "in_turn_from": 4500,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152836,
+     "forwards": 56,
+     "seconds": 55.78,
+     "scale": 512.0,
+     "policy_ce": 1.4667215602042956,
+     "teacher_kl": 0.7225923459395599,
+     "value_ce": 0.38220984044244827,
+     "value_se": 0.4880827544828913,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7461360104832653,
+     "value_law_kl": 0.089234074599294
+    },
+    {
+     "decisions": 686,
+     "rows": 93982,
+     "forwards": 33,
+     "seconds": 17.23,
+     "scale": 512.0,
+     "policy_ce": 1.5470743129585982,
+     "teacher_kl": 0.7278629131615156,
+     "value_ce": 0.4568224844737277,
+     "value_se": 0.5801370697447272,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7961985633950192,
+     "value_law_kl": 0.09280489132611988
+    },
+    {
+     "decisions": 924,
+     "rows": 154764,
+     "forwards": 47,
+     "seconds": 30.47,
+     "scale": 512.0,
+     "policy_ce": 1.6871412640222323,
+     "teacher_kl": 0.8591927340698682,
+     "value_ce": 0.4238682600344003,
+     "value_se": 0.5348204180237448,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8663926947684515,
+     "value_law_kl": 0.08962985780493264
+    }
+   ],
+   "peak_allocated_mb": 3284,
+   "peak_reserved_mb": 4232,
+   "gradient_apart": [
+    0.0061683,
+    0.0070135,
+    0.0053684
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 36.73
+  },
+  {
+   "rows": 6000,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152900,
+     "forwards": 42,
+     "seconds": 64.89,
+     "scale": 512.0,
+     "policy_ce": 1.46679813169115,
+     "teacher_kl": 0.7226689174264143,
+     "value_ce": 0.3822123825059341,
+     "value_se": 0.4880893135470312,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7461596437619556,
+     "value_law_kl": 0.08923498130933549
+    },
+    {
+     "decisions": 686,
+     "rows": 94046,
+     "forwards": 24,
+     "seconds": 20.73,
+     "scale": 512.0,
+     "policy_ce": 1.5472109574473414,
+     "teacher_kl": 0.7279995576502588,
+     "value_ce": 0.4568378321945928,
+     "value_se": 0.5801614783289817,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7962290052074733,
+     "value_law_kl": 0.09281002270714882
+    },
+    {
+     "decisions": 924,
+     "rows": 154700,
+     "forwards": 42,
+     "seconds": 34.72,
+     "scale": 512.0,
+     "policy_ce": 1.6870678061656663,
+     "teacher_kl": 0.859119276213302,
+     "value_ce": 0.42386703080552113,
+     "value_se": 0.5348181293252318,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8662733154379444,
+     "value_law_kl": 0.0896331835578466
+    }
+   ],
+   "peak_allocated_mb": 2751,
+   "peak_reserved_mb": 3672,
+   "gradient_apart": [
+    0.0059077,
+    0.007327,
+    0.0052886
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 42.72
+  },
+  {
+   "rows": 6000,
+   "in_turn_from": 4500,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152900,
+     "forwards": 42,
+     "seconds": 60.93,
+     "scale": 512.0,
+     "policy_ce": 1.46679813169115,
+     "teacher_kl": 0.7226689174264143,
+     "value_ce": 0.3822123825059341,
+     "value_se": 0.4880893135470312,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7461596437619556,
+     "value_law_kl": 0.08923498130933549
+    },
+    {
+     "decisions": 686,
+     "rows": 94046,
+     "forwards": 24,
+     "seconds": 19.0,
+     "scale": 512.0,
+     "policy_ce": 1.5472109574473414,
+     "teacher_kl": 0.7279995576502588,
+     "value_ce": 0.4568378321945928,
+     "value_se": 0.5801614783289817,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7962290052074733,
+     "value_law_kl": 0.09281002270714882
+    },
+    {
+     "decisions": 924,
+     "rows": 154700,
+     "forwards": 42,
+     "seconds": 31.13,
+     "scale": 512.0,
+     "policy_ce": 1.6870678061656663,
+     "teacher_kl": 0.859119276213302,
+     "value_ce": 0.42386703080552113,
+     "value_se": 0.5348181293252318,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.8662733154379444,
+     "value_law_kl": 0.0896331835578466
+    }
+   ],
+   "peak_allocated_mb": 3291,
+   "peak_reserved_mb": 4594,
+   "gradient_apart": [
+    0.0059077,
+    0.007327,
+    0.0052886
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 39.42
+  },
+  {
+   "rows": 12000,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152900,
+     "forwards": 25,
+     "seconds": 32.94,
+     "scale": 1024.0,
+     "policy_ce": 1.4667194196211704,
+     "teacher_kl": 0.7225902053564347,
+     "value_ce": 0.3822067856640874,
+     "value_se": 0.48807983350099593,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7460955294850649,
+     "value_law_kl": 0.08922650178010146
+    },
+    {
+     "decisions": 686,
+     "rows": 94046,
+     "forwards": 14,
+     "seconds": 20.34,
+     "scale": 1024.0,
+     "policy_ce": 1.5471491293040507,
+     "teacher_kl": 0.7279377295069681,
+     "value_ce": 0.456840844955241,
+     "value_se": 0.5801719351627443,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.7962148905495513,
+     "value_law_kl": 0.09281403055474292
+    },
+    {
+     "decisions": 924,
+     "rows": 154764,
+     "forwards": 21,
+     "seconds": 67.79,
+     "scale": 512.0,
+     "policy_ce": 1.6871672538231177,
+     "teacher_kl": 0.8592187238707535,
+     "value_ce": 0.4238638877576354,
+     "value_se": 0.534812520165566,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.86633328158102,
+     "value_law_kl": 0.08963054730617381
+    }
+   ],
+   "peak_allocated_mb": 2783,
+   "peak_reserved_mb": 4554,
+   "gradient_apart": [
+    0.0066394,
+    0.00723,
+    0.0051646
+   ],
+   "same_bits": [
+    false,
+    false,
+    false
+   ],
+   "ms_a_decision": 42.98
+  },
+  {
+   "rows": 2500,
+   "in_turn_from": 2750,
+   "groups": [
+    {
+     "decisions": 1207,
+     "rows": 152772,
+     "forwards": 81,
+     "seconds": 60.2,
+     "scale": 512.0,
+     "policy_ce": 1.4667477910903,
+     "teacher_kl": 0.7226185768255643,
+     "value_ce": 0.38221537918967363,
+     "value_se": 0.4880942658243011,
+     "teacher_value_se": 0.35076241366636607,
+     "law_kl": 0.7460936059019441,
+     "value_law_kl": 0.08923186173519025
+    },
+    {
+     "decisions": 686,
+     "rows": 93918,
+     "forwards": 50,
+     "seconds": 18.62,
+     "scale": 512.0,
+     "policy_ce": 1.5470565659954192,
+     "teacher_kl": 0.7278451661983364,
+     "value_ce": 0.4568426225323545,
+     "value_se": 0.5801779216682481,
+     "teacher_value_se": 0.5464299035489062,
+     "law_kl": 0.796210224618022,
+     "value_law_kl": 0.09280497258740855
+    },
+    {
+     "decisions": 924,
+     "rows": 154636,
+     "forwards": 60,
+     "seconds": 33.14,
+     "scale": 512.0,
+     "policy_ce": 1.6871291746957582,
+     "teacher_kl": 0.8591806447433941,
+     "value_ce": 0.42386154452937524,
+     "value_se": 0.5348069406881603,
+     "teacher_value_se": 0.5200126466892538,
+     "law_kl": 0.86633327216297,
+     "value_law_kl": 0.08963038324624364
+    }
+   ],
+   "peak_allocated_mb": 2674,
+   "peak_reserved_mb": 3056,
+   "gradient_apart": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "same_bits": [
+    true,
+    true,
+    true
+   ],
+   "ms_a_decision": 39.74
+  }
+ ]
+}

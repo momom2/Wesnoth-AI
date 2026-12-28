@@ -364,7 +364,8 @@ class ToolStopped(Exception):
 # runs with SERIALIZE_ENV, except the match drivers below: their inference
 # server ran stage 1's 13 h unserialized without a fault.
 SERIALIZE_ENV = {"AMD_SERIALIZE_KERNEL": "3"}
-UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_local.py", "scripts/match_local.py"})
+UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_local.py", "scripts/match_local.py",
+                                "scripts/simple_loop_play.py"})
 # The fault needs the copies between the host and the card to go unwaited:
 # with a wait at each copy and nowhere else, the walk that faults ran clean
 # (training/metrics/wait_cause_20261216). A serialized tool whose command

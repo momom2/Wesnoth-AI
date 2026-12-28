@@ -16,8 +16,9 @@ One round is one optimizer step:
    game killed past its time limit (`play_limits`: GAME_TIMEOUT_MIN
    minutes, or the play's time budget when that is shorter) leaves no
    record and is missing: a set short of more than LOST_MAX games is
-   played again once, its killed games too, and then ends the run. The
-   play's seeds, command line and limits are in
+   played again once, its killed games too, and then ends the run. Under
+   --sets-at-once the two sets are played at the same time, on three
+   servers. The play's seeds, command line and limits are in
    scripts/simple_loop_play.py.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
@@ -140,7 +141,7 @@ from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E40
 from scripts.mode_driver import ModeDriver  # noqa: E402
 from scripts.simple_loop_play import (  # noqa: E402
     GAME_TIMEOUT_MIN, LOST_MAX, PAST_SEED_OFFSET, PLAY_DRAIN_MIN, PLAY_ENDS, ROUND_SEEDS, SEED_BASE, SLOTS,
-    count_results, draw_past, forget_killed, play_argv, play_limits, round_seeds,
+    at_once, count_results, draw_past, forget_killed, play_argv, play_limits, round_seeds,
 )
 from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
 from tools import reference_player  # noqa: E402
@@ -359,20 +360,33 @@ class Loop:
         raise RunFailed(why)
 
     # ---- a round ----------------------------------------------------------------
-    def play(self, k: int, name: str, label_b: str, spec_b: Path, games: int, seed_base: int) -> None:
-        """One of round k's two sets of games, played again once when short:
-        also when every slot was played and more than LOST_MAX games were
-        killed past their time (a server that hung, the machine asleep).
-        Those play again."""
+    def play(self, k: int, sets: List[Tuple[str, str, Path, int, int]]) -> None:
+        """Round k's sets of games, each (its name, side B's label and
+        checkpoint, its games, its first seed): one after the other, or at
+        the same time under --sets-at-once."""
         theta = checkpoint_of(self.out, k - 1)
-        d = round_dir(self.out, k) / f"games_{name}"
         budget, limit = play_limits(self.a.play_cut_min)
-        cmd = play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, d, games, seed_base, self.a.jobs,
-                        self.a.worker_games, limit, self.a.max_batch,
-                        self.a.played_memories) + ["--time-budget-min", str(budget)]
+        cmds = [play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, round_dir(self.out, k) / f"games_{name}", games,
+                          seed_base, self.a.jobs, self.a.worker_games, limit, self.a.max_batch,
+                          self.a.played_memories) + ["--time-budget-min", str(budget)]
+                for name, label_b, spec_b, games, seed_base in sets]
+        rc = None
+        if self.a.sets_at_once and len(sets) > 1:
+            rc = self.gpu_tool(f"round {k} games", at_once(cmds), f"round_{k:04d}.log", self.a.play_cut_min,
+                               own=PLAY_ENDS)
+        for (name, _, _, games, _), cmd in zip(sets, cmds):
+            self.play_set(k, name, games, cmd, rc)
+
+    def play_set(self, k: int, name: str, games: int, cmd: List[str], rc: Optional[int]) -> None:
+        """One of round k's sets of games, unless it was played already and
+        ended `rc`; played again once when short: also when every slot was
+        played and more than LOST_MAX games were killed past their time (a
+        server that hung, the machine asleep). Those play again."""
+        d = round_dir(self.out, k) / f"games_{name}"
         tag = f"round {k} games ({name})"
-        # The set is one part for the driver's ends in a row, played again or not.
-        rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS, part=tag)
+        if rc is None:
+            # The set is one part for the driver's ends in a row, played again or not.
+            rc = self.gpu_tool(tag, cmd, f"round_{k:04d}.log", self.a.play_cut_min, own=PLAY_ENDS, part=tag)
         missing = games - count_results(d)
         if missing > LOST_MAX or (missing > 0 and rc in MATCH_SHORT):
             killed, held = forget_killed(d)
@@ -396,11 +410,12 @@ class Loop:
         part = f"r{k:04d}_play"
         t_play = time.time()
         if not self.steps.done(part):
-            self.play(k, "self", f"s{k - 1:04d}b", theta, self.a.games - past_games, seeds["self"])
+            sets = [("self", f"s{k - 1:04d}b", theta, self.a.games - past_games, seeds["self"])]
             if past_games:
                 past = draw_past(self.pool(), self.a.seed, k)
                 _write_json(d / "past.json", past)
-                self.play(k, "past", f"p{past['step']:04d}", Path(past["checkpoint"]), past_games, seeds["past"])
+                sets.append(("past", f"p{past['step']:04d}", Path(past["checkpoint"]), past_games, seeds["past"]))
+            self.play(k, sets)
             self.steps.mark(part)
         play_s = time.time() - t_play
 
@@ -626,6 +641,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--played-memories", action="store_true",
                     help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
                          "and the pass walks back over them with one forward a decision, not two")
+    ap.add_argument("--sets-at-once", action="store_true",
+                    help="a round's games against itself and those against its past self are played at the same time")
     ap.add_argument("--pass-workers", type=int, default=6)
     ap.add_argument("--jobs", type=int, default=JOBS)
     ap.add_argument("--worker-games", type=int, default=WORKER_GAMES)
