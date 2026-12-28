@@ -2,12 +2,15 @@
 registers the reading.
 
     <.venv python> serve_memory.py <network A> <network B> <out, new> [--code CHECKOUT] [--seconds 300]
+                                   [--in-flight 64] [--forward-cap 8] [--turns NEAR]
 
 Plays a round's games against a past self (scripts/simple_loop_play.py's own command, 64 in flight, the forward capped
 as in the legs' matches) between two networks, reads the card's memory every second, and ends the games after
 --seconds: none is kept. The card must be free: it runs at a stop of the run (scripts/move_pin.py's program after
 `--`). <out>/result.json: per process the most it held, all of them every five seconds, the other programs' most, and
-what each server had served.
+what each server had served. The same network twice is served by one server, as in a round's games against itself.
+--turns: both networks are first made to read a side's turn as one sequence (wesnoth_ai/turn_form.py), the hexes
+within NEAR of a changed unit again (../large_turns_20261228).
 """
 from __future__ import annotations
 
@@ -27,9 +30,10 @@ sys.path.insert(0, str(REPO))
 from scripts.gpu_yield import GpuYield, card_adapter, gpu_memory, others_memory_mb, tree_pids  # noqa: E402
 from scripts.local_machine import display_resets_since, kill_tree, require_visible_gpu, tool_env  # noqa: E402
 from scripts.simple_loop_play import GAME_TIMEOUT_MIN, play_argv  # noqa: E402
-from training.metrics.large_network_20261204.chain_20261207 import FORWARD_CAP, MATCH_MB, ROCM  # noqa: E402
+from training.metrics.large_network_20261204.chain_20261207 import MATCH_MB, ROCM  # noqa: E402
 
-GAMES, WORKER_GAMES = 64, 8       # the chain's own games: 64 in flight, the loop's default 8 a worker
+IN_FLIGHT, FORWARD_CAP = 64, 8    # the chain's own games and the most positions of a forward when this was registered
+WORKER_GAMES = 8                  # the loop's default
 SEED_BASE = 90_000_000            # under the loop's seeds (100,000,000 on), over the earlier rounds'
 SMALL_MB = 200                    # a process that holds less than this serves nothing
 
@@ -76,6 +80,13 @@ def watched(cmd: List[str], code: Path, log: Path, seconds: float, yields: GpuYi
             "display_resets": display_resets_since(t0), "every_5_s": course}
 
 
+def reading_turns(source: Path, to: Path, near: int) -> Path:
+    import torch
+    from wesnoth_ai.turn_form import turn_form_of
+    torch.save(turn_form_of(torch.load(source, map_location="cpu", weights_only=True), near), to)
+    return to
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("a", type=Path)
@@ -83,6 +94,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("out", type=Path)
     ap.add_argument("--code", type=Path, default=REPO, help="the checkout whose games run (default: this file's)")
     ap.add_argument("--seconds", type=float, default=300.0)
+    ap.add_argument("--in-flight", type=int, default=IN_FLIGHT, help="games at once")
+    ap.add_argument("--forward-cap", type=int, default=FORWARD_CAP, help="0: the games in flight")
+    ap.add_argument("--turns", type=int, default=0, metavar="NEAR")
     a = ap.parse_args(argv)
     require_visible_gpu()
     yields = GpuYield(threshold=25.0, memory_mb=MATCH_MB)
@@ -91,8 +105,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"not started, the card is the user's ({why})")
         return 2
     a.out.mkdir(parents=True)
-    cmd = play_argv("a", a.a, "b", a.b, a.out / "games", GAMES, SEED_BASE, GAMES, WORKER_GAMES, GAME_TIMEOUT_MIN,
-                    FORWARD_CAP)
+    of = {network: network for network in (a.a, a.b)}
+    if a.turns:
+        of = {network: reading_turns(network, a.out / f"network_{i}.pt", a.turns) for i, network in enumerate(of)}
+    # More games than are in flight, so that others take the place of those that end while the card is read.
+    cmd = play_argv("a", of[a.a], "b", of[a.b], a.out / "games", 8 * a.in_flight, SEED_BASE, a.in_flight, WORKER_GAMES,
+                    GAME_TIMEOUT_MIN, a.forward_cap)
     result = watched(cmd, a.code, a.out / "games.log", a.seconds, yields)
     servers = result["held_mb"]
     result.update(together_mb=sum(servers), served=last_counters(a.out / "games"))
@@ -100,9 +118,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     for log in (a.out / "games").glob(".inference_server_*.log"):       # whether the weights left the card
         shutil.copy(log, a.out / log.name.lstrip("."))
     shutil.rmtree(a.out / "games", ignore_errors=True)
+    for network in set(of.values()) - set(of):
+        network.unlink()
     print(json.dumps({k: v for k, v in result.items() if k != "every_5_s"}))
     well = result["ended_by_itself"] is None and not result["stepped_aside"] and not result["display_resets"]
-    return 0 if well and len(servers) == 2 else 1
+    return 0 if well and len(servers) == len(of) else 1
 
 
 if __name__ == "__main__":
