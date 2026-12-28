@@ -34,6 +34,7 @@ enough that humans can study its strategies.
 | What | Where |
 |---|---|
 | The current state, the reference player and the open questions | `docs/status.md` |
+| The order of the work while the user is away | `docs/work_plan_20261228.md` |
 | Open items and older rulings | `BACKLOG.md` |
 | How to set up a machine: credentials, the Rust wheel, the ROCm venv | `docs/new_machine.md` |
 | Commands: install, the match, the local match | `README.md` |

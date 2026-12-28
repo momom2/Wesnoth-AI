@@ -10459,3 +10459,6 @@ they raise it.
     9,454 MB, under its 10,800.
   - **The run:** no stop since 21:44 on December 27, at 94.7 s a step, the
     probes counted.
+- **2026-12-28, 10:03: departure 25 is in force, from step 10,735** (dc6aa4e7,
+  0.64.0). The tool ended at 10:03 at a STOP and logged its first step at 10:05, in the
+  faster mode. The teaching ends after the match at step 15,000.

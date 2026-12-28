@@ -25,7 +25,9 @@ One round is one optimizer step:
    the logged value estimate; under 1 the estimates logged later in the
    game stand in for part of the result, each later change of the estimate
    counting for --lam times the one before it (generalised advantage
-   estimation, the pass's `lambda_weights`). Under --played-memories the
+   estimation, the pass's `lambda_weights`). Under --both-estimates the
+   estimate of a decision is the mean of its side's own and the other
+   side's latest one, sign turned. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
    and not two. The pass's exact checks (every logged decision trained, the
@@ -51,7 +53,7 @@ The run resumes from its own markers (`r0007_play.done`, `r0007_pass.done`,
 `r0007_step.done`, `m0024_match.done`): the same command again goes on
 where it stopped, a match from the games on disk, a pass from its partial
 save (round_0007/grad.partial.pt, tools/pg_game_pass.py). A start with
-another --lam, or on other code (a pin moved by hand:
+another --lam or --both-estimates, or on other code (a pin moved by hand:
 scripts/move_pin.py deletes the save), refuses that save and the
 run stops: remove the save to run the pass from its start, and under
 --copies-in-queue the LAUNCH_WAIT that this stop wrote. A STOP file in
@@ -99,7 +101,7 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --recompute-layers-from and --pass-workers
+other options may change, --lam, --both-estimates, --recompute-layers-from and --pass-workers
 not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
@@ -410,6 +412,7 @@ class Loop:
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
                     "--lam", str(self.a.lam)]
+                   + (["--both-estimates"] if self.a.both_estimates else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
@@ -442,10 +445,11 @@ class Loop:
                 self.fail(f"round {k}'s step ended rc={rc}"
                           + (": the step was refused (round log)" if rc == PASS_REFUSED else ""))
             step = json.loads((d / "pi.step.json").read_text(encoding="utf-8"))
-            # The lambda is the pass's own record of it: a pass run before a stop keeps the one it used.
+            # The weight is the pass's own record of it: a pass run before a stop keeps the one it used.
             weight = reading.get("weight") or {}
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
-                    "lam": weight.get("lam", 1.0), "weight_mean_square": weight.get("mean_square"),
+                    "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
+                    "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
                     "decisions": reading["decisions"], "grad_norm": reading["norm"],
@@ -597,6 +601,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--lam", type=float, default=1.0,
                     help="the pass's weight: each later change of the value estimate counts for this much of the "
                          "one before it (1: the result less the estimate; a change is a numbered departure)")
+    ap.add_argument("--both-estimates", action="store_true",
+                    help="the pass's value estimate of a decision is the mean of its side's own and the other side's "
+                         "latest one, sign turned (a change is a numbered departure)")
     ap.add_argument("--games", type=int, default=GAMES)
     ap.add_argument("--past-games", type=int, default=PAST_GAMES)
     ap.add_argument("--match-every", type=int, default=MATCH_EVERY)
@@ -686,7 +693,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         below_normal_priority()
     if args.keep_awake:
         keep_awake()
-    log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}, "
+    log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}"
+                  f"{' over both sides estimates' if args.both_estimates else ''}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), a match every {args.match_every} rounds, python "
                   f"{args.python}, tools {args.tools_python}"
