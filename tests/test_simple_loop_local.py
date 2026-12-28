@@ -63,7 +63,8 @@ class FakeTools:
             grad.with_suffix(".json").write_text(json.dumps({
                 "game_sides": 2 * GAMES - PAST, "skipped_sides": PAST, "decisions": 4000, "norm": self.norm(k),
                 "replay": {"kl": 1e-6}, "value": {"cross_entropy": 0.4, "squared_error": 0.5},
-                "weight": {"lam": lam, "mean_square": 0.8 * lam, "mean_square_at_1": 0.8},
+                "weight": {"lam": lam, "both_estimates": "--both-estimates" in cmd, "mean_square": 0.8 * lam,
+                           "mean_square_at_1": 0.8},
                 "norm_by_group": {"trunk": 0.6 * self.norm(k), "value_head": 0.8 * self.norm(k)},
                 "rate": {"decisions_per_second": 80.0}, "peak_memory_mb": 2000.0,
                 "loss_scale": {"overflows": 0}, "groups": [{"scale": 1024.0}]}), encoding="utf-8")
@@ -159,10 +160,10 @@ def test_a_round_plays_passes_and_steps_and_a_match_reads_every_second(tmp_path)
     assert past_of_round_4["step"] in (0, 2)
 
 
-def test_the_weights_lambda_reaches_the_pass_and_a_round_records_the_one_its_pass_used(tmp_path):
-    """--lam goes to the pass. A round's line carries the lambda its pass
-    recorded: a pass run before a stop keeps the one it used when the step
-    after it runs under another."""
+def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_used(tmp_path):
+    """--lam and --both-estimates go to the pass. A round's line carries
+    what its pass recorded: a pass run before a stop keeps the settings it
+    used when the step after it runs under others."""
     class StopAfterPass(FakeTools):
         def __call__(self, out, name, cmd, *rest, **kw):
             rc = super().__call__(out, name, cmd, *rest, **kw)
@@ -175,11 +176,13 @@ def test_the_weights_lambda_reaches_the_pass_and_a_round_records_the_one_its_pas
         loop.run()
     (loop.out / "STOP").unlink()
     again = FakeTools()
-    assert _loop(tmp_path, again, "--max-rounds", "3", "--lam", "0.99").run() == 0
+    assert _loop(tmp_path, again, "--max-rounds", "3", "--lam", "0.99", "--both-estimates").run() == 0
     assert [name for name, _ in again.calls][0] == "round 2 step"
     assert _flag(dict(again.calls)["round 3 pass"], "--lam") == "0.99"
+    assert "--both-estimates" in dict(again.calls)["round 3 pass"]
+    assert "--both-estimates" not in dict(fake.calls)["round 2 pass"]
     progress = loop.progress()
-    assert [p["lam"] for p in progress] == [1.0, 1.0, 0.99]
+    assert [(p["lam"], p["both_estimates"]) for p in progress] == [(1.0, False), (1.0, False), (0.99, True)]
     assert progress[2]["weight_mean_square"] == pytest.approx(0.8 * 0.99) and progress[2]["weight_mean_square_at_1"] == 0.8
     with pytest.raises(SystemExit):
         _args(tmp_path, "--lam", "1.5")

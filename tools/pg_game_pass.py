@@ -24,7 +24,10 @@ it is z - v_t: v_t is a function of the history before a_t, so the first
 sum is an unbiased policy gradient. Under 1 the later readings stand in for
 part of the result, each later change counting for lam times the one before
 it: the weight is less noisy, and the gradient is biased by whatever the
-readings get wrong.
+readings get wrong. With `both_estimates` the reading v_t is the mean of the
+side's own and of the other side's latest one, sign turned
+(`both_sides_estimates`, wesnoth_ai/pg_loss.py): both are functions of the
+history before a_t, so at lam = 1 the first sum stays unbiased.
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
@@ -134,7 +137,8 @@ grad.pt holds:
                      where groups were walked back
     value            the mean cross-entropy and the mean squared error of
                      the head's expectation against z, before the step
-    weight           lam, the weights' mean square and what it is at lam = 1
+    weight           lam, both_estimates, the weights' mean square and what it
+                     is at lam = 1 over the side's own estimates
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -174,7 +178,9 @@ from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
-from wesnoth_ai.pg_loss import action_log_probs, lambda_weights, value_cross_entropy  # noqa: E402
+from wesnoth_ai.pg_loss import (  # noqa: E402
+    action_log_probs, both_sides_estimates, lambda_weights, value_cross_entropy,
+)
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
 log = logging.getLogger("pg_game_pass")
@@ -207,6 +213,7 @@ class GamePassConfig:
     replay_kl_limit: float = REPLAY_KL_LIMIT
     value_loss: bool = True                 # train the value head on z (module docstring)
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
+    both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
 
 
@@ -340,8 +347,12 @@ class GamePass:
 
     def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
         """The weight of each decision of one game-side, in play order
-        (`lambda_weights`)."""
-        return lambda_weights([p.v for p in rows], self.z[side], self.config.lam)
+        (`lambda_weights`, over `both_sides_estimates` when asked)."""
+        v = [p.v for p in rows]
+        if self.config.both_estimates:
+            other = self.loader.side(side.file, 3 - side.side)
+            v = both_sides_estimates([(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
+        return lambda_weights(v, self.z[side], self.config.lam)
 
     # ---- one time step ----------------------------------------------------
     def _step(self, positions, mems, w, z, logged):
@@ -377,7 +388,8 @@ class GamePass:
 
     def _rows_of(self, group: Sequence[GameSide]) -> Tuple[List, List, Tuple[float, float]]:
         """The group's positions and the weight of each, a list a game-side,
-        and the sums of the weights' squares (at the pass's lambda, at 1)."""
+        and the sums of the weights' squares (the pass's, and those of the
+        result less the side's own estimate)."""
         rows = [self.loader.side(g.file, g.side) for g in group]
         for g, r in zip(group, rows):
             if len(r) != self.lengths[g]:
@@ -579,7 +591,7 @@ class GamePass:
             sums[1] = torch.maximum(sums[1], r["sums"][1])
             s["decisions"] += r["decisions"]
             s["shadow"] += r["shadow"]
-            # The weights' squares: at the pass's lambda, at 1.
+            # The weights' squares: the pass's, and at lambda 1 over the side's own estimates.
             s["squares"] = [a + b for a, b in zip(s["squares"], r["squares"])]
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
@@ -621,7 +633,8 @@ class GamePass:
                        "mean_abs": float(sums[0]) / rows, "max_abs": float(sums[1]),
                        "limit": float(self.config.replay_kl_limit)},
             "value": {"cross_entropy": float(sums[4]) / rows, "squared_error": float(sums[5]) / rows},
-            "weight": {"lam": float(self.config.lam), "mean_square": squares[0] / rows,
+            "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
+                       "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
@@ -704,6 +717,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--lam", type=float, default=defaults.lam,
                     help="the weight's lambda: each later change of the value estimate counts for this much of "
                          "the one before it (1: the result less the estimate)")
+    ap.add_argument("--both-estimates", action="store_true",
+                    help="the value estimate of a decision is the mean of its side's own and the other side's "
+                         "latest one, sign turned")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -726,7 +742,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     config = GamePassConfig(streams=args.streams, group_decisions=args.group_decisions, slots=args.slots,
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
-                            value_loss=not args.no_value_loss, lam=args.lam,
+                            value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             recompute_layers_from=args.recompute_layers_from,
                             played_memories=args.played_memories)
     partial = partial_of(args.out)

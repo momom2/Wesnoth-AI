@@ -104,6 +104,28 @@ def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
     return -((1.0 - upper) * at_lo + upper * at_hi)
 
 
+def both_sides_estimates(own: Sequence[Tuple[int, float]], other: Sequence[Tuple[int, float]]) -> List[float]:
+    """A game-side's chances at each of its decisions, read twice and
+    averaged: its own estimate, and the other side's latest one with its
+    sign turned. Before the other side's first decision its own stands
+    alone. `own` and `other`: (place in the game's log, estimate) of each
+    side's decisions, in play order.
+
+    Both readings were made before the decision's action was drawn, so the
+    mean is as valid a baseline as either. Each side sees what the other
+    does not, and the part of their errors that they do not share is what
+    the mean takes off. It has nothing to fit."""
+    out: List[float] = []
+    latest: Optional[float] = None
+    k = 0
+    for place, v in own:
+        while k < len(other) and other[k][0] < place:
+            latest = other[k][1]
+            k += 1
+        out.append(v if latest is None else 0.5 * (v - latest))
+    return out
+
+
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
     """One game-side's weights in play order: generalised advantage
     estimation (Schulman et al. 2016) with no discount and the result as
