@@ -93,12 +93,18 @@ It runs since 2026-12-28, 19:59, on the code of 0.67.0 (7a801a15, CI run 5235869
 | after round | as played | corrected |
 |---|---|---|
 | 0 | +180.3 ± 14.0 (591 of 800) | +190.3 ± 11.4 |
+| 8 | +204.7 ± 14.5 (612 of 800) | +200.6 ± 11.3 |
 
 The third test's match of the same network read +174.7 ± 13.9 and +184.6 ± 11.6, so the start is at
 about +187 ± 8 corrected, where the old small network's level is +197.0 ± 2.7.
 
-**The rounds.** A round takes 7 to 8 minutes, as reckoned: rounds 1 to 3 played for 141, 141 and
-153 s and learned for 381, 292 and 311 s (round 1 from 512 game-sides, since its past self was the
-network itself; 460 after that). Our programs hold at most 4,014 MB of the card in a match and
+**The rounds.** A round takes 7 to 8 minutes, as reckoned: rounds 2 to 8 played for 128 to 153 s and
+learned for 273 to 311 s, from 460 game-sides and 115,000 to 122,000 decisions each (round 1 from
+512 sides, since its past self was the network itself). Our programs hold at most 4,014 MB of the card in a match and
 3,675 MB in a round, of the 5,076 they may. The pass finds the players' log probabilities again to
-a KL of 7e-6.
+a KL under 1.5e-5 in either direction.
+
+**The draw of turns stays out of this test.** Read again after round 8 with the real times and the
+logs of rounds 5 and 8, it is worth 1.29 at half the rows, just under the 1.3 set for it
+(`training/metrics/turn_draw_20261228/README.md`). It would change the test's noise a round halfway
+through, for about four hours of the card saved.

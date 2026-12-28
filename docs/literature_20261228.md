@@ -47,11 +47,29 @@ equilibria. (ours)
    a plateau of learning. **Shown** for measuring, once for learning. Nobody has
    published it for self-play policy gradients. *Here:* fights are 17% of the
    squared changes of the win estimate, so at most that much.
+   **The same for the later moves** (added in the evening). Fan and Farina, "GAE
+   Falls Short in Imperfect-Information Self-Play Reinforcement Learning" (May
+   2026, arXiv 2605.19235, a preprint): even with a perfect win estimate, a move's
+   credit carries the luck of every move drawn after it, the other side's too.
+   They take off each later change what an estimate by action foresees of it, less
+   its mean under the acting player's law. At λ = 1 this leaves the lesson's mean
+   as it was whatever that estimate says (their theorem 3.1); the noise falls only
+   if the estimate is good. By their figures, over 15% less exploitability than
+   the usual methods in three middle-sized games, and 0.152 ± 0.004 a deal against
+   PerfectDou at about the same number of steps. **Shown** by its authors; I read
+   the main text, not the appendices. *Here:* on the logs of the old loop 59% of
+   the noise of a move's credit (λ 0.95) comes from changes across turn switches
+   and 29% from later moves of the same turn. Whether a network can foresee those
+   changes is a registered test (`training/metrics/foresight_20261228/`, on the
+   branch `exp/foresight`).
 6. **A win estimate of its own network, seeing both sides, taught on many
-   rounds.** Unbiased, as long as it sees what the player saw as well. Results
+   rounds.** Unbiased, as long as it sees what the player saw as well: Baisero and
+   Amato (arXiv 2105.11674) show that an estimate from the full state alone can
+   mislead a player who remembers what it saw. Results
    are uneven: large in three strategy or simulation games, one to four points of
-   win rate in card games, nothing in one careful mahjong test. **Mixed.** It can
-   be tried on stored games first.
+   win rate in card games (PerfectDou, arXiv 2203.16406), nothing in one careful
+   mahjong test. **Mixed.** It can be tried on stored games first: that test runs
+   (`training/metrics/critic_20261228/`, on the branch `exp/critic`).
 7. **A lower weight for later changes in the policy's lesson** (λ of 0.5 to 0.95
    a decision, or a decay counted in turns) than in the win estimate's target.
    **Used** by all; few comparisons. It trades noise for bias.
