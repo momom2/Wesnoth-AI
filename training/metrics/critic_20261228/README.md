@@ -1,0 +1,85 @@
+# A critic: a network that only training uses, to say who is winning
+
+Written on 2026-12-28 before the run. Self-play's lesson weighs each decision by how the win
+estimate changes after it. The players' estimates explain 43.5% of the results where the true
+chance of winning would explain 60 ± 3%: the mean of both sides' estimates misses that chance by
+0.166 ± 0.025 in squares (`../win_ceiling_20261228/README.md`). By the rule registered there, a
+network of its own that learns the results alone is built and tested on stored games.
+
+Why it may help the training: the estimate already moves about as little as a true chance would
+(`../lesson_noise_20261228/README.md`), so what is left of the lesson's noise at λ 0.95 is mostly
+the games' own luck. That noise falls with a lower λ, and what a lower λ costs is the estimate's
+error: it credits a move with what the estimate thinks of the next position. A better estimate
+makes a lower λ safe. By the logs' reckoning the time a given progress takes goes as one over the
+pace squared, and the pace could rise up to 3.9 times with a perfect estimate at λ 0.8 (an upper
+bound; my guess for a learned one is 1.3 to 1.5).
+
+## The critic
+
+- **What it reads** (`tools/critic_data.py`): each decision from its side's view with the fog off,
+  so every unit, the other side's faction, its gold, income and upkeep. A network used only in
+  training may see the full state (user ruling 2026-10-19). A side's turn is read as one sequence,
+  as the players read it (`wesnoth_ai/turn_form.py`), and by itself: no memory of earlier turns,
+  which a full view does not need.
+- **What it learns** (`tools/critic_teach.py`): the result of the turn's side, by the cross-entropy
+  of its value head, whose gradient reaches the whole network. The players' own value head reads
+  one row that only the choice of moves has shaped.
+- **It starts** as the player that began the self-play test (`near5/pi_ema.pt`, 384 wide, 8
+  layers). Untaught and shown the open board it reads the twin positions as well as a player's own
+  estimate does: its own part 0.185 ± 0.031 against 0.185 ± 0.027 (read on the processor before
+  this was written).
+
+## The run
+
+One run of about an hour of the card, between two legs of the self-play test:
+
+    python tools/critic_teach.py --start …/near5/pi_ema.pt --games simple_loop/round_0609 … round_1000 (games_self)
+      --held-out simple_loop/round_1001 … round_1040 (games_self) --held-out-games 1024 --steps 1240
+      --lr 1e-4 --warmup 50 --last-rate 0.05 --step-games 32 --turns 2 --probe-every 155 --copies-in-queue
+
+- 39,680 games of the 39,984 that rounds 609 to 1000 played against themselves, each used once,
+  two of its side's turns drawn alike: about 1.06 million decisions, 860 a step. Two and not more,
+  because a game has one result: turns of the same game teach much the same thing.
+- The rate falls along a half cosine to a twentieth. The average of the weights (0.99 a step) is
+  read beside them.
+- Every 155 steps both are read on two turns of each of 1,024 games of rounds 1001 to 1040.
+- It stops early if a step's gradient overflows at every scale, or by a STOP file. If the held-out
+  error at step 310 is over the start's, the run is stopped and begun again at a rate of 3e-5.
+
+## What is read, and what it decides
+
+**At the 204 twin positions** (`read_critic.py twins`), on whichever of the weights and their
+average has the lower error on the held-out games:
+
+- **Its own part at 0.110 or less** (the players' 0.166 less a third), and under the players' by
+  more than two standard errors of the difference: the critic goes into self-play's lesson. The λ
+  that goes with it is read on the held-out games first (below), and games decide after that.
+- **Not under the players' by two standard errors:** it is not built in, and the players' estimates
+  stay.
+- **Between:** built in only if the second reading says that its pace, squared, over the time it
+  costs is at least 1.3 times that of λ 0.95 over both sides' estimates.
+
+**At every decision of the 4,080 games of rounds 1001 to 1040** (`read_critic.py games`, about half
+an hour of the card, only if the first reading does not rule it out): its squared error against
+the players'; the lesson's noise at each λ; and how much of a change of the estimate is real,
+that is, still there at the end of the game, by kind of move, for the critic and for the players'
+estimates.
+
+**My forecast:** 0.11 ± 0.02 at the twin positions, most of the gain in the first five turns,
+where the players' estimate hardly knows the factions' chances.
+
+What it would cost in the loop: a forward over every decision, about 0.7 ms each or a fifth of a
+round, and a step on a few turns of the round's games. A smaller network taught by this one could
+do it for less.
+
+## Checked before the run
+
+On the processor: `tests/test_critic.py` (the open view shows every unit and leaves the game
+alone; a step is the gradient of the mean cross-entropy; a run goes on where it stopped; the
+estimates do not depend on the batches), and three steps with stored games. A stored game is
+replayed in about 30 ms and a decision encoded in 0.35 ms, so three helper processes keep up with
+the card.
+
+## Results
+
+(none yet)
