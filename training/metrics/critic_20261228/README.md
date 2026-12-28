@@ -93,4 +93,33 @@ the card.
 
 ## Results
 
-(none yet)
+**2026-12-28, 22:08: the critic passes the first reading and goes into self-play's lesson.**
+
+The run took its 1,240 steps in 41 minutes (21:15 to 21:57). Its squared error on the held-out
+games, where the players' own estimate has 0.4934 and the mean of both sides' 0.4844:
+
+| step | 0 | 155 | 310 | 465 | 620 | 775 | 930 | 1085 | 1240 |
+|---|---|---|---|---|---|---|---|---|---|
+| the weights | 0.5063 | 0.4672 | 0.4495 | 0.4400 | 0.4502 | 0.4384 | 0.4213 | 0.4182 | 0.4222 |
+| their average | 0.5063 | 0.4514 | 0.4413 | 0.4343 | 0.4275 | 0.4256 | 0.4216 | 0.4188 | 0.4199 |
+
+The average ends lower, so it is the one that is read. At the 204 twin positions
+(`twins_first.json`):
+
+| | squared error | its own part | explains |
+|---|---|---|---|
+| the players' estimates, mean of both sides | 0.565 | 0.166 ± 0.025 | 43% |
+| **the critic (the average)** | 0.500 | **0.100 ± 0.021** | 50% |
+| the critic's last weights, not the ones that count | 0.497 | 0.098 ± 0.021 | 50% |
+| the true chances | 0.400 | 0 | 60 ± 3% |
+
+0.100 is under the 0.110 asked for, and 0.065 ± 0.022 under the players', three standard errors
+where two were asked for. By a side's turns, the players' own part and the critic's: 0.227 and
+0.182 in turns 1 to 5, 0.195 and 0.115 in 6 to 10, 0.131 and 0.047 in 11 to 20, 0.086 and 0.044
+from 21 on. My forecast of the size held (0.11 ± 0.02); its other half did not: the first five
+turns gain the least, and there the critic still explains 10% of the results where the truth
+would explain 28%.
+
+**Its λ by the rule above: 0.91** (scaled by 0.100 / 0.166, the wrong share is 20.5% at 0.93 and
+27.2% at 0.90, and crosses 25% at 0.910). `read_lesson.py` has still to agree; the estimates it
+reads are on the card next.
