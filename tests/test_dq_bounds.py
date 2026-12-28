@@ -85,7 +85,7 @@ def test_every_mirrored_line_is_in_the_source():
 @pytest.mark.parametrize("old, new", [
     ("if (DIST) Bn[tid][e] += (valid && active[r])", "if (DIST) Bn[tid][e + 1] += (valid && active[r])"),
     ("for (int i = tid; i < BK * CH; i += NT) {", "for (int i = tid; i <= BK * CH; i += NT) {"),
-    ("const int q0 = blockIdx.x * BQ;", "const int q0 = blockIdx.x * BQ + 1;"),
+    ("const int q0 = TURN ? 0 : blockIdx.x * BQ;", "const int q0 = TURN ? 0 : blockIdx.x * BQ + 1;"),
 ])
 def test_a_changed_kernel_is_refused(old, new):
     source = hd._backward_source()

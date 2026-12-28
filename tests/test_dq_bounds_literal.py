@@ -45,7 +45,8 @@ def literal(k: dq_mirror.Kernel, L: dq_bounds.Launch) -> dict:
     """The largest index each statement of attn_bwd_dq instantiated as `k`
     computes on launch `L`, by the check's name for its site: a shared
     array's "<site> (<array> dimension <i>)", a tensor's "<site>" (elements
-    from its first). The comments quote the source's lines."""
+    from its first). The comments quote the source's lines, as they read
+    without the TURN flag."""
     nt, qpt, bk, D, dist, E = k.nt, k.qpt, k.bk, k.d, k.dist, k.entries
     CH, BQ = D // 8, nt * qpt                         # constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     a, (gx, gy, gz) = L.args, L.grid
@@ -97,7 +98,7 @@ def literal(k: dq_mirror.Kernel, L: dq_bounds.Launch) -> dict:
                                 h8("o", row * a["so"] + hdx * D + c * 8)
                             keep("delta", hdx * a["ls"] + row)    # delta[(long long)hd * ls + row] = dsum;
                             keep("lse", hdx * a["ls"] + row)      # lr[r] = lse[(long long)hd * ls + row] * LOG2E;
-                for kb in range(0, n, bk):            # for (int kb = 0; kb < kend; kb += BK) { (kend is n without LIFE)
+                for kb in range(0, n, bk):            # for (int kb = 0; kb < n; kb += BK) {
                     kn = [None] * bk
                     for tid in range(nt):
                         for i in range(tid, bk * CH, nt):
