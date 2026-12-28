@@ -1,13 +1,17 @@
 # When the larger network should move from copying to its own games (2026-12-22)
 
-The user's question of 2026-12-22. The plan in force
-(`docs/large_network_prereg_20261204.md`, "Step 7") starts self-play by
-itself when the stored games run out, about step 24,600. An earlier start is
+The user's question of 2026-12-22. The plan in force that day
+(`docs/large_network_prereg_20261204.md`, "Step 7") started self-play by
+itself when the stored games ran out, about step 24,600. An earlier start was
 the user's to decide and a numbered departure. Nothing is changed by this
 note.
 
 **The answer given:** not yet; early January, about step 15,000. The exact
 date matters little.
+
+**On 2026-12-28 the user asked for an earlier switch: it comes after the match
+at step 15,000** ("An earlier switch", below). The figures of the sections
+before that one are superseded there.
 
 Read at step 6,743 from the run's own logs and the small network's 67
 matches. My first draft said step 10,000; three independent checks moved it
@@ -147,14 +151,108 @@ Elo by itself.
      second and its games about 0.4: about 9 rounds a day. Since 0.59.0
      the loop's pass can run in the mode, where it should take about 0.7 of
      the time: about 12 a day.
-   - *Corrected on 2026-12-24:* an earlier start needs no change of a
-     runner. With an `ENDED` file written in the teaching's folder after a
-     leg's match, the teaching's runner runs nothing more and the chain
-     goes on to the network's own games.
+   - *Corrected on 2026-12-24 and 2026-12-28:* an `ENDED` file written by
+     hand in the teaching's folder makes the chain go on to the network's own
+     games, but only at the next start: a runner at work goes on with its
+     legs. So it takes a STOP, the file, then a new start with the STOP
+     deleted. The runner's `--last-step` needs none of this.
 3. **The win estimate,** which has improved little since step 3,000. With it
    a round teaches about 0.7 of what it would with the small network's
    estimates, and self-play is not expected to mend it. Cause, cost and a
    proposed change: `training/metrics/value_probe_20261222/README.md`.
+
+## An earlier switch: after the match at step 15,000 (2026-12-28)
+
+"Plan for switching training to self-play earlier. When would be the ideal
+time?" (the user, 2026-12-28.)
+
+**The answer: right after the match at step 15,000.** That match ends on
+January 2 if nothing else uses the card, on January 3 at the card's usual
+share of the clock (0.82 over legs 4 to 10), and on January 4 at the tenth
+leg's (0.66). The run then switches by itself (item 25 of the registration).
+
+`switch_20261228.py` gives the Elo lost against the best step, on average over
+3,000 draws of what is not known. Each cell runs over six ways of counting,
+with their mean in brackets. The days are calendar days after step 11,000's
+match.
+
+| Copying ends at step | It would play at | 30 days on | 45 days on | 60 days on | 90 days on |
+|---|---|---|---|---|---|
+| 11,000 | +126 | 0.0 to 1.3 (0.6) | 0.2 to 4.1 (2.2) | 0.4 to 7.3 (3.7) | 0.5 to 11.0 (5.7) |
+| 12,000 | +130 | 0.0 to 0.4 (0.2) | 0.0 to 2.6 (1.4) | 0.2 to 5.5 (2.7) | 0.3 to 9.1 (4.6) |
+| 13,000 | +134 | 0.0 to 0.5 (0.1) | 0.0 to 1.5 (0.8) | 0.1 to 4.1 (1.9) | 0.2 to 7.5 (3.7) |
+| 14,000 | +137 | 0.0 to 1.0 (0.3) | 0.1 to 0.8 (0.4) | 0.0 to 3.0 (1.3) | 0.1 to 6.2 (2.9) |
+| **15,000** | +140 | 0.1 to 1.8 (0.8) | 0.0 to 0.3 (0.2) | 0.0 to 2.1 (0.8) | 0.1 to 5.1 (2.3) |
+| 16,000 | +142 | 0.3 to 2.7 (1.6) | 0.0 to 0.5 (0.1) | 0.0 to 1.4 (0.5) | 0.0 to 4.1 (1.8) |
+| 18,000 | +146 | 1.0 to 5.4 (3.8) | 0.1 to 1.2 (0.4) | 0.0 to 0.4 (0.2) | 0.0 to 2.5 (1.0) |
+| 20,000 | +149 | 1.2 to 7.1 (4.9) | 0.6 to 2.2 (1.2) | 0.0 to 0.6 (0.2) | 0.0 to 1.4 (0.5) |
+| 24,540, the games' end | +154 | 3.1 to 14.6 (9.7) | 3.0 to 6.3 (5.2) | 1.0 to 2.1 (1.5) | 0.0 to 0.3 (0.1) |
+
+- **The date is not sharp, and 15,000 is not shown to be the best.** Over 30, 45
+  and 60 days it is the step whose worst case is the smallest: 2.1 Elo at most in
+  any of the six ways, against 3.0 for 14,000 and 2.7 for 16,000. That depends on
+  what is counted. With the table's 90 days too, it is step 17,000 (3.8, against
+  5.1 for 15,000). In the two ways that go by the level alone, where no head start
+  lasts, it is step 13,000 (0.7, against 1.8). So 15,000 is the middle of a range
+  from 13,000 to 17,000. All these are means: single draws spread far more.
+- **The two paces.** Copying should bring 4.3 Elo over the leg to step 12,000,
+  2.7 over the one to 15,000, 1.0 over the one to 24,000. In the time of a leg
+  self-play should bring 3.1 to 4.8 from step 15,000's level if a round is
+  worth what it was to the small network there, and 2.4 to 3.7 at 0.77 of that,
+  the pace its win estimate leaves it. Nobody has measured it: one trial round
+  has been played.
+- **What the table assumes besides, all guesses:** a round worth 0.9 of what it was
+  to the small network in the middle draw, one standard deviation being a factor of
+  1.9; an exponential that ends 25 ± 30 Elo above the small network's; in one draw
+  of five a fault that costs 20 days, in one of twenty a loop that never works. So
+  in the time of a leg the table has self-play bring 3.5 to 10.6 Elo on average, by
+  way, from step 15,000's level when nothing fails: more than the paces above. With
+  the exponential ending where the small network's does, step 16,000's worst case
+  is the smallest (2.3, against 3.1 for 15,000).
+- **The six ways** are the small network's climb as an exponential or as a
+  logarithm, with a round's worth set by the level reached, half to all by it,
+  or none to all, the rest by the rounds since the switch. At 90 days waiting
+  costs least mostly because in four of the six, those not set by the level
+  alone, part of a head start from copying lasts for good, which no reading
+  supports.
+- **What moves the best step.** 45 days on, a round worth half as much makes
+  15,000 cost up to 2.0, and favours 18,000. With a round worth twice as much
+  it costs up to 1.0. With a fault in half of the draws, not in one of five, it
+  costs up to 0.9, and 13,000 is as good.
+  Copying's own forecast moves it as far. Over 30, 45 and 60 days the smallest
+  worst case is step 17,000's if the KL goes on falling by a power of the steps
+  (2.4, against 3.9 for 15,000), 16,000's if it does so down to the small
+  network's (2.5 against 3.4), and 13,000's if each leg brings a fixed share of
+  the one before (1.2 against 3.4). The table draws the three alike. It also draws
+  a win estimate that improves by about 1% a leg, which is not established:
+  without it, the smallest is 14,000's (1.7 against 2.6).
+- **What an earlier switch buys beside this:** finding out sooner whether
+  self-play works at this size, while stored games are left to go back to.
+
+**How long self-play then takes** to come within 6 Elo of the small network
+(+190): 4.7 to 6.0 weeks in the middle draw if a round is worth to it what it
+was to the small network, 6.1 to 7.7 at 0.77 of that. To be level with it takes
+7 to 10, and with the exponential more than a quarter of the draws never are.
+With everything drawn, the middle half of the outcomes runs from one and a half
+to twelve weeks over the six ways. So: five to eight weeks, and it may well be
+two weeks or three months.
+
+**How it was checked.** An analyst who worked from the raw data before opening
+this folder put the best step at 16,000, with 15,000 within 0.2 Elo of it. One
+who attacked the program put it at 15,000. A judge read both and settled on
+15,000. The program's first version, whose figures the user was told that
+morning, was wrong in three ways:
+
+- it took the card's hours for the calendar's;
+- it kept part of a head start from copying for good in every draw, which let
+  self-play end above its own ceiling and favoured waiting (here in four of the
+  six ways);
+- its weeks came from another model than its date, and stopped 6 Elo short of
+  level.
+
+So it priced step 12,000 and the games' end at about 3 Elo each, where they cost
+about 1.4 and 5.2, and gave four to six weeks to come level. The file here is
+written anew. Its table agrees with the judge's own to half an Elo at 45 days.
 
 ## The files
 
@@ -167,3 +265,5 @@ Elo by itself.
 - `from_average.py [LAST]`: the same from the averaged weights, with the run
   as it stood at step LAST (`from_average.txt` at step 7,000,
   `from_average_8000.txt`, `from_average_9000.txt`, `from_average_10000.txt`).
+- `switch_20261228.py` (`switch_20261228.txt`): the cost of each leg's end, and
+  the weeks from step 15,000, with what was known on 2026-12-28.

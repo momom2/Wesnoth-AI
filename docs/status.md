@@ -7,19 +7,24 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-27.
+Last updated 2026-12-28.
 
-## Now (2026-12-27)
+## Now (2026-12-28)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
+
+- **The user is away** for days or weeks since 2026-12-28. The session works
+  alone on the training's effectiveness and speed and on better algorithms
+  for self-play (their words: CLAUDE.md, "Rulings in force").
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
   parameters), taught on the stored games of the small loop's rounds 609
   to 1027, in legs of 1,000 steps with a match after each as a reading
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
-  Nothing ends the teaching (the user, 2026-12-08); its own games follow
-  when the stored games are used up.
+  **It ends after the match at step 15,000, between January 2 and 4, and the
+  network then plays its own games** (departure 25: on 2026-12-28 the user
+  asked for a plan to switch earlier, and when). No match's reading ends it.
   - It had taken 10,000 steps on 2026-12-27 at 12:06 (10,390,760
     decisions, at chunk 341 of the stored games' 838). Against the
     reference, sampling, its last weights read -750.7 ± 54.0 Elo after
@@ -567,26 +572,33 @@ both sides, 3,200 decisive games on the same seeds:
 
 ## Open (for the user unless noted)
 
-- **When the larger network moves to its own games** (the user's question
-  of 2026-12-22; `training/metrics/self_play_timing_20261222/README.md`).
-  - **Answered:** early January, about step 15,000, in place of the stored
-    games' end (about January 13 to 19). Any switch from about step 12,000
-    on costs little on average; what an earlier one buys is finding out
-    sooner whether self-play works at this size.
-  - **Theirs to decide.** Until they do, the registered order stands:
-    self-play starts by itself when the stored games run out.
-  - **From the averaged weights** (2026-12-23), which play 55 Elo better,
-    self-play would catch up with the small network in about five weeks
-    (two to seven), one to two weeks sooner than from the last weights, if
-    a round is worth the same to both. The date stands, and so do these
-    figures with the matches of steps 8,000 and 9,000 in them.
-    - They take 10 to 12 rounds a day. The trial round's time makes 12 to 13,
-      and about 16 with the shorter pass below.
+- **When the larger network moves to its own games** (the user's questions
+  of 2026-12-22 and 2026-12-28;
+  `training/metrics/self_play_timing_20261222/README.md`).
+  - **After the match at step 15,000,** between January 2 and 4, by itself
+    (departure 25, 2026-12-28). The step is the session's answer to the user's
+    "Plan for switching training to self-play earlier. When would be the ideal
+    time?" Until the switch another date is a word of theirs away.
+  - **The date is not sharp.** 45 days on, a switch at any step from 13,000 to
+    18,000 should end within 1.5 Elo of the best one on average. Step 12,000
+    would cost about 1.4, the stored games' end (January 13 to 21) about 5. An
+    earlier switch also shows sooner whether self-play works at this size.
+  - **What to expect.** 10 to 15 rounds a day, and a match every 26 to 39
+    hours. Before the match at round 160 (January 13 to 21) the matches can
+    only stop the run, from round 32 on, if two in a row read more than 3
+    standard errors below the first. At round 160 the learning rate is halved
+    if they do not rise. Whether self-play trains this network can be read from
+    round 304 on (January 22 to February 5). It should come within 6 Elo of the
+    small network in five to eight weeks, if a round is worth to it what it was
+    to the small one or three quarters of that. Nobody has measured that.
+  - **It starts from the averaged weights** (2026-12-23), which play 55 Elo
+    better than the last ones.
   - **A trial round at this size went through** (2026-12-25, item 18;
     `training/metrics/loop_trial_20261225/README.md`): 128 games and one step
     in 1 hour 51 minutes, by itself, in the teaching's faster mode.
-  - **Before it:** the win estimate (next item). The card's memory and the
-    learning rate are settled.
+  - **Before it:** the change proposed for the win estimate (next item), if at
+    all: it can only be made while the copying goes on. The card's memory and
+    the learning rate are settled.
   - **The card's memory** (2026-12-26, item 20;
     `training/metrics/serve_memory_20261225/README.md`). The own games go on
     beside 4,300 MB held by other programs, where the trial round allowed
@@ -603,8 +615,8 @@ both sides, 3,200 decisive games on the same seeds:
     `training/metrics/played_memories_20261226/README.md`): its pass runs one
     forward a decision and not two, over the memories that the play keeps. On
     the card it takes 0.755 of the time and is as close to the float32
-    gradient as the form it replaces. A round then takes about 90 minutes, so
-    about 16 fit in a day. It is in the run's code since the same stop.
+    gradient as the form it replaces. A round then takes about 90 minutes. It
+    is in the run's code since the same stop.
   - **What could have stranded them is mended** (2026-12-27, item 24). They
     run for weeks with no last round, and perhaps nobody there. Rare events
     would have stopped them for good or sent the run back to the teaching: a
@@ -617,7 +629,7 @@ both sides, 3,200 decisive games on the same seeds:
   improved little since step 3,000, probably because no loss trains the row
   its head reads. By a first-order model, a round of self-play with it
   teaches about 0.7 of what it would with the small network's estimates.
-  - **Proposed, waiting for the user's word:** (1) the head is taught the
+  - **Proposed on 2026-12-22:** (1) the head is taught the
     odds the small network logged at each decision, not the game's result;
     (2) from about step 10,100, if the first helps and does not bring
     enough, a tenth of that lesson reaches the rest of the network. Code on
@@ -638,7 +650,10 @@ both sides, 3,200 decisive games on the same seeds:
     brought what the first step is expected to bring, so there is less to gain
     from the change than was proposed on 2026-12-22. It is read again at step
     11,000.
-  - **Until then nothing changes.**
+  - **It is out by default,** as the user was told on 2026-12-28; the session
+    may still take it up, by a numbered departure. With the switch after step
+    15,000 there is time to read both steps only if the first is in by about
+    step 12,100 (December 30).
 - **Dead weight: what was removed on 2026-12-14, and what waits for the
   user's word** (0.46.2; the user: "get rid of the dead weight").
   Two audits listed every tracked file that nothing alive reaches.
@@ -789,18 +804,19 @@ both sides, 3,200 decisive games on the same seeds:
     decisions in 542 steps, so all 25.5 million would take 42 days. A
     group is capped at 2,600 decisions for the teaching: the largest
     groups would otherwise pass the card's memory.
-  - **The teaching (step 5) has no cap and no reading ends it.** The
+  - **No reading ends the teaching (step 5), and it had no cap until
+    2026-12-28.** The
     user, 2026-12-07: "I don't see why we would limit ourselves on
     training so."; and on 2026-12-08, of the +167 I had kept: "I said no
     limit! [...] Let's just train the network to be the best it can
-    be!" It runs in legs of 1,000 steps, about 1.85 days each, with the
-    loop's match after each as a reading, until the stored games are
-    used up (about 42 days of the card). It stays on the desktop and
-    spends no money.
+    be!" It runs in legs of 1,000 steps, with the loop's match after each
+    as a reading. It was to go on until the stored games are used up; since
+    2026-12-28 it ends after the match at step 15,000 (departure 25). It
+    stays on the desktop and spends no money.
   - **Playing its own games follows the teaching without waiting for
     the user** (step 7 of the registration, written 2026-12-08): the
     simple loop with the larger shape's settings, started by the chain
-    when the stored games are used up, with no last round. A round
+    when the teaching ends, with no last round. A round
     should take about 90 minutes (item 22), so a match comes about once a
     day. One round was tried at this shape, on 2026-12-25 (item 18).
   - **The runs wait for the card and resume by themselves** (0.44.0).
@@ -833,8 +849,10 @@ both sides, 3,200 decisive games on the same seeds:
       purpose stays stopped.
     - It runs as the user, with no elevated rights. Each firing writes
       a line to `wesnoth_runs\chain_20261207\restart_task.log`.
-    - It fires at a sign-in, not at the machine's start: a machine that
-      waits at the sign-in screen still waits.
+    - It fires at a sign-in and, from 2026-12-28 to 2027-02-15 (the user is
+      away), every three hours; not at the machine's start: a machine that
+      waits at the sign-in screen still waits. It also opens the Claude app
+      where that is closed.
     - **Tried on 2026-12-08 at 16:38:** the loop was stopped between
       two tools and the task, run on demand, started the chain one
       second later. The task ended and the chain lived on; round 1038's

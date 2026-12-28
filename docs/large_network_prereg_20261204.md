@@ -12,7 +12,9 @@ stored games are used up (about 42 days). No match's reading ends it
 (the user, 2026-12-08: "I said no limit!"; departure 3), and playing
 its own games follows without waiting for their word. The chain was
 started on 2026-12-07 at 12:37. The loop's 13 rounds are played, and
-the teaching runs since 2026-12-08 at 17:27 (Results, step 5).**
+the teaching runs since 2026-12-08 at 17:27 (Results, step 5). Since
+2026-12-28 it is to end after the match at step 15,000, with stored games
+left (departure 25).**
 Each step's result lands here whatever it says, and each later step's
 deciding number is written here before that step launches.
 
@@ -325,7 +327,11 @@ recorded under Results as it comes.
 
 ## Step 7: the larger network plays its own games
 
-Written on 2026-12-08, before its code is in the chain.
+Written on 2026-12-08, before its code is in the chain. **What is in force
+is in items 18 and 20 to 25 below:** the network it starts from, the learning
+rate, the forward's cap, the memory level, the round's length, the first of the
+numbers that decide, what a loop that gains nothing leads to, and the hand-over
+have changed since, and a trial round was played on 2026-12-25.
 
 **The user's word** (2026-12-08): "Let's just train the network to be
 the best it can be!" So this step follows the teaching by itself, has no
@@ -357,7 +363,8 @@ in `C:\Users\momom2\wesnoth_runs\large_network\loop`.
   decisions a second on a round's 62,000 decisions (rounds 1028 to
   1030), and its games. So a match comes about every 42 hours.
 
-**The hand-over** is the teaching's end, which since departure 3 is the
+**The hand-over** (replaced by item 25: it comes after the match at step
+15,000) is the teaching's end, which since departure 3 is the
 stored games used up. No number decides it. If the legs' matches show
 the network level with its teacher long before that, moving it to its
 own games earlier is a numbered departure, written with those readings.
@@ -4408,7 +4415,8 @@ session to read it.
       every weight as before. Nothing in the teaching does.
     - **When it is halved.** A straight line goes through the matches at the
       present rate, eleven at least and the last sixteen at most. If it does
-      not rise, the rate is halved, by a numbered departure.
+      not rise, the rate is halved, by a numbered departure. (A second time,
+      before the loop has read as training the network: item 25 instead.)
     - **Step 7's first test changes** ("The loop trains the larger network").
       It asked the matches at rounds 128, 144 and 160 to stand about 45 Elo
       above the first. At 0.13 Elo a round the network has gained about 20 by
@@ -4568,13 +4576,13 @@ session to read it.
         beside it.
       - **Item 21's rule** on the rate is read after each match, by
         `training/metrics/own_games_rate_20261225/line.py`. No runner does it.
-      - **Back to the teaching,** after a switch by hand and while stored games
-        are left: a STOP in the loop's folder; once the run has ended, the
+      - **Back to the teaching** (replaced by item 25's steps), after a switch
+        by hand and while stored games are left: a STOP in the loop's folder; once the run has ended, the
         teaching's `ENDED` deleted, then the loop's folder moved away (a
         `LAUNCH_WAIT` in it copied to the teaching's first), and the task started.
         With no stored games left, this begins the loop anew.
-      - **What must stay on the disk.** Until the loop has begun (its
-        `r0000_step.done`): the teaching's folder, the small loop's, the chain's,
+      - **What must stay on the disk** (item 25 keeps all of it longer). Until
+        the loop has begun (its `r0000_step.done`): the teaching's folder, the small loop's, the chain's,
         and the two start networks. Always: `training\checkpoints\own2.pt` in the
         pinned worktree, which git does not hold.
     - **The way back** is 8cdf1630 until the loop has begun. Code from before this
@@ -4584,6 +4592,116 @@ session to read it.
       0.63.5), by `move_pin.py` at a stop of its own. Between the two steps lay
       under three minutes, two of them the stop's held-out reading. No step was
       computed twice.
+
+25. **2026-12-28, 09:08 (target: a move of the pin before step 14,900). The
+    network moves to its own games after the match at step 15,000, not when
+    the stored games run out.**
+    - **The user's word** (2026-12-28): "Plan for switching training to
+      self-play earlier. When would be the ideal time?" The step is the
+      session's answer. The user was told it the same day, and that they can
+      name another until the switch.
+    - **Why before the network is level with its teacher** (+111.2 ± 12.9 at
+      step 10,000, against +195.6): copying is not expected to bring it level.
+      It should stand at about +140 at step 15,000 and +154 at the stored
+      games' end.
+    - **Why step 15,000**
+      (`training/metrics/self_play_timing_20261222/README.md`, "An earlier
+      switch"; `switch_20261228.py`):
+      - Copying should bring 4.3 Elo over the leg to step 12,000, 2.7 over the
+        one to 15,000 and 1.0 over the one to 24,000. In the time of a leg its
+        own games should bring 3 to 5 from step 15,000's level if a round is
+        worth to this network what it was to the small one, and 2.4 to 3.7 at
+        0.77 of that, the pace that its win estimate leaves it. Nobody has
+        measured it: one trial round has been played.
+      - The date is not sharp. Over six ways of counting, a switch at any step
+        from 13,000 to 18,000 ends on average within 1.5 Elo of the best one, 45
+        days after step 11,000's match. Step 12,000 costs 0 to 2.6, the stored
+        games' end 3.0 to 6.3.
+      - Over 30, 45 and 60 days step 15,000's worst case is the smallest: it
+        loses at most 2.1 Elo in any of the six ways, against 3.0 for 14,000,
+        2.7 for 16,000 and 14.6 for the end. With 90 days counted in, that is
+        step 17,000 (3.8, against 5.1); in the two ways that go by the level
+        alone, step 13,000 (0.7, against 1.8). 15,000 is the middle of that
+        range. That it is the best is not shown.
+    - **What changes** (branch `feature/teaching-last-step`):
+      `scripts/teach_legs_local.py` takes `--last-step`, and the chain asks for
+      15,000. Once the match at that step has been played, the runner writes
+      `ENDED`, whatever the match reads, and the chain goes on to step 7 from
+      the average that played it. No step, game or match is computed otherwise.
+    - **What decides is the step alone.** No match and no reading before it
+      moves the date.
+    - **How it was checked.** Three reviewers played the change-over with the
+      real chain and runners on stand-in tools, one of them in 299 scenes of a
+      restart and 333 of a STOP. The change itself broke none. What they found
+      missing was in the texts, and is here.
+    - **The proposal on the win estimate**
+      (`training/metrics/value_probe_20261222/README.md`) can only be taken up
+      while the copying goes on: by about step 12,100 for both of its steps to
+      be read before the switch, by about 14,100 for the first alone. It is out by
+      default, as the user was told that day. The session may still take it up
+      by then, by a numbered departure: before leaving for weeks the user gave
+      it the training to improve.
+    - **What to expect,** with the card at work all the time, at its usual 0.82
+      of the clock, and at the tenth leg's 0.66:
+      - The match at step 15,000 ends on January 2, 3 or 4. The loop's first
+        match and round 1 take about three hours more.
+      - The first matches read about +140 ± 13 again. Nearly half of the runs
+        that learn read lower at round 16 than before round 1.
+      - Until round 160's match, on January 13, 16 or 21, only the kill
+        criterion can speak, from round 32 on. That match is the first that can
+        halve the rate (item 21). Whether the loop trains the network can be
+        read from round 304 on, January 22, 28 or February 5.
+      - The network comes within 6 Elo of the small one five to eight weeks
+        after the switch, if a round is worth to it what it was to the small one
+        or 0.77 of that. With every unknown drawn, the middle half of the
+        outcomes lies between one and a half and twelve weeks in each of the six
+        ways.
+    - **If the rule on the rate fires a second time before the loop has read as
+      training the network** (item 21's two readings), self-play as it stands
+      does not work at this size. The user is told, and the card goes back to
+      the copying while the cause is looked for. By draws (`halving.py`) this
+      comes by round 480 in 71% of the runs that gain nothing, and wrongly by
+      round 576 in at most 1.5% of those that go on gaining 0.10 Elo a round or
+      more (7% where a gain of 0.13 is used up 80 Elo above the start, 31% at a
+      gain of 0.05).
+      Step 7 has it that a plateau is reported and ends nothing: this takes its
+      place until the loop has read as training the network.
+    - **The session looks twice,** about three hours after the last match and
+      after round 2, 90 minutes later. In the loop's folder: no STOP, no
+      `LAUNCH_WAIT`, and `r0001_step.done`. In `progress.jsonl`: 256 game-sides
+      taught in round 1, then 230 with 26 left out; a rate of 5e-6 and λ 0.99;
+      an update of about 0.060, then about 0.042. A pass takes 4,000 to
+      4,400 s, and one over 6,000 s is looked into.
+    - **Another date** is a commit with another `LAST_STEP`, moved in by
+      `scripts/move_pin.py` before step 14,900. Later than that, or with
+      `LAUNCH_WAIT` standing, it is a STOP in the teaching's folder before the
+      last match ends. Once the run has ended (a match plays on to its end
+      first), that commit is checked out by hand in the pinned worktree, the
+      STOP deleted and the task started. After any move, look which commit the
+      run is on: a move that failed leaves it on the commit before, with that
+      one's last step. 3662605e has none.
+    - **Back to the teaching** (in place of item 24's steps):
+      1. a STOP in the loop's folder, and the run has ended;
+      2. in the pinned worktree, by hand (`move_pin.py` refuses while a STOP
+         stands), the checkout of a commit with a later `LAST_STEP`, or of
+         3662605e, which has none;
+      3. the teaching's `ENDED` deleted;
+      4. the loop's folder moved away, a `LAUNCH_WAIT` in it copied to the
+         teaching's first;
+      5. the task started.
+
+      Without the second, the teaching ends again at once and the loop begins
+      anew. The folder moved away keeps its rounds: moved back at a stop of the
+      run, and the STOP in it deleted, the loop goes on with them.
+    - **What must stay on the disk,** once the loop has begun too and until the
+      user gives up the way back: the teaching's folder, the small loop's, which
+      holds the stored games, the chain's, and the two networks that the chain
+      asks for before it teaches:
+      `large_network\fresh_d1024_l12_seed20261204.pt` and
+      `rounds_local\round_22\pi.pt`.
+    - **After a power cut** `progress.jsonl` may end in half a line, and then
+      every start fails without a STOP. That half line is deleted by hand.
+    - **The way back** before step 15,000 is 3662605e.
 
 ## Results
 

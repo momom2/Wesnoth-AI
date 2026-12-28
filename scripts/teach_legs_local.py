@@ -1,8 +1,9 @@
 """The teaching in legs on the local RX 6600
 (docs/large_network_prereg_20261204.md, step 5): the teaching tool for a
 leg of steps, then a match of the network it left, again and again until
-the stored games are used up. The matches are readings: none ends the
-teaching, unless --threshold asks for it.
+the stored games are used up, or the leg that --last-step names is played.
+The matches are readings: none ends the teaching, unless --threshold asks
+for it.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python scripts/teach_legs_local.py --out <dir> --leg-steps 1000 ^
@@ -38,6 +39,9 @@ has begun at that step; the log says why.
 **The end** (exit 0):
 - the tool has no game left to teach: the last network is matched if no
   match has read it, and the file ENDED says so;
+- or, only under --last-step, the match at that leg's end has been played,
+  or a later one: the file ENDED says so. With the file deleted the next start
+  ends the same way: to go on, give a later --last-step, or none;
 - or, only under --threshold, a match with all its games reads that Elo
   or more: the file REACHED says so.
 A start with either file runs nothing.
@@ -412,6 +416,9 @@ class Legs:
                 return EXIT_STOP
             legs = self.legs()
             read = int(legs[-1]["step"]) if legs else 0          # the last step a match has read
+            if self.a.last_step is not None and read >= self.a.last_step:
+                return self.end("ENDED", f"the teaching ends at step {read}, whose match has been played: "
+                                         f"--last-step {self.a.last_step}")
             target = (read // self.a.leg_steps + 1) * self.a.leg_steps
             rc = self.teach(target)
             if rc is None:
@@ -453,6 +460,9 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     ap.add_argument("--threshold", type=float, default=None,
                     help="end the teaching at a match of this Elo or more against the reference (default: "
                          "no reading ends it)")
+    ap.add_argument("--last-step", type=int, default=None, metavar="STEP",
+                    help="end the teaching after the match at this leg's end, whatever it reads (default: when the "
+                         "stored games are used up)")
     ap.add_argument("--save-minutes", type=float, default=30.0,
                     help="the tool saves its state this often: what a leg loses when it is ended")
     ap.add_argument("--step-cut-min", type=float, default=6.0,
@@ -508,6 +518,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
                  f"test read PASS on")
     if args.leg_steps < 1 or args.match_games < 1 or args.match_jobs < 1 or args.match_max_batch < 1:
         ap.error("--leg-steps, --match-games, --match-jobs and --match-max-batch must be positive")
+    if args.last_step is not None and (args.last_step < 1 or args.last_step % args.leg_steps):
+        ap.error("--last-step must be a leg's end: a multiple of --leg-steps")
     if not args.save_minutes > 0 or not args.step_cut_min > 0 or not args.step_stall_min > 0:
         ap.error("--save-minutes, --step-cut-min and --step-stall-min must be positive")
     return args

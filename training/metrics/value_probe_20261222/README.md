@@ -237,7 +237,8 @@ estimate reads 0.74 ± 0.03.
        the four rises by 0.011 a leg, ± 0.006 by their own scatter. At that
        rate the pace would pass the 0.87 above in about nine legs, before
        the stored games run out, and the change proposed below would bring
-       less than it was proposed for.
+       less than it was proposed for. (Since 2026-12-28 the copying ends at
+       step 15,000, five legs after this reading: about 0.83 at that rate.)
      - The run's probe shows nothing of it: the averages' error on its 15
        game-sides reads 0.636 around step 7,000 and 0.632 around step
        10,000. So it is read again at step 11,000.
@@ -498,7 +499,9 @@ change: `docs/large_network_prereg_20261204.md`, step 5). Nothing below is
 in force. Their yes covers both steps; each is a numbered departure of its
 own, and the numbers below are set in it from the rates of that day. The
 first step's rule and the condition on the second were changed on
-2026-12-23, after the simulation above was seen.
+2026-12-23, after the simulation above was seen. The copying ends at step
+15,000 (item 25 of the registration, 2026-12-28): the first step has to be in
+by about step 12,100 for both to be read, by about 14,100 for itself alone.
 
 "The pace" is `pace.py`'s, of the 0.998 average of the weights kept at a
 leg's end, on the first 56 game-sides (`value_probe.py --sides 160 --groups

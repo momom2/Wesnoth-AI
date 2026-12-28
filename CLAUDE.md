@@ -137,6 +137,18 @@ mirrored in the encoder's features.
 
 The user's, with dates. Ask before acting against one.
 
+- **The user's weeks away** (2026-12-28, until they are back). The session's
+  goals, in their words: "to improve training effectiveness and speed as much as
+  possible. Consider how to eke out every single inch of performance you can out
+  of this machine, from the high-level code to the compiled binaries; you can
+  rewrite everything! Besides improving the training that exists, also consider
+  algorithmic improvements for self-play - prefer principled, general solutions to
+  ad hoc project-specific ones. Keep up to date with the literature."
+  - So small gains in speed count again (they were ruled out on 2026-12-15), and a
+    change of the architecture that serves these goals needs no question.
+  - Each change is still measured, registered and recorded (Principle 1).
+  - What "Ask first before" lists otherwise still asks: money, the reference
+    player, force-pushes, unmerged or tracked work.
 - **The reference player** is whatever `configs/reference_player.json`
   pins: one checkpoint, its memory size and one decode.
   - Changing it is the user's decision.
