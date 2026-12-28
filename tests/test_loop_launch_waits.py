@@ -309,16 +309,17 @@ def chain(tmp_path, monkeypatch):
     commands of the runners it started."""
     from training.metrics.large_network_20261204 import chain_20261207 as chain
     chained = []
-    monkeypatch.setattr(chain, "TEACH", tmp_path / "teaching")
-    monkeypatch.setattr(chain, "TURNS", tmp_path / "turns")
+    monkeypatch.setattr(chain, "BEFORE", tmp_path / "teaching")
+    monkeypatch.setattr(chain, "TEACH", tmp_path / "turns")
     monkeypatch.setattr(chain, "BIG_LOOP", tmp_path / "loop")
     monkeypatch.setattr(chain, "LOOP", tmp_path / "simple_loop")
     monkeypatch.setattr(chain.Chain, "run", lambda self, name, python, cmd, env=None: chained.append(cmd) or 0)
     chain.TEACH.mkdir()
-    chain.TURNS.mkdir()
+    chain.BEFORE.mkdir()
+    (chain.BEFORE / "pi_ema_0.998.pt").write_bytes(b"the average")
 
     def own(legs):
-        (chain.TURNS / "legs.json").write_text(json.dumps(legs), encoding="utf-8")
+        (chain.TEACH / "legs.json").write_text(json.dumps(legs), encoding="utf-8")
         assert chain.Chain(tmp_path).own_games() == 0
         cmd = chained.pop()
         assert cmd[0] == "scripts/simple_loop_local.py" and chained == []
@@ -351,7 +352,7 @@ def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tm
             chain.own([OLD])
         return (tmp_path / "STOP").read_text(encoding="utf-8")
     assert "without its ENDED file" in stopped()
-    (chain.TURNS / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
+    (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
     assert "no leg's match was played by the 0.998 average" in stopped()
     args = chain.own([OLD, AVERAGE])
     assert args.start == Path(AVERAGE["checkpoint"])
@@ -362,32 +363,28 @@ def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tm
             in (tmp_path / "runner.log").read_text(encoding="utf-8"))
 
 
-def test_the_turn_forms_teaching_starts_from_the_average_the_teaching_left(tmp_path, chain):
-    """Item 26: once the teaching has ended, its last average is copied and
-    taught in the turn form from the small network's laws, with the wait for
-    the card where one stands. A later start keeps the copy."""
+def test_the_teaching_of_turns_starts_from_the_average_the_one_before_left(tmp_path, chain):
+    """Item 26: that average is copied and taught, with the wait for the
+    card where one stands, and nothing is written where it came from: the
+    commit before goes on there. A later start keeps the copy."""
     from tools.pg_teach import main as teach
-    average = chain.TEACH / "pi_ema_0.998.pt"
-    average.write_bytes(b"the average")
-    (chain.TEACH / LAUNCH_WAIT).write_text("why", encoding="utf-8")
-    with pytest.raises(SystemExit):
-        chain.Chain(tmp_path).turn_teaching()
-    assert "without its ENDED file" in (tmp_path / "STOP").read_text(encoding="utf-8")
-    (chain.TEACH / "ENDED").write_text("the leg that --last-step names is played\n", encoding="utf-8")
-    assert chain.Chain(tmp_path).turn_teaching() == 0
-    assert (chain.TURNS / LAUNCH_WAIT).read_text(encoding="utf-8") == "why"
-    average.write_bytes(b"another")
-    (chain.TURNS / LAUNCH_WAIT).unlink()
-    assert chain.Chain(tmp_path).turn_teaching() == 0
-    assert (chain.TURNS / "start.pt").read_bytes() == b"the average" and not (chain.TURNS / LAUNCH_WAIT).exists()
+    (chain.BEFORE / LAUNCH_WAIT).write_text("why", encoding="utf-8")
+    there = sorted(p.name for p in chain.BEFORE.iterdir())
+    assert chain.Chain(tmp_path).teaching() == 0
+    assert (chain.TEACH / LAUNCH_WAIT).read_text(encoding="utf-8") == "why"
+    (chain.BEFORE / "pi_ema_0.998.pt").write_bytes(b"another")
+    (chain.TEACH / LAUNCH_WAIT).unlink()
+    assert chain.Chain(tmp_path).teaching() == 0
+    assert (chain.TEACH / "start.pt").read_bytes() == b"the average" and not (chain.TEACH / LAUNCH_WAIT).exists()
+    assert sorted(p.name for p in chain.BEFORE.iterdir()) == there
     first, cmd = chain.commands
     assert first == cmd and cmd[0] == "scripts/teach_legs_local.py"
     cut = cmd.index("--")
     args = tl.parse_args(cmd[1:cut])
-    assert (args.out, args.last_step, args.match_average) == (chain.TURNS, chain.TURNS_LAST_STEP, 0.998)
+    assert (args.out, args.last_step, args.match_average) == (chain.TEACH, chain.LAST_STEP, 0.998)
     # The tool takes every argument: it gets as far as looking for the games.
     with pytest.raises(FileNotFoundError, match="round_0609"):
-        teach([*cmd[cut + 1:], "--out", str(chain.TURNS)])
+        teach([*cmd[cut + 1:], "--out", str(chain.TEACH)])
 
 
 def test_the_teachings_launch_wait_goes_with_the_run_into_its_own_games(tmp_path, chain):
@@ -397,8 +394,8 @@ def test_the_teachings_launch_wait_goes_with_the_run_into_its_own_games(tmp_path
     (scripts/unwaited.py) until it is removed. A later start does not bring
     it back."""
     why = "the leg to step 9000 ended rc=1\n"
-    (chain.TURNS / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
-    (chain.TURNS / LAUNCH_WAIT).write_text(why, encoding="utf-8")
+    (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
+    (chain.TEACH / LAUNCH_WAIT).write_text(why, encoding="utf-8")
     copy = chain.BIG_LOOP / LAUNCH_WAIT
     assert chain.own([AVERAGE]).copies_in_queue and copy.read_text(encoding="utf-8") == why
     (chain.BIG_LOOP / "r0000_step.done").write_text("begun\n", encoding="utf-8")
@@ -416,27 +413,26 @@ def test_the_chain_goes_on_with_its_own_games_without_the_parts_before_them(tmp_
     result.write_text(json.dumps({"elo": 200.0, "se": 14.0, "complete": True}), encoding="utf-8")
     before = [tmp_path / name for name in ("1_kernel_tests.done", "2_widen.done", "3_switch_match.done",
                                            "4_rounds.done", "level.json")]
-    before += [folder / name for folder in (chain.TEACH, chain.TURNS) for name in ("ENDED", "STOP")]
-    before += [chain.TEACH / "pi_ema_0.998.pt"]
+    before += [chain.TEACH / "ENDED", chain.TEACH / "STOP", chain.BEFORE / "STOP", chain.BEFORE / "pi_ema_0.998.pt"]
     for path in before:
         path.write_text("done\n", encoding="utf-8")
-    (chain.TURNS / "legs.json").write_text(json.dumps([AVERAGE]), encoding="utf-8")
+    (chain.TEACH / "legs.json").write_text(json.dumps([AVERAGE]), encoding="utf-8")
 
     def started():
         rc, commands = chain.go()
         return rc, [cmd[0] for cmd in commands]
     teaching, loop = "scripts/teach_legs_local.py", "scripts/simple_loop_local.py"
+    assert started() == (2, [])                             # someone stopped the teaching before, and has the card
+    (chain.BEFORE / "STOP").unlink()
     cmd = chain.go()[1][0]
     args = tl.parse_args(cmd[1:cmd.index("--")])
     assert args.last_step == chain.LAST_STEP and args.threshold is None        # a leg's end, whatever a match reads
     assert started() == (2, [teaching])
     (chain.TEACH / "STOP").unlink()
-    assert started() == (2, [teaching, teaching])
-    (chain.TURNS / "STOP").unlink()
-    assert started() == (0, [teaching, teaching, loop])
+    assert started() == (0, [teaching, loop])
     chain.BIG_LOOP.mkdir()
     (chain.BIG_LOOP / "r0000_step.done").write_text("begun\n", encoding="utf-8")
-    for path in (*before, result, chain.TURNS / "legs.json"):
+    for path in (*before, result, chain.TEACH / "legs.json"):
         path.unlink(missing_ok=True)
     rc, (cmd,) = chain.go()
     assert rc == 0 and cmd[0] == loop

@@ -972,6 +972,8 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
         return legs_runner.main(cmd[1:])
     real_main = pt.main
     monkeypatch.setattr(chain, "TEACH", teach)
+    monkeypatch.setattr(chain, "BEFORE", tmp_path)
+    (tmp_path / "pi_ema_0.998.pt").write_bytes(b"what the teaching before left")
     monkeypatch.setattr(chain.Chain, "run", part)
     for module in (legs_runner, desk_runner):
         monkeypatch.setattr(module, "require_visible_gpu", lambda: None)

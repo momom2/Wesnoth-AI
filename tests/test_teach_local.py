@@ -246,6 +246,8 @@ def test_the_chains_teaching_runs_its_tool_with_the_copies_in_the_kernels_queue(
     monkeypatch.setattr(machine, "subprocess", process_module)
     monkeypatch.setattr(machine, "code_version", lambda cwd=None: "0123abcd")
     monkeypatch.setattr(chain, "TEACH", teach)
+    monkeypatch.setattr(chain, "BEFORE", tmp_path)
+    (tmp_path / "pi_ema_0.998.pt").write_bytes(b"what the teaching before left")
     monkeypatch.setattr(chain.Chain, "run", part)
     for module in (legs_runner, runner):
         monkeypatch.setattr(module, "require_visible_gpu", lambda: None)
