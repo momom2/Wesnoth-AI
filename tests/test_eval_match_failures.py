@@ -153,15 +153,12 @@ def test_no_game_is_admitted_after_an_inference_server_died(tmp_path, monkeypatc
     """One job at a time: the server dies after the second game, so the
     third and fourth are never launched and the chunk exits failed."""
     import hashlib
-
-    import torch
-
     from tools import eval_inference_server
     from tools import run_elo_batch as rb
     _stub_games(tmp_path, monkeypatch)
     spec = tmp_path / "net.pt"
-    torch.save({}, spec)
-    sha = hashlib.sha256(spec.read_bytes()).hexdigest()
+    spec.write_bytes(b"weights")
+    sha = hashlib.sha256(b"weights").hexdigest()
     out = tmp_path / "games"
     monkeypatch.setattr(eval_inference_server, "launch_inference_server",
                         lambda *a, **k: _DyingServer(out, 2, sha))

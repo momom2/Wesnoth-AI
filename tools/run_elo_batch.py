@@ -190,7 +190,9 @@ def _checkpoint_flags(spec: str) -> Tuple[str, str, int, int]:
     plays in on its own, read once per spec, without torch
     (tools/checkpoint_settings.py). 'random' is a fresh net: the full board,
     the set view every fresh network carries, no memory; 'dummy' has no
-    encoder."""
+    encoder. A file that does not read is said and taken for one without
+    settings: what refuses an outdir comes first, and whatever loads the
+    file next fails on it."""
     if spec == "dummy":
         return ("full", "class", 0, 0)
     if spec == "random":
@@ -199,11 +201,12 @@ def _checkpoint_flags(spec: str) -> Tuple[str, str, int, int]:
         return _FLAGS_MEMO[spec]
     try:
         f = checkpoint_settings(Path(spec))
-        _FLAGS_MEMO[spec] = ("relset" if f.get("relevant_set_hexes") else "full",
-                             "set" if f.get("terrain_multi_hot") else "class",
-                             int(f.get("memory_slots") or 0), int(f.get("turn_form") or 0))
-    except (ValueError, TypeError) as e:
-        raise SystemExit(f"could not read the hex basis, terrain view and memory of {spec!r}: {e}") from e
+    except ValueError as e:
+        log.warning("the settings of %s are taken for the defaults: %s", spec, e)
+        f = {}
+    _FLAGS_MEMO[spec] = ("relset" if f.get("relevant_set_hexes") else "full",
+                         "set" if f.get("terrain_multi_hot") else "class",
+                         int(f.get("memory_slots") or 0), int(f.get("turn_form") or 0))
     return _FLAGS_MEMO[spec]
 
 
