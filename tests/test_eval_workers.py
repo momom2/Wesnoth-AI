@@ -339,3 +339,32 @@ def test_a_game_thread_reports_a_game_that_dies_of_a_base_exception(capsys, monk
     out = capsys.readouterr()
     assert "__DONE__ 3 1" in out.out and "__DONE__ 4 0" in out.out
     assert "the core panicked" in out.err
+
+
+def test_workers_start_and_end_together(tmp_path):
+    """The loop hands every game out while the workers still load, more orders than a pipe holds, and a worker's long
+    end does not hold up the others'. The first game to end wakes the loop."""
+    import time
+
+    from tools.eval_workers import WorkerPool
+    script = tmp_path / "slow_worker.py"
+    script.write_text("import json, sys, time\n"
+                      "time.sleep(2)\n"
+                      "for line in sys.stdin:\n"
+                      "    print('__DONE__', json.loads(line)['job'], 0, flush=True)\n"
+                      "time.sleep(2)\n", encoding="utf-8")
+    pool = WorkerPool([sys.executable, "-u", str(script)], 4, tmp_path, slots=8)
+    try:
+        pool.start(32)
+        assert len(pool.workers) == 4
+        begun = time.monotonic()
+        handles = [pool.submit(["x" * 16_000])[0] for _ in range(32)]
+        assert time.monotonic() - begun < 1.0
+        pool.wait(timeout=60)
+        assert any(h.poll() == 0 for h in handles)
+        assert [h.wait(timeout=60) for h in handles] == [0] * 32
+        assert sorted(w.games for w in pool.workers) == [8] * 4
+    finally:
+        begun = time.monotonic()
+        pool.shutdown()
+        assert time.monotonic() - begun < 6.0, "one after the other they take 8 s"

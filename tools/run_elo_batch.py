@@ -51,6 +51,7 @@ import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -59,9 +60,10 @@ sys.path.insert(0, str(_THIS.parent.parent))
 sys.path.insert(0, str(_THIS.parent))
 
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
-from wesnoth_ai.paths import REPO_ROOT, TOOLS_DIR  # noqa: E402
+from wesnoth_ai.paths import TOOLS_DIR  # noqa: E402
+from tools.checkpoint_settings import checkpoint_settings  # noqa: E402
 from tools.eval_provenance import (  # noqa: E402
-    BASES, TERRAIN_VIEWS, _pt_config, basis_refusal, checkpoint_refusal, effective_memory,
+    _pt_config, basis_refusal, checkpoint_refusal, effective_memory,
     faction_refusal, forced_faction_tag, memory_refusal, spec_sha256, terrain_refusal,
 )
 
@@ -69,7 +71,7 @@ log = logging.getLogger("run_elo_batch")
 
 # The script that plays one game (or, with --worker, many).
 GAME_SCRIPT = TOOLS_DIR / "elo_eval_game.py"
-# Seconds between two polls of the games in flight.
+# Seconds between two looks at the games in flight, at most: the end of a game that a worker plays is seen at once.
 POLL_S = 2.0
 
 # Exit status of a chunk: whether the match is done, so a script acts
@@ -180,38 +182,28 @@ def match_status(outdir: Path, label_a: str, label_b: str, games: int, seed_base
     return EXIT_RESUMABLE if pending else EXIT_GUARD_SPENT
 
 
-_PEEK_FLAGS = (
-    "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[2]); "
-    "from tools.eval_players import peek_checkpoint_arch; "
-    "f = peek_checkpoint_arch(Path(sys.argv[1]), sys.argv[1]); "
-    "print(('relset' if f.get('relevant_set_hexes') else 'full') + ' ' "
-    "+ ('set' if f.get('terrain_multi_hot') else 'class') + ' ' "
-    "+ str(int(f.get('memory_slots', 0) or 0)) + ' ' "
-    "+ str(int(f.get('turn_form', 0) or 0)))")
 _FLAGS_MEMO: dict = {}
 
 
 def _checkpoint_flags(spec: str) -> Tuple[str, str, int, int]:
     """(basis, terrain view, memory slots, turn form) a checkpoint spec
-    plays in on its own, read ONCE per spec in a child interpreter so the
-    driver stays torch-free. 'random' is a fresh net: the full board, the
-    set view every fresh network carries, no memory; 'dummy' has no encoder."""
+    plays in on its own, read once per spec, without torch
+    (tools/checkpoint_settings.py). 'random' is a fresh net: the full board,
+    the set view every fresh network carries, no memory; 'dummy' has no
+    encoder."""
     if spec == "dummy":
         return ("full", "class", 0, 0)
     if spec == "random":
         return ("full", "set", 0, 0)
     if spec in _FLAGS_MEMO:
         return _FLAGS_MEMO[spec]
-    proc = subprocess.run(
-        [sys.executable, "-c", _PEEK_FLAGS, spec, str(REPO_ROOT)],
-        capture_output=True, text=True, timeout=600)
-    lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
-    parts = lines[-1].split() if lines else []
-    if (proc.returncode != 0 or len(parts) != 4 or parts[0] not in BASES
-            or parts[1] not in TERRAIN_VIEWS or not (parts[2].isdigit() and parts[3].isdigit())):
-        raise SystemExit(f"could not read the hex basis, terrain view and memory of {spec!r}: "
-                         f"{proc.stderr.strip()[-500:]}")
-    _FLAGS_MEMO[spec] = (parts[0], parts[1], int(parts[2]), int(parts[3]))
+    try:
+        f = checkpoint_settings(Path(spec))
+        _FLAGS_MEMO[spec] = ("relset" if f.get("relevant_set_hexes") else "full",
+                             "set" if f.get("terrain_multi_hot") else "class",
+                             int(f.get("memory_slots") or 0), int(f.get("turn_form") or 0))
+    except (ValueError, TypeError) as e:
+        raise SystemExit(f"could not read the hex basis, terrain view and memory of {spec!r}: {e}") from e
     return _FLAGS_MEMO[spec]
 
 
@@ -455,6 +447,9 @@ def _shutdown_servers(servers: dict) -> dict:
     """Stop every inference server; the stats each wrote, by spec. A
     spec may be served by several processes (--inference-servers), in
     which case its entry is the list of their stats."""
+    for handles in servers.values():
+        for h in handles:
+            h.end()
     stats = {}
     for key, handles in servers.items():
         per = [h.shutdown() for h in handles]
@@ -1117,7 +1112,7 @@ def main(argv: List[str]) -> int:
              n_results, n_nores, extra, max_extra, len(pending),
              jobs, args.device)
 
-    worker_pool = None
+    worker_pool, workers_up = None, False
     if args.persistent_workers:
         from tools.eval_workers import WorkerPool
         per_worker = max(1, int(args.worker_games))
@@ -1128,6 +1123,13 @@ def main(argv: List[str]) -> int:
         log.info("persistent workers: up to %d elo_eval_game --worker "
                  "processes of %d game(s) each, policies cached across games",
                  n_workers, per_worker)
+        # They start while the servers do, where the memory for every game at once is there; else the loop below
+        # says what is missing.
+        at_once = min(jobs, len(pending))
+        fm = free_mb()
+        workers_up = fm is None or fm >= min_free * at_once
+        if workers_up:
+            worker_pool.start(at_once)
 
     # Shared inference: one server per distinct checkpoint (both sides
     # of a same-spec match share one). The server reports its
@@ -1139,31 +1141,42 @@ def main(argv: List[str]) -> int:
     if args.shared_inference:
         from tools.eval_inference_server import launch_inference_server
         max_batch = args.inference_max_batch or jobs
+        n_per_spec = max(1, int(args.inference_servers))
+        keys = list(dict.fromkeys(server_key_of.values()))
+
+        def start_server(k: int, j: int):
+            spec, fp8 = keys[k]
+            return launch_inference_server(
+                spec, args.outdir, tag=f"{k}_{j}" if n_per_spec > 1 else str(k),
+                device=args.device,
+                infer_bf16=args.infer_bf16,
+                window_ms=args.inference_window_ms, max_batch=max_batch,
+                packed_embed=bool(args.packed_embed),
+                compile_packed=bool(args.compile_packed),
+                graphed=bool(args.graphed_serve), rust_stage=bool(args.rust_stage),
+                server_memory=bool(args.server_memory), priors_only=bool(args.priors_only),
+                bf16_residual=bool(args.bf16_residual), fused_relu=bool(args.fused_relu),
+                fp8=fp8, fp16=bool(args.infer_fp16),
+                pipelined=bool(args.inference_pipelined),
+                copies_in_queue=bool(args.inference_pipelined and _checkpoint_flags(spec)[3]),
+                timeline_s=float(args.inference_timeline_s),
+                profile_batches=int(args.inference_profile_batches),
+                profile_after=int(args.inference_profile_after))
+
         try:
-            n_per_spec = max(1, int(args.inference_servers))
-            for k, key in enumerate(dict.fromkeys(server_key_of.values())):
-                spec, fp8 = key
-                servers[key] = []
-                for j in range(n_per_spec):
-                    handle = launch_inference_server(
-                        spec, args.outdir, tag=f"{k}_{j}" if n_per_spec > 1 else str(k),
-                        device=args.device,
-                        infer_bf16=args.infer_bf16,
-                        window_ms=args.inference_window_ms, max_batch=max_batch,
-                        packed_embed=bool(args.packed_embed),
-                        compile_packed=bool(args.compile_packed),
-                        graphed=bool(args.graphed_serve), rust_stage=bool(args.rust_stage),
-                        server_memory=bool(args.server_memory), priors_only=bool(args.priors_only),
-                        bf16_residual=bool(args.bf16_residual), fused_relu=bool(args.fused_relu),
-                        fp8=fp8, fp16=bool(args.infer_fp16),
-                        pipelined=bool(args.inference_pipelined),
-                        copies_in_queue=bool(args.inference_pipelined and _checkpoint_flags(spec)[3]),
-                        timeline_s=float(args.inference_timeline_s),
-                        profile_batches=int(args.inference_profile_batches),
-                        profile_after=int(args.inference_profile_after))
-                    servers[key].append(handle)
-                    log.info("inference server %d/%d for %s at %s: %s", k, j, spec,
+            # Together: each takes seconds to load. Those that came up are held in `servers`, to be shut down,
+            # before the failure of another is raised.
+            with ThreadPoolExecutor(len(keys) * n_per_spec) as starting:
+                starts = {(k, j): starting.submit(start_server, k, j)
+                          for k in range(len(keys)) for j in range(n_per_spec)}
+            for (k, j), start in starts.items():
+                if start.exception() is None:
+                    handle = start.result()
+                    servers.setdefault(keys[k], []).append(handle)
+                    log.info("inference server %d/%d for %s at %s: %s", k, j, keys[k][0],
                              handle.address, handle.info)
+            for start in starts.values():
+                start.result()
             infos = {(bool(h.info["infer_bf16"]), bool(h.info["packed_trunk"]),
                       bool(h.info.get("infer_fp16", False)))
                      for hs in servers.values() for h in hs}
@@ -1211,6 +1224,8 @@ def main(argv: List[str]) -> int:
                     raise SystemExit(_why)
         except BaseException:
             _shutdown_servers(servers)
+            if worker_pool is not None:
+                worker_pool.shutdown()
             raise
 
     def launch(slot):
@@ -1402,6 +1417,7 @@ def main(argv: List[str]) -> int:
 
     running = []
     stop = False
+    sampled = 0.0                    # when the games' memory was last read
     try:
         # `stop` gates only ADMISSION; the loop keeps polling until
         # every in-flight child exits (bounded by the per-game
@@ -1424,7 +1440,8 @@ def main(argv: List[str]) -> int:
                     stop = True
                     break
                 fm = free_mb()
-                floor = min_free * (jobs - len(running))
+                # Workers that run already hold what their games take, but for a game's own.
+                floor = min_free * (1 if workers_up else jobs - len(running))
                 if fm is not None and fm < floor and not running:
                     # Only hard-stop when nothing is in flight; otherwise let
                     # the running games finish and free their memory first.
@@ -1441,13 +1458,19 @@ def main(argv: List[str]) -> int:
 
             if not running:
                 break
-            time.sleep(POLL_S)
+            if worker_pool is not None:
+                worker_pool.wait(POLL_S)        # a game that ends leaves its place to the next at once
+            else:
+                time.sleep(POLL_S)
             # Peak-RSS sampling (best effort): --per-job-mb is an
             # assumption until a box has logged real numbers; the
             # "peak_rss" lines below are that record.
             try:
                 import psutil                           # noqa: PLC0415
-                for _p, _t, _slot, _e in running:
+                look = time.perf_counter() - sampled >= POLL_S
+                if look:
+                    sampled = time.perf_counter()
+                for _p, _t, _slot, _e in (running if look else ()):
                     _rss = (psutil.Process(_p.pid).memory_info().rss
                             / (1024 ** 2))
                     _peak_rss[_p.pid] = max(

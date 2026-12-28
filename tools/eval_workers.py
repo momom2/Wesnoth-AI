@@ -17,10 +17,19 @@ stdin, `{"job": N, "argv": [...]}`; the worker answers
 killed worker (per-game timeout) is replaced on the next submit, and
 the other games it was playing are reported as `collateral`, for the
 loop to play again.
+
+A worker reads its first order once it has imported torch, seconds after
+its start, and a pipe holds no more than a few orders until then (4 KB on
+Windows). So a thread of its own writes each worker's orders, and
+`WorkerPool.start` starts the workers together. Written by the loop, the
+orders held it at each worker until that worker was up: twelve started one
+after the other over 40 s, in a set of games that took 119
+(training/metrics/turn_speed_20261228/README.md).
 """
 from __future__ import annotations
 
 import json
+import queue
 import subprocess
 import threading
 import time
@@ -55,7 +64,9 @@ class _ErrShim:
 
 
 class Worker:
-    def __init__(self, cmd: List[str], errf_path: Path, slots: int = 1):
+    def __init__(self, cmd: List[str], errf_path: Path, slots: int = 1, ended: Optional[threading.Event] = None):
+        """`ended` is set whenever a game of this worker ends, and when the
+        worker does."""
         self.errf = open(errf_path, "w+b")
         self.slots = max(1, int(slots))
         self.proc = subprocess.Popen(cmd + ["--worker-games", str(self.slots)],
@@ -69,7 +80,25 @@ class Worker:
         # The job a kill was for: the worker's other games are collateral.
         self.killed_for: Optional[int] = None
         self.pumped = threading.Event()
+        self._ended = ended if ended is not None else threading.Event()
+        self._orders: "queue.SimpleQueue[Optional[str]]" = queue.SimpleQueue()
         threading.Thread(target=self._pump, daemon=True).start()
+        threading.Thread(target=self._write, daemon=True).start()
+
+    def _write(self):
+        """Writes the worker its orders (module docstring); None closes its
+        input, which ends it once its games have."""
+        try:
+            while (order := self._orders.get()) is not None:
+                self.proc.stdin.write(order)
+                self.proc.stdin.flush()
+        except (OSError, ValueError):
+            pass                                 # the worker is gone: its games' handles say so
+        finally:
+            try:
+                self.proc.stdin.close()
+            except OSError:
+                pass
 
     def _pump(self):
         try:
@@ -83,8 +112,10 @@ class Worker:
                     continue
                 with self._lock:
                     self._done[job] = rc
+                self._ended.set()
         finally:
             self.pumped.set()
+            self._ended.set()
 
     @property
     def busy(self) -> bool:
@@ -99,8 +130,7 @@ class Worker:
             job = self._next_job
             self._next_job += 1
             self.in_flight += 1
-        self.proc.stdin.write(json.dumps({"job": job, "argv": argv}) + "\n")
-        self.proc.stdin.flush()
+        self._orders.put(json.dumps({"job": job, "argv": argv}) + "\n")
         return JobHandle(self, job)
 
     def take_done(self, job: int) -> Optional[int]:
@@ -119,9 +149,13 @@ class Worker:
             self.proc.kill()
         self.proc.wait()
 
+    def end(self) -> None:
+        """Asks the worker to end; `close` waits for it."""
+        self._orders.put(None)
+
     def close(self):
+        self.end()
         try:
-            self.proc.stdin.close()
             self.proc.wait(timeout=10)
         except Exception:            # noqa: BLE001
             self.kill()
@@ -178,8 +212,9 @@ class JobHandle:
 
 
 class WorkerPool:
-    """Up to `n` workers spawned lazily, each playing up to `slots`
-    games at once; dead ones are replaced."""
+    """Up to `n` workers, each playing up to `slots` games at once: those
+    `start` starts, and one more whenever a game finds every live one full.
+    Dead ones are replaced."""
 
     def __init__(self, cmd: List[str], n: int, errdir: Path, slots: int = 1):
         self._cmd = list(cmd)
@@ -187,6 +222,7 @@ class WorkerPool:
         self._slots = max(1, int(slots))
         self._errdir = Path(errdir)
         self._workers: List[Worker] = []
+        self._ended = threading.Event()
         self._spawned = 0
         # Logs of workers that died; kept so a caller can read why, and
         # so `shutdown()` can say how many there were.
@@ -194,9 +230,19 @@ class WorkerPool:
 
     def _spawn(self) -> Worker:
         self._spawned += 1
-        w = Worker(self._cmd, self._errdir / f".worker_{self._spawned}.log", self._slots)
+        w = Worker(self._cmd, self._errdir / f".worker_{self._spawned}.log", self._slots, self._ended)
         self._workers.append(w)
         return w
+
+    def start(self, games: int) -> None:
+        """Starts the workers that `games` games at once take, together."""
+        while len(self._workers) < min(self._n, -(-games // self._slots)):
+            self._spawn()
+
+    def wait(self, timeout: float) -> None:
+        """Until a game ends, `timeout` seconds at most."""
+        self._ended.wait(timeout)
+        self._ended.clear()
 
     def _evict_dead(self) -> None:
         """Drop workers that are gone, CLOSING them on the way out.
@@ -255,6 +301,8 @@ class WorkerPool:
 
     def shutdown(self):
         self._evict_dead()           # close whatever already died
+        for w in self._workers:
+            w.end()                  # all together: each takes most of a second to go
         for w in self._workers:
             w.close()
         self._workers = []
