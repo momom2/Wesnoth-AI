@@ -96,19 +96,22 @@ def test_a_leader_killed_ends_the_game_only_when_it_was_its_sides_last():
     assert rest < 0, "the second leader is side B's material"
 
 
-@pytest.mark.parametrize("case", ["plain", "one_xp_short", "plague"])
+@pytest.mark.parametrize("case", ["plain", "one_xp_short", "one_xp_short_asked", "plague"])
 def test_the_realized_luck_averages_to_zero_over_the_simulators_dice(case):
     """The attack played on forks of one position with many seeds: the
     simulator's own strikes are the distribution the expectation must be
     taken over, with, one experience point short, its advancement to the
-    first type (which the matches use), and with a plague attack, the
-    corpse that rises under the victim's id. A wrong distribution (uniform
+    first type or waiting for its side's choice (the matches since
+    2026-11-25), and with a plague attack, the corpse that rises under the
+    victim's id. A wrong distribution (uniform
     weights over the outcomes, say) moves the mean by many standard
     errors."""
     if case == "plague":
         cs, cmd = _duel(defender_hp=6, attacker="Walking Corpse", defender="Spearman")
     else:
-        cs, cmd = _duel(defender_hp=12, attacker_one_xp_short=case == "one_xp_short")
+        cs, cmd = _duel(defender_hp=12, attacker_one_xp_short=case.startswith("one_xp_short"))
+    if case == "one_xp_short_asked":
+        cs.core.set_global_int("ask_advance", 1)
     n = 1500
     terms = []
     advanced = 0
@@ -117,7 +120,7 @@ def test_the_realized_luck_averages_to_zero_over_the_simulators_dice(case):
         assert a.reason == "enumerated", a.reason
         terms.append(a.terms)
         advanced += a.advanced
-    if case == "one_xp_short":
+    if case.startswith("one_xp_short"):
         assert advanced > n // 2, "the attacker survives and advances in most fights"
     else:
         assert advanced == 0

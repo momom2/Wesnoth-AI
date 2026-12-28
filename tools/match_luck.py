@@ -227,7 +227,11 @@ def rest_material(units: Sequence[Mapping], side_a: int, exclude: Set[str]) -> f
 def realized_state(core, f: Fighter) -> FightState:
     """The fighter's state on `core` after the fight. A unit a plague
     attack killed is dead: the corpse that rises in its place, under its
-    id, is the killer's side's."""
+    id, is the killer's side's. One whose advancement waits for its side's
+    choice has advanced (the core's `ask_advance`), and so has a defender
+    whose own waits behind it."""
+    if f.id in (core.pending_advance_export() or ()):
+        return (ADVANCED, 0)
     try:
         u = core.unit_export(f.id)
     except KeyError:
