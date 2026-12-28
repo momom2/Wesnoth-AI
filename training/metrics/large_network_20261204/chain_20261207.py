@@ -381,7 +381,7 @@ class Chain:
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start,
             "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", str(TURN_JOBS),
-            "--recompute-layers-from", str(IN_TURN_FROM), "--turn-rows", str(TURN_ROWS),
+            "--recompute-layers-from", str(IN_TURN_FROM), "--turn-rows", str(TURN_ROWS), "--played-memories",
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
             "--keep-awake", COPIES_IN_QUEUE, "--order-test", str(MODE_ORDER_TEST)] + YIELD_OWN)

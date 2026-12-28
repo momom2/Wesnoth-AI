@@ -11,6 +11,9 @@ any other: the next one adds what the refusal changed.
 Once a side has ended its turn, the process's next request says so
 (`TurnAsk.over`): a server that both sides play on lets go of the turn's rows
 at the other side's first decision, not at the side's own next one.
+
+With `log_memories` it keeps, per turn of a side, the memory the turn read
+(tools/memory_log.py).
 """
 from __future__ import annotations
 
@@ -43,8 +46,6 @@ class TurnPlayer(RawPolicyPlayer):
         if self.memory_slots != slots:
             raise ValueError(f"a turn-form network of {slots} memory slots plays with all of them, not "
                              f"{self.memory_slots}")
-        if self.log_memories:
-            raise ValueError("the server keeps a turn-form network's memories: there is none to log")
         self._sides: Dict[Tuple[str, int], _Side] = {}
 
     def _forward(self, base, encoded, game_label: str, game_state):
@@ -57,8 +58,15 @@ class TurnPlayer(RawPolicyPlayer):
         step = held.builder.add(encoded._raw)
         over = tuple(_OVER)
         del _OVER[:len(over)]
-        return base._inference_model(encoded, memory=TurnAsk(step=step, key=held.key, at=len(held.builder) - 1,
-                                                             over=over))
+        begins = len(held.builder) == 1
+        output = base._inference_model(encoded, memory=TurnAsk(step=step, key=held.key, at=len(held.builder) - 1,
+                                                               over=over, log=self.log_memories and begins))
+        if self.log_memories and begins:
+            self._memory_logs.setdefault(game_label, {}).setdefault(side, []).append(output.memory.numpy())
+        return output
+
+    def _log_memory(self, game_label: str, output) -> None:
+        """Nothing for each decision: the turn's memory is kept at its first."""
 
     def select_action(self, game_state, *, game_label: str = "default", sim=None) -> Dict:
         action = super().select_action(game_state, game_label=game_label, sim=sim)

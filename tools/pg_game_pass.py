@@ -323,8 +323,6 @@ class GamePass:
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
                                recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
                       if self.model.turn_form else None)
-        if self.turns is not None and config.played_memories:
-            raise ValueError("the play keeps no memories of a network that reads a side's turn as one sequence")
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -440,8 +438,11 @@ class GamePass:
         undone in play. The readings have `memory_gap` too (module docstring)."""
         rows, weights, squares = self._rows_of(group)
         slots, d, steps = self.config.slots, self.model.d_model, max(len(r) for r in rows)
-        read = [read_memories(self.records[g.file].parent, g.file, g.side, (len(r), slots, d))
-                for g, r in zip(group, rows)]
+        kept = [len(r) if self.turns is None else len({p.turn for p in r}) for r in rows]
+        read = [read_memories(self.records[g.file].parent, g.file, g.side, (k, slots, d)) for g, k in zip(group, kept)]
+        if self.turns is not None:
+            total, readings = self.turns.walk_back(rows, weights, [self.z[g] for g in group], read, scale)
+            return total, {**readings, "squares": squares}
         for g, r, kept in zip(group, rows, read):
             for t, p in enumerate(r[:-1]):
                 if p.shadow and not np.array_equal(kept[t], kept[t + 1]):

@@ -7,7 +7,8 @@ legality masks. The server keeps what later decisions read of the rows already
 read (wesnoth_ai/turn_cache.py) and each game-side's memory (`TurnStore`), and
 forwards the new rows alone. A turn's memory is written once it is over: when
 a request says so, or when the game-side's next one begins. So a game is
-played as a pass over its whole turns reads it.
+played as a pass over its whole turns reads it. A player that keeps the
+memories for that pass (tools/memory_log.py) asks for the one each turn reads.
 """
 from __future__ import annotations
 
@@ -19,26 +20,29 @@ import numpy as np
 import torch
 
 from wesnoth_ai.byte_wire import decode_bundle, encode_bundle, encode_replies, raw_and_masks
-from wesnoth_ai.host_copy import to_device
+from wesnoth_ai.host_copy import to_device, to_host
 from wesnoth_ai.leaf_wire import ALL_FIELDS, _leaf_arrays
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model import autocast_dtype
 from wesnoth_ai.turn_cache import KeptTurn, TurnCache
 from wesnoth_ai.turn_rows import TurnStep
 
-_SCALARS = ("our_faction_id", "their_faction_id", "hex_subset", "n_units", "n_recruits", "n_hexes", "key", "at")
+_SCALARS = ("our_faction_id", "their_faction_id", "hex_subset", "n_units", "n_recruits", "n_hexes", "key", "at",
+            "log")
 
 
 @dataclass(frozen=True)
 class TurnAsk:
     """One decision asked of a turn-form server, in the place of a player's
     MemoryState: what it adds to its turn, the game-side's key among its
-    client's, the decision's number in the turn, and the keys whose turn is
-    over (one this server does not know is another server's)."""
+    client's, the decision's number in the turn, the keys whose turn is
+    over (one this server does not know is another server's), and whether the
+    reply is to carry the memory the turn reads."""
     step: TurnStep
     key: int
     at: int
     over: Tuple[int, ...] = ()
+    log: bool = False
 
 
 def encode_turn_request(items: Sequence[Tuple], prefix: Sequence[int] = ()) -> bytes:
@@ -48,7 +52,7 @@ def encode_turn_request(items: Sequence[Tuple], prefix: Sequence[int] = ()) -> b
     for _, masks, ask in items:
         raw = ask.step.raw
         scalars = (int(raw.our_faction_id), int(raw.their_faction_id), int(bool(raw.hex_subset)), int(masks.n_units),
-                   int(masks.n_recruits), int(masks.n_hexes), int(ask.key), int(ask.at))
+                   int(masks.n_recruits), int(masks.n_hexes), int(ask.key), int(ask.at), int(ask.log))
         leaves.append((scalars, list(_leaf_arrays(raw, masks, None))
                        + [ask.step.hex_rows, ask.step.dead, np.array(ask.over, dtype=np.int64)]))
     return encode_bundle(leaves, prefix)
@@ -60,7 +64,8 @@ def decode_turn_request(buf, offset: int = 0) -> List[Tuple]:
     for scalars, vals in decode_bundle(buf, len(_SCALARS), len(ALL_FIELDS) + 3, offset):
         raw, masks = raw_and_masks(scalars[:6], vals)
         step = TurnStep(raw=raw, hex_rows=vals[-3], dead=vals[-2])
-        out.append((masks, TurnAsk(step=step, key=scalars[6], at=scalars[7], over=tuple(vals[-1].tolist()))))
+        out.append((masks, TurnAsk(step=step, key=scalars[6], at=scalars[7], over=tuple(vals[-1].tolist()),
+                                   log=bool(scalars[8]))))
     return out
 
 
@@ -146,8 +151,9 @@ class TurnStore:
 
 
 def serve_turns(server, store: TurnStore, cids: Sequence[int], asks: Sequence[TurnAsk], packs: Sequence):
-    """One batch of decisions, `asks` with their masks `packs`, answered
-    (an inference_seam.ServedBatch)."""
+    """One batch of decisions, `asks` with their masks `packs`, answered:
+    (an inference_seam.ServedBatch, by leaf the memory its turn reads, float16
+    [slots, d], where it was asked for)."""
     from tools.inference_seam import ServedBatch
     from wesnoth_ai.server_priors import start_priors
     model, device, low = server._model, server._device, server._use_bf16()
@@ -155,14 +161,18 @@ def serve_turns(server, store: TurnStore, cids: Sequence[int], asks: Sequence[Tu
         with model.autocast_with_copy(device.type, autocast_dtype(model) if low else None, low):
             held = store.take(cids, asks)
             streams = server._encoder.encode_from_raw_embedded([ask.step.raw for ask in asks], device=device)
-            begins = [h for h, ask in zip(held, asks) if ask.at == 0]
-            out = store.cache.decide(streams, [h.turn for h in held], [ask.step for ask in asks],
-                                     store.read(begins) if begins else None)
+            begins = [i for i, ask in enumerate(asks) if ask.at == 0]
+            memory = store.read([held[i] for i in begins]) if begins else None
+            out = store.cache.decide(streams, [h.turn for h in held], [ask.step for ask in asks], memory)
         out = out.float32()
         names = [n for n in ("value", "value_logits", "cliffness", "moves_left") if getattr(out, n) is not None]
         compact, host = start_priors(out, list(packs), [getattr(out, n) for n in names]).finish()
+        kept = {}
+        if any(asks[i].log for i in begins):
+            states = to_host(memory.padded, torch.float16).numpy()
+            kept = {i: states[n] for n, i in enumerate(begins) if asks[i].log}
     return ServedBatch(compact=compact, extras=dict(zip(names, host)), actor_kind=np.asarray(out.actor_kind.cpu()),
-                       sizes=[tuple(s) for s in out.sizes])
+                       sizes=[tuple(s) for s in out.sizes]), kept
 
 
 def turn_infer_fn(server, store: TurnStore) -> Callable:
@@ -174,13 +184,13 @@ def turn_infer_fn(server, store: TurnStore) -> Callable:
         t0 = time.perf_counter()
         leaves = [decode_turn_request(r.message, REQUEST_HEAD_BYTES) for r in requests]
         t1 = time.perf_counter()
-        batch = serve_turns(server, store, [r.cid for r, of in zip(requests, leaves) for _ in of],
-                            [ask for of in leaves for _, ask in of], [masks for of in leaves for masks, _ in of])
+        batch, kept = serve_turns(server, store, [r.cid for r, of in zip(requests, leaves) for _ in of],
+                                  [ask for of in leaves for _, ask in of], [masks for of in leaves for masks, _ in of])
         t2 = time.perf_counter()
         replies, i = [], 0
         for r, of in zip(requests, leaves):
-            replies.append(encode_replies([batch.wire(b) for b in range(i, i + len(of))], prefix=(r.rid, STATUS_OK),
-                                          versions=[ask.at + 1 for _, ask in of]))
+            wires = [(*batch.wire(b)[:-1], kept.get(b)) for b in range(i, i + len(of))]            # its memory last
+            replies.append(encode_replies(wires, prefix=(r.rid, STATUS_OK), versions=[ask.at + 1 for _, ask in of]))
             i += len(of)
         if stats is not None:
             for key, seconds in (("t_decode", t1 - t0), ("t_forward", t2 - t1), ("t_wire", time.perf_counter() - t2)):

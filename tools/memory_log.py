@@ -11,6 +11,10 @@ trunk reads a float16 cast of the state, so a row in float16 loses of it
 about what the trunk does. A round of 128 games of the larger network (64
 slots, 1,024 wide) holds about 8 GB, and the loop deletes it once the
 round's step is done.
+
+A network that reads a side's turn as one sequence reads a memory once a turn:
+its file holds [turns, slots, width], the learned initial memory for a side's
+first turn, and a round about 0.6 GB.
 """
 from __future__ import annotations
 
@@ -49,7 +53,7 @@ def write_memories(folder: Path, game: str, side: int, rows: np.ndarray) -> None
 
 def read_memories(folder: Path, game: str, side: int, shape: Sequence[int]) -> np.ndarray:
     """The rows of `side`, mapped from their file: refused when they are
-    not float16 of `shape` (decisions, slots, width)."""
+    not float16 of `shape` (decisions, or turns; slots; width)."""
     path = memory_path(folder, game, side)
     if not path.exists():
         raise FileNotFoundError(f"{path}: the game was not played with --log-memories")

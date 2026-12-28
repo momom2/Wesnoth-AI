@@ -328,10 +328,12 @@ def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
         def ask(positions, key, over=()):
             builder = TurnBuilder(NEAR)
             for at, p in enumerate(positions):
-                sent = TurnAsk(step=builder.add(p.raw), key=key, at=at, over=over if at == 0 else ())
+                sent = TurnAsk(step=builder.add(p.raw), key=key, at=at, over=over if at == 0 else (), log=at < 2)
                 (masks, got), = decode_turn_request(encode_turn_request([(None, p.masks, sent)]))
-                assert got.over == sent.over
-                yield serve_turns(server, store, [7], [got], [masks]).extras["value"]
+                assert (got.over, got.log) == (sent.over, sent.log)
+                batch, kept = serve_turns(server, store, [7], [got], [masks])
+                assert [m.shape for m in kept.values()] == ([(store.slots, store.d)] if at == 0 else [])
+                yield batch.extras["value"]
 
         out = list(ask(mine, 1))
         for value in ask(other, 2, over=(1, 99) if told else ()):

@@ -798,11 +798,11 @@ def main(argv: List[str]) -> int:
             compiled = True
     packed_embed = bool(args.packed_embed and packed)
     if model.turn_form:
-        if args.graphed or not args.server_memory:
-            raise SystemExit("a turn-form network is served by tools/serve_turns.py, which keeps the turns and the "
-                             "memories: not with --graphed or --no-server-memory")
+        if args.graphed:
+            raise SystemExit("a turn-form network is served by tools/serve_turns.py: not with --graphed")
         args.rust_stage = args.pipelined = False
-        log.info("a turn-form network: a decision forwards what it adds to its side's turn (tools/serve_turns.py)")
+        log.info("a turn-form network: a decision forwards what it adds to its side's turn, and the server keeps the "
+                 "turns and the memories whatever --server-memory says (tools/serve_turns.py)")
     rust_stage = bool(args.rust_stage)
     if rust_stage and not cuda:
         # The Rust stage writes the embedded path's buffers (stage_raws's

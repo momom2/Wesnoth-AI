@@ -163,9 +163,7 @@ def selfplay_games(checkpoint: Path, out_dir: Path, slots: Sequence[Tuple[int, i
                 "--memory-a", str(SLOTS), "--memory-b", str(SLOTS), "--max-turns", str(max_turns),
                 "--device", "cpu", "--inference-address-a", transport.address,
                 "--inference-address-b", transport.address, "--no-infer-bf16", "--no-infer-compile",
-                "--no-infer-packed-trunk", "--log-decisions"]
-        if not transport.hello["turn_form"]:                # whose memories the server keeps
-            argv.append("--log-memories")
+                "--no-infer-packed-trunk", "--log-decisions", "--log-memories"]
         with ExitStack() as patches:
             patches.enter_context(mock.patch.object(eg, "_shared_client", lambda address: transport))
             patches.enter_context(mock.patch.object(eg, "random_setup",

@@ -20,6 +20,10 @@ as the refusal left it, and the memory is written after the turn's last one.
 A turn holds from one decision to over a hundred, so the live game-sides of a
 step are forwarded in parts of at most `rows` rows: the device's memory is
 bounded by the longest turn, not by how many long ones meet.
+
+`TurnWalk.walk_back` takes the same gradient from each game-side's last turn to
+its first over the memories the play kept (tools/memory_log.py): one forward and
+one backward a turn, where `forward` with `recompute` has two forwards.
 """
 from __future__ import annotations
 
@@ -29,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
+import numpy as np
 import torch
 from torch.utils.checkpoint import checkpoint
 
@@ -36,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_pass import head_shapes  # noqa: E402
-from wesnoth_ai.host_copy import to_device  # noqa: E402
+from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import ChoiceBatch, Law, choices_of, law_kl, stage_choices, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import READINGS, add_readings, signed_loss, stage_actions  # noqa: E402
@@ -176,3 +181,57 @@ class TurnWalk:
         if laws is not None:
             readings.update(law_kls=kls, logged=sum(p.logp for ps in positions for p in ps))
         return total, readings
+
+    def walk_back(self, positions: Sequence[Sequence], weights: Sequence[Sequence[float]], z: Sequence[float],
+                  kept: Sequence[np.ndarray], scale: float) -> Tuple[torch.Tensor, Dict]:
+        """`forward`'s loss and readings; `scale` times its gradient is added
+        to the parameters'. `kept`: per game-side the memory each of its turns
+        read [turns, slots, d]; the first turn's is the network's own initial
+        memory. `owed`: per game-side, that gradient in the memory written by
+        the turn being walked. The readings have `memory_gap` too: the largest,
+        over the game-sides, of how far a memory the walk writes is from the
+        one the play read next, in units of a turn's own mean change of it
+        (squares; tools/pg_game_pass.py)."""
+        sides = [turns_of(ps, ws, None, self.model.turn_form) for ps, ws in zip(positions, weights)]
+        owed, after = (torch.zeros(len(sides), self.slots, self.model.d_model, device=self.device) for _ in range(2))
+        apart, changed = (torch.zeros(len(sides), dtype=torch.float64, device=self.device) for _ in range(2))
+        total = torch.zeros((), device=self.device)
+        sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
+        n = forwards = rows = 0
+        for t in reversed(range(max(len(s) for s in sides))):
+            live = [i for i, s in enumerate(sides) if t < len(s)]
+            for part in self._parts(sides, live, t):
+                turns = [sides[i][t] for i in part]
+                more = [t + 1 < len(sides[i]) for i in part]
+                staged, index, batch, _, *targets = self._staged(turns, [z[i] for i in part], closing=any(more))
+                at = to_device(torch.tensor(part), self.device, pin=False)
+                if t:
+                    memory = to_device(torch.from_numpy(np.stack([kept[i][t] for i in part]).astype(np.float32)),
+                                       self.device).requires_grad_()
+                else:
+                    memory = self.model.initial_memory(self.slots).to(self.device)[None].expand(len(part), -1, -1)
+                done = self._step(staged, index, batch, None, memory, *targets)
+                if any(more):
+                    wrote = done.written.float()
+                    torch.autograd.backward((done.loss * scale, wrote), (None, owed.index_select(0, at)))
+                    with torch.no_grad():
+                        on = to_device(torch.tensor(more), self.device, pin=False)[:, None, None]
+                        following = after.index_select(0, at)
+                        off, own = (((x.double() - following) ** 2 * on).sum((1, 2)) for x in (wrote, memory))
+                        apart.index_copy_(0, at, torch.maximum(apart.index_select(0, at), off))
+                        changed.index_add_(0, at, own)
+                else:
+                    (done.loss * scale).backward()
+                with torch.no_grad():
+                    if t:
+                        owed.index_copy_(0, at, memory.grad)
+                    after.index_copy_(0, at, memory)
+                total += done.loss.detach()
+                add_readings(sums, done.diff, done.ce, done.error)
+                n += len(done.diff)
+                forwards += 1
+                rows += index.cu_host[-1]
+        writes = torch.tensor([len(s) - 1 for s in sides])
+        gap = to_host(apart) * writes / to_host(changed).clamp_min(1e-30)                    # 0: a side of one turn
+        return total, {"sums": sums, "decisions": n, "shadow": sum(p.shadow for ps in positions for p in ps),
+                       "steps": forwards, "rows": rows, "memory_gap": float(gap.max())}

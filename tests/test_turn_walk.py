@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import itertools
 import json
+import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 
@@ -107,6 +109,69 @@ def test_the_pass_is_the_gradient_of_each_decision_as_it_was_played(games):
     assert len(other["groups"]) == 1 and other["groups"][0]["steps"] > 2 * whole["groups"][0]["steps"]
 
 
+def _memories(played, records, whole_pass):
+    """Per game-side the memories its turns read in the pass's own forward, and the pass's result."""
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    made = GamePass(played.checkpoint, records, CPU, GamePassConfig(**whole_pass))
+    step, read = made.turns._step, []
+    made.turns._step = lambda staged, index, batch, laws, memory, *rest: (
+        read.append(memory.detach().clone()) or step(staged, index, batch, laws, memory, *rest))
+    (group,) = made.groups
+    result = made.run()
+    turns = [len({p.turn for p in made.loader.side(g.file, g.side)}) for g in group]
+    live = [[i for i, n in enumerate(turns) if t < n] for t in range(max(turns))]
+    assert [len(x) for x in live] == [len(m) for m in read]
+    return {(g.file, g.side): np.stack([read[t][live[t].index(i)].numpy() for t in range(turns[i])])
+            for i, g in enumerate(group)}, result
+
+
+def test_the_walk_back_over_the_memories_the_play_kept_is_the_same_gradient(games, monkeypatch):
+    """From each side's last turn to its first, each forwarded once at the
+    memory it read: from the exact memories the whole pass's gradient, however
+    the turns are split into forwards, with the layers in turn and under a loss
+    scale; from the play's float16 rows the same to a thousandth of its norm."""
+    import tools.pg_game_pass as pgp
+    from test_pg_game_pass import _flat
+    played, records, _ = games
+    alike = dict(lam=0.95, streams=8, group_decisions=10 ** 6)
+    exact, whole = _memories(played, records, alike)
+    names = whole["names"]
+    ref = _flat(whole["total"], names)
+    kept = _pass(played, records, played_memories=True, **alike)
+    assert float((_flat(kept["total"], names) - ref).norm()) < 1e-3 * float(ref.norm())
+    assert kept["replay"]["memory_gap"] < pgp.MEMORY_GAP_LIMIT / 100 and kept["replay"]["max_abs"] < 1e-3
+
+    monkeypatch.setattr(pgp, "read_memories", lambda folder, game, side, shape: exact[(game, side)])
+    for config in ({}, {"rows": 1}, {"recompute": True, "recompute_layers_from": 0},
+                   {"streams": 1, "group_decisions": 1, "fp16": True}):
+        walked = _pass(played, records, **{**alike, "played_memories": True, **config})
+        assert torch.allclose(_flat(walked["total"], names), ref, rtol=2e-4, atol=2e-6 * float(ref.abs().max()))
+        for key in ("game_sides", "decisions", "shadow", "finite"):
+            assert walked[key] == whole[key], key
+        for key in ("value", "weight", "norm_by_group"):
+            assert walked[key] == pytest.approx(whole[key], rel=1e-4), key
+    assert whole["norm_by_group"]["memory_write"] > 0 and len(walked["groups"]) == 4
+
+
+def test_the_walk_refuses_memories_that_are_not_the_plays(games, tmp_path):
+    from tools.memory_log import memory_path
+    from tools.pg_game_pass import MEMORY_GAP_LIMIT, GamePassRefused
+    played, records, _ = games
+    folder = tmp_path / "games"
+    shutil.copytree(next(iter(records.values())).parent, folder)
+    mine = {g: folder / p.name for g, p in records.items()}
+    game = max(mine, key=lambda g: len(np.load(memory_path(folder, g, 1))))
+    path = memory_path(folder, game, 1)
+    rows = np.load(path)
+    np.save(path, np.concatenate([rows[:1], rows[2:], rows[1:2]]))                  # each turn's but the first, one early
+    with pytest.raises(GamePassRefused, match="memories kept by the play") as caught:
+        _pass(played, mine, streams=8, played_memories=True)
+    assert caught.value.result["replay"]["memory_gap"] > 10 * MEMORY_GAP_LIMIT
+    np.save(path, rows[1:])
+    with pytest.raises(ValueError, match="not float16"):
+        _pass(played, mine, streams=8, played_memories=True)
+
+
 def test_the_command_writes_what_the_adam_step_reads(games, tmp_path):
     from tools.pg_adam_step import main as adam_step
     from tools.pg_game_pass import main
@@ -114,9 +179,7 @@ def test_the_command_writes_what_the_adam_step_reads(games, tmp_path):
     folder = next(iter(records.values())).parent
     grad, taught = tmp_path / "grad.pt", tmp_path / "pi.pt"
     common = ["--checkpoint", str(played.checkpoint), "--games", str(folder), "--out", str(grad), "--device", "cpu"]
-    with pytest.raises(ValueError, match="keeps no memories"):
-        main([*common, "--played-memories"])
-    assert main([*common, "--lam", "0.95", "--both-estimates"]) == 0
+    assert main([*common, "--lam", "0.95", "--both-estimates", "--played-memories"]) == 0
     assert json.loads(grad.with_suffix(".json").read_text(encoding="utf-8"))["decisions"] > 0
     assert adam_step(["--checkpoint", str(played.checkpoint), "--grad", str(grad), "--out", str(taught),
                       "--state-out", str(tmp_path / "adam.pt"), "--lr", "1e-3"]) == 0
