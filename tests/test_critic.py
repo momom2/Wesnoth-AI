@@ -185,7 +185,7 @@ def _teach(out, *more):
     from tools.critic_teach import main
     s = _suite()
     folder = str(s.paths[0].parent)
-    return main(["--start", str(s.played.checkpoint), "--games", folder, folder, "--held-out", folder, "--out", str(out),
+    return main(["--start", str(s.played.checkpoint), "--games", folder, "--held-out", folder, "--out", str(out),
                  "--steps", "4", "--step-games", "1", "--warmup", "2", "--lr", "3e-3", "--workers", "0", "--probe-every", "2",
                  "--device", "cpu", *more])
 
@@ -221,6 +221,48 @@ def test_steps_on_the_same_turns_bring_the_estimates_to_their_results(tmp_path):
                           CriticConfig(steps=1, step_games=2, lr=3e-3, warmup=1, last_rate=1.0))
     errors = [made._teach(turns)["se"] for _ in range(100)]
     assert errors[0] > 0.9 and errors[-1] < 0.3
+
+
+def test_a_target_blends_the_later_estimates_and_the_result_over_both_sides_decisions():
+    from tools.critic import lambda_targets
+    seen, sides = [0.2, 0.4, 0.5, -0.1], [1, 1, 2, 1]                        # in side 1's view 0.2, 0.4, -0.5, -0.1; it wins
+    assert lambda_targets(seen, sides, 1.0, 1.0).tolist() == pytest.approx([1.0, 1.0, -1.0, 1.0])
+    assert lambda_targets(seen, sides, 1.0, 0.0).tolist() == pytest.approx([0.4, -0.5, 0.1, 1.0])
+    assert lambda_targets(seen, sides, 1.0, 0.5).tolist() == pytest.approx([0.1875, -0.025, -0.45, 1.0])
+
+
+def test_every_game_is_read_before_one_is_read_again_and_its_turns_carry_their_targets(tmp_path):
+    from tools.critic import lambda_targets
+    from tools.critic_teach import CriticConfig, CriticTeaching, targets_of
+    s = _suite()
+    folder, sides = s.paths[0].parent, [np.concatenate([np.full(t.rows.decisions, t.side) for t in ts]) for ts in s.turns]
+    seen = [np.random.default_rng(g).uniform(-1, 1, len(x)).astype(np.float32) for g, x in enumerate(sides)]
+    z = [np.concatenate([np.full(t.rows.decisions, t.z) for t in ts]) for ts in s.turns]
+    np.savez(tmp_path / f"{folder.parent.name}_{folder.name}.npz", critic=np.concatenate(seen), side=np.concatenate(sides),
+             z=np.concatenate(z), game=np.repeat([0, 1], [len(x) for x in sides]))
+    want = {ts[0].game: lambda_targets(seen[g], sides[g], z[g][0] * (1 if sides[g][0] == 1 else -1), 0.9) for g, ts in enumerate(s.turns)}
+    made = CriticTeaching(tmp_path / "run", s.played.checkpoint, s.paths, s.paths[:1], 0, CPU, CriticConfig(steps=1, target_lam=0.9),
+                          targets_of([folder], tmp_path, 0.9))
+    drawn = list(itertools.islice(made.drawn(0), 4))
+    first = [[t.first for t in ts] for ts in drawn]
+    assert {drawn[0][0].game, drawn[1][0].game} == {drawn[2][0].game, drawn[3][0].game} == set(want)
+    assert sorted(first[:2]) != sorted(first[2:]) and [t.first for t in next(made.drawn(3))] == first[3]
+    for t in (t for ts in drawn for t in ts):
+        assert t.target.tolist() == want[t.game][t.first:t.first + t.rows.decisions].tolist()
+
+
+def test_a_step_teaches_a_turns_targets_in_its_results_place(tmp_path):
+    import dataclasses
+
+    from tools.critic import CriticReader
+    from tools.critic_teach import CriticConfig, CriticTeaching
+    from wesnoth_ai.pg_loss import value_cross_entropy
+    s = _suite()
+    turns = [dataclasses.replace(t, target=np.linspace(-0.9, 0.7, t.rows.decisions, dtype=np.float32)) for t in s.turns[0]]
+    with torch.no_grad():
+        want = float(value_cross_entropy(CriticReader(s.ck, CPU).logits(turns), torch.from_numpy(np.concatenate([t.target for t in turns]))).mean())
+    made = CriticTeaching(tmp_path, s.played.checkpoint, s.paths, s.paths[:1], 0, CPU, CriticConfig(steps=1))
+    assert made._teach(turns)["ce"] == pytest.approx(want, rel=1e-5)
 
 
 def test_the_teaching_goes_on_where_it_stopped(tmp_path):

@@ -123,3 +123,59 @@ would explain 28%.
 **Its λ by the rule above: 0.91** (scaled by 0.100 / 0.166, the wrong share is 20.5% at 0.93 and
 27.2% at 0.90, and crosses 25% at 0.910). `read_lesson.py` has still to agree; the estimates it
 reads are on the card next.
+
+**2026-12-29, 00:20: the second reading. By its rule λ would be 0.975, where nothing is gained; the
+mean of the critic's and the players' estimates does better than either alone.** (`read_critic.py games`
+on the 4,080 games of rounds 1001 to 1040, 2,154,901 decisions; `read_lesson.py`, `lesson.json`.)
+
+- **Its squared error** is 0.461 where the players' own estimate has 0.523 and the mean of both sides'
+  0.511: 0.050 ± 0.004 less. By turns 1 to 5, 6 to 10, 11 to 20 and from 21 on: 0.872, 0.537, 0.258,
+  0.179 against 0.949, 0.603, 0.290, 0.195.
+- **It moves too much from one position to the next.** Of its changes over one decision these shares
+  are still there at the end of the game: 1.03 at attacks, 0.84 at the ends of turns, **0.58 ± 0.03 at
+  moves**, 0.56 at recruits. A low λ credits a move with such a change, so along its changes at moves the
+  credit gives 1.28 times what the plain result gives at the λ the first reading named (0.91), and the
+  first λ at which attacks and moves both lie between 0.85 and 1.15 is about 0.975. There the lesson's
+  noise is twice that of the running test's.
+- **What each lesson finds along 30 readable directions of the policy** (`lesson_slopes.py`, the
+  survey's directions; held against the slopes of rounds 625 to 1000, from the players' estimates at λ
+  0.99). The wrong part is its square less the square of what it keeps, over the latter; today's lesson
+  is λ 0.95 over both sides' estimates:
+
+| estimate, λ | keeps | wrong part | noise over today's | pace over today's | pace along a sharper law alone |
+|---|---|---|---|---|---|
+| both sides', 0.95 (today) | 0.84 | 18% | 1 | 1 | 1 |
+| both sides', 0.93 | 0.81 | 22% | 0.73 | 1.12 ± 0.04 | 1.07 ± 0.03 |
+| both sides', 0.90 | 0.77 | 37% | 0.53 | 1.25 ± 0.08 | 1.15 ± 0.07 |
+| critic, 0.93 | 1.00 | 33% | 0.90 | 1.25 ± 0.15 | 1.09 ± 0.13 |
+| critic, 0.90 | 1.04 | 43% | 0.67 | 1.50 ± 0.19 | 1.24 ± 0.15 |
+| **mean of the two, 0.93** | 0.90 | 21% | 0.68 | **1.30 ± 0.10** | 1.19 ± 0.08 |
+| **mean of the two, 0.90** | 0.90 | 28% | 0.48 | **1.54 ± 0.14** | 1.33 ± 0.11 |
+| mean of the two, 0.85 | 0.92 | 41% | 0.33 | 1.91 ± 0.22 | 1.54 ± 0.16 |
+
+  What a lesson keeps carries an error of 0.15 to 0.2 that all rows share. The mean's changes last better
+  than the critic's (0.74 at moves, 0.98 at the ends of turns) and are smaller. The critic errs most in
+  how it likes recruits in the middle and late game, and the mean halves that.
+- **So the critic does not take the players' estimates' place: it is averaged with them.** That is a
+  departure from what was written before the reading (the critic's estimates alone, λ by the rule), taken
+  because the rule's λ would throw the gain away and the mean passes the same reading: 28% wrong at λ 0.9
+  against 18% today and 25 ± 9% when the running test's lesson was chosen. The mean has nothing to fit.
+
+## Third: what it learns from
+
+Written on 2026-12-29 at 00:25, before the run. A critic taught by the result alone gets the noisiest
+target there is: over the 4,080 games the result lies 0.46 in squares from the critic's estimate, of
+which about 0.36 is luck that no estimate can know. The standard remedy blends the result with the
+critic's own later estimates (Sutton's temporal differences; the value targets of PPO), and it teaches
+just what is wrong here, that neighbouring positions agree. Over the game's decisions in the order
+played, both sides', at λ 0.99 (about eight side's turns) the target lies 0.089 from the estimate.
+
+- **Two runs** from the critic's average (`first/critic_ema.pt`), alike but for the target: the same
+  500 steps of 32 games by 2 turns, the same turns, rate 5e-5, warm-up 25, on the 3,060 games of
+  rounds 1001 to 1030, about 14 minutes each. **result**: the plain result. **blend**: λ 0.99 over the
+  estimates stored by the second reading (`tools/critic_teach.py --targets --target-lam 0.99`).
+- **Read** on the 1,020 games of rounds 1031 to 1040 at every decision, and at the 204 twin positions.
+- **What decides how the loop teaches its critic:** the lower squared error on those games. **And whether
+  a taught critic can carry a lower λ:** the share of its changes at moves that lasts (0.58 now) and the
+  wrong part of the mean at λ 0.85 (41% now): under 28%, λ 0.85 is taken for the test in games.
+- **My forecast:** the blend's error 0.01 under the result's, its changes at moves 0.7 real.

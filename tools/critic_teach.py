@@ -7,9 +7,14 @@
 It starts from the weights of a turn-form player. Its loss is the value head's
 cross-entropy against the result of the turn's side, over every decision of the
 side's turns drawn from the games, and its gradient reaches the whole network.
-Each step takes --turns turns of each of the next --step-games games, and each game
-is read once. The learning rate rises over --warmup steps and falls along a half
-cosine to --last-rate of its height at the last step.
+Each step takes --turns turns of each of the next --step-games games; when all games
+have been read they are read again, other turns of each. The learning rate rises over
+--warmup steps and falls along a half cosine to --last-rate of its height at the last step.
+
+With --targets it learns at each decision a blend of a critic's later estimates and the
+result (tools/critic.py `lambda_targets`, --target-lam) in the bare result's place:
+--targets names the folder of those estimates, one file for each folder of games, as
+training/metrics/critic_20261228/read_critic.py writes them.
 
 Written in --out: log.jsonl (a line a step), probe.jsonl (the readings on turns
 of the held-out games, for the weights and for their average, beside what the
@@ -19,15 +24,16 @@ on from. A STOP file ends the run after the step.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import logging
 import math
 import random
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, Iterator, List, Optional, Sequence
 
 import numpy as np
 import torch
@@ -35,7 +41,9 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from tools.critic import ROWS, CriticReader, Draw, OpenTurn, batches_of, idle_processes, turns_in_order  # noqa: E402
+from tools.critic import (  # noqa: E402
+    ROWS, CriticReader, Draw, OpenTurn, batches_of, idle_processes, lambda_targets, turns_in_order,
+)
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_positions import RECORD_SUFFIX  # noqa: E402
@@ -57,6 +65,7 @@ class CriticConfig:
     rows: int = ROWS                    # a forward's
     ema: float = 0.99
     seed: int = 20261228
+    target_lam: float = 1.0             # of the targets (tools/critic.py `lambda_targets`); 1: the result
     fp16: bool = True
 
     def rate(self, step: int) -> float:
@@ -71,7 +80,7 @@ class CriticTeaching:
     """The run in `out`."""
 
     def __init__(self, out: Path, start: Path, games: List[Path], held_out: List[Path], workers: int,
-                 device: torch.device, config: CriticConfig):
+                 device: torch.device, config: CriticConfig, targets: Optional[Dict[Path, np.ndarray]] = None):
         self.out, self.config, self.pool = out, config, idle_processes(workers)
         self.ck = torch.load(start, map_location="cpu", weights_only=True)
         self.reader = CriticReader(self.ck, device, config.rows, config.fp16)
@@ -79,10 +88,7 @@ class CriticTeaching:
         self.opt = torch.optim.Adam(self.params, lr=config.lr, betas=(BETA1, BETA2), eps=EPS)
         self.average = [p.detach().clone() for p in self.params]
         self.step_done, self.scale = 0, LossScale()
-        self.games = sorted(games)
-        random.Random(config.seed).shuffle(self.games)
-        if len(self.games) < config.steps * config.step_games:
-            raise SystemExit(f"{config.steps} steps of {config.step_games} games need more than {len(self.games)} games")
+        self.games, self.targets = sorted(games), targets
         self.held_out: List[OpenTurn] = [
             t for ts in turns_in_order(sorted(held_out), Draw(config.turns, "held out"), self.ck, self.pool) for t in ts]
         state = out / "state.pt"
@@ -127,6 +133,22 @@ class CriticTeaching:
         return {**self.ck, "model_state": state(self.reader.model), "encoder_state": state(self.reader.encoder),
                 "critic": {"step": self.step_done, **asdict(self.config)}}
 
+    # ---- the games ---------------------------------------------------------
+    def drawn(self, start: int) -> Iterator[List[OpenTurn]]:
+        """The turns drawn from each game, game after game from the `start`th
+        on: all the games in a shuffled order, then again in another with
+        other turns, without end."""
+        for k in itertools.count(start // len(self.games)):
+            seed = str(self.config.seed) if k == 0 else f"{self.config.seed}/{k}"
+            paths = list(self.games)
+            random.Random(self.config.seed + k).shuffle(paths)
+            paths = paths[max(0, start - k * len(paths)):]
+            for path, turns in zip(paths, turns_in_order(paths, Draw(self.config.turns, seed), self.ck, self.pool,
+                                                         ahead=4 * self.config.step_games)):
+                if self.targets is not None:
+                    turns = [replace(t, target=self.targets[path][t.first:t.first + t.rows.decisions]) for t in turns]
+                yield turns
+
     # ---- the steps ---------------------------------------------------------
     def _teach(self, turns: Sequence[OpenTurn]) -> Dict:
         for g in self.opt.param_groups:
@@ -137,9 +159,10 @@ class CriticTeaching:
             scale = self.scale.scale if self.reader.fp16 else 1.0
             sums = torch.zeros(2, dtype=torch.float64, device=device)
             for batch in batches_of(turns, self.config.rows, self.reader.slots):
-                z = to_device(torch.tensor([t.z for t in batch for _ in range(t.rows.decisions)]), device, pin=False)
+                z, y = (to_device(torch.from_numpy(np.concatenate(x)), device, pin=False) for x in (
+                    [_result(t) for t in batch], [_result(t) if t.target is None else t.target for t in batch]))
                 logits = self.reader.logits(batch)
-                ce = value_cross_entropy(logits, z)
+                ce = value_cross_entropy(logits, y)
                 (ce.sum() * (scale / n)).backward()
                 with torch.no_grad():
                     v = (torch.softmax(logits.detach(), dim=1) * atoms).sum(1)
@@ -191,8 +214,7 @@ class CriticTeaching:
 
     def run(self, probe_every: int, save_minutes: float, minutes: float) -> int:
         per, steps = self.config.step_games, self.config.steps
-        left = self.games[self.step_done * per:steps * per]
-        source = turns_in_order(left, Draw(self.config.turns, str(self.config.seed)), self.ck, self.pool, ahead=4 * per)
+        source = self.drawn(self.step_done * per)
         t_start = t_save = time.time()
         if self.step_done == 0:
             self.probe()
@@ -222,6 +244,23 @@ class CriticTeaching:
         return 0
 
 
+def _result(turn: OpenTurn) -> np.ndarray:
+    return np.full(turn.rows.decisions, turn.z, dtype=np.float32)
+
+
+def targets_of(folders: Sequence[Path], estimates: Path, lam: float) -> Dict[Path, np.ndarray]:
+    """By game record of the folders what `lambda_targets` gives at each of
+    its decisions, from the estimates stored for the folder."""
+    out: Dict[Path, np.ndarray] = {}
+    for folder in folders:
+        of = np.load(estimates / f"{Path(folder).parent.name}_{Path(folder).name}.npz")
+        game, side, critic, z = (of[k] for k in ("game", "side", "critic", "z"))
+        for g, path in enumerate(records_in([folder])):
+            at = np.flatnonzero(game == g)
+            out[path] = lambda_targets(critic[at], side[at], float(z[at[0]] if side[at[0]] == 1 else -z[at[0]]), lam)
+    return out
+
+
 def records_in(folders: Sequence[Path]) -> List[Path]:
     return [p for d in folders for p in sorted(Path(d).glob("*" + RECORD_SUFFIX))]
 
@@ -234,7 +273,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--held-out-games", type=int, default=512, help="so many of them, evenly spaced")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--steps", type=int, required=True)
-    for f in ("lr", "last_rate", "ema"):
+    ap.add_argument("--targets", type=Path, metavar="DIR", help="teach the blend of the estimates stored here and the result")
+    for f in ("lr", "last_rate", "ema", "target_lam"):
         ap.add_argument("--" + f.replace("_", "-"), type=float, default=getattr(CriticConfig, f))
     for f in ("warmup", "step_games", "turns", "rows", "seed"):
         ap.add_argument("--" + f.replace("_", "-"), type=int, default=getattr(CriticConfig, f))
@@ -253,12 +293,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     config = CriticConfig(steps=a.steps, lr=a.lr, warmup=a.warmup, last_rate=a.last_rate, step_games=a.step_games, turns=a.turns,
-                          rows=a.rows, ema=a.ema, seed=a.seed, fp16=not a.fp32)
+                          rows=a.rows, ema=a.ema, seed=a.seed, target_lam=a.target_lam, fp16=not a.fp32)
+    if (a.targets is None) != (a.target_lam == 1.0):
+        ap.error("--targets and --target-lam under 1 go together")
     held = records_in(a.held_out)
     held = held[::max(1, len(held) // a.held_out_games)][:a.held_out_games]
-    teaching = CriticTeaching(a.out, a.start, records_in(a.games), held, a.workers, torch.device(a.device), config)
+    targets = None if a.targets is None else targets_of(a.games, a.targets, a.target_lam)
+    teaching = CriticTeaching(a.out, a.start, records_in(a.games), held, a.workers, torch.device(a.device), config, targets)
     (a.out / "config.json").write_text(json.dumps({"start": str(a.start), "games": [str(d) for d in a.games],
-                                                   "held_out": [str(d) for d in a.held_out], **asdict(config)}, indent=1),
+                                                   "held_out": [str(d) for d in a.held_out],
+                                                   "targets": None if a.targets is None else str(a.targets),
+                                                   **asdict(config)}, indent=1),
                                        encoding="utf-8")
     return teaching.run(a.probe_every, a.save_minutes, a.minutes)
 

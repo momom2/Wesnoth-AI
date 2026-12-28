@@ -29,6 +29,7 @@ from tools.pg_positions import read_record, replayed  # noqa: E402
 from tools.preencode_sequences import ENCODING  # noqa: E402
 from wesnoth_ai.host_copy import to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
+from wesnoth_ai.pg_loss import lambda_weights  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import KIND_END_TURN  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
@@ -48,6 +49,7 @@ class OpenTurn:
     z: float                            # the side's result: +1, 0, -1
     own: np.ndarray                     # float32 [decisions]: the player's logged win estimates
     both: np.ndarray                    # their mean with the other side's latest one, turned to this side's view
+    target: Optional[np.ndarray] = None  # what a critic is taught at each decision (`lambda_targets`); None: z
 
 
 def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int):
@@ -110,6 +112,19 @@ def open_turns(rec: dict, game: str, pick: Callable[[str, List[range], List[int]
                             own=np.array([decisions[i].v for i in at], dtype=np.float32),
                             rows=whole_turn(raws[k], int(checkpoint["turn_form"]))))
     return out
+
+
+def lambda_targets(estimates: Sequence[float], sides: Sequence[int], result: float, lam: float) -> np.ndarray:
+    """What a critic can be taught at each decision of a game in place of the
+    bare result: the blend of the later estimates and the result that
+    `lambda_weights` sets an estimate against, over the decisions of both
+    sides as they were played. `estimates`: each decision's, from its side's
+    view, as the targets are; `result`: side 1's. The luck of what comes after
+    a decision fades with lam, and the more so the further off it is; what the
+    estimates get wrong comes in as much. lam = 1 is the result itself."""
+    sign = np.where(np.asarray(sides) == 1, 1.0, -1.0)
+    seen = np.asarray(estimates, dtype=np.float64) * sign
+    return ((seen + lambda_weights(seen.tolist(), result, lam)) * sign).astype(np.float32)
 
 
 @dataclass(frozen=True)
