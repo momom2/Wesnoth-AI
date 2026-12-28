@@ -65,7 +65,7 @@ the players'; the lesson's noise at each λ; and how much of a change of the est
 that is, still there at the end of the game, by kind of move, for the critic and for the players'
 estimates.
 
-**The λ that goes with it**, written at 21:25 with the run at step 34 of 1,240 and nothing read since its
+**The λ that goes with it**, written at 21:18 with the run at step 34 of 1,240 and nothing read since its
 start: the lowest one that makes up no more than today's lesson does. A lower λ credits a move with more of
 what the estimate thinks, and the share of the credit that is then wrong was reckoned from the logs for the
 mean of both sides' estimates (`../speed_survey_20261228/algorithm.md`, 3.8): 15% of its squares at λ 0.97,
