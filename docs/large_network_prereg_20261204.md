@@ -10323,3 +10323,21 @@ they raise it.
     update does not, so step 9,552's losses are 5 to 16 parts in a million
     apart. By change 6 of item 16 the run waits at each launch from the stop of
     13:36 on (step 10,006), until the cause is found and recorded.
+- **2026-12-28, 08:00: item 19's two readings pass, 662 steps into the
+  eleventh leg.** With the card short, recomputing the layers of the largest
+  time steps alone costs the run nothing that can be read.
+  - **Speed:** its first 100 steps (9,314 to 9,348 and 10,274 to 10,338) took
+    82.2 ± 1.3 ms a decision, where the line is 97.6; all 424 so far, 83.8 ±
+    0.8. The steps with every layer kept took 86.6 ± 0.6 over the tenth leg
+    and 87.9 ± 1.3 since.
+  - **Memory:** the tool held 3,353 MB at most, where the line is 3,830. The
+    other programs held 3,455 to 4,106 MB over these steps.
+  - So the choice between the two ways has half a percent left to give, as item
+    19 says, for two levels and a restart at each change. Taking it out is a
+    change of its own, for a later stop.
+  - **The averages' probe at step 10,500:** on the run's own 15 held-out
+    game-sides the 0.998 average stands 0.444 from the players, after 0.454 at
+    step 9,500 and 0.456 at step 10,000. The guard on the tool's memory read
+    9,454 MB, under its 10,800.
+  - **The run:** no stop since 21:44 on December 27, at 94.7 s a step, the
+    probes counted.
