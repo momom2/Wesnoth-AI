@@ -303,3 +303,14 @@ To keep in mind for the second test: at a turn's first decision both forms
 compute the same thing, and that part went from 0.02 nats before the teaching to
 0.18 at step 100, and came back only to 0.11. So about a tenth of a nat there is
 the price of a short teaching at a high rate, not something the form lacks.
+
+**The second test's end** (13:49 to 14:17, from 20ab9ac8): the refresh reads
+0.411 nats at step 300, the plain form 0.413. No remedy (departure 1, above).
+
+**The plain form's match** (14:17 to 14:29): **+157.4 ± 13.6** over 800 games, 570
+won. Round 1040's network, which it copies at 0.354 nats, reads +209.6 ± 14.6 at the
+same procedure on the same seeds, 616 won. Over the 800 seeds 138 games turned
+against the copy and 92 for it: 52 Elo less, with a standard error of 17. So here
+a nat of distance costs about 150 Elo. By the first test's rule (+130 to +170) the
+plain form neither passes nor fails; the third test takes the place of its longer
+teaching.
