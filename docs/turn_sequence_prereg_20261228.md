@@ -189,3 +189,30 @@ end): the distance stands at 0.39 at step 400 and cannot come under the 0.15 tha
 the runner asks for. The part is marked as done, so that the small average's two
 matches, which are registered on their own
 (`training/metrics/small_average_20261228/README.md`), run in the same stop.
+They say that the average is not better, so round 1040's network is the teacher
+of the second test as well.
+
+**The plain form's teaching** (12:19 to 13:11): 1,000 steps, 1,056,994 decisions,
+2.76 ms a decision, where the simple loop's pass takes about 15. **It fails on
+its distance:** 0.354 nats on the held-out decisions, far over 0.15, and in the
+last 200 steps it fell by 0.005
+(`training/metrics/turn_sequence_20261228/result/plain.probe.jsonl`).
+
+| step | 0 | 100 | 200 | 300 | 400 | 500 | 600 | 800 | 1,000 |
+|---|---|---|---|---|---|---|---|---|---|
+| the weights | 1.516 | 0.470 | 0.433 | 0.413 | 0.397 | 0.383 | 0.371 | 0.359 | 0.354 |
+| their average | 1.516 | 0.548 | 0.452 | 0.414 | 0.392 | 0.376 | 0.368 | 0.358 | 0.354 |
+
+By the decision's place in its turn, the weights at step 1,000: 0.114 at the
+first, 0.239 at the 2nd to 4th, 0.342 at the 5th to 9th, 0.460 at the 10th to
+19th, 0.588 later. The win estimate is copied well (0.003 nats; its squared error
+against the results is 0.551, the teacher's 0.553). By the kind of choice, on
+eight held-out game-sides (2,080 decisions): which unit 0.086, what kind 0.006,
+which hex 0.223, which weapon 0.001. Of the teacher's probability on hexes read
+only at the turn's start the network misplaces 24%, on hexes read again since 8%.
+So the cause named at step 282 stands at the end.
+
+To keep in mind for the second test: at a turn's first decision both forms
+compute the same thing, and that part went from 0.02 nats before the teaching to
+0.18 at step 100, and came back only to 0.11. So about a tenth of a nat there is
+the price of a short teaching at a high rate, not something the form lacks.
