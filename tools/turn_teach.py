@@ -181,7 +181,10 @@ class Teaching:
 
         host = [to_host(p.detach()).clone() for p in self.params]
         average = [to_host(a).clone() for a in self.average]
-        write({"params": host, "average": average, "opt": self.opt.state_dict(), "step": self.step_done,
+        opt = self.opt.state_dict()
+        opt["state"] = {i: {k: to_host(v).clone() if torch.is_tensor(v) else v for k, v in s.items()}
+                        for i, s in opt["state"].items()}
+        write({"params": host, "average": average, "opt": opt, "step": self.step_done,
                "scale": self.scale.scale}, "state.pt")
         write(self.checkpoint(host), "pi.pt")
         write(self.checkpoint(average), "pi_ema.pt")
@@ -192,7 +195,7 @@ class Teaching:
 
         def state(module):
             live = module.state_dict(keep_vars=True)
-            return {k: by_param.get(id(v), v.detach().cpu()).clone() for k, v in live.items()}
+            return {k: (by_param[id(v)] if id(v) in by_param else to_host(v.detach())).clone() for k, v in live.items()}
 
         return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
                 "turn_teaching": {"step": self.step_done, **dataclasses.asdict(self.config)}}
