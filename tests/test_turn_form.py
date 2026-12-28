@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.model_output import TokenKind  # noqa: E402
+from wesnoth_ai.model_output import TokenKind, weapon_logits_for  # noqa: E402
 from wesnoth_ai.turn_attention import births, deaths  # noqa: E402
 
 pytestmark = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
@@ -30,11 +30,12 @@ CPU = torch.device("cpu")
 FAR = 200                                   # a radius no map reaches: every hex is read again at every decision
 
 
-def _turns(games):
+def _turns(games, unit_row_version: int = 1):
     """Every side's turn of the suite's games: the positions of its decisions."""
     from tools.pg_positions import positions_of, read_record
     for stem, path in games.records.items():
-        for rows in positions_of(read_record(path), *games.vocab, game=stem).sides.values():
+        for rows in positions_of(read_record(path), *games.vocab, game=stem,
+                                 unit_row_version=unit_row_version).sides.values():
             for _, turn in itertools.groupby(rows, key=lambda p: p.turn):
                 yield list(turn)
 
@@ -46,13 +47,15 @@ def _suite():
     return SimpleNamespace(games=games, turns=list(_turns(games)))
 
 
-def _pair(layers: int = 1, seed: int = 4):
+def _pair(layers: int = 1, seed: int = 4, **structure):
     """A tiny network and the turn-form one of the same weights."""
     from helpers import pg_games
     from unittest import mock
     with mock.patch.dict(pg_games.TINY_ARCH, num_layers=layers):
-        _, encoder, alone = pg_games.tiny_network(seed)
-        _, _, whole = pg_games.tiny_network(seed, turn_form=True)
+        _, encoder, alone = pg_games.tiny_network(seed, **structure)
+        _, _, whole = pg_games.tiny_network(seed, turn_form=True, **structure)
+    if structure.get("attention_distance"):
+        torch.nn.init.normal_(alone.distance_table, generator=torch.Generator().manual_seed(seed))
     whole.load_state_dict({**alone.state_dict(), "turn_age_embed.weight": torch.zeros(3, alone.d_model)})
     return encoder, alone, whole
 
@@ -85,9 +88,12 @@ def _same(whole, i, alone, tol=2e-5):
     (U, R, H), A = alone.sizes[0], alone.actor_logits.shape[1]
     assert whole.sizes[i] == (U, R, H)
     for field, cut in (("actor_logits", np.s_[:A]), ("type_logits", np.s_[:A]), ("target_logits", np.s_[:A, :H]),
-                       ("weapon_logits", np.s_[:A]), ("value_logits", np.s_[:])):
+                       ("value_logits", np.s_[:])):
         a, b = getattr(whole, field)[i][cut], getattr(alone, field)[0][cut]
         assert torch.allclose(a, b, atol=tol, rtol=tol), field
+    actor, target = (x.reshape(-1) for x in torch.meshgrid(torch.arange(A), torch.arange(0, H, 7), indexing="ij"))
+    a, b = (weapon_logits_for(out, torch.full_like(actor, k), actor, target) for out, k in ((whole, int(i)), (alone, 0)))
+    assert torch.allclose(a, b, atol=tol, rtol=tol), "weapons"
 
 
 def test_the_rows_in_force_at_a_decision_are_its_observation():
@@ -133,6 +139,29 @@ def test_with_every_hex_read_again_each_decision_is_the_network_that_reads_it_al
     memory = _some_memory(alone)
     out, written, _ = _read(encoder, whole, [turn], memory, near=FAR)
     for i, p in enumerate(turn):
+        last = _alone(encoder, alone, p, memory[0])
+        _same(out, i, last)
+    assert torch.allclose(written[0], last.memory_padded[0], atol=2e-5)
+
+
+def test_the_larger_networks_structure_reads_a_turn_alike():
+    """With the distance term, the units' later inputs and the weapon that
+    reads its target: the first decision through two layers, and every
+    decision through one when every hex is read again."""
+    structure = {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True}
+    turns = sorted(_turns(_suite().games, unit_row_version=3), key=len)[-3:]
+    encoder, alone, whole = _pair(layers=2, **structure)
+    memory = _some_memory(alone, len(turns))
+    out, _, layout = _read(encoder, whole, turns, memory)
+    for t, i in enumerate(np.flatnonzero(np.diff(layout.turn_of, prepend=-1))):
+        _same(out, i, _alone(encoder, alone, turns[t][0], memory[t]))
+    without = float(_alone(encoder, alone, turns[0][0], memory[0]).value_logits[0, 0])
+    with torch.no_grad():
+        alone.distance_table.zero_()
+    assert float(_alone(encoder, alone, turns[0][0], memory[0]).value_logits[0, 0]) != without     # the term is read
+    encoder, alone, whole = _pair(layers=1, **structure)
+    out, written, _ = _read(encoder, whole, turns[-1:], memory[:1], near=FAR)
+    for i, p in enumerate(turns[-1]):
         last = _alone(encoder, alone, p, memory[0])
         _same(out, i, last)
     assert torch.allclose(written[0], last.memory_padded[0], atol=2e-5)
