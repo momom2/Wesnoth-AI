@@ -18,12 +18,13 @@ import numpy as np
 import torch
 
 from wesnoth_ai.attention_distance import DistanceTerm, stream_places
+from wesnoth_ai.hex_refresh import HexRefresh
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
 from wesnoth_ai.packed_trunk import EmbeddedStreams, WindowHeadIndex
 from wesnoth_ai.tables import look_up
-from wesnoth_ai.turn_rows import N_AGES, TurnBuilder, TurnLayout, TurnRows, turn_layout
+from wesnoth_ai.turn_rows import N_AGES, NEAR, TurnBuilder, TurnLayout, TurnRows, turn_layout
 
 
 @dataclass
@@ -40,6 +41,7 @@ class TurnIndex:
     max_len: int
     closing: Optional[torch.Tensor]
     heads: Optional[WindowHeadIndex]
+    fresh: Optional[Tuple[torch.Tensor, torch.Tensor, int]] = None      # a Fresh but for its rows
     kept: Optional[object] = None           # a turn_cache.TurnCache's rows, which the new ones read besides
 
 
@@ -47,14 +49,15 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
     """One host-to-device copy of every array of `layout`, split into views."""
     closing = layout.closing if layout.closing is not None else np.zeros(0, dtype=np.int64)
     parts = [layout.src, layout.kind, layout.age, layout.life.astype(np.int64), layout.cu_seqlens, closing,
-             layout.actor, layout.hex, layout.glob]
+             layout.actor, layout.hex, layout.glob, layout.fresh_start, layout.fresh_count]
     flat = to_device(torch.from_numpy(np.concatenate(parts)), device)
-    src, kind, age, life, cu, close, actor, hexes, glob = torch.split(flat, [len(p) for p in parts])
+    src, kind, age, life, cu, close, actor, hexes, glob, start, count = torch.split(flat, [len(p) for p in parts])
     heads = WindowHeadIndex(actor=actor, hex=hexes, glob=glob, actor_kind=torch.from_numpy(layout.actor_kind),
                             sizes=layout.sizes, A_max=layout.A_max, H_max=layout.H_max)
     return TurnIndex(src=src, kind=kind, age=age, life=life.to(torch.int32), cu_seqlens=cu.to(torch.int32),
                      cu_host=layout.cu_seqlens.tolist(), max_len=layout.max_len,
-                     closing=close if layout.closing is not None else None, heads=heads)
+                     closing=close if layout.closing is not None else None, heads=heads,
+                     fresh=(start, count, int(layout.fresh_count.max())))
 
 
 def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False) -> TurnLayout:
@@ -62,20 +65,29 @@ def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_
     return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing, last_only=last_only)
 
 
-def turn_form_of(ck: Dict) -> Dict:
+def turn_form_of(ck: Dict, near: int = NEAR, refresh: bool = False) -> Dict:
     """The checkpoint as a turn-form network's: `ck` itself if it is one,
     else its weights with the ages' vectors at zero, which computes at a
-    turn's first decision what `ck` computes."""
+    turn's first decision what `ck` computes. `near`: how far from a unit
+    that changed the hexes are read again; `refresh`: with the layer that
+    brings the hexes up to date (hex_refresh.py), which adds nothing yet."""
     if ck.get("turn_form"):
         return ck
+    d = int(ck["arch"]["d_model"])
     state = dict(ck["model_state"])
-    state["turn_age_embed.weight"] = torch.zeros(N_AGES, int(ck["arch"]["d_model"]))
-    return {**ck, "model_state": state, "turn_form": True}
+    state["turn_age_embed.weight"] = torch.zeros(N_AGES, d)
+    if refresh:
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(0)
+            layer = HexRefresh(d, int(ck["arch"]["num_heads"]))
+        state.update({f"hex_refresh.{k}": v for k, v in layer.state_dict().items()})
+    return {**ck, "model_state": state, "turn_form": int(near), "hex_refresh": bool(refresh)}
 
 
-def whole_turn(raws: Sequence, near: Optional[int] = None) -> TurnRows:
-    """The rows of a turn whose decisions are all known."""
-    builder = TurnBuilder() if near is None else TurnBuilder(near)
+def whole_turn(raws: Sequence, near: int) -> TurnRows:
+    """The rows of a turn whose decisions are all known; `near`: the
+    network's `turn_form`."""
+    builder = TurnBuilder(near)
     for raw in raws:
         builder.add(raw)
     return builder.rows()

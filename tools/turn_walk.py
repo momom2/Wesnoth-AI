@@ -57,14 +57,15 @@ class _Turn:
     laws: Optional[Sequence[Law]] = None
 
 
-def turns_of(positions: Sequence, weights: Sequence[float], laws: Optional[Sequence[Law]] = None) -> List[_Turn]:
-    """A game-side's turns, from its positions in play order."""
+def turns_of(positions: Sequence, weights: Sequence[float], laws: Optional[Sequence[Law]], near: int) -> List[_Turn]:
+    """A game-side's turns, from its positions in play order; `near`: the
+    network's `turn_form`."""
     if laws is not None and len(laws) != len(positions):
         raise ValueError(f"{len(laws)} laws for {len(positions)} decisions")
     out, at = [], 0
     for _, group in itertools.groupby(positions, key=lambda p: p.turn):
         ps = list(group)
-        out.append(_Turn(rows=whole_turn([p.raw for p in ps]), positions=ps, weights=weights[at:at + len(ps)],
+        out.append(_Turn(rows=whole_turn([p.raw for p in ps], near), positions=ps, weights=weights[at:at + len(ps)],
                          laws=None if laws is None else laws[at:at + len(ps)]))
         at += len(ps)
     return out
@@ -144,7 +145,8 @@ class TurnWalk:
         """(a group's summed loss, its readings): per game-side its positions
         in play order, the weight of each, the game-side's result, and the
         teacher's laws where the loss is theirs."""
-        sides = [turns_of(ps, ws, ls) for ps, ws, ls in zip(positions, weights, laws or [None] * len(positions))]
+        sides = [turns_of(ps, ws, ls, self.model.turn_form)
+                 for ps, ws, ls in zip(positions, weights, laws or [None] * len(positions))]
         memory = self.model.initial_memory(self.slots).to(self.device)[None].expand(len(sides), -1, -1)
         total = torch.zeros((), device=self.device)
         sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)

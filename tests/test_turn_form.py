@@ -24,6 +24,7 @@ from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.model_output import TokenKind, weapon_logits_for  # noqa: E402
 from wesnoth_ai.turn_attention import births, deaths  # noqa: E402
+from wesnoth_ai.turn_rows import NEAR  # noqa: E402
 
 pytestmark = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
 CPU = torch.device("cpu")
@@ -47,20 +48,21 @@ def _suite():
     return SimpleNamespace(games=games, turns=list(_turns(games)))
 
 
-def _pair(layers: int = 1, seed: int = 4, **structure):
-    """A tiny network and the turn-form one of the same weights."""
+def _pair(layers: int = 1, seed: int = 4, refresh: bool = False, **structure):
+    """A tiny network and the turn-form one of the same weights (`refresh`:
+    with the layer that brings its hexes up to date)."""
     from helpers import pg_games
     from unittest import mock
     with mock.patch.dict(pg_games.TINY_ARCH, num_layers=layers):
         _, encoder, alone = pg_games.tiny_network(seed, **structure)
-        _, _, whole = pg_games.tiny_network(seed, turn_form=True, **structure)
+        _, _, whole = pg_games.tiny_network(seed, turn_form=NEAR, hex_refresh=refresh, **structure)
     if structure.get("attention_distance"):
         torch.nn.init.normal_(alone.distance_table, generator=torch.Generator().manual_seed(seed))
-    whole.load_state_dict({**alone.state_dict(), "turn_age_embed.weight": torch.zeros(3, alone.d_model)})
+    whole.load_state_dict({**whole.state_dict(), **alone.state_dict()})
     return encoder, alone, whole
 
 
-def _read(encoder, model, turns, memory, near=None, closing=True, last_only=False):
+def _read(encoder, model, turns, memory, near=NEAR, closing=True, last_only=False):
     """(outputs, written memories, layout) of whole turns, each reading `memory` [turns, slots, d]."""
     from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn
     rows = [whole_turn([p.raw for p in t], near) for t in turns]
@@ -101,7 +103,7 @@ def test_the_rows_in_force_at_a_decision_are_its_observation():
     from wesnoth_ai.turn_rows import TurnBuilder
     longest = added = whole = 0
     for turn in _suite().turns:
-        builder = TurnBuilder()
+        builder = TurnBuilder(NEAR)
         for p in turn:
             builder.add(p.raw)
         rows = builder.rows()
@@ -196,9 +198,47 @@ def test_the_closing_block_takes_the_memory_rows_place():
         assert set(dies[memory & (born == 0).numpy()].tolist()) == {len(turn)}
 
 
+# ---- the hexes brought up to date before the heads ---------------------------
+
+def test_the_refresh_begins_as_nothing_and_reads_the_rows_that_entered_with_the_decision():
+    encoder, _, plain = _pair(layers=2)
+    _, _, whole = _pair(layers=2, refresh=True)
+    turns = sorted(_suite().turns, key=len)[-3:]
+    memory = _some_memory(plain, len(turns))
+    without, _, layout = _read(encoder, plain, turns, memory)
+    out, _, _ = _read(encoder, whole, turns, memory)
+    assert torch.equal(out.target_logits, without.target_logits)
+
+    layer, seen = whole.hex_refresh, []
+    torch.nn.init.normal_(layer.out.weight, generator=torch.Generator().manual_seed(1))
+    layer.register_forward_hook(lambda _, inputs, output: seen.append((*inputs, output)))
+    out, _, _ = _read(encoder, whole, turns, memory)
+    (hexes, fresh, got), = seen
+    born = births(torch.from_numpy(layout.life))
+    before = np.concatenate([[0], np.cumsum(np.bincount(layout.turn_of))])
+    for i, (_, _, H) in enumerate(layout.sizes):
+        t = layout.turn_of[i]
+        lo, hi = layout.cu_seqlens[t:t + 2]
+        entered = lo + torch.nonzero(born[lo:hi] == i - before[t])[:, 0]
+        entered = entered[torch.from_numpy(layout.age)[entered] == 1]               # not the closing block
+        if i == before[t]:
+            assert torch.equal(got[i], hexes[i])
+            continue
+        with torch.no_grad():
+            rows = layer.norm(fresh.rows[entered])
+            q = layer.query(layer.norm(hexes[i, :H])).view(H, layer.heads, -1).transpose(0, 1)
+            k, v = (f(rows).view(len(rows), layer.heads, -1).transpose(0, 1) for f in (layer.key, layer.value))
+            read = torch.softmax(q @ k.transpose(1, 2) / math.sqrt(q.shape[-1]), -1) @ v
+            want = hexes[i, :H] + layer.out(read.transpose(0, 1).reshape(H, -1))
+        assert torch.allclose(got[i, :H], want, atol=1e-5)
+        assert not torch.allclose(got[i, :H], hexes[i, :H], atol=1e-2)
+    assert not torch.allclose(out.target_logits, without.target_logits, atol=1e-2)
+
+
 # ---- a player's open turns ---------------------------------------------------
 
-@pytest.mark.parametrize("structure", [{}, {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True}])
+@pytest.mark.parametrize("structure", [{}, {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True},
+                                       {"refresh": True}])
 def test_the_kept_rows_give_the_whole_turns_answers(structure):
     """Turns of several lengths asked decision by decision, a batch holding
     whichever are still open, in a table so small that it grows and that
@@ -208,8 +248,10 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
     encoder, _, whole = _pair(layers=2, **structure)
     with torch.no_grad():
         whole.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(2))
-        if structure:
+        if "attention_distance" in structure:
             whole.distance_table.normal_(generator=torch.Generator().manual_seed(3))
+        if "refresh" in structure:
+            whole.hex_refresh.out.weight.normal_(generator=torch.Generator().manual_seed(3))
     turns = sorted(_turns(_suite().games, unit_row_version=structure.get("unit_row_version", 1)), key=len)[-9:]
     memory = _some_memory(whole, len(turns))
     want = [_read(encoder, whole, [t], memory[i:i + 1]) for i, t in enumerate(turns)]
@@ -221,7 +263,7 @@ def test_the_kept_rows_give_the_whole_turns_answers(structure):
         patch.setattr(turn_cache, "SPARE", 0)
         while entering or kept:
             for i in entering[:3]:                       # three more turns begin with each batch
-                kept[i], builders[i] = KeptTurn(), TurnBuilder()
+                kept[i], builders[i] = KeptTurn(), TurnBuilder(NEAR)
             begin, entering = entering[:3], entering[3:]
             live = sorted(kept, key=lambda i: (i * 7) % 5)                  # not in the order they began
             steps = [builders[i].add(turns[i][len(builders[i])].raw) for i in live]
@@ -259,7 +301,7 @@ def test_a_turn_said_to_be_over_leaves_its_rows_and_the_same_memory():
         store = TurnStore(whole, CPU)
 
         def ask(positions, key, over=()):
-            builder = TurnBuilder()
+            builder = TurnBuilder(NEAR)
             for at, p in enumerate(positions):
                 sent = TurnAsk(step=builder.add(p.raw), key=key, at=at, over=over if at == 0 else ())
                 (masks, got), = decode_turn_request(encode_turn_request([(None, p.masks, sent)]))
@@ -321,17 +363,18 @@ def test_the_laws_kl_is_that_of_the_enumerated_actions():
 
 # ---- play is what a pass over the turns computes ----------------------------
 
-def test_a_played_game_is_what_a_pass_over_its_turns_computes():
+@pytest.mark.parametrize("near, refresh", [(1, False), (2, True)])
+def test_a_played_game_is_what_a_pass_over_its_turns_computes(near, refresh):
     from helpers.pg_games import played_turn_games
     from tools.pg_positions import positions_of, read_record
-    games = played_turn_games()
+    games = played_turn_games(near, refresh)
     refused = longest = 0
     for stem, path in games.records.items():
         for rows in positions_of(read_record(path), *games.vocab, game=stem).sides.values():
             memory = games.model.initial_memory(64).detach()[None]
             for _, group in itertools.groupby(rows, key=lambda p: p.turn):
                 turn = list(group)
-                out, memory, _ = _read(games.encoder, games.model, [turn], memory)
+                out, memory, _ = _read(games.encoder, games.model, [turn], memory, near=near)
                 for i, (p, (actions, law)) in enumerate(zip(turn, _joint(out, [p.masks for p in turn]))):
                     assert math.log(law[actions[tuple(p.action)]]) == pytest.approx(p.logp, abs=1e-4)
                     assert float(out.value[i]) == pytest.approx(p.v, abs=1e-4)
@@ -342,7 +385,8 @@ def test_a_played_game_is_what_a_pass_over_its_turns_computes():
 
 # ---- the teaching -----------------------------------------------------------
 
-def test_the_teaching_brings_a_network_near_its_teacher_and_goes_on_where_it_stopped(tmp_path):
+@pytest.mark.parametrize("form", [[], ["--refresh", "--near", "2"]])
+def test_the_teaching_brings_a_network_near_its_teacher_and_goes_on_where_it_stopped(tmp_path, form):
     from helpers import pg_games
     from tools import turn_laws, turn_teach
     games = _suite().games
@@ -356,7 +400,7 @@ def test_the_teaching_brings_a_network_near_its_teacher_and_goes_on_where_it_sto
         assert turn_teach.main(["--start", str(start), "--games", str(games.games), "--laws", str(laws),
                                 "--out", str(tmp_path / name), "--steps", "6", "--lr", "1e-3", "--warmup", "2",
                                 "--group", "2", "--held-out", "2", "--probe-every", "3", "--workers", "0",
-                                "--device", "cpu", *steps]) == 0
+                                "--device", "cpu", *form, *steps]) == 0
         return tmp_path / name
 
     whole = teach("whole", [])
@@ -365,9 +409,12 @@ def test_the_teaching_brings_a_network_near_its_teacher_and_goes_on_where_it_sto
     cut = teach("cut", [])
     assert len((cut / "log.jsonl").read_text(encoding="utf-8").splitlines()) == 1
     (cut / "STOP").unlink()
+    teach("cut", ["--until", "4"])
+    assert len((cut / "log.jsonl").read_text(encoding="utf-8").splitlines()) == 4
     teach("cut", [])
     a, b = (torch.load(d / "pi.pt", map_location="cpu", weights_only=True) for d in (whole, cut))
-    assert a["turn_form"] and a["turn_teaching"]["step"] == 6
+    assert a["turn_form"] == (2 if form else 1) and a["hex_refresh"] == bool(form)
+    assert a["turn_teaching"]["step"] == 6
     for part in ("model_state", "encoder_state"):
         for name, x in a[part].items():
             assert torch.equal(x, b[part][name]), name

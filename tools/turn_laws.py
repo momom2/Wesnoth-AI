@@ -72,7 +72,7 @@ class Teacher:
         turn_data.hold_teacher(self.out, self.sha256)
         ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
         self.encoder, self.model = network_of(ck, device)
-        self._settings = dict(types=ck["unit_type_to_id"], factions=ck["faction_to_id"], near=1, laws=None, verify=False,
+        self._settings = dict(types=ck["unit_type_to_id"], factions=ck["faction_to_id"], laws=None, verify=False,
                               unit_row_version=int(ck.get("unit_row_version", 1)))
 
     def missing(self, keys: Sequence[SideKey]) -> List[SideKey]:

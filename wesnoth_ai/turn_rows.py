@@ -92,7 +92,7 @@ class TurnBuilder:
     """A turn's rows, built decision by decision (`add`). `near`: how far
     from a changed unit the hexes are read again."""
 
-    def __init__(self, near: int = NEAR):
+    def __init__(self, near: int):
         self.near = int(near)
         self.steps: List[TurnStep] = []
         self._n_rows = 0
@@ -216,6 +216,8 @@ class TurnLayout:
     cu_seqlens: np.ndarray              # [turns + 1]
     max_len: int
     closing: Optional[np.ndarray]       # [turns * slots] the closing block's rows; None without one
+    fresh_start: np.ndarray             # [n] per decision, the first of the rows that enter with it
+    fresh_count: np.ndarray             # [n] how many they are; 0 at a turn's first decision (hex_refresh.py)
     actor: np.ndarray                   # [n * A_max] per decision, padded with its end_turn row
     hex: np.ndarray                     # [n * H_max] per decision, each hex's row in force
     glob: np.ndarray                    # [n]
@@ -300,6 +302,7 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     hex_rows = [h for t in turns for h in t.hex_rows]
     if last_only:                                                # the heads' decisions, from here on
         hex_rows, counts, at, turn_of = [hex_rows[i] for i in np.flatnonzero(last)], counts[last], at[last], turn_of[last]
+        first = first[last]
         last = np.ones(len(turns), dtype=bool)
     n = len(hex_rows)
     U, R = counts[:, _UNIT], counts[:, _RECRUIT]
@@ -322,5 +325,6 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
         cu_seqlens=_exclusive_cumsum(lengths), max_len=int(lengths.max()),
         closing=((at[last, _CLOSING][:, None] + np.arange(k, dtype=np.int64)[None, :]).reshape(-1)
                  if closing else None),
+        fresh_start=at[:, _HEX].copy(), fresh_count=np.where(first, 0, counts[:, :_CLOSING].sum(axis=1)),
         actor=actor.reshape(-1), hex=hexes.reshape(-1), glob=at[:, _GLOBAL].copy(), actor_kind=actor_kinds,
         sizes=[(int(u), int(r), int(h)) for u, r, h in zip(U, R, H)], turn_of=turn_of, A_max=A_max, H_max=H_max)

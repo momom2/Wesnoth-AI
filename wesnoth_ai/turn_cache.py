@@ -30,6 +30,7 @@ import numpy as np
 import torch
 
 from wesnoth_ai.attention_distance import NO_PLACE_CODE, DistanceTerm
+from wesnoth_ai.hex_refresh import Fresh
 from wesnoth_ai.hip_turns import hip_turn_applies, hip_turn_attention_cached
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
@@ -282,18 +283,19 @@ class TurnCache:
         flat = counts.reshape(-1)
         longs = [_segment_sources(counts, source), np.repeat(np.tile(kinds, n), flat),
                  np.repeat(np.repeat(np.where(first, AGE_FIRST, AGE_LATER), 7), flat), actor.reshape(-1),
-                 hexes.reshape(-1), glob]
+                 hexes.reshape(-1), glob, _exclusive_cumsum(lengths)[:-1], np.where(first, 0, lengths)]
         held = {}
 
         def tokens_of(index, src, kind, age, *heads):
             index.src, index.kind, index.age, held["heads"] = src, kind, age, heads
             return turn_tokens(self.model, streams, index, memory)
 
-        self._forward(turns, places, longs, tokens_of)
-        at_actor, at_hex, at_glob = held["heads"]
+        x = self._forward(turns, places, longs, tokens_of)
+        at_actor, at_hex, at_glob, start, count = held["heads"]
         return self.model.window_heads(self.out, WindowHeadIndex(
             actor=at_actor, hex=at_hex, glob=at_glob, actor_kind=torch.from_numpy(actor_kind),
-            sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)], A_max=A_max, H_max=max(H)))
+            sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)], A_max=A_max, H_max=max(H)),
+            Fresh(x, start, count, int(np.where(first, 0, lengths).max())))
 
     @torch.no_grad()
     def close(self, turns: Sequence[KeptTurn], memory: MemoryBatch) -> torch.Tensor:

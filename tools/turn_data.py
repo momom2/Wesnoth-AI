@@ -35,7 +35,7 @@ from tools.pg_positions import _record_facts, positions_of, read_record  # noqa:
 from wesnoth_ai.law_loss import Choices, Law, choices_of  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey  # noqa: E402
 from wesnoth_ai.turn_form import whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import NEAR, TurnRows  # noqa: E402
+from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
 
 def copies_in_queue_option(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -115,7 +115,7 @@ def read_laws(path: Path) -> List[Law]:
     return [Law(value=value[i], **{f: parts[f][i] for f in _FACTORS}) for i in range(len(value))]
 
 
-def side_turns(positions: Sequence, laws: Optional[Sequence[Law]] = None, near: int = NEAR) -> List[SideTurn]:
+def side_turns(positions: Sequence, laws: Optional[Sequence[Law]], near: int) -> List[SideTurn]:
     """A game-side's positions (tools/pg_positions.PGPosition, in play
     order) as its turns, with the teacher's laws where given."""
     if laws is not None and len(laws) != len(positions):
@@ -151,14 +151,16 @@ def _build(key: SideKey, path: str) -> TurnSide:
 
 class TurnLoader:
     """Game-sides built ahead as turns on `workers` processes at idle
-    priority (0: here, when asked). `checkpoint`: the vocabularies' and the
-    unit row version's source; `laws`: the folder of the teacher's laws."""
+    priority (0: here, when asked). `checkpoint`: the network that will read
+    them, whose vocabularies, unit row version and radius they are built
+    with; `laws`: the folder of the teacher's laws."""
 
-    def __init__(self, paths: Dict[str, Path], checkpoint: Dict, laws: Optional[Path] = None, near: int = NEAR,
+    def __init__(self, paths: Dict[str, Path], checkpoint: Dict, laws: Optional[Path] = None,
                  workers: int = 0, verify: bool = False):
         self.paths = {g: str(p) for g, p in paths.items()}
         self._settings = dict(types=checkpoint["unit_type_to_id"], factions=checkpoint["faction_to_id"],
-                              unit_row_version=int(checkpoint.get("unit_row_version", 1)), near=int(near),
+                              unit_row_version=int(checkpoint.get("unit_row_version", 1)),
+                              near=int(checkpoint["turn_form"]),
                               laws=None if laws is None else Path(laws), verify=bool(verify))
         self._pool = (ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"), initializer=_worker_init,
                                           initargs=(self._settings,)) if workers > 0 else None)

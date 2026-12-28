@@ -47,6 +47,7 @@ import torch.nn.functional as F
 
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, NO_PLACE_CODE, DistanceTerm, stream_places
 from wesnoth_ai.encoder import EncodedState
+from wesnoth_ai.hex_refresh import Fresh, HexRefresh
 from wesnoth_ai.hip_distance import hip_distance_applies, hip_distance_attention
 from wesnoth_ai.memory import MemoryBatch, MemoryState, SlotMemory, stream_row_index
 from wesnoth_ai.model_output import (
@@ -135,7 +136,12 @@ class WesnothModel(nn.Module):
         # a learned number per head and hex distance, added to every pair's
         # attention score in every layer.
         attention_distance: bool = False,
-        turn_form: bool = False,
+        # A side's turn read as one sequence (wesnoth_ai/turn_form.py): how
+        # far from a unit that changed the hexes are read again, 0 for a
+        # network that reads each decision alone; and the hexes brought up to
+        # date before the heads (wesnoth_ai/hex_refresh.py).
+        turn_form: int = 0,
+        hex_refresh: bool = False,
     ):
         super().__init__()
         self.d_model     = d_model
@@ -350,10 +356,13 @@ class WesnothModel(nn.Module):
         # vector a row takes by when it entered, zero at the start, so the
         # network begins as the one that reads each decision alone. Such a
         # network runs `forward_turns` and no other forward.
-        self.turn_form = bool(turn_form)
+        self.turn_form = int(turn_form)
         self.turn_age_embed = Table(N_AGES, d_model) if self.turn_form else None
         if self.turn_form:
             nn.init.zeros_(self.turn_age_embed.weight)
+        if hex_refresh and not self.turn_form:
+            raise ValueError("the hexes of a network that reads each decision alone are up to date")
+        self.hex_refresh = HexRefresh(d_model, num_heads) if hex_refresh else None
 
     @property
     def extended_streams(self) -> bool:
@@ -1014,16 +1023,19 @@ class WesnothModel(nn.Module):
             return self._run_hip_fp16_trunk(x, index, distance)
         return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
 
-    def window_heads(self, x: torch.Tensor, index: WindowHeadIndex) -> "PaddedOutput":
+    def window_heads(self, x: torch.Tensor, index: WindowHeadIndex, fresh: Optional[Fresh] = None) -> "PaddedOutput":
         """The heads over a window's trunk outputs `x` (each time step's
         `packed_step_trunk` output, concatenated): every row of every step
         laid out at the window's widths (`packed_trunk.window_head_index`),
         the padded slots pointing at their row's end_turn token as in one
-        batch's layout."""
+        batch's layout. `fresh`: what a network with the refresh reads into
+        the hexes first (wesnoth_ai/hex_refresh.py)."""
         d = self.d_model
         n = len(index.sizes)
         actor_ctx = x.index_select(0, index.actor).view(n, index.A_max, d)
         hex_ctx = x.index_select(0, index.hex).view(n, index.H_max, d)
+        if self.hex_refresh is not None:
+            hex_ctx = self.hex_refresh(hex_ctx, fresh)
         global_ctx = x.index_select(0, index.glob).view(n, 1, d)
         return self._heads(actor_ctx, hex_ctx, global_ctx, index.actor_kind, index.sizes, None)
 
@@ -1050,7 +1062,7 @@ class WesnothModel(nn.Module):
                 h = x.index_select(0, index.closing).view(len(memory.counts), memory.K_max, self.d_model)
                 written = self.slot_memory.write(h, memory)
         with region("heads"):
-            return self.window_heads(x, index.heads), written
+            return self.window_heads(x, index.heads, Fresh(x, *index.fresh)), written
 
     # ------------------------------------------------------------------
     # Compiled packed trunk (design note section 13)

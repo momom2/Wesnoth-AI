@@ -415,13 +415,13 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
         unit_row_version=int(h.get("unit_row_version", 1)))
     base = SimpleNamespace(_inference_model=counter, _inference_encoder=encoder,
                            _lock=threading.Lock(), _decision_step=0)
-    player = RawPolicyPlayer
+    player, form = RawPolicyPlayer, {}
     if h.get("turn_form"):                  # a network that reads its side's turn as one sequence
         from tools.turn_player import TurnPlayer
-        player = TurnPlayer
+        player, form = TurnPlayer, {"near": int(h["turn_form"])}
     return player(base, raw_temperature, seed=raw_seed,
                   end_turn_offset=raw_end_turn_offset, memory_slots=memory,
-                  log_decisions=log_decisions, log_memories=log_memories), counter
+                  log_decisions=log_decisions, log_memories=log_memories, **form), counter
 
 
 _MEMORY_CACHE: dict = {}

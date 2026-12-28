@@ -11,7 +11,11 @@ same rules. Every tool steps aside for the user's programs as the run's do.
 
 It ends, and the run starts again, when every part is done; when a part fails or a display reset is logged; after
 --most-hours by the clock; when the card stays the user's for MOST_WAIT_MIN; or at a STOP file in OUT. The match of the
-taught network is left out while its held-out KL is over MATCH_KL. Exit status 0 when every part asked for is done."""
+taught network is left out while its held-out KL is over MATCH_KL. Exit status 0 when every part asked for is done.
+
+The second test (the registration's "Second test"): `forms` teaches each of FORMS to step FIRST of the first test's
+schedule, on the same games in the same order, and names the one that goes on; `finish` teaches it to the last step;
+`form_match` and `plain_match` play it and the first test's network, whatever their KL."""
 from __future__ import annotations
 
 import argparse
@@ -43,6 +47,11 @@ TOOLS_PYTHON = "C:/Users/momom2/Desktop/perso/projects/wesnoth_ai/.venv/Scripts/
 
 STEPS = 1000
 MATCH_KL = 0.15                   # nats: the taught network plays its match from here down
+PLAIN = "taught"                  # the first test's folder
+FORMS = {"refresh": ["--refresh"], "refresh_near2": ["--refresh", "--near", "2"]}      # the cheaper one first
+FIRST = 300                       # the step at which they are compared
+WORTH = 0.9                       # a form that costs more goes on when its KL is under this share of the cheaper one's
+REMEDY = 0.75                     # and the one that goes on has a KL under this share of the plain form's
 MOST_WAIT_MIN = 20.0
 CARD_MB, SPARE_MB = 8176, 500     # the card, and what the levels leave free (chain_20261207.py)
 SMALL_MB = 4000                   # what others may hold beside the small network's tools (the chain's LOOP_MB)
@@ -104,20 +113,53 @@ class Test:
         return (out / "summary.jsonl").read_text(encoding="utf-8").splitlines()[-1]
 
     def teach(self) -> str:
-        self.tool("teach", ["tools/turn_teach.py", "--start", str(TEACHER), "--games", *map(str, GAMES),
-                            "--laws", str(self.out / "laws"), "--out", str(self.out / "taught"),
-                            "--steps", str(STEPS), "--held-out", "32", "--save-minutes", "15"], 180, unwaited=True)
+        self.taught("teach", PLAIN, [])
         return json.dumps(self.probe("average"))
 
-    def probe(self, of: str) -> Dict:
-        rows = [json.loads(x) for x in (self.out / "taught" / "probe.jsonl").read_text(encoding="utf-8").splitlines()]
-        return [r for r in rows if r["of"] == of][-1]
+    def taught(self, part: str, folder: str, options: List[str]) -> None:
+        self.tool(part, ["tools/turn_teach.py", "--start", str(TEACHER), "--games", *map(str, GAMES),
+                         "--laws", str(self.out / "laws"), "--out", str(self.out / folder),
+                         "--steps", str(STEPS), "--held-out", "32", "--save-minutes", "15", *options], 180, unwaited=True)
+
+    def probe(self, of: str, folder: str = PLAIN, step: Optional[int] = None) -> Dict:
+        rows = [json.loads(x) for x in (self.out / folder / "probe.jsonl").read_text(encoding="utf-8").splitlines()]
+        return [r for r in rows if r["of"] == of and step in (None, r["step"])][-1]
 
     def match(self) -> str:
         kl = self.probe("average")["kl"]
         if kl > MATCH_KL:
             raise Ended(f"the taught network's held-out KL is {kl:.3f}, over {MATCH_KL}: no match")
-        return self.play("match", "turn1040", self.out / "taught" / "pi_ema.pt", ["--sampled-candidate"])
+        return self.play("match", "turn1040", self.out / PLAIN / "pi_ema.pt", ["--sampled-candidate"])
+
+    # ---- the second test's -------------------------------------------------
+    def forms(self) -> str:
+        for name, options in FORMS.items():
+            self.taught(name, name, [*options, "--until", str(FIRST)])
+        kl = {name: self.probe("weights", name, FIRST)["kl"] for name in (PLAIN, *FORMS)}
+        chosen, *dearer = FORMS
+        for name in dearer:
+            if kl[name] < WORTH * kl[chosen]:
+                chosen = name
+        read = f"held-out KL at step {FIRST}: " + ", ".join(f"{n} {x:.4f}" for n, x in kl.items())
+        if kl[chosen] > REMEDY * kl[PLAIN]:
+            raise Ended(f"no remedy; {read}")
+        (self.out / "chosen.json").write_text(json.dumps({"chosen": chosen, "kl": kl}, indent=1), encoding="utf-8")
+        return f"{chosen} goes on; {read}"
+
+    def chosen(self) -> str:
+        return json.loads((self.out / "chosen.json").read_text(encoding="utf-8"))["chosen"]
+
+    def finish(self) -> str:
+        name = self.chosen()
+        self.taught("finish", name, FORMS[name])
+        return json.dumps(self.probe("average", name))
+
+    def form_match(self) -> str:
+        name = self.chosen()
+        return self.play("form_match", f"turn1040-{name}", self.out / name / "pi_ema.pt", ["--sampled-candidate"])
+
+    def plain_match(self) -> str:
+        return self.play("plain_match", "turn1040-plain", self.out / PLAIN / "pi_ema.pt", ["--sampled-candidate"])
 
     def average(self) -> str:
         return self.play("average", "avg0736-1024", AVERAGE, ["--t1", "--against", "s1040", str(TEACHER)])
@@ -133,13 +175,15 @@ class Test:
         return f"{folder}: see its fit"
 
 
-PARTS = ("kernels", "laws", "teach", "match", "average", "average_reference")
+FIRST_TEST = ("kernels", "laws", "teach", "match", "average", "average_reference")
+SECOND_TEST = ("forms", "finish", "form_match", "plain_match")
+PARTS = FIRST_TEST + SECOND_TEST
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("out", type=Path)
-    ap.add_argument("--parts", nargs="+", choices=PARTS, default=list(PARTS))
+    ap.add_argument("--parts", nargs="+", choices=PARTS, default=list(FIRST_TEST))
     ap.add_argument("--most-hours", type=float, default=4.5)
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)

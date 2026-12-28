@@ -589,8 +589,9 @@ def server_hello(spec, checkpoint_sha256: str, encoder, model, *, device: str, b
         "unit_row_version": int(getattr(encoder, "unit_row_version", 1)),
         "memory_slots": int(getattr(model, "memory_slots", 0) or 0),
         # The network reads a side's turn as one sequence: another player and
-        # another request (tools/turn_player.py, tools/serve_turns.py).
-        "turn_form": bool(getattr(model, "turn_form", False)),
+        # another request (tools/turn_player.py, tools/serve_turns.py); the
+        # number is how far from a changed unit the hexes are read again.
+        "turn_form": int(getattr(model, "turn_form", 0)),
         "type_to_id": dict(encoder.unit_type_to_id),
         "faction_to_id": dict(encoder.faction_to_id),
     }

@@ -34,10 +34,11 @@ class _Side:
 
 
 class TurnPlayer(RawPolicyPlayer):
-    """`near`: what the network was taught with (turn_rows.NEAR)."""
+    """`near`: the network's `turn_form` (wesnoth_ai/checkpoint_structure.py)."""
 
-    def __init__(self, base, temperature: float, **kw):
+    def __init__(self, base, temperature: float, near: int, **kw):
         super().__init__(base, temperature, **kw)
+        self.near = int(near)
         slots = model_memory_slots(base)
         if self.memory_slots != slots:
             raise ValueError(f"a turn-form network of {slots} memory slots plays with all of them, not "
@@ -50,9 +51,9 @@ class TurnPlayer(RawPolicyPlayer):
         side, turn = int(game_state.global_info.current_side), int(game_state.global_info.turn_number)
         held = self._sides.get((game_label, side))
         if held is None:
-            held = self._sides[(game_label, side)] = _Side(key=next(_KEYS), turn=turn, builder=TurnBuilder())
+            held = self._sides[(game_label, side)] = _Side(key=next(_KEYS), turn=turn, builder=TurnBuilder(self.near))
         elif held.turn != turn:
-            held.turn, held.builder = turn, TurnBuilder()
+            held.turn, held.builder = turn, TurnBuilder(self.near)
         step = held.builder.add(encoded._raw)
         over = tuple(_OVER)
         del _OVER[:len(over)]

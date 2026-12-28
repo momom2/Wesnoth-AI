@@ -21,12 +21,12 @@ pytestmark = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_co
 CPU = torch.device("cpu")
 
 
-@pytest.fixture(scope="module")
-def games(tmp_path_factory):
+@pytest.fixture(scope="module", params=[(1, False), (2, True)], ids=["plain", "near 2, refreshed"])
+def games(request, tmp_path_factory):
     """The two games with a winner each, so that every side has a result."""
     from helpers.pg_games import played_turn_games
     from test_pg_game_pass import with_results
-    played = played_turn_games()
+    played = played_turn_games(*request.param)
     records, z = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))),
                               tmp_path_factory.mktemp("turn_walk") / "games")
     return played, records, z
@@ -55,7 +55,7 @@ def _reference(played, records, z, lam):
     policy, value, sides = torch.zeros(()), torch.zeros(()), 0
 
     def read(turn, memory, closing):
-        rows = [whole_turn([p.raw for p in turn])]
+        rows = [whole_turn([p.raw for p in turn], model.turn_form)]
         layout = layout_of(rows, 64, closing=closing, last_only=True)
         out, written = model.forward_turns(encoder.embed_staged(encoder.stage_raws(rows[0].raws, device=CPU)),
                                            turn_index(layout, CPU), MemoryBatch(padded=memory, counts=[64]))
@@ -98,6 +98,7 @@ def test_the_pass_is_the_gradient_of_each_decision_as_it_was_played(games):
     assert whole["game_sides"] == 4 and whole["shadow"] == 2 and whole["finite"]
     assert whole["replay"]["max_abs"] < 1e-3 and whole["replay"]["kl"] < 1e-5
     assert {"trunk", "actor_head", "value_head", "memory_write"} <= set(whole["norm_by_group"])
+    assert any("hex_refresh" in name for name in names) == (played.model.hex_refresh is not None)
     # A side a group, each turn taken again in the backward pass; then every turn of the group in a forward of its own.
     for split in (dict(streams=1, group_decisions=1, recompute=True), dict(rows=1, streams=8, recompute=True)):
         other = _pass(played, records, lam=0.95, **split)
@@ -120,7 +121,7 @@ def test_the_command_writes_what_the_adam_step_reads(games, tmp_path):
     assert adam_step(["--checkpoint", str(played.checkpoint), "--grad", str(grad), "--out", str(taught),
                       "--state-out", str(tmp_path / "adam.pt"), "--lr", "1e-3"]) == 0
     old, new = (torch.load(p, map_location="cpu", weights_only=True) for p in (played.checkpoint, taught))
-    assert new["turn_form"] is True
+    assert new["turn_form"] == played.model.turn_form
     assert not torch.equal(old["model_state"]["turn_age_embed.weight"], new["model_state"]["turn_age_embed.weight"])
 
 

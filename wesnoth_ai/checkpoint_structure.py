@@ -21,11 +21,16 @@ Seven top-level keys, beside `relevant_set_hexes` and the other flags:
 - `attention_distance` (bool): the network's attention adds the distance
   term (wesnoth_ai/attention_distance.py). Adds a parameter
   (`distance_table`).
-- `turn_form` (bool): the network reads a side's turn as one sequence
-  (wesnoth_ai/turn_form.py). Adds a parameter (`turn_age_embed`).
+- `turn_form` (int): the network reads a side's turn as one sequence
+  (wesnoth_ai/turn_form.py), and reads again, at each decision, the hexes
+  at most this far from a unit that changed (turn_rows.NEAR); 0 reads each
+  decision alone. Adds a parameter (`turn_age_embed`). True stands for 1.
+- `hex_refresh` (bool): such a network brings the hexes up to date before
+  its heads read them (wesnoth_ai/hex_refresh.py). Adds a layer
+  (`hex_refresh.*`).
 
-A checkpoint without them is obs8's lineage: False, 0, 1, 1, 0, False and
-False.
+A checkpoint without them is obs8's lineage: False, 0, 1, 1, 0, False,
+0 and False.
 
 Older checkpoints also carry the weights of the auxiliary margin head
 (`aux_score_head`), which the network does not have: `model_state_of`
@@ -42,7 +47,8 @@ STRUCTURE_DEFAULTS: Dict[str, object] = {
     "unit_row_version": 1,
     "weapon_target": 0,
     "attention_distance": False,
-    "turn_form": False,
+    "turn_form": 0,
+    "hex_refresh": False,
 }
 
 # The auxiliary margin head's weights, present in the checkpoints that were
@@ -67,7 +73,8 @@ def checkpoint_structure(model, encoder) -> Dict[str, object]:
             "unit_row_version": int(encoder.unit_row_version),
             "weapon_target": int(model.weapon_target),
             "attention_distance": bool(model.attention_distance),
-            "turn_form": bool(model.turn_form)}
+            "turn_form": int(model.turn_form),
+            "hex_refresh": model.hex_refresh is not None}
 
 
 def saved_structure(ckpt: Dict) -> Dict[str, object]:
@@ -84,7 +91,7 @@ def refuse_other_structure(ckpt: Dict, model, encoder, name: str) -> None:
     saved = saved_structure(ckpt)
     built = checkpoint_structure(model, encoder)
     for key in ("observation_parity", "memory_slots", "unit_row_version", "weapon_target",
-                "attention_distance", "turn_form"):
+                "attention_distance", "turn_form", "hex_refresh"):
         if saved[key] != built[key]:
             raise RuntimeError(f"{name} was trained with {key}={saved[key]!r}; this policy is "
                                f"built with {built[key]!r}. Rebuild it with the checkpoint's own.")
