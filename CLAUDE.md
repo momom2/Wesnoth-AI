@@ -347,7 +347,8 @@ The user's, with dates. Ask before acting against one.
     `preencode_corpus.py`;
   - matches: `run_elo_batch.py`, `elo_eval_game.py`,
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
-    `elo_collect.py`, `game_record.py`;
+    `elo_collect.py`, `game_record.py`, `checkpoint_settings.py` (a
+    checkpoint's settings, read without torch);
   - the loop that runs today: `pg_game_pass.py` (a group's backward
     pass; its partial saves in `pg_partial.py`; the memories the play may
     keep for it in `memory_log.py`), `pg_adam_step.py`, and

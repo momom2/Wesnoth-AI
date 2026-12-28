@@ -17,18 +17,24 @@ backwards do not repeat then, or do not give the whole gradient (torch
   (EmbeddingBackwardKernel.cu).
 
 So neither is used here. A short table's gradient is a matrix product: the
-reads' one-hot matrix [rows, reads] times theirs [reads, d]. A long one's is
-torch.segment_reduce's sum over the reads put in the order of their rows, one
-thread a number (SegmentReduce.cu): a thread takes the reads of a row one by
-one, which is slow where a row has thousands. The rows read are
-`index_select`'s to the bit.
+reads' one-hot matrix [rows, reads] times theirs [reads, d], a block of reads
+at a time. Over all the reads of a batch in one product, the library takes a
+kernel that does not repeat either (from 3,000 to 5,000 reads) or one ten
+times slower (from 7,000; training/metrics/turn_speed_20261228/README.md). A
+long table's is torch.segment_reduce's sum over the reads put in the order of
+their rows, one thread a number (SegmentReduce.cu): a thread takes the reads
+of a row one by one, which is slow where a row has thousands. Where every row
+is read once, the gradient is the reads' in the rows' order (`take_each`). The
+rows read are `index_select`'s to the bit.
 """
 from __future__ import annotations
 
 import torch
 import torch.nn as nn
 
-SHORT = 256         # the most rows whose gradient is a product
+SHORT = 256         # the most rows whose gradient is a product, however many reads
+SMALL = 1 << 21     # the most rows times reads of a longer table whose gradient is one
+BLOCK = 1024        # the reads a product takes
 
 
 def _summed(values: torch.Tensor, index: torch.Tensor, rows: int) -> torch.Tensor:
@@ -51,12 +57,33 @@ class _Take(torch.autograd.Function):
         return _summed(grad, ctx.saved_tensors[0], ctx.rows).to(grad.dtype), None
 
 
+def _summed_by_products(values: torch.Tensor, index: torch.Tensor, rows: int) -> torch.Tensor:
+    """`_summed` [rows, d] of `values` [reads, d], in their own type: no
+    backward here runs under autocast."""
+    n, d = values.shape
+    whole = n - n % BLOCK
+    rest = values.new_zeros((rows, n - whole)).scatter_(0, index[None, whole:], 1) @ values[whole:]
+    if not whole:
+        return rest
+    reads = values.new_zeros((whole // BLOCK, rows, BLOCK)).scatter_(1, index[:whole].view(-1, 1, BLOCK), 1)
+    return torch.bmm(reads, values[:whole].view(-1, BLOCK, d)).sum(0) + rest
+
+
 class _TakeOfFew(_Take):
     @staticmethod
     def backward(ctx, grad):
-        index, = ctx.saved_tensors
-        reads = grad.new_zeros((ctx.rows, len(index))).scatter_(0, index[None], 1)
-        return reads @ grad, None                   # in the gradient's own type: no backward here runs under autocast
+        return _summed_by_products(grad, ctx.saved_tensors[0], ctx.rows), None
+
+
+class _TakeEach(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x, index, back):
+        ctx.save_for_backward(back)
+        return x.index_select(0, index)
+
+    @staticmethod
+    def backward(ctx, grad):
+        return grad.index_select(0, ctx.saved_tensors[0]), None, None
 
 
 class _Add(torch.autograd.Function):
@@ -72,14 +99,14 @@ class _Add(torch.autograd.Function):
 
 def look_up(table: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
     """The rows of `table` [n, d] at `index` (any shape): [*index.shape, d]."""
-    of = _TakeOfFew if table.shape[0] <= SHORT else _Take
+    of = _TakeOfFew if table.shape[0] <= SHORT or table.shape[0] * index.numel() <= SMALL else _Take
     return of.apply(table, index.reshape(-1)).view(*index.shape, table.shape[1])
 
 
-def take_rows(x: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
-    """`x.index_select(0, index)`, whose gradient comes out the same each time
-    however often a row is read."""
-    return _Take.apply(x, index)
+def take_each(x: torch.Tensor, index: torch.Tensor, back: torch.Tensor) -> torch.Tensor:
+    """`x.index_select(0, index)` for an `index` that reads every row of x
+    once. `back`: the read of each row (index[back[i]] = i)."""
+    return _TakeEach.apply(x, index, back)
 
 
 def add_rows(values: torch.Tensor, index: torch.Tensor, rows: int) -> torch.Tensor:

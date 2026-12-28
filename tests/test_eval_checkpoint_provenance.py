@@ -144,13 +144,13 @@ def test_a_server_that_loaded_other_bytes_is_refused(tmp_path, monkeypatch):
     spec = tmp_path / "net.pt"
     spec.write_bytes(b"weights")
     served = SimpleNamespace(
-        address="unused", alive=lambda: True, shutdown=lambda timeout=30.0: None,
+        address="unused", alive=lambda: True, end=lambda: None, shutdown=lambda timeout=30.0: None,
         info={"infer_bf16": False, "packed_trunk": False, "relevant_set": False,
               "terrain_multi_hot": True, "checkpoint_sha256": "0" * 64})
     monkeypatch.setattr(eval_inference_server, "launch_inference_server",
                         lambda *a, **k: served)
     out = tmp_path / "games"
-    with pytest.raises(SystemExit, match="checkpoint"):
+    with pytest.raises(SystemExit, match="changed on disk"):
         rb.main(_batch_argv(out, str(spec)) + ["--persistent-workers", "--shared-inference"])
     assert not list(out.glob("game_*.json"))
 

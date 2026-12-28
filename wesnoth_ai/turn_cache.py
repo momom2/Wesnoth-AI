@@ -185,8 +185,8 @@ class TurnCache:
         lengths = counts.sum(axis=1)
         places = np.split(self._take(int(lengths.sum())), np.cumsum(lengths)[:-1])
 
-        # Each row's place in the stream order: the decisions' hexes, units, recruits and sightings, a block of memory
-        # rows for each turn that begins, the global rows, the end_turn row (turn_form.turn_tokens).
+        # Each row's place among the tokens (turn_form.turn_tokens): the decisions' hexes, units, recruits and
+        # sightings, a block of memory rows for each turn that begins, a global row and an end_turn row a decision.
         source = np.empty_like(counts)
         base = 0
         for j in range(4):
@@ -194,7 +194,7 @@ class TurnCache:
             base += int(counts[:, j].sum())
         source[:, 4] = base + (np.cumsum(first) - 1) * k
         base += int(first.sum()) * k
-        source[:, 5], source[:, 6] = base + np.arange(n), base + n
+        source[:, 5], source[:, 6] = base + np.arange(n), base + n + np.arange(n)
         kinds = np.array([TokenKind.HEX, TokenKind.UNIT, TokenKind.RECRUIT, TokenKind.SIGHTING, TokenKind.MEMORY,
                           TokenKind.GLOBAL, TokenKind.END_TURN], dtype=np.int64)
 

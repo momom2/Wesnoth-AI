@@ -19,6 +19,8 @@ from typing import List, Optional, Tuple
 
 import torch
 
+from wesnoth_ai.tables import look_up
+
 
 # How many attack slots per unit the weapon head predicts. Wesnoth
 # units have 1–4 attacks typically; MAX_ATTACKS=4 covers them.
@@ -229,7 +231,7 @@ class PaddedOutput:
     actor_logits: torch.Tensor          # [B, A_max]
     actor_kind: torch.Tensor            # [B, A_max] long, CPU
     type_logits: torch.Tensor           # [B, A_max, T]
-    target_logits: torch.Tensor         # [B, A_max, H_max]
+    target_logits: Optional[torch.Tensor]       # [B, A_max, H_max]; None with `hex_row`
     weapon_logits: torch.Tensor         # [B, A_max, W]
     value: torch.Tensor                 # [B, 1]
     value_logits: torch.Tensor          # [B, K]
@@ -252,11 +254,21 @@ class PaddedOutput:
     weapon_actor_logits: Optional[torch.Tensor] = None
     weapon_q: Optional[torch.Tensor] = None
     weapon_k: Optional[torch.Tensor] = None
+    # Whole turns read as sequences (WesnothModel.forward_turns): a hex row
+    # counts at many decisions, so its keys are held once. `hex_row`, int64
+    # [B, H_max]: the row in force for each hex of each sample; `target_q`
+    # [B, A_max, d] and `target_k` [rows, d]: the target score's two sides,
+    # in the type they were computed in, and `weapon_k` is [rows, R].
+    # `target_logits_for` and `weapon_logits_for` read them.
+    hex_row: Optional[torch.Tensor] = None
+    target_q: Optional[torch.Tensor] = None
+    target_k: Optional[torch.Tensor] = None
 
     _TENSOR_FIELDS = ("actor_logits", "type_logits", "target_logits", "weapon_logits",
                       "value", "value_logits", "cliffness", "moves_left",
                       "unit_ctx", "hex_ctx", "global_ctx", "belief_logits", "memory_padded",
-                      "weapon_actor_logits", "weapon_q", "weapon_k")
+                      "weapon_actor_logits", "weapon_q", "weapon_k", "hex_row", "target_q", "target_k")
+    _AS_COMPUTED = ("target_q", "target_k")             # half precision or not: their product is still to be taken
     _PLAIN_FIELDS = ("actor_kind", "sizes", "memory_counts")
 
     @property
@@ -281,10 +293,13 @@ class PaddedOutput:
         kw = {f: getattr(self, f) for f in self._PLAIN_FIELDS}
         for f in self._TENSOR_FIELDS:
             v = getattr(self, f)
-            kw[f] = (v.float() if v is not None and v.dtype in (torch.bfloat16, torch.float16) else v)
+            half = v is not None and v.dtype in (torch.bfloat16, torch.float16) and f not in self._AS_COMPUTED
+            kw[f] = v.float() if half else v
         return PaddedOutput(**kw)
 
     def sample(self, b: int) -> ModelOutput:
+        if self.hex_row is not None:
+            raise ValueError("the outputs of whole turns are read by target_logits_for and weapon_logits_for")
         U_b, R_b, H_b = self.sizes[b]
         A_b = U_b + R_b + 1
         return ModelOutput(
@@ -327,6 +342,29 @@ def reads_target(out) -> bool:
     return getattr(out, "weapon_q", None) is not None
 
 
+def _by_row(out) -> bool:
+    """Whether the output holds its hexes' keys by row (PaddedOutput.hex_row)."""
+    return getattr(out, "hex_row", None) is not None
+
+
+def hexes_scored(out) -> int:
+    """H_max: the hexes a PaddedOutput's samples are laid out over."""
+    return int(out.hex_row.shape[1] if _by_row(out) else out.target_logits.shape[2])
+
+
+def target_logits_for(out, b: torch.Tensor, a: torch.Tensor) -> torch.Tensor:
+    """float32 [..., H_max]: the scores of actor `a` of sample `b` for each of
+    the sample's hexes (index tensors of one shape). Over whole turns they
+    are taken against every hex row of the batch in one product, and each
+    hex's is the one of its row in force: rows that do not count cost less
+    than a copy of the keys for each decision."""
+    if not _by_row(out):
+        return out.target_logits.float()[b, a]
+    rows, d = out.target_k.shape
+    scores = out.target_q[b, a].reshape(-1, d) @ out.target_k.T / d ** 0.5
+    return scores.gather(1, out.hex_row[b.reshape(-1)]).float().view(*b.shape, -1)
+
+
 def weapon_logits_for(out, b: torch.Tensor, a: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
     """float32 [..., W]: the weapon scores of actor `a` of sample `b`
     attacking the hex token `h` (index tensors of one shape; an `h` below 0,
@@ -340,5 +378,6 @@ def weapon_logits_for(out, b: torch.Tensor, a: torch.Tensor, h: torch.Tensor) ->
     if not reads_target(out):
         return out.weapon_logits[b, a].float()
     q = out.weapon_q[b, a].float()                                   # [..., W, R]
-    k = out.weapon_k[b, h.clamp_min(0)].float()                      # [..., R]
+    at = b, h.clamp_min(0)
+    k = (look_up(out.weapon_k, out.hex_row[at]) if _by_row(out) else out.weapon_k[at]).float()       # [..., R]
     return out.weapon_actor_logits[b, a].float() + (q * k.unsqueeze(-2)).sum(dim=-1) / (k.shape[-1] ** 0.5)

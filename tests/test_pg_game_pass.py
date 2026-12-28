@@ -335,37 +335,50 @@ def test_a_row_read_twice_gets_its_whole_gradient_in_a_fixed_order(tmp_path, pac
     assert "_TakeOfFewBackward" in names and "EmbeddingBackward0" not in names
 
 
-@pytest.mark.parametrize("rows", [7, 700])
-def test_a_long_lookup_reads_what_index_select_reads(rows):
-    from wesnoth_ai.tables import SHORT, look_up
-    assert (rows > SHORT) == (rows == 700)                    # the two ways a gradient is summed
+@pytest.mark.parametrize("rows, reads", [(7, 1114), (7, 3072), (700, 90), (4000, 1114)])
+def test_a_long_lookup_reads_what_index_select_reads(rows, reads):
+    from wesnoth_ai.tables import BLOCK, SHORT, SMALL, look_up
+    by_products = rows <= SHORT or rows * reads <= SMALL                       # the two ways a gradient is summed
+    assert by_products == (rows != 4000) and reads // BLOCK == {90: 0, 1114: 1, 3072: 3}[reads]
     rng = torch.Generator().manual_seed(7)
-    index = torch.randint(0, rows, (1114,), generator=rng)
+    index = torch.randint(0, rows, (reads,), generator=rng)
     weigh = torch.randn(len(index), 5, generator=rng)
     ours, plain = (torch.randn(rows, 5, generator=torch.Generator().manual_seed(8), requires_grad=True) for _ in range(2))
     assert torch.equal(look_up(ours, index), plain.index_select(0, index))
     assert torch.equal(look_up(ours, index.view(2, -1)), look_up(ours.detach(), index).view(2, -1, 5))
     (look_up(ours, index) * weigh).sum().backward()
     (plain.index_select(0, index) * weigh).sum().backward()
-    torch.testing.assert_close(ours.grad, plain.grad)
+    torch.testing.assert_close(ours.grad, plain.grad, atol=1e-5, rtol=1e-5)
     assert look_up(ours, index[:0]).shape == (0, 5)
 
 
+def test_rows_read_once_each_give_index_selects_gradient_to_the_bit():
+    from wesnoth_ai.tables import take_each
+    gen = torch.Generator().manual_seed(3)
+    index = torch.randperm(50, generator=gen)
+    back = torch.empty_like(index)
+    back[index] = torch.arange(50)
+    x, weigh = torch.randn(50, 5, generator=gen), torch.randn(50, 5, generator=gen)
+    a, b = x.clone().requires_grad_(), x.clone().requires_grad_()
+    for of, got in ((a, take_each(a, index, back)), (b, b.index_select(0, index))):
+        assert torch.equal(got, x[index])
+        got.backward(weigh)
+        assert torch.equal(of.grad[index], weigh)
+
+
 @needs_core
-def test_rows_taken_and_added_in_a_fixed_order_are_index_selects_and_index_adds():
-    from wesnoth_ai.tables import add_rows, take_rows
+def test_rows_added_in_a_fixed_order_are_index_adds():
+    from wesnoth_ai.tables import add_rows
     gen = torch.Generator().manual_seed(0)
     index = torch.randint(0, 40, (900,), generator=gen)
-    index[index == 7] = 8                                             # a row that nothing reads
+    index[index == 7] = 8                                             # a row that nothing adds to
     x, y = torch.randn(41, 5, generator=gen), torch.randn(900, 5, generator=gen)
-    for ours, theirs, at, cotangent in ((take_rows, lambda t, i: t.index_select(0, i), x, y),
-                                        (lambda t, i: add_rows(t, i, 41), lambda t, i: torch.zeros(41, 5).index_add(0, i, t), y, x)):
-        a, b = at.clone().requires_grad_(), at.clone().requires_grad_()
-        got, want = ours(a, index), theirs(b, index)
-        assert torch.allclose(got, want, atol=1e-5)
-        got.backward(cotangent)
-        want.backward(cotangent)
-        assert torch.allclose(a.grad, b.grad, atol=1e-5) and a.grad.dtype == a.dtype
+    a, b = y.clone().requires_grad_(), y.clone().requires_grad_()
+    got, want = add_rows(a, index, 41), torch.zeros(41, 5).index_add(0, index, b)
+    assert torch.allclose(got, want, atol=1e-5)
+    got.backward(x)
+    want.backward(x)
+    assert torch.allclose(a.grad, b.grad, atol=1e-5) and a.grad.dtype == a.dtype
     assert add_rows(y[:, 0].half(), index, 41).shape == (41,) and add_rows(y[:0], index[:0], 3).eq(0).all()
 
 

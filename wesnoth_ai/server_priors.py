@@ -24,6 +24,10 @@ in between synchronizes with the host (no `nonzero`, no boolean-mask
 indexing, no `.item()`), which tests/test_server_priors_cuda.py checks
 under `torch.cuda.set_sync_debug_mode("error")`.
 
+The flat layout has a row for each actor that may act (`_stage_rows`):
+about ten a decision, of some fifty actors. The static shapes of a
+captured graph take one for every actor slot instead (`mask_layout`).
+
 Kinds in the compact arrays: 0 attack, 1 move, 2 recruit, 3 end_turn.
 """
 from __future__ import annotations
@@ -38,7 +42,9 @@ import torch.nn.functional as F
 from wesnoth_ai.action_sampler import (
     _NEG_INF, LegalActionPrior, _build_legality_masks,
 )
-from wesnoth_ai.model_output import reads_target, weapon_logits_for, weapon_slots
+from wesnoth_ai.model_output import (
+    hexes_scored, reads_target, target_logits_for, weapon_logits_for, weapon_slots,
+)
 from wesnoth_ai.model import MAX_ATTACKS, ActorKind, UnitActionType
 from wesnoth_ai.packed_trunk import FlatLayout as _Layout
 
@@ -162,21 +168,22 @@ def _legal_capacity(p: PackedMasks, W: int) -> int:
 
 def _staged_capacity(hv: Dict[str, np.ndarray], W: int) -> int:
     """`_legal_capacity` summed over the batch, computed once on the
-    staged views: pad slots hold actor_mask 0 and zero bits, so they add
-    nothing, and the count equals the per-leaf sum exactly. About 15
-    numpy calls per batch instead of per leaf; the per-leaf loop was the
-    serve thread's largest host-side item in the priors (2.4-4.5 ms per
-    16-leaf batch on the laptop, against 0.3 ms here)."""
-    act = hv["actor_mask"] != 0                                            # [B, A]
+    staged views, of the actor slots (`mask_layout`: pad slots hold
+    actor_mask 0 and zero bits, so they add nothing) or of the rows that
+    may act (`_stage_rows`). About 15 numpy calls per batch instead of per
+    leaf; the per-leaf loop was the serve thread's largest host-side item in
+    the priors (2.4-4.5 ms per 16-leaf batch on the laptop, against 0.3 ms
+    here)."""
+    act = True if "row_b" in hv else hv["actor_mask"] != 0                 # [B, A], or every row
     slot = hv["slot_kind"]
-    tv = hv["type_valid"] != 0                                             # [B, A, T]
-    atk = _popcount(hv["attack_bits"]).sum(axis=2, dtype=np.int64)         # [B, A]
-    mv = _popcount(hv["move_bits"]).sum(axis=2, dtype=np.int64)
-    uni = _popcount(hv["union_bits"]).sum(axis=2, dtype=np.int64)
+    tv = hv["type_valid"] != 0                                             # [..., T]
+    atk = _popcount(hv["attack_bits"]).sum(axis=-1, dtype=np.int64)
+    mv = _popcount(hv["move_bits"]).sum(axis=-1, dtype=np.int64)
+    uni = _popcount(hv["union_bits"]).sum(axis=-1, dtype=np.int64)
     n_att = np.minimum(hv["n_attacks"].astype(np.int64), W)
     unit = act & (slot == _SLOT_UNIT)
-    n = int((unit * tv[:, :, UnitActionType.ATTACK] * atk * n_att).sum())
-    n += int((unit * tv[:, :, UnitActionType.MOVE] * mv).sum())
+    n = int((unit * tv[..., UnitActionType.ATTACK] * atk * n_att).sum())
+    n += int((unit * tv[..., UnitActionType.MOVE] * mv).sum())
     n += int(((act & (slot == _SLOT_RECRUIT)) * uni).sum())
     n += int((act & (slot == _SLOT_END)).sum())
     return n
@@ -223,6 +230,46 @@ def _stage_masks(packs: List[PackedMasks], A_max: int, H_max: int, T: int, W: in
     host.zero_()
     hv = layout.numpy_views(host.numpy())
     write_masks(hv, packs)
+    return layout, host, _staged_capacity(hv, W)
+
+
+def _stage_rows(packs: Sequence[PackedMasks], A_max: int, H_max: int, T: int, W: int,
+                pin: bool) -> Tuple[_Layout, torch.Tensor, int]:
+    """`_stage_masks` with a row for each actor that may act, in the order of
+    the samples and their actors: `row_b` and `row_actor` say whose it is,
+    `row_end` [B] where each sample's rows end. An end_turn is such an
+    actor."""
+    legal = [np.flatnonzero(p.actor_mask) for p in packs]
+    counts = np.array([len(a) for a in legal], dtype=np.int64)
+    B, R, HB = len(packs), int(counts.sum()), (H_max + 7) // 8
+    layout = _Layout([
+        ("row_b", torch.int64, (R,)),
+        ("row_actor", torch.int64, (R,)),
+        ("row_end", torch.int64, (B,)),
+        ("actor_mask", torch.uint8, (B, A_max)),
+        ("slot_kind", torch.uint8, (R,)),
+        ("n_attacks", torch.int8, (R,)),
+        ("type_valid", torch.uint8, (R, T)),
+        ("attack_bits", torch.uint8, (R, HB)),
+        ("move_bits", torch.uint8, (R, HB)),
+        ("union_bits", torch.uint8, (R, HB)),
+    ])
+    host = torch.empty(layout.nbytes, dtype=torch.uint8, pin_memory=pin)
+    host.zero_()
+    hv = layout.numpy_views(host.numpy())
+    hv["row_b"][:] = np.repeat(np.arange(B), counts)
+    hv["row_end"][:] = np.cumsum(counts)
+    lo = 0
+    for b, (p, a) in enumerate(zip(packs, legal)):
+        at, hb = slice(lo, lo + len(a)), p.attack_valid.shape[1]
+        hv["actor_mask"][b, :len(p.actor_mask)] = p.actor_mask
+        hv["row_actor"][at] = a
+        hv["slot_kind"][at] = np.where(a < p.n_units, _SLOT_UNIT,
+                                       np.where(a < p.n_units + p.n_recruits, _SLOT_RECRUIT, _SLOT_END))
+        hv["n_attacks"][at], hv["type_valid"][at] = p.n_attacks[a], p.type_valid[a]
+        hv["attack_bits"][at, :hb], hv["move_bits"][at, :hb] = p.attack_valid[a], p.move_valid[a]
+        hv["union_bits"][at, :hb] = p.union_valid[a]
+        lo += len(a)
     return layout, host, _staged_capacity(hv, W)
 
 
@@ -303,8 +350,7 @@ def start_priors(padded, packs: List[PackedMasks],
     device = padded.actor_logits.device
     pin = device.type == "cuda"
     A_max, T = padded.type_logits.shape[1], padded.type_logits.shape[2]
-    H_max, W = padded.target_logits.shape[2], weapon_slots(padded)
-    layout, host, capacity = _stage_masks(packs, A_max, H_max, T, W, pin)
+    layout, host, capacity = _stage_rows(packs, A_max, hexes_scored(padded), T, weapon_slots(padded), pin)
     with torch.no_grad():
         v = layout.torch_views(host.to(device, non_blocking=True))
         out_layout, flat_out = priors_outputs(padded, v, capacity, extras)
@@ -320,15 +366,25 @@ def start_priors(padded, packs: List[PackedMasks],
 
 def priors_outputs(padded, v: Dict[str, torch.Tensor], capacity: int,
                    extras: Sequence[torch.Tensor] = ()) -> Tuple[_Layout, torch.Tensor]:
-    """The device side of `start_priors` on the staged mask views `v`:
-    the masked softmaxes, the compaction of the first `capacity` legal
-    entries in the reference order, and the one flat byte tensor the
-    host reads back, with its layout. Shapes depend only on the padded
-    sizes, `capacity` and the extras, so with those fixed the whole
-    chain is static: graphed_serve captures it in a CUDA graph."""
+    """The device side of `start_priors` on the staged mask views `v`
+    (`_stage_rows`' or `mask_layout`'s): the masked softmaxes, the
+    compaction of the first `capacity` legal entries in the reference
+    order, and the one flat byte tensor the host reads back, with its
+    layout. With `mask_layout`'s views, a row for every actor slot, the
+    shapes depend only on the padded sizes, `capacity` and the extras, so
+    with those fixed the whole chain is static: graphed_serve captures it
+    in a CUDA graph."""
     B, A_max, T = padded.type_logits.shape
-    H_max, W = padded.target_logits.shape[2], weapon_slots(padded)
+    H_max, W = hexes_scored(padded), weapon_slots(padded)
     device = padded.actor_logits.device
+    if "row_b" in v:
+        b, a, row_end = v["row_b"], v["row_actor"], v["row_end"]
+    else:
+        b, a = (x.reshape(-1) for x in torch.meshgrid(torch.arange(B, device=device), torch.arange(A_max, device=device),
+                                                      indexing="ij"))
+        row_end = torch.arange(1, B + 1, device=device) * A_max
+        v = {n: t if n == "actor_mask" else t.flatten(0, 1) for n, t in v.items()}
+    R = b.shape[0]
     # A network whose weapon score reads the target has no weapon law per
     # actor: the law of each attack entry is computed once the entries are
     # compacted, from the entry's own actor and target.
@@ -336,50 +392,44 @@ def priors_outputs(padded, v: Dict[str, torch.Tensor], capacity: int,
     with torch.no_grad():
         actor_ok = v["actor_mask"] != 0
         slot = v["slot_kind"]
-        al = padded.actor_logits.masked_fill(~actor_ok, _NEG_INF)
-        p_actor = F.softmax(al, dim=-1)                                       # [B, A]
-        live = actor_ok & (p_actor > 0)
-        p_type = F.softmax(padded.type_logits.masked_fill(v["type_valid"] == 0, _NEG_INF), dim=-1)  # [B, A, T]
+        p_actor = F.softmax(padded.actor_logits.masked_fill(~actor_ok, _NEG_INF), dim=-1)[b, a]     # [R]
+        live = actor_ok[b, a] & (p_actor > 0)
+        p_type = F.softmax(padded.type_logits[b, a].masked_fill(v["type_valid"] == 0, _NEG_INF), dim=-1)    # [R, T]
         n_att = v["n_attacks"]
-        w_ok = torch.arange(W, device=device).view(1, 1, W) < n_att.unsqueeze(-1)
+        w_ok = torch.arange(W, device=device)[None] < n_att[:, None]                               # [R, W]
         if per_target:
             # A weapon slot the unit has is an entry: its probability under
             # the masked softmax is positive.
             wpn_live = w_ok
         else:
-            p_wpn = F.softmax(padded.weapon_logits.masked_fill(~w_ok, _NEG_INF), dim=-1)
+            p_wpn = F.softmax(padded.weapon_logits[b, a].masked_fill(~w_ok, _NEG_INF), dim=-1)
             wpn_live = p_wpn > 0
-        tg = padded.target_logits
-        p_atk = F.softmax(tg.masked_fill(~_unpack_bits(v["attack_bits"], H_max), _NEG_INF), dim=-1)
-        p_mv = F.softmax(tg.masked_fill(~_unpack_bits(v["move_bits"], H_max), _NEG_INF), dim=-1)
-        p_rec = F.softmax(tg.masked_fill(~_unpack_bits(v["union_bits"], H_max), _NEG_INF), dim=-1)
+        tg = target_logits_for(padded, b, a)                                                       # [R, H]
+        p_atk, p_mv, p_rec = (F.softmax(tg.masked_fill(~_unpack_bits(v[bits], H_max), _NEG_INF), dim=-1)
+                              for bits in ("attack_bits", "move_bits", "union_bits"))
         # Legal entries by FACTOR masks (a float32 product may underflow
         # where the reference's float64 product does not).
         unit_live = live & (slot == _SLOT_UNIT)
-        atk_ok = unit_live & (p_type[:, :, UnitActionType.ATTACK] > 0) & (n_att > 0)
-        mv_ok = unit_live & (p_type[:, :, UnitActionType.MOVE] > 0)
-        m_att = (atk_ok[:, :, None, None] & (p_atk > 0)[:, :, :, None]
-                 & wpn_live[:, :, None, :])                                   # [B, A, H, W]
-        m_mv = mv_ok[:, :, None] & (p_mv > 0)
-        m_rec = (live & (slot == _SLOT_RECRUIT))[:, :, None] & (p_rec > 0)
+        atk_ok = unit_live & (p_type[:, UnitActionType.ATTACK] > 0) & (n_att > 0)
+        mv_ok = unit_live & (p_type[:, UnitActionType.MOVE] > 0)
+        m_att = atk_ok[:, None, None] & (p_atk > 0)[:, :, None] & wpn_live[:, None, :]              # [R, H, W]
+        m_mv = mv_ok[:, None] & (p_mv > 0)
+        m_rec = (live & (slot == _SLOT_RECRUIT))[:, None] & (p_rec > 0)
         m_end = live & (slot == _SLOT_END)
-        # Flat layout per (sample, actor): attacks [H, W], moves [H],
-        # recruits [H], end_turn [1] -- the reference order -- so the
-        # prefix sum ranks the legal entries directly.
+        # Flat layout per row: attacks [H, W], moves [H], recruits [H],
+        # end_turn [1] -- the reference order -- so the prefix sum ranks
+        # the legal entries directly.
         HW = H_max * W
         per_slot = HW + 2 * H_max + 1
-        flat = torch.cat([m_att.reshape(B, A_max, HW), m_mv, m_rec, m_end[:, :, None]],
-                         dim=2).reshape(-1)
-        cnt = flat.cumsum(0, dtype=torch.int32)
-        ends = cnt.view(B, A_max * per_slot)[:, -1]                           # [B] inclusive
+        cnt = torch.cat([m_att.reshape(R, HW), m_mv, m_rec, m_end[:, None]], dim=1).reshape(-1).cumsum(0, dtype=torch.int32)
+        ends = torch.cat([cnt.new_zeros(1), cnt.view(R, per_slot)[:, -1]])[row_end]                 # [B] inclusive
         ks = torch.arange(1, capacity + 1, dtype=torch.int32, device=device)
         # Position of the k-th legal entry; slots past the count land
         # on the last position, a valid index that `finish` never reads.
         pos = torch.searchsorted(cnt, ks).clamp_(max=cnt.numel() - 1)
-        ba = pos // per_slot
-        rem = pos - ba * per_slot
-        bb = ba // A_max
-        aa = ba - bb * A_max
+        row = pos // per_slot
+        rem = pos - row * per_slot
+        bb, aa = b[row], a[row]
         is_atk = rem < HW
         is_mv = (rem >= HW) & (rem < HW + H_max)
         is_rec = (rem >= HW + H_max) & (rem < HW + 2 * H_max)
@@ -391,24 +441,24 @@ def priors_outputs(padded, v: Dict[str, torch.Tensor], capacity: int,
         ww = torch.where(is_atk, rem - (rem // Wd) * Wd, -1)
         # Factors gathered per entry; a factor that does not apply is
         # 1.0, so one product expression serves every kind exactly.
-        f_actor = p_actor[bb, aa]
+        f_actor = p_actor[row]
         tsel = torch.where(is_atk, UnitActionType.ATTACK, UnitActionType.MOVE)
-        f_type = torch.where(is_atk | is_mv, p_type[bb, aa, tsel], 1.0)
+        f_type = torch.where(is_atk | is_mv, p_type[row, tsel], 1.0)
         if H_max:
             hi = hh.clamp_min(0)
-            f_target = torch.where(is_atk, p_atk[bb, aa, hi], torch.where(
-                is_mv, p_mv[bb, aa, hi], torch.where(is_rec, p_rec[bb, aa, hi], 1.0)))
+            f_target = torch.where(is_atk, p_atk[row, hi], torch.where(
+                is_mv, p_mv[row, hi], torch.where(is_rec, p_rec[row, hi], 1.0)))
         else:
             f_target = torch.ones_like(f_actor)
         if not W or (per_target and not H_max):
             f_weapon = torch.ones_like(f_actor)
         elif per_target:
-            ok = w_ok[bb, aa]
+            ok = w_ok[row]
             ok = ok | ~ok.any(dim=-1, keepdim=True)          # an entry that is no attack: read whole, unused
             p_entry = F.softmax(weapon_logits_for(padded, bb, aa, hi).masked_fill(~ok, _NEG_INF), dim=-1)
             f_weapon = torch.where(is_atk, p_entry.gather(1, ww.clamp_min(0).long().unsqueeze(1)).squeeze(1), 1.0)
         else:
-            f_weapon = torch.where(is_atk, p_wpn[bb, aa, ww.clamp_min(0)], 1.0)
+            f_weapon = torch.where(is_atk, p_wpn[row, ww.clamp_min(0)], 1.0)
         prior = ((f_actor.double() * f_type.double()) * f_target.double()) * f_weapon.double()
         outs: Dict[str, torch.Tensor] = {
             "ends": ends, "actor": aa.to(torch.int32), "kind": kind.to(torch.int8),

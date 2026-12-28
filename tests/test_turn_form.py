@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.model_output import TokenKind, weapon_logits_for  # noqa: E402
+from wesnoth_ai.model_output import TokenKind, target_logits_for, weapon_logits_for  # noqa: E402
 from wesnoth_ai.turn_attention import births, deaths  # noqa: E402
 from wesnoth_ai.turn_rows import NEAR  # noqa: E402
 
@@ -89,10 +89,11 @@ def _same(whole, i, alone, tol=2e-5):
     U, R, H = alone.sizes[0]
     A = U + R + 1
     assert whole.sizes[i] == (U, R, H)
-    for field, cut in (("actor_logits", np.s_[:A]), ("type_logits", np.s_[:A]), ("target_logits", np.s_[:A, :H]),
-                       ("value_logits", np.s_[:])):
+    for field, cut in (("actor_logits", np.s_[:A]), ("type_logits", np.s_[:A]), ("value_logits", np.s_[:])):
         a, b = getattr(whole, field)[i][cut], getattr(alone, field)[0][cut]
         assert torch.allclose(a, b, atol=tol, rtol=tol), field
+    a, b = (target_logits_for(out, torch.full((A,), int(k)), torch.arange(A))[:, :H] for out, k in ((whole, i), (alone, 0)))
+    assert torch.allclose(a, b, atol=tol, rtol=tol), "targets"
     actor, target = (x.reshape(-1) for x in torch.meshgrid(torch.arange(A), torch.arange(0, H, 7), indexing="ij"))
     a, b = (weapon_logits_for(out, torch.full_like(actor, k), actor, target) for out, k in ((whole, int(i)), (alone, 0)))
     assert torch.allclose(a, b, atol=tol, rtol=tol), "weapons"
@@ -189,6 +190,7 @@ def test_the_closing_block_takes_the_memory_rows_place():
     encoder, _, whole = _pair()
     turns = _suite().turns[:3]
     _, _, layout = _read(encoder, whole, turns, _some_memory(whole, 3))
+    assert np.array_equal(np.sort(layout.src), np.arange(len(layout.src)))          # every token is one row's
     life = torch.from_numpy(layout.life)
     for t, turn in enumerate(turns):
         rows = slice(layout.cu_seqlens[t], layout.cu_seqlens[t + 1])
@@ -207,7 +209,7 @@ def test_the_heads_read_each_hex_by_its_row_in_force(pointer, monkeypatch):
     encoder, _, whole = _pair(layers=2, weapon_target=pointer)
     turns = sorted(_suite().turns, key=len)[-3:]
     heads, seen = whole.turn_heads, []
-    monkeypatch.setattr(whole, "turn_heads", lambda x, index, reads: seen.append(x) or heads(x, index, reads))
+    monkeypatch.setattr(whole, "turn_heads", lambda x, index: seen.append(x) or heads(x, index))
     maps = [f for f in (whole.target_k_proj, whole.weapon_k_proj) if f is not None]
     outputs = []
     keys = maps[0].register_forward_hook(lambda _, rows, out: outputs.append(rows[0]))
@@ -222,10 +224,14 @@ def test_the_heads_read_each_hex_by_its_row_in_force(pointer, monkeypatch):
     mine, theirs = [], []
     for i, (U, R, H) in enumerate(layout.sizes):
         A, own = U + R + 1, hexes[rows_of[i, :H]]
-        pairs = [(out.target_logits[i, :A, :H],
+        pairs = [(target_logits_for(out, torch.full((A,), i), torch.arange(A))[:, :H],
                   whole.target_q_proj(x[actors[i, :A]]) @ whole.target_k_proj(own).T / math.sqrt(whole.d_model))]
         if pointer:
-            pairs.append((out.weapon_k[i, :H], whole.weapon_k_proj(own)))
+            actor, target = torch.arange(H) % A, torch.arange(H)
+            q = whole.weapon_q_proj(x[actors[i, actor]]).view(H, whole.max_attacks, pointer)
+            pairs.append((weapon_logits_for(out, torch.full((H,), i), actor, target),
+                          whole.weapon_head(x[actors[i, actor]])
+                          + (q * whole.weapon_k_proj(own)[:, None]).sum(-1) / math.sqrt(pointer)))
         for a, b in pairs:
             assert torch.allclose(a, b, atol=1e-5)
             w = torch.randn(a.shape, generator=weigh)

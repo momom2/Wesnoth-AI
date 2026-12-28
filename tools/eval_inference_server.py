@@ -285,11 +285,15 @@ class InferenceServerHandle:
         except OSError:
             return ""
 
-    def shutdown(self, timeout: float = 30.0) -> Optional[Dict]:
+    def end(self) -> None:
+        """Asks the server to end; `shutdown` waits for it."""
         try:
             self.proc.stdin.close()
         except OSError:
             pass
+
+    def shutdown(self, timeout: float = 30.0) -> Optional[Dict]:
+        self.end()
         try:
             self.proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:

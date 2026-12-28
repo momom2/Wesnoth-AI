@@ -142,6 +142,9 @@ class _DyingServer:
     def err_tail(self, n: int = 4096) -> str:
         return "CUDA error: an illegal memory access was encountered"
 
+    def end(self) -> None:
+        pass
+
     def shutdown(self, timeout: float = 30.0):
         return None
 

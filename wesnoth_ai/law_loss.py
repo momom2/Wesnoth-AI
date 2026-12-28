@@ -27,7 +27,7 @@ import torch
 import torch.nn.functional as F
 
 from wesnoth_ai.host_copy import host_buffer, to_device, to_host
-from wesnoth_ai.model_output import weapon_logits_for, weapon_slots
+from wesnoth_ai.model_output import target_logits_for, weapon_logits_for, weapon_slots
 from wesnoth_ai.own_loss import _log_softmax_masked
 from wesnoth_ai.packed_trunk import FlatLayout
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_MOVE, KIND_RECRUIT, PackedMasks
@@ -170,7 +170,7 @@ def _factors(out, batch: ChoiceBatch) -> _Factors:
     """The factors of a network's outputs under the batch's choices."""
     W = weapon_slots(out)
     b, a = batch.row_b, batch.row_actor
-    target = out.target_logits[b, a].float()                                       # [rows, H]
+    target = target_logits_for(out, b, a)                                          # [rows, H]
     hb, ha = b[batch.hit_row], a[batch.hit_row]
     weapon_ok = torch.arange(W, device=b.device)[None] < batch.hit_weapons[:, None]
     return _Factors(
