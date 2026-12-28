@@ -180,6 +180,31 @@ def test_the_teaching_ends_when_the_stored_games_are_used_up(tmp_path, games_end
     assert _legs(tmp_path, fake).run() == 0 and fake.names() == names
 
 
+def test_the_teaching_ends_after_the_match_at_its_last_step(tmp_path):
+    """--last-step: the match at that leg's end is the last, whatever it
+    reads, with stored games left. A start with no ENDED, as after a stop
+    between the match and the file, writes it and runs nothing; one with a
+    later last step, or none, goes on with the teaching. A last step inside
+    a leg is refused."""
+    names = ["leg to step 10", "match at step 10", "leg to step 20", "match at step 20"]
+    fake = FakeTools(elo=lambda step: -100.0, short={20})
+    legs = _legs(tmp_path, fake, "--last-step", "20")
+    ended = legs.out / "ENDED"
+    assert legs.run() == 0 and fake.names() == names
+    assert "--last-step 20" in ended.read_text(encoding="utf-8") and not (legs.out / "REACHED").exists()
+    ended.unlink()
+    assert _legs(tmp_path, fake, "--last-step", "20").run() == 0 and fake.names() == names and ended.is_file()
+    ended.unlink()
+    (legs.out / "STOP").write_text("not yet\n", encoding="utf-8")
+    assert _legs(tmp_path, fake, "--last-step", "20").run() == tl.EXIT_STOP and not ended.exists()
+    (legs.out / "STOP").unlink()
+    assert _legs(tmp_path, fake, "--last-step", "30").run() == 0
+    assert fake.names() == [*names, "leg to step 30", "match at step 30"] and ended.is_file()
+    for inside in ("15", "0", "-10"):
+        with pytest.raises(SystemExit):
+            _legs(tmp_path, fake, "--last-step", inside)
+
+
 def test_the_tools_stops_are_passed_on_and_any_other_end_writes_a_stop(tmp_path):
     from tools.pg_teach import EXIT_BARRIER, EXIT_FAILED, EXIT_STOP
     assert (tl.EXIT_STOP, tl.EXIT_FAILED, tl.EXIT_BARRIER) == (EXIT_STOP, EXIT_FAILED, EXIT_BARRIER)

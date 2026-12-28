@@ -143,7 +143,7 @@ def done_so_far(run: Path) -> int:
     """What the run has done, in thirds of what shows that a commit works (SHOWN): a round's games, its pass and its
     step, each of which can fail by itself, or a step of the teaching for all three. Three parts of the loop in a row
     are one of each, wherever in a round they begin. The loop beside the teaching counts too: it begins where the
-    stored games run out, and no step comes after that. The marker of its start network's copy is no part."""
+    teaching ends, and no step comes after that. The marker of its start network's copy is no part."""
     loop = run if is_loop(run) else run.with_name("loop")
     parts = sum(p.name.endswith(PARTS) and p.name != "r0000_step.done" for p in loop.glob("r*.done"))
     return parts if loop == run else 3 * last_step(run) + parts

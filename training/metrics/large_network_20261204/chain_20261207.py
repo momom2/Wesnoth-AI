@@ -14,14 +14,18 @@ docs/large_network_prereg_20261204.md, step 5):
    series (a reading: it decides nothing since 2026-12-08);
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
    reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
-   average of the weights plays the matches (item 17, change 2);
+   average of the weights plays the matches (item 17, change 2). It ends
+   after the match at step LAST_STEP, with stored games left (the user,
+   2026-12-28: "Plan for switching training to self-play earlier.", item
+   25);
 7. the simple loop from the last average of the weights that played a
    leg's match, with the larger shape's settings and no last round (the
    same registration, step 7). Once it has begun (its r0000_step.done), a
    start goes straight on with it, from its own folder: it asks nothing of
    the parts before. To go back to the teaching while stored games are
-   left, delete the teaching's ENDED, then move that folder away; with none
-   left, that begins the loop anew.
+   left, move the pin to a commit with a later LAST_STEP, or none, delete
+   the teaching's ENDED, then move that folder away; without the first, or
+   with no games left, that begins the loop anew.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
@@ -117,6 +121,7 @@ KEEP_LAYERS_MB, KEEP_LAYERS_UNTIL_MB = 3400, 3700
 # half a percent of the time. With every time step's layers in turn, as until departure 19 (2026-12-25), a decision
 # took 20 to 25% longer.
 IN_TURN_FROM = 2750
+LAST_STEP = 15000      # the leg after which the network plays its own games (item 25), a multiple of the legs' 1,000
 FORWARD_CAP = 8        # positions a forward of the larger network's play holds at most, in every game it plays
 MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
@@ -307,7 +312,8 @@ class Chain:
     def teaching(self) -> int:
         part = "6_teaching"
         rc = self.run(part, TOOLS, [
-            "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000", "--python", ROCM,
+            "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000",
+            "--last-step", str(LAST_STEP), "--python", ROCM,
             "--tools-python", TOOLS, "--match-max-batch", str(FORWARD_CAP), "--keep-awake", COPIES_IN_QUEUE,
             "--order-test", str(MODE_ORDER_TEST),
             "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [

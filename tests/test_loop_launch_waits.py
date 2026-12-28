@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 import scripts.local_machine as lm  # noqa: E402
 import scripts.simple_loop_local as sl  # noqa: E402
+import scripts.teach_legs_local as tl  # noqa: E402
 from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, COPIES_IN_QUEUE_ENV, RUNTIME_MODE_SETTINGS, SERIALIZE_ENV, Stopped, ToolStopped,
@@ -393,6 +394,9 @@ def test_the_chain_goes_on_with_its_own_games_without_the_parts_before_them(tmp_
         rc, commands = chain.go()
         return rc, [cmd[0] for cmd in commands]
     teaching, loop = "scripts/teach_legs_local.py", "scripts/simple_loop_local.py"
+    cmd = chain.go()[1][0]
+    args = tl.parse_args(cmd[1:cmd.index("--")])
+    assert args.last_step == chain.LAST_STEP and args.threshold is None        # a leg's end, whatever a match reads
     assert started() == (2, [teaching])
     (chain.TEACH / "STOP").unlink()
     assert started() == (0, [teaching, loop])
