@@ -87,19 +87,30 @@ DIST_BWD_INSTANCE(64, DQ_QPT64, KV_KPT64, KV_BQ64)
 '''
 
 
-def _forward_source() -> str:
-    """The forward's template at the tiling of the kernels without the term."""
+def tiled_forward(instances: str) -> str:
+    """The forward's template and `instances` of it, at the tiling of the
+    kernels without the term."""
     return forward_template() + (
-        _FORWARD_INSTANCES.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_BK))
+        instances.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_BK))
         .replace("QPT32_VALUE", str(_QPT[32])).replace("QPT64_VALUE", str(_QPT[64])))
 
 
-def _backward_source() -> str:
-    s = _BACKWARD_INSTANCES.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_DQ_BK))
+def tiled_backward(instances: str) -> str:
+    """The backward's templates and `instances` of them, at the tiling of
+    the kernels without the term."""
+    s = instances.replace("NT_VALUE", str(_NT)).replace("BK_VALUE", str(_DQ_BK))
     for d in HEAD_DIMS:
         s = (s.replace(f"DQ_QPT{d}", str(_DQ_QPT[d])).replace(f"KV_KPT{d}", str(_KV_KPT[d]))
              .replace(f"KV_BQ{d}", str(_KV_BQ[d])))
     return backward_template() + s
+
+
+def _forward_source() -> str:
+    return tiled_forward(_FORWARD_INSTANCES)
+
+
+def _backward_source() -> str:
+    return tiled_backward(_BACKWARD_INSTANCES)
 
 
 class _Kernels:
@@ -170,28 +181,28 @@ _backward: Dict[int, Optional[_Backward]] = {}
 
 
 def _built(cache: Dict[int, Optional[_Kernels]], device: torch.device, build, test, what: str):
-    """The device's kernels of one module, built and self-tested on first
-    use; None (reported once) where either fails."""
+    """The device's kernels of one module (`what` in the log), built and
+    self-tested on first use; None (reported once) where either fails."""
     index = device.index if device.index is not None else torch.cuda.current_device()
     with _lock:
         if index not in cache:
             try:
                 kern = build(torch.device("cuda", index))
                 test(kern, torch.device("cuda", index))
-                log.info("hip distance attention %s: built for %s on cuda:%d", what, kern.arch, index)
+                log.info("%s: built for %s on cuda:%d", what, kern.arch, index)
             except Exception as e:  # noqa: BLE001 -- any failure means: not served here
-                log.warning("hip distance attention %s unavailable on cuda:%d: %s", what, index, e)
+                log.warning("%s unavailable on cuda:%d: %s", what, index, e)
                 kern = None
             cache[index] = kern
         return cache[index]
 
 
 def _forward_for(device: torch.device) -> Optional[_Forward]:
-    return _built(_forward, device, _Forward, _self_test_forward, "forward")
+    return _built(_forward, device, _Forward, _self_test_forward, "hip distance attention forward")
 
 
 def _backward_for(device: torch.device) -> Optional[_Backward]:
-    return _built(_backward, device, _Backward, _self_test_backward, "backward")
+    return _built(_backward, device, _Backward, _self_test_backward, "hip distance attention backward")
 
 
 # ---------------------------------------------------------------------
@@ -309,18 +320,25 @@ def hip_distance_backward_applies(device: torch.device, dtype: torch.dtype,
     return hip_distance_applies(device, dtype, head_dim) and _backward_for(device) is not None
 
 
+def check_term(table: torch.Tensor, places: torch.Tensor, rows: torch.Tensor) -> None:
+    """The kernels read raw pointers: refuse a table or places that are not
+    those of the packed `rows` [total, heads, head_dim]."""
+    total, heads, _ = rows.shape
+    if tuple(table.shape) != (heads, DISTANCE_ENTRIES):
+        raise ValueError(f"a distance table {tuple(table.shape)} for {heads} heads of {DISTANCE_ENTRIES} entries")
+    if table.device != rows.device:
+        raise ValueError(f"a distance table on {table.device} for packed tokens on {rows.device}")
+    if places.dtype != torch.int32 or places.numel() != total or places.device != rows.device:
+        raise ValueError(f"{places.numel()} places ({places.dtype}) on {places.device} for {total} packed tokens on "
+                         f"{rows.device}")
+
+
 def _kernel_term(distance: DistanceTerm, q: torch.Tensor):
     """(places, table times log2 e) as the kernels read them: int32 [total]
     and float32 [heads, DISTANCE_ENTRIES], contiguous, on q's device. Kept
     on the term: one table serves every layer of the forward."""
     if "hip" not in distance.cache:
-        total, heads, _ = q.shape
-        if tuple(distance.table.shape) != (heads, DISTANCE_ENTRIES):
-            raise ValueError(f"a distance table {tuple(distance.table.shape)} for {heads} heads of "
-                             f"{DISTANCE_ENTRIES} entries")
-        if distance.places.numel() != total or distance.places.device != q.device:
-            raise ValueError(f"{distance.places.numel()} places on {distance.places.device} for {total} packed "
-                             f"tokens on {q.device}")
+        check_term(distance.table, distance.places, q)
         with torch.autocast(q.device.type, enabled=False):
             tab = (distance.table.detach().float() * _LOG2E).contiguous()
         distance.cache["hip"] = (distance.places.contiguous(), tab)

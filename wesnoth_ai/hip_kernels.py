@@ -40,6 +40,13 @@ instantiates the template with it, in a module of its own, and the
 kernels here compile to the instructions they had before it
 (training/metrics/large_network_20261204/same_code.py).
 
+It carries the rows' lives besides (LIFE; wesnoth_ai/turn_attention.py): a
+segment is then one turn of a game, a row reads only the rows in force at its
+birth, and the keys may be other rows than the queries (those kept from the
+turn's earlier decisions). No kernel of this module has it either:
+wesnoth_ai/hip_turns.py instantiates the template with it, in modules of its
+own.
+
 Build: hiprtc (shipped with the ROCm runtime) compiles the source for
 the device's architecture on first use, and the HIP module API loads
 it; both are reached through ctypes, so no host compiler is needed (the
@@ -67,6 +74,7 @@ import torch
 import torch.nn.functional as F
 
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, FAR, NO_PLACE, NO_PLACE_CODE
+from wesnoth_ai.turn_attention import NEVER
 
 log = logging.getLogger(__name__)
 
@@ -111,10 +119,57 @@ def distance_source() -> str:
             .replace("NONE_VALUE", str(NO_PLACE)))
 
 
+# The rows' lives in a kernel source, shared as the distance term's part is:
+# which pairs count, as turn_attention.visible computes it.
+LIFE_SOURCE = r'''
+// A row's life (wesnoth_ai/turn_attention.py) is one int: its birth in the
+// low 16 bits and its death in the high 16, both unsigned, birth < death.
+// The pair (query i, key j) counts where birth_j <= birth_i < death_j: one
+// unsigned comparison, birth_i - birth_j < death_j - birth_j (an earlier
+// birth_i wraps to a large number). A key that is not there has the code 0
+// (it lives no time) and a query that is not there the birth NEVER_BORN
+// (no key outlives it): their pairs never count.
+#define NO_KEY_LIFE 0
+#define NEVER_BORN NEVER_VALUE
+__device__ __forceinline__ int birth_of(int life) { return life & 0xffff; }
+__device__ __forceinline__ bool life_counts(int birth, int key_life)
+{
+    const unsigned born = birth_of(key_life), span = ((unsigned)key_life >> 16) - born;
+    return (unsigned)birth - born < span;
+}
+// The same by two comparisons, for a key held over a loop: they read the two
+// halves of its code in place, where the one above keeps its span in a
+// register besides (the dk/dv kernel has none to spare); a key that changes
+// from pair to pair costs two masks a pair, which the forward has no scalar
+// registers for.
+__device__ __forceinline__ bool held_life_counts(int birth, int key_life)
+{
+    return birth_of(key_life) <= birth && birth < (int)((unsigned)key_life >> 16);
+}
+// The first of a segment's n rows (ordered by birth) born at `birth` or
+// later; n where none is.
+__device__ __forceinline__ int first_born_from(const int* __restrict__ life, int n, int birth)
+{
+    int lo = 0, hi = n;
+    while (lo < hi) {
+        const int mid = (lo + hi) >> 1;
+        if (birth_of(life[mid]) < birth) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+}
+'''
+
+
+def life_source() -> str:
+    return LIFE_SOURCE.replace("NEVER_VALUE", str(NEVER))
+
+
 _TEMPLATE = r'''
 typedef _Float16 h2 __attribute__((ext_vector_type(2)));
 typedef _Float16 h8 __attribute__((ext_vector_type(8)));
+#define LOG2E 1.4426950408889634f
 DISTANCE_SOURCE_HERE
+LIFE_SOURCE_HERE
 // LSE: also write each row's log-sum-exp of its scaled scores (natural
 // log, float32 [heads, ls]) for the backward (hip_attention_grad.py).
 // BIAS: add bias [3, heads, D] (q's, k's, v's; fp16) to each q, k and v
@@ -124,26 +179,46 @@ DISTANCE_SOURCE_HERE
 // DIST: add the distance term to each score: pos holds every row's place
 // (int [rows]) and tab each head's entries (float32 [heads, DIST_ENTRIES],
 // times log2 e, as the scores are). The LSE is then of the scores with it.
-template <int NT, int QPT, int BK, int D, bool LSE, bool BIAS, bool DIST>
+// LIFE: only the pairs whose lives say so count (life_counts); the others'
+// scores are minus infinity. The queries and the keys may be different rows:
+// cu gives the queries' offsets (q, o, lse, qlife, pos), kstart and kcount
+// each segment's first key and number of keys (k, v, klife, kpos); a null
+// kstart: the keys are the queries' rows. Both are ordered by birth within a
+// segment, so the keys that count for a block come before `kend`, the first
+// one born after the block's last query: the tiles from there on are not
+// read. kend is a number of the block, not of the thread, so every thread
+// runs the same iterations. tab is then the raw table (the kernel multiplies
+// it by log2 e).
+template <int NT, int QPT, int BK, int D, bool LSE, bool BIAS, bool DIST, bool LIFE = false>
 __device__ __forceinline__ void attn_fwd(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     _Float16* __restrict__ o, const int* __restrict__ cu,
     int sq, int sk, int sv, int so, float scale_log2, float* __restrict__ lse, int ls,
-    const _Float16* __restrict__ bias, const int* __restrict__ pos, const float* __restrict__ tab)
+    const _Float16* __restrict__ bias, const int* __restrict__ pos, const float* __restrict__ tab,
+    const int* __restrict__ kstart = nullptr, const int* __restrict__ kcount = nullptr,
+    const int* __restrict__ qlife = nullptr, const int* __restrict__ klife = nullptr,
+    const int* __restrict__ kpos = nullptr)
 {
     constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     static_assert(NT % CH == 0, "a thread's key and value chunk must not vary over the loads");
     __shared__ __attribute__((aligned(16))) h2 Ks[BK][C];
     __shared__ __attribute__((aligned(16))) h2 Vp[BK / 2][D];
     __shared__ int Kn[DIST ? BK : 1];                 // the tile's keys' places
+    __shared__ int Kl[LIFE ? BK : 1];                 // the tile's keys' lives
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];     // the head's entries
     const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
     const int start = cu[seg], n = cu[seg + 1] - start;
     const int q0 = blockIdx.x * BQ;
     if (q0 >= n) return;
+    const int kst = LIFE && kstart ? kstart[seg] : start, nk = LIFE && kstart ? kcount[seg] : n;
+    int kend = nk;
+    if (LIFE) {
+        const int last = (q0 + BQ < n ? q0 + BQ : n) - 1;     // the block's last query
+        kend = first_born_from(klife + kst, nk, birth_of(qlife[start + last]) + 1);
+    }
     if (DIST) {
         // Read after the key loop's first __syncthreads().
-        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i] * (LIFE ? LOG2E : 1.f);
     }
     h8 kbias = (h8)(0), vbias = (h8)(0);
     if (BIAS) {
@@ -152,12 +227,13 @@ __device__ __forceinline__ void attn_fwd(
     }
     h2 qr[QPT][C];
     bool active[QPT];
-    int qn[QPT];
+    int qn[QPT], qbirth[QPT];
     #pragma unroll
     for (int r = 0; r < QPT; ++r) {
         const int qi = q0 + r * NT + tid;
         active[r] = qi < n;
         qn[r] = (DIST && active[r]) ? pos[start + qi] : DIST_NOWHERE;
+        qbirth[r] = (LIFE && active[r]) ? birth_of(qlife[start + qi]) : NEVER_BORN;
         if (active[r]) {
             const h8* src = (const h8*)(q + (long long)(start + qi) * sq + hd * D);
             #pragma unroll
@@ -177,16 +253,18 @@ __device__ __forceinline__ void attn_fwd(
     float m[QPT], l[QPT], acc[QPT][D];
     #pragma unroll
     for (int r = 0; r < QPT; ++r) {
-        m[r] = -__builtin_inff(); l[r] = 0.f;
+        // LIFE: a first tile may hold no key that counts for the row, and -inf - -inf is not a
+        // number; -1e30 is below every score and vanishes as -inf does.
+        m[r] = LIFE ? -1e30f : -__builtin_inff(); l[r] = 0.f;
         #pragma unroll
         for (int d = 0; d < D; ++d) acc[r][d] = 0.f;
     }
-    for (int kb = 0; kb < n; kb += BK) {
+    for (int kb = 0; kb < kend; kb += BK) {
         for (int i = tid; i < BK * CH; i += NT) {
             const int j = i / CH, c = i % CH;
             h8 t = (h8)(0);
-            if (kb + j < n) {
-                t = ((const h8*)(k + (long long)(start + kb + j) * sk + hd * D))[c];
+            if (kb + j < nk) {
+                t = ((const h8*)(k + (long long)(kst + kb + j) * sk + hd * D))[c];
                 if (BIAS) t += kbias;
             }
             *(h8*)&Ks[j][c * 4] = t;
@@ -195,19 +273,20 @@ __device__ __forceinline__ void attn_fwd(
             const int jj = i / CH, c = i % CH;
             const int j0 = kb + 2 * jj;
             h8 a = (h8)(0), b = (h8)(0);
-            if (j0 < n) {
-                a = ((const h8*)(v + (long long)(start + j0) * sv + hd * D))[c];
+            if (j0 < nk) {
+                a = ((const h8*)(v + (long long)(kst + j0) * sv + hd * D))[c];
                 if (BIAS) a += vbias;
             }
-            if (j0 + 1 < n) {
-                b = ((const h8*)(v + (long long)(start + j0 + 1) * sv + hd * D))[c];
+            if (j0 + 1 < nk) {
+                b = ((const h8*)(v + (long long)(kst + j0 + 1) * sv + hd * D))[c];
                 if (BIAS) b += vbias;
             }
             *(h8*)&Vp[jj][c * 8] = __builtin_shufflevector(a, b, 0, 8, 1, 9, 2, 10, 3, 11);
             *(h8*)&Vp[jj][c * 8 + 4] = __builtin_shufflevector(a, b, 4, 12, 5, 13, 6, 14, 7, 15);
         }
-        if (DIST) {
-            for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;
+        for (int j = tid; (DIST || LIFE) && j < BK; j += NT) {
+            if (DIST) Kn[j] = kb + j < nk ? (LIFE ? kpos : pos)[kst + kb + j] : DIST_NOWHERE;
+            if (LIFE) Kl[j] = kb + j < nk ? klife[kst + kb + j] : NO_KEY_LIFE;
         }
         __syncthreads();
         float s[QPT][BK];
@@ -232,13 +311,13 @@ __device__ __forceinline__ void attn_fwd(
                     dot[r] = __builtin_amdgcn_fdot2(qr[r][c * 4 + 3], k3, dot[r], false);
                 }
             }
-            const bool valid = kb + j < n;
-            const int kn = DIST ? Kn[j] : 0;
+            const bool valid = kb + j < nk;
+            const int kn = DIST ? Kn[j] : 0, kl = LIFE ? Kl[j] : 0;
             #pragma unroll
             for (int r = 0; r < QPT; ++r) {
                 float x = dot[r] * scale_log2;
                 if (DIST) x += Tb[dist_entry(qn[r], kn)];
-                x = valid ? x : -__builtin_inff();
+                x = (LIFE ? life_counts(qbirth[r], kl) : valid) ? x : -__builtin_inff();
                 s[r][j] = x;
                 mt[r] = fmaxf(mt[r], x);
             }
@@ -324,7 +403,7 @@ ATTN_INSTANCE(64, QPT64_VALUE)
 
 def forward_template() -> str:
     """The attention's template, for a module that instantiates it."""
-    return _TEMPLATE.replace("DISTANCE_SOURCE_HERE", distance_source())
+    return _TEMPLATE.replace("DISTANCE_SOURCE_HERE", distance_source()).replace("LIFE_SOURCE_HERE", life_source())
 
 
 def _source() -> str:
@@ -422,8 +501,9 @@ def module_function(hip: ctypes.CDLL, module: ctypes.c_void_p, name: str) -> cty
 
 def launch(hip: ctypes.CDLL, fn, grid, threads: int, args, device: torch.device) -> None:
     """One launch of `fn` on torch's current stream; `args` are tensors
-    (their data pointers), ints and floats, in the kernel's order."""
-    held = [ctypes.c_void_p(a.data_ptr()) if isinstance(a, torch.Tensor)
+    (their data pointers), None (a null pointer), ints and floats, in the
+    kernel's order."""
+    held = [ctypes.c_void_p(None if a is None else a.data_ptr()) if a is None or isinstance(a, torch.Tensor)
             else ctypes.c_float(a) if isinstance(a, float) else ctypes.c_int(a) for a in args]
     params = (ctypes.c_void_p * len(held))(
         *[ctypes.cast(ctypes.byref(a), ctypes.c_void_p) for a in held])
