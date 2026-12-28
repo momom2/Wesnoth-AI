@@ -8,13 +8,14 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import torch
 
 import host_kernels
-from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_turns
-from wesnoth_ai.attention_distance import DistanceTerm
+from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_turns, turn_trunk
+from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, DistanceTerm
 
 CPU = torch.device("cpu")
 
@@ -54,6 +55,96 @@ def the_turns_kernels():
                 assert (a.float() - b).abs().max() < hip_distance._SELF_TEST_REL * b.abs().max()
             kernels = hip_turns._forward_for(CPU, distance)
             assert hip_turns.forward_errors(kernels, t)["decision by decision"] == 0.0
+
+
+def the_trunks_kernels():
+    """Two layers over turns shaped like the games', at both networks' head
+    sizes, against float32 autograd through the reference attention; the same
+    bits when the backward computes the layers again, and without a
+    gradient."""
+    from torch.nn.functional import linear, relu
+    from tools.check_turn_kernels import game_turns
+    from wesnoth_ai.packed_trunk import packed_attention
+    from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
+    for width, d, hidden in ((128, 32, 256), (256, 64, 512)):
+        heads, termed = width // d, d == 64
+        t = game_turns(1, 2, d, CPU)
+        torch.manual_seed(d)
+        encoder = torch.nn.TransformerEncoder(torch.nn.TransformerEncoderLayer(
+            width, heads, hidden, dropout=0.0, batch_first=True), 2, enable_nested_tensor=False)
+        rows, index = t.cu_host[-1], SimpleNamespace(life=t.lives, kept=None, cu_host=t.cu_host)
+        table = torch.randn(heads, DISTANCE_ENTRIES).mul_(0.3).requires_grad_()
+        term = DistanceTerm(table, t.places) if termed else None
+        wanted = [*encoder.parameters(), *([table] if termed else [])]
+        x, up = torch.randn(rows, width), torch.randn(rows, width) * 0.05
+        weights = turn_trunk.TrunkWeights(encoder, CPU, 0, backward=True)
+
+        def reference(y):
+            for layer in encoder.layers:
+                a = layer.self_attn
+                q, k, v = linear(y, a.in_proj_weight, a.in_proj_bias).view(rows, 3, heads, d).unbind(1)
+                masks = segment_masks(t.lives.codes, t.cu_host, torch.float32, term)
+                y = layer.norm1(y + a.out_proj(reference_turn_attention(q, k, v, t.cu_host, masks).reshape(rows, width)))
+                y = layer.norm2(y + layer.linear2(relu(layer.linear1(y))))
+            return y
+
+        def run(forward):
+            leaf = x.clone().requires_grad_()
+            out = forward(leaf)
+            return [out.detach(), *torch.autograd.grad(out, [leaf, *wanted], up)]
+
+        right = run(reference)
+        with host_kernels.on_the_host():
+            assert turn_trunk.trunk_serves(encoder, CPU, termed, backward=True)
+            got, again = (run(lambda y: turn_trunk.turn_trunk(encoder, y, index, term, weights, packed_attention, layers))
+                          for layers in (None, 0))
+            with torch.no_grad():
+                bare = turn_trunk.turn_trunk(encoder, x, index, term, weights, packed_attention)
+        assert all(torch.equal(a, b) for a, b in zip(got, again)) and torch.equal(bare, got[0])
+        apart = [float((a - b).norm() / b.norm()) for a, b in zip(got, right)]
+        assert apart[0] < 2e-3 and max(apart) < 5e-2, apart         # a ReLU's sign that the rounding turns: 2 % of a gradient
+
+
+def a_player_and_a_pass_compute_the_rows_alike():
+    """By the kernels a player's rows, computed at each decision beside those
+    kept and with other turns in the batch, are the whole turn's up to float16's
+    rounding: the kept rows are added up in another order. A server that gave
+    up its float32 weights answers the same bits."""
+    import test_turn_form as form
+    from helpers import pg_games
+    from wesnoth_ai import model
+    from wesnoth_ai.memory import MemoryBatch
+    from wesnoth_ai.turn_cache import KeptTurn, TurnCache
+    from wesnoth_ai.turn_rows import NEAR, TurnBuilder
+    turns, trunk = sorted(form._suite().turns, key=len)[-4:], turn_trunk.turn_trunk
+    seen = []
+    with (host_kernels.mock.patch.dict(pg_games.TINY_ARCH, d_model=128, num_heads=4, d_ff=256),
+          host_kernels.mock.patch.object(model, "turn_trunk",
+                                         lambda *a: seen.append(trunk(*a)) or seen[-1]),
+          host_kernels.on_the_host(), torch.autocast("cpu", dtype=torch.float16)):
+        encoder, _, whole = form._pair(layers=2)
+        memory = form._some_memory(whole, len(turns))
+        for i, turn in enumerate(turns):
+            form._read(encoder, whole, [turn], memory[i:i + 1], closing=False)
+        want, seen[:] = list(seen), []
+        assert len(want) == len(turns)
+        cache, kept, builders = TurnCache(whole, CPU), [KeptTurn() for _ in turns], [TurnBuilder(NEAR) for _ in turns]
+        got = [[] for _ in turns]
+        for at in range(len(turns[-1])):
+            live = [i for i, t in enumerate(turns) if at < len(t)]
+            steps = [builders[i].add(turns[i][at].raw) for i in live]
+            cache.decide(encoder.embed_staged(encoder.stage_raws([s.raw for s in steps], device=CPU)),
+                         [kept[i] for i in live], steps, MemoryBatch(padded=memory, counts=[64] * 4) if at == 0 else None)
+            sizes = [len(s.raw.hex_xs) + len(s.raw.unit_xs) + len(s.raw.recruit_type_ids) + (64 if at == 0 else 0) + 2
+                     for s in steps]
+            for i, x in zip(live, seen.pop().split(sizes)):
+                got[i].append(x)
+        whole.release_trunk_weights(CPU)
+        whole.encoder.layers[0].linear1.weight.data.fill_(float("nan"))
+        with torch.no_grad():
+            form._read(encoder, whole, turns[:1], memory[:1], closing=False)
+        assert torch.equal(seen.pop(), want[0]) and not whole._weight_copies
+    assert all(torch.allclose(torch.cat(g), w, atol=6e-3, rtol=0) for g, w in zip(got, want))
 
 
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
@@ -124,7 +215,8 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
-@pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels], ids=lambda f: f.__name__)
+@pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels,
+                                   a_player_and_a_pass_compute_the_rows_alike], ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)
     assert done.returncode == 0, f"{done.returncode}: {done.stderr[-3000:]}"

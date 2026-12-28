@@ -1,0 +1,477 @@
+"""The kernels of a trunk in the turn form on the RX 6600, but for the
+attention's (wesnoth_ai/hip_turns.py): a layer's norms, its matrix products
+forward and back, and its parameters' gradients. wesnoth_ai/turn_trunk.py runs
+a network's layers by them.
+
+A layer is nn.TransformerEncoderLayer's, post-norm, with a ReLU:
+
+    h = norm1(x + out(attention(in(x)))),   o = norm2(h + second(relu(first(h))))
+
+The rows go from kernel to kernel in float16 (the residual stream too: a
+norm's output is rounded once more than under autocast, by as much as the
+other term of the sum it goes into), and every sum is in float32. A linear's
+bias, the ReLU after it, the residual sum before a norm and the ReLU's mask in
+the backward are each part of the kernel beside them.
+
+The products follow what the card asks of a kernel
+(training/metrics/compiled_trunk_20261228/README.md). The factor that all
+lanes of a wave share comes through the scalar registers, as in the
+attention's kernels. The other one stands so that the lanes read whole lines:
+for this the weights are laid out in pairs, once for each direction
+(`pairs_for_rows`, `pairs_for_gradients`). A work group is WAVES waves that
+read the same piece of it at about the same time, which the compute unit's
+own cache then serves; neighbouring groups read other pieces. Nothing is
+added up between waves, so a result is the same each time.
+"""
+from __future__ import annotations
+
+from typing import Dict, Optional, Sequence, Tuple
+
+import torch
+import torch.nn.functional as F
+
+from wesnoth_ai.hip_distance import _built
+from wesnoth_ai.hip_kernels import compile_source, device_arch, hip_runtime, launch, load_module, module_function
+from wesnoth_ai.hip_scalar import scalar_source
+
+WIDE = 128                  # the outputs, or a gradient's inputs, of a wave: four a lane
+TILE = 20                   # the rows a wave of a product takes
+WAVES = 4                   # the waves of a product's work group
+_GRADIENT_WAVES = 4         # and of a weight gradient's, 16 outputs a wave
+_NORM_ROWS = 32             # the rows a wave of a norm takes
+WIDEST = 1024               # the widest row a norm's wave holds in its registers
+
+_SOURCE = r'''
+#define E WIDTH_VALUE
+#define F HIDDEN_VALUE
+#define TILE TILE_VALUE
+#define WAVES GROUP_VALUE
+#define GRADIENT_WAVES GRADIENT_GROUP_VALUE
+#define ROWS_A_WAVE NORM_ROWS_VALUE
+#ifdef __AMDGCN__
+#define GLOBAL_SPACE __attribute__((address_space(1)))
+// The wave's place in its work group, the same for all its lanes, as the compiler has to know to load through scalars.
+__device__ __forceinline__ int this_wave() { return __builtin_amdgcn_readfirstlane((int)(threadIdx.x >> 5)); }
+#else
+#define GLOBAL_SPACE
+__device__ __forceinline__ int this_wave() { return (int)(threadIdx.x >> 5); }
+#endif
+// ---- the norms: a wave takes ROWS_A_WAVE rows one after the other, four elements a lane and step (width 128 NI) ----
+typedef float f4 __attribute__((ext_vector_type(4)));
+typedef _Float16 h4 __attribute__((ext_vector_type(4)));
+__device__ __forceinline__ f4 wide(h4 x) { return __builtin_convertvector(x, f4); }
+__device__ __forceinline__ float sum_of(f4 x) { return x[0] + x[1] + x[2] + x[3]; }
+__device__ __forceinline__ float over_the_wave(float s)
+{
+    #pragma unroll
+    for (int off = 16; off > 0; off >>= 1) s += __shfl_xor(s, off, 32);
+    return s;
+}
+// A row of x + y less its mean, and one over its deviation.
+template <int NI>
+__device__ __forceinline__ float centred(f4* v, const _Float16* x, const _Float16* y, int lane, float eps)
+{
+    constexpr float EACH = 1.f / (128 * NI);
+    float s = 0.f, q = 0.f;
+    #pragma unroll
+    for (int i = 0; i < NI; ++i) {
+        const int c = i * 128 + lane * 4;
+        v[i] = wide(*(const h4*)(x + c)) + wide(*(const h4*)(y + c));
+        s += sum_of(v[i]);
+    }
+    const float mean = over_the_wave(s) * EACH;
+    #pragma unroll
+    for (int i = 0; i < NI; ++i) { v[i] -= mean; q += sum_of(v[i] * v[i]); }
+    return 1.f / sqrtf(over_the_wave(q) * EACH + eps);
+}
+
+// o = LN(x + y).
+template <int NI>
+__device__ __forceinline__ void norm_fwd(const _Float16* __restrict__ x, const _Float16* __restrict__ y,
+                                         const float* __restrict__ w, const float* __restrict__ b,
+                                         _Float16* __restrict__ o, int rows, float eps)
+{
+    const int lane = threadIdx.x, first = blockIdx.x * ROWS_A_WAVE;
+    const int end = first + ROWS_A_WAVE < rows ? first + ROWS_A_WAVE : rows;
+    f4 ws[NI], bs[NI];
+    #pragma unroll
+    for (int i = 0; i < NI; ++i) { ws[i] = *(const f4*)(w + i * 128 + lane * 4); bs[i] = *(const f4*)(b + i * 128 + lane * 4); }
+    #pragma clang loop unroll(disable)
+    for (int r = first; r < end; ++r) {
+        const long long at = (long long)r * (128 * NI);
+        f4 v[NI];
+        const float by = centred<NI>(v, x + at, y + at, lane, eps);
+        #pragma unroll
+        for (int i = 0; i < NI; ++i)
+            *(h4*)(o + at + i * 128 + lane * 4) = __builtin_convertvector(v[i] * by * ws[i] + bs[i], h4);
+    }
+}
+
+// The gradient of that: du to the sum x + y, and each wave's part of the gradients to w and b, [waves, 2, width].
+template <int NI>
+__device__ __forceinline__ void norm_bwd(const _Float16* __restrict__ dout, const _Float16* __restrict__ x,
+                                         const _Float16* __restrict__ y, const float* __restrict__ w,
+                                         _Float16* __restrict__ du, float* __restrict__ parts, int rows, float eps)
+{
+    constexpr int D = 128 * NI;
+    const int lane = threadIdx.x, first = blockIdx.x * ROWS_A_WAVE;
+    const int end = first + ROWS_A_WAVE < rows ? first + ROWS_A_WAVE : rows;
+    f4 ws[NI], dw[NI], db[NI];
+    #pragma unroll
+    for (int i = 0; i < NI; ++i) { ws[i] = *(const f4*)(w + i * 128 + lane * 4); dw[i] = 0.f; db[i] = 0.f; }
+    #pragma clang loop unroll(disable)
+    for (int r = first; r < end; ++r) {
+        const long long at = (long long)r * D;
+        f4 v[NI], g[NI];
+        const float by = centred<NI>(v, x + at, y + at, lane, eps);
+        float a = 0.f, c = 0.f;
+        #pragma unroll
+        for (int i = 0; i < NI; ++i) {
+            g[i] = wide(*(const h4*)(dout + at + i * 128 + lane * 4));
+            v[i] *= by;
+            dw[i] += g[i] * v[i];
+            db[i] += g[i];
+            g[i] *= ws[i];
+            a += sum_of(g[i]);
+            c += sum_of(g[i] * v[i]);
+        }
+        a = over_the_wave(a) * (1.f / D);
+        c = over_the_wave(c) * (1.f / D);
+        #pragma unroll
+        for (int i = 0; i < NI; ++i)
+            *(h4*)(du + at + i * 128 + lane * 4) = __builtin_convertvector((g[i] - a - v[i] * c) * by, h4);
+    }
+    #pragma unroll
+    for (int i = 0; i < NI; ++i) {
+        float* to = parts + (long long)blockIdx.x * 2 * D + i * 128 + lane * 4;
+        *(f4*)to = dw[i];
+        *(f4*)(to + D) = db[i];
+    }
+}
+// ---- the products: rows and weights float16, sums in float32 ----
+typedef int i4v __attribute__((ext_vector_type(4)));
+typedef i4v __attribute__((aligned(4))) i4u;
+typedef int i8v __attribute__((ext_vector_type(8)));
+typedef i8v __attribute__((aligned(4))) i8u;
+typedef const CONSTANT_SPACE char* scalar_bytes;
+typedef const GLOBAL_SPACE char* global_bytes;
+__device__ __forceinline__ scalar_bytes scalars_at(const _Float16* p) { return (scalar_bytes)(__UINTPTR_TYPE__)p; }
+#define SUMS_AT_ZERO(R, C) float acc[R][C]; \
+    _Pragma("unroll") for (int r = 0; r < R; ++r) _Pragma("unroll") for (int c = 0; c < C; ++c) acc[r][c] = 0.f;
+
+// Y = X P, X [rows, IN], P [IN / 2, OUT] of pairs (the two weights of a pair of inputs): TILE rows by 128 outputs a wave, four
+// pairs of inputs a turn. The last wave ends at the last row, and so computes rows of the one before it again, to the
+// same bits: there are at least TILE rows. STORE 0: plus the bias; 1: that through the ReLU; 2: Y where the ReLU's output
+// `other` is above zero, else 0; 3: Y plus `other`; 4: Y.
+template <int IN, int OUT, int STORE>
+__device__ __forceinline__ void product(const _Float16* __restrict__ x, const h2* __restrict__ pairs,
+                                        const float* __restrict__ bias, const _Float16* __restrict__ other,
+                                        _Float16* __restrict__ y, int rows)
+{
+    const int tile = blockIdx.y * WAVES + this_wave(), lane = threadIdx.x & 31;
+    if (tile * TILE >= rows) return;
+    const int first = tile * TILE < rows - TILE ? tile * TILE : rows - TILE, m = blockIdx.x * 128 + lane * 4;
+    const unsigned at_lane = lane * 16;
+    const scalar_bytes xs = scalars_at(x) + (long long)first * IN * 2;
+    global_bytes pv = (global_bytes)(const char*)(pairs + blockIdx.x * 128);
+    SUMS_AT_ZERO(TILE, 4)
+    #pragma clang loop unroll(disable)
+    for (int at = 0; at < IN * 2; at += 16) {
+        i4u a[TILE], b[4];
+        #pragma unroll
+        for (int r = 0; r < TILE; ++r) a[r] = *(const CONSTANT_SPACE i4u*)(xs + r * IN * 2 + at);
+        #pragma unroll
+        for (int p = 0; p < 4; ++p) b[p] = *(const GLOBAL_SPACE i4u*)(pv + p * OUT * 4 + at_lane);
+        #pragma unroll
+        for (int p = 0; p < 4; ++p)
+            #pragma unroll
+            for (int c = 0; c < 4; ++c)
+                #pragma unroll
+                for (int r = 0; r < TILE; ++r)
+                    acc[r][c] = __builtin_amdgcn_fdot2(of_int(a[r][p]), of_int(b[p][c]), acc[r][c], false);
+        pv += 4 * OUT * 4;
+    }
+    const f4 b = STORE < 2 ? *(const f4*)(bias + m) : f4{0.f, 0.f, 0.f, 0.f};
+    #pragma unroll
+    for (int r = 0; r < TILE; ++r) {
+        const long long to = (long long)(first + r) * OUT + m;
+        f4 t = {acc[r][0], acc[r][1], acc[r][2], acc[r][3]};
+        if (STORE < 2) t += b;
+        if (STORE == 2 || STORE == 3) {
+            const h4 o = *(const h4*)(other + to);
+            if (STORE == 3) t += wide(o);
+            #pragma unroll
+            for (int c = 0; c < 4; ++c) if (STORE == 2 && !(o[c] > (_Float16)0)) t[c] = 0.f;
+        }
+        #pragma unroll
+        for (int c = 0; c < 4; ++c) if (STORE == 1 && t[c] < 0.f) t[c] = 0.f;
+        *(h4*)(y + to) = __builtin_convertvector(t, h4);
+    }
+}
+
+// Two rows' part of 16 outputs by 128 inputs: a and b the outputs' gradients (scalars), u and v a lane's inputs.
+__device__ __forceinline__ void two_rows(float (&acc)[16][4], i8v a, i8v b, h4 u, h4 v)
+{
+    const h2 pairs[4] = {__builtin_shufflevector(u, v, 0, 4), __builtin_shufflevector(u, v, 1, 5),
+                         __builtin_shufflevector(u, v, 2, 6), __builtin_shufflevector(u, v, 3, 7)};
+    #pragma unroll
+    for (int e = 0; e < 8; ++e) {
+        const h2 low = low_halves(a[e], b[e]), high = high_halves(a[e], b[e]);
+        #pragma unroll
+        for (int c = 0; c < 4; ++c) {
+            acc[2 * e][c] = __builtin_amdgcn_fdot2(low, pairs[c], acc[2 * e][c], false);
+            acc[2 * e + 1][c] = __builtin_amdgcn_fdot2(high, pairs[c], acc[2 * e + 1][c], false);
+        }
+    }
+}
+
+// A wave's part of G = dY^T X, [OUT, IN]: the 16 outputs from m by the 128 inputs from k, summed over all the rows. Four rows
+// are loaded together, a turn; the rows left go two by two, a last odd one with zeros.
+template <int IN, int OUT>
+__device__ __forceinline__ void weight_gradient(const _Float16* __restrict__ dy, const _Float16* __restrict__ x,
+                                                float* __restrict__ g, int m, int k, int rows)
+{
+    const unsigned at_lane = (threadIdx.x & 31) * 8;
+    scalar_bytes ys = scalars_at(dy + m);
+    global_bytes xv = (global_bytes)(const char*)(x + k);
+    SUMS_AT_ZERO(16, 4)
+    int n = 0;
+    #pragma clang loop unroll(disable)
+    for (; n + 4 <= rows; n += 4) {
+        i8u a[4]; h4 u[4];
+        #pragma unroll
+        for (int l = 0; l < 4; ++l) a[l] = *(const CONSTANT_SPACE i8u*)(ys + l * OUT * 2);
+        #pragma unroll
+        for (int l = 0; l < 4; ++l) u[l] = *(const GLOBAL_SPACE h4*)(xv + l * IN * 2 + at_lane);
+        two_rows(acc, a[0], a[1], u[0], u[1]);
+        two_rows(acc, a[2], a[3], u[2], u[3]);
+        ys += 4 * OUT * 2;
+        xv += 4 * IN * 2;
+    }
+    #pragma clang loop unroll(disable)
+    for (; n + 2 <= rows; n += 2) {
+        two_rows(acc, *(const CONSTANT_SPACE i8u*)ys, *(const CONSTANT_SPACE i8u*)(ys + OUT * 2),
+                 *(const GLOBAL_SPACE h4*)(xv + at_lane), *(const GLOBAL_SPACE h4*)(xv + IN * 2 + at_lane));
+        ys += 2 * OUT * 2;
+        xv += 2 * IN * 2;
+    }
+    if (n < rows) two_rows(acc, *(const CONSTANT_SPACE i8u*)ys, i8v{}, *(const GLOBAL_SPACE h4*)(xv + at_lane), h4{});
+    #pragma unroll
+    for (int r = 0; r < 16; ++r)
+        *(f4*)(g + (long long)(m + r) * IN + k + (threadIdx.x & 31) * 4) = f4{acc[r][0], acc[r][1], acc[r][2], acc[r][3]};
+}
+
+// The gradients of a layer's parameters, float32, in one launch. A work group's task is a row of `told`: (linear, a first
+// output, a first input), a part of that weight's gradient; (linear, a first output, -1), the sums over the rows that are its
+// bias's; (4 or 5, a first column, 0), the sums of a norm's parts. Its waves take the next outputs or columns, if there are.
+__device__ __forceinline__ void gradients(
+    const _Float16* const* dys, const _Float16* const* xs, float* const* gs, float* const* gbs,
+    const float* const* parts, float* const* norms, const int* __restrict__ told, int rows, int norm_waves)
+{
+    constexpr int OUTS[4] = {3 * E, E, F, E};
+    const scalars mine = as_scalars(told) + 4 * blockIdx.x;
+    const int l = mine[0], k = mine[2], m = mine[1] + this_wave() * (l < 4 && k >= 0 ? 16 : 128), lane = threadIdx.x & 31;
+    if (m >= (l < 4 ? OUTS[l & 3] : 2 * E)) return;
+    if (l < 4 && k >= 0) {
+        if (l == 0) weight_gradient<E, 3 * E>(dys[0], xs[0], gs[0], m, k, rows);
+        else if (l == 1) weight_gradient<E, E>(dys[1], xs[1], gs[1], m, k, rows);
+        else if (l == 2) weight_gradient<E, F>(dys[2], xs[2], gs[2], m, k, rows);
+        else weight_gradient<F, E>(dys[3], xs[3], gs[3], m, k, rows);
+        return;
+    }
+    f4 s = {0.f, 0.f, 0.f, 0.f};
+    if (l < 4) {
+        const GLOBAL_SPACE h4* at = (const GLOBAL_SPACE h4*)((l == 0 ? dys[0] : l == 1 ? dys[1] : l == 2 ? dys[2] : dys[3]) + m + lane * 4);
+        const int out = OUTS[l & 3];
+        #pragma clang loop unroll(disable)
+        for (int n = 0; n < rows; ++n) { s += wide(*at); at += out / 4; }
+        *(f4*)((l == 0 ? gbs[0] : l == 1 ? gbs[1] : l == 2 ? gbs[2] : gbs[3]) + m + lane * 4) = s;
+    } else {
+        const GLOBAL_SPACE f4* at = (const GLOBAL_SPACE f4*)((l == 4 ? parts[0] : parts[1]) + m + lane * 4);
+        #pragma clang loop unroll(disable)
+        for (int n = 0; n < norm_waves; ++n) { s += *at; at += 2 * E / 4; }
+        *(f4*)((l == 4 ? norms[0] : norms[1]) + m + lane * 4) = s;
+    }
+}
+// The entry points for a network E wide with F hidden: the linears are 0 the in-projection (E to 3 E), 1 the
+// out-projection (E to E), 2 the first of the feed-forward (E to F, a ReLU after it), 3 the second (F to E).
+#define ENTRY(THREADS) extern "C" __global__ void __launch_bounds__(THREADS)
+ENTRY(32) trunk_norm_fwd(const _Float16* x, const _Float16* y, const float* w, const float* b, _Float16* o, int rows, float eps)
+{ norm_fwd<E / 128>(x, y, w, b, o, rows, eps); }
+ENTRY(32) trunk_norm_bwd(const _Float16* dout, const _Float16* x, const _Float16* y, const float* w, _Float16* du, float* parts, int rows, float eps)
+{ norm_bwd<E / 128>(dout, x, y, w, du, parts, rows, eps); }
+#define PRODUCT(NAME, IN, OUT, STORE) \
+ENTRY(32 * WAVES) trunk_##NAME(const _Float16* x, const h2* pairs, const float* bias, const _Float16* other, _Float16* y, int rows) \
+{ product<IN, OUT, STORE>(x, pairs, bias, other, y, rows); }
+PRODUCT(fwd_0, E, 3 * E, 0) PRODUCT(fwd_1, E, E, 0) PRODUCT(fwd_2, E, F, 1) PRODUCT(fwd_3, F, E, 0)
+PRODUCT(back_0, 3 * E, E, 3) PRODUCT(back_1, E, E, 4) PRODUCT(back_2, F, E, 3) PRODUCT(back_3, E, F, 2)
+ENTRY(32 * GRADIENT_WAVES) trunk_grads(
+    const _Float16* dy0, const _Float16* dy1, const _Float16* dy2, const _Float16* dy3,
+    const _Float16* x0, const _Float16* x1, const _Float16* x2, const _Float16* x3,
+    float* g0, float* g1, float* g2, float* g3, float* gb0, float* gb1, float* gb2, float* gb3,
+    const float* part1, const float* part2, float* norm1, float* norm2, const int* told, int rows, int norm_waves)
+{
+    const _Float16* const dys[4] = {dy0, dy1, dy2, dy3}; const _Float16* const xs[4] = {x0, x1, x2, x3};
+    float* const gs[4] = {g0, g1, g2, g3}; float* const gbs[4] = {gb0, gb1, gb2, gb3};
+    const float* const parts[2] = {part1, part2}; float* const norms[2] = {norm1, norm2};
+    gradients(dys, xs, gs, gbs, parts, norms, told, rows, norm_waves);
+}
+'''
+
+
+def _source(width: int, hidden: int) -> str:
+    text = _SOURCE
+    for name, value in (("WIDTH", width), ("HIDDEN", hidden), ("TILE", TILE), ("GRADIENT_GROUP", _GRADIENT_WAVES),
+                        ("GROUP", WAVES), ("NORM_ROWS", _NORM_ROWS)):
+        text = text.replace(name + "_VALUE", str(value))
+    return scalar_source() + text
+
+
+def pairs_for_rows(w: torch.Tensor) -> torch.Tensor:
+    """A linear's float16 weight [outputs, inputs] as its product with rows reads it, [inputs / 2, outputs, 2]."""
+    outputs, inputs = w.shape
+    return w.view(outputs, inputs // 2, 2).transpose(0, 1).contiguous()
+
+
+def pairs_for_gradients(w: torch.Tensor) -> torch.Tensor:
+    """And as the way back reads it, [outputs / 2, inputs, 2]."""
+    outputs, inputs = w.shape
+    return w.view(outputs // 2, 2, inputs).transpose(1, 2).contiguous()
+
+
+class TrunkKernels:
+    """The module for one width and hidden size on one device. The linears by number: 0 the in-projection, 1 the
+    out-projection, 2 the feed-forward's first (with the ReLU after it), 3 its second. Rows are float16 [rows, width]."""
+
+    def __init__(self, device: torch.device, width: int, hidden: int):
+        self.device, self.width = device, width
+        self.hip, self.arch = hip_runtime(), device_arch(device)
+        self.module = load_module(self.hip, compile_source(self.arch, _source(width, hidden), "wesnoth_trunk.hip"), device)
+        self.fn = {name: module_function(self.hip, self.module, "trunk_" + name)
+                   for name in ("norm_fwd", "norm_bwd", "grads", *(f"{way}_{n}" for way in ("fwd", "back") for n in range(4)))}
+        self.outs, self.ins = (3 * width, width, hidden, width), (width, width, width, hidden)
+        each = _GRADIENT_WAVES
+        tasks = [(n, m, k, 0) for n in range(4) for m in range(0, self.outs[n], 16 * each) for k in range(0, self.ins[n], WIDE)]
+        tasks += [(n, m, -1, 0) for n in range(4) for m in range(0, self.outs[n], WIDE * each)]
+        tasks += [(4 + n, m, 0, 0) for n in range(2) for m in range(0, 2 * width, WIDE * each)]
+        self.tasks = torch.tensor(tasks, dtype=torch.int32).to(device)
+
+    def _rows(self, count: int, width: int) -> torch.Tensor:
+        return torch.empty((count, width), dtype=torch.float16, device=self.device)
+
+    def _launch(self, name: str, grid: Tuple[int, int], waves: int, args) -> None:
+        launch(self.hip, self.fn[name], (*grid, 1), 32 * waves, args, self.device)
+
+    def _product(self, name: str, width: int, x: torch.Tensor, pairs: torch.Tensor, bias: Optional[torch.Tensor],
+                 other: Optional[torch.Tensor]) -> torch.Tensor:
+        rows, short = len(x), TILE - len(x)
+        if short > 0:                                       # a wave computes TILE rows, there or not
+            x, other = (None if t is None else F.pad(t, (0, 0, 0, short)) for t in (x, other))
+        y = self._rows(len(x), width)
+        self._launch(name, (width // WIDE, -(-len(x) // (TILE * WAVES))), WAVES, [x, pairs, bias, other, y, len(x)])
+        return y[:rows]
+
+    def linear(self, n: int, x: torch.Tensor, pairs: torch.Tensor, bias: torch.Tensor) -> torch.Tensor:
+        """Linear `n` of the rows x, with the ReLU for 2. `pairs`: `pairs_for_rows` of its weight; `bias`: float32."""
+        return self._product(f"fwd_{n}", self.outs[n], x, pairs, bias, None)
+
+    def back(self, n: int, dy: torch.Tensor, pairs: torch.Tensor, other: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """The gradient of linear `n`'s input: plus `other` for 0 and 2, whose input goes on into the residual sum; where
+        `other`, the ReLU's output, is above zero for 3. `pairs`: `pairs_for_gradients` of its weight."""
+        return self._product(f"back_{n}", self.ins[n], dy, pairs, None, other)
+
+    def norm(self, x: torch.Tensor, y: torch.Tensor, w: torch.Tensor, b: torch.Tensor, eps: float) -> torch.Tensor:
+        """The layer norm of x + y, with the float32 gain w and shift b."""
+        o = self._rows(len(x), self.width)
+        self._launch("norm_fwd", (-(-len(x) // _NORM_ROWS), 1), 1, [x, y, w, b, o, len(x), float(eps)])
+        return o
+
+    def norm_back(self, do: torch.Tensor, x: torch.Tensor, y: torch.Tensor, w: torch.Tensor,
+                  eps: float) -> Tuple[torch.Tensor, torch.Tensor]:
+        """The gradient of the sum x + y, and the gain's and the shift's in parts, which `gradients` adds up."""
+        waves = -(-len(x) // _NORM_ROWS)
+        du = self._rows(len(x), self.width)
+        parts = torch.empty((waves, 2, self.width), dtype=torch.float32, device=self.device)
+        self._launch("norm_bwd", (waves, 1), 1, [do, x, y, w, du, parts, len(x), float(eps)])
+        return du, parts
+
+    def gradients(self, dys: Sequence[torch.Tensor], xs: Sequence[torch.Tensor], parts: Sequence[torch.Tensor]):
+        """The float32 gradients of a layer's weights, biases and norms ([2, width], the gain's and the shift's), from its
+        linears' output gradients and inputs and its norms' parts."""
+        def empty(*shape):
+            return torch.empty(shape, dtype=torch.float32, device=self.device)
+        weights, biases = [empty(o, i) for o, i in zip(self.outs, self.ins)], [empty(o) for o in self.outs]
+        norms = [empty(2, self.width) for _ in range(2)]
+        self._launch("grads", (len(self.tasks), 1), _GRADIENT_WAVES,
+                     [*dys, *xs, *weights, *biases, *parts, *norms, self.tasks, len(xs[0]), len(parts[0])])
+        return weights, biases, norms
+
+
+# ---------------------------------------------------------------------
+# On a device
+# ---------------------------------------------------------------------
+
+# By width and hidden size, then by device.
+_kernels: Dict[Tuple[int, int], Dict[int, Optional[TrunkKernels]]] = {}
+
+
+def trunk_kernels(device: torch.device, width: int, hidden: int) -> Optional[TrunkKernels]:
+    """The kernels for a network of this shape, built and tested against float32 when first asked for; None where they do
+    not serve (reported once in the log)."""
+    if width % WIDE or hidden % WIDE or width > WIDEST:
+        return None
+    return _built(_kernels.setdefault((width, hidden), {}), device, lambda on: TrunkKernels(on, width, hidden), _self_test,
+                  f"hip trunk kernels, {width} wide with {hidden} hidden")
+
+
+def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
+    """The relative error of each kernel against float32, on `rows` rows drawn at random."""
+    gen, device, out = torch.Generator().manual_seed(seed), kernels.device, {}
+
+    def rand(*shape, by=1.0, dtype=torch.float16):
+        return (torch.randn(*shape, generator=gen) * by).to(device, dtype)
+
+    def check(name, got, want):
+        out[name] = float((got.float() - want).norm() / want.norm())
+    width, eps = kernels.width, 1e-5
+    xs, dys = [rand(rows, i) for i in kernels.ins], [rand(rows, o, by=0.01) for o in kernels.outs]
+    ws = [rand(o, i, by=i ** -0.5) for o, i in zip(kernels.outs, kernels.ins)]
+    with torch.no_grad(), torch.autocast(device.type, enabled=False):
+        for n, (x, dy, w) in enumerate(zip(xs, dys, ws)):
+            b = rand(len(w), dtype=torch.float32)
+            y = x.float() @ w.float().T + b
+            check(f"linear {n}", kernels.linear(n, x, pairs_for_rows(w), b), F.relu(y) if n == 2 else y)
+            other = None if n == 1 else rand(rows, kernels.ins[n], by=0.1)
+            dx = dy.float() @ w.float()
+            want = dx if n == 1 else torch.where(other > 0, dx, 0.0) if n == 3 else dx + other.float()
+            check(f"its input's gradient {n}", kernels.back(n, dy, pairs_for_gradients(w), other), want)
+    parts, wants = [], []
+    for n in range(2):
+        x, y, do = rand(rows, width, by=3.0), rand(rows, width), rand(rows, width, by=0.01)
+        gain, shift = 0.5 + rand(width, dtype=torch.float32).abs(), rand(width, dtype=torch.float32)
+        with torch.enable_grad(), torch.autocast(device.type, enabled=False):
+            total = (x.float() + y.float()).requires_grad_()
+            gain32, shift32 = gain.clone().requires_grad_(), shift.clone().requires_grad_()
+            o = F.layer_norm(total, (width,), gain32, shift32, eps)
+            du, dgain, dshift = torch.autograd.grad(o, (total, gain32, shift32), do.float())
+        check(f"norm {n}", kernels.norm(x, y, gain, shift, eps), o.detach())
+        got, part = kernels.norm_back(do, x, y, gain, eps)
+        check(f"its input's gradient, norm {n}", got, du)
+        parts.append(part)
+        wants.append(torch.stack([dgain, dshift]))
+    weights, biases, norms = kernels.gradients(dys, xs, parts)
+    with torch.no_grad(), torch.autocast(device.type, enabled=False):
+        for n, (x, dy) in enumerate(zip(xs, dys)):
+            check(f"weight's gradient {n}", weights[n], dy.float().T @ x.float())
+            check(f"bias's gradient {n}", biases[n], dy.float().sum(0))
+        for n in range(2):
+            check(f"norm's gradients {n}", norms[n], wants[n])
+    return out
+
+
+def _self_test(kernels: TrunkKernels, _device: torch.device) -> None:
+    """The kernels against float32 on fewer rows than a wave takes, and on a count that is odd and ends inside a tile."""
+    for rows in (7, 5 * TILE + 7):
+        worst = {name: e for name, e in errors(kernels, rows).items() if not e <= 2e-3}
+        if worst:
+            raise RuntimeError(f"self-test of the trunk's kernels on {rows} rows: {worst}")

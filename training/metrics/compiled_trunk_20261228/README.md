@@ -56,7 +56,7 @@ registers two at a time. It takes the place of the tiled kernels' variant with a
 gone from `hip_kernels.py` and `hip_attention_grad.py`; the kernels over whole segments are what
 they were before the turn form.
 
-- **Right on the card** (`result/attention_check.txt`): within 7e-4 of float32 where the bounds
+- **Right on the card** (`result/attention_check.txt`): within 1e-3 of float32 where the bounds
   are 1e-2 and 2e-2, a player's rows decision by decision the same bits as the whole turn's.
 - **On real turns of the self-play test,** 11,241 rows a batch, milliseconds a layer
   (`result/attention_lives.txt`; two runs of each, in turn):
