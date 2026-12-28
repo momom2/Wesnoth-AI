@@ -417,8 +417,8 @@ class Legs:
             legs = self.legs()
             read = int(legs[-1]["step"]) if legs else 0          # the last step a match has read
             if self.a.last_step is not None and read >= self.a.last_step:
-                return self.end("ENDED", f"the teaching ends at step {read}, which a match has read: --last-step "
-                                         f"{self.a.last_step}")
+                return self.end("ENDED", f"the teaching ends at step {read}, whose match has been played: "
+                                         f"--last-step {self.a.last_step}")
             target = (read // self.a.leg_steps + 1) * self.a.leg_steps
             rc = self.teach(target)
             if rc is None:

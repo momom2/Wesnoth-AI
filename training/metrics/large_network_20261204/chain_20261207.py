@@ -15,17 +15,16 @@ docs/large_network_prereg_20261204.md, step 5):
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
    reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
    average of the weights plays the matches (item 17, change 2). It ends
-   after the match at step LAST_STEP, with stored games left (the user,
-   2026-12-28: "Plan for switching training to self-play earlier.", item
-   25);
+   after the match at step LAST_STEP, with stored games left: on
+   2026-12-28 the user asked to plan an earlier switch, and when; the step
+   is the session's answer (item 25);
 7. the simple loop from the last average of the weights that played a
    leg's match, with the larger shape's settings and no last round (the
    same registration, step 7). Once it has begun (its r0000_step.done), a
    start goes straight on with it, from its own folder: it asks nothing of
-   the parts before. To go back to the teaching while stored games are
-   left, move the pin to a commit with a later LAST_STEP, or none, delete
-   the teaching's ENDED, then move that folder away; without the first, or
-   with no games left, that begins the loop anew.
+   the parts before. Item 25 says how to go back to the teaching: with
+   this LAST_STEP, its ENDED deleted and that folder moved away, a start
+   would begin the loop anew.
 
     set HIP_VISIBLE_DEVICES=1
     <.venv>/python training/metrics/large_network_20261204/chain_20261207.py
