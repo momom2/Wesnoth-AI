@@ -114,6 +114,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, __file__, check.__name__], capture_output=True, text=True, timeout=300, env=env)
 
 
+@pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels], ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)
