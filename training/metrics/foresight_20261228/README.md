@@ -62,4 +62,22 @@ c's equals the sum by hand; the mean of c over every legal action of a decision 
 
 ## Results
 
-(none yet)
+**Dropped by the rule** (read on 2026-12-28 at 23:04). With the scores alone, 300 steps over 1,262
+games in 12 minutes, the credit's noise does not fall, it rises a little. On the 64 held-out games
+(33,251 decisions), as shares of what they were:
+
+| | left |
+|---|---|
+| credit at λ 0.90 / 0.95 / 0.99 | 1.040 / 1.054 / 1.090 |
+| squared change over one decision, all | 0.987 |
+| moves / recruits | 0.965 / 0.954 |
+| attacks / ends of turn | 0.997 / 1.000 |
+
+The bar was 0.85; my forecast of 0.80 was far off. What the scores foresee is right on average
+(slope 1.02), but it is almost nothing: 1.3% of the squared changes. They were still learning at
+the end, by about 0.3% of the squares every 75 steps, which no longer teaching on these games
+would bring near the bar. That the credit gets noisier while each change gets smaller may come
+from the laws: they are round 1040's network's, while the moves were drawn by rounds 1028 to 1040,
+so the c's need not have mean zero. Not looked into, since there is so little to take off.
+
+The whole network was not taught, as registered. Files: `wesnoth_runs/foresight_20261228/scores`.
