@@ -173,7 +173,8 @@ played, both sides', at λ 0.99 (about eight side's turns) the target lies 0.089
 - **Two runs** from the critic's average (`first/critic_ema.pt`), alike but for the target: the same
   500 steps of 32 games by 2 turns, the same turns, rate 5e-5, warm-up 25, on the 3,060 games of
   rounds 1001 to 1030, about 14 minutes each. **result**: the plain result. **blend**: λ 0.99 over the
-  estimates stored by the second reading (`tools/critic_teach.py --targets --target-lam 0.99`).
+  estimates stored by the second reading (`tools/critic_teach.py --targets --target-lam 0.99`), taught as
+  a chance of winning: the head's law is one over results, and has learned that nothing lies between them.
 - **Read** on the 1,020 games of rounds 1031 to 1040 at every decision, and at the 204 twin positions.
 - **What decides how the loop teaches its critic:** the lower squared error on those games. **And whether
   a taught critic can carry a lower λ:** the share of its changes at moves that lasts (0.58 now) and the

@@ -11,9 +11,9 @@ Each step takes --turns turns of each of the next --step-games games; when all g
 have been read they are read again, other turns of each. The learning rate rises over
 --warmup steps and falls along a half cosine to --last-rate of its height at the last step.
 
-With --targets it learns at each decision a blend of a critic's later estimates and the
-result (tools/critic.py `lambda_targets`, --target-lam) in the bare result's place:
---targets names the folder of those estimates, one file for each folder of games, as
+With --targets it learns at each decision a chance of winning in the bare result's
+place, a blend of a critic's later estimates and the result (tools/critic.py
+`lambda_targets`, --target-lam, `blend_cross_entropy`): --targets names the folder of those estimates, one file for each folder of games, as
 training/metrics/critic_20261228/read_critic.py writes them.
 
 Written in --out: log.jsonl (a line a step), probe.jsonl (the readings on turns
@@ -159,10 +159,12 @@ class CriticTeaching:
             scale = self.scale.scale if self.reader.fp16 else 1.0
             sums = torch.zeros(2, dtype=torch.float64, device=device)
             for batch in batches_of(turns, self.config.rows, self.reader.slots):
-                z, y = (to_device(torch.from_numpy(np.concatenate(x)), device, pin=False) for x in (
-                    [_result(t) for t in batch], [_result(t) if t.target is None else t.target for t in batch]))
+                z = to_device(torch.tensor([t.z for t in batch for _ in range(t.rows.decisions)]), device, pin=False)
                 logits = self.reader.logits(batch)
-                ce = value_cross_entropy(logits, y)
+                if self.targets is None:
+                    ce = value_cross_entropy(logits, z)
+                else:
+                    ce = blend_cross_entropy(logits, to_device(torch.from_numpy(np.concatenate([t.target for t in batch])), device, pin=False))
                 (ce.sum() * (scale / n)).backward()
                 with torch.no_grad():
                     v = (torch.softmax(logits.detach(), dim=1) * atoms).sum(1)
@@ -244,8 +246,13 @@ class CriticTeaching:
         return 0
 
 
-def _result(turn: OpenTurn) -> np.ndarray:
-    return np.full(turn.rows.decisions, turn.z, dtype=np.float32)
+def blend_cross_entropy(logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+    """[B]: the cross-entropy of the value head's law against the one that
+    wins with the chance (1 + y) / 2 and loses otherwise, whose mean is the
+    blend y. The law is one over results, the ends of its atoms: y as a point
+    between them would be a result that no game has."""
+    logp = torch.log_softmax(logits, dim=1)
+    return -((1 + y) * logp[:, -1] + (1 - y) * logp[:, 0]) / 2
 
 
 def targets_of(folders: Sequence[Path], estimates: Path, lam: float) -> Dict[Path, np.ndarray]:

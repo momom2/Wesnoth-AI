@@ -259,10 +259,12 @@ def test_a_step_teaches_a_turns_targets_in_its_results_place(tmp_path):
     from wesnoth_ai.pg_loss import value_cross_entropy
     s = _suite()
     turns = [dataclasses.replace(t, target=np.linspace(-0.9, 0.7, t.rows.decisions, dtype=np.float32)) for t in s.turns[0]]
+    win = torch.from_numpy(np.concatenate([(1 + t.target) / 2 for t in turns]))
     with torch.no_grad():
-        want = float(value_cross_entropy(CriticReader(s.ck, CPU).logits(turns), torch.from_numpy(np.concatenate([t.target for t in turns]))).mean())
-    made = CriticTeaching(tmp_path, s.played.checkpoint, s.paths, s.paths[:1], 0, CPU, CriticConfig(steps=1))
-    assert made._teach(turns)["ce"] == pytest.approx(want, rel=1e-5)
+        logits = CriticReader(s.ck, CPU).logits(turns)
+        won, lost = (value_cross_entropy(logits, torch.full_like(win, z)) for z in (1.0, -1.0))
+    made = CriticTeaching(tmp_path, s.played.checkpoint, s.paths, s.paths[:1], 0, CPU, CriticConfig(steps=1), {})
+    assert made._teach(turns)["ce"] == pytest.approx(float((win * won + (1 - win) * lost).mean()), rel=1e-5)
 
 
 def test_the_teaching_goes_on_where_it_stopped(tmp_path):
