@@ -29,6 +29,7 @@ from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_teach import TeachPass, round_games, step_readings  # noqa: E402
 from tools.turn_laws import Teacher  # noqa: E402
 from wesnoth_ai.turn_form import turn_form_of  # noqa: E402
+from wesnoth_ai.turn_rows import NEAR  # noqa: E402
 
 # (rows a forward holds at most, the rows from which it takes its layers in turn; None: never)
 SETTINGS = ((2_500, 2_750), (4_000, 2_750), (4_000, 4_500), (6_000, 2_750), (6_000, 4_500), (12_000, 2_750))
@@ -60,7 +61,7 @@ def main() -> int:
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--round", type=int, required=True)
     ap.add_argument("--games", type=int, default=6)
-    ap.add_argument("--near", type=int, default=1)
+    ap.add_argument("--near", type=int, default=NEAR)
     ap.add_argument("--groups", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=12.0, help="no setting starts later than this")
     ap.add_argument("--profile", type=int, nargs=2, default=None, metavar=("ROWS", "IN_TURN_FROM"))
