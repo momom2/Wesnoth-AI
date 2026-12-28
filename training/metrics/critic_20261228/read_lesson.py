@@ -116,13 +116,13 @@ def main() -> None:
         for k in range(5):
             on = kind == k if k < 4 else np.ones(len(kind), bool)
             plain[i, k] += (rest[2] * x * on).sum()
-        for l, lam in enumerate(LAMBDAS):
+        for at, lam in enumerate(LAMBDAS):
             w = faded(change, lam)
-            sums[i, :, l, 0] += (w * w * q).sum(1)
+            sums[i, :, at, 0] += (w * w * q).sum(1)
             for k in range(5):
                 on = kind == k if k < 4 else np.ones(len(kind), bool)
-                sums[i, :, l, 1 + k] += (w * x * on).sum(1)
-            sums[i, :, l, 6] += len(kind)
+                sums[i, :, at, 1 + k] += (w * x * on).sum(1)
+            sums[i, :, at, 6] += len(kind)
     today = sums[:, 0, LAMBDAS.index(0.99), 0].sum()
     ref = sums[:, 1, LAMBDAS.index(0.95), 0].sum()
     joined = np.concatenate([sums.reshape(n_games, -1), plain], 1)
@@ -131,11 +131,11 @@ def main() -> None:
     print("\ncredits: noise over that of the old loop (own, 0.99) and over the test's (both, 0.95); what they give along the critic's "
           "changes over what the results give")
     for j, name in enumerate(ESTIMATES):
-        for l, lam in enumerate(LAMBDAS):
-            u = sums[:, j, l, 0].sum()
+        for at, lam in enumerate(LAMBDAS):
+            u = sums[:, j, at, 0].sum()
             print(f"  {name:7s} λ {lam:4.2f}  noise {u / today:6.3f}  {u / ref:6.3f}   along: " + "  ".join(
-                f"{(*KINDS, 'all')[k]} {along[j, l, k]:5.2f} ± {sa[j, l, k]:4.2f}" for k in range(5)))
-            result[f"credit_{name}_{lam}"] = {"noise_over_old": u / today, "noise_over_test": u / ref, "along": along[j, l].tolist(), "error": sa[j, l].tolist()}
+                f"{(*KINDS, 'all')[k]} {along[j, at, k]:5.2f} ± {sa[j, at, k]:4.2f}" for k in range(5)))
+            result[f"credit_{name}_{lam}"] = {"noise_over_old": u / today, "noise_over_test": u / ref, "along": along[j, at].tolist(), "error": sa[j, at].tolist()}
 
     # whose decisions the critic's credit comes from
     names = ["its own change"] + [f"{who} {k}" for who in ("own later", "the enemy's") for k in KINDS]
