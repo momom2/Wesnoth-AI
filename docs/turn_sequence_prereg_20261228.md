@@ -326,3 +326,23 @@ before the match). The held-out distance:
 At 150 Elo a nat, a copy at 0.147 nats plays about 22 under its teacher: +188, with one
 standard deviation of about 17 (the price of a nat is known to a third, and both matches
 have their dice).
+
+**The third test's end** (14:29 to 16:06, from cd366ea8):
+
+- *The teaching:* 1,000 steps, 1,056,994 decisions, 4.49 ms a decision, where the
+  simple loop's pass takes about 15. The held-out distance ends at 0.147 nats, the
+  weights and their average alike. By the decision's place in its turn: 0.052 at the
+  first, 0.089 at the 2nd to 4th, 0.148 at the 5th to 9th, 0.190 at the 10th to 19th,
+  0.234 later.
+- *The match:* **+174.7 ± 13.9** over 800 games, 586 won.
+
+**By the registered rule the form passes:** +170 or more, at less than half the pass's
+time a decision. It passes by a third of the match's error, so the rule is met and the
+level is not shown to be above +170. Over the same 800 seeds round 1040's network, which
+it copies, won 616: 124 games turned against the copy and 94 for it, 35 Elo less with a
+standard error of 17. The forecast (+188 ± 17) stands 0.6 of the two errors together
+above the reading.
+
+What the form costs is the distance that is left, and it grows along the turn, as in the
+plain form at a third of the size, as rows that are not read again would have it. It is a start for
+self-play and for the larger network's teaching, not a better player than round 1040's.
