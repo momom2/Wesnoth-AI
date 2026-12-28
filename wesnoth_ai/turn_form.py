@@ -39,7 +39,8 @@ class TurnIndex:
     cu_host: List[int]
     max_len: int
     closing: Optional[torch.Tensor]
-    heads: WindowHeadIndex
+    heads: Optional[WindowHeadIndex]
+    kept: Optional[object] = None           # a turn_cache.TurnCache's rows, which the new ones read besides
 
 
 def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
@@ -70,19 +71,20 @@ def whole_turn(raws: Sequence, near: Optional[int] = None) -> TurnRows:
 
 
 def turn_tokens(model, streams: EmbeddedStreams, index: TurnIndex,
-                memory: MemoryBatch) -> Tuple[torch.Tensor, Optional[DistanceTerm]]:
+                memory: Optional[MemoryBatch]) -> Tuple[torch.Tensor, Optional[DistanceTerm]]:
     """The packed rows as the first layer reads them [total, d], and the
     distance term of a network that has one. `streams`: the staged rows of
     the turns' decisions, embedded (each decision's own new hexes, units,
     recruits and sightings, a global row each); `memory`: what each turn
-    reads, the same slots for every turn."""
-    slots = memory.K_max
-    if any(k != slots for k in memory.counts):
-        raise ValueError("the turns of a batch read the same number of memory slots")
-    after = len(streams.sizes) + 1                             # the global rows and the end_turn row
-    before = streams.tokens.shape[0] - after
-    held = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
-    tokens = torch.cat([streams.tokens[:before], held.to(streams.tokens.dtype), streams.tokens[before:]])
+    reads, the same slots for every turn (None: no turn begins among the rows,
+    turn_cache.py)."""
+    tokens = streams.tokens
+    if memory is not None:
+        if any(k != memory.K_max for k in memory.counts):
+            raise ValueError("the turns of a batch read the same number of memory slots")
+        before = tokens.shape[0] - len(streams.sizes) - 1      # but the global rows and the end_turn row
+        held = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
+        tokens = torch.cat([tokens[:before], held.to(tokens.dtype), tokens[before:]])
     x = look_up(tokens, index.src) + model.token_kind_embed(index.kind) + model.turn_age_embed(index.age)
     if not model.attention_distance:
         return x, None

@@ -85,7 +85,8 @@ def _some_memory(model, n: int = 1, seed: int = 1):
 
 def _same(whole, i, alone, tol=2e-5):
     """Decision `i` of `whole` against a batch of that decision alone, over the actors, hexes and values it has."""
-    (U, R, H), A = alone.sizes[0], alone.actor_logits.shape[1]
+    U, R, H = alone.sizes[0]
+    A = U + R + 1
     assert whole.sizes[i] == (U, R, H)
     for field, cut in (("actor_logits", np.s_[:A]), ("type_logits", np.s_[:A]), ("target_logits", np.s_[:A, :H]),
                        ("value_logits", np.s_[:])):
@@ -193,6 +194,62 @@ def test_the_closing_block_takes_the_memory_rows_place():
         memory = kind == TokenKind.MEMORY
         assert sorted(set(born[memory].tolist())) == [0, len(turn)]
         assert set(dies[memory & (born == 0).numpy()].tolist()) == {len(turn)}
+
+
+# ---- a player's open turns ---------------------------------------------------
+
+@pytest.mark.parametrize("structure", [{}, {"unit_row_version": 3, "weapon_target": 8, "attention_distance": True}])
+def test_the_kept_rows_give_the_whole_turns_answers(structure):
+    """Turns of several lengths asked decision by decision, a batch holding
+    whichever are still open, in a table so small that it grows and that
+    blocks move: every answer and every memory is the whole turn's."""
+    from wesnoth_ai.turn_cache import KeptTurn, TurnCache
+    from wesnoth_ai.turn_rows import TurnBuilder
+    encoder, _, whole = _pair(layers=2, **structure)
+    with torch.no_grad():
+        whole.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(2))
+        if structure:
+            whole.distance_table.normal_(generator=torch.Generator().manual_seed(3))
+    turns = sorted(_turns(_suite().games, unit_row_version=structure.get("unit_row_version", 1)), key=len)[-9:]
+    memory = _some_memory(whole, len(turns))
+    want = [_read(encoder, whole, [t], memory[i:i + 1]) for i, t in enumerate(turns)]
+    cache = TurnCache(whole, CPU, rows=256)
+    from wesnoth_ai import turn_cache
+    kept, builders, asked, moved = {}, {}, 0, 0
+    entering = list(range(len(turns)))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(turn_cache, "SPARE", 0)
+        while entering or kept:
+            for i in entering[:3]:                       # three more turns begin with each batch
+                kept[i], builders[i] = KeptTurn(), TurnBuilder()
+            begin, entering = entering[:3], entering[3:]
+            live = sorted(kept, key=lambda i: (i * 7) % 5)                  # not in the order they began
+            steps = [builders[i].add(turns[i][len(builders[i])].raw) for i in live]
+            read = [i for i in live if i in begin]
+            starts = {i: kept[i].start for i in live if i not in begin}
+            out = cache.decide(encoder.embed_staged(encoder.stage_raws([s.raw for s in steps], device=CPU)),
+                               [kept[i] for i in live], steps,
+                               MemoryBatch(padded=memory[read], counts=[64] * len(read)) if read else None)
+            moved += sum(kept[i].start != at for i, at in starts.items())
+            for b, i in enumerate(live):
+                _same(want[i][0], len(builders[i]) - 1, _one(out, b))
+                asked += 1
+            over = [i for i in live if len(builders[i]) == len(turns[i])]
+            if over:
+                written = cache.close([kept.pop(i) for i in over], MemoryBatch(padded=memory[over], counts=[64] * len(over)))
+                for w, i in zip(written, over):
+                    assert torch.allclose(w, want[i][1][0], atol=2e-5)
+    assert asked == sum(map(len, turns)) and moved > 5 and cache.rows > 256
+    assert cache._blocks.free == [(0, cache.rows)] and not cache._life.any()                 # every row was given back
+
+
+def _one(out, b):
+    """Row `b` of a batch's outputs as a batch of its own."""
+    import dataclasses
+    n = len(out.sizes)
+    cut = {f.name: getattr(out, f.name)[b:b + 1] for f in dataclasses.fields(out)
+           if isinstance(getattr(out, f.name), torch.Tensor) and getattr(out, f.name).shape[:1] == (n,)}
+    return dataclasses.replace(out, sizes=[out.sizes[b]], **cut)
 
 
 # ---- the whole laws ---------------------------------------------------------

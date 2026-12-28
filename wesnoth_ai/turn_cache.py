@@ -1,0 +1,305 @@
+"""A player's open turns on the device: what is kept of the rows already read.
+
+`WesnothModel.forward_turns` reads whole turns. A player asks for one decision
+at a time, and nothing a row reads comes after it: the rows of the earlier
+decisions stay as they were computed. So a decision forwards the rows that
+enter with it alone (about 80, where the board has 460), against what was kept
+of the others: their keys and values at every layer, and their outputs, which
+the heads read for the hexes in force. The answer is the one the whole turn's
+forward gives (tests/test_turn_cache.py).
+
+`TurnCache` keeps the rows of many turns in one table, a block a turn. The
+rows that enter with a decision take the places of those that stop counting
+with it, so a turn's block stays about as large as its board. The kernels ask
+for a turn's rows in order of birth (wesnoth_ai/hip_turns.py); they use it to
+leave out the rows born after the last query, and here none is.
+
+A turn's memory is written once the turn is over (`close`): the closing
+block's rows take the memory rows' places and read all that was in force after
+the last decision.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Optional, Sequence, Tuple
+
+import numpy as np
+import torch
+
+from wesnoth_ai.attention_distance import NO_PLACE_CODE, DistanceTerm
+from wesnoth_ai.hip_turns import hip_turn_applies, hip_turn_attention_cached
+from wesnoth_ai.host_copy import to_device
+from wesnoth_ai.memory import MemoryBatch
+from wesnoth_ai.model_output import ActorKind, TokenKind
+from wesnoth_ai.packed_trunk import WindowHeadIndex, _exclusive_cumsum, _segment_sources, packed_trunk
+from wesnoth_ai.turn_attention import NEVER, life_codes, reference_cached_attention
+from wesnoth_ai.turn_form import TurnIndex, turn_tokens
+from wesnoth_ai.turn_rows import AGE_CLOSING, AGE_FIRST, AGE_LATER, TurnStep
+
+# The places a turn's block has beyond its first decision's rows: enemies come into sight and hexes with them.
+SPARE = 96
+# The rows the table starts with; it doubles when a block does not fit.
+ROWS = 32_768
+_NOBODY = 0                             # the life of a place that holds no row: it counts for no query
+_NONE = np.zeros(0, dtype=np.int64)
+
+
+@dataclass
+class KeptTurn:
+    """One open turn (host side). A place is a row's number in the turn's
+    block, `start` + place its row in the cache's tables."""
+    start: int = 0
+    room: int = 0
+    used: int = 0                                                       # the places that were ever taken
+    decisions: int = 0
+    free: np.ndarray = field(default_factory=lambda: _NONE)             # the places below `used` that hold no row
+    memory: np.ndarray = field(default_factory=lambda: _NONE)           # the memory rows' places
+    passing: np.ndarray = field(default_factory=lambda: _NONE)          # those of the rows the next decision replaces
+    hexes: np.ndarray = field(default_factory=lambda: _NONE)            # by hex row of the turn, in order of entry
+
+
+class _Blocks:
+    """The free stretches of a table's rows, first fit."""
+
+    def __init__(self, rows: int):
+        self.free: List[Tuple[int, int]] = [(0, rows)]                  # (first row, rows), by first row
+
+    def take(self, n: int) -> Optional[int]:
+        for i, (at, room) in enumerate(self.free):
+            if room >= n:
+                self.free[i:i + 1] = [(at + n, room - n)] if room > n else []
+                return at
+        return None
+
+    def give(self, at: int, n: int) -> None:
+        if n:
+            stretches: List[Tuple[int, int]] = []
+            for a, m in sorted([*self.free, (at, n)]):
+                if stretches and sum(stretches[-1]) == a:
+                    stretches[-1] = (stretches[-1][0], stretches[-1][1] + m)
+                else:
+                    stretches.append((a, m))
+            self.free = stretches
+
+
+class _Kept:
+    """What a forward's attentions read beside the new rows (TurnIndex.kept):
+    the n-th call is the n-th layer's."""
+
+    def __init__(self, cache: "TurnCache", rows: torch.Tensor, start: torch.Tensor, count: torch.Tensor,
+                 life: torch.Tensor):
+        self.cache, self.rows, self.start, self.count, self.life = cache, rows, start, count, life
+        self.layer = 0
+
+    def attend(self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, index: TurnIndex,
+               distance: Optional[DistanceTerm]) -> torch.Tensor:
+        keys, values = self.cache._layer(self.layer, k)
+        self.layer += 1
+        keys.index_copy_(0, self.rows, k)
+        values.index_copy_(0, self.rows, v)
+        top = self.life.numel()
+        term = () if distance is None else (distance.table, distance.places, self.cache.places[:top])
+        served = hip_turn_applies(q.device, q.dtype, q.shape[-1], distance is not None)
+        return (hip_turn_attention_cached if served else reference_cached_attention)(
+            q, index.cu_seqlens, index.max_len, index.life, keys[:top], values[:top], self.start, self.count, self.life,
+            *term)
+
+
+class TurnCache:
+    """The kept rows of open turns (module docstring)."""
+
+    def __init__(self, model, device: torch.device, rows: int = ROWS):
+        self.model, self.device, self.rows = model, device, int(rows)
+        self.keys: List[torch.Tensor] = []              # a layer's, [rows, heads, head_dim], made at its first use
+        self.values: List[torch.Tensor] = []
+        self.out: Optional[torch.Tensor] = None         # [rows, d], the trunk's
+        self.places = (torch.full((self.rows,), NO_PLACE_CODE, dtype=torch.int32, device=device)
+                       if model.attention_distance else None)
+        self._life = np.full(self.rows, _NOBODY, dtype=np.int32)
+        self._blocks = _Blocks(self.rows)
+
+    # ---- the tables --------------------------------------------------------
+    def _layer(self, layer: int, like: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """A layer's keys and values, in the type `like` was computed in."""
+        if layer == len(self.keys):
+            for held in (self.keys, self.values):
+                held.append(torch.empty((self.rows, *like.shape[1:]), dtype=like.dtype, device=self.device))
+        return self.keys[layer], self.values[layer]
+
+    def _tables(self) -> List[torch.Tensor]:
+        return [*self.keys, *self.values, *(t for t in (self.out, self.places) if t is not None)]
+
+    def _block(self, n: int) -> int:
+        """The first row of a free block of `n`, the table doubled until one fits."""
+        while (at := self._blocks.take(n)) is None:
+            old, self.rows = self.rows, 2 * self.rows
+
+            def grown(t):
+                new = torch.empty((self.rows, *t.shape[1:]), dtype=t.dtype, device=t.device)
+                new[:old] = t
+                return new
+
+            self.keys, self.values = [grown(t) for t in self.keys], [grown(t) for t in self.values]
+            self.out = None if self.out is None else grown(self.out)
+            self.places = None if self.places is None else grown(self.places)
+            self._life = np.concatenate([self._life, np.full(old, _NOBODY, dtype=np.int32)])
+            self._blocks.give(old, old)
+        return at
+
+    def drop(self, turn: KeptTurn) -> None:
+        """The turn's rows go."""
+        self._life[turn.start:turn.start + turn.room] = _NOBODY
+        self._blocks.give(turn.start, turn.room)
+        turn.room = turn.used = 0
+
+    def _make_room(self, wants: Sequence[Tuple[KeptTurn, int]]) -> None:
+        """Every turn a block of the rows it wants at least; one that has
+        rows already takes them along."""
+        moves = []
+        for turn, n in wants:
+            if n > turn.room:
+                old, had = turn.start, turn.room
+                room = n + SPARE
+                turn.start, turn.room = self._block(room), room
+                self._life[turn.start:turn.start + turn.used] = self._life[old:old + turn.used]
+                self._life[turn.start + turn.used:turn.start + room] = _NOBODY
+                if had:
+                    self._life[old:old + had] = _NOBODY
+                    self._blocks.give(old, had)
+                    moves.append((old, turn.start, turn.used))
+        if moves:
+            # Read whole before anything is written: a block may have been given to another turn of this batch.
+            old, new = (to_device(torch.from_numpy(np.concatenate([m[j] + np.arange(m[2]) for m in moves])), self.device)
+                        for j in (0, 1))
+            for t in self._tables():
+                t.index_copy_(0, new, t.index_select(0, old))
+
+    # ---- one forward of new rows -------------------------------------------
+    def _places_for(self, turn: KeptTurn, gone: np.ndarray, n: int) -> np.ndarray:
+        """`n` places of the turn's block for new rows, those of the rows
+        `gone` first. The block has the room (`_make_room`)."""
+        self._life[turn.start + gone] = _NOBODY
+        free = np.concatenate([turn.free, gone])
+        more = max(0, n - len(free))
+        taken = np.concatenate([free[:n], np.arange(turn.used, turn.used + more)])
+        turn.free, turn.used = free[n:], turn.used + more
+        self._life[turn.start + taken] = life_codes(np.array([turn.decisions]), np.array([NEVER]))[0]
+        return taken
+
+    def _forward(self, turns: Sequence[KeptTurn], places: Sequence[np.ndarray], longs: Sequence[np.ndarray],
+                 tokens_of) -> torch.Tensor:
+        """The trunk's outputs of the new rows, which lie at `places` of
+        `turns`. `longs`: further int64 arrays the caller wants on the device;
+        `tokens_of(index, *longs)`: the rows as the first layer reads them,
+        and their distance term."""
+        lengths = np.array([len(p) for p in places], dtype=np.int64)
+        cu = _exclusive_cumsum(lengths)
+        longs = [np.concatenate([t.start + p for t, p in zip(turns, places)]), *longs]
+        ints = [cu, [t.start for t in turns], [t.used for t in turns], self._life[longs[0]],
+                self._life[:max(t.start + t.used for t in turns)]]
+        rows, *longs = torch.split(to_device(torch.from_numpy(np.concatenate(longs)), self.device), [len(x) for x in longs])
+        cu_d, start, used, qlife, life = torch.split(
+            to_device(torch.from_numpy(np.concatenate(ints).astype(np.int32)), self.device), [len(x) for x in ints])
+        index = TurnIndex(src=None, kind=None, age=None, life=qlife, cu_seqlens=cu_d, cu_host=cu.tolist(),
+                          max_len=int(lengths.max()), closing=None, heads=None,
+                          kept=_Kept(self, rows, start, used, life))
+        x, distance = tokens_of(index, *longs)
+        if distance is not None:
+            self.places.index_copy_(0, rows, distance.places)
+        x = packed_trunk(self.model.encoder, x, index, distance, **self.model._trunk_options())
+        if self.out is None:
+            self.out = torch.empty((self.rows, x.shape[1]), dtype=x.dtype, device=self.device)
+        self.out.index_copy_(0, rows, x)
+        return x
+
+    # ---- the player's calls ------------------------------------------------
+    @torch.no_grad()
+    def decide(self, streams, turns: Sequence[KeptTurn], steps: Sequence[TurnStep], memory: Optional[MemoryBatch]):
+        """The outputs of one decision of each of `turns`, in their order.
+        `steps`: what each decision adds to its turn; `streams`: the steps'
+        rows embedded, in the same order; `memory`: what the turns that begin
+        here read, in their order (None: none begins)."""
+        n, k = len(turns), 0 if memory is None else memory.K_max
+        first = np.array([t.decisions == 0 for t in turns])
+        raws = [s.raw for s in steps]
+        counts = np.array([[len(r.hex_xs), len(r.unit_xs), len(r.recruit_type_ids),
+                            0 if r.sight_type_ids is None else len(r.sight_type_ids), k * f, 1, 1]
+                           for r, f in zip(raws, first)], dtype=np.int64)
+        gone = [np.concatenate([t.passing, t.hexes[s.dead]]) for t, s in zip(turns, steps)]
+        lengths = counts.sum(axis=1)
+        self._make_room([(t, t.used + max(0, int(m) - len(t.free) - len(g)))
+                         for t, m, g in zip(turns, lengths, gone)])
+
+        # Each row's place in the stream order: the decisions' hexes, units, recruits and sightings, a block of memory
+        # rows for each turn that begins, the global rows, the end_turn row (turn_form.turn_tokens).
+        source = np.empty_like(counts)
+        base = 0
+        for j in range(4):
+            source[:, j] = base + _exclusive_cumsum(counts[:, j])[:-1]
+            base += int(counts[:, j].sum())
+        source[:, 4] = base + (np.cumsum(first) - 1) * k
+        base += int(first.sum()) * k
+        source[:, 5], source[:, 6] = base + np.arange(n), base + n
+        kinds = np.array([TokenKind.HEX, TokenKind.UNIT, TokenKind.RECRUIT, TokenKind.SIGHTING, TokenKind.MEMORY,
+                          TokenKind.GLOBAL, TokenKind.END_TURN], dtype=np.int64)
+
+        A_max = int((counts[:, 1] + counts[:, 2]).max()) + 1
+        H = [len(s.hex_rows) for s in steps]
+        actor, hexes = np.empty((n, A_max), dtype=np.int64), np.empty((n, max(H)), dtype=np.int64)
+        actor_kind = np.full((n, A_max), ActorKind.END_TURN, dtype=np.int64)
+        places, glob = [], np.empty(n, dtype=np.int64)
+        for i, (t, s, g) in enumerate(zip(turns, steps, gone)):
+            t.hexes[s.dead] = -1
+            h, u, r, sightings, m = counts[i, :5].tolist()
+            taken = self._places_for(t, g, int(lengths[i]))
+            t.hexes = np.concatenate([t.hexes, taken[:h]])
+            if first[i]:
+                t.memory = taken[h + u + r + sightings:][:m]
+            t.passing = np.concatenate([taken[h:h + u + r + sightings], taken[-2:]])
+            t.decisions += 1
+            in_force = t.hexes[s.hex_rows]
+            if len(in_force) and in_force.min() < 0:
+                raise ValueError("a hex of a decision has no row in force")
+            end = t.start + taken[-1]
+            actor[i, :u + r], actor[i, u + r:] = t.start + taken[h:h + u + r], end
+            actor_kind[i, :u], actor_kind[i, u:u + r] = ActorKind.UNIT, ActorKind.RECRUIT
+            hexes[i, :H[i]], hexes[i, H[i]:] = t.start + in_force, end
+            glob[i] = t.start + taken[-2]
+            places.append(taken)
+        flat = counts.reshape(-1)
+        longs = [_segment_sources(counts, source), np.repeat(np.tile(kinds, n), flat),
+                 np.repeat(np.repeat(np.where(first, AGE_FIRST, AGE_LATER), 7), flat), actor.reshape(-1),
+                 hexes.reshape(-1), glob]
+        held = {}
+
+        def tokens_of(index, src, kind, age, *heads):
+            index.src, index.kind, index.age, held["heads"] = src, kind, age, heads
+            return turn_tokens(self.model, streams, index, memory)
+
+        self._forward(turns, places, longs, tokens_of)
+        at_actor, at_hex, at_glob = held["heads"]
+        return self.model.window_heads(self.out, WindowHeadIndex(
+            actor=at_actor, hex=at_hex, glob=at_glob, actor_kind=torch.from_numpy(actor_kind),
+            sizes=[(int(c[1]), int(c[2]), h) for c, h in zip(counts, H)], A_max=A_max, H_max=max(H)))
+
+    @torch.no_grad()
+    def close(self, turns: Sequence[KeptTurn], memory: MemoryBatch) -> torch.Tensor:
+        """The memories that `turns`, over now, leave [turns, slots, d];
+        `memory`: what each of them read. Their rows go."""
+        model, n, k = self.model, len(turns), memory.K_max
+        places = [self._places_for(t, t.memory, k) for t in turns]
+
+        def tokens_of(index):
+            x = model.slot_memory.tokens(memory).reshape(-1, model.d_model)
+            kind, age = (torch.full((n * k,), int(v), dtype=torch.int64, device=self.device)
+                         for v in (TokenKind.MEMORY, AGE_CLOSING))
+            x = x + model.token_kind_embed(kind) + model.turn_age_embed(age)
+            if self.places is None:
+                return x, None
+            nowhere = torch.full((n * k,), NO_PLACE_CODE, dtype=torch.int32, device=self.device)
+            return x, DistanceTerm(model.distance_table, nowhere)
+
+        x = self._forward(turns, places, [], tokens_of)
+        for t in turns:
+            self.drop(t)
+        return model.slot_memory.write(x.view(n, k, model.d_model), memory)

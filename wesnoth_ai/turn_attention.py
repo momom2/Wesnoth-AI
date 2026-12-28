@@ -32,7 +32,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from wesnoth_ai.attention_distance import DistanceTerm
+from wesnoth_ai.attention_distance import DistanceTerm, segment_bias
 
 NEVER = 0xFFFF             # the death of a row still in force at the turn's end
 
@@ -77,6 +77,26 @@ def segment_masks(life: torch.Tensor, cu_host: Sequence[int], dtype: torch.dtype
         base = biases[len(masks)] if biases is not None else torch.zeros(ok.shape, dtype=dtype, device=life.device)
         masks.append(base.masked_fill(~ok, float("-inf")))
     return masks
+
+
+def reference_cached_attention(q: torch.Tensor, cu_q: torch.Tensor, max_q: int, qlife: torch.Tensor, k: torch.Tensor,
+                               v: torch.Tensor, kstart: torch.Tensor, kcount: torch.Tensor, klife: torch.Tensor,
+                               table: Optional[torch.Tensor] = None, qpos: Optional[torch.Tensor] = None,
+                               kpos: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """`hip_turns.hip_turn_attention_cached` by F.scaled_dot_product_attention,
+    segment by segment: the attention [Q, heads, head_dim] of new rows over
+    kept keys and values, segment b's being `kcount`[b] rows from row
+    `kstart`[b] on."""
+    outs = [q.new_zeros((0, *q.shape[1:]))]
+    ends = cu_q.tolist()
+    for lo, hi, at, n in zip(ends[:-1], ends[1:], kstart.tolist(), kcount.tolist()):
+        mask = torch.zeros((1, hi - lo, n), dtype=q.dtype, device=q.device)
+        if table is not None:
+            mask = segment_bias(table, torch.cat([qpos[lo:hi], kpos[at:at + n]]))[:, :hi - lo, hi - lo:].to(q.dtype)
+        mask = mask.masked_fill(~visible(qlife[lo:hi], klife[at:at + n]), float("-inf"))
+        qs, ks, vs = (t.transpose(0, 1)[None] for t in (q[lo:hi], k[at:at + n], v[at:at + n]))
+        outs.append(F.scaled_dot_product_attention(qs, ks, vs, attn_mask=mask[None])[0].transpose(0, 1))
+    return torch.cat(outs)
 
 
 def reference_turn_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cu_host: Sequence[int],

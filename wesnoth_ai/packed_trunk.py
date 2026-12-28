@@ -530,7 +530,10 @@ def _turn_attention(q, k, v, index: PackedIndex, distance: Optional[DistanceTerm
     """`packed_attention` of turns read as sequences
     (wesnoth_ai/turn_attention.py), with or without the distance term: the
     RX 6600's kernels where they apply (wesnoth_ai/hip_turns.py), the
-    per-segment reference everywhere else."""
+    per-segment reference everywhere else. A player's new rows read what was
+    kept of their turn besides (wesnoth_ai/turn_cache.py)."""
+    if index.kept is not None:
+        return index.kept.attend(q, k, v, index, distance)
     termed = distance is not None
     if _wants_grad(q, k, v) or (termed and torch.is_grad_enabled() and distance.table.requires_grad):
         if hip_turn_backward_applies(q.device, q.dtype, q.shape[-1], termed):
@@ -607,11 +610,13 @@ def _same_activation(a, b) -> bool:
 class Segments(NamedTuple):
     """What a layer's attention reads of a `PackedIndex`: the segments'
     offsets on the device and on the host, the longest segment, and for
-    turns read as sequences which row sees which."""
+    turns read as sequences which row sees which. (`kept`, a player's: never
+    under a gradient, so never here.)"""
     cu_seqlens: torch.Tensor
     cu_host: List[int]
     max_len: int
     life: Optional[torch.Tensor] = None
+    kept: None = None
 
 
 def _layer(layer: nn.TransformerEncoderLayer, x: torch.Tensor, index,
