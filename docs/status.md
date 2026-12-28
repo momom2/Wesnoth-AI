@@ -22,9 +22,24 @@ where things stand.
   time goes and what a step of self-play learns
   (`training/metrics/speed_survey_20261228/`), measurements of how
   noisy the lesson is (`training/metrics/lesson_noise_20261228/`) and a summary
-  of the literature (`docs/literature_20261228.md`). The first piece is a
-  network that reads a turn's board once and not at every decision, tested on
-  the small network (`docs/turn_sequence_prereg_20261228.md`).
+  of the literature (`docs/literature_20261228.md`).
+
+- **A network that reads a side's turn once** (2026-12-28; the "turn form";
+  `docs/turn_sequence_prereg_20261228.md`; in `main` since 0.66.0, not in the
+  run yet). It reads the board at the turn's start and after each decision only
+  what changed, with the hexes within 5 of a changed unit, where the present
+  form computes the whole board again at every decision.
+  - **It passes its test, narrowly:** the small network taught in this form for
+    1,000 steps from the whole laws of round 1,040's reads **+174.7 ± 13.9 Elo**
+    (586 of 800; the bar was +170), 35 ± 17 under the network it copies on the
+    same seeds. A learning step takes 4.5 ms a decision in place of about 15.
+  - **For the larger network** a teaching step takes 25 to 37 ms a decision in
+    place of 92, and its server answers 131 to 143 decisions a second in place
+    of 53 (`training/metrics/large_turns_20261228/README.md`).
+  - Self-play ran end to end in it on the card: two rounds of 20 games, and the
+    replay's checks held.
+  - **Next:** a test of self-play with the small network in this form, then the
+    larger network's teaching and its own games (departure 26, not written yet).
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
   parameters), taught on the stored games of the small loop's rounds 609
@@ -33,7 +48,9 @@ where things stand.
   **It ends after the match at step 15,000, between January 2 and 4, and the
   network then plays its own games** (departure 25, in the run since
   2026-12-28 at 10:03, from step 10,735: that day the user asked for a plan to
-  switch earlier, and when). No match's reading ends it.
+  switch earlier, and when). No match's reading ends it. **It stands at step
+  10,795 since 2026-12-28, 13:45,** for the tests of the turn form (above), and
+  starts again by itself when they end.
   - It had taken 10,000 steps on 2026-12-27 at 12:06 (10,390,760
     decisions, at chunk 341 of the stored games' 838). Against the
     reference, sampling, its last weights read -750.7 ± 54.0 Elo after

@@ -1,0 +1,107 @@
+{
+ "rounds": [
+  1033,
+  1034,
+  1035,
+  1036
+ ],
+ "left_out": [
+  "model.turn_age_embed.weight"
+ ],
+ "told": [
+  {
+   "round": 1033,
+   "decisions": 54103,
+   "game_sides": 204,
+   "seconds": 567.4,
+   "scale": 1024.0,
+   "half_mean_square_off": 0.17744778445788942
+  },
+  {
+   "round": 1034,
+   "decisions": 55650,
+   "game_sides": 204,
+   "seconds": 603.9,
+   "scale": 512.0,
+   "half_mean_square_off": 0.18277706295981952
+  },
+  {
+   "round": 1035,
+   "decisions": 52357,
+   "game_sides": 204,
+   "seconds": 563.8,
+   "scale": 512.0,
+   "half_mean_square_off": 0.17599357011275188
+  },
+  {
+   "round": 1036,
+   "decisions": 53689,
+   "game_sides": 204,
+   "seconds": 575.0,
+   "scale": 1024.0,
+   "half_mean_square_off": 0.17809770685005652
+  }
+ ],
+ "weights": {
+  "1": {
+   "cosine_with_other_rounds_unbiased": [
+    0.004356540691278807,
+    0.011026281439039354
+   ],
+   "pace_against_today": [
+    16.84645306189319,
+    6.163731722411762
+   ],
+   "mean_square": 249700.5489079411,
+   "square_against_today": [
+    3.3537266273035566,
+    0.13096330652937077
+   ]
+  },
+  "0.99": {
+   "cosine_with_other_rounds_unbiased": [
+    -0.0020825209822388432,
+    0.01646350038480128
+   ],
+   "pace_against_today": [
+    1.0,
+    0.0
+   ],
+   "mean_square": 73868.38000972851,
+   "square_against_today": [
+    1.0,
+    0.0
+   ]
+  },
+  "0.97 both": {
+   "cosine_with_other_rounds_unbiased": [
+    -0.01125199705341133,
+    0.01967895845709076
+   ],
+   "pace_against_today": [
+    -27.74217080870046,
+    10.227510547218875
+   ],
+   "mean_square": 24390.274841208797,
+   "square_against_today": [
+    0.33193728612948986,
+    0.018710686384723993
+   ]
+  },
+  "0.95 both": {
+   "cosine_with_other_rounds_unbiased": [
+    -0.008955740310976375,
+    0.016868447510476867
+   ],
+   "pace_against_today": [
+    -21.907476376674385,
+    8.281343107623274
+   ],
+   "mean_square": 15287.845996891185,
+   "square_against_today": [
+    0.20852863231042157,
+    0.011654726250038971
+   ]
+  }
+ }
+}

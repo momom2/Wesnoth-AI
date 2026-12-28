@@ -346,3 +346,17 @@ above the reading.
 What the form costs is the distance that is left, and it grows along the turn, as in the
 plain form at a third of the size, as rows that are not read again would have it. It is a start for
 self-play and for the larger network's teaching, not a better player than round 1040's.
+
+**The matches read again with the luck of their dice and seeds taken out** (2026-12-28, 17:30;
+`training/metrics/turn_selfplay_20261228/level.py`, whose coefficients come from the small
+loop's 27 matches of rounds 624 to 1,040; not registered, and it changes no verdict above):
+
+| network | as played | corrected |
+|---|---|---|
+| the third form | +174.7 ± 13.9 | +184.6 ± 11.6 |
+| the plain form | +157.4 ± 13.6 | +159.2 ± 11.0 |
+| round 1,040's, which they copy | +209.6 ± 14.6 | +210.1 ± 11.1 |
+
+**What a wider reading would bring,** on ten game-sides and without teaching: hexes within 5 of
+a changed unit read again 0.489 nats at 124 rows a decision, within 6 0.334 at 140, within 7
+0.270 at 157. A step's time goes with its rows, so each step out costs about an eighth more.

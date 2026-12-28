@@ -176,7 +176,9 @@ def verdict(out, rounds, adam):
             "cosine_with_other_rounds_unbiased": [float(of.mean()), float(of.std(ddof=1) / np.sqrt(len(of)))],
             "pace_against_today": [float(pace(everything, b) / pace(everything, TODAY)),
                                    float(np.sqrt((R - 1) / R * ((jack - jack.mean()) ** 2).sum()))],
-            "mean_square": float(own[b].mean())}
+            "mean_square": float(own[b].mean()),
+            "square_against_today": [float((own[b] / own[TODAY]).mean()),
+                                     float((own[b] / own[TODAY]).std(ddof=1) / np.sqrt(R))]}
         print(f"{b:10s}", result["weights"][b], flush=True)
     (out / "result.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
 

@@ -34,4 +34,36 @@ the less biased, is taken.
 
 ## Results
 
-(To be written as they come.)
+**Ended after four of the eight rounds: half of the question is answered, and the other
+half is out of this reading's reach** (2026-12-28, 17:45). I looked at the first four rounds
+(1033 to 1036) while the others were read.
+
+- **The noise is what the logs say.** The squared size of a round's gradient over all the
+  weights, in the optimizer's metric, against today's:
+
+  | weight | here, four rounds | the logs of 1,040 rounds |
+  |---|---|---|
+  | λ 1 | 3.35 ± 0.13 | 3.37 |
+  | 0.99, own (today) | 1 | 1 |
+  | 0.97, both | 0.332 ± 0.019 | 0.330 |
+  | 0.95, both | 0.209 ± 0.012 | 0.205 |
+
+  In the plain metric the same (3.22 ± 0.19, 0.331 ± 0.010, 0.211 ± 0.010). So with λ 0.95
+  over both estimates a round's push has 2.2 times less noise, in size.
+- **The signal cannot be read this way.** My arithmetic (an error of 0.25 on the ratio) took
+  the noise to be alike in all directions. It is not: the rounds share a few directions in
+  which each has a large push of random sign (in one matrix, `layers.4.linear1`, two rounds'
+  cosines are 0.45 in size). Over the network they scatter by 0.04 to 0.07 where the signal's
+  is under 0.001, and the ratios of the pace come out as −22 ± 8 and −28 ± 10: no reading at
+  all. Eight rounds would not change that, nor would leaving those directions out: by my
+  estimate about 0.003 a pair would be left, against a signal of 0.0003 to 0.0009.
+- **So the rule above decides nothing.** By its letter today's weight would stay whatever the
+  truth, for want of power. The signal kept (0.76 ± 0.07 of the unbiased lesson's for 0.95 with
+  both, 0.91 ± 0.05 for today's) stands on the logs alone, along 30 directions, and with the
+  noise it gives the 1.83 ± 0.09.
+- **What decides instead** is games: the small network's own games are played with λ 0.95 over
+  both estimates (`docs/turn_selfplay_prereg_20261228.md`), and the larger network's take what
+  that test bears out.
+
+The program ended by itself after round 1037, whose gradient it was kept from writing; the
+40 minutes left went to the next readings.
