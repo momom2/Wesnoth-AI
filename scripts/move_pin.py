@@ -24,9 +24,10 @@ of the one refuses the games that the other has played in the round. Such a
 change comes between two rounds, by hand.
 
 A program named after `--` has the card between the run's end and its start,
-for JOB_S at most, whatever comes of it. A display reset meanwhile writes
-LAUNCH_WAIT for the run, as one of the run's own does. With <new commit> the
-same as <its commit> that is all the stop is for.
+for JOB_S at most, or for the H hours that `--hours=H` before its name gives
+it, whatever comes of it. A display reset meanwhile writes LAUNCH_WAIT for the
+run, as one of the run's own does. With <new commit> the same as <its commit>
+that is all the stop is for.
 
 Refused, with nothing touched, unless the run is at work from the clean
 commit named, with no STOP and no LAUNCH_WAIT and no other program like this
@@ -276,9 +277,9 @@ def go_on(worktree: Path, old: str, new: str, stopped: Path) -> int:
     return 3
 
 
-def job(cmd, run: Path) -> None:
+def job(cmd, run: Path, seconds: float) -> None:
     """The program `cmd` run once the run has ended, its words in this one's log, and every process of it ended after
-    JOB_S. Not started where another STOP stands by then: a person may want the card, or the run has halted."""
+    `seconds`. Not started where another STOP stands by then: a person may want the card, or the run has halted."""
     while not wait(ended, SAY_S):
         say("the run's programs are alive: waiting on")
     if not_to_remove(run, going_back=False):
@@ -288,10 +289,10 @@ def job(cmd, run: Path) -> None:
     began = time.time()
     p = subprocess.Popen(cmd, stdout=sys.stdout.fileno(), stderr=subprocess.STDOUT)
     try:
-        say(f"the program ended rc={p.wait(JOB_S)}")
+        say(f"the program ended rc={p.wait(seconds)}")
     except subprocess.TimeoutExpired:
         kill_tree(p)
-        say(f"the program was cut at {JOB_S / 60:.0f} min")
+        say(f"the program was cut at {seconds / 60:.0f} min")
     resets = display_resets_since(began, strict=True)
     if resets:
         why = reset_reason(resets, "the program that had the card at a stop")
@@ -303,7 +304,9 @@ def job(cmd, run: Path) -> None:
 def main() -> int:
     sys.stdout.reconfigure(errors="backslashreplace")
     worktree, old, new, run, why = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4]), sys.argv[5]
-    cmd = sys.argv[7:]
+    cmd, seconds = sys.argv[7:], JOB_S
+    if cmd and cmd[0].startswith("--hours="):
+        seconds = 3600 * float(cmd.pop(0).removeprefix("--hours="))
     assert min(len(old), len(new)) >= 8 and worktree.is_dir() and run.is_dir() and sys.argv[6:7] in ([], ["--"])
     no = refusal(worktree, old, new, run)
     if no:
@@ -315,7 +318,7 @@ def main() -> int:
     say("STOP written")
     if cmd:
         try:
-            job(cmd, run)
+            job(cmd, run, seconds)
         except Exception:                   # noqa: BLE001 - whatever failed, the run must start again
             say("an error at the program's turn, the run starts again:\n" + traceback.format_exc())
     return go_on(worktree, old, new, run)

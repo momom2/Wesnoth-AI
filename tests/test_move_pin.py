@@ -433,6 +433,8 @@ PROGRAMS = {
     "it ends": (MOVED, True, "", {"closing": 1.0}),
     "it fails": (MOVED, True, "sys.exit(3)", {}),
     "it outlasts its time": (MOVED, True, "time.sleep(60)", {"job_s": 2.0}),
+    "it has more hours than others": (MOVED, True, "time.sleep(3); (t / 'late').write_text('done')",
+                                      {"job_s": 1.0, "hours": ["--hours=0.01"]}),
     "it cannot be started": (MOVED, False, None, {}),
     "the commit stays": ((0, True, "old", "old", "", False), True, "", {"the_same_commit": True}),
     "the commit stays and the run halts itself on the way": (
@@ -449,7 +451,8 @@ def test_a_program_has_the_card_between_the_runs_end_and_its_start(name, tmp_pat
     want, runs, does, how = PROGRAMS[name]
     python = [sys.executable, "-c", PROGRAM + (does or ""), str(tmp_path / "teaching")]
     cmd = ["no_such_program_here"] if does is None else python
-    assert play({**how, "program": ["--", *cmd]}, tmp_path, monkeypatch) == want
+    assert play({**how, "program": ["--", *how.get("hours", []), *cmd]}, tmp_path, monkeypatch) == want
+    assert (tmp_path / "teaching" / "late").exists() == bool(how.get("hours"))
     note = tmp_path / "teaching" / "program"
     assert note.exists() == runs
     if runs:

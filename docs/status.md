@@ -18,8 +18,9 @@ where things stand.
   alone on the training's effectiveness and speed and on better algorithms
   for self-play (their words: CLAUDE.md, "Rulings in force"). The order of the
   work, what each piece should bring and the test that tells:
-  `docs/work_plan_20261228.md`. What it rests on: four readings of where the
-  time goes (`training/metrics/speed_survey_20261228/`), measurements of how
+  `docs/work_plan_20261228.md`. What it rests on: five readings of where the
+  time goes and what a step of self-play learns
+  (`training/metrics/speed_survey_20261228/`), measurements of how
   noisy the lesson is (`training/metrics/lesson_noise_20261228/`) and a summary
   of the literature (`docs/literature_20261228.md`). The first piece is a
   network that reads a turn's board once and not at every decision, tested on

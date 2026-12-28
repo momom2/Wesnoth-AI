@@ -17,6 +17,8 @@ choice was: far from any gain, the lesson's squared size is almost all noise.
 | Where does the win estimate change? | Ends of turn 37% of the squared changes, moves 41%, attacks 17%, recruits 5% | `td_shares.py` |
 | How much of a change is real? (does it hold until the game's end) | attacks 0.81 ± 0.03, moves 0.64 ± 0.02, recruits 0.60 ± 0.04, ends of turn 0.64 ± 0.01 | `td_truth.py` |
 | Teaching from part of the decisions, drawn by the size of their lesson: how much noisier? (809,558 decisions) | half 1.003 times, 35% 1.04, 25% 1.18, 20% 1.36, 15% 1.73, 10% 2.56 | `subsample.py` |
+| The same on the larger network's own games (52,138 decisions), whose choices are more open | half 1.04 times, 35% 1.21, 25% 1.57, 15% 2.57 | `subsample.py`, `subsample_turns.py` |
+| Leaving out whole turns, when the turn is the unit | Small network: half of the cost 1.12 times the noise, 35% 1.45. Larger network: 70% 1.10, half 1.42. A turn nearly always holds some decision that matters | `subsample_turns.py` |
 | Is the simple size (weight times surprise) the true one? | It follows the true size of the gradient at 0.99 (correlation of the logarithms, 1,623 decisions). At a quarter of the decisions the true size would give 1.15 times the noise where the simple one gives 1.25 | `grad_parts.py`, `data/grad_parts.jsonl.gz` |
 | How much of the lesson passes through the memory? | 0.6% of the squared gradient | the same |
 | Copying: the move that was played, or the teacher's whole law? | The whole law cuts the squared gradient at the outputs by 3.3 to 4.3 times on each of ten game-sides, the larger network's average at step 10,000 against the small network | `soft_noise.py`, `data/soft_noise.jsonl.gz` |
@@ -29,9 +31,14 @@ choice was: far from any gain, the lesson's squared size is almost all noise.
   whose bias is known from the third and fourth rows: a third of each change of
   the win estimate is taken back later, so a low λ teaches a real but smaller
   and slightly wrong lesson.
-- **A quarter of the decisions** carries most of the lesson, so the backward
-  pass can leave the others out, by a rule that is unbiased (each kept decision
-  divided by its chance of being kept).
+- **A part of the decisions** carries most of the lesson, so the backward pass
+  can leave the others out, by a rule that is unbiased (each kept decision
+  divided by its chance of being kept). For the larger network that part is about
+  35 to 50%, not the quarter that the small one's games allow: at 35% a round
+  would teach about 1.6 times more an hour (its pass a third as long, 21% more
+  noise).
+- **Leaving out whole turns** gives little: where a turn is computed at once,
+  almost all of them are worth their backward pass.
 - **For copying** (B): the played move is one draw from a law that the teacher's
   network can write down whole.
 

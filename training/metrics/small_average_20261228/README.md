@@ -14,9 +14,9 @@ every 16 rounds.
 sixteen, 19 networks, widened to the inputs of round 1040
 (`tools/widen_unit_rows.py`; `average.py` beside this file). On held-out games
 its distance from the networks that played them is about half that of round
-1040's or round 1024's network, and its win estimate's squared error is a little
-larger (0.436 against 0.424 and 0.426 over 3,657 decisions): it is a network
-that plays, not a broken one.
+1040's or round 1024's network (0.053 nats a decision against 0.107 and 0.097,
+over 4,956 decisions), and its win estimate's squared error is the same (0.427
+for all three): it is a network that plays, not a broken one.
 
 **The matches,** 800 decisive games each:
 
