@@ -558,6 +558,11 @@ The user's, with dates. Ask before acting against one.
 - **CI has no GPU and no corpora,** so the CUDA tests and the tests that
   read replay or imitation data skip there. The HIP tests
   (`tests/test_hip_kernels.py`) run on the desktop under the ROCm venv.
+- **A new or changed kernel passes on the processor before the card runs
+  it.** `tests/host_kernels.py` builds the HIP kernels' own sources with
+  clang and ends a check that touches memory outside its tensors, which on
+  the card can take a restart of the machine to mend
+  (`tests/test_host_kernels.py`, in CI too).
 
 ## Working style
 
