@@ -65,6 +65,17 @@ the players'; the lesson's noise at each λ; and how much of a change of the est
 that is, still there at the end of the game, by kind of move, for the critic and for the players'
 estimates.
 
+**The λ that goes with it**, written at 21:25 with the run at step 34 of 1,240 and nothing read since its
+start: the lowest one that makes up no more than today's lesson does. A lower λ credits a move with more of
+what the estimate thinks, and the share of the credit that is then wrong was reckoned from the logs for the
+mean of both sides' estimates (`../speed_survey_20261228/algorithm.md`, 3.8): 15% of its squares at λ 0.97,
+25 ± 9% at 0.95, 34% at 0.93, 45% at 0.9. It goes as the estimate's own error, so for the critic these are
+scaled by its own part over the players' 0.166. The λ is where the scaled share crosses the 25% of the
+self-play test's lesson, by straight lines between the four, rounded up to a hundredth and not under 0.9:
+0.92 for an own part of 0.11, 0.91 for 0.10, 0.90 for 0.09 or less. Then `read_lesson.py` has to agree: at
+that λ, along the critic's own changes at attacks and at moves, the credit gives 0.85 to 1.15 times what the
+plain result gives; if not, the next λ above at which it does.
+
 **My forecast:** 0.11 ± 0.02 at the twin positions, most of the gain in the first five turns,
 where the players' estimate hardly knows the factions' chances.
 
