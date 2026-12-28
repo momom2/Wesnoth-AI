@@ -807,7 +807,7 @@ def test_the_value_cross_entropy_projects_the_result_on_the_atoms():
     first, 0 the middle of an odd count); one between two atoms shares it in
     proportion. Lowering the cross-entropy moves the law's expectation
     toward the result."""
-    from tools.pg_game_pass import value_cross_entropy
+    from wesnoth_ai.pg_loss import value_cross_entropy
     K = VALUE_N_ATOMS
     torch.manual_seed(0)
     logits = torch.randn(4, K)

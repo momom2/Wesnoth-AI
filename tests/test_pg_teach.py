@@ -90,12 +90,12 @@ def test_the_teaching_pass_is_the_gradient_of_the_played_actions_log_probability
     estimate from the players is 0 and the cross-entropy is minus the mean
     log probability."""
     from helpers.pg_games import side_forwards
-    from tools.pg_game_pass import GamePassConfig, value_cross_entropy
+    from tools.pg_game_pass import GamePassConfig
     from tools.pg_pass import load_network
     from tools.pg_positions import positions_of, read_record, result_path
     from tools.pg_teach import TeachPass, round_games, step_readings
     from wesnoth_ai.param_groups import group_of, named_model_parameters
-    from wesnoth_ai.pg_loss import action_log_probs
+    from wesnoth_ai.pg_loss import action_log_probs, value_cross_entropy
     games, run = _run_dir(tmp_path, 1)
     records, players = round_games(run, 1, 1)
     assert len(records) == 3 and set(players.values()) == {games.sha256}
