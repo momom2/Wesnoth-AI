@@ -219,7 +219,8 @@ class TurnLayout:
     fresh_start: np.ndarray             # [n] per decision, the first of the rows that enter with it
     fresh_count: np.ndarray             # [n] how many they are; 0 at a turn's first decision (hex_refresh.py)
     actor: np.ndarray                   # [n * A_max] per decision, padded with its end_turn row
-    hex: np.ndarray                     # [n * H_max] per decision, each hex's row in force
+    hex_at: np.ndarray                  # [hex rows] each one's offset, in the stream's order
+    hex_row: np.ndarray                 # [n * H_max] per decision, each hex's row in force, by its number in hex_at; 0 beyond
     glob: np.ndarray                    # [n]
     actor_kind: np.ndarray              # [n, A_max]
     sizes: List[Tuple[int, int, int]]   # per decision (U, R, H), its whole observation's
@@ -314,17 +315,17 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     actor_kinds = np.full((n, A_max), actor_kind.END_TURN, dtype=np.int64)
     actor_kinds[a < (U + R)[:, None]] = actor_kind.RECRUIT
     actor_kinds[a < U[:, None]] = actor_kind.UNIT
-    hexes = np.repeat(end[:, None], H_max, axis=1)
+    hex_row = np.zeros((n, H_max), dtype=np.int64)
     row_base = _exclusive_cumsum(np.array([len(t.hex_death) for t in turns], dtype=np.int64))[:-1]
     in_force = np.concatenate(hex_rows).astype(np.int64)
     if in_force.size and in_force.min() < 0:
         raise ValueError("a hex of a decision has no row in force")
-    hexes[np.arange(H_max) < H[:, None]] = hex_at[in_force + np.repeat(row_base[turn_of], H)]
+    hex_row[np.arange(H_max) < H[:, None]] = in_force + np.repeat(row_base[turn_of], H)
     return TurnLayout(
         src=src, kind=rows_kind, age=rows_age, life=life,
         cu_seqlens=_exclusive_cumsum(lengths), max_len=int(lengths.max()),
         closing=((at[last, _CLOSING][:, None] + np.arange(k, dtype=np.int64)[None, :]).reshape(-1)
                  if closing else None),
         fresh_start=at[:, _HEX].copy(), fresh_count=np.where(first, 0, counts[:, :_CLOSING].sum(axis=1)),
-        actor=actor.reshape(-1), hex=hexes.reshape(-1), glob=at[:, _GLOBAL].copy(), actor_kind=actor_kinds,
+        actor=actor.reshape(-1), hex_at=hex_at, hex_row=hex_row.reshape(-1), glob=at[:, _GLOBAL].copy(), actor_kind=actor_kinds,
         sizes=[(int(u), int(r), int(h)) for u, r, h in zip(U, R, H)], turn_of=turn_of, A_max=A_max, H_max=H_max)

@@ -35,6 +35,29 @@ def look_up(table: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
     return rows.view(*index.shape, table.shape[1])
 
 
+class _Rows(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x, index):
+        ctx.save_for_backward(index)
+        ctx.rows = x.shape[0]
+        return x.index_select(0, index)
+
+    @staticmethod
+    def backward(ctx, grad):
+        index, = ctx.saved_tensors
+        times = torch.zeros(ctx.rows, dtype=torch.int64, device=index.device).index_add_(0, index, torch.ones_like(index))
+        in_order = grad.index_select(0, torch.argsort(index, stable=True))
+        return torch.segment_reduce(in_order.float(), "sum", lengths=times).to(grad.dtype), None
+
+
+def take_rows(x: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
+    """`x.index_select(0, index)` for an `index` that reads rows many times: the
+    gradients of a row's reads are added in the order of the reads, by one
+    thread a number (SegmentReduce.cu), so the sum comes out the same each
+    time."""
+    return _Rows.apply(x, index)
+
+
 class Table(nn.Embedding):
     """An embedding whose rows are read by `look_up`."""
 

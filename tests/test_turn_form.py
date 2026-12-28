@@ -200,9 +200,13 @@ def test_the_closing_block_takes_the_memory_rows_place():
 
 # ---- the hexes brought up to date before the heads ---------------------------
 
-def test_the_refresh_begins_as_nothing_and_reads_the_rows_that_entered_with_the_decision():
-    encoder, _, plain = _pair(layers=2)
-    _, _, whole = _pair(layers=2, refresh=True)
+@pytest.mark.parametrize("pointer", [0, 8])
+def test_the_refresh_begins_as_nothing_and_reads_the_rows_that_entered_with_the_decision(pointer, monkeypatch):
+    """The scores of whole turns against each decision's own: its hexes brought
+    up to date by an attention over the rows that entered with it, then the
+    heads' two maps. Outputs and gradients."""
+    encoder, _, plain = _pair(layers=2, weapon_target=pointer)
+    _, _, whole = _pair(layers=2, refresh=True, weapon_target=pointer)
     turns = sorted(_suite().turns, key=len)[-3:]
     memory = _some_memory(plain, len(turns))
     without, _, layout = _read(encoder, plain, turns, memory)
@@ -210,29 +214,50 @@ def test_the_refresh_begins_as_nothing_and_reads_the_rows_that_entered_with_the_
     assert torch.equal(out.target_logits, without.target_logits)
 
     layer, seen = whole.hex_refresh, []
-    torch.nn.init.normal_(layer.out.weight, generator=torch.Generator().manual_seed(1))
-    layer.register_forward_hook(lambda _, inputs, output: seen.append((*inputs, output)))
+    maps = [layer.out.weight, layer.out.bias, *([whole.weapon_k_proj.weight] if pointer else [])]
+    with torch.no_grad():
+        for i, w in enumerate(maps):
+            w.normal_(std=0.1, generator=torch.Generator().manual_seed(1 + i))
+    heads = whole.turn_heads
+    monkeypatch.setattr(whole, "turn_heads", lambda x, *rest: seen.append(x) or heads(x, *rest))
+    grad = torch.enable_grad
+    monkeypatch.setattr(torch, "no_grad", grad)
     out, _, _ = _read(encoder, whole, turns, memory)
-    (hexes, fresh, got), = seen
+    monkeypatch.undo()
+    x, = seen
     born = births(torch.from_numpy(layout.life))
     before = np.concatenate([[0], np.cumsum(np.bincount(layout.turn_of))])
-    for i, (_, _, H) in enumerate(layout.sizes):
-        t = layout.turn_of[i]
+    actors, rows_of = (torch.from_numpy(a).view(layout.decisions, -1) for a in (layout.actor, layout.hex_row))
+    weigh = torch.Generator().manual_seed(9)
+    mine, theirs = [], []
+    for i, (U, R, H) in enumerate(layout.sizes):
+        A, t = U + R + 1, layout.turn_of[i]
+        hexes = x[torch.from_numpy(layout.hex_at)[rows_of[i, :H]]]
         lo, hi = layout.cu_seqlens[t:t + 2]
         entered = lo + torch.nonzero(born[lo:hi] == i - before[t])[:, 0]
         entered = entered[torch.from_numpy(layout.age)[entered] == 1]               # not the closing block
-        if i == before[t]:
-            assert torch.equal(got[i], hexes[i])
-            continue
-        with torch.no_grad():
-            rows = layer.norm(fresh.rows[entered])
-            q = layer.query(layer.norm(hexes[i, :H])).view(H, layer.heads, -1).transpose(0, 1)
-            k, v = (f(rows).view(len(rows), layer.heads, -1).transpose(0, 1) for f in (layer.key, layer.value))
+        if i > before[t]:
+            fresh = layer.norm(x[entered])
+            q = layer.query(layer.norm(hexes)).view(H, layer.heads, -1).transpose(0, 1)
+            k, v = (f(fresh).view(len(fresh), layer.heads, -1).transpose(0, 1) for f in (layer.key, layer.value))
             read = torch.softmax(q @ k.transpose(1, 2) / math.sqrt(q.shape[-1]), -1) @ v
-            want = hexes[i, :H] + layer.out(read.transpose(0, 1).reshape(H, -1))
-        assert torch.allclose(got[i, :H], want, atol=1e-5)
-        assert not torch.allclose(got[i, :H], hexes[i, :H], atol=1e-2)
-    assert not torch.allclose(out.target_logits, without.target_logits, atol=1e-2)
+            hexes = hexes + layer.out(read.transpose(0, 1).reshape(H, -1))
+        want = whole.target_q_proj(x[actors[i, :A]]) @ whole.target_k_proj(hexes).T / math.sqrt(whole.d_model)
+        assert torch.allclose(out.target_logits[i, :A, :H], want, atol=1e-5)
+        assert torch.allclose(want, without.target_logits[i, :A, :H], atol=1e-3) == (i == before[t])
+        pairs = [(out.target_logits[i, :A, :H], want)]
+        if pointer:
+            pairs.append((out.weapon_k[i, :H], whole.weapon_k_proj(hexes)))
+            assert torch.allclose(*pairs[-1], atol=1e-5)
+        for a, b in pairs:
+            w = torch.randn(a.shape, generator=weigh)
+            mine.append((a * w).sum())
+            theirs.append((b * w).sum())
+    weights = [x, *layer.parameters(), whole.target_k_proj.weight, *([whole.weapon_k_proj.weight] if pointer else [])]
+    grads = [torch.autograd.grad(sum(scores), weights, retain_graph=True) for scores in (mine, theirs)]
+    most = max(float(g.abs().max()) for g in grads[1])
+    assert all(float(g.abs().max()) > 1e-4 * most for w, g in zip(weights, grads[1]) if w is not layer.key.bias)
+    assert all(torch.allclose(a, b, atol=1e-6 * most, rtol=1e-4) for a, b in zip(*grads))
 
 
 # ---- a player's open turns ---------------------------------------------------

@@ -22,9 +22,27 @@ from wesnoth_ai.hex_refresh import HexRefresh
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
-from wesnoth_ai.packed_trunk import EmbeddedStreams, WindowHeadIndex
+from wesnoth_ai.packed_trunk import EmbeddedStreams
 from wesnoth_ai.tables import look_up
 from wesnoth_ai.turn_rows import N_AGES, NEAR, TurnBuilder, TurnLayout, TurnRows, turn_layout
+
+
+@dataclass
+class TurnHeadIndex:
+    """Where the heads read each decision's rows in the trunk's outputs of the
+    rows that enter with the decisions (int64 views on the device but for the
+    kinds and sizes)."""
+    actor: torch.Tensor                 # [n * A_max]
+    glob: torch.Tensor                  # [n]
+    start: torch.Tensor                 # [n] the first of the rows that enter with the decision
+    count: torch.Tensor                 # [n] how many the hexes read of them (hex_refresh.py): none at a turn's first one
+    most: int                           # the largest count
+    actor_kind: torch.Tensor            # [n, A_max], on the host
+    sizes: List[Tuple[int, int, int]]
+    A_max: int
+    H_max: int
+    hex_at: Optional[torch.Tensor] = None       # [hex rows] each one's offset
+    hex_row: Optional[torch.Tensor] = None      # [n * H_max] each hex's row in force, by its number in hex_at
 
 
 @dataclass
@@ -40,8 +58,7 @@ class TurnIndex:
     cu_host: List[int]
     max_len: int
     closing: Optional[torch.Tensor]
-    heads: Optional[WindowHeadIndex]
-    fresh: Optional[Tuple[torch.Tensor, torch.Tensor, int]] = None      # a Fresh but for its rows
+    heads: Optional[TurnHeadIndex]
     kept: Optional[object] = None           # a turn_cache.TurnCache's rows, which the new ones read besides
 
 
@@ -49,15 +66,15 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
     """One host-to-device copy of every array of `layout`, split into views."""
     closing = layout.closing if layout.closing is not None else np.zeros(0, dtype=np.int64)
     parts = [layout.src, layout.kind, layout.age, layout.life.astype(np.int64), layout.cu_seqlens, closing,
-             layout.actor, layout.hex, layout.glob, layout.fresh_start, layout.fresh_count]
+             layout.actor, layout.glob, layout.fresh_start, layout.fresh_count, layout.hex_at, layout.hex_row]
     flat = to_device(torch.from_numpy(np.concatenate(parts)), device)
-    src, kind, age, life, cu, close, actor, hexes, glob, start, count = torch.split(flat, [len(p) for p in parts])
-    heads = WindowHeadIndex(actor=actor, hex=hexes, glob=glob, actor_kind=torch.from_numpy(layout.actor_kind),
-                            sizes=layout.sizes, A_max=layout.A_max, H_max=layout.H_max)
+    src, kind, age, life, cu, close, actor, glob, start, count, hex_at, hex_row = torch.split(flat, [len(p) for p in parts])
+    heads = TurnHeadIndex(actor=actor, glob=glob, start=start, count=count, most=int(layout.fresh_count.max()),
+                          actor_kind=torch.from_numpy(layout.actor_kind), sizes=layout.sizes, A_max=layout.A_max,
+                          H_max=layout.H_max, hex_at=hex_at, hex_row=hex_row)
     return TurnIndex(src=src, kind=kind, age=age, life=life.to(torch.int32), cu_seqlens=cu.to(torch.int32),
                      cu_host=layout.cu_seqlens.tolist(), max_len=layout.max_len,
-                     closing=close if layout.closing is not None else None, heads=heads,
-                     fresh=(start, count, int(layout.fresh_count.max())))
+                     closing=close if layout.closing is not None else None, heads=heads)
 
 
 def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False) -> TurnLayout:
