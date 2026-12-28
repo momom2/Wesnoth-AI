@@ -472,18 +472,10 @@ def _one(out, b):
 
 # ---- the whole laws ---------------------------------------------------------
 
-def _laid_out(out):
-    """Whole turns' outputs with each decision's own hexes, as a player's are."""
-    import dataclasses
-    b, a = torch.meshgrid(*map(torch.arange, out.actor_logits.shape), indexing="ij")
-    return dataclasses.replace(out, target_logits=target_logits_for(out, b, a), hex_row=None, target_q=None, target_k=None,
-                               weapon_k=None if out.weapon_k is None else out.weapon_k[out.hex_row])
-
-
 def _joint(out, masks):
     """Per decision the legal actions and their probabilities, as the server enumerates them."""
     from wesnoth_ai.server_priors import start_priors
-    compact, _ = start_priors(_laid_out(out), masks).finish()
+    compact, _ = start_priors(out, masks).finish()
     return [({k: i for i, k in enumerate(zip(c.actor.tolist(), c.kind.tolist(), c.target.tolist(), c.weapon.tolist()))},
              np.asarray(c.prior, dtype=np.float64)) for c in compact]
 

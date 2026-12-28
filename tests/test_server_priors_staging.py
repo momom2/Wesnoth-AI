@@ -56,6 +56,29 @@ def test_two_phase_api_carries_extras_in_the_same_transfer():
     assert extras[1].shape == tuple(padded.value_logits.shape)
 
 
+def test_a_row_for_every_actor_slot_gives_the_same_entries():
+    """`priors_outputs` on the staging of a captured graph's static shapes,
+    where every actor slot has a row, and on `start_priors`' own, where only
+    the actors that may act have one."""
+    from wesnoth_ai.server_priors import PendingPriors, _stage_masks, _stage_rows, priors_outputs
+    policy, encs, packs, _ = _batch()
+    with torch.no_grad():
+        padded = policy._inference_model.forward_padded(encs)
+        sizes = padded.type_logits.shape[1], padded.target_logits.shape[2], 2, padded.weapon_logits.shape[2]
+        got = []
+        for stage in (_stage_masks, _stage_rows):
+            layout, host, capacity = stage(packs, *sizes, False)
+            out, flat = priors_outputs(padded, layout.torch_views(host), capacity)
+            got.append((layout, PendingPriors(flat, out, len(packs), capacity, 0, torch.device("cpu")).finish()[0]))
+    (slots, a), (rows, b) = got
+    acting = sum(int(p.actor_mask.sum()) for p in packs)
+    assert rows.torch_views(torch.zeros(rows.nbytes, dtype=torch.uint8))["row_b"].shape == (acting,)
+    assert acting < len(packs) * sizes[0] and rows.nbytes < slots.nbytes
+    for x, y in zip(a, b, strict=True):
+        _same_compact(x, y)
+        assert len(x.actor)
+
+
 def test_capacity_counted_from_bits_bounds_the_legal_entries():
     from wesnoth_ai.server_priors import _legal_capacity, batched_priors
     policy, encs, packs, _ = _batch()
