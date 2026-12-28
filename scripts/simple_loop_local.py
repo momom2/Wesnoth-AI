@@ -28,7 +28,9 @@ One round is one optimizer step:
    counting for --lam times the one before it (generalised advantage
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
-   side's latest one, sign turned. Under --played-memories the
+   side's latest one, sign turned; under --critic it is that of a network
+   which only training uses and which sees the whole board
+   (tools/critic.py). Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
    and not two. A pass starts at the loss scale at which the round before's
@@ -55,7 +57,7 @@ The run resumes from its own markers (`r0007_play.done`, `r0007_pass.done`,
 `r0007_step.done`, `m0024_match.done`): the same command again goes on
 where it stopped, a match from the games on disk, a pass from its partial
 save (round_0007/grad.partial.pt, tools/pg_game_pass.py). A start with
-another --lam or --both-estimates, or on other code (a pin moved by hand:
+another --lam, --both-estimates or --critic, or on other code (a pin moved by hand:
 scripts/move_pin.py deletes the save), refuses that save and the
 run stops: remove the save to run the pass from its start, and under
 --copies-in-queue the LAUNCH_WAIT that this stop wrote. A STOP file in
@@ -103,7 +105,7 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --recompute-layers-from, --turn-rows and
+other options may change, --lam, --both-estimates, --critic, --recompute-layers-from, --turn-rows and
 --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
@@ -430,6 +432,7 @@ class Loop:
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
                     "--lam", str(self.a.lam)]
                    + (["--both-estimates"] if self.a.both_estimates else [])
+                   + (["--critic", str(self.a.critic)] if self.a.critic is not None else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
@@ -468,6 +471,7 @@ class Loop:
             weight = reading.get("weight") or {}
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
+                    "critic": reading.get("critic"),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
@@ -623,6 +627,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--both-estimates", action="store_true",
                     help="the pass's value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned (a change is a numbered departure)")
+    ap.add_argument("--critic", type=Path, default=None, metavar="CHECKPOINT",
+                    help="the pass's value estimate of a decision is this critic's (a change is a numbered departure)")
     ap.add_argument("--games", type=int, default=GAMES)
     ap.add_argument("--past-games", type=int, default=PAST_GAMES)
     ap.add_argument("--match-every", type=int, default=MATCH_EVERY)
@@ -687,6 +693,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lr must be positive")
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
+    if args.critic is not None and (args.both_estimates or not args.critic.is_file()):
+        ap.error("--critic names a checkpoint, and is not for --both-estimates")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
     if not args.play_cut_min > PLAY_DRAIN_MIN:
@@ -718,7 +726,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.keep_awake:
         keep_awake()
     log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}"
-                  f"{' over both sides estimates' if args.both_estimates else ''}, "
+                  f"{' over both sides estimates' if args.both_estimates else ''}"
+                  f"{f' over the estimates of {args.critic}' if args.critic is not None else ''}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), a match every {args.match_every} rounds, python "
                   f"{args.python}, tools {args.tools_python}"

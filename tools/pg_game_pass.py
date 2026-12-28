@@ -27,7 +27,9 @@ it: the weight is less noisy, and the gradient is biased by whatever the
 readings get wrong. With `both_estimates` the reading v_t is the mean of the
 side's own and of the other side's latest one, sign turned
 (`both_sides_estimates`, wesnoth_ai/pg_loss.py): both are functions of the
-history before a_t, so at lam = 1 the first sum stays unbiased.
+history before a_t, so at lam = 1 the first sum stays unbiased. With `critic`
+v_t is the estimate of a network that training alone uses and that sees the
+whole board (tools/critic.py), read by the pass before its first group.
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
@@ -139,6 +141,8 @@ grad.pt holds:
                      the head's expectation against z, before the step
     weight           lam, both_estimates, the weights' mean square and what it
                      is at lam = 1 over the side's own estimates
+    critic           its file's digest and its estimates' mean squared error
+                     against z; None without one
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -167,6 +171,7 @@ from torch.utils.checkpoint import checkpoint
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from tools.critic import CriticReader, estimates_of  # noqa: E402
 from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
@@ -215,6 +220,7 @@ class GamePassConfig:
     value_loss: bool = True                 # train the value head on z (module docstring)
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
+    critic: Optional[str] = None            # v_t is the estimate of this checkpoint's critic (tools/critic.py)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
@@ -318,6 +324,9 @@ class GamePass:
                                      unit_row_version=self.encoder.unit_row_version, near=self.model.turn_form,
                                      pool=pool)
         cuda = device.type == "cuda"
+        self.critic, self.critic_facts = {}, None          # its estimates by game, side and place in the log
+        if config.critic is not None:
+            self._read_critic(Path(config.critic), pool)
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
@@ -343,11 +352,28 @@ class GamePass:
         out): the checkpoint's own (`own_sides`)."""
         return own_sides(facts, self.checkpoint_sha256, self.config.slots, self.config.procedure)
 
+    def _read_critic(self, path: Path, pool) -> None:
+        """The critic's estimate at each decision the pass trains."""
+        from tools.eval_provenance import file_sha256
+        t0 = time.time()
+        ck = torch.load(path, map_location="cpu", weights_only=True)
+        sides: Dict[str, Tuple[int, ...]] = {}
+        for g in self.sides:
+            sides[g.file] = (*sides.get(g.file, ()), g.side)
+        self.critic = estimates_of(CriticReader(ck, self.device, fp16=self.config.fp16), ck, self.records, sides, pool)
+        errors = [(v - self.z[GameSide(game, side)]) ** 2 for game, by_side in self.critic.items()
+                  for side, read in by_side.items() for v in read.values()]
+        self.critic_facts = {"sha256": file_sha256(path), "squared_error": sum(errors) / len(errors)}
+        log.info("the critic read %d decisions in %.0f s", len(errors), time.time() - t0)
+
     def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
         """The weight of each decision of one game-side, in play order
-        (`lambda_weights`, over `both_sides_estimates` when asked)."""
+        (`lambda_weights`, over the critic's estimates or
+        `both_sides_estimates` when asked)."""
         v = [p.v for p in rows]
-        if self.config.both_estimates:
+        if self.critic_facts is not None:
+            v = [self.critic[side.file][side.side][p.index] for p in rows]
+        elif self.config.both_estimates:
             other = self.loader.side(side.file, 3 - side.side)
             v = both_sides_estimates([(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
         return lambda_weights(v, self.z[side], self.config.lam)
@@ -634,6 +660,7 @@ class GamePass:
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
                        "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
+            "critic": self.critic_facts,
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
             "rate": {"decisions_per_second": decisions / max(spent, 1e-9), "seconds": spent},
@@ -659,7 +686,7 @@ class GamePass:
 
 SUMMARY_KEYS = ("game_sides", "games", "decisions", "shadow", "skipped_sides", "norm", "norm_by_group", "finite",
                 "groups",
-                "replay", "value", "weight", "loss_scale", "seconds", "rate", "peak_memory_mb",
+                "replay", "value", "weight", "critic", "loss_scale", "seconds", "rate", "peak_memory_mb",
                 "checkpoint_sha256", "config")
 
 
@@ -723,6 +750,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
+    ap.add_argument("--critic", type=Path, default=None, metavar="CHECKPOINT",
+                    help="the value estimate of a decision is this critic's, a network that sees the whole board "
+                         "(tools/critic.py)")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -732,6 +762,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
+    if args.critic is not None and args.both_estimates:
+        ap.error("--critic and --both-estimates each name a decision's value estimate")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -747,6 +779,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
+                            critic=None if args.critic is None else str(args.critic),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])

@@ -190,6 +190,17 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
         _args(tmp_path, "--lam", "1.5")
 
 
+def test_a_critic_reaches_the_pass_and_not_beside_both_sides_estimates(tmp_path):
+    critic = tmp_path / "critic.pt"
+    critic.write_bytes(b"a network")
+    fake = FakeTools()
+    assert _loop(tmp_path, fake, "--max-rounds", "1", "--critic", str(critic)).run() == 0
+    assert _flag(dict(fake.calls)["round 1 pass"], "--critic") == str(critic)
+    for refused in (["--critic", str(critic), "--both-estimates"], ["--critic", str(tmp_path / "none.pt")]):
+        with pytest.raises(SystemExit):
+            _args(tmp_path, *refused)
+
+
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):
     """A pass that an exact check refuses writes STOP and ends the run. With
     STOP gone, the run goes on at that pass: no game is played again and no

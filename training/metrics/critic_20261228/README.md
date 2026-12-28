@@ -16,7 +16,7 @@ bound; my guess for a learned one is 1.3 to 1.5).
 
 ## The critic
 
-- **What it reads** (`tools/critic_data.py`): each decision from its side's view with the fog off,
+- **What it reads** (`tools/critic.py`): each decision from its side's view with the fog off,
   so every unit, the other side's faction, its gold, income and upkeep. A network used only in
   training may see the full state (user ruling 2026-10-19). A side's turn is read as one sequence,
   as the players read it (`wesnoth_ai/turn_form.py`), and by itself: no memory of earlier turns,

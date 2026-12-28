@@ -19,8 +19,7 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(REPO), str(REPO / "tools"), str(REPO / "training" / "metrics" / "win_ceiling_20261228")]
 
 from read_twins import pairs, table  # noqa: E402
-from tools.critic_data import Every, open_turns, turns_in_order  # noqa: E402
-from tools.critic_teach import CriticReader  # noqa: E402
+from tools.critic import CriticReader, OfSides, idle_processes, open_turns, turns_in_order  # noqa: E402
 from tools.pg_positions import RECORD_SUFFIX, read_record  # noqa: E402
 from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from wesnoth_ai.pg_records import decisions_of  # noqa: E402
@@ -50,7 +49,7 @@ def at_twins(args, device) -> None:
         reader, turns = CriticReader(ck, device), []
         for r in rows:
             rec = read_record(args.stored / r["game"])
-            [turn] = open_turns(rec, r["game"], lambda ts, at=r["fork"]: [next(k for k, t in enumerate(ts) if at in t)], ck)
+            [turn] = open_turns(rec, r["game"], lambda _, ts, __, at=r["fork"]: [next(k for k, t in enumerate(ts) if at in t)], ck)
             assert turn.side == r["side"]
             turns.append(turn)
         out[path.stem] = [float(v[r["fork"] - t.first]) for r, t, v in zip(rows, turns, reader.values(turns))]
@@ -70,7 +69,7 @@ def at_twins(args, device) -> None:
 
 def at_games(args, device) -> None:
     ck = torch.load(args.critics[0], map_location="cpu", weights_only=True)
-    reader = CriticReader(ck, device)
+    reader, pool = CriticReader(ck, device), idle_processes(args.workers)
     args.out.mkdir(parents=True, exist_ok=True)
     for folder in args.games:
         dst = args.out / f"{folder.parent.name}_{folder.name}.npz"
@@ -93,7 +92,7 @@ def at_games(args, device) -> None:
                     columns[name].append(np.asarray(x, dtype=np.float32 if name in ("critic", "v", "both", "z", "logp") else np.int32))
             waiting.clear()
 
-        for g, (path, turns) in enumerate(zip(paths, turns_in_order(paths, Every(), ck, args.workers))):
+        for g, (path, turns) in enumerate(zip(paths, turns_in_order(paths, OfSides(), ck, pool))):
             waiting.append((g, path, turns))
             if len(waiting) == 16:
                 flush()
