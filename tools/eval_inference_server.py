@@ -161,8 +161,13 @@ class EvalInferenceClient:
         rid = self._rid
         self._rid += 1
         with stage("pack"):
-            served = self._served_keys(items)
-            request = encode_request(items, prefix=(KIND_INFER, rid, len(items)), served=served)
+            if self.hello.get("turn_form"):
+                from tools.serve_turns import encode_turn_request
+                served, self._holds = None, True
+                request = encode_turn_request(items, prefix=(KIND_INFER, rid, len(items)))
+            else:
+                served = self._served_keys(items)
+                request = encode_request(items, prefix=(KIND_INFER, rid, len(items)), served=served)
         try:
             with stage("round_trip"):
                 self._conn.send_bytes(request)
@@ -583,6 +588,9 @@ def server_hello(spec, checkpoint_sha256: str, encoder, model, *, device: str, b
         "relevant_set_version": int(getattr(encoder, "relevant_set_version", 1)),
         "unit_row_version": int(getattr(encoder, "unit_row_version", 1)),
         "memory_slots": int(getattr(model, "memory_slots", 0) or 0),
+        # The network reads a side's turn as one sequence: another player and
+        # another request (tools/turn_player.py, tools/serve_turns.py).
+        "turn_form": bool(getattr(model, "turn_form", False)),
         "type_to_id": dict(encoder.unit_type_to_id),
         "faction_to_id": dict(encoder.faction_to_id),
     }
@@ -788,6 +796,12 @@ def main(argv: List[str]) -> int:
             log.info("packed compile warmup: %s", model.warmup_packed_compile())
             compiled = True
     packed_embed = bool(args.packed_embed and packed)
+    if model.turn_form:
+        if args.graphed or not args.server_memory:
+            raise SystemExit("a turn-form network is served by tools/serve_turns.py, which keeps the turns and the "
+                             "memories: not with --graphed or --no-server-memory")
+        args.rust_stage = args.pipelined = False
+        log.info("a turn-form network: each decision is one forward over its side's turn so far (tools/serve_turns.py)")
     rust_stage = bool(args.rust_stage)
     if rust_stage and not cuda:
         # The Rust stage writes the embedded path's buffers (stage_raws's
@@ -801,7 +815,10 @@ def main(argv: List[str]) -> int:
                     "Python path serves")
         rust_stage = False
     memory = None
-    if args.server_memory and int(getattr(model, "memory_slots", 0) or 0):
+    if model.turn_form:
+        from tools.serve_turns import TurnStore
+        memory = TurnStore(model, device)
+    elif args.server_memory and int(getattr(model, "memory_slots", 0) or 0):
         from tools.serve_stage import ServerMemory
         memory = ServerMemory(model, device)
     graphed = None
@@ -832,7 +849,11 @@ def main(argv: List[str]) -> int:
                          priors_only=bool(args.priors_only), bf16_residual=bf16_residual,
                          fused_relu=fused_relu, fp8=fp8, fp16=fp16, pipelined=bool(args.pipelined))
     listener = pipe_listener()
-    infer_fn = _model_infer_fn(server, rust_stage=rust_stage, memory=memory)
+    if model.turn_form:
+        from tools.serve_turns import turn_infer_fn
+        infer_fn = turn_infer_fn(server, memory)
+    else:
+        infer_fn = _model_infer_fn(server, rust_stage=rust_stage, memory=memory)
     profiler = None
     if args.profile_batches > 0:
         from tools.server_profile import BatchProfiler

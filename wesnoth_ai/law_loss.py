@@ -26,7 +26,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from wesnoth_ai.host_copy import host_buffer, to_device
+from wesnoth_ai.host_copy import host_buffer, to_device, to_host
 from wesnoth_ai.model_output import weapon_logits_for, weapon_slots
 from wesnoth_ai.own_loss import _log_softmax_masked
 from wesnoth_ai.packed_trunk import FlatLayout
@@ -222,12 +222,12 @@ def laws_of(out, choices: Sequence[Choices], batch: ChoiceBatch) -> List[Law]:
     n_rows = [len(c.row_actor) for c in choices]
     counts = {"actor": [int(c.actor_ok.sum()) for c in choices], "type": [int(c.type_ok.sum()) for c in choices],
               "weapon": [int(c.hit_weapons.sum()) for c in choices]}
-    per_row = batch.row_ok.sum(dim=1).cpu().numpy()
+    per_row = to_host(batch.row_ok.sum(dim=1)).numpy()
     ends = np.cumsum([0] + n_rows)
     counts["target"] = [int(per_row[lo:hi].sum()) for lo, hi in zip(ends[:-1], ends[1:])]
     flat = {"actor": q.actor[batch.actor_ok], "type": q.type[batch.type_ok], "target": q.target[batch.row_ok],
             "weapon": q.weapon[q.weapon_ok]}
-    flat = {k: np.split(t.detach().cpu().numpy().astype(np.float16), np.cumsum(counts[k])[:-1]) for k, t in flat.items()}
-    value = F.log_softmax(out.value_logits.float(), dim=-1).detach().cpu().numpy().astype(np.float16)
+    flat = {k: np.split(to_host(t.detach()).numpy().astype(np.float16), np.cumsum(counts[k])[:-1]) for k, t in flat.items()}
+    value = to_host(F.log_softmax(out.value_logits.float(), dim=-1).detach()).numpy().astype(np.float16)
     return [Law(actor=flat["actor"][i], type=flat["type"][i], target=flat["target"][i], weapon=flat["weapon"][i],
                 value=value[i]) for i in range(len(choices))]

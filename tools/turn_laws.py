@@ -32,6 +32,7 @@ from tools.pg_game_pass import game_records  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_positions import positions_of, read_record  # noqa: E402
 from tools.turn_data import SideKey, law_file, write_laws  # noqa: E402
+from wesnoth_ai.host_copy import to_device  # noqa: E402
 from wesnoth_ai.law_loss import Law, choices_of, laws_of, stage_choices  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 
@@ -69,7 +70,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--limit", type=int, default=0, help="read this many game-sides at most")
     ap.add_argument("--seed", type=int, default=20261228, help="the order of the game-sides")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    turn_data.copies_in_queue_option(ap)
     args = ap.parse_args(argv)
+    turn_data.hold_the_mode(args)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -111,13 +114,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             at = [len(walks[i].laws) for i in live]
             raws = [walks[i].raws[t] for i, t in zip(live, at)]
             choices = [walks[i].choices[t] for i, t in zip(live, at)]
-            here = torch.tensor(live, device=device)
+            here = to_device(torch.tensor(live), device)
             mems = MemoryBatch(padded=memory.index_select(0, here), counts=[slots] * len(live))
             with model.autocast_with_copy(device.type, torch.float16 if fp16 else None, fp16):
                 out = model.forward_embedded(encoder.embed_staged(encoder.stage_raws(raws, device=device)), memory=mems,
                                              packed=True)
             batch = stage_choices(choices, out.actor_logits.shape[1], out.target_logits.shape[2], device)
-            kept = torch.tensor([walks[i].shadow[t] for i, t in zip(live, at)], device=device)[:, None, None]
+            kept = to_device(torch.tensor([walks[i].shadow[t] for i, t in zip(live, at)]), device)[:, None, None]
             memory.index_copy_(0, here, torch.where(kept, mems.padded, out.memory_padded))
             for i, law in zip(live, laws_of(out, choices, batch)):
                 w = walks[i]

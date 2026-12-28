@@ -54,6 +54,14 @@ _HEX, _UNIT, _RECRUIT, _SIGHTING, _MEMORY, _GLOBAL, _END, _CLOSING = range(8)
 
 
 @dataclass
+class TurnStep:
+    """What one decision adds to its turn."""
+    raw: object                         # a RawEncoded whose hex fields hold the new hex rows alone
+    hex_rows: np.ndarray                # int32 [H]: the turn's hex row in force for each hex of the observation, in its order
+    dead: np.ndarray                    # int32: the turn's hex rows that stop counting with it
+
+
+@dataclass
 class TurnRows:
     """One turn: per decision the rows that enter with it, and for each hex
     row of the turn (numbered in order of entry) when it stops counting."""
@@ -72,27 +80,35 @@ class TurnRows:
                    + (0 if r.sight_type_ids is None else r.sight_type_ids.shape[0]) + 2 for r in self.raws)
 
 
+def rows_of(steps: Sequence[TurnStep]) -> TurnRows:
+    """The turn whose decisions added `steps`, in order."""
+    death = np.full(sum(s.raw.hex_xs.shape[0] for s in steps), NEVER, dtype=np.int64)
+    for d, step in enumerate(steps):
+        death[step.dead] = d
+    return TurnRows(raws=[s.raw for s in steps], hex_rows=[s.hex_rows for s in steps], hex_death=death)
+
+
 class TurnBuilder:
     """A turn's rows, built decision by decision (`add`). `near`: how far
     from a changed unit the hexes are read again."""
 
     def __init__(self, near: int = NEAR):
         self.near = int(near)
-        self._raws: List = []
-        self._hex_rows: List[np.ndarray] = []
-        self._death: List[np.ndarray] = []
+        self.steps: List[TurnStep] = []
         self._n_rows = 0
         self._last = None                               # the last decision's own RawEncoded
         self._row_at = np.full(_SPAN * _SPAN, -1, dtype=np.int32)       # the hex row in force by the hex's key
 
     def __len__(self) -> int:
-        return len(self._raws)
+        return len(self.steps)
 
-    def add(self, raw) -> None:
-        d = len(self._raws)
+    def add(self, raw) -> TurnStep:
+        """The next decision, whose whole observation is `raw`: what it adds."""
+        d = len(self.steps)
         if d >= NEVER - 1:
             raise ValueError(f"a turn of more than {NEVER - 1} decisions")
         keys = _keys(raw.hex_xs, raw.hex_ys)
+        dead = np.zeros(0, dtype=np.int32)
         if d == 0:
             new = np.ones(len(keys), dtype=bool)
         else:
@@ -100,24 +116,19 @@ class TurnBuilder:
             replaced = self._row_at[keys[new]]
             left = _keys(self._last.hex_xs, self._last.hex_ys)
             left = left[~np.isin(left, keys, assume_unique=True)]
-            gone = np.concatenate([replaced[replaced >= 0], self._row_at[left]])
-            whole = np.concatenate(self._death)
-            whole[gone] = d
-            self._death = [whole]
+            dead = np.concatenate([replaced[replaced >= 0], self._row_at[left]])
             self._row_at[left] = -1
         n_new = int(new.sum())
         self._row_at[keys[new]] = np.arange(self._n_rows, self._n_rows + n_new, dtype=np.int32)
         self._n_rows += n_new
-        self._death.append(np.full(n_new, NEVER, dtype=np.int64))
-        self._hex_rows.append(self._row_at[keys])
-        self._raws.append(_with_hexes(raw, new))
         self._last = raw
+        step = TurnStep(raw=_with_hexes(raw, new), hex_rows=self._row_at[keys], dead=dead)
+        self.steps.append(step)
+        return step
 
     def rows(self) -> TurnRows:
         """The turn so far."""
-        death = np.concatenate(self._death) if self._death else np.zeros(0, dtype=np.int64)
-        self._death = [death]
-        return TurnRows(raws=list(self._raws), hex_rows=list(self._hex_rows), hex_death=death.copy())
+        return rows_of(self.steps)
 
 
 def _keys(xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
@@ -220,10 +231,12 @@ class TurnLayout:
 
 
 def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
-                closing: bool = True) -> TurnLayout:
+                closing: bool = True, last_only: bool = False) -> TurnLayout:
     """The layout of `turns`, whose decisions' raws the caller stages in the
     same order, turn after turn. `slots`: the memory's rows, the same for
-    every turn; `closing`: whether the turns' memories are written."""
+    every turn; `closing`: whether the turns' memories are written;
+    `last_only`: the heads read each turn's last decision alone (a player
+    that decides there), so the layout's decisions are the turns."""
     n_of = np.array([t.decisions for t in turns], dtype=np.int64)
     if not len(turns) or n_of.min() < 1:
         raise ValueError("a turn holds at least one decision")
@@ -282,8 +295,15 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     life = life_codes(np.repeat(births.reshape(-1), flat), death)
 
     lengths = np.bincount(turn_of, weights=counts.sum(axis=1), minlength=len(turns)).astype(np.int64)
+    rows_kind = np.repeat(np.tile(kinds, n), flat)
+    rows_age = np.repeat(ages.reshape(-1), flat)
+    hex_rows = [h for t in turns for h in t.hex_rows]
+    if last_only:                                                # the heads' decisions, from here on
+        hex_rows, counts, at, turn_of = [hex_rows[i] for i in np.flatnonzero(last)], counts[last], at[last], turn_of[last]
+        last = np.ones(len(turns), dtype=bool)
+    n = len(hex_rows)
     U, R = counts[:, _UNIT], counts[:, _RECRUIT]
-    H = np.array([len(h) for t in turns for h in t.hex_rows], dtype=np.int64)
+    H = np.array([len(h) for h in hex_rows], dtype=np.int64)
     A_max, H_max = int(U.max() + R.max() + 1), int(H.max())
     end = at[:, _END]
     a = np.arange(A_max, dtype=np.int64)[None, :]
@@ -293,12 +313,12 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     actor_kinds[a < U[:, None]] = actor_kind.UNIT
     hexes = np.repeat(end[:, None], H_max, axis=1)
     row_base = _exclusive_cumsum(np.array([len(t.hex_death) for t in turns], dtype=np.int64))[:-1]
-    in_force = np.concatenate([h for t in turns for h in t.hex_rows]).astype(np.int64)
+    in_force = np.concatenate(hex_rows).astype(np.int64)
     if in_force.size and in_force.min() < 0:
         raise ValueError("a hex of a decision has no row in force")
     hexes[np.arange(H_max) < H[:, None]] = hex_at[in_force + np.repeat(row_base[turn_of], H)]
     return TurnLayout(
-        src=src, kind=np.repeat(np.tile(kinds, n), flat), age=np.repeat(ages.reshape(-1), flat), life=life,
+        src=src, kind=rows_kind, age=rows_age, life=life,
         cu_seqlens=_exclusive_cumsum(lengths), max_len=int(lengths.max()),
         closing=((at[last, _CLOSING][:, None] + np.arange(k, dtype=np.int64)[None, :]).reshape(-1)
                  if closing else None),

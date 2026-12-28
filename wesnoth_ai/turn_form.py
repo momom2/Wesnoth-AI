@@ -56,9 +56,9 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
                      closing=close if layout.closing is not None else None, heads=heads)
 
 
-def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True) -> TurnLayout:
+def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False) -> TurnLayout:
     """`turn_rows.turn_layout` with the model's tables of kinds."""
-    return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing)
+    return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing, last_only=last_only)
 
 
 def whole_turn(raws: Sequence, near: Optional[int] = None) -> TurnRows:

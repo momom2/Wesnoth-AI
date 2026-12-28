@@ -14,8 +14,10 @@ float16, in the order of law_loss.Choices.
 """
 from __future__ import annotations
 
+import argparse
 import itertools
 import multiprocessing as mp
+import os
 import sys
 from collections import OrderedDict
 from concurrent.futures import ProcessPoolExecutor
@@ -33,6 +35,20 @@ from wesnoth_ai.law_loss import Choices, Law, choices_of  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey  # noqa: E402
 from wesnoth_ai.turn_form import whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import NEAR, TurnRows  # noqa: E402
+
+def copies_in_queue_option(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--copies-in-queue", action="store_true",
+                    help="the runner gave this process the settings of that mode (scripts/unwaited.py): refuse others")
+
+
+def hold_the_mode(args) -> None:
+    """Under --copies-in-queue, no start with other settings of the runtime."""
+    if args.copies_in_queue:
+        from scripts.local_machine import copies_in_queue_refusal
+        why = copies_in_queue_refusal(os.environ)
+        if why:
+            raise SystemExit(why)
+
 
 _FACTORS = ("actor", "type", "target", "weapon")
 SideKey = Tuple[str, int]               # (game, side)

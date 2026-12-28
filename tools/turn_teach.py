@@ -41,8 +41,9 @@ from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_game_pass import game_records  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
-from tools.turn_data import SideKey, SideTurn, TurnLoader, TurnSide, law_file  # noqa: E402
-from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
+from tools.turn_data import (SideKey, SideTurn, TurnLoader, TurnSide, copies_in_queue_option,  # noqa: E402
+                             hold_the_mode, law_file)
+from wesnoth_ai.host_copy import copy_into, to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import law_kl, stage_choices, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
@@ -165,8 +166,8 @@ class Teaching:
     # ---- the state ---------------------------------------------------------
     def _load(self, state: Dict) -> None:
         for p, x, a, y in zip(self.params, state["params"], self.average, state["average"], strict=True):
-            p.data.copy_(x)
-            a.copy_(y)
+            copy_into(p.data, x)
+            copy_into(a, y)
         self.model.weights_changed()
         self.opt.load_state_dict(state["opt"])
         self.step_done = int(state["step"])
@@ -217,8 +218,8 @@ class Teaching:
             scale = self.scale.scale if self.walk.fp16 else 1.0
             (total * (scale / n)).backward()
             grads = [p.grad for p in self.params if p.grad is not None]
-            norm = torch.linalg.vector_norm(torch.stack(torch._foreach_norm(grads)))
-            if math.isfinite(float(norm)):
+            norm = float(to_host(torch.linalg.vector_norm(torch.stack(torch._foreach_norm(grads)))))
+            if math.isfinite(norm):
                 break
             self.opt.zero_grad(set_to_none=True)
             self.scale.overflowed()
@@ -234,7 +235,7 @@ class Teaching:
         torch._foreach_lerp_(self.average, [p.detach() for p in self.params], 1 - keep)
         r = [float(x) / n for x in to_host(sums)]
         return {"step": self.step_done, "decisions": n, "lr": lr, "kl": r[0], "value_kl": r[1], "value_se": r[2],
-                "teacher_value_se": r[3], "grad_norm": float(norm) / scale}
+                "teacher_value_se": r[3], "grad_norm": norm / scale}
 
     def probe(self) -> None:
         """The held-out game-sides' readings, for the weights and for their
@@ -324,7 +325,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--minutes", type=float, default=0.0, help="stop after this long (0: at --steps)")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    copies_in_queue_option(ap)
     args = ap.parse_args(argv)
+    hold_the_mode(args)
     args.out.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(args.out / "teach.log", encoding="utf-8")])

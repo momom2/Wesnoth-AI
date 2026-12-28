@@ -171,6 +171,21 @@ _MASK_NAMES = tuple(f for f, _ in MASK_FIELDS)
 _PARITY_NAMES = tuple(f for f, _ in PARITY_FIELDS)
 
 
+def raw_and_masks(scalars: Sequence[int], vals: Sequence[Optional[np.ndarray]]) -> Tuple[RawEncoded, PackedMasks]:
+    """A leaf's RawEncoded (the numeric streams alone) and PackedMasks from
+    its scalars (our and their faction, the hex subset's flag, the masks'
+    units, recruits and hexes) and its arrays in `ALL_FIELDS`' order."""
+    our_f, their_f, subset, n_units, n_recruits, n_hexes = scalars
+    n_raw, n_mask, n_parity = len(RAW_FIELDS), len(MASK_FIELDS), len(PARITY_FIELDS)
+    raw = RawEncoded(
+        hex_positions=None, unit_positions=None, unit_ids=None, recruit_types=None,
+        our_faction_id=our_f, their_faction_id=their_f, hex_subset=bool(subset),
+        **dict(zip(_RAW_NAMES, vals[:n_raw])),
+        **dict(zip(_PARITY_NAMES, vals[n_raw + n_mask:n_raw + n_mask + n_parity])))
+    return raw, PackedMasks(n_units=n_units, n_recruits=n_recruits, n_hexes=n_hexes,
+                            **dict(zip(_MASK_NAMES, vals[n_raw:n_raw + n_mask])))
+
+
 def decode_request(buf, offset: int = 0) -> List[Tuple]:
     """Server side: what `leaf_wire.unpack_request` returns, from a
     buffer `encode_request` wrote: per leaf (RawEncoded, PackedMasks),
@@ -178,17 +193,10 @@ def decode_request(buf, offset: int = 0) -> List[Tuple]:
     game-side's first decision). The RawEncoded carries only the
     numeric streams. A leaf whose memory the server keeps carries a
     `ServedMemory` (client -1: the server's side) as its state."""
-    n_raw, n_mask, n_parity = len(RAW_FIELDS), len(MASK_FIELDS), len(PARITY_FIELDS)
     out: List[Tuple] = []
     for scalars, vals in decode_bundle(buf, len(REQUEST_SCALARS), len(ALL_FIELDS), offset):
-        memory_k, our_f, their_f, subset, n_units, n_recruits, n_hexes, key, version = scalars
-        raw = RawEncoded(
-            hex_positions=None, unit_positions=None, unit_ids=None, recruit_types=None,
-            our_faction_id=our_f, their_faction_id=their_f, hex_subset=bool(subset),
-            **dict(zip(_RAW_NAMES, vals[:n_raw])),
-            **dict(zip(_PARITY_NAMES, vals[n_raw + n_mask:n_raw + n_mask + n_parity])))
-        masks = PackedMasks(n_units=n_units, n_recruits=n_recruits, n_hexes=n_hexes,
-                            **dict(zip(_MASK_NAMES, vals[n_raw:n_raw + n_mask])))
+        memory_k, key, version = scalars[0], scalars[-2], scalars[-1]
+        raw, masks = raw_and_masks(scalars[1:-2], vals)
         if memory_k < 0:
             out.append((raw, masks))
         elif key >= 0:
