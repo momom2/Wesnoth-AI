@@ -46,7 +46,15 @@ Measured with `dots.py` and `layout.py`, on kernels written for the purpose; the
 4. **The lanes of a wave must read whole lines.** Kernels whose lanes each read another row of
    the weights ran at a tenth to a third of the card's rate.
 5. **Loads must go out together.** A loop that waits for one load before it sends the next runs
-   at a quarter to a half of the rate, whatever its arithmetic.
+   at a quarter to a half of the rate, whatever its arithmetic. The sums over all rows (the
+   weights' gradients) held at 7.8 TFLOP/s until sixteen rows' loads went out together: 163 → 110
+   ms a group of the small network.
+6. **Scalar operands reach further than the vector cache does.** With 16 products to a 64-byte
+   line, operands from a region of 8 KB, 512 KB, 4 MB and 64 MB ran at 14.3, 11.9, 10.1 and 3.5
+   TFLOP/s through the scalar cache and at 12.1, 11.1, 10.6 and 3.8 through the vector one.
+7. **With other tiles beside each other in the grid, rows an exact multiple of 2,048 bytes apart
+   are the better ones.** Moving each row on by 256 bytes, the usual remedy for point 3, made the
+   larger network's sums over the hidden rows 35 to 50% slower.
 
 ## The attention
 
@@ -59,17 +67,55 @@ they were before the turn form.
 - **Right on the card** (`result/attention_check.txt`): within 1e-3 of float32 where the bounds
   are 1e-2 and 2e-2, a player's rows decision by decision the same bits as the whole turn's.
 - **On real turns of the self-play test,** 11,241 rows a batch, milliseconds a layer
-  (`result/attention_lives.txt`; two runs of each, in turn):
+  (`result/attention_lives.txt`; two runs of each, in turn, and one of the merged code):
 
   | network | forward, before | now | backward, before | now |
   |---|---|---|---|---|
-  | small: 12 heads of 32 | 1.29 | 1.12 | 5.35 | 3.89 |
-  | larger: 16 heads of 64, distance term | 5.66 | 4.33 | 27.08 | 23.03 |
-  | larger, with the heads first (from the table above) | | 3.24 | | 19.27 |
+  | small: 12 heads of 32 | 1.29 | 1.12 | 5.35 | 3.74 |
+  | larger: 16 heads of 64, distance term | 5.66 | 3.23 | 27.08 | 19.19 |
+
+  One head's blocks side by side, as at first, it was 1.12 and 3.89, 4.33 and 23.03.
 
 - **The learning pass over the bed's 48 games** (`result/attention_pass.json`, before the heads
   went first): 101.1 s against 108.1, 1.91 and 1.88 ms a decision in the last two groups against
   2.06 and 2.02, the same memory, the gradient 0.9% from the old kernels'.
 - **Tried and dropped:** rocBLAS's kernels with their work groups held on one compute unit
   instead of two (one bit of each kernel's descriptor, in a copy of the library): 108.7 and
-  109.6 s a pass against 108.0 and 108.3, the same bits.
+  109.6 s a pass against 108.0 and 108.3, the same bits. (That the library reads the copy: with
+  the variable naming an empty folder a product fails.)
+
+## The products, the norms and the weights' gradients
+
+`wesnoth_ai/hip_trunk.py` has them and `wesnoth_ai/turn_trunk.py` runs a network's layers by them:
+seven launches a layer forward and ten backward, where torch's operations take about sixteen and
+forty-seven. A linear's bias, the ReLU after it, the residual sum before a norm and the ReLU's mask
+on the way back are each part of the kernel beside them. The weights are laid out for the kernels
+once a step, once for each direction.
+
+- **Right on the card:** each kernel within 2e-3 of the same in float32 at its first use in a
+  process, or torch's operations take over; a gradient taken twice is the same to the bit; a player
+  that adds a decision's rows and a pass over the whole turn compute them alike.
+- **A group of four batches, forward and back,** milliseconds, with the new attention in both
+  (`result/trunk_group.json`; 4 of a wave's inputs a lane for the small network, 8 for the larger):
+
+  | network | torch's operations | the kernels |
+  |---|---|---|
+  | small | 628 | 486 |
+  | larger | 1,256 | 1,065 |
+
+- **A server's batch,** milliseconds, two runs of each in turn (`result/trunk_serve.json`):
+
+  | network, players | torch's operations | the kernels |
+  |---|---|---|
+  | small, 16 | 16.6, 16.6 | 13.3, 13.4 |
+  | small, 64 | 48.9, 48.7 | 37.6, 37.7 |
+  | larger, 13 | 74.1, 74.0 | 54.7, 54.8 |
+  | larger, 32 | 175.0, 174.9 | 131.1, 131.1 |
+
+- **The learning pass over the bed's 48 games,** two runs of each in turn (`result/trunk_pass.json`):
+  98.6 and 99.0 s before, 80.5 and 80.9 s now; in the last of its four groups 1.86 and 1.88 ms a
+  decision against 1.45 and 1.45; 1,254 MB of the card at most against 1,373. Its gradient is 1.2%
+  from the old kernels' (float16's rounding) and the same to the bit in its two runs. So the part is
+  merged (0.69.0).
+- **Tried and dropped:** eight outputs a lane; six inputs a lane (7.8 TFLOP/s where four ran at 11.6);
+  hidden rows moved on by 256 bytes; one operand shared through `row_share`.

@@ -10,3 +10,7 @@ C:\Users/momom2/wt/bed\wesnoth_ai\__init__.py
 C:\Users/momom2/wt/scalar\wesnoth_ai\__init__.py
 12 heads of 32, 11241 rows a batch: forward 1.119 ms a layer (fastest 1.087), backward 3.889 (fastest 3.692)
 16 heads of 64 with the term, 11241 rows a batch: forward 4.320 ms a layer (fastest 4.311), backward 23.018 (fastest 22.998)
+with the heads first in the grid (the merged code):
+C:\Users/momom2/wt/scalar\wesnoth_ai\__init__.py
+12 heads of 32, 11241 rows a batch: forward 1.119 ms a layer (fastest 1.078), backward 3.741 (fastest 3.571)
+16 heads of 64 with the term, 11241 rows a batch: forward 3.228 ms a layer (fastest 3.212), backward 19.189 (fastest 19.124)
