@@ -136,7 +136,8 @@ Steps 1 to 3 come before the first Claude Code session that touches a key.
      since device 0 is the CPU's integrated GPU.
    - **Kernels.** ROCm on Windows has no fused attention for RDNA2.
      `wesnoth_ai/hip_kernels.py` compiles its own kernels at first use,
-     with the hiprtc that ships in the wheel.
+     with the hiprtc that ships in the wheel, and keeps them compiled in
+     `%USERPROFILE%\.cache\wesnoth_ai\kernels` (it may be deleted at any time).
    - **Matches.** Pass `--infer-fp16` with `--shared-inference`: this card
      runs bf16 matmuls at a fifth of fp16's rate.
    - **Stage 1** runs with `scripts/selfplay_t1_local.py`.

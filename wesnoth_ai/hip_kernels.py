@@ -43,7 +43,9 @@ kernels here compile to the instructions they had before it
 Build: hiprtc (shipped with the ROCm runtime) compiles the source for
 the device's architecture on first use, and the HIP module API loads
 it; both are reached through ctypes, so no host compiler is needed (the
-local machine has none). The launch goes on torch's current stream. On
+local machine has none). The compiled code is kept in the folder KEPT for
+the processes that follow: compiling takes one some 4 s, and a round of
+self-play starts four. The launch goes on torch's current stream. On
 first use per device the kernels are checked against
 F.scaled_dot_product_attention in float32 on fixed problems, with the
 caller's autocast off (the first use can come inside an fp16 autocast,
@@ -56,12 +58,14 @@ from __future__ import annotations
 
 import ctypes
 import glob
+import hashlib
 import logging
 import math
 import os
 import sys
 import threading
-from typing import Dict, Optional, Tuple
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 
 import torch
 import torch.nn.functional as F
@@ -336,15 +340,20 @@ def _source() -> str:
 # The HIP runtime and hiprtc through ctypes
 # ---------------------------------------------------------------------
 
-def _rocm_library(names) -> Optional[ctypes.CDLL]:
-    """The first of `names` that loads: by name (the copy torch already
-    loaded), then from the ROCm SDK beside torch (the Windows wheels'
-    _rocm_sdk_core/bin, Linux's torch/lib)."""
-    loader = ctypes.WinDLL if sys.platform == "win32" else ctypes.CDLL
+def _beside_torch(pattern: str) -> List[str]:
+    """The libraries of that name in the ROCm SDK beside torch (the Windows
+    wheels' _rocm_sdk_core/bin, Linux's torch/lib)."""
     site = os.path.dirname(os.path.dirname(torch.__file__))
     dirs = [os.path.join(site, "_rocm_sdk_core", "bin"), os.path.join(os.path.dirname(torch.__file__), "lib")]
+    return [p for d in dirs for p in sorted(glob.glob(os.path.join(d, pattern)))]
+
+
+def _rocm_library(names) -> Optional[ctypes.CDLL]:
+    """The first of `names` that loads: by name (the copy torch already
+    loaded), then from beside torch."""
+    loader = ctypes.WinDLL if sys.platform == "win32" else ctypes.CDLL
     for pattern in names:
-        for candidate in [pattern] + [p for d in dirs for p in sorted(glob.glob(os.path.join(d, pattern)))]:
+        for candidate in [pattern] + _beside_torch(pattern):
             if "*" in candidate:
                 continue
             try:
@@ -362,9 +371,42 @@ _RTC_NAMES = ("hiprtc0*.dll", "libhiprtc.so")
 # two halves then serve two groups at once (training/metrics/compute_unit_mode_20261228/README.md).
 COMPILE_OPTIONS = ("-O3", "-mcumode")
 
+# Compiled kernels, a file for each source, options, architecture and compiler. It may be deleted at any time.
+KEPT = Path.home() / ".cache" / "wesnoth_ai" / "kernels"
+
+
+def _compiler() -> List[str]:
+    """Which compiler hiprtc is here: its libraries beside torch, by size and date. Empty where there are none."""
+    return [f"{p} {os.path.getsize(p)} {os.path.getmtime(p)}"
+            for pattern in (*_RTC_NAMES, "amd_comgr*.dll", "libamd_comgr.so*") for p in _beside_torch(pattern)]
+
 
 def compile_source(arch: str, source: str, name: str = "wesnoth_kernels.hip") -> bytes:
-    """`source` compiled by hiprtc for `arch`: the code object's bytes."""
+    """`source` compiled by hiprtc for `arch`: the code object's bytes, those that an earlier process kept (KEPT) if any."""
+    compiler = _compiler()
+    if not compiler:
+        return _compile(arch, source, name)
+    key = hashlib.sha256("\0".join([arch, *COMPILE_OPTIONS, *compiler, name, source]).encode()).hexdigest()
+    path = KEPT / f"{Path(name).stem}_{key[:32]}.bin"
+    try:
+        kept = path.read_bytes()
+        if hashlib.sha256(kept[32:]).digest() == kept[:32]:
+            return kept[32:]
+    except OSError:
+        pass
+    code = _compile(arch, source, name)
+    part = path.with_suffix(f".{os.getpid()}.part")
+    try:
+        KEPT.mkdir(parents=True, exist_ok=True)
+        part.write_bytes(hashlib.sha256(code).digest() + code)
+        os.replace(part, path)                              # whole, or not at all
+    except OSError as e:                                    # another process has it open, or no room: this one has its code
+        log.info("compiled kernels not kept (%s)", e)
+        part.unlink(missing_ok=True)
+    return code
+
+
+def _compile(arch: str, source: str, name: str) -> bytes:
     rtc = _rocm_library(_RTC_NAMES)
     if rtc is None:
         raise RuntimeError("hiprtc not found beside torch")
