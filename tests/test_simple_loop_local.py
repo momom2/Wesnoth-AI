@@ -250,6 +250,17 @@ def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 
 
+def test_the_natural_step_shortens_after_the_round_it_is_told(tmp_path):
+    (tmp_path / "grad_0001.pt").write_bytes(b"grad")
+    with pytest.raises(SystemExit):
+        _args(tmp_path, "--natural-kl-until", "2")
+    fake = FakeTools()
+    assert _loop(tmp_path, fake, "--max-rounds", "4", "--natural-kl", "1e-3", "--natural-kl-until", "2",
+                 "--natural-from", str(tmp_path)).run() == 0
+    kls = [float(_flag(dict(fake.calls)[f"round {k} step"], "--natural-kl")) for k in (1, 2, 3, 4)]
+    assert kls == pytest.approx([1e-3, 1e-3, 2e-3 / 3, 5e-4], rel=1e-3)
+
+
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):
     """A pass that an exact check refuses writes STOP and ends the run. With
     STOP gone, the run goes on at that pass: no game is played again and no
@@ -594,7 +605,7 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     for _, cmd in plain.calls:
         assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
                     "--log-memories", "--played-memories", "--stop-decided", "--critic-estimates",
-                    "--natural-kl", "--natural-from"} & set(cmd), cmd
+                    "--natural-kl", "--natural-from", "--moved-from"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):

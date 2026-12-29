@@ -48,8 +48,10 @@ One round is one optimizer step:
    is a natural step of that KL a decision instead, in the metric that the
    rounds' gradients tell (wesnoth_ai/natural_step.py), at first those of
    --natural-from; the pass reads the KL that the last such step had, and
-   the next one's length goes by it. The value head keeps Adam. A gradient
-   that is not finite stops the run.
+   the next one's length goes by it. Under --natural-kl-until N round k's KL
+   is N/k of it once k is past N: the noise's cost a round goes with the KL,
+   and the gain left falls as the network plays better (`kl_of_round`). The
+   value head keeps Adam. A gradient that is not finite stops the run.
 
 Before the first round and after every --match-every rounds,
 scripts/match_local.py reads the network as it trains (--sampled-candidate:
@@ -193,6 +195,13 @@ def round_dir(out: Path, k: int) -> Path:
 def checkpoint_of(out: Path, k: int) -> Path:
     """The network after round k (round 0: the start network's copy)."""
     return round_dir(out, k) / "pi.pt"
+
+
+def kl_of_round(k: int, kl: float, until: int) -> float:
+    """The KL of round k's natural step: `kl` until round `until` (0: for good), then falling as 1 / k. That is the best
+    course where a round gains g x and loses K x^2 at a step of length x, and g falls by e with every so many Elo
+    (training/metrics/speed_survey_20261228/algorithm.md, 5.2; docs/design_constants.md, "The natural step's KL")."""
+    return kl * min(1.0, until / k) if until else kl
 
 
 def blowup(norm: float, previous: List[float]) -> Optional[str]:
@@ -492,7 +501,7 @@ class Loop:
             cmd = (["tools/pg_adam_step.py", "--checkpoint", str(theta), "--grad", str(grad), "--lr", str(self.a.lr),
                     "--out", str(d / "pi.pt"), "--state-out", str(d / "adam.pt")]
                    + (["--state", str(state)] if k > 1 else [])
-                   + (["--natural-kl", str(self.a.natural_kl), "--natural-from",
+                   + (["--natural-kl", f"{kl_of_round(k, self.a.natural_kl, self.a.natural_kl_until):.4g}", "--natural-from",
                        *map(str, sorted(self.a.natural_from.glob("*.pt")))] if self.a.natural_kl else []))
             self.steps.check_stop(f"round {k} step")
             rc = self.runner(self.out, f"round {k} step", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
@@ -663,6 +672,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--natural-kl", type=float, default=0.0, metavar="KL",
                     help="the policy takes a natural step of this KL a decision each round, and --lr moves the value head "
                          "alone (0: Adam's step for all; a change is a numbered departure)")
+    ap.add_argument("--natural-kl-until", type=int, default=0, metavar="N",
+                    help="with --natural-kl: the KL holds to round N and is N/k of it at round k after that (0: it holds; "
+                         "a change is a numbered departure)")
     ap.add_argument("--natural-from", type=Path, default=None, metavar="DIR",
                     help="with --natural-kl: gradients of earlier rounds of the same network (grad_*.pt, each with its "
                          "pass's .json), from which the first step takes its metric")
@@ -752,6 +764,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lam must lie in 0..1")
     if args.natural_kl < 0 or bool(args.natural_kl) != (args.natural_from is not None and any(args.natural_from.glob("*.pt"))):
         ap.error("--natural-kl goes with --natural-from, a folder of earlier rounds' gradients")
+    if args.natural_kl_until < 0 or (args.natural_kl_until and not args.natural_kl):
+        ap.error("--natural-kl-until goes with --natural-kl")
     if args.critic is not None and not (args.both_estimates and (args.critic / "state.pt").is_file()):
         ap.error("--critic names a taught critic's folder, and goes with --both-estimates")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
@@ -788,6 +802,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         keep_awake()
     log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}"
                   f"{f' and a natural step of KL {args.natural_kl:g} for the policy' if args.natural_kl else ''}"
+                  f"{f', falling after round {args.natural_kl_until}' if args.natural_kl_until else ''}"
                   f", lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
                   f"{f' and those of the critic of {args.critic}' if args.critic is not None else ''}, "

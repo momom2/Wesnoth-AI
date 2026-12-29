@@ -9,16 +9,16 @@ natural one and not Adam's?
 all noise, and how the optimizer scales it decides how much noise a step carries for its progress. By the
 old small loop's own gradients a step by the two sides' covariances of each weight matrix carries 1.5 ± 0.2
 times Adam's progress for its noise where the loop rose (rounds 0 to 608), and 3.9 ± 1.2 times on the 400
-rounds where it stood level. One long such step from round 1,040's network, along the
-gradients of those 400 rounds, plays 20.9 ± 8.7 Elo above it (1,600 games), where Adam had gained nothing
-from them. That was a third of what the arithmetic promised. Whether many small steps gain is open.
+rounds where it stood level. One long such step from round 1,040's network, along the gradients of those
+400 rounds, plays 20.9 ± 8.7 Elo above it (1,600 games), where Adam had gained nothing from them. That was
+a third of what the arithmetic promised. Whether many small steps gain is open.
 
 **What runs.** The running test (`turn_selfplay_prereg_20261228.md`) stops after round 32 and its match,
 and a second line goes on from its network, in a folder of its own (`wesnoth_runs\small_natural`): rounds
 33 to 64 as the test would play them, with the same lesson, the same seeds, the same draws of past selves
 and the same matches. One thing differs:
 
-- **The policy's step.** `--natural-kl {KL}` in Adam's place, for all but the value and belief heads, which
+- **The policy's step:** `--natural-kl {KL}` in Adam's place, for all but the value and belief heads, which
   keep Adam at the test's rate. Its metric starts from the gradients of rounds 22 to 32 and takes in each
   round's after it (a weight of 0.98 a round).
 - **Its length** is about what Adam's steps in the running test come to. By the card, 7, 15 and 23 of its
@@ -27,12 +27,15 @@ and the same matches. One thing differs:
   0.0015. So both lines carry the policy about as far a round, and what differs is the direction. A longer
   step would suit a direction that is worth more: by the survey's balance the best length is 0.0024 where
   the natural step is worth 1.4 times Adam's, and 0.005 where it is worth twice. The shorter is taken.
+- **The length is kept by measuring it:** each pass reads one group of its games once more by the network
+  before the last step (a forward, about 1% of a round), and the next step goes by the KL that the last one
+  really had. The first step has only the rounds' gradients to go by and may be off by a half.
 
-The code is `exp/next-lesson` at {COMMIT} (CI run {CI}). Its trunk kernels are newer than the running
-test's: the arithmetic is the same but for rounding.
+The code is `exp/next-lesson` at {COMMIT} (CI run {CI}). Its kernels are newer than the running test's
+(0.69.0): the arithmetic is the same but for rounding, and a round takes less time.
 
-**Before the start** the card reads the KL that a step made on round 32's gradient really has on that
-round's games ({KLREAD}).
+**Before the start** a try on the card: a natural step along round 32's gradient, from the network that
+played it, has a KL of {KLREAD} on that round's games, where {KL} was asked for.
 
 **What decides.**
 
@@ -51,9 +54,9 @@ round's games ({KLREAD}).
 gives +25, +37 and +60 where the step is worth 1.4, 2 and 4 times Adam's for its noise; the long step's
 matches gave a third of the first order.
 
-**What it costs.** About four hours and a half of the card, by which the running test's end moves back.
+**What it costs.** About four hours of the card, by which the running test's end moves back.
 
-**What is read besides:** each round's stretch and rate (`natural` in `progress.jsonl`); after each leg
-the KL that a round's step really had; the matches against the reference beside the running test's.
+**What is read besides:** each round's KL, stretch and rate (`natural` in `progress.jsonl`), and the
+matches against the reference beside the running test's.
 
 ## Results

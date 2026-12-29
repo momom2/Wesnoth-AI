@@ -44,6 +44,7 @@ defended by experiment, the experiment goes in BACKLOG.md.
 - [`_T_CRIT` (tools/plan_tournament.py)](#_t_crit--2-337-3-20-4-172-5-161-toolsplan_tournamentpy)
 - [Search tempo bonus: `tempo_bonus`](#search-tempo-bonus-tempo_bonus-2026-09-04-default-is-00)
 - [Activation bytes per token (tools/sequence_timing.py)](#activation-bytes-per-token-toolssequence_timingpy-2026-10-13)
+- [The natural step's KL](#the-natural-steps-kl-2026-12-29)
 
 ---
 
@@ -406,3 +407,35 @@ Too low a figure keeps more steps than fit: the step runs out of device
 memory. Too high keeps fewer: slower, never wrong. Whichever figure is
 used, the numbers trained are the same (the recomputation restores the
 random state its forward drew from).
+
+## The natural step's KL (2026-12-29)
+
+`scripts/simple_loop_local.py --natural-kl 0.0025 --natural-kl-until 43` (`kl_of_round`): a step of KL 0.0025 a
+decision each round to round 43, then 0.0025 x 43 / k at round k. It is a course for the small network's self-play in
+the turn form, derived from the survey's balance (`training/metrics/speed_survey_20261228/algorithm.md`, 5.2). The
+balance is a model of the old loop's matches; no game has tested the course.
+
+**The balance** for rounds of 256 games, x the step's length in units of the running test's own (rate 1.41e-5), whose KL
+is 0.0015 along one round's gradient (`training/metrics/natural_step_20261229/README.md`):
+
+    dL = G w x e^(-(L - 195.1) / E) - D x^2     a round
+
+- D = 0.56 Elo: the noise's cost, the old loop's 0.28 at 128 games and rate 1e-5, times 1.41 squared. The KL goes with
+  x squared too, so a nat of noise costs 371 Elo.
+- G = 1.02 Elo: the gain at +195.1, where the old loop's cost and gain cancelled, times 1.41 for the rate, 1.41 for twice
+  the games and 1.83 for the lesson's pace. w is what the natural step is worth against Adam's.
+- E = 81 Elo: the gain falls by e with every so many.
+
+**The best course.** The best length at each level is x = G w e^(-(L - 195.1) / E) / (2 D). Put back, it gives
+e^(2 (L - 195.1) / E) growing in proportion to the rounds, and so a KL that falls as B / k with
+
+    B = E / 2 x 0.0015 / D = 0.109
+
+whatever w is: each time the rounds grow by e, the noise costs E / 2 Elo and the level, net of that, rises by E / 2.
+0.0025 x 43 = 0.1075. The KL of round k is the same for rounds of any size: B / k counts games on both sides.
+
+**Why these numbers** (`kl_course.py` beside the natural step's record): over 64, 128, 256 and 512 rounds from +190 the
+course stays within 3 Elo of the best one where w is 1.4 to 3, and within 5 where it is 1. With 22 in 43's place it loses
+up to 4, with 130 up to 18. A KL that stays at 0.0025 for good loses 46 Elo by round 512 where w is 1.4, and one of 0.0015
+loses 27. D and E are each known to about a third, so B may be off by half; at half or twice the best KL a round keeps
+91 or 83% of the best one's gain.
