@@ -44,3 +44,6 @@ in which a round's noise is about the same in every number:
 `other_players.py`: matches of several networks against one opponent on the same seeds, paired; and a loop's games against its past
 selves beside its matches against the reference. In the old loop the two agree (27,040 games); the line of December 29 gained in
 direct play and not against the reference (the run's document, "Round 20's network against other players").
+
+`where_won.py`: when and how a match's games are won and lost, and what their material says of it. `moves_by_value.py`: moves,
+attacks and recruits a turn by the mover's win estimate, over a loop's rounds (the run's document, "The quick win").

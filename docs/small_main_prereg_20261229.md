@@ -361,3 +361,19 @@ twenty to forty decisions take it back.** Elo a root nat along that direction, w
 - *What else it may be:* the noise of the steps costs against everyone (0.16 nats, some 29 Elo) where their gain need not count against everyone; the critic's false lesson of rounds 11 to 21. The games ended as decided are not enough: of those played out the side that was ahead lost 1.9 ± 0.5% in rounds 1 to 10
   and 2.7 ± 0.4% in rounds 11 to 21.
 - *What follows:* the line that goes on has the whole past as opponents, in half of its games, and is judged against the reference (`docs/board_turn_prereg_20261229.md`, "Changed before the first round").
+
+**The quick win** (read 16:10 to 16:18, `training/metrics/small_main_20261229/where_won.py`). **Round 20's network goes for the quick kill. That beats its equals, and against the reference it gives away long games that the start would have won.**
+
+| of all games, % | reference: round 0 | 16 | 20 | 21 (1,600 games) | round 1040's: round 0 | 20 |
+|---|---|---|---|---|---|---|
+| won by turn 12 | 25.6 ± 1.5 | 26.6 ± 1.6 | **33.8 ± 1.7** | 32.6 ± 1.2 | 9.5 ± 1.0 | 15.6 ± 1.3 |
+| won later | 53.3 ± 1.8 | 50.4 ± 1.8 | 41.6 ± 1.7 | 43.4 ± 1.2 | 39.6 ± 1.7 | 41.6 ± 1.7 |
+| lost by turn 18 | 8.5 ± 1.0 | 9.3 ± 1.0 | 9.0 ± 1.0 | 9.0 ± 0.7 | 24.4 ± 1.5 | 22.8 ± 1.5 |
+| lost later | 12.5 ± 1.2 | 13.8 ± 1.2 | 15.6 ± 1.3 | 15.1 ± 0.9 | 26.5 ± 1.6 | 20.0 ± 1.4 |
+
+- Until turn 9 the networks stand alike against the reference, in material, units, gold and villages. What differs comes after: eight points more of the games are won by turn 12 and twelve fewer later, and where the attack does not end the game it goes worse, with the lead gone at turn 16 (a log ratio of the material of
+  -0.01, the start's +0.13).
+- *How I read it, not shown:* among equals a gamble at even odds costs nothing, so self-play cannot teach a favourite to take the sure win. Opponents of other strengths can, and the oldest of the whole past lose 60 to 80% of their games against such a network.
+- *Where it came from:* between rounds 16 and 20, so with the second long step (round 17) and the critic's lesson, which overrates a move at once. In the same rounds the network came to move less: from turn 7 on 9.3 ± 0.1 moves a turn in even positions (rounds 19 to 21) after 9.9 ± 0.1 (14 to 16) and 10.2 ± 0.1
+  (1 to 3), and 8.9 ± 0.2 after 10.6 and 10.5 ± 0.3 where its own estimate is over 0.9 (`moves_by_value.py`).
+- The next line's matches against the reference are read in the same way: do the long games come back?

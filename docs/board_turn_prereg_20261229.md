@@ -96,3 +96,8 @@ Round 20's network gained 42 ± 8 Elo against its start and nothing against the 
      more than 20 Elo in direct play and not above its first match against the reference after round 48, the line stops and the opponents were not the cause. Two matches in a row more than three standard errors under the first still end it.
 - **What is not controlled for:** against the last line three things change at once, the view, the opponents and the critic. If the gain carries over, the matches do not say which did it. The view has its own reading (1), the critic had its own (departure 12).
 - *Tried first:* the simple loop's networks of rounds 0, 560 and 624 play beside this one from the same code (16 games each: 14, 8 and 7 won).
+
+## Results
+
+- **The start's match** (15:42 to 15:56): round 21's network in the new view wins 1,215 of 1,600 games against the reference, **+199.5 ± 10.2 Elo**, 32.6 ± 1.2% of all games by turn 12 (`training/metrics/small_main_20261229/where_won.py`).
+- *A false start, mine:* round 1 failed after its games, at 16:00: the gradients that its metric begins from lay in their folder without their readings. Laid beside them, the line went on at 16:01 from the games played.
