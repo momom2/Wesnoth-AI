@@ -348,6 +348,8 @@ The user's, with dates. Ask before acting against one.
   - replays: `replay_extract.py`, `replay_dataset.py`, `diff_replay.py`;
   - imitation: `supervised_train.py`, `sequence_train.py`,
     `preencode_corpus.py`;
+  - a network without a teacher: `fresh_network.py` (random weights),
+    `grow_network.py` (a wider one that plays as its source does);
   - matches: `run_elo_batch.py`, `elo_eval_game.py`,
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
     `elo_collect.py`, `game_record.py`, `checkpoint_settings.py` (a
