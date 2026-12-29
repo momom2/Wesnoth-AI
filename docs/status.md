@@ -49,8 +49,9 @@ where things stand.
     (`docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held it
     at +195? Its match after round 32 reads +194.1 ± 11.5 with the luck of the
     dice taken out, those after rounds 8 to 32 +194 ± 6 together, where its
-    forecast has +194 and the old pace +185. It pauses there for the optimizer's
-    test (next item).
+    forecast has +194 and the old pace +185. Against the network that it started
+    from, round 32's wins 395 of 800 games (-3 ± 11): no gain yet that games can
+    show. It pauses there for the optimizer's test (next item).
 
 - **What the small network's games try next** (2026-12-29). Each piece was read
   on stored games first and is built on the branch `exp/next-lesson`; games
@@ -59,8 +60,11 @@ where things stand.
     rounds, yet its gradients agreed on a direction that Adam's steps hardly
     took. One long natural-gradient step along them plays **+20.9 ± 8.7 Elo**
     against round 1,040's network (848 of 1,600 games), where Adam had gained
-    nothing from them (`training/metrics/natural_step_20261229/`). It takes
-    Adam's place in a line of its own from round 32 on.
+    nothing from them (`training/metrics/natural_step_20261229/`). Two networks
+    moved by nothing but such a step's noise lose 23 ± 8 Elo, which sets how long
+    a step may be: 253 ± 89 Elo a nat of it. **It takes Adam's place in a line of
+    its own since 2026-12-29, 05:45,** 32 rounds from round 32's network
+    (`docs/natural_step_prereg_20261229.md`).
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
