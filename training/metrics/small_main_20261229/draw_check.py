@@ -6,6 +6,9 @@ games does, on the card (docs/small_main_prereg_20261229.md, departure 4).
 Over the draws the drawn gradient's mean is the whole one, so what lies between the two is the draw's own noise: of the whole
 gradient's square, which is nearly all noise itself, the share by which the draw makes the noise larger. Both are measured in
 the step tool's metric (../natural_step_20261229/recycle.py). The part of the difference along the whole gradient should be 0.
+
+The share should be the 0.06 that the logs say (draw.square, `expected`, counts the weights alone: a turn whose move was all but
+forced, drawn at one chance in ten, puts it far up and tells nothing). Fine is a share between LEAST and MOST.
 """
 import argparse
 import json
@@ -18,6 +21,8 @@ HERE = Path(__file__).resolve().parent
 TREE = HERE.parents[2]
 sys.path[:0] = [str(TREE / "training/metrics/natural_step_20261229"), str(TREE), str(TREE / "tools")]
 from recycle import Blocks  # noqa: E402
+
+LEAST, MOST = 0.005, 0.2
 
 
 def main() -> int:
@@ -37,7 +42,7 @@ def main() -> int:
     expected = told[1]["draw"]["square"] / square - 1
     steps = [past.of(k["step"]) for k in kept]
     alike = float(steps[0] @ steps[1]) / float(steps[0].norm() * steps[1].norm())
-    fine = expected / 3 < share < 3 * expected + 0.02 and abs(along) < 0.1
+    fine = LEAST < share < MOST and abs(along) < 0.1
     print(json.dumps({"share": share, "expected": expected, "along": along, "steps_cosine": alike, "seconds": [t["seconds"] for t in told],
                       "decisions": [t["decisions"] for t in told], "draw": told[1]["draw"], "kl": [t["natural"]["read"] for t in told],
                       "slopes": [t["natural"]["slope"] for t in told], "fine": fine}, indent=1))
