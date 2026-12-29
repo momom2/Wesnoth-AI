@@ -1,12 +1,13 @@
 """One long step along the evidence of all past rounds, by the policy's own Fisher matrix, every product over games of its own.
 
-    python long_step.py solve NET.pt EVIDENCE.pt OUT GAMES_DIR [GAMES_DIR ...] [--steps 12 --fit 48 --held 24 --kl 0.03 0.06 0.12]
+    python long_step.py solve NET.pt EVIDENCE.pt OUT GAMES_DIR [GAMES_DIR ...] [--steps 24 --fit 24 --held 24 --kl 0.04 0.08 0.16]
     python long_step.py read OUT BANK [BANK ...]                                                               (processor)
 
 EVIDENCE: what `fisher_cg.py prep` wrote, the summed gradients of past rounds and the step tool's metric. `solve` makes the
 solution of F x = b from `--steps` products (wesnoth_ai/fisher_solve.py). No two of them see the same games, so a direction
 that one product's games happen to find flat is not found flat by the next. `--held` further games read the KL of the
-solution after each number of products, and how far it is to be followed for each `--kl`: OUT/step_KL.pt are NET moved so far.
+solution after some numbers of products (TELL), and how far it is to be followed for each `--kl`: OUT/step_KL.pt are NET
+moved so far.
 `read`: what gradients that EVIDENCE does not have say of each solution, the Elo at first order over the root of its KL.
 """
 import argparse
@@ -37,6 +38,7 @@ from wesnoth_ai.param_groups import named_model_parameters  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 
 ELO = 347.0
+TELL = (1, 2, 3, 4, 6, 8, 12, 16, 20)
 
 
 def solve(args) -> None:
@@ -107,7 +109,7 @@ def solve(args) -> None:
         return x
 
     rows = []
-    for k in range(1, args.steps + 1):
+    for k in sorted({k for k in TELL if k < args.steps} | {args.steps}):
         x = after(k)
         s = (2 * AT / got.gains[k]) ** 0.5
         kl = reader.kl(reader.flat.vector(past.tensors(s * x)))
@@ -145,13 +147,14 @@ def read(out: str, banks) -> None:
         g = past.of(torch.load(path, map_location="cpu", weights_only=True)["total"])
         slopes.append([float(torch.dot(g, d)) for d in D])
     slopes, first = np.array(slopes), None
-    for k in range(1, K + 1):
+    for row in told["rows"]:
+        k = row["products"]
         y = np.array(_coefficients(torch.from_numpy(z["A"][:k, :k]), z["c"][:k].tolist()))
-        a = ELO * slopes[:, :k] @ y / told["rows"][k - 1]["kl_of_x"] ** 0.5
+        a = ELO * slopes[:, :k] @ y / row["kl_of_x"] ** 0.5
         first = a if first is None else first
         se = 1 / len(a) ** 0.5
         print(f"{k} products: a = {a.mean():+.0f} ± {a.std(ddof=1) * se:.0f} Elo a root nat over {len(a)} rounds; over the first {(a - first).mean():+.0f} ± "
-              f"{(a - first).std(ddof=1) * se:.0f}; the held-out games' KL over the products' {told['rows'][k - 1]['stretch']:.2f}")
+              f"{(a - first).std(ddof=1) * se:.0f}; the held-out games' KL over the products' {row['stretch']:.2f}")
 
 
 if __name__ == "__main__":
@@ -162,10 +165,10 @@ if __name__ == "__main__":
     for word in ("net", "evidence", "out"):
         one.add_argument(word)
     one.add_argument("games", nargs="+")
-    one.add_argument("--steps", type=int, default=12, help="products with F")
-    one.add_argument("--fit", type=int, default=48, help="games that each product is taken over")
+    one.add_argument("--steps", type=int, default=24, help="products with F")
+    one.add_argument("--fit", type=int, default=24, help="games that each product is taken over")
     one.add_argument("--held", type=int, default=24, help="games that read the KLs")
-    one.add_argument("--kl", type=float, nargs="*", default=[0.03, 0.06, 0.12])
+    one.add_argument("--kl", type=float, nargs="*", default=[0.04, 0.08, 0.16])
     one.add_argument("--device", default="cuda")
     one.add_argument("--workers", type=int, default=6)
     one = sub.add_parser("read")
