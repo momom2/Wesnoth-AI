@@ -1,7 +1,7 @@
 """What small parts that the network does not have would bring: their gradients over a round's games, at no change of its play
 (docs/new_parts_prereg_20261229.md).
 
-    python new_parts.py read NET.pt CRITIC.npz OUT.npz GAMES_DIR ... [--share 0.7]              (the card)
+    python new_parts.py read NET.pt OUT.npz GAMES_DIR ... [--critic CRITIC.npz] [--lam 0.95]    (the card)
     python new_parts.py show OUT.npz ...                                                        (processor)
 
 A part that starts at 0 leaves the network as it is, and has a gradient all the same. What that gradient holds beside noise is what
@@ -112,10 +112,8 @@ class Reading(GamePass):
     def _group_gradient(self, group):
         out, r = super()._group_gradient(group)
         square, (_, weights, _) = 0.0, self._rows_of(group)
-        for g, ws in zip(group, weights):
-            turns = np.array([p.turn for p in self.loader.side(g.file, g.side)])
-            of = np.concatenate([[0], np.cumsum(np.diff(turns) != 0)]) if len(turns) else turns
-            square += float(((np.asarray(ws) * (self.times[g][of] if self.times else 1.0)) ** 2).sum())
+        for ws in weights:
+            square += float((np.asarray(ws) ** 2).sum())
         sums = {n: to_host(-x / (r["scale"] or 1.0)).numpy() for n, x in self.parts.sums.items()}
         if not all(np.isfinite(x).all() for x in sums.values()):
             raise SystemExit("a part's gradient is not finite")
@@ -128,8 +126,8 @@ def read(args) -> None:
     if os.environ.get("PAL_DISABLE_SDMA") == "1" and device.type == "cuda":
         let_copies_run()
     config = GamePassConfig(streams=args.streams, group_decisions=args.group_decisions, workers=args.workers, fp16=True, packed=True,
-                            lam=args.lam, both_estimates=True, critic_estimates=args.critic, played_memories=args.share < 1, turn_rows=12000,
-                            turn_share=args.share,
+                            lam=args.lam, both_estimates=True, opponent_edge=True, critic_estimates=args.critic, played_memories=args.played_memories,
+                            turn_rows=12000,
                             loss_scale={"scale": 64.0, "growth_interval": 200, "min_scale": 2 ** -8, "finite_run": 0, "overflows": 0,
                                         "growths": 0, "smallest": 64.0})
     run = Reading(args.net, game_records([Path(d) for d in args.games]), device, config)
@@ -226,11 +224,11 @@ def main() -> None:
     sub = ap.add_subparsers(dest="what", required=True)
     a = sub.add_parser("read")
     a.add_argument("net", type=Path)
-    a.add_argument("critic")
     a.add_argument("out", type=Path)
     a.add_argument("games", nargs="+")
-    a.add_argument("--share", type=float, default=0.7, help="of the turns' work (tools/turn_draw.py); 1: every turn, and no played memories")
-    a.add_argument("--lam", type=float, default=0.9)
+    a.add_argument("--critic", type=Path, default=None, help="a critic's estimates of these games")
+    a.add_argument("--played-memories", action="store_true", help="walk back over the memories that the play kept")
+    a.add_argument("--lam", type=float, default=0.95)
     a.add_argument("--streams", type=int, default=32)
     a.add_argument("--group-decisions", type=int, default=8192)
     a.add_argument("--workers", type=int, default=6)

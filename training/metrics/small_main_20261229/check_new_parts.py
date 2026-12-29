@@ -23,8 +23,6 @@ import new_parts  # noqa: E402
 import pair_sums  # noqa: E402
 from helpers import pg_games  # noqa: E402
 
-from tools.pg_positions import decisions_of, read_record  # noqa: E402
-
 SHAPE = {"d_model": 128, "num_heads": 4, "d_ff": 128, "num_layers": 2}
 
 
@@ -47,9 +45,7 @@ def main() -> int:
         with torch.no_grad():
             model.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(3))
         net = pg_games.save_network(root / "net.pt", vocab, encoder, model)
-        records = pg_games.selfplay_games(net, root / "games", [(1, 13), (1, 52), (1, 102)], {52: (0, 2)})
-    np.savez(root / "critic.npz", critic_step=np.array(3),
-             **{g: np.linspace(-0.9, 0.9, len(decisions_of(read_record(p)))).astype(np.float32) for g, p in records.items()})
+        pg_games.selfplay_games(net, root / "games", [(1, 13), (1, 52), (1, 102)], {52: (0, 2)})
     kept, whole = {}, new_parts.Reading.run
 
     def run(self):
@@ -57,8 +53,8 @@ def main() -> int:
         kept["result"] = whole(self)
         return kept["result"]
     with on_the_processor() if device == "cpu" else contextlib.nullcontext(), mock.patch.object(new_parts.Reading, "run", run):
-        new_parts.read(SimpleNamespace(net=net, critic=str(root / "critic.npz"), out=root / "parts.npz", games=[str(root / "games")], share=0.7,
-                                       lam=0.9, streams=2, group_decisions=20, workers=1, device=device))
+        new_parts.read(SimpleNamespace(net=net, critic=None, out=root / "parts.npz", games=[str(root / "games")], played_memories=True,
+                                       lam=0.95, streams=2, group_decisions=20, workers=1, device=device))
     with np.load(root / "parts.npz") as z:
         mine = sum(z[f"pairs {i}"].astype(np.float64).sum(0) for i in range(SHAPE["num_layers"])) @ new_parts.tables()["distance"] / z["sides"].sum()
     own = kept["result"]["total"]["model.distance_table"].double().cpu().numpy().reshape(len(mine), 64)
