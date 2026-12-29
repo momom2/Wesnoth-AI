@@ -1,0 +1,132 @@
+[
+ {
+  "name": "torch's operations",
+  "rc": 0,
+  "wall_s": 99.0,
+  "ms_a_decision": [
+   7.23,
+   2.142,
+   1.912,
+   1.883
+  ],
+  "decisions": 26087,
+  "replay": 6.31559654460363e-06,
+  "norm": 57.74707591920436,
+  "peak_mb": 1373.31201171875,
+  "against_first": null
+ },
+ {
+  "name": "the kernels",
+  "rc": 0,
+  "wall_s": 80.9,
+  "ms_a_decision": [
+   5.971,
+   1.677,
+   1.485,
+   1.445
+  ],
+  "decisions": 26087,
+  "replay": 1.1533753091807735e-05,
+  "norm": 57.73638605227664,
+  "peak_mb": 1253.79296875,
+  "against_first": {
+   "same_bits": 2,
+   "of": 140,
+   "whole": 0.012068623829241643,
+   "worst": [
+    [
+     0.1986984,
+     "model.actor_head.bias"
+    ],
+    [
+     0.0701277,
+     "encoder.global_proj.bias"
+    ],
+    [
+     0.0566104,
+     "model.slot_memory.gate.bias"
+    ],
+    [
+     0.0540509,
+     "model.slot_memory.gate.weight"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "torch's operations",
+  "rc": 0,
+  "wall_s": 98.6,
+  "ms_a_decision": [
+   7.24,
+   2.131,
+   1.889,
+   1.86
+  ],
+  "decisions": 26087,
+  "replay": 6.31559654460363e-06,
+  "norm": 57.74707591920436,
+  "peak_mb": 1373.31201171875,
+  "against_first": {
+   "same_bits": 140,
+   "of": 140,
+   "whole": 0.0,
+   "worst": [
+    [
+     0.0,
+     "model.weapon_q_proj.weight"
+    ],
+    [
+     0.0,
+     "model.weapon_q_proj.bias"
+    ],
+    [
+     0.0,
+     "model.weapon_k_proj.weight"
+    ],
+    [
+     0.0,
+     "model.weapon_head.2.weight"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "the kernels",
+  "rc": 0,
+  "wall_s": 80.5,
+  "ms_a_decision": [
+   5.938,
+   1.678,
+   1.483,
+   1.445
+  ],
+  "decisions": 26087,
+  "replay": 1.1533753091807735e-05,
+  "norm": 57.73638605227664,
+  "peak_mb": 1253.79296875,
+  "against_first": {
+   "same_bits": 2,
+   "of": 140,
+   "whole": 0.012068623829241643,
+   "worst": [
+    [
+     0.1986984,
+     "model.actor_head.bias"
+    ],
+    [
+     0.0701277,
+     "encoder.global_proj.bias"
+    ],
+    [
+     0.0566104,
+     "model.slot_memory.gate.bias"
+    ],
+    [
+     0.0540509,
+     "model.slot_memory.gate.weight"
+    ]
+   ]
+  }
+ }
+]

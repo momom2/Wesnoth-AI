@@ -41,8 +41,9 @@ where things stand.
     server, the learning pass and the start of a set of games are faster
     (0.67.0, `training/metrics/turn_speed_20261228/README.md`), and the
     attention has kernels of its own, which take 29 to 43% less time at the
-    larger network's shape (0.68.0,
-    `training/metrics/compiled_trunk_20261228/README.md`).
+    larger network's shape (0.68.0). So has the rest of its layers since 0.69.0:
+    the learning pass takes 18% less time over the same games, a server's batch
+    20 to 26% less (`training/metrics/compiled_trunk_20261228/README.md`).
   - **Running since 2026-12-28, 19:59:** the small network's own games in this
     form, 128 rounds with a less noisy lesson, about 19 hours of the card
     (`docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held it

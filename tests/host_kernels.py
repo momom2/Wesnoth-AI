@@ -39,7 +39,7 @@ from unittest import mock
 import numpy as np
 import torch
 
-from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_turns
+from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_trunk, hip_turns
 
 WINDOWS = sys.platform == "win32"
 MOST_ARGS, MOST_THREADS = 32, 256
@@ -333,7 +333,7 @@ def on_the_host(change: Callable[[str], str] = lambda source: source):
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as made, ExitStack() as patches:
         folder = Path(made)
-        for module in (hip_kernels, hip_attention_grad, hip_distance, hip_elementwise, hip_turns):
+        for module in (hip_kernels, hip_attention_grad, hip_distance, hip_elementwise, hip_trunk, hip_turns):
             for name, stand_in in of(module).items():
                 if hasattr(module, name):
                     patches.enter_context(mock.patch.object(module, name, stand_in))

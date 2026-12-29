@@ -331,6 +331,8 @@ The user's, with dates. Ask before acting against one.
     each decision adds and those it puts out of force; `turn_form.py`, the
     sequence and what the heads read of it; `turn_attention.py`, which rows a
     row reads; `hip_turns.py`, its kernels, and `hip_scalar.py`, their source;
+    `turn_trunk.py`, a network's layers run by those kernels and
+    `hip_trunk.py`'s (the products, the norms, the weights' gradients);
     `turn_cache.py`, what a player
     keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
     laws.
