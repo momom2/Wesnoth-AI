@@ -174,7 +174,7 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      round's step had about 0.0012 so. Expected of a round of 1,000 games: +2 Elo, where two of 500 now give 1.5.
 
 6. **The step is solved, and its length read, on game-sides that its gradient has nothing from, from round 18 on** (written on 2026-12-29 at
-   11:20, in round 15).
+   11:17, in round 15).
    - **Why.** The products with the Fisher matrix and the reading of the KL took games of the round itself. There a step looks longer than
      it is (1.7 times, above), by how much depends on the size of the round, and a product says again what the few games it is taken
      over had said in the gradient, some 60 times as loud as among all the round's.
@@ -184,6 +184,17 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      products over its own games and over the past selves' sides; how much of the gradient each takes for its length, on 64
      game-sides of round 16, which neither has seen. Forecast: the second 3 to 10% more. If it takes less by more than 2%,
      the cause is looked for.
+
+7. **The steps of rounds 1 to 17 are lengthened to what the price asks, in the same stop** (written on 2026-12-29 at 11:19, in round 16).
+   - **Why.** By departure 5's rule a round's step should have had a KL of 0.0043 with the old lesson and 0.0104 with the critic's, as the
+     loop read them, and all had 0.002. A step taken too short is not lost: by the gradients of the rounds after it, it still has the
+     slope that it had by those before (15.9 ± 2.7 against 14.4 ± 3.3 Elo a root nat for the old lesson's).
+   - **What** (`../training/metrics/small_main_20261229/lengthen.py`). To round 17's step are added 0.46 of each step of rounds 1 to 10 and
+     1.28 of each of rounds 11 to 17. The line then stands where it would have stood with the right length from the start. No games, no
+     time of the card.
+   - **Forecast:** +2.7 Elo, for a KL of 0.016 on fresh games.
+   - The KL of the whole step of round 17, with this and departure 3's in it, is read on round 16's games. Nothing hangs on it but
+     that it adds up.
 
 ## Results
 
