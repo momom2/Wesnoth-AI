@@ -25,3 +25,19 @@ weights are built into the step** (they multiply the gradient before the product
 much counts like 15% more games. Under it nothing changes.
 
 **My forecast:** the stiffest band holds little, the middle most; 1.1 to 1.4.
+
+## Result
+
+**2026-12-30, 00:11: no.** Weights fitted on one group of rounds bring 1.01 ± 0.06 of the present step's squared gain for its KL
+on the other, and 0.89 ± 0.08 the other way round (`result.txt`), where 1.15 was asked. The step stays as it is.
+
+- **By the metric's own count my forecast held:** a gradient's square is signal for 0.2 to 0.4% in the flat bands and for 1 to
+  1.6% in the stiffest, four times as much. By the formula above that would be worth 1.11 and 1.13.
+- **But the metric does not know what a step costs.** By the noise of the other rounds' gradients a band's step costs 7 to
+  118 times the KL that the metric gives it, and all bands together 340 to 680 times: their costs are nearly one and the same
+  thing, a few directions that all matrices make together and that a metric of single matrices cannot hold. Leaning to the
+  stiff bands leans to those. The products with the policy's own curvature are what takes them out
+  (`../natural_step_20261229/README.md`).
+- **What this cannot see:** how the signal lies once those few directions are out. The kept solutions say that little
+  is left there: single rounds' steps read 22, 22, 22 and 21 ± 6 Elo a root nat after two, three, four and five products, though
+  each product shares the step out over the directions differently.
