@@ -1,0 +1,69 @@
+# What small new parts of the network would bring, read from gradients (registered 2026-12-29)
+
+Principle 1's document for a reading, not for a run: about half an hour of the card, between two rounds of the small network's line
+(`small_main_prereg_20261229.md`). It decides what is built next into that network, if anything.
+
+## The question
+
+The small network is not shown how far one hex is from another, nor where a unit can go. It reads each row's place and has to work out
+the rest in its layers; a player sees it on the screen. The larger network has a table of distances in its attention (on the user's word of
+2026-12-04), the small one does not. Would such a table, a finer one, or the hexes that a unit can reach speed up the small network's
+learning enough to pay for the time they cost?
+
+## How it is read
+
+**A part that starts at 0 leaves the network's play as it is and has a gradient all the same.** So the rounds' stored games can say what
+learning the part would gain, before any of it is built into the play (growing a network by its gradients: GradMax,
+https://arxiv.org/abs/2201.05125). What is read is the square of a slope: the Elo a root nat that a step along the part's true gradient
+would gain at first. The products of the gradients of different groups of games tell it, as they share no noise.
+
+**The network's own weights hold 78,000 to 105,000** (Elo squared a nat). A round's step has a slope of 20 to 28 Elo a root nat by the gradients of
+other rounds and one of 3,500 to 4,700 along its own; what is true in it is the product of the two. A round of 1,000 games tells of it
+only a few parts in a hundred, and the rest of its step is noise.
+
+**What a part is worth.** At the best length of step, a round gains in proportion to the fourth power of the true slope over the square of the
+noise's. A part with little noise of its own, holding s² where the network holds S², multiplies that by (1 + s²/S²)². 7,500 is worth 17% more a
+round.
+
+**The parts** (`../training/metrics/small_main_20261229/new_parts.py`, `pair_sums.py`), each as one table for all layers and as one a layer:
+- numbers added to the attention's score, a head: by the distance of the two rows' hexes (19 numbers); by distance and by the kinds of
+  the two rows (hex, unit, other: 114); by the exact offset up to 3 hexes and the distance beyond (64), and that by kinds (384);
+- the same by what a unit can do (20): whether it can move to the hex, only strike at it, or neither, for a unit that reads a hex, a hex that
+  reads a unit, and two units of different sides;
+- marks at the network's input (11): how many units of each side can move to a hex or strike at it, how many can strike at a unit, how
+  many hexes a unit can move to.
+
+**The games:** the line's rounds 17 to 21 (4,500 games), each round's by the network that played it, with the line's own lesson and its
+weighted draw of the turns.
+
+**How exact.** On made-up gradients the reading tells a true 20,000 as 13,000 to 22,000, by the part's shape, and nothing as nothing. Its error for these
+rounds should be about 2,000 for a table of 19 or 20 numbers a head, 4,000 for 64 and 11,000 for 384 or for all the marks together, less where the
+policy hangs on few of the numbers. Larger parts (more hidden units, more heads, more layers) are left out: these rounds could not tell them from
+noise.
+
+**Checked before the card runs it,** on the processor (`tests/host_kernels.py`): the kernel's sums against torch's; and over whole games of a
+tiny network that has a distance table, the reading's sums against that table's own gradient (apart by 1e-7 of its largest number).
+
+## What decides
+
+- **A part is built** if it reads at least 7,500 and at least two and a half standard errors above 0, and what it then adds to a round's gain is
+  more than the time that its kernels take. Of parts that hold the same thing (the distance, the offset, each by kinds or not) the
+  smallest within one standard error of the best one is taken.
+- **It comes into the line** at 0, by a numbered departure there. From then on its own gradient, round by round, says whether this
+  reading was right: if after 16 rounds it holds under half of what was read, it goes again.
+- **If none passes,** the small network's shape is left alone, and what holds it is noise and games, not what it is shown.
+
+## Forecast
+
+What a unit can reach holds the most, 5,000 to 15,000; the plain distance less than 5,000, since a thousand rounds have taught the network
+its distances; the finer tables no more than their errors.
+
+## What the reading cannot say
+
+- It is a first order. A part whose worth shows only after other weights have learned to use it (the marks, above all) reads too low.
+- Some of what a part holds the old weights could learn too. Then the two together hold less than their sum.
+- The enemy's reach is worked out here from the simulator's own view of the enemy's side. That is good enough to ask whether it is worth
+  having. What the network would be shown has to come from what its own side sees.
+
+## Result
+
