@@ -143,6 +143,23 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      (and 0.02) of what the draw's own noise says, with less than a tenth of the whole one along it. If they do not, both changes stay out.
    - **What takes it out again:** 1,000 games in more than 1,100 s on the average of rounds 19 to 24.
 
+5. **What the noise of the steps costs is measured again, and sets how long they are from round 18 on** (written on 2026-12-29 at 10:30,
+   the line standing after round 12, before the matches).
+   - **Why.** A step's best length goes as one over the square of what a nat of its noise costs. Two matches said 253 ± 89 Elo
+     (`../training/metrics/natural_step_20261229/README.md`), for noise through the step tool's metric alone. The gradients around
+     the rounds' own steps say much less: the 8 steps of the natural line and the first 11 of this one have a slope of 12.7 ± 3.3 Elo a
+     root nat by the gradients taken before them and 10.8 ± 3.4 by those taken after, where 253 would have taken 23 off. As a price that
+     is 26 ± 59, against 288 ± 48 along the long step that the line began with. At 253 the steps of the old lesson were too long to
+     gain anything, and at 80 they are three to five times too short.
+   - **What.** `../training/metrics/small_main_20261229/noise_of_steps.py`: the steps of rounds 1 to 12 with signs that let what they share
+     cancel, scaled to a KL of 0.2, the noise that 100 rounds add up; round 12's network plus and minus it, 800 games each against
+     round 12's network, both sampling, seeds from 1,000,000 and 1,005,000. A quarter of an hour of the card.
+   - **Forecast:** at 253 Elo a nat the two lose 50 Elo on average, at 80 they lose 16; the two together err by about 8.
+   - **What it decides.** The price is this reading and the earlier one together, each by its error. The step's KL from round 18 on is
+     (0.9 a / 2 price)², with a the slope of a round's own step by the other rounds' gradients as they stand at round 17 (for the lesson
+     with the critic the old steps' slope times 1.54, together with what its own steps then show), and 1.9 times that for 1,000 games
+     with the draw. It stays between 0.001 and 0.01 for 500 games. This takes the place of departure 4's 0.004.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the
