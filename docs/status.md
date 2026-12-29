@@ -44,14 +44,12 @@ where things stand.
     larger network's shape (0.68.0). So has the rest of its layers since 0.69.0:
     the learning pass takes 18% less time over the same games, a server's batch
     20 to 26% less (`training/metrics/compiled_trunk_20261228/README.md`).
-  - **Running since 2026-12-28, 19:59:** the small network's own games in this
-    form, 128 rounds with a less noisy lesson
-    (`docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held it
-    at +195? Its match after round 32 reads +194.1 ± 11.5 with the luck of the
-    dice taken out, those after rounds 8 to 32 +194 ± 6 together, where its
-    forecast has +194 and the old pace +185. Against the network that it started
-    from, round 32's wins 395 of 800 games (-3 ± 11): no gain yet that games can
-    show. It pauses there for the optimizer's test (next item).
+  - **Its first line of self-play** (2026-12-28, 19:59, 32 rounds;
+    `docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held the
+    small network at +195? Its matches after rounds 8 to 32 read +194 ± 6
+    together with the luck of the dice taken out, and round 32's network wins 395
+    of 800 games against the one it started from: no gain. What came of it is the
+    next item.
 
 - **What the small network's games try next** (2026-12-29). Each piece was read
   on stored games first and is built on the branch `exp/line-draw`; games
@@ -67,12 +65,20 @@ where things stand.
     corrected by products with the policy's own curvature. Solved so along all that the
     old loop's and the test's gradients told, one step more plays **+30.9 ± 8.7 Elo** against
     the network it was made from (871 of 1,600 games).
-  - **The small network's next line, since 2026-12-29, 07:53** (`docs/small_main_prereg_20261229.md`): that
-    step each round, games that end once they are decided, and since round 11 the
-    win estimate below; 500 games a round, since round 18 1,000 with a weighted
-    draw of their turns; until the evening of December 30. Its start read +229.8 ± 15.1
-    against the reference by sampling, its network after round 16 +209.6 ± 14.6. Its
-    last network answers the running test's question (bar +212), and then teaches the larger one.
+  - **The small network's next line, 2026-12-29, 07:53 to 13:21**
+    (`docs/small_main_prereg_20261229.md`): 21 rounds of 500 and then 1,000 games,
+    that step each round, games that end once they are decided, and since round 11
+    the win estimate below. **It gained within the family and not against the
+    reference:** +42 ± 8 Elo against its start and as much against round 1,040's
+    network, but +198 ± 12 against the reference where its start has +229 ± 13. The old
+    loop's direct gains had shown there almost in full. The probable cause: that
+    loop played its past selves back to the first network, this one only its own start.
+  - **Running since 2026-12-29, 15:42** (`docs/board_turn_prereg_20261229.md`): the
+    line goes on from there with its whole past as opponents, 74 networks, in half of the
+    games. Both sides now read the board from the same end: 16 of the 21 maps look
+    alike from both, and the network had learnt each of them twice. Matches of 1,600
+    games against the reference decide, every 16 rounds. Where it stands on the
+    evening of December 30 decides how the larger network goes on.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
@@ -81,7 +87,10 @@ where things stand.
   - **A win estimate that only the training uses,** taught on stored games with
     the whole board in view: it explains 50% of the results where the players'
     own estimates explain 43% and the truth 60%. Averaged with theirs it gives a
-    less noisy lesson for the same bias (`training/metrics/critic_20261228/`).
+    less noisy lesson for the same bias (`training/metrics/critic_20261228/`). **Out of
+    the lesson since 2026-12-29:** what its rounds agreed on lost 16.5 ± 7.9 Elo in
+    1,600 games. It overrates a move at once and takes that back later, and the
+    policy goes where it is wrong.
   - **Dropped:** taking the later moves' luck out of a move's credit
     (`training/metrics/foresight_20261228/`).
   - **Then** the larger network's teaching in this form and its own games

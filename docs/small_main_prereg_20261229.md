@@ -343,3 +343,21 @@ twenty to forty decisions take it back.** Elo a root nat along that direction, w
 - *Why the rounds agreed.* The policy goes where the critic is wrong, each round's critic is nearly the last one's, and so every round finds the same errors. A lower squared error (0.448 against 0.525) did not mean a better lesson: what counts is that the errors
   do not go with what the policy can change. That is what this reading measures, and what the stored games' reading of the critic (on rounds before any step along its lesson) could not see.
 - *The critic also buys less than was thought.* At 0.95 the slope's noise is ± 16 with it and ± 17 without it, for a third more time a round.
+
+**Round 20's network against other players** (14:48 to 15:41; 800 games a match, the levels with the luck of the dice and of the maps taken out). **The 20 rounds' gain holds within the network's family and not against the reference.**
+
+| against | the line's start | round 20's network | on the same seeds |
+|---|---|---|---|
+| the start itself, both sampling (1,600 games) | 0 | +42.1 ± 7.8 | |
+| round 1040's network, both sampling | -2.0 ± 11.2 | +51.9 ± 11.2 | +8.1 ± 2.3 points of the games |
+| the same at the reference's decode | -3.3 ± 11.3 | +27.1 ± 11.4 | +4.6 ± 2.2 |
+| the reference at its own decode | +229.0 ± 12.9 | +198.4 ± 12.1 | **-3.6 ± 1.8** (after round 16 -2.0 ± 1.8) |
+
+- Against the reference 42 Elo would be worth some 4 points more, not 3.6 less. A sharp opponent is not the reason, since round 1040's network at the same decode loses more too. It is the reference's own way to play, which it has from human games.
+- **The old loop's gains did carry over.** Its scores against its own past selves say nearly what the matches against the reference say of the same rounds: rounds 101 to 300 against 33 to 100 +37 ± 9 Elo in direct games and +37 by the reference, 301 to 600 against 101 to 300
+  +44 ± 6 and +35, 801 to 1040 against 101 to 300 +84 ± 10 and +70 (`training/metrics/small_main_20261229/other_players.py past`, 27,040 games).
+- *The probable cause, not shown:* the opponents. That loop drew its past selves from all of its snapshots, back to the first network. Each of the turn form's three lines began in a new folder with an empty pool, which I overlooked: the fifth of their games that was meant for a past self went against
+  the line's own start or a late copy of it, and nothing in 60 rounds showed the network another way to play.
+- *What else it may be:* the noise of the steps costs against everyone (0.16 nats, some 29 Elo) where their gain need not count against everyone; the critic's false lesson of rounds 11 to 21. The games ended as decided are not enough: of those played out the side that was ahead lost 1.9 ± 0.5% in rounds 1 to 10
+  and 2.7 ± 0.4% in rounds 11 to 21.
+- *What follows:* the line that goes on has the whole past as opponents, in half of its games, and is judged against the reference (`docs/board_turn_prereg_20261229.md`, "Changed before the first round").

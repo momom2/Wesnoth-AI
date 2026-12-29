@@ -107,6 +107,8 @@ round 1,040's network, both sampling:
 
 ## What a nat of noise costs
 
+(Read since in games: networks moved by such steps' noise alone lose **182 ± 52 Elo a nat**, `docs/small_main_prereg_20261229.md`. What follows is the first estimate.)
+
 *Registered at 04:35 on 2026-12-29, before its matches.*
 
 How long a step may be rests on what its noise costs, and two readings of that differ five times. At the

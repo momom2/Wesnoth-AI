@@ -38,3 +38,9 @@ in which a round's noise is about the same in every number:
   own noise. Half of 38 rounds made the evidence and its noise, the other half read it (12 splits): shrinking each number by how far it stands
   out leaves the pace as it was (1.004 in squares), by its row and column 1.07, by its block 1.2 ± 0.1. A first try had 1.33 for the numbers, but its noise
   had been estimated from both halves, which picks out the numbers on which they agree. Not built.
+
+## Other players
+
+`other_players.py`: matches of several networks against one opponent on the same seeds, paired; and a loop's games against its past
+selves beside its matches against the reference. In the old loop the two agree (27,040 games); the line of December 29 gained in
+direct play and not against the reference (the run's document, "Round 20's network against other players").

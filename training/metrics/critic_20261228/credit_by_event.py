@@ -1,5 +1,5 @@
 """By what kind of event a decision's credit comes to it: what the changes of the win estimate over fights, over other
-decisions and over the ends of turns, of either side, keep of the lesson, and their noise (README.md, "Fifth").
+decisions and over the ends of turns, of either side, keep of the lesson, and their noise (README.md, "Fourth").
 
     python credit_by_event.py games GAMES_DIR FIRST LAST OUT.npz      on the games a critic has read (read_critic.py games)
     python credit_by_event.py read OUT.npz REFERENCE.npz              the table (REFERENCE: lesson_slopes.py reference)

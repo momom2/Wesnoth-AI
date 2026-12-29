@@ -80,3 +80,19 @@ network to learn such a difference; so far it hardly uses it.
   3. A match against the reference every 16 rounds, 800 games. Two in a row more than three standard errors under the first end the line.
   4. The evening of December 30: the last network plays 3,200 games against the reference by sampling and 800 at the reference's decode, the bar of +212 as registered for the small network.
 - **What is not controlled for:** no line goes on beside it in the old view. The comparison is with that line's own rounds.
+
+### Changed before the first round (15:47; the line was started at 15:42 with the match of its start)
+
+Round 20's network gained 42 ± 8 Elo against its start and nothing against the reference (`docs/small_main_prereg_20261229.md`, "Round 20's network against other players"). The old loop, whose opponents were its whole past, had no such gap. So:
+
+- **The opponents are the network's whole past, in half of the games.** The pool begins with 74 networks: the simple loop's own pool from its first network to round 1008, and the snapshots of the turn form's lines. One of them, drawn uniformly, plays 500 of a round's 1,000 games. Rounds 1024 and 1040 and
+  the reference stay out: they are matched against. This departs from the user's fifth (2026-11-17, "Let's for a 80/20 mix of present/past play"), because what failed is the very thing past selves are there for; it costs a sixth of the learner's sides. The reference is a little less of a stranger than it was:
+  the first networks of the pool have most of its weights.
+- **A KL of 0.0045 a round,** not 0.0055: 1,500 learner's sides a round in place of 1,800 make the slope that I expect with the view's gain 24.6 Elo a root nat.
+- **1,600 games in each match against the reference,** not 800, since these decide now. The first 800 have the seeds of the earlier matches.
+- **What decides,** in place of 2 and 3:
+  2. *Does it gain in direct play?* After round 20, as registered. A gain there is needed and no longer enough.
+  3. *Does the gain carry over?* The matches after rounds 16, 32 and 48 against the one at the start, on the same seeds (± 1.2 points of the games, about 12 Elo). A gain of 0.7 Elo a round that carries over as the old loop's did would read about +10, +20 and +30. If the network is ahead of its start by
+     more than 20 Elo in direct play and not above its first match against the reference after round 48, the line stops and the opponents were not the cause. Two matches in a row more than three standard errors under the first still end it.
+- **What is not controlled for:** against the last line three things change at once, the view, the opponents and the critic. If the gain carries over, the matches do not say which did it. The view has its own reading (1), the critic had its own (departure 12).
+- *Tried first:* the simple loop's networks of rounds 0, 560 and 624 play beside this one from the same code (16 games each: 14, 8 and 7 won).
