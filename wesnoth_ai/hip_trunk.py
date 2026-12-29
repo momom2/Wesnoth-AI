@@ -456,6 +456,18 @@ def trunk_kernels(device: torch.device, width: int, hidden: int) -> Optional[Tru
                   f"hip trunk kernels, {width} wide with {hidden} hidden")
 
 
+def norm_and_gradients(t: torch.Tensor, gain: torch.Tensor, shift: torch.Tensor, eps: float, do: torch.Tensor):
+    """A layer norm of the rows `t` and, for its output's gradient `do`, those of `t`, the gain and the shift, by their
+    formulas. No autograd: the kernels are built inside a forward that a checkpoint takes again, whose hooks would hold a
+    graph made here and run that forward from its backward (hip_attention_grad's `_self_test`)."""
+    c = t - t.mean(-1, keepdim=True)
+    s = (c.square().mean(-1, keepdim=True) + eps).sqrt()
+    n, a = c / s, gain * do
+    dt = (a - a.mean(-1, keepdim=True) - n * (a * n).mean(-1, keepdim=True)) / s
+    return gain * n + shift, dt, (do * n).sum(0), do.sum(0)
+
+
+@torch.no_grad()
 def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
     """The relative error of each kernel against float32, on `rows` rows drawn at random."""
     gen, device, out = torch.Generator().manual_seed(seed), kernels.device, {}
@@ -468,7 +480,7 @@ def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
     width, eps = kernels.width, 1e-5
     xs, dys = [rand(rows, i) for i in kernels.ins], [rand(rows, o, by=0.01) for o in kernels.outs]
     ws = [rand(o, i, by=i ** -0.5) for o, i in zip(kernels.outs, kernels.ins)]
-    with torch.no_grad(), torch.autocast(device.type, enabled=False):
+    with torch.autocast(device.type, enabled=False):
         for n, (x, dy, w) in enumerate(zip(xs, dys, ws)):
             b = rand(len(w), dtype=torch.float32)
             y = x.float() @ w.float().T + b
@@ -481,18 +493,15 @@ def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
     for n in range(2):
         x, y, do = rand(rows, width, by=3.0), rand(rows, width), rand(rows, width, by=0.01)
         gain, shift = 0.5 + rand(width, dtype=torch.float32).abs(), rand(width, dtype=torch.float32)
-        with torch.enable_grad(), torch.autocast(device.type, enabled=False):
-            total = (x.float() + y.float()).requires_grad_()
-            gain32, shift32 = gain.clone().requires_grad_(), shift.clone().requires_grad_()
-            o = F.layer_norm(total, (width,), gain32, shift32, eps)
-            du, dgain, dshift = torch.autograd.grad(o, (total, gain32, shift32), do.float())
-        check(f"norm {n}", kernels.norm(x, y, gain, shift, eps), o.detach())
+        with torch.autocast(device.type, enabled=False):
+            o, du, dgain, dshift = norm_and_gradients(x.float() + y.float(), gain, shift, eps, do.float())
+        check(f"norm {n}", kernels.norm(x, y, gain, shift, eps), o)
         got, part = kernels.norm_back(do, x, y, gain, eps)
         check(f"its input's gradient, norm {n}", got, du)
         parts.append(part)
         wants.append(torch.stack([dgain, dshift]))
     weights, biases, norms = kernels.gradients(dys, xs, parts)
-    with torch.no_grad(), torch.autocast(device.type, enabled=False):
+    with torch.autocast(device.type, enabled=False):
         for n, (x, dy) in enumerate(zip(xs, dys)):
             check(f"weight's gradient {n}", weights[n], dy.float().T @ x.float())
             check(f"bias's gradient {n}", biases[n], dy.float().sum(0))

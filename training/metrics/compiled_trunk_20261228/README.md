@@ -117,5 +117,13 @@ once a step, once for each direction.
   decision against 1.45 and 1.45; 1,254 MB of the card at most against 1,373. Its gradient is 1.2%
   from the old kernels' (float16's rounding) and the same to the bit in its two runs. So the part is
   merged (0.69.0).
+- **A hang, and its mend (0.70.3).** The first pass since then that takes its steps again in the backward
+  stood still for ten minutes (2026-12-29, 05:41), with the processor and the card idle. Such a step
+  builds the kernels inside the checkpoint's hooks on saved tensors; the self-test took a layer norm's
+  gradients from autograd, whose thread then ran the step again and asked for the kernels that the
+  self-test was holding. The loop's pass walks back over the played memories and takes no step again, so no
+  round met it; the larger network's teaching in the turn form would have at its first step. The self-test
+  now has those gradients from their formulas, as the older kernels' self-tests always did
+  (`hip_attention_grad.py` says why), and a test asks for the kernels inside such a step.
 - **Tried and dropped:** eight outputs a lane; six inputs a lane (7.8 TFLOP/s where four ran at 11.6);
   hidden rows moved on by 256 bytes; one operand shared through `row_share`.

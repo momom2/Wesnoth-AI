@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 import torch
+from torch.utils.checkpoint import checkpoint
 
 import host_kernels
 from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_trunk, hip_turns, turn_trunk
@@ -107,11 +108,20 @@ def the_trunks_kernels():
 
 def the_trunks_kernels_at_each_cut():
     """Their self-test with each number of inputs that a lane of the weight
-    gradients takes."""
+    gradients takes, first asked for inside a step that its backward takes
+    again, as a pass does: the step runs twice, and never from the self-test."""
+    ran = []
+
+    def step(x, width, hidden):
+        ran.append((width, hidden))
+        assert hip_trunk.trunk_kernels(CPU, width, hidden) is not None
+        return (x * x).sum()
     with host_kernels.on_the_host():
         for width, hidden, inputs in ((384, 384, 4), (256, 512, 8)):
             assert hip_trunk.lane_inputs(width, hidden) == inputs
-            assert hip_trunk.trunk_kernels(CPU, width, hidden) is not None
+            checkpoint(step, torch.ones(2, requires_grad=True), width, hidden, use_reentrant=False).backward()
+            assert ran == [(width, hidden)] * 2
+            ran.clear()
 
 
 def a_player_and_a_pass_compute_the_rows_alike():
