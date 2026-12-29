@@ -1,0 +1,26 @@
+0/91 model.token_kind_embed.weight, 2 s
+8/91 model.encoder.layers.1.linear2.weight, 101 s
+16/91 model.encoder.layers.3.linear2.weight, 199 s
+24/91 model.encoder.layers.5.linear2.weight, 298 s
+32/91 model.encoder.layers.7.linear2.weight, 399 s
+40/91 model.slot_memory.candidate.weight, 411 s
+48/91 encoder.unit_type_embed.weight, 413 s
+56/91 model.encoder.layers.0.norm1.bias, 414 s
+64/91 model.encoder.layers.2.norm1.bias, 414 s
+72/91 model.encoder.layers.4.norm1.bias, 414 s
+80/91 model.encoder.layers.6.norm1.bias, 414 s
+88/91 model.actor_head.bias, 414 s
+26 windows, 253 pairs; Adam's own steps gain 0.056 Elo a round to first order
+('diag', 0.0)          gain over noise  0.097 ± 0.092, over Adam's  0.33 ± 0.20; the own square over the pairs' scatter   19.7
+('diag', 0.5)          gain over noise  0.292 ± 0.105, over Adam's  1.00 ± 0.00; the own square over the pairs' scatter   33.0
+('diag', 0.75)         gain over noise  0.395 ± 0.104, over Adam's  1.35 ± 0.14; the own square over the pairs' scatter   38.3
+('diag', 1.0)          gain over noise  0.472 ± 0.103, over Adam's  1.62 ± 0.31; the own square over the pairs' scatter   42.0
+('diag', 1.25)         gain over noise  0.302 ± 0.125, over Adam's  1.03 ± 0.51; the own square over the pairs' scatter   19.6
+('kron', 0.5, 0.1)     gain over noise  0.618 ± 0.108, over Adam's  2.11 ± 0.44; the own square over the pairs' scatter   72.9
+('kron', 0.75, 0.1)    gain over noise  0.955 ± 0.120, over Adam's  3.27 ± 0.90; the own square over the pairs' scatter  111.3
+('kron', 1.0, 0.01)    gain over noise  1.137 ± 0.145, over Adam's  3.89 ± 1.33; the own square over the pairs' scatter  141.6
+('kron', 1.0, 0.1)     gain over noise  1.168 ± 0.135, over Adam's  4.00 ± 1.22; the own square over the pairs' scatter  137.6
+('kron', 1.0, 0.3)     gain over noise  1.076 ± 0.129, over Adam's  3.68 ± 1.06; the own square over the pairs' scatter  119.7
+('kron', 1.25, 0.1)    gain over noise  1.047 ± 0.136, over Adam's  3.58 ± 1.20; the own square over the pairs' scatter  129.3
+('muon',)              gain over noise  0.394 ± 0.115, over Adam's  1.35 ± 0.16; the own square over the pairs' scatter   42.3
+414 s
