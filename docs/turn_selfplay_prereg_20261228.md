@@ -94,9 +94,12 @@ It runs since 2026-12-28, 19:59, on the code of 0.67.0 (7a801a15, CI run 5235869
 |---|---|---|
 | 0 | +180.3 ± 14.0 (591 of 800) | +190.3 ± 11.4 |
 | 8 | +204.7 ± 14.5 (612 of 800) | +200.6 ± 11.3 |
+| 16 | +191.7 ± 14.2 (601 of 800) | +187.3 ± 11.3 |
+| 24 | +188.3 ± 14.1 (598 of 800) | +195.0 ± 11.3 |
 
 The third test's match of the same network read +174.7 ± 13.9 and +184.6 ± 11.6, so the start is at
-about +187 ± 8 corrected, where the old small network's level is +197.0 ± 2.7.
+about +187 ± 8 corrected, where the old small network's level is +197.0 ± 2.7. Rounds 8 to 24 read
++194 ± 6.5 together: no change yet that can be told from noise, and none was expected so early.
 
 **The rounds.** A round takes 7 to 8 minutes, as reckoned: rounds 2 to 8 played for 128 to 153 s and
 learned for 273 to 311 s, from 460 game-sides and 115,000 to 122,000 decisions each (round 1 from
