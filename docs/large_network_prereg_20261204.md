@@ -4703,6 +4703,87 @@ session to read it.
       every start fails without a STOP. That half line is deleted by hand.
     - **The way back** before step 15,000 is 3662605e.
 
+26. **2026-12-30, 00:02 (target: a move of the pin once the small network's line gives up the card). The larger
+    network reads a side's turn as one sequence, copies the small network's
+    whole laws in one stretch of 1,000 steps, and then plays its own games with
+    the lesson of the small network's lines.**
+    - **When.** The card teaches the small network as long as that gains more a
+      day than the larger one's own games should (15 to 20 Elo, a reckoning
+      that nobody has checked): its line `small_fifth` is read on December 30
+      (`docs/board_turn_prereg_20261229.md`). Until the change the teaching of
+      single moves stands at step 10,812, and step 15,000 is not waited for.
+    - **Why.**
+      - In the turn form (`docs/turn_sequence_prereg_20261228.md`) a step of
+        this teaching takes 25 to 37 ms a decision, against 92, and the network
+        answers 128 to 166 decisions a second in its own games, against 53
+        (`training/metrics/large_turns_20261228/README.md`).
+      - Taught the small network's whole law at a decision, not the one move
+        that was drawn from it, a step's squared noise is 3.3 to 4.3 times
+        smaller (`training/metrics/lesson_noise_20261228/README.md`). The small
+        network copied itself into this form in 1,000 steps, to 0.147 nats from
+        its teacher and +174.7 ± 13.9 against the reference.
+    - **The teaching** (`large_network\turns`, a folder of its own) starts from
+      the 0.998 average that the present one left. The teacher, the newest
+      network of the small lines (`large_network\teacher.pt`, its sha in
+      `config.json`), reads each turn beside it on the card, so no law is kept
+      in a file. The win estimate learns the teacher's too, and its error now
+      trains the whole network. The games are 21,000 of the small network's own
+      (`small_ends`, rounds 1 to 21). Adam, four game-sides a step; the rate
+      rises over 50 steps and falls along a half cosine to a twentieth at step
+      1,000. At 760 to 900 decisions a step that is six or seven hours.
+    - **The rate** is the nearer of two trials: the first 150 steps at 1e-4 and at
+      3e-4, from the same start with the same games
+      (`training/metrics/teach_optimizer_20261229/README.md`). The distance on the
+      8 held-out games decides, and the nearer one's folder goes on as
+      `large_network\turns`.
+    - **The match** after step 1,000 is that of the teaching so far, 800 games
+      against the reference, played by the 0.99 average of the weights: as the
+      rate falls, a longer one would hold the network back. *Expected:* +165 ± 20.
+      At +111 or more, the present teaching's last reading, its own games go on.
+      Under it the session stops them and looks for the cause.
+    - **Its own games** (step 7): 500 a round, 100 of them against its past, for
+      which the small network's stand (`large_network\past.json`, 75 and more of
+      them, from the old loop's first to the lines' last). The lesson is
+      `small_fifth`'s: λ 0.95 over both sides' estimates, which know the
+      opponent, games ended at an estimate of 0.9 but for a fifth of them, and one
+      natural step of the policy a round, by four products over eight games each;
+      Adam at 2e-5 moves the value head alone. Items 21 and 22 on the rate no
+      longer apply.
+      - **The step's KL is 0.002 a decision,** the best length if a round's lesson
+        climbs 16 Elo a root nat, and nine tenths as good as the best if it climbs
+        23 (`docs/design_constants.md`, "The natural step's KL"). It stays until
+        the match after round 16: a dozen rounds tell their slope too poorly.
+      - A round should take about 100 minutes: 17 of play, 70 of its pass, 11 of
+        the natural step.
+      - **What decides whether it learns:** after round 16 its network plays 1,600
+        games against the one it began with, both sampling. *Expected:* +12 ± 8.
+        Under 0, the session looks for the cause before more rounds are played.
+        Matches against the reference every 16
+        rounds.
+    - **A ruling taken up again.** On 2026-12-09 the user turned down teaching from
+      the small network's move probabilities: "No, let's keep things uncomplicated
+      for now." On 2026-12-28 they asked for every gain in the training's
+      effectiveness, and by that day's measurement this is among the largest. They
+      were told of it plainly, with the way back.
+    - **The rows:** at most 3,500 a forward, the layers in turn from 3,800 on, the
+      fastest setting that leaves the other programs their share of the card
+      (reading 2b). 32 games in flight: an open turn holds about 40 MB.
+    - **How it was checked.** The kernels against float32, on the processor with
+      memory around each tensor that may not be touched, and on the card. A game
+      played through the server gives the laws that a pass over its whole turns
+      computes. The small network has played its own games in this form since
+      December 28, some 45,000 of them. The chain's arguments are parsed by the
+      runners' own code in the tests. Not yet run on the card: the teacher beside
+      the larger network, and the natural step at its size.
+    - **Back to the present teaching,** whose folder nothing writes into: a STOP in
+      the folder of the part that runs; once the run has ended, dc6aa4e7 checked
+      out by hand in the pinned worktree, the STOP deleted, the task started. It
+      goes on from step 10,812, with item 25's step 15,000. If the own games have
+      begun, their folder is moved away first, a `LAUNCH_WAIT` in it copied to
+      `large_network\teaching`.
+    - **What must stay on the disk,** besides item 25's list: `large_network\turns`,
+      `teacher.pt`, `past.json` and the networks it names, `small_ends`.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)

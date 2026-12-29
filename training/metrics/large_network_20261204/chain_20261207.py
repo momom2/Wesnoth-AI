@@ -14,16 +14,18 @@ docs/large_network_prereg_20261204.md, step 5):
    series (a reading: it decides nothing since 2026-12-08);
 6. the teaching in legs (scripts/teach_legs_local.py), which no match's
    reading ends (the user, 2026-12-08: "I said no limit!"); the 0.998
-   average of the weights plays the matches (item 17, change 2). Since item
-   26 the network reads a side's turn as one sequence and learns the small
-   network's whole laws, in a folder of its own, from the average that the
-   teaching before it left (that one's folder stays as it was: the way back
-   is the commit before). It ends after the match at step LAST_STEP, with
-   stored games left: on 2026-12-28 the user asked to plan an earlier
-   switch, and when; the step is the session's answer;
+   average of the weights played the matches (item 17, change 2). Since item
+   26 the network reads a side's turn as one sequence and learns the whole
+   laws of a small network read beside it (TEACHER), in a folder of its own,
+   from the average that the teaching before it left (that one's folder stays
+   as it was: the way back is the commit before). It is one stretch of
+   LAST_STEP steps, over which the learning rate falls, and a match: on
+   2026-12-28 the user asked to plan an earlier switch, and when; the step is
+   the session's answer;
 7. the simple loop from the last average of the weights that played a
-   leg's match, with the larger shape's settings and no last round (the
-   same registration, step 7). Once it has begun (its r0000_step.done), a
+   leg's match, with the larger shape's settings, the lesson of the small
+   network's lines of 2026-12-29, their networks as past selves (PAST) and no
+   last round (the same registration, step 7, and item 26). Once it has begun (its r0000_step.done), a
    start goes straight on with it, from its own folder: it asks nothing of
    the parts before. Item 26 says how to go back to the teaching: with
    this LAST_STEP, its ENDED deleted and that folder moved away, a start
@@ -87,6 +89,10 @@ BEFORE = RUNS / "large_network" / "teaching"     # the teaching of decisions rea
 TEACH = RUNS / "large_network" / "turns"         # the teaching of whole turns
 BIG_LOOP = RUNS / "large_network" / "loop"
 LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
+# Put there before the pin moves here (item 26): the newest network of the small lines, which teaches, and the earlier
+# networks whose games against the larger one stand for its past.
+TEACHER, PAST = RUNS / "large_network" / "teacher.pt", RUNS / "large_network" / "past.json"
+GAMES, FIRST, LAST = RUNS / "small_ends", 1, 21       # the stored games it is taught on: 21,000 of the small network
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
 PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
@@ -109,12 +115,14 @@ STOPPED_BY_THE_USER = "Stopped on the user's word, 2026-12-04"       # how the l
 # training/metrics/serve_memory_20261225). OWN_MB leaves the pass that and 500.
 LOOP_MB, TEACH_MB, MATCH_MB, OWN_MB = 4000, 4200, 4650, 4300
 # Forwards of this many rows and more recompute the trunk's layers in turn in the backward pass, for less of the
-# card's memory, at the price of one more forward of them.
-IN_TURN_FROM = 2750
-LAST_STEP = 3000       # the leg after which the network plays its own games (item 26), a multiple of the legs' 1,000
-TURN_ROWS = 4000       # rows a forward of whole turns holds at most, in the teaching and in the loop's pass
+# card's memory, at the price of one more forward of them; and the rows a forward of whole turns holds at most, in the
+# teaching and in the loop's pass (training/metrics/large_turns_20261228/README.md, reading 2b).
+IN_TURN_FROM, TURN_ROWS = 3800, 3500
+LAST_STEP = 1000       # the teaching's one leg, over which its rate falls (item 26)
+RATE = 1e-4            # the teaching's, unless its folder was begun with another by the trial of two rates (item 26)
 TURN_JOBS = 32         # games in flight where the larger network plays: a game's open turn is about 40 MB on the card
-MATCH_AVERAGE = "0.998"           # the average of the weights that plays the legs' matches (item 17, change 2)
+MATCH_AVERAGE = "0.99"            # the average of the weights that plays the leg's match: as the rate falls, a short one
+BEFORE_AVERAGE = "0.998"          # and the one that the teaching before left, from which this one starts
 YIELD_LOOP = ["--yield-gpu", "25", "--yield-gpu-mb", str(LOOP_MB)]
 YIELD_TEACH = ["--yield-gpu", "25", "--yield-gpu-mb", str(TEACH_MB), "--match-yield-gpu-mb", str(MATCH_MB)]
 YIELD_OWN = ["--yield-gpu", "25", "--yield-gpu-mb", str(OWN_MB)]
@@ -318,13 +326,15 @@ class Chain:
         if not start.is_file():
             self.carry_wait(part, BEFORE, TEACH)
             TEACH.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(BEFORE / f"pi_ema_{MATCH_AVERAGE}.pt", TEACH / "start.pt.tmp")
+            shutil.copyfile(BEFORE / f"pi_ema_{BEFORE_AVERAGE}.pt", TEACH / "start.pt.tmp")
             put_in_place(TEACH / "start.pt.tmp", start)
         return start
 
     def teaching(self) -> int:
         part = "6_teaching"
         start = self.start_of_the_teaching(part)
+        begun = TEACH / "config.json"
+        rate = json.loads(begun.read_text(encoding="utf-8"))["lr"] if begun.is_file() else RATE
         rc = self.run(part, TOOLS, [
             "scripts/teach_legs_local.py", "--out", str(TEACH), "--leg-steps", "1000",
             "--last-step", str(LAST_STEP), "--python", ROCM, "--tools-python", TOOLS,
@@ -332,13 +342,12 @@ class Chain:
             "--order-test", str(MODE_ORDER_TEST),
             "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [
             "--", "--start", str(start), "--turn-form", "5", "--turn-rows", str(TURN_ROWS),
-            "--teacher", str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt"),
-            "--run", str(LOOP), "--rounds", "609", str(END_ROUND), "--lr", "1e-4",
-            "--warmup", "100", "--seed", "20261228", "--streams", "4", "--chunk-games", "64",
-            "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "100",
-            # Averages of the weights (tools/pg_ema.py), read on the probe's games every 500 steps: a leg's end, where
-            # one of them plays the match, always has its reading.
-            "--ema-decays", "0.99", "0.998", "--ema-probe-every", "500", "--device", "cuda",
+            "--teacher", str(TEACHER), "--run", str(GAMES), "--rounds", str(FIRST), str(LAST), "--lr", str(rate),
+            "--warmup", "50", "--fall-until", str(LAST_STEP), "--seed", "20261228", "--streams", "4", "--chunk-games", "64",
+            "--group-decisions", "2600", "--probe-games", "8", "--probe-every", "50",
+            # An average of the weights (tools/pg_ema.py), read on the probe's games every 500 steps: a leg's end, where
+            # it plays the match, always has its reading.
+            "--ema-decays", MATCH_AVERAGE, "--ema-probe-every", "500", "--device", "cuda",
             "--fp16", "--packed-trunk", "--workers", "3", "--recompute-layers-from", str(IN_TURN_FROM)])
         log(self.out, f"{part}: the runner ended rc={rc} ({TEACH / 'runner.log'})")
         return rc
@@ -369,16 +378,19 @@ class Chain:
         """Step 7: the simple loop from `start_network`, with the teaching's
         settings of the card: TURN_JOBS games in flight, 4 game-sides and at
         most 2,600 decisions a group, and time cuts far above a round's
-        length. The learning rate was read from two matches; it is halved
-        when the loop's matches stop rising
-        (docs/own_games_rate_prereg_20261225.md)."""
+        length. The lesson is that of the small network's lines (item 26):
+        each round 500 games, a fifth of them against its past, ended once
+        they are decided but for a fifth, and one natural step of the policy
+        by both sides' estimates; --lr moves the value head alone."""
         part = "7_own_games"
         start = self.start_network()
         if not own_games_begun():
             self.carry_wait(part, TEACH, BIG_LOOP)
         rc = self.run(part, TOOLS, [
             "scripts/simple_loop_local.py", "--out", str(BIG_LOOP), "--start", start,
-            "--lr", "5e-6", "--lam", "0.99", "--streams", "4", "--group-decisions", "2600", "--jobs", str(TURN_JOBS),
+            "--games", "500", "--past-games", "100", "--past-from", str(PAST), "--stop-decided", "0.9", "--play-out", "0.2",
+            "--natural-kl", "0.002", "--lr", "2e-5", "--lam", "0.95", "--both-estimates", "--opponent-edge",
+            "--streams", "4", "--group-decisions", "2600", "--jobs", str(TURN_JOBS),
             "--recompute-layers-from", str(IN_TURN_FROM), "--turn-rows", str(TURN_ROWS), "--played-memories",
             "--match-games-per-h", "600", "--play-cut-min", "120",
             "--pass-cut-min", "360", "--match-cut-min", "480", "--python", ROCM, "--tools-python", TOOLS,
@@ -417,7 +429,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     require_visible_gpu()
     needed = [Path(ROCM), Path(TOOLS), REPO / "training" / "checkpoints" / "own2.pt"]
-    for path in needed + ([] if own_games_begun() else [LOOP_START]):
+    for path in needed + ([] if own_games_begun() else [LOOP_START, TEACHER, PAST]):
         if not path.exists():
             raise SystemExit(f"missing: {path}")
     args.out.mkdir(parents=True, exist_ok=True)
