@@ -47,8 +47,9 @@ One round is one optimizer step:
    state carried from round to round. Under --natural-kl the policy's part
    is a natural step of that KL a decision instead, in the metric that the
    rounds' gradients tell (wesnoth_ai/natural_step.py), at first those of
-   --natural-from; the value head keeps Adam. A gradient that is not
-   finite stops the run.
+   --natural-from; the pass reads the KL that the last such step had, and
+   the next one's length goes by it. The value head keeps Adam. A gradient
+   that is not finite stops the run.
 
 Before the first round and after every --match-every rounds,
 scripts/match_local.py reads the network as it trains (--sampled-candidate:
@@ -455,6 +456,7 @@ class Loop:
         if not self.steps.done(part):
             dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
             before = round_dir(self.out, k - 1) / "grad.json"
+            stepped = _read_json(round_dir(self.out, k - 1) / "pi.step.json", {}).get("natural")
             cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
@@ -466,6 +468,7 @@ class Loop:
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
                    + (["--loss-scale-from", str(before)] if before.exists() else [])
+                   + (["--moved-from", str(checkpoint_of(self.out, k - 2))] if self.a.natural_kl and stepped else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),

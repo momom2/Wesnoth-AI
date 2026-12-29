@@ -145,6 +145,9 @@ grad.pt holds:
                      is at lam = 1 over the side's own estimates
     critic           the critic's step at its estimates
                      against z; None without one
+    moved            under --moved-from, how far the step that made this network
+                     moved the policy: `from`, the network before it, and the
+                     KL a decision between the two on one group's `decisions`
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -226,6 +229,7 @@ class GamePassConfig:
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
+    moved_from: Optional[str] = None        # the network before the last step: the KL of that step is read (module docstring)
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -339,6 +343,8 @@ class GamePass:
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
                                recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
                       if self.model.turn_form else None)
+        if config.moved_from is not None and self.turns is None:
+            raise ValueError("how far the last step moved the policy is read on a network that reads turns only")
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -376,6 +382,17 @@ class GamePass:
             if 0 < abs(end) < 1:
                 end = (end + sign * float(read[-1])) / 2
         return lambda_weights(v, end, self.config.lam)
+
+    def _moved(self, group: Sequence[GameSide]) -> Dict:
+        """How far the last step moved the policy (module docstring), over the game-sides of `group`."""
+        from tools.eval_provenance import file_sha256
+        begun, path = time.time(), Path(self.config.moved_from)
+        before = TurnWalk(*load_network(path, self.device), self.device, autocast=self.autocast, slots=self.config.slots,
+                          recompute=False, value_loss=False, rows=self.config.turn_rows)
+        kl, decisions = before.kl_from([self.loader.side(g.file, g.side) for g in group])
+        log.info("the last step moved the policy by a KL of %.3g a decision, over %d decisions (%.1f s)", kl, decisions,
+                 time.time() - begun)
+        return {"from": file_sha256(path), "kl": kl, "decisions": decisions}
 
     def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
         """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
@@ -612,6 +629,8 @@ class GamePass:
             del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
+            if self.config.moved_from is not None and k == len(self.groups) // 2:
+                s["moved"] = self._moved(group)                 # its games are still at hand
             s["decisions"] += r["decisions"]
             s["shadow"] += r["shadow"]
             # The weights' squares: the pass's, and at lambda 1 over the side's own estimates.
@@ -660,6 +679,7 @@ class GamePass:
                        "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
             "critic": None if self.critic_step is None else {"step": self.critic_step},
+            "moved": s.get("moved"),
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
             "rate": {"decisions_per_second": decisions / max(spent, 1e-9), "seconds": spent},
@@ -685,7 +705,7 @@ class GamePass:
 
 SUMMARY_KEYS = ("game_sides", "games", "decisions", "shadow", "skipped_sides", "norm", "norm_by_group", "finite",
                 "groups",
-                "replay", "value", "weight", "critic", "loss_scale", "seconds", "rate", "peak_memory_mb",
+                "replay", "value", "weight", "critic", "moved", "loss_scale", "seconds", "rate", "peak_memory_mb",
                 "checkpoint_sha256", "config")
 
 
@@ -752,6 +772,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--critic-estimates", type=Path, default=None, metavar="FILE",
                     help="with --both-estimates: the value estimate of a decision is the mean of that one and the "
                          "critic's in FILE (tools/critic_round.py)")
+    ap.add_argument("--moved-from", type=Path, default=None, metavar="PI",
+                    help="the network before the step that made --checkpoint: the KL of that step is read on one group")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -779,6 +801,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
+                            moved_from=None if args.moved_from is None else str(args.moved_from),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])

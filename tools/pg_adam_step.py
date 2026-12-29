@@ -15,10 +15,11 @@ refused.
 With --natural-kl KL the policy's parameters take the natural step in
 Adam's place (wesnoth_ai/natural_step.py), in the metric that the
 gradients of the rounds before tell: KL, a decision, is the step's
-length. The value and belief heads, which learn from losses of their
-own, keep Adam at --lr. The metric travels in the state; the first step
-takes it from the gradients --natural-from names, of earlier rounds of
-the same network, each with the pass's .json beside it.
+length, kept to by the KL that the pass read of the last step (`moved`
+in grad.json). The value and belief heads, which learn from losses of
+their own, keep Adam at --lr. The metric travels in the state; the first
+step takes it from the gradients --natural-from names, of earlier rounds
+of the same network, each with the pass's .json beside it.
 
 Refused (exit 3, nothing written): a gradient that is not finite, a
 gradient of another checkpoint or of other parameters, a state that does
@@ -40,7 +41,7 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 import torch
 
@@ -109,10 +110,20 @@ def noise_of(grad_path: Path) -> float:
     return reading["decisions"] * reading["weight"]["mean_square"] / reading["game_sides"] ** 2
 
 
-def natural_step(total: Dict[str, torch.Tensor], noise: float, kl: float, kept: Optional[Dict],
-                 started_from: Sequence[Path]) -> Tuple[Dict[str, torch.Tensor], Dict[str, float], Dict]:
+def kl_of_the_last_step(grad_path: Path, checkpoint: Mapping[str, object]) -> Optional[float]:
+    """The KL that the step which made `checkpoint` had, where the pass read it (tools/pg_game_pass.py, `moved`)."""
+    moved = json.loads(grad_path.with_suffix(".json").read_text(encoding="utf-8")).get("moved")
+    if moved is None:
+        return None
+    if moved["from"] != checkpoint.get("pg_step", {}).get("base_sha256"):
+        raise StepRefused(f"the pass read the last step from {moved['from'][:12]}, which is not the network it started from")
+    return float(moved["kl"])
+
+
+def natural_step(total: Dict[str, torch.Tensor], noise: float, kl: float, kept: Optional[Dict], started_from: Sequence[Path],
+                 moved: Optional[float]) -> Tuple[Dict[str, torch.Tensor], Dict[str, float], Dict]:
     """The policy's natural step along a pass's gradient, its figures, and the metric that took the gradient in. `kept`:
-    the state's metric; without one it starts from the gradients at `started_from`."""
+    the state's metric; without one it starts from the gradients at `started_from`. `moved`: the KL the last step had."""
     policy = {n: t for n, t in total.items() if group_of(n) not in OWN_LOSS}
     metric = NaturalStep({n: t.shape for n, t in policy.items()})
     try:
@@ -120,11 +131,11 @@ def natural_step(total: Dict[str, torch.Tensor], noise: float, kl: float, kept: 
             metric.load_state_dict(kept)
         for path in started_from if kept is None else ():
             metric.take(torch.load(path, map_location="cpu", weights_only=True)["total"], noise_of(path))
-        metric.take(policy, noise)
+        metric.take(policy, noise, moved)
         step, figures = metric.step(kl)
     except ValueError as e:
         raise StepRefused(f"the natural step: {e}") from e
-    return step, {"noise": noise, **figures}, metric.state_dict()
+    return step, {"noise": noise, "last_kl": moved, **figures}, metric.state_dict()
 
 
 def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr: float, out: Path,
@@ -165,7 +176,9 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
         for group in optimizer.param_groups:          # this step's settings, not the saved ones
             group.update(lr=lr, betas=(beta1, beta2), eps=eps)
         step, kept = int(state["step"]), state.get("metric")
-    natural, figures, metric = (natural_step(total, noise_of(grad_path), natural_kl, kept, natural_from)
+    ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    natural, figures, metric = (natural_step(total, noise_of(grad_path), natural_kl, kept, natural_from,
+                                             kl_of_the_last_step(grad_path, ck))
                                 if natural_kl > 0 else ({}, None, None))
     before = {n: p.detach().clone() for n, p in named}
     for n, p in named:
@@ -177,7 +190,6 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
     step += 1
     update = {n: p.detach() - before[n] for n, p in named}
     total_sums, update_sums = squares(total), squares(update)
-    ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
     ck["model_state"] = {k: v.detach().cpu() for k, v in model.state_dict().items()}
     ck["encoder_state"] = {k: v.detach().cpu() for k, v in encoder.state_dict().items()}
     ck["pg_step"] = {"base_sha256": sha, "step": step, "lr": float(lr), "betas": [float(beta1), float(beta2)],

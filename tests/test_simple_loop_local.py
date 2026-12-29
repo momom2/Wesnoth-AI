@@ -244,6 +244,9 @@ def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp
         cmd = by_name[f"round {k} step"]
         at = cmd.index("--natural-from")
         assert _flag(cmd, "--natural-kl") == "0.001" and cmd[at + 1:] == [str(bank / "grad_0023.pt"), str(bank / "grad_0024.pt")]
+    # The pass reads the KL of the step before it, once there was one.
+    assert "--moved-from" not in by_name["round 1 pass"]
+    assert _flag(by_name["round 2 pass"], "--moved-from") == str(tmp_path / "run" / "round_0000" / "pi.pt")
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 
 

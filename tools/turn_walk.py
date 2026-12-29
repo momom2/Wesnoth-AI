@@ -24,6 +24,8 @@ bounded by the longest turn, not by how many long ones meet.
 `TurnWalk.walk_back` takes the same gradient from each game-side's last turn to
 its first over the memories the play kept (tools/memory_log.py): one forward and
 one backward a turn, where `forward` with `recompute` has two forwards.
+
+`TurnWalk.kl_from` reads how far this network is from the one that played.
 """
 from __future__ import annotations
 
@@ -179,6 +181,30 @@ class TurnWalk:
         if laws is not None:
             readings.update(law_kls=kls, logged=sum(p.logp for ps in positions for p in ps))
         return total, readings
+
+    @torch.no_grad()
+    def kl_from(self, positions: Sequence[Sequence]) -> Tuple[float, int]:
+        """(the KL a decision from the policy that played game-sides to this
+        network's, over how many decisions): the mean of x + exp(-x) - 1, x the
+        log probability a decision was logged at less its own here. Its mean is
+        that of x, the KL, and no term of it is below 0, so it takes far fewer
+        decisions than x does (J. Schulman, "Approximating KL Divergence",
+        2020). The memory is this network's own."""
+        sides = [turns_of(p, [0.0] * len(p)) for p in positions]
+        memory = self.model.initial_memory(self.slots).to(self.device)[None].expand(len(sides), -1, -1)
+        total, n = torch.zeros((), dtype=torch.float64, device=self.device), 0
+        for t in range(max(len(s) for s in sides)):
+            live = [i for i, s in enumerate(sides) if t < len(s)]
+            for part in self._parts(sides, live, t):
+                more = any(t + 1 < len(sides[i]) for i in part)
+                staged, index, batch, _, *targets = self._staged([sides[i][t] for i in part], [0.0] * len(part), closing=more)
+                at = to_device(torch.tensor(part), self.device, pin=False)
+                done = self._step(staged, index, batch, None, memory.index_select(0, at), *targets)
+                if done.written is not None:
+                    memory = memory.index_copy(0, at, done.written)
+                total += (done.diff + torch.exp(-done.diff) - 1).sum()
+                n += len(done.diff)
+        return float(total) / n, n
 
     def walk_back(self, positions: Sequence[Sequence], weights: Sequence[Sequence[float]], z: Sequence[float],
                   kept: Sequence[np.ndarray], scale: float) -> Tuple[torch.Tensor, Dict]:
