@@ -34,10 +34,11 @@ from wesnoth_ai.hip_distance import _built
 from wesnoth_ai.hip_kernels import compile_source, device_arch, hip_runtime, launch, load_module, module_function
 from wesnoth_ai.hip_scalar import scalar_source
 
-WIDE = 128                  # the outputs, or a gradient's inputs, of a wave: four a lane
+WIDE = 128                  # the outputs that a wave of a product computes, or of a sum over the rows: four a lane
 TILE = 20                   # the rows a wave of a product takes
 WAVES = 4                   # the waves of a product's work group
 _GRADIENT_WAVES = 4         # and of a weight gradient's, 16 outputs a wave
+_SUM_ROWS = 16              # the rows whose loads a sum over all of them sends out together
 _NORM_ROWS = 32             # the rows a wave of a norm takes
 WIDEST = 1024               # the widest row a norm's wave holds in its registers
 
@@ -48,6 +49,8 @@ _SOURCE = r'''
 #define WAVES GROUP_VALUE
 #define GRADIENT_WAVES GRADIENT_GROUP_VALUE
 #define ROWS_A_WAVE NORM_ROWS_VALUE
+#define SUM_ROWS SUM_ROWS_VALUE
+#define LANE LANE_VALUE
 #ifdef __AMDGCN__
 #define GLOBAL_SPACE __attribute__((address_space(1)))
 // The wave's place in its work group, the same for all its lanes, as the compiler has to know to load through scalars.
@@ -209,40 +212,44 @@ __device__ __forceinline__ void product(const _Float16* __restrict__ x, const h2
     }
 }
 
-// Two rows' part of 16 outputs by 128 inputs: a and b the outputs' gradients (scalars), u and v a lane's inputs.
-__device__ __forceinline__ void two_rows(float (&acc)[16][4], i8v a, i8v b, h4 u, h4 v)
+typedef _Float16 lane_inputs __attribute__((ext_vector_type(LANE), aligned(4)));
+typedef float lane_sums __attribute__((ext_vector_type(LANE), aligned(4)));
+// Two rows' part of 16 outputs by 32 LANE inputs: a and b the outputs' gradients (scalars), u and v a lane's inputs.
+__device__ __forceinline__ void two_rows(float (&acc)[16][LANE], i8v a, i8v b, lane_inputs u, lane_inputs v)
 {
-    const h2 pairs[4] = {__builtin_shufflevector(u, v, 0, 4), __builtin_shufflevector(u, v, 1, 5),
-                         __builtin_shufflevector(u, v, 2, 6), __builtin_shufflevector(u, v, 3, 7)};
+    h2 pairs[LANE];
+    #pragma unroll
+    for (int c = 0; c < LANE; ++c) pairs[c] = h2{u[c], v[c]};
     #pragma unroll
     for (int e = 0; e < 8; ++e) {
         const h2 low = low_halves(a[e], b[e]), high = high_halves(a[e], b[e]);
         #pragma unroll
-        for (int c = 0; c < 4; ++c) {
+        for (int c = 0; c < LANE; ++c) {
             acc[2 * e][c] = __builtin_amdgcn_fdot2(low, pairs[c], acc[2 * e][c], false);
             acc[2 * e + 1][c] = __builtin_amdgcn_fdot2(high, pairs[c], acc[2 * e + 1][c], false);
         }
     }
 }
 
-// A wave's part of G = dY^T X, [OUT, IN]: the 16 outputs from m by the 128 inputs from k, summed over all the rows. Four rows
-// are loaded together, a turn; the rows left go two by two, a last odd one with zeros.
+// A wave's part of G = dY^T X, [OUT, IN]: the 16 outputs from m by the 32 LANE inputs from k, summed over all the rows. Four
+// rows are loaded together, a turn; the rows left go two by two, a last odd one with zeros.
 template <int IN, int OUT>
 __device__ __forceinline__ void weight_gradient(const _Float16* __restrict__ dy, const _Float16* __restrict__ x,
                                                 float* __restrict__ g, int m, int k, int rows)
 {
-    const unsigned at_lane = (threadIdx.x & 31) * 8;
+    typedef const GLOBAL_SPACE lane_inputs* inputs_at;
+    const unsigned at_lane = (threadIdx.x & 31) * LANE * 2;
     scalar_bytes ys = scalars_at(dy + m);
     global_bytes xv = (global_bytes)(const char*)(x + k);
-    SUMS_AT_ZERO(16, 4)
+    SUMS_AT_ZERO(16, LANE)
     int n = 0;
     #pragma clang loop unroll(disable)
     for (; n + 4 <= rows; n += 4) {
-        i8u a[4]; h4 u[4];
+        i8u a[4]; lane_inputs u[4];
         #pragma unroll
         for (int l = 0; l < 4; ++l) a[l] = *(const CONSTANT_SPACE i8u*)(ys + l * OUT * 2);
         #pragma unroll
-        for (int l = 0; l < 4; ++l) u[l] = *(const GLOBAL_SPACE h4*)(xv + l * IN * 2 + at_lane);
+        for (int l = 0; l < 4; ++l) u[l] = *(inputs_at)(xv + l * IN * 2 + at_lane);
         two_rows(acc, a[0], a[1], u[0], u[1]);
         two_rows(acc, a[2], a[3], u[2], u[3]);
         ys += 4 * OUT * 2;
@@ -251,14 +258,39 @@ __device__ __forceinline__ void weight_gradient(const _Float16* __restrict__ dy,
     #pragma clang loop unroll(disable)
     for (; n + 2 <= rows; n += 2) {
         two_rows(acc, *(const CONSTANT_SPACE i8u*)ys, *(const CONSTANT_SPACE i8u*)(ys + OUT * 2),
-                 *(const GLOBAL_SPACE h4*)(xv + at_lane), *(const GLOBAL_SPACE h4*)(xv + IN * 2 + at_lane));
+                 *(inputs_at)(xv + at_lane), *(inputs_at)(xv + IN * 2 + at_lane));
         ys += 2 * OUT * 2;
         xv += 2 * IN * 2;
     }
-    if (n < rows) two_rows(acc, *(const CONSTANT_SPACE i8u*)ys, i8v{}, *(const GLOBAL_SPACE h4*)(xv + at_lane), h4{});
+    if (n < rows) two_rows(acc, *(const CONSTANT_SPACE i8u*)ys, i8v{}, *(inputs_at)(xv + at_lane), lane_inputs{});
     #pragma unroll
-    for (int r = 0; r < 16; ++r)
-        *(f4*)(g + (long long)(m + r) * IN + k + (threadIdx.x & 31) * 4) = f4{acc[r][0], acc[r][1], acc[r][2], acc[r][3]};
+    for (int r = 0; r < 16; ++r) {
+        lane_sums s;
+        #pragma unroll
+        for (int c = 0; c < LANE; ++c) s[c] = acc[r][c];
+        *(lane_sums*)(g + (long long)(m + r) * IN + k + (threadIdx.x & 31) * LANE) = s;
+    }
+}
+
+// The sum of `rows` rows' four elements at `at`, which lie `apart` of them from one row to the next. One wave goes over all
+// the rows, so it sends the loads of SUM_ROWS rows out together: one at a time, this alone took longer than the products.
+template <typename T>
+__device__ __forceinline__ f4 sum_over_rows(const GLOBAL_SPACE T* at, int apart, int rows)
+{
+    f4 s = {0.f, 0.f, 0.f, 0.f};
+    int n = 0;
+    #pragma clang loop unroll(disable)
+    for (; n + SUM_ROWS <= rows; n += SUM_ROWS) {
+        T v[SUM_ROWS];
+        #pragma unroll
+        for (int l = 0; l < SUM_ROWS; ++l) v[l] = at[l * apart];
+        #pragma unroll
+        for (int l = 0; l < SUM_ROWS; ++l) s += __builtin_convertvector(v[l], f4);
+        at += SUM_ROWS * apart;
+    }
+    #pragma clang loop unroll(disable)
+    for (; n < rows; ++n) { s += __builtin_convertvector(*at, f4); at += apart; }
+    return s;
 }
 
 // The gradients of a layer's parameters, float32, in one launch. A work group's task is a row of `told`: (linear, a first
@@ -277,20 +309,13 @@ __device__ __forceinline__ void gradients(
         else if (l == 1) weight_gradient<E, E>(dys[1], xs[1], gs[1], m, k, rows);
         else if (l == 2) weight_gradient<E, F>(dys[2], xs[2], gs[2], m, k, rows);
         else weight_gradient<F, E>(dys[3], xs[3], gs[3], m, k, rows);
-        return;
-    }
-    f4 s = {0.f, 0.f, 0.f, 0.f};
-    if (l < 4) {
-        const GLOBAL_SPACE h4* at = (const GLOBAL_SPACE h4*)((l == 0 ? dys[0] : l == 1 ? dys[1] : l == 2 ? dys[2] : dys[3]) + m + lane * 4);
-        const int out = OUTS[l & 3];
-        #pragma clang loop unroll(disable)
-        for (int n = 0; n < rows; ++n) { s += wide(*at); at += out / 4; }
-        *(f4*)((l == 0 ? gbs[0] : l == 1 ? gbs[1] : l == 2 ? gbs[2] : gbs[3]) + m + lane * 4) = s;
+    } else if (l < 4) {
+        const _Float16* const dy = l == 0 ? dys[0] : l == 1 ? dys[1] : l == 2 ? dys[2] : dys[3];
+        *(f4*)((l == 0 ? gbs[0] : l == 1 ? gbs[1] : l == 2 ? gbs[2] : gbs[3]) + m + lane * 4) =
+            sum_over_rows((const GLOBAL_SPACE h4*)(dy + m + lane * 4), OUTS[l & 3] / 4, rows);
     } else {
-        const GLOBAL_SPACE f4* at = (const GLOBAL_SPACE f4*)((l == 4 ? parts[0] : parts[1]) + m + lane * 4);
-        #pragma clang loop unroll(disable)
-        for (int n = 0; n < norm_waves; ++n) { s += *at; at += 2 * E / 4; }
-        *(f4*)((l == 4 ? norms[0] : norms[1]) + m + lane * 4) = s;
+        *(f4*)((l == 4 ? norms[0] : norms[1]) + m + lane * 4) =
+            sum_over_rows((const GLOBAL_SPACE f4*)((l == 4 ? parts[0] : parts[1]) + m + lane * 4), 2 * E / 4, norm_waves);
     }
 }
 // The entry points for a network E wide with F hidden: the linears are 0 the in-projection (E to 3 E), 1 the
@@ -319,10 +344,17 @@ ENTRY(32 * GRADIENT_WAVES) trunk_grads(
 '''
 
 
+def lane_inputs(width: int, hidden: int) -> int:
+    """The inputs a lane of a weight gradient's wave takes: 8 where the wave, 32 lanes of them, divides the linears' input
+    sides, else 4. The more, the larger the products' share of the loop's instructions; six were slower than four."""
+    return 8 if width % 256 == 0 and hidden % 256 == 0 else 4
+
+
 def _source(width: int, hidden: int) -> str:
     text = _SOURCE
     for name, value in (("WIDTH", width), ("HIDDEN", hidden), ("TILE", TILE), ("GRADIENT_GROUP", _GRADIENT_WAVES),
-                        ("GROUP", WAVES), ("NORM_ROWS", _NORM_ROWS)):
+                        ("GROUP", WAVES), ("NORM_ROWS", _NORM_ROWS), ("SUM_ROWS", _SUM_ROWS),
+                        ("LANE", lane_inputs(width, hidden))):
         text = text.replace(name + "_VALUE", str(value))
     return scalar_source() + text
 
@@ -350,10 +382,10 @@ class TrunkKernels:
         self.fn = {name: module_function(self.hip, self.module, "trunk_" + name)
                    for name in ("norm_fwd", "norm_bwd", "grads", *(f"{way}_{n}" for way in ("fwd", "back") for n in range(4)))}
         self.outs, self.ins = (3 * width, width, hidden, width), (width, width, width, hidden)
-        each = _GRADIENT_WAVES
-        tasks = [(n, m, k, 0) for n in range(4) for m in range(0, self.outs[n], 16 * each) for k in range(0, self.ins[n], WIDE)]
-        tasks += [(n, m, -1, 0) for n in range(4) for m in range(0, self.outs[n], WIDE * each)]
-        tasks += [(4 + n, m, 0, 0) for n in range(2) for m in range(0, 2 * width, WIDE * each)]
+        each, inputs = _GRADIENT_WAVES, 32 * lane_inputs(width, hidden)
+        tasks = [(n, m, -1, 0) for n in range(4) for m in range(0, self.outs[n], WIDE * each)]      # the sums first: they
+        tasks += [(4 + n, m, 0, 0) for n in range(2) for m in range(0, 2 * width, WIDE * each)]     # take a while alone
+        tasks += [(n, m, k, 0) for n in range(4) for m in range(0, self.outs[n], 16 * each) for k in range(0, self.ins[n], inputs)]
         self.tasks = torch.tensor(tasks, dtype=torch.int32).to(device)
 
     def _rows(self, count: int, width: int) -> torch.Tensor:

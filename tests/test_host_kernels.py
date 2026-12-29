@@ -14,7 +14,7 @@ import pytest
 import torch
 
 import host_kernels
-from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_turns, turn_trunk
+from wesnoth_ai import hip_attention_grad, hip_distance, hip_elementwise, hip_kernels, hip_trunk, hip_turns, turn_trunk
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, DistanceTerm
 
 CPU = torch.device("cpu")
@@ -103,6 +103,15 @@ def the_trunks_kernels():
         assert all(torch.equal(a, b) for a, b in zip(got, again)) and torch.equal(bare, got[0])
         apart = [float((a - b).norm() / b.norm()) for a, b in zip(got, right)]
         assert apart[0] < 2e-3 and max(apart) < 5e-2, apart         # a ReLU's sign that the rounding turns: 2 % of a gradient
+
+
+def the_trunks_kernels_at_each_cut():
+    """Their self-test with each number of inputs that a lane of the weight
+    gradients takes."""
+    with host_kernels.on_the_host():
+        for width, hidden, inputs in ((384, 384, 4), (256, 512, 8)):
+            assert hip_trunk.lane_inputs(width, hidden) == inputs
+            assert hip_trunk.trunk_kernels(CPU, width, hidden) is not None
 
 
 def a_player_and_a_pass_compute_the_rows_alike():
@@ -215,7 +224,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
-@pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels,
+@pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
                                    a_player_and_a_pass_compute_the_rows_alike], ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)
