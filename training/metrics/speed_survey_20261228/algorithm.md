@@ -584,6 +584,8 @@ best ground: all their games are on disk, and the policy hardly moves across the
 
 By measurement:
 - Fading λ by the turn, and smoothing inside a turn (3.8).
+- Weighing decisions by their state (2026-12-29, `../lesson_by_state_20261229`): signal over noise is the same in every phase of a
+  game, so the best such weights are worth 0 to 4% more games.
 - Choosing whole game-sides to train: 1.01 to 1.02 (`thin.py`); the top 10% hold only 24% of the noise.
 - Critics with the true state for ranking actions; near-tie coins; SGD or Muon over Adam (section 6).
 - A higher rate for the larger network at today's weight (OG:210-213).

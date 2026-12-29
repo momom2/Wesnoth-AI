@@ -127,4 +127,7 @@ Round 20's network gained 42 ± 8 Elo against its start and nothing against the 
 - *A false start, mine:* round 1 failed after its games, at 16:00: the gradients that its metric begins from lay in their folder without their readings. Laid beside them, the line went on at 16:01 from the games played.
 - **After round 16** (19:30): 1,233 of 1,600 against the reference, **+210.4 ± 10.3 Elo**; on the start's seeds +1.1 ± 1.2 points, about 11 ± 12 Elo, where +10 was expected. Of all games 31.5 ± 1.2% are won by turn 12 (32.6 at the start), 32.5 in turns 13 to 18 (29.8), 13.0 later (13.6); lost after turn 18 13.9 (15.1). The
   drift to the quick kill has stopped; whether it turns, one match cannot say.
+- **The two departures are in.** Round 17's pass learned from every turn: 492 s, the memory write's gradient 0.12 (0.25 to 2.20 in the five rounds before), the gradient's
+  size in the metric 1.48. Round 18's knew its opponent (an edge of 1.30 in log-odds): memory write 0.13, the weights' mean square 0.0431 against 0.0471, the size 1.65. The size was to be 1.1 to 1.3; it is as in the quiet rounds before, 1.26 to 1.65, so what the
+  draw cost was its bad rounds (2.0 to 4.1 in five of rounds 9 to 14) and little in the others.
 - *Rule 1, too early:* by the gradients of the other rounds a step of rounds 1 to 15 gains 9 ± 13 Elo a root nat (17 before, 25 expected). It is read again after round 20.
