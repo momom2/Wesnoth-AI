@@ -98,6 +98,10 @@ count yet: with the groups' signs turned at random the same sum scatters by 19, 
 The last two rounds took the reading back to 16 ± 22. Nothing was wrong with the games: the 15 pairs of rounds scatter as much as their errors say (chi-square 16 over 14). With 32 readings, one that is 2.9 errors off by chance is no great surprise. A
 reading is judged where it was registered to end.
 
+**The reading holds against the pass's own gradient.** On a tiny network that has the marks as parameters, the gradient that the pass takes of nine
+of the eleven is the one that is read, to 2% or better. The two on where the side's own units can strike count differently: the reading has the units
+that have attacked already, the parked network has not. Both read near 0 here (3 ± 7 and −2 ± 6).
+
 ### The second reading of "what a unit can do" (registered at 22:45 on December 29)
 
 - **What:** the same table a layer (20 numbers a head and layer), over eight rounds of the next line (`board_turn_prereg_20261229.md`, "The same weights in the old view"), 8,000 games that the first reading does not have. That line keeps its rounds' games and memories for it. Its

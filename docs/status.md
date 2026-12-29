@@ -35,7 +35,10 @@ where things stand.
     same seeds. A learning step takes 4.5 ms a decision in place of about 15.
   - **For the larger network** a teaching step takes 25 to 37 ms a decision in
     place of 92, and its servers answer 128 to 166 decisions a second in place
-    of 53 (`training/metrics/large_turns_20261228/README.md`).
+    of 53 (`training/metrics/large_turns_20261228/README.md`). On the small network,
+    Adam at three times the rate copies whole laws faster than at today's 1e-4, and
+    faster than Muon at either rate (0.75, 0.87 and at best 0.78 nats after 300 steps,
+    `training/metrics/teach_optimizer_20261229/README.md`).
   - **Self-play ran end to end in it on the card:** two rounds of 20 games and
     two of 256, in 9 and 11 minutes, and the replay's checks held. Since then the
     server, the learning pass and the start of a set of games are faster

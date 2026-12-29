@@ -22,3 +22,23 @@ ways from the same start, and the nearer one goes on. If none is, the teaching k
 **What to expect.** Muon at 1e-4: 0.85 to 0.95. Whether a higher rate alone does as much is what the arms at 3e-4 are for.
 
 It takes a little over an hour of the card. It is a reading of how fast the copying goes, and says nothing about strength.
+
+## Result
+
+**Read from 22:31 to 23:27 on 2026-12-29: a higher rate, not another optimizer.** The distance from the teacher's laws on the
+16 held-out game-sides, in nats a decision, by the weights (`result.json` has their average too, which orders the arms alike):
+
+| arm | step 50 | 100 | 150 | 200 | 250 | **300** | of Adam at 1e-4 |
+|---|---|---|---|---|---|---|---|
+| Adam, 1e-4 | 1.344 | 1.051 | 0.957 | 0.914 | 0.888 | **0.873** | 1 |
+| **Adam, 3e-4** | 1.187 | 0.997 | 0.898 | 0.821 | 0.776 | **0.755** | **0.86** |
+| Muon, 1e-4 | 1.902 | 1.386 | 1.168 | 1.069 | 1.030 | **1.017** | 1.17 |
+| Muon, 3e-4 | 1.507 | 1.051 | 0.903 | 0.832 | 0.795 | **0.779** | 0.89 |
+
+- My forecast for Muon at 1e-4 (0.85 to 0.95) was wrong: it copies more slowly than Adam at the same rate, and at 3e-4 it is
+  no better than Adam there.
+- Both arms at 3e-4 pass the rule's 0.95. They differ by the rate, and Adam is the nearer and the one that is there, so Adam at
+  3e-4 is what is tried on the larger network against 1e-4, over its first 150 steps from the same start. A network 2.7 times
+  as wide may want the lower rate: by the usual scaling (a hidden matrix's rate goes as one over the width) its counterpart of
+  3e-4 is 1.1e-4.
+- Muon is dropped.
