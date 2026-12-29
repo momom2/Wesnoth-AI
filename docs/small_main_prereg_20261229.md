@@ -1,6 +1,7 @@
 # The small network's next line: a better step, and games that end once they are decided
 
-*Registered on 2026-12-29 at 07:53, before it runs.*
+*Registered on 2026-12-29 at 07:53, before it runs. At 07:54, before its first game, a round became 500 games and
+not 512: the loop's seeds hold no more.*
 
 **The question.** The small network stood level at +195.1 ± 2.8 Elo for 400 rounds of the old loop. Does it
 rise when its games are used better? It is the running test's question
@@ -23,7 +24,7 @@ together, because each has its own number already and no match could tell them a
 | **Two products with the policy's own curvature correct the step**, 8 games each, and 8 others read its KL before it is taken (`../training/metrics/natural_step_20261229/README.md`) | half as much again for the same KL along the past evidence; +6.0 ± 2.5 Elo a root nat on 16 for a single round, by a reading chosen after the fact; about 45 s a round | rule 3 below |
 | **The step shortens** as one over the round, from the 80th on (`--natural-kl-until 80`) | what noise costs, 253 ± 89 Elo a nat, against a gain that shrinks as the level rises; by the arithmetic the best length falls so | the gradients of successive rounds, read against the last steps: if they still agree with them, the steps are too short |
 | **Games end once both sides' estimates have called them at 0.9**, a fifth of them played on | on stored games 0.958 ± 0.026 of the lesson for 0.65 of the decisions; wrong in 2.3 ± 0.2% of the games (`../training/metrics/decided_games_20261229/`) | the loop's warning: the games that are played on contradict the call more often than the estimate allows |
-| **A round is 512 games** (104 against a past self), with twice the KL, and a match every 16th round | the same steps for the same games, with a tenth less time, since three programs start half as often | nothing: it changes the time only |
+| **A round is 500 games** (100 against a past self), with twice the KL, and a match every 16th round | the same steps for the same games, with a tenth less time, since three programs start half as often | nothing: it changes the time only |
 
 **How long.** Until the evening of December 30, about 200 rounds, whose last network then teaches the larger one
 (departure 26 of `large_network_prereg_20261204.md`). If it still rises then, it goes on after the change-over

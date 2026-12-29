@@ -68,7 +68,7 @@ where things stand.
     old loop's and the test's gradients told, one step more plays **+30.9 ± 8.7 Elo** against
     the network it was made from (871 of 1,600 games).
   - **The small network's next line, since 2026-12-29, 07:53** (`docs/small_main_prereg_20261229.md`): that
-    step each round, games that end once they are decided, 512 games a round,
+    step each round, games that end once they are decided, 500 games a round,
     until the evening of December 30. Its last network against the reference
     answers the running test's question (bar +212), and then teaches the larger one.
   - **Games that end once they are decided.** A third of every self-play game is
