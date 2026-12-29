@@ -21,12 +21,16 @@ and the same matches. One thing differs:
 - **The policy's step:** `--natural-kl {KL}` in Adam's place, for all but the value and belief heads, which
   keep Adam at the test's rate. Its metric starts from the gradients of rounds 22 to 32 and takes in each
   round's after it (a weight of 0.98 a round).
-- **Its length** is about what Adam's steps in the running test come to. By the card, 7, 15 and 23 of its
-  rounds moved the policy by a KL of 0.006, 0.031 and 0.058 a decision, which is 0.0018 to 0.0028 for each
-  round's gradient once Adam's average is reckoned in; Adam's step along one round's gradient alone has
-  0.0015. So both lines carry the policy about as far a round, and what differs is the direction. A longer
-  step would suit a direction that is worth more: by the survey's balance the best length is 0.0024 where
-  the natural step is worth 1.4 times Adam's, and 0.005 where it is worth twice. The shorter is taken.
+- **Its length** goes by what noise costs, by a rule set at 04:42 on December 29, before that price was
+  read (`../training/metrics/natural_step_20261229/README.md`, "What a nat of noise costs"). A round gains
+  a·√KL and loses c·KL, c being the price, and a comes from the running test's own gradients: what its
+  networks moved by between rounds 16 and 24 reads +8.7 ± 2.4 Elo along the gradients of rounds 25 to 30.
+  With a natural step worth 1.5 to 3 times Adam's and half of the first order real, the best KL a round is
+  **0.0025 where a nat costs over 250 Elo, 0.005 from 120 to 250, and 0.01 under 120**: longer steps would
+  gain more still by this reckoning, and are not taken at once.
+- For comparison, Adam's steps in the running test: 7, 15 and 23 of its rounds moved the policy by a KL of
+  0.006, 0.031 and 0.058 a decision, which is 0.0018 to 0.0028 for each round's gradient once Adam's
+  average is reckoned in; its step along one round's gradient alone has 0.0015.
 - **The length is kept by measuring it:** each pass reads one group of its games once more by the network
   before the last step (a forward, about 1% of a round), and the next step goes by the KL that the last one
   really had. The first step has only the rounds' gradients to go by and may be off by a half.
@@ -34,8 +38,11 @@ and the same matches. One thing differs:
 The code is `exp/next-lesson` at {COMMIT} (CI run {CI}). Its kernels are newer than the running test's
 (0.69.0): the arithmetic is the same but for rounding, and a round takes less time.
 
+**The price of noise** read {PRICE}, so the KL is {KL}.
+
 **Before the start** a try on the card: a natural step along round 32's gradient, from the network that
-played it, has a KL of {KLREAD} on that round's games, where {KL} was asked for.
+played it, has a KL of {KLREAD} on that round's games, where 0.0025 was asked for. An independent review of
+the code found no defect in it.
 
 **What decides.**
 
