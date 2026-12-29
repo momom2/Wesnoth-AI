@@ -159,6 +159,31 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      (0.9 a / 2 price)², with a the slope of a round's own step by the other rounds' gradients as they stand at round 17 (for the lesson
      with the critic the old steps' slope times 1.54, together with what its own steps then show), and 1.9 times that for 1,000 games
      with the draw. It stays between 0.001 and 0.01 for 500 games. This takes the place of departure 4's 0.004.
+   - **Result** (10:33 to 10:49). Round 12's network plus the noise won 384 of 800 games against round 12's own, -13.9 ± 12.3 Elo, and minus
+     it 371, -25.2 ± 12.3; with the luck of the dice taken out -11.5 ± 11.0 and -22.7 ± 11.2, together **-17.1 ± 7.9**.
+   - **The noise was shorter than asked:** a KL of 0.116 and not 0.2, on 24 games of round 13, read at its full length and from a fifth of it
+     alike. By the step tool's metric the twelve steps are independent of each other (their products average 0.0015 of their squares),
+     so it is their lengths that were read too long. The loop reads a step on games of the round that made it, and a step leans
+     towards what its own games happened to show. Round 12's step has a KL of 0.0018 on six game-sides of the round after, 0.0015 on six
+     that a past self played, and 0.0042 on six of its own; six are few, but it is the same way round.
+   - **So a nat of noise costs 182 ± 52 Elo,** counted on games that the step has not seen: 147 ± 68 by these two matches and 233 ± 82 by
+     the earlier two, whose networks read 0.099 so.
+   - **The step's KL from round 18 on: 0.0114 for 1,000 games** on games that it has not seen (departure 6), 0.0060 for 500. At
+     round 15 the steps of the old lesson have a slope of 15.3 ± 2.1 Elo a root nat as the loop counted, by the gradients of all other
+     rounds, and the first four of the lesson with the critic 24.4 ± 4.5; the rule makes that 23.9, and 31.4 on fresh games. Until now a
+     round's step had about 0.0012 so. Expected of a round of 1,000 games: +2 Elo, where two of 500 now give 1.5.
+
+6. **The step is solved, and its length read, on game-sides that its gradient has nothing from, from round 18 on** (written on 2026-12-29 at
+   11:20, in round 15).
+   - **Why.** The products with the Fisher matrix and the reading of the KL took games of the round itself. There a step looks longer than
+     it is (1.7 times, above), by how much depends on the size of the round, and a product says again what the few games it is taken
+     over had said in the gradient, some 60 times as loud as among all the round's.
+   - **What.** The 200 games against a past self have a side that the lesson leaves out: positions of the same kind, met by a slightly
+     older network. The two products and the reading take 16 of those each (`tools/pg_game_pass.py`). It costs nothing.
+   - **Read at the stop of round 17** (`../training/metrics/small_main_20261229/products_where.py`, two minutes): the step for round 17's gradient, with
+     products over its own games and over the past selves' sides; how much of the gradient each takes for its length, on 64
+     game-sides of round 16, which neither has seen. Forecast: the second 3 to 10% more. If it takes less by more than 2%,
+     the cause is looked for.
 
 ## Results
 
