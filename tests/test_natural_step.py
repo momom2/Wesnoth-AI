@@ -146,6 +146,7 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     from test_pg_game_pass import with_results
     from tools.pg_adam_step import main as adam_step
     from tools.pg_game_pass import main
+    from tools.pg_positions import record_facts, result_path
     played = played_turn_games(2)
     records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), tmp_path / "games")
     common = ["--checkpoint", str(played.checkpoint), "--games", str(tmp_path / "games"), "--device", "cpu", "--lam", "0.95",
@@ -179,3 +180,14 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     assert torch.load(tmp_path / "adam1.pt", weights_only=True)["metric"]["rounds"] == 2
     old, new = _parameters(played.checkpoint), _parameters(tmp_path / "pi.pt")
     assert all(torch.equal(new[n], old[n] + d) for n, d in made[6]["step"].items())
+    # A game-side that another network played is not learnt from: it is the first that the step's length is read on.
+    path = result_path(records[sorted(records)[0]])
+    result = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**result, "checkpoint_sha256_b": "0" * 64}), encoding="utf-8")
+    assert main([*common, "--out", str(tmp_path / "apart.pt"), "--natural-kl", "1e-3", "--natural-state", str(state),
+                 "--natural-products", "1", "--natural-games", "1"]) == 0
+    got = torch.load(tmp_path / "apart.pt", weights_only=True)
+    lengths = [int(f["decisions"]) for of in record_facts(records).values() for f in of.values() if f["checkpoint_sha256"] != "0" * 64]
+    left_out = sum(g["decisions"] for g in made[1]["groups"]) - sum(lengths)
+    assert got["skipped_sides"] == 1 and got["natural"]["apart"] == 0.25 and made[1]["natural"]["apart"] == 0
+    assert got["natural"]["decisions"] - left_out in lengths and left_out > 0

@@ -79,11 +79,13 @@ gradient, of that KL a decision (wesnoth_ai/natural_step.py), which the step
 tool then takes in Adam's place. The metric of the rounds before, in
 `natural_state`, gives a first solution of F x = gradient, and
 `natural_products` products with the policy's own Fisher matrix F correct it
-(wesnoth_ai/fisher_solve.py, tools/policy_curvature.py), each over
-`natural_games` of the pass's games, drawn by the checkpoint's digest. No two
-see the same ones: a direction that some games happen to find flat would be
-followed too far. As many others read the KL that the step makes, and its
-length goes by that.
+(wesnoth_ai/fisher_solve.py, tools/policy_curvature.py), each over as many
+game-sides as `natural_games` games have, drawn by the checkpoint's digest.
+No two see the same ones: a direction that some games happen to find flat
+would be followed too far. As many others read the KL that the step makes,
+and its length goes by that. Those that another network played (a past self's)
+come first, since the gradient has nothing from them: a step leans towards
+what its own games happened to show, so on them it looks longer than it is.
 
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
@@ -267,7 +269,7 @@ class GamePassConfig:
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_state: Optional[str] = None     # the step tool's state after the round before, for the metric
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
-    natural_games: int = 8                  # games each of them is taken over, and as many that read the step's KL
+    natural_games: int = 8                  # games' worth of game-sides each of them is taken over, and as many that read the step's KL
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -358,6 +360,8 @@ class GamePass:
         facts = record_facts(dict(records), pool=pool)
         self.sides, self.skipped = self._sides(facts)
         self.logged = {g: int(f["decisions"]) for g, f in self.sides.items()}
+        self.others = {g: int(f["decisions"]) for g, f in ((GameSide(name, s), f) for name, of in facts.items() for s, f in of.items())
+                       if g not in self.sides}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
         self.critic, self.critic_step = {}, None           # its estimates by game, at each decision of the log
         if config.critic_estimates is not None:
@@ -447,23 +451,27 @@ class GamePass:
         """The parameters that the policy's gradient moves, by name."""
         return {n: p for n, p in self.named if group_of(n) not in OWN_LOSS}
 
-    def _curvature(self, games: Sequence[str]) -> PolicyCurvature:
-        """The policy's Fisher matrix over the game-sides of `games` that the pass trains."""
-        c, among = self.config, set(games)
+    def _curvature(self, sides: Sequence[GameSide]) -> PolicyCurvature:
+        """The policy's Fisher matrix over `sides`, of the pass's own or of others'."""
+        c, lengths = self.config, {**self.others, **self.logged}
         walk = PolicyWalk(self.encoder, self.model, self.device, autocast=self.autocast, slots=c.slots,
                           recompute=self.recompute, value_loss=False, rows=c.turn_rows)
-        groups = deal_groups({g: n for g, n in self.logged.items() if g.file in among}, c.streams, c.group_decisions)
+        groups = deal_groups({g: lengths[g] for g in sides}, c.streams, c.group_decisions)
         return PolicyCurvature(walk, self.policy, [[self.loader.side(g.file, g.side) for g in group] for group in groups],
                                None if self.loss_scale is None else LossScale(scale=SCALE))
 
     def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """(the policy's natural step along the pass's gradient, its figures): module docstring."""
         begun, c = time.time(), self.config
-        games = sorted({g.file for g, n in self.logged.items() if n > 0})
-        random.Random(self.checkpoint_sha256).shuffle(games)
-        n = min(c.natural_games, len(games))                    # few games in all are used again
-        sets = [[games[(k * n + i) % len(games)] for i in range(n)] for k in range(1 + c.natural_products)]
-        self.loader.prefetch({g for of in sets for g in of})
+        drawn, pool = random.Random(self.checkpoint_sha256), []
+        for some in (self.others, self.logged):                 # first those that the gradient has nothing from
+            some = sorted(g for g, k in some.items() if k > 0)
+            drawn.shuffle(some)
+            pool += some
+        n = min(2 * c.natural_games, len(pool))                 # few in all are used again
+        sets = [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + c.natural_products)]
+        apart = sum(g in self.others for of in sets for g in of) / sum(map(len, sets))
+        self.loader.prefetch({g.file for of in sets for g in of})
         reader, per_square = self._curvature(sets.pop(0)), 0.0
         b = reader.flat.vector(total)
 
@@ -483,7 +491,7 @@ class GamePass:
                 break
             length *= (c.natural_kl / read) ** 0.5
         figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
-                   "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "seconds": time.time() - begun}
+                   "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
         return reader.flat.tensors(length * got.x), figures
 

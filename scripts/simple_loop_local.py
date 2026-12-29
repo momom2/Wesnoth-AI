@@ -51,8 +51,9 @@ One round is one optimizer step:
    its end: from the metric that the gradients of the rounds before tell
    (wesnoth_ai/natural_step.py), at first those of --natural-from, corrected
    by --natural-products products with the policy's own Fisher matrix, each
-   over --natural-games other games of the round, its length read on as many
-   more (tools/pg_game_pass.py). Under --natural-kl-until N round k's KL
+   over as many game-sides as --natural-games games have, its length read on
+   as many more, the past selves' sides first, from which the gradient has
+   nothing (tools/pg_game_pass.py). Under --natural-kl-until N round k's KL
    is N/k of it once k is past N: the noise's cost a round goes with the KL,
    and the gain left falls as the network plays better (`kl_of_round`). The
    value head keeps Adam. A gradient that is not finite stops the run.
