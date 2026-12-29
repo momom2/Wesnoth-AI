@@ -54,23 +54,25 @@ where things stand.
     show. It pauses there for the optimizer's test (next item).
 
 - **What the small network's games try next** (2026-12-29). Each piece was read
-  on stored games first and is built on the branch `exp/next-lesson`; games
+  on stored games first and is built on the branch `exp/line-draw`; games
   decide.
   - **A step that carries less noise.** The old small loop stood level for 400
     rounds, yet its gradients agreed on a direction that Adam's steps hardly
     took. One long natural-gradient step along them plays **+20.9 ± 8.7 Elo**
     against round 1,040's network (848 of 1,600 games), where Adam had gained
-    nothing from them (`training/metrics/natural_step_20261229/`). Two networks
-    moved by nothing but such a step's noise lose 23 ± 8 Elo, which sets how long
-    a step may be: 253 ± 89 Elo a nat of it. It took Adam's place for eight rounds
+    nothing from them (`training/metrics/natural_step_20261229/`). Networks
+    moved by nothing but such steps' noise lose 182 ± 52 Elo a nat of it (four
+    matches of 800 games), which sets how long a step may be. It took Adam's place for eight rounds
     from round 32's network (`docs/natural_step_prereg_20261229.md`), and is now
     corrected by products with the policy's own curvature. Solved so along all that the
     old loop's and the test's gradients told, one step more plays **+30.9 ± 8.7 Elo** against
     the network it was made from (871 of 1,600 games).
   - **The small network's next line, since 2026-12-29, 07:53** (`docs/small_main_prereg_20261229.md`): that
-    step each round, games that end once they are decided, 500 games a round,
-    until the evening of December 30. Its last network against the reference
-    answers the running test's question (bar +212), and then teaches the larger one.
+    step each round, games that end once they are decided, and since round 11 the
+    win estimate below; 500 games a round, since round 18 1,000 with a weighted
+    draw of their turns; until the evening of December 30. Its start read +229.8 ± 15.1
+    against the reference by sampling, its network after round 16 +209.6 ± 14.6. Its
+    last network answers the running test's question (bar +212), and then teaches the larger one.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the

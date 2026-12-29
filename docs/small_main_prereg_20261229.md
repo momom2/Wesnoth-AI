@@ -221,3 +221,19 @@ long step played 30.9 ± 8.7 above round 40's. The small network has not stood t
 **Round 1** (08:02 to 08:11), the first with decided games on the card: 350 of 500 games ended early, and all 89 decided games that
 were played on went as called. The step has a KL of 0.00204 on games that gave it nothing, for 0.002 asked, and the second product
 adds 23% to what the first promises. Play 148 s, pass 396 s of which the products and their reading 29, step 6 s.
+
+**The match after round 16** (11:28 to 11:36). Against the reference by sampling: 616 of 800, **+209.6 ± 14.6**, and +211.1 ± 12.1
+with the luck of the dice and the seeds taken out. That is 18 ± 18 under the start, for 16 steps from which some +8 were expected:
+the match tells neither from the other, and no rule asks for anything.
+
+**The stop at round 17** (11:46 to 12:17).
+- *The draw* (departure 4) is right. The learning pass over round 17's games took 224 s with it and 316 s without. The two gradients lie apart
+  by 0.110 of the whole one's square, by the draw's own record 0.132, and by -0.0025 along it. I had forecast 0.06: the draw adds 11% to a
+  round's noise, not 6%. So 1,000 games and the draw came in with round 18.
+- *Products over past selves' sides* (departure 6): by 64 game-sides of round 16 the solution then takes 3.4% more of the gradient for its
+  length with two products and 6.5% more with four: at the low end of what was forecast. Four products take 18% more than two.
+- *The second long step* (departures 3, 7 and 8). Departure 3's directions alone gave a KL of 0.076 and +14.0 Elo expected. With the sums of the
+  rounds' own steps among them: 27 directions that hold a slope of 133 Elo a root nat, of whose square the 17 rounds tell 0.89; a step made
+  without a round has a slope of 123 ± 8 by that round. The step taken adds 0.30 of the steps of rounds 1 to 10 and 1.05 of those of rounds
+  11 to 17. Its KL is 0.095 on games of its own, and with round 17's own step in it 0.094 on round 16's. **+17.3 Elo expected**, by first
+  order and the price of noise alone; no game has shown it.
