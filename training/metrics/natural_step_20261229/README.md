@@ -100,6 +100,25 @@ round 1,040's network, both sampling:
   of about 6.9e-4 once Adam's average is reckoned in, so 81 Elo a nat, and the forecast would have been
   +48.
 
+## What a nat of noise costs
+
+*Registered at 04:35 on 2026-12-29, before its matches.*
+
+How long a step may be rests on what its noise costs, and two readings of that differ five times. At the
+old loop's level gain and noise balance: by the first order a round of Adam gained 0.056 Elo there, which
+at a KL of 6.9e-4 a round is **81 Elo a nat**; by the survey's balance, fitted to the matches' course over
+the 1,040 rounds, it is **about 370**.
+
+`noise_step.py` makes two networks that differ from round 1,040's by noise and nothing else: the gradients
+of the 26 windows of rounds 624 to 1,040 added with alternating signs, so that what they share cancels,
+through the natural step's preconditioner, to a KL of 0.15 a decision, added and subtracted. Each plays 800
+games against round 1,040's network, both sampling, seeds from 940,000 and from 950,000.
+
+- **Forecast:** -12 Elo if a nat costs 81, -56 if it costs 370; the two matches together err by 8.7.
+- **What it settles:** the price goes into the course of the step's length (`kl_course.py`): the best
+  course falls as B/k over the rounds k with B = 40.5 Elo over the price, 0.109 at 370 and 0.5 at 81. It
+  does not touch the lengths of the first rounds, which hang on what the step is worth against Adam's.
+
 ## In the loop
 
 `tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the
