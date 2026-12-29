@@ -128,7 +128,7 @@ def _told(path: Path, moved=None) -> Path:
 
 def test_the_tool_moves_the_policy_by_the_natural_step_and_the_value_head_by_adams(tmp_path):
     """From the banked rounds at the first step and from the state afterwards; without either it refuses, and so it does a
-    KL read from another network than the one the last step started from."""
+    KL read from another network than the one the last step started from, and a step after it that forgets --natural-kl."""
     from tools.pg_adam_step import EXIT_REFUSED, OWN_LOSS, main
     from wesnoth_ai.param_groups import group_of
     pi0 = _network(tmp_path)
@@ -161,6 +161,8 @@ def test_the_tool_moves_the_policy_by_the_natural_step_and_the_value_head_by_ada
     _told(path2, {"from": "another network", "kl": 2e-3, "decisions": 100})
     assert main(second) == EXIT_REFUSED and not (tmp_path / "pi2.pt").exists()
     _told(path2, {"from": record["base_sha256"], "kl": 2e-3, "decisions": 100})
+    at = second.index("--natural-kl")
+    assert main(second[:at] + second[at + 2:]) == EXIT_REFUSED and not (tmp_path / "pi2.pt").exists()
     assert main(second) == 0
     natural.take({n: g2[n] for n in policy}, noise, 2e-3)
     want, figures = natural.step(1e-3)

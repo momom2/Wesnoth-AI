@@ -176,6 +176,8 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
         for group in optimizer.param_groups:          # this step's settings, not the saved ones
             group.update(lr=lr, betas=(beta1, beta2), eps=eps)
         step, kept = int(state["step"]), state.get("metric")
+        if kept is not None and not natural_kl > 0:
+            raise StepRefused("the state is a natural step's: name --natural-kl (a step without it would be Adam's)")
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
     natural, figures, metric = (natural_step(total, noise_of(grad_path), natural_kl, kept, natural_from,
                                              kl_of_the_last_step(grad_path, ck))
