@@ -60,3 +60,23 @@ the card's time. The larger network gains the same way, in its teaching too.
 1. **The same weights in the new view against themselves in the old,** both sampling, 1,600 games, seeds from 945,000 (written at 14:06, before it runs). Nothing has been learnt for it, so I
    expect 0 ± 8. Under -25 the network is not taken over as it is. Over that the small network's line goes on in the new view.
 2. The line itself, registered below before it starts.
+
+## The match of the same weights in the two views (14:17 to 14:26)
+
+The new view 761 of 1,600: -17.0 ± 8.7 Elo, and **-16.1 ± 7.9** with the luck of the dice and the seeds taken out. That is over -25: the line goes on in the new view.
+As the first side the two are the same player. On the boards that are turned the first side won 333 of 601 games against the old view's second side (+38 ± 14 for moving first) and 385 of 628 against the new
+view's (+80 ± 14): **the way the network has learnt for the second side is worth 42 ± 20 Elo more there than its way for the first side played from the other end.** The input that names the side to move is there for the
+network to learn such a difference; so far it hardly uses it.
+
+## The line in the new view (registered at 14:34, before its first round)
+
+- **Start:** round 20's network of the small network's line with round 21's step, a KL of 0.0114, in the new view. Folder `small_ends`, code of `exp/board-turn` once its CI is green, leg program `small_ends_leg.py`.
+- **Settings** (changed at 14:49, before the start, by the reading of departure 12 of `small_main_prereg_20261229.md`: the critic's lesson strays): both sides' estimates at λ 0.95, no critic. 1,000 games a round of which 200 against a past self, a draw of 0.7 of
+  the turns' work, games ended at an estimate of 0.9 but for a fifth, a natural step with four products, its metric begun from the last 40 rounds' gradients. **A KL of 0.0055 a round**: this lesson's steps had 16.6 ± 2.5 Elo a root nat with 500 games in the old view; twice the
+  games with the draw make it 22, half as much signal again 27, and (27/364)² is 0.0055, for 1.0 Elo a round of some 710 s. It loses little if the slope is 22 or 36.
+- **What decides**
+  1. *Do the two ends teach each other?* After round 10: what a step gains a root nat by the other rounds' gradients. Without a gain from the view I expect 22 ± 4, with it 27 ± 4. Ten rounds may not tell; the signal that two rounds share is read again at round 20.
+  2. *Does it gain?* After round 20: 1,600 games against its start, both sampling, seeds from 980,000. My forecast is +20 ± 9. Under 0 the line stops and the cause is looked for; from 0 to +9 1,600 more are played from 985,000, and it stops under +6 for the 3,200.
+  3. A match against the reference every 16 rounds, 800 games. Two in a row more than three standard errors under the first end the line.
+  4. The evening of December 30: the last network plays 3,200 games against the reference by sampling and 800 at the reference's decode, the bar of +212 as registered for the small network.
+- **What is not controlled for:** no line goes on beside it in the old view. The comparison is with that line's own rounds.

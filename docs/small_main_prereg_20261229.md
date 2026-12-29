@@ -278,6 +278,10 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **What decides.** The next line takes a lesson that these games do not contradict: the smallest λ whose slope lies within two standard errors of the whole result's; full games if those that were
      ended carry the error; no critic if the critic's changes carry it.
 
+13. **The line goes on, with both sides at one end of the board, in a folder of its own** (written on 2026-12-29 at 14:34, before the reading of departure 12). The 20 rounds
+   did gain: +42 Elo in direct games (under "Results"), so rule 2 is met and nothing speaks for standing still. The match of departure 11 says that the *sum* of the rounds is not to be taken again on top of their steps, not that a round's own step loses.
+   What follows is registered in `board_turn_prereg_20261229.md`; this line ends with round 21's step.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the
@@ -311,3 +315,31 @@ and round 20's network is its last.
 - *What the forward network does.* It does a tenth less in a turn: 7.72 moves against 8.58, 2.89 attacks against 3.05, 1.28 recruits against 1.36, each many standard errors apart.
 - *No lesson praises ending the turn as such.* Over 3,000 games of rounds 11 to 21 a higher weight of the turn's end is worth -0.7 ± 1.0 Elo by the critic's lesson at 0.90 (a root nat
   is 17.5 such units), and +6.9 ± 3.9 by the whole result. So the smaller turns come with the direction and are not what the lesson was after.
+
+**Round 20's network against the line's start** (14:06 to 14:17). 901 of 1,600, both sampling: +44.1 ± 8.8 Elo, and **+42.1 ± 7.8** with the luck of the dice and the seeds taken out. I had
+expected 0 ± 12, from the two matches against the reference (-18 ± 18 after 16 rounds) and from the match of departure 11. What the steps had promised by first order and the price of a nat:
+the second long step +17, rounds 1 to 16 some +8, rounds 18 to 20 some +5, by the critic's rounds' own reading. So the steps gain at least what they claim.
+- *What that says about departure 11.* The line had gone 0.31 root nats along that direction, by its steps and the second long one, before the match was played there. At 364 Elo a root nat for every root nat
+  gone, a slope of 90 at the start is one of -22 at the end: just what the match shows. The lesson's rounds read +94 along it after all those steps as before them. So the lesson finds
+  the direction and does not see that it has been walked. This is a reckoning, not yet shown; the reading by decision comes next.
+- *A match thrown away.* Round 20's network against the reference (14:26 to 14:31, 792 of 800) was set up wrongly by me: the reference sampled too, which it is not made for. It is played again at the reference's own decode.
+
+**The reading of departure 12** (14:31 to 14:48; rounds 18 to 21, 3,200 games, each round along what the *other* rounds of 11 to 21 share). **The critic's lesson strays, and by lag it shows how: a move raises the critic's estimate at once, and the next
+twenty to forty decisions take it back.** Elo a root nat along that direction, where games say -22 ± 11:
+
+| estimates | λ 0.80 | 0.90 | 0.95 | 0.97 | 0.99 | the whole result |
+|---|---|---|---|---|---|---|
+| both sides' | 47 ± 9 | 24 ± 12 | 4 ± 17 | -8 ± 22 | -14 ± 37 | 12 ± 69 |
+| the critic's | 195 ± 10 | 141 ± 14 | 90 ± 18 | 59 ± 23 | 22 ± 37 | 24 ± 66 |
+| their mean (the line's) | 121 ± 9 | **83 ± 12** | 47 ± 16 | 25 ± 21 | 4 ± 36 | 18 ± 66 |
+
+| the estimate's change, so many own decisions after the move | 0 | 1-3 | 4-9 | 10-19 | 20-39 | 40-79 | 80 on |
+|---|---|---|---|---|---|---|---|
+| both sides' | 104 ± 6 | -72 ± 10 | -38 ± 14 | 22 ± 17 | -56 ± 23 | 23 ± 31 | 30 ± 49 |
+| the critic's | 296 ± 7 | -109 ± 12 | -104 ± 16 | -20 ± 19 | -77 ± 26 | 9 ± 34 | 29 ± 47 |
+
+- *It is the moves of units* (70 ± 9 of the 83), in every part of the game, and in games ended as decided (73 ± 13) as in those played out (98 ± 28): ending games does not carry the error.
+- *By the rule:* no critic; both sides' estimates at λ 0.95, the smallest that games do not contradict (0.90 is 2.8 standard errors off); decided games stay ended.
+- *Why the rounds agreed.* The policy goes where the critic is wrong, each round's critic is nearly the last one's, and so every round finds the same errors. A lower squared error (0.448 against 0.525) did not mean a better lesson: what counts is that the errors
+  do not go with what the policy can change. That is what this reading measures, and what the stored games' reading of the critic (on rounds before any step along its lesson) could not see.
+- *The critic also buys less than was thought.* At 0.95 the slope's noise is ± 16 with it and ± 17 without it, for a third more time a round.
