@@ -1,9 +1,10 @@
 """The natural step by the policy's own curvature, where wesnoth_ai/natural_step.py has a product of two covariances a matrix.
 
-    python fisher_cg.py prep EVIDENCE.pt [ROUND ...]              (processor, half a minute each)
+    python fisher_cg.py prep EVIDENCE.pt [ROUND ...] [--all] [--more GRAD.pt ...]      (processor, half a minute each)
     python fisher_cg.py solve NET.pt EVIDENCE.pt GAMES_DIR OUT [--fit 24 --held 16 --steps 8 --kl 0.0015 --device cuda]
     python fisher_cg.py read OUT [BANK]                           (processor)
     python fisher_cg.py rounds OUT EVIDENCE.pt                    (processor)
+    python fisher_cg.py make OUT NET.pt PRODUCTS KL [KL ...]      (processor)
 
 For a direction v the policy's Fisher matrix gives F v = the gradient, at NET + v, of the KL from NET's whole laws to the moved
 network's, to first order in v. So one pass over whole laws (wesnoth_ai/law_loss.py) multiplies by F, the memory's part
@@ -18,6 +19,10 @@ root of its KL, as in evidence.py, and its difference from the first.
 With ROUND, `prep` writes beside EVIDENCE.pt a file for each of these rounds of the bank: b is that round's own gradient and
 the tool's metric comes from the other rounds, as when the loop takes a step. `solve` takes several such files, a comma between
 them, each into a folder of OUT. `rounds` reads their solutions by the past evidence in EVIDENCE.pt.
+
+`--all`: b has the bank's rounds too, and `--more`'s, rounds after the bank's; both also tell the tool's metric. `make` writes
+networks into OUT, NET moved along the solution of the first PRODUCTS products as far as the held-out games' products say
+makes each KL; kl_card.py reads what it really is.
 """
 import argparse
 import json
@@ -51,9 +56,9 @@ ELO = 347.0
 
 # ---- the evidence and the step tool's metric -------------------------------
 
-def prep(out: str, of_round: int = 0) -> None:
+def prep(out: str, of_round: int = 0, everything: bool = False, more=()) -> None:
     from evidence import DAMPING, SMALL, WEIGHTS, Evidence, blocks_of
-    t0, e, blocks = time.time(), Evidence(), []
+    t0, e, blocks = time.time(), Evidence(more), []
     own = [int(p.stem[5:]) for p in e.paths].index(of_round) if of_round else None
     rest = [i for i in range(len(e.paths)) if i != own]
     if of_round:
@@ -62,6 +67,8 @@ def prep(out: str, of_round: int = 0) -> None:
         G, sums, past = e.of(block)
         mean = [sum(sums[j][i] for j in rest) / len(rest) for i in range(len(sums[0]))]
         b = sum(w * p for w, p in zip(WEIGHTS, past)) if own is None else G[own] / e.noises[own]
+        if everything:
+            b = b + sum(g / z for g, z in zip(G, e.noises))
         if min(past[0].shape) < SMALL:
             axes = {"F": (mean[0] + DAMPING ** 2 * mean[0].mean() + e.floor).float()}
         else:
@@ -261,6 +268,7 @@ def solution(args, network, passes, path: str, out: Path, t0: float) -> None:
         for i, got in enumerate((g, g_held)):
             W[i].append([x.cpu() for x in matrices(got)])
             A[i] = np.array([[dot(u, w) for w in W[i]] for u in V])
+            torch.save(W[i][-1], out / f"product_{'held' if i else 'fit'}_{k + 1}.pt")
         c.append(dot(V[-1], b))
         torch.save(V[-1], out / f"direction_{k + 1}.pt")
         y = np.linalg.solve((A[0] + A[0].T) / 2, c)
@@ -330,6 +338,28 @@ def rounds(out: str, evidence: str) -> None:
         print(f"{k + 1} products: {whole:.2f} ± {((n - 1) / n * ((without - without.mean()) ** 2).sum()) ** 0.5:.2f} of the first's reading a root nat")
 
 
+def make(out: str, net: str, products: int, kls) -> None:
+    out, k = Path(out), products
+    z, told = np.load(out / "products.npz"), json.loads((out / "solve.json").read_text(encoding="utf-8"))
+    y = np.linalg.solve((z["fit"][:k, :k] + z["fit"][:k, :k].T) / 2, z["c"][:k])
+    square = float(y @ z["held"][:k, :k] @ y)                   # twice the KL of the solution as it stands
+    blocks = torch.load(told["evidence"], map_location="cpu", weights_only=True)["blocks"]
+    x = [0.0] * len(blocks)
+    for i in range(k):
+        x = [a + float(y[i]) * d.double() for a, d in zip(x, torch.load(out / f"direction_{i + 1}.pt", weights_only=True))]
+    ck = torch.load(net, map_location="cpu", weights_only=True)
+    for kl in kls:
+        rate, new = (2 * kl / square) ** 0.5, {**ck, "model_state": dict(ck["model_state"]), "encoder_state": dict(ck["encoder_state"])}
+        for b, d in zip(blocks, x):
+            for name, part in zip(b["names"], (d[:, :-1], d[:, -1]) if len(b["names"]) == 2 else (d,)):
+                where, _, key = name.partition(".")
+                old = new[where + "_state"][key]
+                new[where + "_state"][key] = old + (rate * part.reshape(old.shape)).to(old.dtype)
+        path = out / f"step_{k}_{round(1e4 * kl):05d}.pt"
+        torch.save(new, path)
+        print(path, f"{rate:.4g} of the solution", flush=True)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -337,6 +367,13 @@ if __name__ == "__main__":
     one = sub.add_parser("prep")
     one.add_argument("out")
     one.add_argument("rounds", type=int, nargs="*")
+    one.add_argument("--all", action="store_true", help="the evidence has the bank's rounds too")
+    one.add_argument("--more", nargs="*", default=[], help="gradients of rounds after the bank's")
+    one = sub.add_parser("make")
+    one.add_argument("out")
+    one.add_argument("net")
+    one.add_argument("products", type=int)
+    one.add_argument("kl", type=float, nargs="+")
     one = sub.add_parser("rounds")
     one.add_argument("out")
     one.add_argument("evidence")
@@ -362,7 +399,9 @@ if __name__ == "__main__":
         torch.set_num_threads(3)
         if args.what == "prep":
             for of_round in args.rounds or [0]:
-                prep(args.out, of_round)
+                prep(args.out, of_round, args.all, args.more)
+        elif args.what == "make":
+            make(args.out, args.net, args.products, args.kl)
         elif args.what == "read":
             read(args.out, args.bank)
         else:
