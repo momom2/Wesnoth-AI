@@ -84,6 +84,25 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **λ rises again,** to 0.93 and then 0.95, once the products between the rounds' gradients have fallen to half of what they are at its start,
      or the matches near +260.
    - Rules 1 to 4 stay as they are.
+   - **The condition was not met (09:42), so the critic stayed out** and round 9 was played with the old lesson. On the turns of
+     rounds 1031 to 1040 the average of its weights, which is what reads a round's games, has a squared error of 0.4173 after the
+     teaching and 0.4149 before it. It rose to 0.4255 within 200 steps and came down again as the rate fell.
+
+2. **The critic is read on this line's own games, and comes in if it is better there** (written on 2026-12-29 at 10:01, in round 10,
+   before any of them is read but four short ones on which the program was tried).
+   - **Why departure 1's condition did not answer its question.** The critic was to come in because, as it stands, it knows more than
+     the players do. Whether 789 more steps make it better still is another question, and the condition put the first behind the
+     second. It also read the wrong games: those of the old loop's last ten rounds, whose like the 500 steps before had taught it on,
+     while the new steps went over other networks' games. What counts is the games that this line plays.
+   - **The reading** (`../training/metrics/small_main_20261229/critic_choice.py`, one minute of the card between two rounds). A fifth of
+     a round's games is played to its real end whatever the estimates say: 100 a round. On these the critic from before the teaching
+     estimates every decision of all rounds so far, none of which it has seen, and the one from after it those of round 9 on.
+   - **What decides.** The one with the lower squared error on the rounds from 9 on is taken. It comes in if on the games that it has
+     not seen its squared error lies at least 0.03 under that of the mean of both sides' estimates: about half of its lead on the old
+     loop's last ten rounds, 0.4493 against 0.5059. If not, it stays out until a better one is taught.
+   - Everything else is as in departure 1, with the rounds counted from its coming in: λ 0.90 over the mean of its estimates and both
+     sides', 16 steps on each round's games after it has read them, and after 16 such rounds the reading that takes it out again if
+     its rounds' steps have less slope by the old lesson's gradients than the steps before them.
 
 ## Results
 
