@@ -1,8 +1,9 @@
 """The natural step by the policy's own curvature, where wesnoth_ai/natural_step.py has a product of two covariances a matrix.
 
-    python fisher_cg.py prep EVIDENCE.pt                          (processor, half a minute)
+    python fisher_cg.py prep EVIDENCE.pt [ROUND ...]              (processor, half a minute each)
     python fisher_cg.py solve NET.pt EVIDENCE.pt GAMES_DIR OUT [--fit 24 --held 16 --steps 8 --kl 0.0015 --device cuda]
     python fisher_cg.py read OUT [BANK]                           (processor)
+    python fisher_cg.py rounds OUT EVIDENCE.pt                    (processor)
 
 For a direction v the policy's Fisher matrix gives F v = the gradient, at NET + v, of the KL from NET's whole laws to the moved
 network's, to first order in v. So one pass over whole laws (wesnoth_ai/law_loss.py) multiplies by F, the memory's part
@@ -13,6 +14,10 @@ KL of each solution is read by the products over the `--held` games.
 
 `read`: what the bank's gradients (rounds 22 to 32, none of them in b) say of each solution: a, the Elo at first order over the
 root of its KL, as in evidence.py, and its difference from the first.
+
+With ROUND, `prep` writes beside EVIDENCE.pt a file for each of these rounds of the bank: b is that round's own gradient and
+the tool's metric comes from the other rounds, as when the loop takes a step. `solve` takes several such files, a comma between
+them, each into a folder of OUT. `rounds` reads their solutions by the past evidence in EVIDENCE.pt.
 """
 import argparse
 import json
@@ -46,13 +51,17 @@ ELO = 347.0
 
 # ---- the evidence and the step tool's metric -------------------------------
 
-def prep(out: str) -> None:
+def prep(out: str, of_round: int = 0) -> None:
     from evidence import DAMPING, SMALL, WEIGHTS, Evidence, blocks_of
     t0, e, blocks = time.time(), Evidence(), []
-    n = len(e.paths)
+    own = [int(p.stem[5:]) for p in e.paths].index(of_round) if of_round else None
+    rest = [i for i in range(len(e.paths)) if i != own]
+    if of_round:
+        out = str(Path(out).with_name(f"{Path(out).stem}_{of_round:04d}.pt"))
     for block in blocks_of(e.shapes):
-        _, sums, past = e.of(block)
-        mean = [sum(s[i] for s in sums) / n for i in range(len(sums[0]))]
+        G, sums, past = e.of(block)
+        mean = [sum(sums[j][i] for j in rest) / len(rest) for i in range(len(sums[0]))]
+        b = sum(w * p for w, p in zip(WEIGHTS, past)) if own is None else G[own] / e.noises[own]
         if min(past[0].shape) < SMALL:
             axes = {"F": (mean[0] + DAMPING ** 2 * mean[0].mean() + e.floor).float()}
         else:
@@ -60,9 +69,9 @@ def prep(out: str) -> None:
             left, right = (x.clamp_min(0) + DAMPING * x.clamp_min(0).mean() for x in (left, right))
             axes = {"U": U.float(), "V": V.float(),
                     "F": (left[:, None] * right / max(float(mean[0].diagonal().sum()), 1e-300) + e.floor).float()}
-        blocks.append({"names": list(block), "shape": e.shapes[block[0]], "b": sum(w * p for w, p in zip(WEIGHTS, past)).float(), **axes})
+        blocks.append({"names": list(block), "shape": e.shapes[block[0]], "b": b.float(), **axes})
     torch.save({"blocks": blocks, "bank": [str(p) for p in e.paths]}, out)
-    print(len(blocks), "blocks,", sum(x["b"].numel() for x in blocks), "parameters,", f"{time.time() - t0:.0f} s")
+    print(out, len(blocks), "blocks,", sum(x["b"].numel() for x in blocks), "parameters,", f"{time.time() - t0:.0f} s")
 
 
 # ---- a pass over whole laws ------------------------------------------------
@@ -169,8 +178,6 @@ def dot(a, b) -> float:
 
 def solve(args) -> None:
     device, t0 = torch.device(args.device), time.time()
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
     cuda = device.type == "cuda"
     if cuda and os.environ.get("PAL_DISABLE_SDMA") == "1":
         let_copies_run()
@@ -179,8 +186,31 @@ def solve(args) -> None:
     if cuda:
         from wesnoth_ai.hip_trunk import trunk_kernels         # built before a recomputed step asks for them
         trunk_kernels(device, model.d_model, encoder_hidden(model))
-    given = torch.load(args.evidence, map_location="cpu", weights_only=True)
-    blocks, params = given["blocks"], dict(named_model_parameters(model, encoder))
+    records = game_records([Path(args.games)])
+    names = list(records)
+    config = GamePassConfig(streams=8, group_decisions=2600, workers=args.workers, fp16=cuda, packed=True, replay_kl_limit=1e9,
+                            loss_scale={"scale": 2.0 ** 19, "finite_run": 0} if cuda else None)
+    passes = [LawPass(network, {n: records[n] for n in part}, device, config)
+              for part in (names[:args.fit], names[args.fit:args.fit + args.held])]
+    for p in passes:
+        p.read_laws()
+    print(f"{time.time() - t0:.0f} s: the laws of", [sum(p.lengths.values()) for p in passes], "decisions of",
+          [len(p.sides) for p in passes], "game-sides", flush=True)
+    kl0 = passes[1].gradient()[0]
+    print(f"{time.time() - t0:.0f} s: at the start itself a KL of {kl0:.2e}", flush=True)
+    files, out = args.evidence.split(","), Path(args.out)
+    for path in files:
+        solution(args, network, passes, path, out if len(files) == 1 else out / Path(path).stem, t0)
+    for p in passes:
+        p.loader.close()
+
+
+def solution(args, network, passes, path: str, out: Path, t0: float) -> None:
+    """The solutions for one right side, written to `out`; the network ends as it was."""
+    encoder, model = network
+    device = torch.device(args.device)
+    out.mkdir(parents=True, exist_ok=True)
+    blocks, params = torch.load(path, map_location="cpu", weights_only=True)["blocks"], dict(named_model_parameters(model, encoder))
     start = {n: params[n].detach().clone() for x in blocks for n in x["names"]}
     axes = [{k: x[k].to(device) for k in ("U", "V", "F") if k in x} for x in blocks]
     b = [x["b"].to(device) for x in blocks]
@@ -209,19 +239,6 @@ def solve(args) -> None:
         zero = {n: torch.zeros_like(start[n]) for x in blocks for n in x["names"] if n not in grad}
         return [matrix_of(x["names"], {**zero, **grad}).float() for x in blocks]
 
-    records = game_records([Path(args.games)])
-    names = list(records)
-    scale = {"scale": 2.0 ** 19, "finite_run": 0}
-    config = GamePassConfig(streams=8, group_decisions=2600, workers=args.workers, fp16=cuda, packed=True, replay_kl_limit=1e9,
-                            loss_scale=scale if cuda else None)
-    passes = [LawPass(network, {n: records[n] for n in part}, device, config)
-              for part in (names[:args.fit], names[args.fit:args.fit + args.held])]
-    for p in passes:
-        p.read_laws()
-    print(f"{time.time() - t0:.0f} s: the laws of", [sum(p.lengths.values()) for p in passes], "decisions of",
-          [len(p.sides) for p in passes], "game-sides", flush=True)
-    kl0 = passes[1].gradient()[0]
-    print(f"{time.time() - t0:.0f} s: at the start itself a KL of {kl0:.2e}", flush=True)
     V, W, ratio, c = [], [[], []], args.stretch, []
     A = [np.zeros((0, 0)), np.zeros((0, 0))]
     r, rows = b, []
@@ -239,7 +256,6 @@ def solve(args) -> None:
                 break
             s *= (args.kl / max(seen, args.kl / 100)) ** 0.5
         (kl, g, n), (kl_held, g_held, n_held) = (p.gradient() for p in passes)
-        print(f"{time.time() - t0:.0f} s: direction {k + 1}, length {s:.3g}: a KL of {kl:.5f} on {n} decisions, {kl_held:.5f} on {n_held}", flush=True)
         ratio = 2 * kl / (s * s * left)
         V.append([(s * x).cpu() for x in v])
         for i, got in enumerate((g, g_held)):
@@ -251,13 +267,12 @@ def solve(args) -> None:
         r = [x - sum(float(a) * w[i].to(device) for a, w in zip(y, W[0])) for i, x in enumerate(b)]
         rows.append({"left": precondition(r)[1] / whole, "gain": float(y @ c), "fit": float(y @ A[0] @ y), "held": float(y @ A[1] @ y),
                      "kl": kl, "kl_held": kl_held, "length": s, "stretch": ratio, "y": y.tolist()})
-        print(f"   left of the evidence {rows[-1]['left']:.3f}; b x {rows[-1]['gain']:.4g}, x F x {rows[-1]['fit']:.4g} fitted and "
-              f"{rows[-1]['held']:.4g} held out; stretch {ratio:.0f}", flush=True)
+        print(f"{time.time() - t0:.0f} s: direction {k + 1}, length {s:.3g}: a KL of {kl:.5f} on {n} decisions, {kl_held:.5f} on {n_held}, "
+              f"stretch {ratio:.0f}; left of b {rows[-1]['left']:.3f}, b x {rows[-1]['gain']:.4g}, x F x held out {rows[-1]['held']:.4g}", flush=True)
         np.savez(out / "products.npz", fit=A[0], held=A[1], c=np.array(c))
-        (out / "solve.json").write_text(json.dumps({"net": args.net, "evidence": args.evidence, "games": args.games, "decisions": [n, n_held],
-                                                    "kl_at_start": kl0, "steps": rows}, indent=1) + "\n", encoding="utf-8")
-    for p in passes:
-        p.loader.close()
+        (out / "solve.json").write_text(json.dumps({"net": args.net, "evidence": path, "games": args.games, "decisions": [n, n_held],
+                                                    "steps": rows}, indent=1) + "\n", encoding="utf-8")
+    move([torch.zeros_like(x) for x in b], 0.0)
     print(f"asymmetry of the products: {np.abs(A[0] - A[0].T).max() / np.abs(A[0]).max():.3f}; {time.time() - t0:.0f} s", flush=True)
 
 
@@ -295,12 +310,36 @@ def read(out: str, bank: str) -> None:
                   f"{d.std(ddof=1) * se:.1f}; held-out over fitted KL {y @ held[:k, :k] @ y / (y @ fit[:k, :k] @ y):.2f}")
 
 
+def rounds(out: str, evidence: str) -> None:
+    b = [x["b"] for x in torch.load(evidence, map_location="cpu", weights_only=True)["blocks"]]
+    table = []
+    for folder in sorted(p for p in Path(out).iterdir() if (p / "products.npz").exists()):
+        z = np.load(folder / "products.npz")
+        K = len(z["c"])
+        told = np.array([dot(torch.load(folder / f"direction_{k + 1}.pt", weights_only=True), b) for k in range(K)])
+        row = []
+        for k in range(1, K + 1):
+            y = np.linalg.solve((z["fit"][:k, :k] + z["fit"][:k, :k].T) / 2, z["c"][:k])
+            row.append(float(told[:k] @ y / np.sqrt(y @ z["held"][:k, :k] @ y)))
+        table.append(row)
+        print(folder.name, " ".join(f"{x:.4g}" for x in row))
+    t = np.array(table)
+    n = len(t)
+    for k in range(t.shape[1]):
+        whole, without = t[:, k].sum() / t[:, 0].sum(), np.array([(t[:, k].sum() - t[i, k]) / (t[:, 0].sum() - t[i, 0]) for i in range(n)])
+        print(f"{k + 1} products: {whole:.2f} ± {((n - 1) / n * ((without - without.mean()) ** 2).sum()) ** 0.5:.2f} of the first's reading a root nat")
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING)
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="what", required=True)
     one = sub.add_parser("prep")
     one.add_argument("out")
+    one.add_argument("rounds", type=int, nargs="*")
+    one = sub.add_parser("rounds")
+    one.add_argument("out")
+    one.add_argument("evidence")
     one = sub.add_parser("solve")
     for name in ("net", "evidence", "games", "out"):
         one.add_argument(name)
@@ -321,4 +360,10 @@ if __name__ == "__main__":
         import psutil
         psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
         torch.set_num_threads(3)
-        prep(args.out) if args.what == "prep" else read(args.out, args.bank)
+        if args.what == "prep":
+            for of_round in args.rounds or [0]:
+                prep(args.out, of_round)
+        elif args.what == "read":
+            read(args.out, args.bank)
+        else:
+            rounds(args.out, args.evidence)

@@ -196,6 +196,12 @@ two standard errors at least, the exact step is built into the loop** (a third m
 like games), with as many products as pay for their time; less drops it. **My forecast:** 20 to 40% more, most of
 it by the fourth product.
 
+**As the loop would do it** (registered at 06:21, before the card's run). A round's step goes along its own gradient,
+which is nearly all noise, and has only a few games to spare for the products. So the same is done for six
+single rounds of the bank (23, 25, 27, 29, 31, 32), each with the metric of the other rounds, five products from 8 games
+and the KL read on 10 others; the past evidence, which has none of the bank's rounds, reads the solutions. The same rule
+holds: 15% more than the first at two standard errors, by the number of products that pays best.
+
 ## In the loop
 
 `tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the
