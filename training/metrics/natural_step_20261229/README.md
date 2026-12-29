@@ -176,6 +176,26 @@ where the gradients of the rounds after read +27 ± 5 for its first 24 rounds al
 reference say +7 ± 10. So what a lesson's own later gradients read of its steps is not to be taken for
 strength: they share its wrong part, and the length has its price.
 
+## What a sharper law alone would bring
+
+`sharper.py` (2026-12-29) reads from the running test's 32 rounds what the lesson promises for one direction alone, the same
+preferences at a lower temperature. A unit of inverse temperature costs a KL of 0.42 a decision.
+
+| the lesson's lambda | Elo a unit at first order | a, Elo a root nat |
+|---|---|---|
+| 0.9 | +65 ± 6 | 101 ± 9 |
+| 0.95 (the running lesson) | +73 ± 8 | 113 ± 12 |
+| 0.97 | +79 ± 10 | 122 ± 16 |
+| 0.99 (the old loop's) | +90 ± 17 | 138 ± 26 |
+| 1, the plain result | +127 ± 33 | 196 ± 52 |
+
+- So sharpness is one of the strongest directions there is, and at 253 Elo a nat it is worth 10 to 20 Elo in all. By sampling
+  the old loop's last network plays 21 ± 21 Elo under what it does at the reference's decode, which is the same thing read in games.
+- The running test's law has sharpened from 0.849 ± 0.008 to 0.706 ± 0.006 nats of entropy in 32 rounds, about 12 Elo at first
+  order; the old loop stood at 0.702 ± 0.006.
+- **A gain in matches by sampling may be of this kind, and one at the reference's decode is not.** So a line's last network
+  is read both ways.
+
 ## The policy's own curvature in the metric's place (registered 2026-12-29, 06:05, before the card's run)
 
 The step tool's metric is a product of two covariances for each weight matrix, each matrix by itself. The
@@ -233,9 +253,12 @@ in this result: the past evidence is out of date in the very directions that the
   products: **+6.0 ± 2.5 with two, +5.5 ± 2.8 with three.** All 171 pairs of the nineteen rounds give one product 17.4 ± 4.0; with
   only those four directions taken out of each step, 2.3 ± 0.9 more.
 
-So the loop takes three products, 8 games each, about a twentieth of a round's time. That rests on a reading
-chosen after the fact, so the line that runs with them judges it again by its own gradients, with a rule of
-its own (`docs/small_main_prereg_20261229.md`).
+So the loop takes two products, 8 games each. That rests on a reading chosen after the fact, so the line that
+runs with them judges it again by its own gradients, with a rule of its own (`docs/small_main_prereg_20261229.md`).
+
+**The pass's trial on the card** (07:38, 64 of round 40's games): the step has a KL of 0.00205 where 0.002 was asked, on
+games that gave no product; the gradient's product with the solution grows by 1, 2.1, 2.7 and 2.8 with one to four products;
+all four and the KL's reading take 87 s, so two take about 45 of a round's 550.
 
 ## One long step along all that past rounds told (registered 2026-12-29, 07:38, before its first game)
 
@@ -263,6 +286,10 @@ it, 36 less 20 if they show the least that the readings above allow. **My foreca
 
 **What decides:** above 0 the small network's next line starts from it (`docs/small_main_prereg_20261229.md`); at 0 or
 under, from round 40's network.
+
+**Result (07:53): 871 of 1,600 (442 and 429 of 800), +30.9 ± 8.7 Elo.** The main line starts from it. With the price of noise as read,
+games show 0.9 ± 0.2 of the first order that the line's gradients promised, and the best length along this direction would
+have been a KL of 0.13, for 1 Elo more.
 
 ## In the loop
 

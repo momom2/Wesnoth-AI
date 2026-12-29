@@ -62,9 +62,15 @@ where things stand.
     against round 1,040's network (848 of 1,600 games), where Adam had gained
     nothing from them (`training/metrics/natural_step_20261229/`). Two networks
     moved by nothing but such a step's noise lose 23 ± 8 Elo, which sets how long
-    a step may be: 253 ± 89 Elo a nat of it. **It takes Adam's place in a line of
-    its own since 2026-12-29, 05:51,** from round 32's network, with a KL of 0.001
-    a round (`docs/natural_step_prereg_20261229.md`).
+    a step may be: 253 ± 89 Elo a nat of it. It took Adam's place for eight rounds
+    from round 32's network (`docs/natural_step_prereg_20261229.md`), and is now
+    corrected by products with the policy's own curvature. Solved so along all that the
+    old loop's and the test's gradients told, one step more plays **+30.9 ± 8.7 Elo** against
+    the network it was made from (871 of 1,600 games).
+  - **The small network's next line, since 2026-12-29, 07:53** (`docs/small_main_prereg_20261229.md`): that
+    step each round, games that end once they are decided, 512 games a round,
+    until the evening of December 30. Its last network against the reference
+    answers the running test's question (bar +212), and then teaches the larger one.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
