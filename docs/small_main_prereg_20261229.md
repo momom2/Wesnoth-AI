@@ -94,7 +94,7 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      the players do. Whether 789 more steps make it better still is another question, and the condition put the first behind the
      second. It also read the wrong games: those of the old loop's last ten rounds, whose like the 500 steps before had taught it on,
      while the new steps went over other networks' games. What counts is the games that this line plays.
-   - **The reading** (`../training/metrics/small_main_20261229/critic_choice.py`, one minute of the card between two rounds). A fifth of
+   - **The reading** (`../training/metrics/small_main_20261229/critic_choice.py`, some minutes of the card between two rounds). A fifth of
      a round's games is played to its real end whatever the estimates say: 100 a round. On these the critic from before the teaching
      estimates every decision of all rounds so far, none of which it has seen, and the one from after it those of round 9 on.
    - **What decides.** The one with the lower squared error on the rounds from 9 on is taken. It comes in if on the games that it has
@@ -103,6 +103,26 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - Everything else is as in departure 1, with the rounds counted from its coming in: λ 0.90 over the mean of its estimates and both
      sides', 16 steps on each round's games after it has read them, and after 16 such rounds the reading that takes it out again if
      its rounds' steps have less slope by the old lesson's gradients than the steps before them.
+   - **It came in, from round 11 on** (10:08; 5.8 minutes of the card). On the 1,000 games of rounds 1 to 10 that were played to
+     their end the critic from before the teaching has a squared error of 0.4482 and both sides' mean 0.5249: 0.0768 ± 0.0085 less,
+     more than on the old loop's games. On the 200 of rounds 9 and 10 the one from after it lies 0.0005 ± 0.0060 under it: they are
+     the same, and by the rule the later one is taken.
+
+3. **A second step along what past rounds told, on top of round 17's** (written on 2026-12-29 at 10:12, in round 11).
+   - **Why.** The step that this line began with went along one direction: the solution for the sum of all past evidence, made from
+     24 products. By this line's own gradients the span of those products still holds a slope of 111 Elo a root nat, were it known
+     (0.0515 ± 0.0101 in squares, from the products between rounds 1 to 5). So do the step tool's solutions for each part of
+     the evidence, each ± 9: the old loop's, in four parts from round 16 on, +17, +6, +21 and +36, the running test's rounds 1 to 16
+     and 22 to 32 +26 and +30, and the natural line's, which had no part in the first long step, +48. A round's own step has about 15.
+   - **What** (`../training/metrics/small_main_20261229/span_step.py`, some 12 minutes of the card between round 17's pass and its step).
+     The span is those 24 directions and the seven parts' solutions. This line's rounds 1 to 17, none of which had a part in making
+     it, say the slope along each. The policy's Fisher matrix over the span comes from products over the same 16 games for all of
+     them, so it is a covariance as it stands. The step is the best by both: the slopes shrunk by the share of their square that the
+     rounds agree on, times 0.9 over 253 Elo a nat. Its KL is read on 24 other games, and its length set to the KL it was made for.
+   - **Forecast:** a KL of about 0.03 and +8 to +10 Elo, against some 0.5 a round. Under +3 expected it is not taken.
+   - **What tells whether it was right.** The best step leaves no slope along itself. The slope that rounds 18 to 33 read there, plus
+     the price of its KL, is what it brought, to about 1.5 Elo. If that is under 0 there is no other step of this kind. Else the
+     same span is weighed again after round 48 by the rounds after this step, which also takes back what was too much.
 
 ## Results
 
