@@ -45,10 +45,12 @@ One round is one optimizer step:
    replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
    state carried from round to round. Under --natural-kl the policy's part
-   is a natural step of that KL a decision instead, in the metric that the
-   rounds' gradients tell (wesnoth_ai/natural_step.py), at first those of
-   --natural-from; the pass reads the KL that the last such step had, and
-   the next one's length goes by it. Under --natural-kl-until N round k's KL
+   is a natural step of that KL a decision instead, which the pass makes at
+   its end: from the metric that the gradients of the rounds before tell
+   (wesnoth_ai/natural_step.py), at first those of --natural-from, corrected
+   by --natural-products products with the policy's own Fisher matrix over
+   --natural-sides of its game-sides, its length read on as many others
+   (tools/pg_game_pass.py). Under --natural-kl-until N round k's KL
    is N/k of it once k is past N: the noise's cost a round goes with the KL,
    and the gain left falls as the network plays better (`kl_of_round`). The
    value head keeps Adam. A gradient that is not finite stops the run.
@@ -460,12 +462,17 @@ class Loop:
             self.steps.mark(part)
 
         part = f"r{k:04d}_pass"
-        grad = d / "grad.pt"
+        grad, state = d / "grad.pt", round_dir(self.out, k - 1) / "adam.pt"
         t_pass = time.time()
+        if self.a.natural_kl and k == 1 and not state.exists():
+            cmd = ["tools/pg_adam_step.py", "--checkpoint", str(theta), "--lr", str(self.a.lr), "--state-out", str(state),
+                   "--begin-metric", *map(str, sorted(self.a.natural_from.glob("*.pt")))]
+            rc = self.runner(self.out, "the metric's start", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
+            if rc != 0:
+                self.fail(f"the metric's start ended rc={rc}")
         if not self.steps.done(part):
             dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
             before = round_dir(self.out, k - 1) / "grad.json"
-            stepped = _read_json(round_dir(self.out, k - 1) / "pi.step.json", {}).get("natural")
             cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
@@ -477,7 +484,9 @@ class Loop:
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
                    + (["--loss-scale-from", str(before)] if before.exists() else [])
-                   + (["--moved-from", str(checkpoint_of(self.out, k - 2))] if self.a.natural_kl and stepped else [])
+                   + (["--natural-kl", f"{kl_of_round(k, self.a.natural_kl, self.a.natural_kl_until):.4g}",
+                       "--natural-state", str(state), "--natural-products", str(self.a.natural_products),
+                       "--natural-sides", str(self.a.natural_sides)] if self.a.natural_kl else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
@@ -497,12 +506,9 @@ class Loop:
             if any(g["scale"] is not None and g["scale"] < 1.0 for g in reading["groups"]):
                 self.warn(f"round {k}: a group's gradient ran at a loss scale under 1 "
                           f"({min(g['scale'] for g in reading['groups']):g}): fp16's range is short")
-            state = round_dir(self.out, k - 1) / "adam.pt"
             cmd = (["tools/pg_adam_step.py", "--checkpoint", str(theta), "--grad", str(grad), "--lr", str(self.a.lr),
                     "--out", str(d / "pi.pt"), "--state-out", str(d / "adam.pt")]
-                   + (["--state", str(state)] if k > 1 else [])
-                   + (["--natural-kl", f"{kl_of_round(k, self.a.natural_kl, self.a.natural_kl_until):.4g}", "--natural-from",
-                       *map(str, sorted(self.a.natural_from.glob("*.pt")))] if self.a.natural_kl else []))
+                   + (["--state", str(state)] if k > 1 or self.a.natural_kl else []))
             self.steps.check_stop(f"round {k} step")
             rc = self.runner(self.out, f"round {k} step", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
             if rc != 0:
@@ -678,6 +684,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--natural-from", type=Path, default=None, metavar="DIR",
                     help="with --natural-kl: gradients of earlier rounds of the same network (grad_*.pt, each with its "
                          "pass's .json), from which the first step takes its metric")
+    ap.add_argument("--natural-products", type=int, default=4, metavar="N",
+                    help="with --natural-kl: products with the policy's Fisher matrix that a step is solved with")
+    ap.add_argument("--natural-sides", type=int, default=16, metavar="N",
+                    help="with --natural-kl: game-sides the products are taken over, and as many that read the step's KL")
     ap.add_argument("--lam", type=float, default=1.0,
                     help="the pass's weight: each later change of the value estimate counts for this much of the "
                          "one before it (1: the result less the estimate; a change is a numbered departure)")
@@ -766,6 +776,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--natural-kl goes with --natural-from, a folder of earlier rounds' gradients")
     if args.natural_kl_until < 0 or (args.natural_kl_until and not args.natural_kl):
         ap.error("--natural-kl-until goes with --natural-kl")
+    if args.natural_products < 1 or args.natural_sides < 1:
+        ap.error("--natural-products and --natural-sides are 1 at least")
     if args.critic is not None and not (args.both_estimates and (args.critic / "state.pt").is_file()):
         ap.error("--critic names a taught critic's folder, and goes with --both-estimates")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):

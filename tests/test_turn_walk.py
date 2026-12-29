@@ -171,39 +171,6 @@ def test_the_walk_refuses_memories_that_are_not_the_plays(games, tmp_path):
         _pass(played, mine, streams=8, played_memories=True)
 
 
-def test_the_pass_reads_how_far_the_last_step_moved_the_policy(games, tmp_path):
-    """--moved-from: over the middle group's decisions, the mean of x + exp(-x) - 1, x the log probability a decision was
-    played at less the one that the network before gives it. The gradient is the same."""
-    from tools.eval_provenance import file_sha256
-    from tools.pg_game_pass import GamePass, GamePassConfig, own_sides
-    played, records, _ = games
-    ck = torch.load(played.checkpoint, map_location="cpu", weights_only=True)
-    torch.manual_seed(3)
-    for name, t in ck["model_state"].items():
-        if t.is_floating_point() and t.dim() == 2:
-            t += 0.05 * t.std() * torch.randn_like(t)
-    before = tmp_path / "before.pt"
-    torch.save(ck, before)
-    alike = dict(lam=0.95, streams=1, group_decisions=1)
-    plain, read = _pass(played, records, **alike), _pass(played, records, moved_from=str(before), **alike)
-    assert plain["moved"] is None and len(plain["groups"]) == 4
-    assert all(torch.equal(t, read["total"][n]) for n, t in plain["total"].items())
-
-    class Others(GamePass):
-        def _sides(self, facts):
-            return own_sides(facts, file_sha256(played.checkpoint), self.config.slots, self.config.procedure)
-
-    made, diffs = Others(before, records, CPU, GamePassConfig(**alike)), []
-    step = made.turns._step
-    made.turns._step = lambda *a: (lambda done: diffs.append(done.diff) or done)(step(*a))
-    group = made.groups[2]
-    made.turns.forward([made.loader.side(g.file, g.side) for g in group], [[0.0] * made.lengths[g] for g in group], [0.0])
-    x = torch.cat(diffs)
-    assert read["moved"] == {"from": file_sha256(before), "decisions": len(x),
-                             "kl": pytest.approx(float((x + torch.exp(-x) - 1).mean()), rel=1e-4)}
-    assert read["moved"]["kl"] > 0 and float(x.abs().max()) > 1e-3
-
-
 def test_the_command_writes_what_the_adam_step_reads(games, tmp_path):
     from tools.pg_adam_step import main as adam_step
     from tools.pg_game_pass import main

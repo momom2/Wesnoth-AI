@@ -74,14 +74,19 @@ class FakeTools:
                 "critic": {"step": 8 * k} if "--critic-estimates" in cmd else None,
                 "norm_by_group": {"trunk": 0.6 * self.norm(k), "value_head": 0.8 * self.norm(k)},
                 "rate": {"decisions_per_second": 80.0}, "peak_memory_mb": 2000.0,
+                "natural": {"kl": float(arg("--natural-kl"))} if "--natural-kl" in cmd else None,
                 "loss_scale": {"overflows": 0}, "groups": [{"scale": 1024.0}]}), encoding="utf-8")
+            return 0
+        if tool == "tools/pg_adam_step.py" and "--begin-metric" in cmd:
+            Path(arg("--state-out")).write_bytes(b"adam")
             return 0
         if tool == "tools/pg_adam_step.py":
             pi = Path(arg("--out"))
             pi.write_text(f"network after {pi.parent.name}", encoding="utf-8")
             Path(arg("--state-out")).write_bytes(b"adam")
-            natural = {"natural": {"kl": float(arg("--natural-kl"))}} if "--natural-kl" in cmd else {}
-            pi.with_name("pi.step.json").write_text(json.dumps({"update_norm": 0.1, **natural}), encoding="utf-8")
+            natural = json.loads(Path(arg("--grad")).with_suffix(".json").read_text(encoding="utf-8"))["natural"]
+            pi.with_name("pi.step.json").write_text(json.dumps({"update_norm": 0.1, **({"natural": natural} if natural else {})}),
+                                                    encoding="utf-8")
             return 0
         if tool == "scripts/match_local.py":
             d = Path(arg("--out"))
@@ -237,16 +242,21 @@ def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp
     with pytest.raises(SystemExit):
         _args(tmp_path, "--natural-from", str(bank))
     fake = FakeTools()
-    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-from", str(bank))
+    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-from", str(bank),
+                 "--natural-products", "3", "--natural-sides", "24")
     assert loop.run() == 0
-    by_name = dict(fake.calls)
+    by_name, begun = dict(fake.calls), [name for name, _ in fake.calls]
+    start = by_name["the metric's start"]
+    at = start.index("--begin-metric")
+    assert start[at + 1:] == [str(bank / "grad_0023.pt"), str(bank / "grad_0024.pt")]
+    assert begun.count("the metric's start") == 1 and begun.index("the metric's start") + 1 == begun.index("round 1 pass")
+    # The state of the round before has the metric, for the pass that makes the step and for the tool that takes it.
     for k in (1, 2):
-        cmd = by_name[f"round {k} step"]
-        at = cmd.index("--natural-from")
-        assert _flag(cmd, "--natural-kl") == "0.001" and cmd[at + 1:] == [str(bank / "grad_0023.pt"), str(bank / "grad_0024.pt")]
-    # The pass reads the KL of the step before it, once there was one.
-    assert "--moved-from" not in by_name["round 1 pass"]
-    assert _flag(by_name["round 2 pass"], "--moved-from") == str(tmp_path / "run" / "round_0000" / "pi.pt")
+        state = str(tmp_path / "run" / f"round_{k - 1:04d}" / "adam.pt")
+        made = by_name[f"round {k} pass"]
+        assert (_flag(made, "--natural-kl"), _flag(made, "--natural-state"), _flag(made, "--natural-products"),
+                _flag(made, "--natural-sides")) == ("0.001", state, "3", "24")
+        assert _flag(by_name[f"round {k} step"], "--state") == state
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 
 
@@ -257,7 +267,7 @@ def test_the_natural_step_shortens_after_the_round_it_is_told(tmp_path):
     fake = FakeTools()
     assert _loop(tmp_path, fake, "--max-rounds", "4", "--natural-kl", "1e-3", "--natural-kl-until", "2",
                  "--natural-from", str(tmp_path)).run() == 0
-    kls = [float(_flag(dict(fake.calls)[f"round {k} step"], "--natural-kl")) for k in (1, 2, 3, 4)]
+    kls = [float(_flag(dict(fake.calls)[f"round {k} pass"], "--natural-kl")) for k in (1, 2, 3, 4)]
     assert kls == pytest.approx([1e-3, 1e-3, 2e-3 / 3, 5e-4], rel=1e-3)
 
 
@@ -605,7 +615,7 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     for _, cmd in plain.calls:
         assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
                     "--log-memories", "--played-memories", "--stop-decided", "--critic-estimates",
-                    "--natural-kl", "--natural-from", "--moved-from"} & set(cmd), cmd
+                    "--natural-kl", "--natural-state", "--begin-metric"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):

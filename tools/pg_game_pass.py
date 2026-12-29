@@ -66,6 +66,15 @@ Game-sides are dealt to groups longest first, at most
 longer than that is a group of its own), so a group's rows stay near
 `streams` for most of its steps.
 
+With `natural_kl` the pass also makes the policy's natural step along its
+gradient, of that KL a decision (wesnoth_ai/natural_step.py), which the step
+tool then takes in Adam's place. The metric of the rounds before, in
+`natural_state`, gives a first solution of F x = gradient, and
+`natural_products` products with the policy's own Fisher matrix F correct it
+(wesnoth_ai/fisher_solve.py, tools/policy_curvature.py). They are taken over
+`natural_sides` of the pass's game-sides, drawn by the checkpoint's digest; as
+many others read the KL that the step makes, and its length goes by that.
+
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
 the trunk's global row detached (WesnothModel.value_logits_detached). Only
@@ -145,9 +154,13 @@ grad.pt holds:
                      is at lam = 1 over the side's own estimates
     critic           the critic's step at its estimates
                      against z; None without one
-    moved            under --moved-from, how far the step that made this network
-                     moved the policy: `from`, the network before it, and the
-                     KL a decision between the two on one group's `decisions`
+    step, natural    under --natural-kl, the policy's natural step by parameter,
+                     and its figures: `kl` asked, `read`, the KL that the other
+                     game-sides read of it, `slope`, its product with the
+                     gradient, `gains`, the gradient's product with the solution
+                     after none, one, ... all of the products with F (the slope
+                     for a given KL goes as its root, were F that of every
+                     game), `decisions` of the two sets, `seconds`
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -163,8 +176,10 @@ import argparse
 import json
 import logging
 import os
+import random
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -185,10 +200,13 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, record_facts, start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
+from tools.policy_curvature import PolicyCurvature, PolicyWalk  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
+from wesnoth_ai.fisher_solve import solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
+from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
+from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
     READINGS, add_readings, both_sides_estimates, lambda_weights, signed_loss,
 )
@@ -229,7 +247,10 @@ class GamePassConfig:
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
-    moved_from: Optional[str] = None        # the network before the last step: the KL of that step is read (module docstring)
+    natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
+    natural_state: Optional[str] = None     # the step tool's state after the round before, for the metric
+    natural_products: int = 4               # products with the Fisher matrix that the step is solved with
+    natural_sides: int = 16                 # game-sides they are taken over, and as many that read the step's KL
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -343,8 +364,18 @@ class GamePass:
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
                                recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
                       if self.model.turn_form else None)
-        if config.moved_from is not None and self.turns is None:
-            raise ValueError("how far the last step moved the policy is read on a network that reads turns only")
+        self.precondition = None
+        if config.natural_kl > 0:
+            if self.turns is None:
+                raise ValueError("the natural step is made for a network that reads turns only (tools/policy_curvature.py)")
+            kept = torch.load(config.natural_state, map_location="cpu", weights_only=True)
+            if kept.get("checkpoint_sha256") != self.checkpoint_sha256 or not kept.get("metric"):
+                raise ValueError(f"{config.natural_state} is not a state with a metric, left at this checkpoint")
+            metric = Metric({n: p.shape for n, p in self.policy.items()})
+            metric.load_state_dict(kept["metric"])
+            thread = ThreadPoolExecutor(1)                      # some seconds of the processor, while the groups run
+            self.precondition = thread.submit(Preconditioner, metric, device)
+            thread.shutdown(wait=False)
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -383,16 +414,40 @@ class GamePass:
                 end = (end + sign * float(read[-1])) / 2
         return lambda_weights(v, end, self.config.lam)
 
-    def _moved(self, group: Sequence[GameSide]) -> Dict:
-        """How far the last step moved the policy (module docstring), over the game-sides of `group`."""
-        from tools.eval_provenance import file_sha256
-        begun, path = time.time(), Path(self.config.moved_from)
-        before = TurnWalk(*load_network(path, self.device), self.device, autocast=self.autocast, slots=self.config.slots,
-                          recompute=False, value_loss=False, rows=self.config.turn_rows)
-        kl, decisions = before.kl_from([self.loader.side(g.file, g.side) for g in group])
-        log.info("the last step moved the policy by a KL of %.3g a decision, over %d decisions (%.1f s)", kl, decisions,
-                 time.time() - begun)
-        return {"from": file_sha256(path), "kl": kl, "decisions": decisions}
+    @property
+    def policy(self) -> Dict[str, torch.nn.Parameter]:
+        """The parameters that the policy's gradient moves, by name."""
+        return {n: p for n, p in self.named if group_of(n) not in OWN_LOSS}
+
+    def _curvature(self, sides: Sequence[GameSide]) -> PolicyCurvature:
+        """The policy's Fisher matrix over some of the pass's game-sides."""
+        c = self.config
+        walk = PolicyWalk(self.encoder, self.model, self.device, autocast=self.autocast, slots=c.slots,
+                          recompute=self.recompute, value_loss=False, rows=c.turn_rows)
+        groups = deal_groups({g: self.lengths[g] for g in sides}, c.streams, c.group_decisions)
+        return PolicyCurvature(walk, self.policy, [[self.loader.side(g.file, g.side) for g in group] for group in groups],
+                               None if self.loss_scale is None else LossScale.after(self.loss_scale.summary()))
+
+    def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
+        """(the policy's natural step along the pass's gradient, its figures): module docstring."""
+        begun, c = time.time(), self.config
+        sides = sorted((g for g, n in self.lengths.items() if n > 0), key=lambda g: (g.file, g.side))
+        drawn = random.Random(self.checkpoint_sha256).sample(sides, min(2 * c.natural_sides, len(sides)))
+        self.loader.prefetch({g.file for g in drawn})
+        fitted, reader = (self._curvature(part) for part in (drawn[::2], drawn[1::2]))
+        b = fitted.flat.vector(total)
+        got = solve(b, self.precondition.result(), fitted.product, c.natural_products)
+        slope = float(torch.dot(b, got.x))                      # x'F x, were F that of every game
+        length = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
+        for again in (True, True, False):
+            read = reader.kl(length * got.x)
+            if not again or abs(read / c.natural_kl - 1) < 0.1:
+                break
+            length *= (c.natural_kl / read) ** 0.5
+        figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
+                   "decisions": [fitted.decisions, reader.decisions], "seconds": time.time() - begun}
+        log.info("the natural step: %s", json.dumps(figures))
+        return fitted.flat.tensors(length * got.x), figures
 
     def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
         """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
@@ -629,8 +684,6 @@ class GamePass:
             del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
-            if self.config.moved_from is not None and k == len(self.groups) // 2:
-                s["moved"] = self._moved(group)                 # its games are still at hand
             s["decisions"] += r["decisions"]
             s["shadow"] += r["shadow"]
             # The weights' squares: the pass's, and at lambda 1 over the side's own estimates.
@@ -646,18 +699,19 @@ class GamePass:
             if partial is not None and s["done"] < len(self.groups) and time.monotonic() - saved >= save_every_s:
                 save_progress(partial, s, identity, sums, self.loss_scale, t0, self.device, len(self.groups))
                 saved = time.monotonic()
-        self.loader.close()
-        off = disagreements(self.loader.counts)            # each should read 0 (tools/pg_positions.py)
-        (log.warning if off else log.info)("the replay of this start's games counted %s%s",
-                                           json.dumps(dict(sorted(self.loader.counts.items()))),
-                                           f" (not 0: {', '.join(off)})" if off else "")
-        decisions, shadow, squares = s["decisions"], s["shadow"], s["squares"]
         n_sides = sum(len(g) for g in self.groups)
         # Divided on the device, a parameter at a time, as before: a CUDA or
         # ROCm build divides by a number as a product by its reciprocal
         # (aten/src/ATen/native/cuda/BinaryDivTrueKernel.cu), the CPU by a
         # division, so a division in main memory could move last bits.
         total = {n: to_host(to_device(t, self.device, pin=False) / n_sides) for n, t in total.items()}
+        step, natural = (None, None) if self.precondition is None else self._natural(total)
+        self.loader.close()
+        off = disagreements(self.loader.counts)            # each should read 0 (tools/pg_positions.py)
+        (log.warning if off else log.info)("the replay of this start's games counted %s%s",
+                                           json.dumps(dict(sorted(self.loader.counts.items()))),
+                                           f" (not 0: {', '.join(off)})" if off else "")
+        decisions, shadow, squares = s["decisions"], s["shadow"], s["squares"]
         by_group: Dict[str, float] = {}
         for n, t in total.items():
             by_group[group_of(n)] = by_group.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
@@ -679,7 +733,7 @@ class GamePass:
                        "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
             "critic": None if self.critic_step is None else {"step": self.critic_step},
-            "moved": s.get("moved"),
+            "step": step, "natural": natural,
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
             "rate": {"decisions_per_second": decisions / max(spent, 1e-9), "seconds": spent},
@@ -700,12 +754,15 @@ class GamePass:
             raise GamePassRefused(result, f"a game-side's memories kept by the play are not those the pass writes: "
                                           f"a gap of {result['replay']['memory_gap']:.3g}, over "
                                           f"{MEMORY_GAP_LIMIT:g}")
+        if natural is not None and not 0.5 < natural["read"] / natural["kl"] < 2:
+            raise GamePassRefused(result, f"the natural step makes a KL of {natural['read']:.3g} a decision where "
+                                          f"{natural['kl']:g} was asked for")
         return result
 
 
 SUMMARY_KEYS = ("game_sides", "games", "decisions", "shadow", "skipped_sides", "norm", "norm_by_group", "finite",
                 "groups",
-                "replay", "value", "weight", "critic", "moved", "loss_scale", "seconds", "rate", "peak_memory_mb",
+                "replay", "value", "weight", "critic", "natural", "loss_scale", "seconds", "rate", "peak_memory_mb",
                 "checkpoint_sha256", "config")
 
 
@@ -772,8 +829,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--critic-estimates", type=Path, default=None, metavar="FILE",
                     help="with --both-estimates: the value estimate of a decision is the mean of that one and the "
                          "critic's in FILE (tools/critic_round.py)")
-    ap.add_argument("--moved-from", type=Path, default=None, metavar="PI",
-                    help="the network before the step that made --checkpoint: the KL of that step is read on one group")
+    ap.add_argument("--natural-kl", type=float, default=defaults.natural_kl, metavar="KL",
+                    help="also make the policy's natural step of this KL a decision along the gradient (0: none)")
+    ap.add_argument("--natural-state", type=Path, default=None, metavar="ADAM",
+                    help="with --natural-kl: the step tool's state at --checkpoint, which holds the rounds' metric")
+    ap.add_argument("--natural-products", type=int, default=defaults.natural_products, metavar="N",
+                    help="products with the policy's Fisher matrix that the step is solved with")
+    ap.add_argument("--natural-sides", type=int, default=defaults.natural_sides, metavar="N",
+                    help="game-sides they are taken over, and as many others that read the step's KL")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -785,6 +848,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--lam must lie in 0..1")
     if args.critic_estimates is not None and not args.both_estimates:
         ap.error("--critic-estimates are averaged with both sides' estimates: --both-estimates")
+    if args.natural_kl < 0 or (args.natural_kl > 0) != (args.natural_state is not None):
+        ap.error("--natural-kl, above 0, goes with --natural-state")
+    if args.natural_products < 1 or args.natural_sides < 1:
+        ap.error("--natural-products and --natural-sides are 1 at least")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -801,7 +868,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
-                            moved_from=None if args.moved_from is None else str(args.moved_from),
+                            natural_kl=args.natural_kl, natural_products=args.natural_products,
+                            natural_sides=args.natural_sides,
+                            natural_state=None if args.natural_state is None else str(args.natural_state),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
