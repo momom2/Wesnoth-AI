@@ -367,6 +367,16 @@ def test_levels_that_have_nothing_to_choose_from_are_refused(tmp_path, capsys, l
 
 
 @needs_core
+def test_the_learning_rate_rises_and_falls_as_told(tmp_path):
+    games, run = _run_dir(tmp_path, 1)
+    start = _fresh(tmp_path, games)
+    held = _teaching(tmp_path / "held", start, run, 1, lr=1e-4, warmup=10)
+    assert [held.learning_rate(k) for k in (1, 10, 5000)] == pytest.approx([1e-5, 1e-4, 1e-4])
+    falls = _teaching(tmp_path / "falls", start, run, 1, lr=1e-4, warmup=10, fall_until=110)
+    assert [falls.learning_rate(k) for k in (5, 10, 60, 110, 111, 900)] == pytest.approx(
+        [5e-5, 1e-4, 1e-4 * (0.05 + 0.95 / 2), 5e-6, 5e-6, 5e-6])
+
+
 def test_taught_the_same_play_again_and_again_a_fresh_network_comes_to_reproduce_it(tmp_path):
     """Thirteen rounds that are copies of three games, read by a fresh
     network of the new structure (other unit rows than the player's, a

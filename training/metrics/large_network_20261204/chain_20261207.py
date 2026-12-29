@@ -85,7 +85,6 @@ RUNS = HOME / "wesnoth_runs"
 LOOP = RUNS / "simple_loop"
 BEFORE = RUNS / "large_network" / "teaching"     # the teaching of decisions read one by one, until item 26
 TEACH = RUNS / "large_network" / "turns"         # the teaching of whole turns
-LAWS = RUNS / "large_network" / "laws"           # the teacher's laws at the stored games' decisions, a file a game-side
 BIG_LOOP = RUNS / "large_network" / "loop"
 LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
@@ -333,7 +332,6 @@ class Chain:
             "--order-test", str(MODE_ORDER_TEST),
             "--match-average", MATCH_AVERAGE] + YIELD_TEACH + [
             "--", "--start", str(start), "--turn-form", "5", "--turn-rows", str(TURN_ROWS),
-            "--laws", str(LAWS),
             "--teacher", str(LOOP / f"round_{END_ROUND:04d}" / "pi.pt"),
             "--run", str(LOOP), "--rounds", "609", str(END_ROUND), "--lr", "1e-4",
             "--warmup", "100", "--seed", "20261228", "--streams", "4", "--chunk-games", "64",
