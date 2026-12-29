@@ -109,7 +109,8 @@ def group_norms(sums: Dict[str, torch.Tensor]) -> Dict[str, float]:
 def noise_of(grad_path: Path) -> float:
     """The noise of a pass's gradient, over the Fisher matrix (wesnoth_ai/natural_step.py), from the pass's record."""
     reading = json.loads(grad_path.with_suffix(".json").read_text(encoding="utf-8"))
-    return reading["decisions"] * reading["weight"]["mean_square"] / reading["game_sides"] ** 2
+    square = reading["draw"]["square"] if reading.get("draw") else reading["decisions"] * reading["weight"]["mean_square"]
+    return square / reading["game_sides"] ** 2
 
 
 def metric_of(names: Sequence[str], shapes: Dict[str, Sequence[int]], kept: Optional[Dict] = None) -> Metric:

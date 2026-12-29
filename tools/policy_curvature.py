@@ -54,7 +54,7 @@ def exact_laws(out, choices, batch) -> List[Law]:
 class PolicyWalk(TurnWalk):
     """The walk whose loss is the KL from the policy's whole laws alone."""
 
-    def _step(self, staged, index, batch, laws, memory, w, z, logged) -> _Forwarded:
+    def _step(self, staged, index, batch, laws, memory, w, z, logged, times=None) -> _Forwarded:
         held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
         with self.model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
             out, written = self.model.forward_turns(self.encoder.embed_staged(staged), index, held)

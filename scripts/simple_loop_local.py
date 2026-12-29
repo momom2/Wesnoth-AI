@@ -40,8 +40,10 @@ One round is one optimizer step:
    and of the critic's. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
-   and not two. A pass starts at the loss scale at which the round before's
-   ended (tools/pg_loss_scale.py). The pass's exact checks (every logged decision trained, the
+   and not two. Under --turn-share it learns from a weighted draw of the
+   turns, on average the gradient of all of them (tools/turn_draw.py). A
+   pass starts at the loss scale at which the round before's ended
+   (tools/pg_loss_scale.py). The pass's exact checks (every logged decision trained, the
    replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
    state carried from round to round. Under --natural-kl the policy's part
@@ -482,7 +484,8 @@ class Loop:
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
-                   + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
+                   + (["--played-memories", *(["--turn-share", str(self.a.turn_share)] if self.a.turn_share < 1 else [])]
+                      if any(d.glob(PLAYED_MEMORIES)) else [])
                    + (["--loss-scale-from", str(before)] if before.exists() else [])
                    + (["--natural-kl", f"{kl_of_round(k, self.a.natural_kl, self.a.natural_kl_until):.4g}",
                        "--natural-state", str(state), "--natural-products", str(self.a.natural_products),
@@ -520,6 +523,7 @@ class Loop:
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
                     **({"critic": _read_json(read.with_suffix(".json"), None)} if reading.get("critic") else {}),
+                    "draw": reading.get("draw"),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
@@ -726,6 +730,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                          "for its result (tools/decided_games.py; 0: none does; a change is a numbered departure)")
     ap.add_argument("--play-out", type=float, default=0.2, metavar="SHARE",
                     help="with --stop-decided: the share of a round's games that is played to the end all the same")
+    ap.add_argument("--turn-share", type=float, default=1.0, metavar="SHARE",
+                    help="the pass learns from a weighted draw of the turns that takes about this share of its time "
+                         "(tools/turn_draw.py; needs --played-memories; a change is a numbered departure)")
     ap.add_argument("--sets-at-once", action="store_true",
                     help="a round's games against itself and those against its past self are played at the same time")
     ap.add_argument("--pass-workers", type=int, default=6)
@@ -782,6 +789,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--critic names a taught critic's folder, and goes with --both-estimates")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
         ap.error("--stop-decided is an estimate under 1, and --play-out a share over 0")
+    if not 0.0 < args.turn_share <= 1.0 or (args.turn_share < 1.0 and not args.played_memories):
+        ap.error("--turn-share must lie in 0..1, and under 1 it needs --played-memories")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
     if not args.play_cut_min > PLAY_DRAIN_MIN:
@@ -818,6 +827,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f", lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
                   f"{f' and those of the critic of {args.critic}' if args.critic is not None else ''}, "
+                  f"{f'a draw of {args.turn_share:g} of the turns, ' if args.turn_share < 1 else ''}"
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), "
                   + (f"ended at an estimate of {args.stop_decided:g} but for {args.play_out:g} of them, "
