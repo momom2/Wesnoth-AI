@@ -200,7 +200,7 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, record_facts, start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
-from tools.policy_curvature import PolicyCurvature, PolicyWalk  # noqa: E402
+from tools.policy_curvature import SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
 from wesnoth_ai.fisher_solve import solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
@@ -426,7 +426,7 @@ class GamePass:
                           recompute=self.recompute, value_loss=False, rows=c.turn_rows)
         groups = deal_groups({g: self.lengths[g] for g in sides}, c.streams, c.group_decisions)
         return PolicyCurvature(walk, self.policy, [[self.loader.side(g.file, g.side) for g in group] for group in groups],
-                               None if self.loss_scale is None else LossScale.after(self.loss_scale.summary()))
+                               None if self.loss_scale is None else LossScale(scale=SCALE))
 
     def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """(the policy's natural step along the pass's gradient, its figures): module docstring."""

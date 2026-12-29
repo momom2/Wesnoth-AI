@@ -33,6 +33,7 @@ from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
 # The KL a decision at which a product is taken: enough for float16's rounding, little enough for the first order.
 AT = 0.0015
 TRIES = 4                           # forwards that look for the length of that KL at most
+SCALE = 2.0 ** 12                   # its loss scale under float16 to begin with: from 2^19 the card came down to it (2026-12-29)
 
 
 def exact_laws(out, choices, batch) -> List[Law]:

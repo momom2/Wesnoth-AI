@@ -27,7 +27,7 @@ from tools.pg_game_pass import deal_groups, game_records  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_positions import PositionLoader, record_facts, start_processes  # noqa: E402
-from tools.policy_curvature import PolicyCurvature, PolicyWalk  # noqa: E402
+from tools.policy_curvature import SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
 from wesnoth_ai.fisher_solve import solve as solution  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run  # noqa: E402
 from wesnoth_ai.natural_step import matrix_of  # noqa: E402
@@ -96,7 +96,7 @@ def solve(args) -> None:
     walk = PolicyWalk(encoder, model, device, autocast=torch.float16 if cuda else None, slots=64, recompute=True, value_loss=False)
     past = Blocks(args.evidence)
     everything = dict(named_model_parameters(model, encoder))
-    params, scale = {n: everything[n] for x in past.blocks for n in x["names"]}, LossScale(scale=2.0 ** 19) if cuda else None
+    params, scale = {n: everything[n] for x in past.blocks for n in x["names"]}, LossScale(scale=SCALE) if cuda else None
     read = []
     for part in (names[:args.fit], names[args.fit:]):
         lengths = {GameSide(g, side): int(f["decisions"]) for g in part for side, f in facts[g].items()}
