@@ -1,19 +1,19 @@
-the bank's other 10 rounds: a = +88 ± 19 Elo a root nat; by round +113 +101 -39 +55 +202 +99 +100 +29 +143 +68 +100
-simple_loop, rounds 16 to 320: a = +97 ± 26 Elo a root nat; by round +153 +85 -115 +121 +108 +223 +77 +112 +185 +67 +48
-simple_loop, rounds 320 to 608: a = +104 ± 17 Elo a root nat; by round +132 +80 -1 +93 +162 +211 +88 +64 +144 +117 +55
-simple_loop, rounds 624 to 832: a = +131 ± 27 Elo a root nat; by round +130 +126 -106 +126 +145 +164 +225 +207 +187 +169 +63
-simple_loop, rounds 832 to 1040: a = +134 ± 23 Elo a root nat; by round +199 +203 +16 +82 +175 +197 +134 +213 +121 +138 -7
-small_turns, rounds 0 to 16: a = +116 ± 21 Elo a root nat; by round +60 +133 +20 +186 +58 +272 +94 +120 +93 +148 +97
-the test's own, bank and first 16: a = +141 ± 20 Elo a root nat; by round +100 +161 +3 +191 +133 +286 +126 +120 +142 +162 +128
-the old loop's 624 to 1,040: a = +179 ± 31 Elo a root nat; by round +222 +223 -61 +141 +217 +244 +243 +284 +208 +208 +38
-the bank and those: a = +196 ± 32 Elo a root nat; by round +245 +241 -69 +149 +269 +260 +259 +274 +241 +216 +69
-all, each the same: a = +229 ± 39 Elo a root nat; by round +274 +240 -88 +240 +273 +427 +234 +259 +306 +239 +116
-all, by PARTS' weights: a = +243 ± 38 Elo a root nat; by round +276 +269 -76 +253 +282 +434 +261 +289 +304 +264 +123
+the bank's other 10 rounds: a = +53 ± 11 Elo a root nat; by round +68 +61 -23 +33 +121 +59 +60 +17 +86 +41 +60
+simple_loop, rounds 16 to 320: a = +58 ± 16 Elo a root nat; by round +92 +51 -69 +73 +65 +134 +46 +67 +111 +40 +29
+simple_loop, rounds 320 to 608: a = +62 ± 10 Elo a root nat; by round +79 +48 -0 +56 +97 +127 +53 +38 +87 +70 +33
+simple_loop, rounds 624 to 832: a = +78 ± 16 Elo a root nat; by round +78 +76 -63 +76 +87 +99 +135 +124 +112 +102 +38
+simple_loop, rounds 832 to 1040: a = +80 ± 14 Elo a root nat; by round +119 +122 +9 +49 +105 +118 +80 +128 +73 +83 -4
+small_turns, rounds 0 to 16: a = +70 ± 12 Elo a root nat; by round +36 +80 +12 +112 +35 +163 +57 +72 +56 +89 +58
+the test's own, bank and first 16: a = +85 ± 12 Elo a root nat; by round +60 +97 +2 +114 +80 +172 +75 +72 +85 +97 +77
+the old loop's 624 to 1,040: a = +107 ± 19 Elo a root nat; by round +133 +134 -36 +84 +130 +146 +146 +170 +125 +125 +23
+the bank and those: a = +117 ± 19 Elo a root nat; by round +147 +145 -42 +90 +161 +156 +156 +164 +145 +130 +41
+all, each the same: a = +137 ± 23 Elo a root nat; by round +164 +144 -53 +144 +164 +256 +140 +155 +184 +144 +69
+all, by PARTS' weights: a = +146 ± 23 Elo a root nat; by round +165 +161 -46 +152 +169 +260 +157 +173 +182 +159 +74
 the directions' sizes [1.   3.45 2.59 1.88 1.88 2.25] and overlaps
  [[1.    0.021 0.023 0.027 0.03  0.025]
  [0.021 1.    0.12  0.1   0.062 0.035]
  [0.023 0.12  1.    0.069 0.071 0.03 ]
  [0.027 0.1   0.069 1.    0.094 0.04 ]
  [0.03  0.062 0.071 0.094 1.    0.042]
- [0.025 0.035 0.03  0.04  0.042 1.   ]] 
-390 s
+ [0.025 0.035 0.03  0.04  0.042 1.   ]]
+the test's lesson and the old one's (rounds 624 to 1,040): a cosine of 0.81 between their mean gradients

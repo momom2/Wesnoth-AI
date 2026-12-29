@@ -139,6 +139,43 @@ games against round 1,040's network, both sampling, seeds from 940,000 and from 
   0.64 ± 0.16: 57.5 of it promised at scale 16, about 17 paid for its length, 20.9 ± 8.7 played.
 - The course of the step's length has B = 40.5 / 253 = 0.16: 0.0025 a round until round 64, and 0.16 / k after.
 
+## What the gradients of past rounds still tell
+
+`evidence.py` (2026-12-29, 05:39; `result/evidence.txt`) adds up the gradients of rounds long past, each over
+its noise, and passes the sum through the natural metric of the running test's rounds 22 to 32. Each of those
+eleven rounds is left out in turn and reads the direction that the others give. In Elo at first order over
+the root of the KL, for round 32's network:
+
+| the evidence | a |
+|---|---|
+| ten rounds of the running test (22 to 32) | +53 ± 11 |
+| its rounds 1 to 16, from what Adam moved | +70 ± 12 |
+| the old loop's rounds 16 to 320 | +58 ± 16 |
+| 320 to 608 | +62 ± 10 |
+| 624 to 832 | +78 ± 16 |
+| 832 to 1,040 | +80 ± 14 |
+| all of them, the old loop's first two parts at half their weight | +146 ± 23 |
+
+- **The parts hardly overlap** (cosines of 0.02 to 0.12), so each adds about its square: the ten rounds make
+  17 a round, and sixteen rounds were to give 67 and give 70. Rounds as far back as 700 ago, played by networks
+  100 Elo weaker for another lesson, still tell the present network something.
+- **The two lessons agree at a cosine of 0.81** between their mean gradients: two thirds of the new lesson's
+  signal, in squares, is what the old one (lambda 0.99, own estimates, hardly biased) says too.
+- **What a step along the sum would bring:** where a nat costs 253, a^2 / 4c is 21 Elo if games show all of the
+  first order and 9 if they show two thirds of it, at a KL of 0.03 to 0.08. The long step from round 1,040's
+  network, whose direction the new lesson's rounds read at +35 ± 6 for its whole length, has shown its
+  20.9 ± 8.7 in games.
+- The KL here is the card's: the step tool's first reading of the length had been taken for it, and the
+  networks made by it had 2.8 times the KL that was asked for (0.111 for 0.04).
+
+## Adam's own 32 rounds
+
+Round 32's network of the running test against the one that it started from, 800 games, both sampling
+(05:31): **395 won, -4.3 ± 12.3 Elo, -2.8 ± 10.9 with the dice's luck taken out**, where I had forecast +25 and
+where the gradients of the rounds after read +27 ± 5 for its first 24 rounds alone. The matches against the
+reference say +7 ± 10. So what a lesson's own later gradients read of its steps is not to be taken for
+strength: they share its wrong part, and the length has its price.
+
 ## In the loop
 
 `tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the
@@ -172,6 +209,9 @@ What the card reads on 40 games of the running test's round 24, from round 23's 
   Adam's at the most. Those are moves the policy hardly ever plays.
 - **Adam's rounds:** the differences between networks 7, 15 and 23 rounds apart have a KL of 0.0061,
   0.0314 and 0.0576, which is 0.0018 to 0.0028 for each round's gradient once its average is reckoned in.
+- **The length holds** (05:33, round 32's games from round 31's network, 19,212 decisions, the metric from
+  rounds 22 to 31): a natural step asked for 0.0025 has 0.0022; Adam's step of that round 0.00011; the networks
+  7 rounds apart 0.0075.
 
 It is tried in a line of its own beside the running test: `docs/natural_step_prereg_20261229.md`.
 

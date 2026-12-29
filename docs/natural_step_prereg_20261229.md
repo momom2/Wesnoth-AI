@@ -1,6 +1,6 @@
 # The natural step in the loop: a second line beside the running self-play test
 
-*Registered on 2026-12-29 at {WHEN}, before it runs.*
+*Registered on 2026-12-29 at 05:41, before it runs.*
 
 **The question.** Does the self-play loop gain more from the same games when the policy's step is the
 natural one and not Adam's?
@@ -43,20 +43,23 @@ The code is `exp/next-lesson` at 885f8e22 (CI run 52438044791, green). Its kerne
 (0.69.0): the arithmetic is the same but for rounding, and a round takes less time.
 
 **Before the start** a try on the card: a natural step along round 32's gradient, from the network that
-played it, has a KL of {KLREAD} on that round's games, where 0.0025 was asked for. An independent review of
+played it, has a KL of 0.0022 on that round's games, where 0.0025 was asked for. An independent review of
 the code found no defect in it.
 
 **What decides.**
 
 1. After round 64: 1,600 games of the line's network against round 32's, the one it started from, both
    sampling, seeds from 920,000 (standard error about 8.5).
-   - **+30 or more, and no less than Adam's own first 32 rounds gained** (below): the natural step takes
-     Adam's place. The line goes on as the small network's main line, with the running test's question and
-     bar (+212), and the running test ends at round 32: Adam's line is forecast to gain about 14 in as many
-     rounds.
+   - **+9 or more** (one standard error over nothing, and over what Adam's own first 32 rounds gained,
+     below): the natural step takes Adam's place in the small network's next line, which takes over the
+     running test's question and bar (+212). The running test ends at round 32.
    - **Under 0:** the step is dropped, and the cause is looked for.
-   - **Between:** the running test plays its own rounds 33 to 64. Then 1,600 games between the two lines'
-     networks, seeds from 930,000, decide by two standard errors.
+   - **Between:** 1,600 games more, seeds from 930,000. One standard error over nothing for the 3,200
+     together (+6) takes the step, less drops it.
+
+   A first draft asked for +30, before the price of noise and Adam's own match were read. By those the line
+   cannot be expected to bring that, and Adam's cannot be told from nothing. The rule was changed at 05:38,
+   before the line's first game.
 2. It ends early by the loop's own rule (two matches in a row more than three standard errors under the
    first), or if a tool's barrier fires.
 
@@ -64,11 +67,12 @@ the code found no defect in it.
 test started from, both sampling, seeds from 960,000, played before the line starts (written at 04:42, before
 its first game). A line's first rounds should gain more than its later ones, so this is what Adam would gain
 at the most from round 32 to 64. My forecast: +25; the first order along the test's own gradients says +30
-to +50, its matches against the reference about +7 ± 10. It reads {ADAM32}.
+to +50, its matches against the reference about +7 ± 10. **It reads -4.3 ± 12.3** (395 of 800; -2.8 ± 10.9 with
+the dice's luck taken out): Adam's first 32 rounds gained nothing that games can show.
 
-**My forecast:** +25 for the line, +14 for Adam's. The balance that the survey fitted to the old loop
-gives +25, +37 and +60 where the step is worth 1.4, 2 and 4 times Adam's for its noise; the long step's
-matches gave a third of the first order.
+**My forecast:** +10 for the line, between +5 and +25. By the price, 32 steps of 0.0025 cost 20 Elo; by the
+bank's gradients they promise 28 to 45 to first order, of which games may show two thirds or all. (Before the
+price was read I had written +25.)
 
 **What it costs.** About four hours of the card, by which the running test's end moves back.
 

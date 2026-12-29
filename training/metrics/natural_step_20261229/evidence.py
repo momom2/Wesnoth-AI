@@ -1,6 +1,6 @@
 """What the gradients of rounds long past still tell the network that the self-play test has now.
 
-    python evidence.py read OUT.npz
+    python evidence.py read OUT.npz          (and `show OUT.npz` prints it again)
     python evidence.py step BASE.pt OUT_FOLDER NAME KL [KL ...]
 
 The evidence is the sum of rounds' gradients over their noise: the bank's (the self-play test's rounds 22 to 32) and PARTS, read
@@ -8,8 +8,8 @@ from what Adam moved between kept networks (windows.py): the old small loop's ro
 128 games a round), and the self-play test's first 16. `read` leaves each round of the bank out
 in turn: the natural metric and the bank's own evidence come from the others, and the round's gradient reads the direction of
 each part and of their sums. Printed: a, the Elo at first order over the root of the KL; the best step along a direction
-gains a^2 / 4c where a nat costs c. `step` writes networks from BASE along the parts' sum with the weights of PARTS, KL by
-the step tool's reading of the length (STRETCH); tools of the card read what each one's really is.
+gains a^2 / 4c where a nat costs c. `step` writes networks from BASE along the parts' sum with the weights of PARTS; the KL
+goes by STRETCH, and kl_card.py reads what each one's really is.
 """
 import json
 import sys
@@ -31,7 +31,8 @@ OLD_NOISE = 0.185           # a round of the old loop: decisions x mean w^2 / si
 OLD, NEW = (RUN, EVERY, LR, 1040, OLD_NOISE), (TEST, 8, 1.41e-5, 32, 0.0206)
 PARTS = [(OLD, 16, 320, 0.5), (OLD, 320, 608, 0.5), (OLD, 624, 832, 1.0), (OLD, 832, 1040, 1.0), (NEW, 0, 16, 1.0)]
 WEIGHTS = [part[-1] for part in PARTS]                          # near a / size of each part's reading
-STRETCH = 211.0             # how much further a direction moves the policy than the product has it (the step tool's reading)
+STRETCH = 586.0             # how much further the sum's direction moves the policy than the product has it: the card read a KL of
+                            # 0.111 on 19,212 decisions of round 32 where 211, the step tool's first reading, asked for 0.04
 
 
 def noise_of(path: Path) -> float:
@@ -87,6 +88,13 @@ def read(out: str) -> None:
             reads[k] += [float((y * G[k]).sum()) for y in d]
             norms[k] += [[float((p * q).sum()) for q in d] for p in x]
     np.savez(out, reads=reads, norms=norms)
+    show(out)
+    print(f"{time.time() - t0:.0f} s")
+
+
+def show(out: str) -> None:
+    z = np.load(out)
+    reads, norms, n = z["reads"], z["norms"], len(z["reads"])
 
     def line(name, w):
         w = np.array(w, float)
@@ -102,7 +110,14 @@ def read(out: str) -> None:
     line("all, by PARTS' weights", [1, *WEIGHTS])
     q = norms.mean(0)
     s = np.sqrt(np.diag(q))
-    print("the directions' sizes", np.round(s / s[0], 2), "and overlaps\n", np.round(q / s[:, None] / s, 3), f"\n{time.time() - t0:.0f} s")
+    print("the directions' sizes", np.round(s / s[0], 2), "and overlaps\n", np.round(q / s[:, None] / s, 3))
+    # What the parts' mean gradients share, in the metric: products of independent parts, each over its rounds and their noise.
+    weight = np.array([(n - 1) / NEW[-1]] + [(last - first) / noise for (*_, noise), first, last, _ in PARTS])
+    signal = q / weight[:, None] / weight
+    signal[0] = signal[:, 0] = reads.mean(0) / weight
+    new, old = (signal[0, 0] + signal[0, 5]) / 2, signal[3, 4]
+    both = float(np.mean([signal[0, 3], signal[0, 4], signal[5, 3], signal[5, 4]]))
+    print(f"the test's lesson and the old one's (rounds 624 to 1,040): a cosine of {both / (new * old) ** 0.5:.2f} between their mean gradients")
 
 
 def step(base: Path, out: Path, name: str, kls) -> None:
@@ -132,7 +147,7 @@ def step(base: Path, out: Path, name: str, kls) -> None:
 if __name__ == "__main__":
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(3)
-    if sys.argv[1] == "read":
-        read(sys.argv[2])
+    if sys.argv[1] in ("read", "show"):
+        (read if sys.argv[1] == "read" else show)(sys.argv[2])
     else:
         step(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], [float(x) for x in sys.argv[5:]])
