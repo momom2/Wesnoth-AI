@@ -212,6 +212,18 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **Forecast:** a KL of 0.09 to 0.10 and +16 to +18 Elo, where departure 3's directions alone gave 0.076 and +14.0.
    - What tells whether it was right is what departure 3 says.
 
+9. **λ rises to 0.93 after round 21, if the critic's lesson holds** (written on 2026-12-29 at 12:51, in round 20). Departure 1 had λ wait
+   until the signal has fallen by half, or the matches near +260.
+   - **Why sooner.** What λ 0.90 gets wrong is the estimate's error, which pushes the same way round after round, while the noise of the
+     rounds averages out. A model of the line (`training/metrics/small_main_20261229/README.md`, "λ over the days") finds λ 0.93 from now
+     on as good as 0.90 after a day and a half and 2 to 4 Elo better after three days to two weeks. If the wrong part is twice as large as it was read
+     (27 ± 16% of the lesson's square), the difference is 4 to 14 Elo. Those are the model's figures, not games'.
+   - **What.** At the stop after round 21, which the reading of new parts needs anyway, the steps with the critic's lesson are read as
+     departure 2 says. If they have at least the old lesson's slope, rounds from 22 on go at λ 0.93. Its noise is 1.40 times λ 0.90's in
+     squares and it keeps as much, so a step's best KL falls by 1.40: 0.0081 a round of 1,000 games for 0.0114.
+   - **What undoes it:** nothing but the line's own rules; the products between the rounds' gradients are read on as before. λ goes on to
+     0.95 at round 48, or before if the products have halved or the matches near +260.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the

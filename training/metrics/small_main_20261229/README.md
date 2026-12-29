@@ -1,0 +1,36 @@
+# The small network's line: what was read beside its matches
+
+The run and its results: `docs/small_main_prereg_20261229.md`. The programs of its steps lie in this folder on the branch
+`exp/line-draw` until that is merged. Written on 2026-12-29 at 12:51.
+
+## λ over the days
+
+`lambda_course.py`: a lesson pushes along the true gradient and along a wrong direction, its estimate's error, which does not
+fade while the network learns; each round's step is as long as its slope and the price of noise ask for. What the lessons keep, get
+wrong and their noise: `../critic_20261228/README.md`. The Elo gained after 1.3, 3, 7 and 14 days, with the wrong part as it was read
+and twice as large in squares:
+
+| λ | as read | twice as large |
+|---|---|---|
+| 0.90 all along | 39, 46, 55, 65 | 26, 24, 25, 32 |
+| 0.93 all along | 39, 48, 59, 69 | 32, 35, 40, 46 |
+| 0.95 all along | 36, 48, 59, 70 | 32, 40, 46, 54 |
+| 0.97 all along | 31, 43, 56, 67 | 29, 39, 48, 56 |
+| 0.90 for 0.3 days, then 0.93 | 39, 48, 58, 69 | 30, 34, 39, 46 |
+| 0.90 for 0.3 days, then 0.95 | 37, 47, 59, 70 | 31, 38, 45, 53 |
+| 0.90 for 2 days, then 0.95 | 39, 47, 58, 70 | 26, 29, 40, 51 |
+
+As read, λ hardly matters; if the wrong part is larger than read, an earlier rise is worth ten Elo and more. That is departure 9. The
+levels themselves lean on a slope of 300 Elo a root nat that falls by e every 162 Elo, and are no forecast.
+
+## Where the rounds' signal lies
+
+From the products of 35 rounds' gradients (the running test's last 11, the natural line's 8, this line's first 16), in the step tool's coordinates,
+in which a round's noise is about the same in every number:
+
+- **By the metric's eigenvalue** the signal a number holds rises steadily: 0.74 of the mean where the eigenvalue is 0.015 to 0.03 of the
+  mean one, 1.1 at 0.25 to 0.5, 1.5 at 2 to 8, about 3 over 64. Weighing the bands by it would bring some 10% of the pace, read on
+  the same rounds that it was fitted on: not built.
+- **By layer** it is about even; layers 4 to 7 hold a little more. **By kind of weight:** the attention's inputs 0.33, the
+  hidden layers' first weights 0.27 and second ones 0.23, the attention's outputs 0.11, all that is outside the trunk 0.05. So there
+  is no part to leave out of the step, and none to favour.
