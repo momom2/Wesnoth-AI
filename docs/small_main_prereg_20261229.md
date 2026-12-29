@@ -267,6 +267,17 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      the model puts its best lesson more than 3 Elo ahead after three days.** Otherwise departure 2's rule stands: both sides' estimates come back, at the λ that the model
      likes best for them, and a round has one part less.
 
+12. **The line stands, and why the lesson was wrong is read** (written on 2026-12-29 at 14:11; the match of departure 11 is under "Results").
+   - **Did the 20 rounds gain anything?** The match of rule 2 is played now: round 20's network against the line's start, both sampling, 1,600 games, seeds from
+     935,000 (those from 980,000 stay for later). It started at 14:06 and has not been read. My forecast: 0 ± 12. The two matches against the reference say -18 ± 18 after 16 rounds.
+   - **Where does the lesson go wrong?** Along a direction the lesson's slope is the mean over game-sides of the sum of w_t l_t, where l_t is how much the log-probability of the move made grows
+     along it, and w_t adds up the changes of the estimate after the move, each times 0.90 for every decision in between. With 1 in the place of 0.90 the slope has no error of the estimates in it, only noise.
+     So the stored games of rounds 18 to 21 are read once with each round's own network moved forward and once with it moved back, along what the other rounds share, and the slope falls apart
+     by how much later a change came, by the estimate that is used, by the kind of the move, and by whether the game was ended or played out
+     (`../training/metrics/small_main_20261229/along_decisions.py`). The match says what it has to come to: -22 ± 11 Elo a root nat, where the lesson claims +94 ± 12.
+   - **What decides.** The next line takes a lesson that these games do not contradict: the smallest λ whose slope lies within two standard errors of the whole result's; full games if those that were
+     ended carry the error; no critic if the critic's changes carry it.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the
@@ -292,3 +303,11 @@ the match tells neither from the other, and no rule asks for anything.
   without a round has a slope of 123 ± 8 by that round. The step taken adds 0.30 of the steps of rounds 1 to 10 and 1.05 of those of rounds
   11 to 17. Its KL is 0.095 on games of its own, and with round 17's own step in it 0.094 on round 16's. **+17.3 Elo expected**, by first
   order and the price of noise alone; no game has shown it.
+
+**The match of departure 11** (13:42 to 13:54). Forward 765 of 1,600: -15.2 ± 8.7 Elo, and **-16.5 ± 7.9** with the luck of the dice and the seeds taken out. The critic's
+rounds had said +63 ± 8, the old lesson's +29 ± 7, I +38 ± 10. The slope that games show is -22 ± 11 Elo a root nat. By the rule the line stops here: round 21's step is not taken,
+and round 20's network is its last.
+- *The sign is right.* The forward network lies along round 21's own gradient (+369 Elo at first order, the other one -369), and `along_rounds.py make` run again writes the same files.
+- *What the forward network does.* It does a tenth less in a turn: 7.72 moves against 8.58, 2.89 attacks against 3.05, 1.28 recruits against 1.36, each many standard errors apart.
+- *No lesson praises ending the turn as such.* Over 3,000 games of rounds 11 to 21 a higher weight of the turn's end is worth -0.7 ± 1.0 Elo by the critic's lesson at 0.90 (a root nat
+  is 17.5 such units), and +6.9 ± 3.9 by the whole result. So the smaller turns come with the direction and are not what the lesson was after.
