@@ -3,13 +3,17 @@ to play each other: the difference of their levels is twice the slope there, wha
 
     python along_rounds.py read CACHE.npz FIRST LAST                                      (processor)
     python along_rounds.py make CACHE.npz FIRST LAST NET.pt OUT KL
+    python along_rounds.py take OUT READ GRAD.pt ROUND_KL ALONG_KL
 
 The direction is the sum of the rounds' gradients, each by its noise, solved as their own steps were: a step is F^-1 g to a
 factor, and the products of the gradients with the steps (step_slopes.py's CACHE, brought up to date) tell the factors, the KL of
 the sum, and its slope by any other round. A round that is in the sum reads it without its own part. NET plus and minus the sum at
-KL a decision are OUT/plus.pt and OUT/minus.pt, whose KL the card then reads (../natural_step_20261229/kl_card.py).
+KL a decision are OUT/plus.pt and OUT/minus.pt, whose KL the card then reads (../natural_step_20261229/kl_card.py). `take`: the step
+of the round whose pass left GRAD.pt gets a KL of ROUND_KL, and one of ALONG_KL along the sum on top (READ: what the card read for KL).
 """
+import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -46,8 +50,26 @@ def slope(M: np.ndarray, w: np.ndarray, on: np.ndarray, readers: np.ndarray) -> 
     return float(np.dot(each, q) / q.sum()), ELO * (2 / q.sum()) ** 0.5
 
 
+def take(out: Path, read_kl: float, path: Path, round_kl: float, along_kl: float) -> None:
+    move = torch.load(out / "move.pt", map_location="cpu", weights_only=True)
+    kept = torch.load(path, map_location="cpu", weights_only=True)
+    if move["checkpoint_sha256"] != kept["checkpoint_sha256"] or "span" in kept["natural"]:
+        raise SystemExit("the round's gradient is another network's, or holds a long step already")
+    if not 0.5 < read_kl / move["kl"] < 2 or set(move["step"]) - set(kept["step"]):
+        raise SystemExit("the step is not of the length that was asked, or of other parameters")
+    own, along = (round_kl / kept["natural"]["read"]) ** 0.5, (along_kl / read_kl) ** 0.5
+    kept["step"] = {n: own * d + (along * move["step"][n].reshape(d.shape).to(d.dtype) if n in move["step"] else 0) for n, d in kept["step"].items()}
+    kept["natural"] = {**kept["natural"], "kl": round_kl, "read": round_kl, "span": along_kl}
+    part = path.with_suffix(".pt.part")
+    torch.save(kept, part)
+    os.replace(part, path)                                  # the bank's link keeps the round's own step
+    print(f"{path}: the round's step at {own:.3f} of its length, a KL of {round_kl}, and {along_kl} along the sum")
+
+
 def main() -> None:
     torch.set_num_threads(3)
+    if sys.argv[1] == "take":
+        return take(Path(sys.argv[2]), float(sys.argv[3]), Path(sys.argv[4]), *map(float, sys.argv[5:7]))
     what, cache, first, last = sys.argv[1], Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
     rounds = list(rounds_of(FIRST_NEW))
     z = read(cache, rounds)
@@ -79,7 +101,8 @@ def main() -> None:
             before = new[where + "_state"][key]
             new[where + "_state"][key] = (before.double() + sign * d.reshape(before.shape)).to(before.dtype)
         torch.save(new, out / f"{name}.pt")
-    torch.save({"step": {n: d.float() for n, d in total.items()}, "kl": asked}, out / "move.pt")
+    torch.save({"step": {n: d.float() for n, d in total.items()}, "kl": asked,
+                "checkpoint_sha256": hashlib.sha256(net.read_bytes()).hexdigest()}, out / "move.pt")
     (out / "along.json").write_text(json.dumps({"net": str(net), "rounds": [first, last], "asked": asked, "slopes": told}) + "\n", encoding="utf-8")
     print(f"the sum at a KL of {asked}: {out}")
 
