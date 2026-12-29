@@ -224,6 +224,16 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **What undoes it:** nothing but the line's own rules; the products between the rounds' gradients are read on as before. λ goes on to
      0.95 at round 48, or before if the products have halved or the matches near +260.
 
+10. **Four products a round instead of two, from round 22 on** (written on 2026-12-29 at 12:58, in round 20).
+   - **Why.** At the stop at round 17 the solution of round 17's gradient with four products over past selves' sides had a slope 18% larger in squares
+     than with two, for the same KL on other games, and that is what a step's gain goes with. Two more products take about 17 s of a round's 970: a
+     product over 8 games' worth of sides takes 9. Along evidence of many rounds more products bring more still
+     (`training/metrics/natural_step_20261229/README.md`: 137, 174 and 193 Elo a root nat with two, three and six), and what a line's steps add up to is
+     such evidence.
+   - **What.** `--natural-products 4`. The best KL goes with the slope's square: 0.0095 for departure 9's 0.0081.
+   - **What takes it out again:** rule 3, read after round 40 for one, two and four products: more than two stay if four are not worse than two by the
+     slopes that other rounds' gradients read.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the

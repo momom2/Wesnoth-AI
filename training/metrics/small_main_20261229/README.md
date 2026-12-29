@@ -34,3 +34,7 @@ in which a round's noise is about the same in every number:
 - **By layer** it is about even; layers 4 to 7 hold a little more. **By kind of weight:** the attention's inputs 0.33, the
   hidden layers' first weights 0.27 and second ones 0.23, the attention's outputs 0.11, all that is outside the trunk 0.05. So there
   is no part to leave out of the step, and none to favour.
+- **It is spread evenly.** If few numbers held most of it, the evidence of many rounds could be cleaned by trusting the numbers that stand out from their
+  own noise. Half of 38 rounds made the evidence and its noise, the other half read it (12 splits): shrinking each number by how far it stands
+  out leaves the pace as it was (1.004 in squares), by its row and column 1.07, by its block 1.2 ± 0.1. A first try had 1.33 for the numbers, but its noise
+  had been estimated from both halves, which picks out the numbers on which they agree. Not built.
