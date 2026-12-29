@@ -2,14 +2,18 @@
 
     python span_step.py make NET.pt OUT --rounds BANK --games GAMES_DIR [GAMES_DIR ...]
                              [--long FOLDER --evidence FILE --parts FILE --more BANK ... --fit 16 --held 24 --price ELO]
+                             [--own FIRST:LAST ... --known FIT.npz]
     python span_step.py fit OUT [--price ELO]                                                      (processor)
     python span_step.py add OUT GRAD.pt                                                            (processor)
 
 The span: the directions of the long step's products (../natural_step_20261229/long_step.py), which solved for the sum of the
 past evidence, and the step tool's own solution for each part of that evidence: --parts, and the sum of each --more bank's
 gradients. Along each direction the slope is read by the gradients of the line's rounds (--rounds), none of which had a
-part in making the span. The policy's Fisher matrix over the span comes from products over the same --fit games for all of
-them, so it is a covariance as it stands and no direction is flat by an accident of its own games.
+part in making the span. --own adds what those rounds did themselves, the sum of the steps they took: a round whose own step is in it
+reads the others' alone, for as many rounds. So steps that should have been longer are weighed with the rest, and what the rounds told
+counts once. The policy's Fisher matrix over the span comes from products over the same --fit games for all of them, so it is a
+covariance as it stands and no direction is flat by an accident of its own games; --known: the fit of an earlier `make` over the same
+games, whose products are not taken again.
 
 In the span, scaled so that F is 1, a round's slopes are the true ones and noise of the round's own size alike in every
 direction. The step is the best one by them: the slopes shrunk by the share of their squares that the rounds agree on,
@@ -130,18 +134,41 @@ def make(args) -> None:
     for label, d in span_of(args, past):
         D.append(d)
         labels.append(label)
-    D = torch.stack(D)
     files = sorted(Path(args.rounds).glob("grad_*.pt"))
-    slopes = np.array([(D @ past.of(torch.load(p, map_location="cpu", weights_only=True)["total"])).tolist() for p in files])
+    rounds, gradients, steps = [int(p.stem.split("_")[1]) for p in files], [], []
+    for p in files:
+        of_round = torch.load(p, map_location="cpu", weights_only=True)
+        gradients.append(past.of(of_round["total"]))
+        steps.append(past.of(of_round["step"]) if args.own else None)
+    ranges = [tuple(map(int, x.split(":"))) for x in args.own]
+    for first, last in ranges:
+        D.append(sum(s for k, s in zip(rounds, steps) if first <= k <= last))
+        labels.append(f"rounds {first} to {last}")
+    D = torch.stack(D)
+    slopes = np.array([(D @ g).tolist() for g in gradients])
+    for i, (first, last) in enumerate(ranges, start=len(labels) - len(ranges)):
+        n = sum(first <= k <= last for k in rounds)
+        for j, k in enumerate(rounds):
+            if first <= k <= last:                          # the others' steps, for as many rounds
+                slopes[j, i] = (slopes[j, i] - float(steps[j] @ gradients[j])) * n / (n - 1)
+    del gradients, steps
     noise = np.array([noise_of(p) for p in files])
     print(f"{time.time() - t0:.0f} s: {len(labels)} directions, their slopes by {len(files)} rounds", flush=True)
-    fitted, A = curvature(names[args.held:]), []
-    for d, label in zip(D, labels):
+    fitted, A, there = curvature(names[args.held:]), np.zeros((len(D), len(D))), []
+    if args.known:
+        z = np.load(args.known)
+        there = [labels.index(str(x)) for x in z["labels"]]
+        if np.abs(slopes[:, there] - z["slopes"]).max() > 1e-3 * np.abs(z["slopes"]).max():
+            raise SystemExit("the known fit is of other directions or rounds")
+        A[np.ix_(there, there)] = z["A"]
+    for i, (d, label) in enumerate(zip(D, labels)):
+        if i in there:
+            continue
         fitted.per_square = 0.0                                # each finds its own length: the directions are not alike
         w = past.of(fitted.flat.tensors(fitted.product(fitted.flat.vector(past.tensors(d)))))
-        A.append((D @ w).tolist())
+        A[i] = (D @ w).double().numpy()
+        A[there, i] = A[i, there]
         print(f"{time.time() - t0:.0f} s: {label}, over {fitted.decisions} decisions", flush=True)
-    A = np.array(A, dtype=np.float64)
     np.savez(out / "fit.npz", A=A, slopes=slopes, noise=noise, labels=np.array(labels), rounds=np.array([p.stem for p in files]))
     print(f"asymmetry {np.abs(A - A.T).max() / np.abs(A).max():.4f}")
     b = best_step(A, slopes, noise, args.price)
@@ -210,6 +237,8 @@ if __name__ == "__main__":
     m.add_argument("--evidence", default=str(PAST / "fisher_all32.pt"))
     m.add_argument("--parts", default=str(PAST / "past_parts.pt"))
     m.add_argument("--more", nargs="*", default=[str(RUNS / "grad_bank_20261229"), str(RUNS / "grad_bank_natural_20261229")])
+    m.add_argument("--own", nargs="*", default=[], help="FIRST:LAST of the line's rounds")
+    m.add_argument("--known", default="", help="fit.npz of an earlier `make`")
     m.add_argument("--directions", type=int, default=24)
     m.add_argument("--fit", type=int, default=16)
     m.add_argument("--held", type=int, default=24)
