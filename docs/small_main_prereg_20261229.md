@@ -124,6 +124,25 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      the price of its KL, is what it brought, to about 1.5 Elo. If that is under 0 there is no other step of this kind. Else the
      same span is weighed again after round 48 by the rounds after this step, which also takes back what was too much.
 
+4. **1,000 games a round, and the learning pass takes a weighted draw of their turns, from round 18 on** (written on 2026-12-29 at
+   10:24, in round 12).
+   - **Why.** Both buy more lesson for the time and leave its mean alone. A round of 500 games takes 594 s with the critic, some 110 s
+     of them for starting, filling and draining the programs, which twice the games do not need twice. And a third of the turns hold
+     little of the lesson: with seven tenths of the trunk's work the noise of round 11's gradient would be 1.06 times what it is
+     (`tools/turn_draw.py`, `../training/metrics/turn_draw_20261228/README.md`; six tenths 1.14, a half 1.28). A turn is drawn with a
+     chance in proportion to the size of its lesson over the root of its cost, one tenth at the least, and counts one over its chance.
+     The memory's gradient stops in each draw at a turn that was left out, and the turns drawn count for that too, so over the draws its
+     mean is still the whole game's (the whole-game lesson of 2026-11-17).
+   - **What changes with it.** 200 of the 1,000 games are against a past self, as before a fifth. The step's KL is 0.004 a round, for
+     twice the evidence, and falls as one over the round from the 48th on (the same number of games as the 80th before). The critic
+     learns 32 steps a round. Matches stay at every 16th round, now 16,000 games apart. Rounds in the rules count as 500 games: rule 2
+     and 3's "after round 64" is after round 40.
+   - **Forecast:** 1,000 games in about 970 s instead of 1,190, at 1.06 times the noise: 15% more lesson by the hour.
+   - **The check on the card** (`../training/metrics/small_main_20261229/draw_check.py`, in the stop of departure 3). The new code takes the
+     pass over round 17's games once more with a draw. In the step tool's metric the two gradients may lie apart by a third to three times
+     (and 0.02) of what the draw's own noise says, with less than a tenth of the whole one along it. If they do not, both changes stay out.
+   - **What takes it out again:** 1,000 games in more than 1,100 s on the average of rounds 19 to 24.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the
