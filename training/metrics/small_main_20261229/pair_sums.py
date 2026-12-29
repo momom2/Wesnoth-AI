@@ -35,8 +35,8 @@ _SOURCE = r'''
 #define FINE FINE_VALUE
 #define ENTRIES ENTRIES_VALUE
 #define WORDS WORDS_VALUE
-// A row's four facts: its place's code (attention_distance.py), its kind (0 other, 1 a hex, 2 a unit of the side to move, 3 one of the
-// enemy's), the number of its hex and that of its two maps (the hexes it can move to, those it can strike at).
+// A row's four facts: its place's code (attention_distance.py), its kind (0 other, a statue too; 1 a hex, 2 a unit of the side to move, 3 one
+// of the enemy's), the number of its hex and that of its two maps (the hexes it can move to, those it can strike at).
 __device__ __forceinline__ int fine_entry(int at, int kind, int at1, int kind1)
 {
     const int of = 64 * ((kind == 1 ? 0 : 3) + (kind1 == 1 ? 0 : kind1 ? 1 : 2));
@@ -203,7 +203,9 @@ MARKS = len(HEX_MARKS) + len(UNIT_MARKS)
 
 def facts_of(raws: Sequence, reaches: Sequence[Reach], src: torch.Tensor) -> Facts:
     """The facts of a forward's rows. `raws`: the decisions' new rows, as they are staged; `src`: each row's place among the tokens
-    (turn_rows.TurnLayout.src: every decision's hexes, then the units, the recruits, the sightings, the rest)."""
+    (turn_rows.TurnLayout.src: every decision's hexes, then the units, the recruits, the sightings, the rest). A unit of neither side (a
+    map's statue) moves nowhere and counts for nobody. Every number that picks a place in the card's memory is held against its
+    range here first: one past the end of a table stops the card, and the display with it (docs/new_parts_prereg_20261229.md)."""
     device, codes, more = src.device, [], []
     decisions = np.arange(len(raws))
     n_hex, n_unit = (np.array([len(getattr(r, f)) for r in raws]) for f in ("hex_xs", "unit_xs"))
@@ -219,28 +221,34 @@ def facts_of(raws: Sequence, reaches: Sequence[Reach], src: torch.Tensor) -> Fac
     told[:sum(more), 0] = np.concatenate(codes)
     hexes, units = slice(0, more[0]), slice(more[0], more[0] + more[1])
     told[hexes, 1], told[hexes, 2] = 1, hy * SPAN + hx
-    told[units, 1], told[units, 2], told[units, 3] = 2 + us, uy * SPAN + ux, np.arange(more[1])
+    ours = np.flatnonzero(us < 2)                                 # the units of the two sides
+    told[units, 1], told[units, 2], told[units, 3] = np.where(us < 2, 2 + us, 0), uy * SPAN + ux, np.arange(more[1])
+    reached = np.concatenate([r.hexes for r in reaches]).astype(np.int64)
+    for name, x, end in (("a hex", told[:, 2], SPAN * SPAN), ("a hex in reach", reached, SPAN * SPAN), ("a side", us, 3), ("a row", src.cpu().numpy(), len(src))):
+        if len(x) and not 0 <= x.min() <= x.max() < end:
+            raise ValueError(f"{name} from {x.min()} to {x.max()}, where {end} is the end")
     told = torch.from_numpy(told).to(device)
     counts = np.concatenate([r.counts for r in reaches]).astype(np.int64)
     if len(counts) != more[1]:
         raise ValueError(f"the reach of {len(counts)} units for {more[1]} rows")
     m = torch.zeros(more[1], SPAN * SPAN, dtype=torch.bool, device=device)
     m[torch.from_numpy(np.repeat(np.arange(more[1]), counts)).to(device),
-      torch.from_numpy(np.concatenate([r.hexes for r in reaches]).astype(np.int64)).to(device)] = True
+      torch.from_numpy(reached).to(device)] = True
     strike = beside(m.view(-1, SPAN, SPAN)).view(-1, SPAN * SPAN)
     both = torch.stack([m, strike], dim=1)
     bits = (both.view(-1, 2, WORDS, 32).long() << torch.arange(32, device=device)).sum(-1)
     maps = torch.where(bits >= 2 ** 31, bits - 2 ** 32, bits).to(torch.int32)
     # How many units of each side can move to, and strike at, each hex at each decision.
-    of = torch.from_numpy(np.repeat(decisions, n_unit) * 2 + us).to(device)
-    count = torch.zeros(2 * len(raws), 2, SPAN * SPAN, device=device).index_add_(0, of, both.float()).view(-1, 2, 2, SPAN * SPAN)
+    by_unit, some = np.repeat(decisions, n_unit)[ours], torch.from_numpy(ours).to(device)
+    of = torch.from_numpy(by_unit * 2 + us[ours]).to(device)
+    count = torch.zeros(2 * len(raws), 2, SPAN * SPAN, device=device).index_add_(0, of, both[some].float()).view(-1, 2, 2, SPAN * SPAN)
     marks = torch.zeros(len(src), MARKS, device=device)
     at = torch.from_numpy(np.repeat(decisions, n_hex)).to(device)
     seen = count.permute(0, 3, 2, 1)[at, told[hexes, 2].long()].reshape(-1, 4)            # move, strike x own, enemy
     marks[hexes, :8] = torch.stack([(seen > 0).float(), seen / 4], dim=2).reshape(-1, 8)
-    at = torch.from_numpy(np.repeat(decisions, n_unit)).to(device)
-    by = count[at, 1 - torch.from_numpy(us.astype(np.int64)).to(device), 1, told[units, 2].long()]
-    marks[units, 8:] = torch.stack([(by > 0).float(), by / 4, m.sum(1) / 40], dim=1)
+    of = torch.from_numpy(by_unit * 2 + 1 - us[ours]).to(device)                             # the unit's other side
+    by = count.view(-1, 2, SPAN * SPAN)[of, 1, told[units, 2].long()[some]]
+    marks[some + units.start, 8:] = torch.stack([(by > 0).float(), by / 4, m.sum(1)[some] / 40], dim=1)
     return Facts(told.index_select(0, src), maps, marks.index_select(0, src))
 
 
