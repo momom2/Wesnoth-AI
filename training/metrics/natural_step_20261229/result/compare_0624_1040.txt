@@ -1,0 +1,16 @@
+26 windows, 253 pairs; Adam's own steps gain 0.056 Elo a round to first order
+('diag', 0.0)          gain over noise  0.097 ± 0.092, over Adam's  0.33 ± 0.20; the own square over the pairs' scatter   19.7
+('diag', 0.5)          gain over noise  0.292 ± 0.105, over Adam's  1.00 ± 0.00; the own square over the pairs' scatter   33.0
+('diag', 0.75)         gain over noise  0.395 ± 0.104, over Adam's  1.35 ± 0.14; the own square over the pairs' scatter   38.3
+('diag', 1.0)          gain over noise  0.472 ± 0.103, over Adam's  1.62 ± 0.31; the own square over the pairs' scatter   42.0
+('diag', 1.25)         gain over noise  0.302 ± 0.125, over Adam's  1.03 ± 0.51; the own square over the pairs' scatter   19.6
+('kron', 0.5, 0.1, 0.01) gain over noise  0.574 ± 0.111, over Adam's  1.96 ± 0.37; the own square over the pairs' scatter   67.6
+('kron', 0.75, 0.1, 0.01) gain over noise  0.884 ± 0.122, over Adam's  3.02 ± 0.78; the own square over the pairs' scatter  102.5
+('kron', 1.0, 0.01, 0.0) gain over noise  1.132 ± 0.144, over Adam's  3.87 ± 1.32; the own square over the pairs' scatter  140.9
+('kron', 1.0, 0.1, 0.0) gain over noise  1.139 ± 0.135, over Adam's  3.90 ± 1.17; the own square over the pairs' scatter  133.9
+('kron', 1.0, 0.3, 0.0) gain over noise  1.022 ± 0.128, over Adam's  3.50 ± 0.97; the own square over the pairs' scatter  113.4
+('kron', 1.0, 1.0, 0.0) gain over noise  0.852 ± 0.122, over Adam's  2.91 ± 0.72; the own square over the pairs' scatter   88.7
+('kron', 1.0, 0.1, 0.01) gain over noise  1.144 ± 0.135, over Adam's  3.91 ± 1.15; the own square over the pairs' scatter  133.0
+('kron', 1.0, 0.1, 0.1) gain over noise  0.999 ± 0.130, over Adam's  3.42 ± 0.94; the own square over the pairs' scatter  115.3
+('kron', 1.25, 0.1, 0.01) gain over noise  1.306 ± 0.145, over Adam's  4.47 ± 1.39; the own square over the pairs' scatter  152.8
+('muon',)              gain over noise  0.394 ± 0.115, over Adam's  1.35 ± 0.16; the own square over the pairs' scatter   42.3

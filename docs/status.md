@@ -45,9 +45,33 @@ where things stand.
     the learning pass takes 18% less time over the same games, a server's batch
     20 to 26% less (`training/metrics/compiled_trunk_20261228/README.md`).
   - **Running since 2026-12-28, 19:59:** the small network's own games in this
-    form, 128 rounds with a less noisy lesson, about 19 hours of the card
+    form, 128 rounds with a less noisy lesson
     (`docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held it
-    at +195?
+    at +195? Its match after round 32 reads +194.1 ± 11.5 with the luck of the
+    dice taken out, those after rounds 8 to 32 +194 ± 6 together, where its
+    forecast has +194 and the old pace +185. It pauses there for the optimizer's
+    test (next item).
+
+- **What the small network's games try next** (2026-12-29). Each piece was read
+  on stored games first and is built on the branch `exp/next-lesson`; games
+  decide.
+  - **A step that carries less noise.** The old small loop stood level for 400
+    rounds, yet its gradients agreed on a direction that Adam's steps hardly
+    took. One long natural-gradient step along them plays **+20.9 ± 8.7 Elo**
+    against round 1,040's network (848 of 1,600 games), where Adam had gained
+    nothing from them (`training/metrics/natural_step_20261229/`). It takes
+    Adam's place in a line of its own from round 32 on.
+  - **Games that end once they are decided.** A third of every self-play game is
+    played after both players' estimates agree at 0.9 who wins, and they are
+    wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
+    lesson; a fifth of the games is played to the end, to keep the estimates
+    honest (`training/metrics/decided_games_20261229/`).
+  - **A win estimate that only the training uses,** taught on stored games with
+    the whole board in view: it explains 50% of the results where the players'
+    own estimates explain 43% and the truth 60%. Averaged with theirs it gives a
+    less noisy lesson for the same bias (`training/metrics/critic_20261228/`).
+  - **Dropped:** taking the later moves' luck out of a move's credit
+    (`training/metrics/foresight_20261228/`).
   - **Then** the larger network's teaching in this form and its own games
     (departure 26, not written yet).
 

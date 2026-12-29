@@ -1,0 +1,5 @@
+round 1,040: entropy 0.7816 nats a decision, 120 positions
+natural_8: entropy 0.7526 (-0.0290 ± 0.0112), KL 0.0252
+natural_16: entropy 0.7331 (-0.0485 ± 0.0214), KL 0.1175
+noise_plus: entropy 0.7440 (-0.0376 ± 0.0212), KL 0.1474
+noise_minus: entropy 0.8046 (+0.0230 ± 0.0211), KL 0.1875

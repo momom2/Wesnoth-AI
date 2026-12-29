@@ -1,0 +1,12 @@
+games_self: 4896 games, 523 decisions a game, 99th percentile 1325
+  past 0.8: 0.935 of the games; 0.458 of the decisions come after; wrong 0.0614 ± 0.0037; 99th percentile of what is left 839
+  past 0.85: 0.915 of the games; 0.400 of the decisions come after; wrong 0.0404 ± 0.0030; 99th percentile of what is left 909
+  past 0.9: 0.883 of the games; 0.332 of the decisions come after; wrong 0.0234 ± 0.0023; 99th percentile of what is left 1003
+  past 0.95: 0.841 of the games; 0.258 of the decisions come after; wrong 0.0134 ± 0.0018; 99th percentile of what is left 1064
+  past 0.98: 0.779 of the games; 0.182 of the decisions come after; wrong 0.0055 ± 0.0012; 99th percentile of what is left 1120
+games_past: 1248 games, 530 decisions a game, 99th percentile 1296
+  past 0.8: 0.934 of the games; 0.462 of the decisions come after; wrong 0.0532 ± 0.0068; 99th percentile of what is left 842
+  past 0.85: 0.909 of the games; 0.397 of the decisions come after; wrong 0.0388 ± 0.0058; 99th percentile of what is left 946
+  past 0.9: 0.881 of the games; 0.335 of the decisions come after; wrong 0.0218 ± 0.0045; 99th percentile of what is left 993
+  past 0.95: 0.823 of the games; 0.254 of the decisions come after; wrong 0.0049 ± 0.0022; 99th percentile of what is left 1118
+  past 0.98: 0.758 of the games; 0.180 of the decisions come after; wrong 0.0021 ± 0.0015; 99th percentile of what is left 1212

@@ -1,0 +1,165 @@
+# The optimizer's step: Adam carries far more noise for its progress than a natural step
+
+A round's gradient is nearly all noise: what the lesson says is a few percent of its length. So a loop
+goes as far as its steps gain more than their noise costs, and both depend on how the optimizer scales
+the gradient. For a loss whose gradients' covariance C goes like the Fisher matrix F, as a policy
+gradient's does when noise rules, the step with the least harm for its gain is the natural one, F^-1 g
+(Kakade 2001; Amari et al., https://arxiv.org/abs/2006.10732, for noisy labels). Adam divides each
+parameter's gradient by the root of its variance: half of that way, and blind to how the parameters
+move together. A step by the two sides' covariances of each weight matrix (K-FAC; ACKTR,
+https://arxiv.org/abs/1708.05144, reports two to three times A2C's sample efficiency with it) is close to
+the natural one and costs a few inversions a round.
+
+## What is read
+
+Stored: the old loop's networks, every 16 rounds. Between two of them lie 16 steps of Adam, so their
+difference times the root of the averaged squares is those rounds' gradient (`windows.py`). That gives 38
+windows for rounds 0 to 608, where the loop rose from +39 to about +165, and 26 for rounds 624 to 1,040,
+where it stood at +195 (`compare.py`).
+
+For a preconditioner P made from other windows, g_i' P g_k is what a step along window i's gradient gains
+in window k's games, to first order. Its mean over the pairs is the gain; its scatter is the noise's size
+in P's metric. Adam's average links a window with the next three, so pairs are 4 or more apart.
+
+## Results
+
+Gain over noise, and over Adam's (the errors by leaving out a window at a time;
+`result/compare_0624_1040.txt`, `result/compare_0000_0608.txt`):
+
+| step | rounds 624 to 1,040, level | over Adam's | rounds 0 to 608, rising | over Adam's |
+|---|---|---|---|---|
+| Adam, by the root of the squares | 0.292 ± 0.105 | 1 | 0.550 ± 0.093 | 1 |
+| plain gradient | 0.097 ± 0.092 | 0.33 ± 0.20 | 0.326 ± 0.096 | 0.59 ± 0.10 |
+| diagonal, by the squares | 0.472 ± 0.103 | 1.62 ± 0.31 | 0.704 ± 0.103 | 1.28 ± 0.12 |
+| Kronecker, exponent 0.5 | 0.574 ± 0.111 | 1.96 ± 0.37 | 0.596 ± 0.083 | 1.08 ± 0.07 |
+| Kronecker, exponent 0.75 | 0.884 ± 0.122 | 3.02 ± 0.78 | 0.739 ± 0.107 | 1.34 ± 0.16 |
+| exponent 1 (the natural step), each side damped by 0.1 | 1.139 ± 0.135 | 3.90 ± 1.17 | 0.733 ± 0.163 | 1.33 ± 0.26 |
+| **the same with a hundredth of the network's mean square added** | **1.144 ± 0.135** | **3.91 ± 1.15** | **0.816 ± 0.145** | **1.48 ± 0.24** |
+| the same, a tenth added | 0.999 ± 0.130 | 3.42 ± 0.94 | 0.796 ± 0.119 | 1.45 ± 0.20 |
+| orthogonal factor (Muon) | 0.394 ± 0.115 | 1.35 ± 0.16 | 0.438 ± 0.088 | 0.80 ± 0.07 |
+
+- **What Adam's part of the table says of real progress:** its steps gained 0.40 ± 0.14 Elo a round to
+  first order in rounds 0 to 192, 76 in all, and the matches rose by about 75. On the level rounds they
+  gained 0.056 a round, 23 in all, and the matches rose by none.
+- **Two rounds' worth is enough to tell the metric:** told by 2, 4, 8 and 14 other windows in place of
+  about 16, the natural step's gain over noise reads 1.02, 1.06, 1.06 and 1.13.
+- **At an equal KL the ratio is 3.2.** The measure above is the noise's size in each step's own metric.
+  The KL that three windows' steps have at 120 real positions (`effect.py`, `result/effect_0624_1040.txt`)
+  is 1.5 times Adam's for the natural step and 0.67 for the diagonal's at the same measure. So for the
+  same KL the gain is 3.2 times Adam's by the natural step, and 2.0 by the diagonal's.
+
+## In games: one long step (registered 2026-12-29, 02:13, before the match)
+
+`one_step.py` moves round 1,040's network along the mean gradient of rounds 624 to 1,040, through the
+natural preconditioner made from the same windows (exponent 1, damping 0.1; the value head stays). Scale 1
+is one window's step at the noise that Adam's 16 rounds carry. (These networks were made by the programs
+at a463870f: no part of the network's mean square in the damping, and the small tensors' step 43 times
+shorter than the others' units ask. The tables above are by the programs as they stand.)
+
+| scale | KL from round 1,040's, a decision (median) | gain to first order |
+|---|---|---|
+| 8 | 0.025 (0.007) | +29 Elo |
+| **16** | **0.118 (0.028)** | **+58 Elo** |
+| 24 | 0.308 (0.066) | +86 Elo |
+| 32 | 0.558 (0.125) | +115 Elo |
+
+**Match:** the network at scale 16 against round 1,040's, both sampling at temperature 1, 800 games
+(standard error about 12), seeds from 900,000.
+**Forecast:** +39: the first order less 160 Elo a nat, which is what Adam's noise costs where the old loop
+stood level (it gained 0.056 Elo a round there for a KL of 3.5e-4).
+**What decides:** at +25 or more the natural step goes into the loop's optimizer and into the next
+self-play test. Between 0 and +25 another 800 games on other seeds decide, by the mean's two standard
+errors. Under 0 the reading does not carry over to games: nothing is built, and the cause is looked for
+(a longer step than the first order bears; an error common to all rounds, such as float16's).
+
+**A second match, at scale 8** (registered at 02:17, with 160 games of the first one played): a KL of 0.118
+a decision is long. Over a side's 270 decisions it changes the games themselves, and the first order may
+end before it. At scale 8 the KL is 0.025 and the first order +29 Elo. Forecast: +24, the first order less
+the noise's price; +14 if the first match reads about 0 and the shortfall goes with the square of the
+length. It takes no part in the rule above; it tells how far a step may go.
+
+**Read on 2026-12-29 at 03:04: the natural step passes, with less than was forecast.** All against
+round 1,040's network, both sampling:
+
+| network | games won | as played | the dice's luck taken out |
+|---|---|---|---|
+| scale 16, seeds from 900,000 | 420 of 800 | +17.4 ± 12.3 | +17.8 ± 11.3 |
+| scale 16, seeds from 910,000 | 428 of 800 | +24.4 ± 12.3 | +23.6 ± 11.3 |
+| **scale 16, both** | 848 of 1,600 | **+20.9 ± 8.7** | +20.7 ± 8.0 |
+| scale 8 | 413 of 800 | +11.3 ± 12.3 | +12.0 ± 11.1 |
+
+- The first match fell between 0 and +25, so the second was played, and their mean is over two
+  standard errors (17.4): the step goes into the loop's optimizer and the next self-play test.
+- It is about a third of the first order's +58 and half of the forecast's +39. Along one straight step
+  that much may be lost to its length: the two lengths together fit a first order of about +50 that
+  bends. Or part of what the lesson finds again and again is not real: a value estimate that errs the
+  same way in every round pushes the same way too, and the first order cannot tell that from progress.
+- Whatever the share, 416 rounds of Adam from these very gradients gained nothing (+195 at both ends),
+  and one step gained 21.
+- The forecast's price of noise was misreckoned: a round's gradient moved the old loop's policy by a KL
+  of about 6.9e-4 once Adam's average is reckoned in, so 81 Elo a nat, and the forecast would have been
+  +48.
+
+- **Only a little of it is a sharper law** (`spread.py`, 2026-12-29 at 04:50, 120 positions). A player that
+  draws its moves plays better the sharper its law, and a colder draw gives that for nothing. The step at
+  scale 16 takes the law's entropy from 0.782 to 0.733 nats a decision (-0.049 ± 0.021), that at scale 8 to
+  0.753. The self-play test's first 32 rounds sharpened theirs by 0.14, and its matches moved by +7 ± 10.
+
+## What a nat of noise costs
+
+*Registered at 04:35 on 2026-12-29, before its matches.*
+
+How long a step may be rests on what its noise costs, and two readings of that differ five times. At the
+old loop's level gain and noise balance: by the first order a round of Adam gained 0.056 Elo there, which
+at a KL of 6.9e-4 a round is **81 Elo a nat**; by the survey's balance, fitted to the matches' course over
+the 1,040 rounds, it is **about 370**.
+
+`noise_step.py` makes two networks that differ from round 1,040's by noise and nothing else: the gradients
+of the 26 windows of rounds 624 to 1,040 added with alternating signs, so that what they share cancels,
+through the natural step's preconditioner, to a KL of 0.15 a decision, added and subtracted. Each plays 800
+games against round 1,040's network, both sampling, seeds from 940,000 and from 950,000.
+
+- **Forecast:** -12 Elo if a nat costs 81, -56 if it costs 370; the two matches together err by 8.7.
+- **What it settles:** the price goes into the course of the step's length (`kl_course.py`): the best
+  course falls as B/k over the rounds k with B = 40.5 Elo over the price, 0.109 at 370 and 0.5 at 81. It
+  does not touch the lengths of the first rounds, which hang on what the step is worth against Adam's.
+
+## In the loop
+
+`tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the
+round's own gradient. Two things came out when it ran on the running self-play test's rounds:
+
+- **The length.** By the factors' own measure a step asked to move the policy by a KL of 0.001 was a
+  thousand times too long: the product of the two sides' covariances has the right shape and the wrong
+  size, and the parts move the policy together. Each round's gradient now measures the step direction of
+  the round before (its square over the noise's), and the average of those readings sets the length. One
+  reading errs by a factor of ten; the nine that eleven rounds give, by about a half.
+- **The damping.** The matches' step moved the question by which an attack picks its weapon by 84, where
+  its weights are 9 long, and the memory's gate by 9 of 47, for 2% of the gain: each part is damped by its
+  own scale only, so one that hardly tells on the policy is thrown far. A hundredth of the network's mean
+  square added everywhere keeps the gain over noise and takes that away: the weapon's part of a step at
+  Adam's noise falls from 20 to 0.06, the memory's from 2.3 to 0.15, the trunk's from 1.4 to 1.1.
+
+What the card reads on 40 games of the running test's round 24, from round 23's network (`kl_card.py`,
+18,617 decisions; the natural steps' metric from two rounds only, their length from one reading):
+
+| a step along round 24's gradient | KL a decision | largest change of a log probability | the win estimate's squared error |
+|---|---|---|---|
+| none | 0.00002 | 0.04 | 0.5061 |
+| Adam's, without its average | 0.0015 | 0.8 | 0.5066 |
+| natural, damping 0.1 | 0.0024 | 4.4 | 0.5062 |
+| natural, damping 0.3 | 0.0013 | 2.5 | 0.5062 |
+| natural, damping 1 | 0.0002 | 0.9 | 0.5061 |
+| natural, damping 0.1, ten times as long | 0.037 | 12.8 | 0.5072 |
+
+- **The win estimate stays as good** under the policy's step, at any of these lengths.
+- **For the same KL a natural step changes a few moves' chances more,** three to four times as much as
+  Adam's at the most. Those are moves the policy hardly ever plays.
+- **Adam's rounds:** the differences between networks 7, 15 and 23 rounds apart have a KL of 0.0061,
+  0.0314 and 0.0576, which is 0.0018 to 0.0028 for each round's gradient once its average is reckoned in.
+
+It is tried in a line of its own beside the running test: `docs/natural_step_prereg_20261229.md`.
+
+**Not built:** the parts of a step share most of their noise, and weighing 6 to 15 of them against each
+other by the products between rounds (K-FAC's exact rescaling) would bring 12 to 20% more gain over noise
+in both stretches of the old loop, with weights shrunk by three quarters. That is little for its parts.

@@ -1,0 +1,10 @@
+26 windows, the steps made: 53 s
+('diag', 0.5)          KL   5.255e-3 (each window 6.67 5.28 3.81; median 0.728e-3), 1.00 of Adam's; the gain 1.00 of Adam's; its square over the KL 1.0
+('diag', 0.75)         KL   4.771e-3 (each window 6.13 4.56 3.62; median 0.732e-3), 0.91 of Adam's; the gain 1.35 of Adam's; its square over the KL 2.0
+('diag', 1.0)          KL   3.521e-3 (each window 4.65 3.23 2.68; median 0.682e-3), 0.67 of Adam's; the gain 1.62 of Adam's; its square over the KL 3.9
+('kron', 0.75, 0.1, 0.01) KL   6.938e-3 (each window 7.66 6.17 6.98; median 1.974e-3), 1.32 of Adam's; the gain 3.02 of Adam's; its square over the KL 6.9
+('kron', 1.0, 0.01, 0.0) KL   5.076e-3 (each window 5.14 4.48 5.60; median 1.369e-3), 0.97 of Adam's; the gain 3.87 of Adam's; its square over the KL 15.5
+('kron', 1.0, 0.1, 0.0) KL   6.971e-3 (each window 7.40 5.90 7.61; median 1.955e-3), 1.33 of Adam's; the gain 3.90 of Adam's; its square over the KL 11.4
+('kron', 1.0, 0.1, 0.01) KL   7.790e-3 (each window 8.27 6.63 8.47; median 2.291e-3), 1.48 of Adam's; the gain 3.91 of Adam's; its square over the KL 10.3
+('muon',)              KL   4.572e-3 (each window 5.51 4.58 3.62; median 0.665e-3), 0.87 of Adam's; the gain 1.35 of Adam's; its square over the KL 2.1
+410 s
