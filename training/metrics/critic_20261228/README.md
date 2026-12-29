@@ -184,3 +184,19 @@ played, both sides', at λ 0.99 (about eight side's turns) the target lies 0.089
   a taught critic can carry a lower λ:** the share of its changes at moves that lasts (0.58 now) and the
   wrong part of the mean at λ 0.85 (41% now): under 28%, λ 0.85 is taken for the test in games.
 - **My forecast:** the blend's error 0.01 under the result's, its changes at moves 0.7 real.
+
+**Read on 2026-12-29 at 02:15: the blend teaches a little better, and less than I forecast.**
+
+| critic | squared error at every decision | its own part at the twin positions | changes at moves that last | mean at λ 0.85: keeps, wrong part, pace |
+|---|---|---|---|---|
+| the first one | 0.4544 | 0.100 ± 0.021 | 0.59 | 0.78, 25%, 1.68 |
+| 500 more steps on the result | 0.4523 | 0.093 ± 0.022 | 0.53 | 0.55, 65%, 1.19 |
+| **500 more on the blend** | **0.4493** | **0.087 ± 0.021** | 0.55 | 0.66, 22%, 1.48 |
+
+- Game by game the blend's error lies 0.0030 ± 0.0020 under the result's and 0.0052 ± 0.0015 under the
+  first critic's. **So the loop teaches its critic on the blend, λ 0.99.**
+- Its changes at moves are no more real than before (forecast 0.7).
+- **Self-play's lesson stays at λ 0.9.** By the letter of the rule 0.85 passes, at 22% wrong. But the ten
+  rounds read the first critic at 25% too, where the forty rounds had 41%: they cannot tell the two λ
+  apart. And with a better step (`../natural_step_20261229/`) the noise matters less and the wrong part as
+  much as before, which speaks for the higher λ.
