@@ -260,6 +260,12 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **The step itself:** if D is at least +19, the network goes along the direction by its best KL, the square of the slope shown over twice the price of 182, 0.1 at the most,
      together with round 21's step at its new length: 3 Elo at +32, 9 at +50.
    - At +5 or less the line stops, and the cause is looked for.
+   - **Two corrections, written at 13:47, with the games running and none of them read.** (1) The card reads the KL of the two networks at 0.146 and
+     0.132, not 0.1. The slope is D over 0.745, the sum of their roots, and what they say beforehand becomes +63 ± 8 for the critic's rounds, +29 ± 7 for the
+     old lesson's and +38 ± 10 for me. (2) The model gave a round without the critic the time of one with it. It is a quarter shorter, 730 s against 970. With that the
+     best lesson without the critic lies within 3 Elo of the best one with it after three days, at every D up to +55. **So the critic stays only if
+     the model puts its best lesson more than 3 Elo ahead after three days.** Otherwise departure 2's rule stands: both sides' estimates come back, at the λ that the model
+     likes best for them, and a round has one part less.
 
 ## Results
 
