@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from windows import LR, Sides, Windows, pairs, small, steps  # noqa: E402
 
 KINDS = [("diag", a) for a in (0.0, 0.5, 0.75, 1.0, 1.25)] + [
-    ("kron", a, d) for a, d in ((0.5, 0.1), (0.75, 0.1), (1.0, 0.01), (1.0, 0.1), (1.0, 0.3), (1.25, 0.1))] + [("muon",)]
+    ("kron", a, d, f) for a, d, f in ((0.5, 0.1, 0.01), (0.75, 0.1, 0.01), (1.0, 0.01, 0.0), (1.0, 0.1, 0.0), (1.0, 0.3, 0.0),
+                                      (1.0, 1.0, 0.0), (1.0, 0.1, 0.01), (1.0, 0.1, 0.1), (1.25, 0.1, 0.01))] + [("muon",)]
 FOLDS, ADAM, ELO = 5, ("diag", 0.5), 347.0        # 347 Elo a unit of the result (from -1 to 1) between equals
 
 
@@ -26,16 +27,19 @@ def products(w: Windows, t0: float) -> np.ndarray:
     """[kinds, blocks, step's window, gradient's window]"""
     D, fold = np.zeros((len(KINDS), len(w.blocks), w.count, w.count)), np.arange(w.count) % FOLDS
     for b, block in enumerate(w.blocks):
-        G, squares = w.gradients(block), w.squares(block)
-        flat = G.flatten(1)
+        G = w.gradients(block)
+        flat = G.flatten(1).double()
         alone = [j for j, kind in enumerate(KINDS) if kind[0] != "kron" or small(G)]
         for j in alone:
-            D[j, b] = (steps(KINDS[j], G, squares, None).flatten(1).double() @ flat.double().T).numpy()
+            D[j, b] = (steps(KINDS[j], G, w, block, None).flatten(1).double() @ flat.T).numpy()
         for x, y in ((x, y) for x in range(FOLDS) for y in range(x + 1) if len(alone) < len(KINDS)):
             told, xs, ys = (np.flatnonzero(m) for m in ((fold != x) & (fold != y), fold == x, fold == y))
             sides = Sides(G[told])
+            of_x = sides.inside(G[xs])
+            of_y = of_x if x == y else sides.inside(G[ys])
             for j in set(range(len(KINDS))) - set(alone):
-                d = (steps(KINDS[j], G[xs], squares, sides).flatten(1) @ flat[ys].T).double().numpy()
+                a, damping, floor = KINDS[j][1:]
+                d = torch.einsum("iab,ab,kab->ik", of_x, sides.scale(a, damping, floor * w.mean), of_y).double().numpy()
                 D[j, b][np.ix_(xs, ys)] = d
                 D[j, b][np.ix_(ys, xs)] = d.T
         if b % 8 == 0:

@@ -40,6 +40,9 @@ class Windows:
                 self.blocks.append([x] + [bias] * (bias in self.v))
                 taken |= {x, bias}
         self.blocks += [[x] for x in self.v if x not in taken]
+        # A window's square, a parameter on average, and over a round's: Adam's average takes noise out of a window's mean.
+        self.mean = sum(float((self.gradients(b).double() ** 2).sum()) for b in self.blocks) / self.count / sum(t.numel() for t in self.v.values())
+        self.ratio = self.mean / (sum(float(t.double().sum()) for t in self.v.values()) / sum(t.numel() for t in self.v.values()))
 
     @staticmethod
     def _matrix(parts, lead: int):
@@ -69,28 +72,39 @@ class Sides:
 
     def __init__(self, told: torch.Tensor):
         L, R = (sum(x @ x.transpose(0, 1) for x in side) / len(told) for side in (told.double(), told.double().transpose(1, 2)))
-        self.trace, self.parts = float(torch.trace(L)), [torch.linalg.eigh(m) for m in (L, R)]
+        self.trace = float(torch.trace(L))
+        (left, U), (right, V) = (torch.linalg.eigh(m) for m in (L, R))
+        self.values, self.U, self.V = [x.clamp_min(0).float() for x in (left, right)], U.float(), V.float()
 
-    def step(self, G: torch.Tensor, a: float, damping: float) -> torch.Tensor:
-        """(L x R / the trace) ** -a on each of G, each side damped by that share of its mean eigenvalue."""
-        left, right = (((u * (q.clamp_min(0) + damping * q.clamp_min(0).mean()) ** -a) @ u.T).float() for q, u in self.parts)
-        return self.trace ** a * (left @ G @ right)
+    def inside(self, G: torch.Tensor) -> torch.Tensor:
+        """The gradients G in the sides' own axes, where a step scales each entry."""
+        return self.U.T @ G @ self.V
+
+    def scale(self, a: float, damping: float, floor: float) -> torch.Tensor:
+        """(L x R / the trace + floor) ** -a there, each side damped by that share of its mean eigenvalue."""
+        left, right = (x + damping * x.mean() for x in self.values)
+        return (left[:, None] * right / self.trace + floor) ** -a
 
 
 def small(G: torch.Tensor) -> bool:
-    """A block with fewer than 17 rows or columns: every kind of step takes the diagonal's there."""
+    """A block with fewer than 17 rows or columns: every kind of step goes by its squares there."""
     return min(G.shape[1:]) < 17
 
 
-def steps(kind, G: torch.Tensor, squares: torch.Tensor, sides: Optional[Sides]) -> torch.Tensor:
-    """What a preconditioner makes of the gradients G [n, out, in]. Kinds: ("diag", a), by the loop's squares to the power
-    -a, 0.5 being Adam's; ("kron", a, damping), by `sides`; ("muon",), the orthogonal factor of each gradient."""
-    if kind[0] == "diag" or small(G):
+def steps(kind, G: torch.Tensor, w: Windows, block, sides: Optional[Sides]) -> torch.Tensor:
+    """What a preconditioner makes of a block's gradients G [n, out, in]. Kinds: ("diag", a), by the loop's squares to the
+    power -a, 0.5 being Adam's; ("kron", a, damping, floor), by `sides`, with that share of the network's mean square added
+    everywhere; ("muon",), the orthogonal factor of each gradient."""
+    squares = w.squares(block)
+    if kind[0] == "diag" or kind[0] == "muon" and small(G):
         return G * (squares + 1e-3 * squares.mean()) ** -(kind[1] if len(kind) > 1 else 0.5)
     if kind[0] == "muon":
-        u, _, w = torch.linalg.svd(G, full_matrices=False)
-        return u @ w
-    return sides.step(G, *kind[1:])
+        u, _, v = torch.linalg.svd(G, full_matrices=False)
+        return u @ v
+    _, a, damping, floor = kind
+    if small(G):
+        return G * (w.ratio * (squares + damping ** 2 * squares.mean()) + floor * w.mean) ** -a
+    return sides.U @ (sides.inside(G) * sides.scale(a, damping, floor * w.mean)) @ sides.V.T
 
 
 def pairs(count: int, apart: int = APART):

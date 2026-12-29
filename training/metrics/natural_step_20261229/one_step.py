@@ -20,7 +20,7 @@ from compare import ELO  # noqa: E402
 from effect import Policy  # noqa: E402
 from windows import EVERY, LR, Sides, Windows, pairs, small, steps  # noqa: E402
 
-KIND = ("kron", 1.0, 0.1)
+KIND = ("kron", 1.0, 0.1, 0.01)
 
 if __name__ == "__main__":
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
@@ -36,7 +36,7 @@ if __name__ == "__main__":
     for block in w.blocks:
         G = w.gradients(block)
         sides = None if small(G) else Sides(G)
-        step.update(w.tensors(block, size * steps(KIND, G.mean(0, keepdim=True), w.squares(block), sides)[0]))
+        step.update(w.tensors(block, size * steps(KIND, G.mean(0, keepdim=True), w, block, sides)[0]))
     policy = Policy()
     out.mkdir(parents=True, exist_ok=True)
     told = []

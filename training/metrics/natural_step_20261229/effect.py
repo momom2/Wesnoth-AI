@@ -28,7 +28,7 @@ from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from windows import EVERY, LR, RUN, Sides, Windows, pairs, small, steps  # noqa: E402
 
 CPU, AT, SIDES = torch.device("cpu"), (3, 10, 25, 45, 70), 24
-KINDS = [("diag", 0.5), ("diag", 0.75), ("diag", 1.0), ("kron", 0.5, 0.1), ("kron", 0.75, 0.1), ("kron", 1.0, 0.1), ("kron", 1.0, 0.01), ("muon",)]
+KINDS = [("diag", 0.5), ("diag", 0.75), ("diag", 1.0), ("kron", 0.75, 0.1, 0.01), ("kron", 1.0, 0.01, 0.0), ("kron", 1.0, 0.1, 0.0), ("kron", 1.0, 0.1, 0.01), ("muon",)]
 
 
 def kl_of(p, q, batch) -> torch.Tensor:
@@ -98,12 +98,12 @@ if __name__ == "__main__":
     taken = [w.count // 5, w.count // 2, 4 * w.count // 5]
     made = {(kind, r): {} for kind in KINDS for r in taken}
     for block in w.blocks:
-        G, squares = w.gradients(block), w.squares(block)
+        G = w.gradients(block)
         for r in taken:
             sides = None if small(G) else Sides(G[[t for t in range(w.count) if abs(t - r) > 1]])
             for kind in KINDS:
                 size = EVERY * LR * scatter[repr(KINDS[0])] / scatter[repr(kind)]
-                made[kind, r].update(w.tensors(block, size * steps(kind, G[r:r + 1], squares, sides)[0]))
+                made[kind, r].update(w.tensors(block, size * steps(kind, G[r:r + 1], w, block, sides)[0]))
     print(f"{w.count} windows, the steps made: {time.time() - t0:.0f} s", flush=True)
     policy = Policy()
     kl = {repr(kind): [policy.kl(made[kind, r]).tolist() for r in taken] for kind in KINDS}
