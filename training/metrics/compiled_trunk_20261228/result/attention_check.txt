@@ -1,0 +1,74 @@
+AMD Radeon RX 6600 (gfx1032), torch 2.14.0+rocm10.1.0, AMD_SERIALIZE_KERNEL=unset
+The turns' kernels without the distance term
+  the forward:
+    plain_d32    55 registers, 0 scratch bytes
+    plain_d64   103 registers, 0 scratch bytes
+    lse_d32      55 registers, 0 scratch bytes
+    lse_d64     103 registers, 0 scratch bytes
+  the backward:
+    dq_d32       71 registers, 0 scratch bytes
+    dq_d64      136 registers, 0 scratch bytes
+    dkdv_d32    104 registers, 0 scratch bytes
+    dkdv_d64    203 registers, 0 scratch bytes
+  head size 32, the self-test's turns, absolute: whole turns 9.5e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 32, the self-test's turns, relative: out 2.7e-04, dq 4.9e-04, dk 4.8e-04, dv 4.4e-04   (bound 1e-02)
+  head size 64, the self-test's turns, absolute: whole turns 7.0e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 64, the self-test's turns, relative: out 2.0e-04, dq 5.3e-04, dk 5.2e-04, dv 3.5e-04   (bound 1e-02)
+  head size 32, turns like the games', absolute: whole turns 2.6e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 32, turns like the games', relative: out 3.3e-04, dq 4.3e-04, dk 3.0e-04, dv 4.1e-04   (bound 1e-02)
+  head size 64, turns like the games', absolute: whole turns 3.5e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 64, turns like the games', relative: out 4.2e-04, dq 4.7e-04, dk 2.9e-04, dv 5.0e-04   (bound 1e-02)
+  hip kernels: built for gfx1032 on cuda:0
+  hip turn attention forward: built for gfx1032 on cuda:0
+  hip turn attention backward: built for gfx1032 on cuda:0
+  the library serves them
+The turns' kernels with the distance term
+  the forward:
+    plain_d32    61 registers, 0 scratch bytes
+    plain_d64   109 registers, 0 scratch bytes
+    lse_d32      61 registers, 0 scratch bytes
+    lse_d64     109 registers, 0 scratch bytes
+  the backward:
+    dq_d32       81 registers, 0 scratch bytes
+    dq_d64      141 registers, 0 scratch bytes
+    dkdv_d32    109 registers, 0 scratch bytes
+    dkdv_d64    205 registers, 0 scratch bytes
+  head size 32, the self-test's turns, absolute: whole turns 8.4e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 32, the self-test's turns, relative: out 2.4e-04, dq 6.6e-04, dk 5.0e-04, dv 4.9e-04, dtable 4.8e-04   (bound 1e-02)
+  head size 64, the self-test's turns, absolute: whole turns 8.4e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 64, the self-test's turns, relative: out 2.5e-04, dq 5.3e-04, dk 6.0e-04, dv 4.6e-04, dtable 5.6e-04   (bound 1e-02)
+  head size 32, turns like the games', absolute: whole turns 7.3e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 32, turns like the games', relative: out 3.7e-04, dq 5.0e-04, dk 3.9e-04, dv 5.9e-04, dtable 3.1e-04   (bound 1e-02)
+  head size 64, turns like the games', absolute: whole turns 8.4e-04, decision by decision 0.0e+00   (bound 2e-02)
+  head size 64, turns like the games', relative: out 4.0e-04, dq 6.5e-04, dk 4.9e-04, dv 3.7e-04, dtable 3.7e-04   (bound 1e-02)
+  hip turn attention forward with the distance term: built for gfx1032 on cuda:0
+  hip turn attention backward with the distance term: built for gfx1032 on cuda:0
+  the library serves them
+  hip attention backward: built for gfx1032 on cuda:0
+  hip distance attention forward: built for gfx1032 on cuda:0
+  hip distance attention backward: built for gfx1032 on cuda:0
+12 heads of 32, without the distance term, 3 turns of 1990 rows: 24% of the pairs count
+    forward   in use   1.81 ms, 10.1 Tflop/s   turns'   0.60 ms,  7.2 on the pairs that count, 10.3 on the 1.43 times as many computed   0.33 of the time
+    backward  in use   7.33 ms,  6.2 Tflop/s   turns'   2.22 ms,  4.9 on the pairs that count,  6.8 on the 1.40 times as many computed   0.30 of the time
+12 heads of 32, without the distance term, 5 turns of 1959 rows: 24% of the pairs count
+    forward   in use   2.82 ms, 10.4 Tflop/s   turns'   0.98 ms,  7.3 on the pairs that count, 10.2 on the 1.41 times as many computed   0.35 of the time
+    backward  in use  12.50 ms,  5.9 Tflop/s   turns'   3.59 ms,  5.0 on the pairs that count,  6.9 on the 1.38 times as many computed   0.29 of the time
+12 heads of 32, with the distance term, 3 turns of 1990 rows: 24% of the pairs count
+    forward   in use   3.32 ms,  5.5 Tflop/s   turns'   0.77 ms,  5.6 on the pairs that count,  8.0 on the 1.43 times as many computed   0.23 of the time
+    backward  in use  11.98 ms,  3.8 Tflop/s   turns'   3.44 ms,  3.1 on the pairs that count,  4.4 on the 1.40 times as many computed   0.29 of the time
+12 heads of 32, with the distance term, 5 turns of 1959 rows: 24% of the pairs count
+    forward   in use   5.06 ms,  5.8 Tflop/s   turns'   1.30 ms,  5.5 on the pairs that count,  7.7 on the 1.41 times as many computed   0.26 of the time
+    backward  in use  18.95 ms,  3.9 Tflop/s   turns'   5.43 ms,  3.3 on the pairs that count,  4.5 on the 1.38 times as many computed   0.29 of the time
+16 heads of 64, without the distance term, 3 turns of 1990 rows: 24% of the pairs count
+    forward   in use   9.21 ms,  5.3 Tflop/s   turns'   2.29 ms,  5.0 on the pairs that count,  5.6 on the 1.11 times as many computed   0.25 of the time
+    backward  in use  36.54 ms,  3.3 Tflop/s   turns'  11.17 ms,  2.6 on the pairs that count,  3.1 on the 1.19 times as many computed   0.31 of the time
+16 heads of 64, without the distance term, 5 turns of 1959 rows: 24% of the pairs count
+    forward   in use  14.91 ms,  5.3 Tflop/s   turns'   4.35 ms,  4.4 on the pairs that count,  4.8 on the 1.11 times as many computed   0.29 of the time
+    backward  in use  58.26 ms,  3.4 Tflop/s   turns'  18.39 ms,  2.6 on the pairs that count,  3.0 on the 1.18 times as many computed   0.32 of the time
+16 heads of 64, with the distance term, 3 turns of 1990 rows: 24% of the pairs count
+    forward   in use   9.64 ms,  5.0 Tflop/s   turns'   2.36 ms,  4.9 on the pairs that count,  5.5 on the 1.11 times as many computed   0.24 of the time
+    backward  in use  51.55 ms,  2.4 Tflop/s   turns'  13.24 ms,  2.2 on the pairs that count,  2.6 on the 1.19 times as many computed   0.26 of the time
+16 heads of 64, with the distance term, 5 turns of 1959 rows: 24% of the pairs count
+    forward   in use  15.79 ms,  5.0 Tflop/s   turns'   4.38 ms,  4.3 on the pairs that count,  4.8 on the 1.11 times as many computed   0.28 of the time
+    backward  in use  86.52 ms,  2.3 Tflop/s   turns'  21.41 ms,  2.2 on the pairs that count,  2.6 on the 1.18 times as many computed   0.25 of the time
+All checks pass (32 s)

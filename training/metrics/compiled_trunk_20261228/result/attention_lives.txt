@@ -1,0 +1,12 @@
+C:\Users/momom2/wt/bed\wesnoth_ai\__init__.py
+12 heads of 32, 11241 rows a batch: forward 1.297 ms a layer (fastest 1.258), backward 5.364 (fastest 5.132)
+16 heads of 64 with the term, 11241 rows a batch: forward 5.663 ms a layer (fastest 5.646), backward 27.096 (fastest 27.048)
+C:\Users/momom2/wt/scalar\wesnoth_ai\__init__.py
+12 heads of 32, 11241 rows a batch: forward 1.124 ms a layer (fastest 1.082), backward 3.885 (fastest 3.678)
+16 heads of 64 with the term, 11241 rows a batch: forward 4.345 ms a layer (fastest 4.334), backward 23.034 (fastest 23.010)
+C:\Users/momom2/wt/bed\wesnoth_ai\__init__.py
+12 heads of 32, 11241 rows a batch: forward 1.277 ms a layer (fastest 1.244), backward 5.336 (fastest 5.118)
+16 heads of 64 with the term, 11241 rows a batch: forward 5.658 ms a layer (fastest 5.640), backward 27.063 (fastest 27.018)
+C:\Users/momom2/wt/scalar\wesnoth_ai\__init__.py
+12 heads of 32, 11241 rows a batch: forward 1.119 ms a layer (fastest 1.087), backward 3.889 (fastest 3.692)
+16 heads of 64 with the term, 11241 rows a batch: forward 4.320 ms a layer (fastest 4.311), backward 23.018 (fastest 22.998)

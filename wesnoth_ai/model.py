@@ -57,7 +57,7 @@ from wesnoth_ai.packed_trunk import (
     CompiledPackedTrunk, EmbeddedStreams, PackedEmbeddedIndex, PackedTrunkWeights, WindowHeadIndex,
     batch_counts,
     build_packed_layout, check_packed_trunk_supported, host_to_device,
-    packed_trunk, padded_gather_index, varlen_attention_applies,
+    packed_attention, packed_trunk, padded_gather_index, varlen_attention_applies,
 )
 from wesnoth_ai.hip_elementwise import (
     hip_add_layer_norm, hip_add_layer_norm_applies, hip_bias_relu_, hip_elementwise_bias_applies,
@@ -71,6 +71,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.tables import Table, look_up
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
+from wesnoth_ai.turn_trunk import TrunkWeights, linears_of, trunk_serves, turn_trunk, wants_gradient
 from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, turn_tokens
 from wesnoth_ai.turn_rows import N_AGES
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
@@ -250,6 +251,7 @@ class WesnothModel(nn.Module):
         self._packed_compile: Optional[CompiledPackedTrunk] = None
         self._compiled_weights: Optional[PackedTrunkWeights] = None   # the copy the compiled loop last read
         self._trunk_casts: Optional[RegionCasts] = None    # an open autocast_with_copy block's float16 weights
+        self._trunk_weights: Optional[TrunkWeights] = None  # the turn form's, laid out for its kernels (turn_layers)
         self._released_on: Optional[torch.device] = None   # where release_trunk_weights left the copy alone
         # The packed trunk's training variants (wesnoth_ai/trunk_modes.py),
         # set by the sequence trainer through set_trunk_mode; None runs
@@ -1045,6 +1047,32 @@ class WesnothModel(nn.Module):
         by_row = None if reads is not None else (x.index_select(0, index.hex_at), index.hex_row.view(n, index.H_max))
         return self._heads(actor_ctx, None, global_ctx, index.actor_kind, index.sizes, None, reads=reads, by_row=by_row)
 
+    def turn_layers(self, x: torch.Tensor, index, distance: Optional[DistanceTerm]) -> torch.Tensor:
+        """The trunk's layers on the rows of turns, or on a player's new
+        rows: under the float16 autocast by the trunk's own kernels where
+        they serve (wesnoth_ai/turn_trunk.py), packed_trunk everywhere
+        else."""
+        kind, backward = x.device.type, wants_gradient(self.encoder, x, distance)
+        if (torch.is_autocast_enabled(kind) and torch.get_autocast_dtype(kind) == torch.float16
+                and trunk_serves(self.encoder, x.device, distance is not None, backward)):
+            return turn_trunk(self.encoder, x, index, distance, self._kernels_weights(x.device, backward), packed_attention,
+                              self.recompute_layers_from)
+        return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
+
+    def _kernels_weights(self, device: torch.device, backward: bool) -> TrunkWeights:
+        """The trunk's weights laid out for its kernels, made again where the
+        weight version or any parameter of the encoder moved."""
+        w = self._trunk_weights
+        if w is None or not w.holds(self.encoder, device, self._weights_version, backward):
+            self._trunk_weights = None                       # the old ones leave the card first
+            w = self._trunk_weights = TrunkWeights(self.encoder, device, self._weights_version, backward)
+        return w
+
+    def _runs_by_kernels(self, device: torch.device, backward: bool) -> bool:
+        """Whether `turn_layers` runs this network's trunk by its own
+        kernels under the float16 autocast on `device`."""
+        return bool(self.turn_form) and trunk_serves(self.encoder, device, self.attention_distance, backward)
+
     def forward_turns(self, streams: EmbeddedStreams, index: TurnIndex,
                       memory: MemoryBatch) -> Tuple["PaddedOutput", Optional[torch.Tensor]]:
         """A turn-form network's forward over whole turns
@@ -1079,7 +1107,7 @@ class WesnothModel(nn.Module):
         with region("order"):
             x, distance = turn_tokens(self, streams, index, memory)
         with region("trunk"):
-            return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
+            return self.turn_layers(x, index, distance)
 
     # ------------------------------------------------------------------
     # Compiled packed trunk (design note section 13)
@@ -1353,7 +1381,13 @@ class WesnothModel(nn.Module):
         (wesnoth_ai/fp16_weights.py, `reads_copy`), the packed trunk's
         linears read their float16 weights from the frozen copy the fused
         fp16 loop reads (`_weight_copy`) instead of casting their
-        parameters; the gradient lands in the parameters' `.grad`."""
+        parameters; the gradient lands in the parameters' `.grad`. A trunk
+        that runs by its own kernels (`turn_layers`) reads neither."""
+        if (enabled and dtype == torch.float16
+                and self._runs_by_kernels(self._weights_device(), torch.is_grad_enabled())):
+            with torch.autocast(device_type, dtype=dtype):
+                yield
+            return
         with copy_block(device_type, dtype, enabled, self.encoder, self._fresh_fp16_copy) as casts:
             previous = self._trunk_casts
             if casts is not None:
@@ -1368,24 +1402,33 @@ class WesnothModel(nn.Module):
         where the weight version or any parameter of the encoder moved since
         it was made: an in-place write nobody announced is seen too. After
         release_trunk_weights it stays where that left it."""
-        device = next(self.encoder.parameters()).device if self._released_on is None else self._released_on
-        w = self._weight_copy(torch.float16, torch.float32, device)
+        w = self._weight_copy(torch.float16, torch.float32, self._weights_device())
         if not w.holds(self.encoder):
             w.refresh(self.encoder, self._weights_version)
         return w
+
+    def _weights_device(self) -> torch.device:
+        """Where the trunk's weights are read: the encoder's device, also
+        after release_trunk_weights."""
+        return next(self.encoder.parameters()).device if self._released_on is None else self._released_on
 
     def release_trunk_weights(self, device: torch.device) -> None:
         """For a process that only serves, on the packed trunk under the
         float16 autocast (tools/eval_inference_server.py): moves the float32
         weights of the trunk's linears off `device`. Every forward then reads
         their float16 copy: the fused fp16 loop as before, packed_trunk in
-        place of the autocast's casts, whose values the copy has to the bit.
+        place of the autocast's casts, whose values the copy has to the bit;
+        or the trunk's kernels their own layout of them (`turn_layers`).
         For the larger network that is 577 MB of the 610 its weights take
         (MB of 2**20 bytes, as Windows' count is read). A forward outside
         that autocast or on the padded trunk fails afterwards: its weights
         have another dtype or are on another device than its input."""
         self._released_on = torch.zeros(0, device=device).device      # with its index, as a batch's tensors name it
-        for p, _ in self._weight_copy(torch.float16, torch.float32, self._released_on).linears(self.encoder):
+        if self._runs_by_kernels(self._released_on, backward=False):
+            self._kernels_weights(self._released_on, backward=False)
+        else:
+            self._weight_copy(torch.float16, torch.float32, self._released_on)
+        for p in (p for layer in self.encoder.layers for pair in linears_of(layer) for p in pair if p is not None):
             p.data = p.data.cpu()
         torch.cuda.empty_cache()
 

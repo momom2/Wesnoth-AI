@@ -71,3 +71,10 @@ is 1.05, 1.14 and 1.32. With a round's play and fixed time at 150 to 170 s and i
 above. A faster play or a sharper network raises it, so the test of self-play
 (`docs/turn_selfplay_prereg_20261228.md`) reads it again at its matches, on its own
 rounds' logs and times. The code waits on the branch `exp/turn-draw`.
+
+**Read again on that test's rounds 5 and 8** (21:19): the noise at 0.6, 0.5 and 0.4 of the rows is
+1.05, 1.13 and 1.30. A round plays and waits for about 153 s and learns for 290, so the draw is worth
+1.27, 1.29 and 1.23. It is not taken up in that test. Two things that are being built lower its
+worth: faster kernels (1.23 with a pass a quarter shorter) and a critic that reads every decision
+before the pass (about 97 s a round, which the draw does not shorten: 1.19). It is weighed again
+with the settings of the next run.

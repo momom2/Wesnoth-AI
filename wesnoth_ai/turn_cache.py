@@ -37,7 +37,7 @@ from wesnoth_ai.hip_turns import hip_turn_applies, hip_turn_attention_cached, ke
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.memory import MemoryBatch
 from wesnoth_ai.model_output import ActorKind, TokenKind
-from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources, packed_trunk
+from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources
 from wesnoth_ai.turn_attention import reference_cached_attention
 from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, hex_reads, turn_tokens
 from wesnoth_ai.turn_rows import AGE_CLOSING, AGE_FIRST, AGE_LATER, TurnStep
@@ -163,7 +163,7 @@ class TurnCache:
         x, distance = tokens_of(index, *longs)
         if distance is not None:
             self.places.index_copy_(0, rows, distance.places)
-        return packed_trunk(self.model.encoder, x, index, distance, **self.model._trunk_options())
+        return self.model.turn_layers(x, index, distance)
 
     # ---- the player's calls ------------------------------------------------
     @torch.no_grad()

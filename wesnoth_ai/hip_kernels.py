@@ -40,12 +40,6 @@ instantiates the template with it, in a module of its own, and the
 kernels here compile to the instructions they had before it
 (training/metrics/large_network_20261204/same_code.py).
 
-It can take its rows from the host besides (TURN; wesnoth_ai/turn_attention.py):
-a table gives each block its queries and the list of the rows they read, which
-is how a turn of a game is read as one sequence. No kernel of this module does
-either: wesnoth_ai/hip_turns.py instantiates the template so, in modules of its
-own.
-
 Build: hiprtc (shipped with the ROCm runtime) compiles the source for
 the device's architecture on first use, and the HIP module API loads
 it; both are reached through ctypes, so no host compiler is needed (the
@@ -120,7 +114,6 @@ def distance_source() -> str:
 _TEMPLATE = r'''
 typedef _Float16 h2 __attribute__((ext_vector_type(2)));
 typedef _Float16 h8 __attribute__((ext_vector_type(8)));
-#define LOG2E 1.4426950408889634f
 DISTANCE_SOURCE_HERE
 // LSE: also write each row's log-sum-exp of its scaled scores (natural
 // log, float32 [heads, ls]) for the backward (hip_attention_grad.py).
@@ -131,19 +124,12 @@ DISTANCE_SOURCE_HERE
 // DIST: add the distance term to each score: pos holds every row's place
 // (int [rows]) and tab each head's entries (float32 [heads, DIST_ENTRIES],
 // times log2 e, as the scores are). The LSE is then of the scores with it.
-// TURN: the host tells each block its rows (turn_attention.reading_blocks).
-// cu is then the blocks' table, four numbers each: the first query row (of q,
-// o, lse, pos), the queries (at most NT * QPT), where the block's list begins
-// in `list`, and how many keys it holds; the list gives each key's row in k,
-// v and kpos. The grid is (blocks, heads). tab is then the raw table (the
-// kernel multiplies it by log2 e).
-template <int NT, int QPT, int BK, int D, bool LSE, bool BIAS, bool DIST, bool TURN = false>
+template <int NT, int QPT, int BK, int D, bool LSE, bool BIAS, bool DIST>
 __device__ __forceinline__ void attn_fwd(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     _Float16* __restrict__ o, const int* __restrict__ cu,
     int sq, int sk, int sv, int so, float scale_log2, float* __restrict__ lse, int ls,
-    const _Float16* __restrict__ bias, const int* __restrict__ pos, const float* __restrict__ tab,
-    const int* __restrict__ list = nullptr, const int* __restrict__ kpos = nullptr)
+    const _Float16* __restrict__ bias, const int* __restrict__ pos, const float* __restrict__ tab)
 {
     constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     static_assert(NT % CH == 0, "a thread's key and value chunk must not vary over the loads");
@@ -151,15 +137,13 @@ __device__ __forceinline__ void attn_fwd(
     __shared__ __attribute__((aligned(16))) h2 Vp[BK / 2][D];
     __shared__ int Kn[DIST ? BK : 1];                 // the tile's keys' places
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];     // the head's entries
-    const int seg = TURN ? 4 * blockIdx.x : blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
-    const int start = cu[seg], n = TURN ? cu[seg + 1] : cu[seg + 1] - start;
-    const int q0 = TURN ? 0 : blockIdx.x * BQ;
+    const int seg = blockIdx.z, hd = blockIdx.y, tid = threadIdx.x;
+    const int start = cu[seg], n = cu[seg + 1] - start;
+    const int q0 = blockIdx.x * BQ;
     if (q0 >= n) return;
-    const int* __restrict__ rows = TURN ? list + cu[seg + 2] : nullptr;
-    const int nk = TURN ? cu[seg + 3] : n;
     if (DIST) {
         // Read after the key loop's first __syncthreads().
-        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i] * (TURN ? LOG2E : 1.f);
+        for (int i = tid; i < DIST_ENTRIES; i += NT) Tb[i] = tab[hd * DIST_ENTRIES + i];
     }
     h8 kbias = (h8)(0), vbias = (h8)(0);
     if (BIAS) {
@@ -197,13 +181,12 @@ __device__ __forceinline__ void attn_fwd(
         #pragma unroll
         for (int d = 0; d < D; ++d) acc[r][d] = 0.f;
     }
-    for (int kb = 0; kb < nk; kb += BK) {
+    for (int kb = 0; kb < n; kb += BK) {
         for (int i = tid; i < BK * CH; i += NT) {
             const int j = i / CH, c = i % CH;
             h8 t = (h8)(0);
-            if (kb + j < nk) {
-                const int row = TURN ? rows[kb + j] : start + kb + j;
-                t = ((const h8*)(k + (long long)row * sk + hd * D))[c];
+            if (kb + j < n) {
+                t = ((const h8*)(k + (long long)(start + kb + j) * sk + hd * D))[c];
                 if (BIAS) t += kbias;
             }
             *(h8*)&Ks[j][c * 4] = t;
@@ -212,21 +195,20 @@ __device__ __forceinline__ void attn_fwd(
             const int jj = i / CH, c = i % CH;
             const int j0 = kb + 2 * jj;
             h8 a = (h8)(0), b = (h8)(0);
-            if (j0 < nk) {
-                const int row = TURN ? rows[j0] : start + j0;
-                a = ((const h8*)(v + (long long)row * sv + hd * D))[c];
+            if (j0 < n) {
+                a = ((const h8*)(v + (long long)(start + j0) * sv + hd * D))[c];
                 if (BIAS) a += vbias;
             }
-            if (j0 + 1 < nk) {
-                const int row = TURN ? rows[j0 + 1] : start + j0 + 1;
-                b = ((const h8*)(v + (long long)row * sv + hd * D))[c];
+            if (j0 + 1 < n) {
+                b = ((const h8*)(v + (long long)(start + j0 + 1) * sv + hd * D))[c];
                 if (BIAS) b += vbias;
             }
             *(h8*)&Vp[jj][c * 8] = __builtin_shufflevector(a, b, 0, 8, 1, 9, 2, 10, 3, 11);
             *(h8*)&Vp[jj][c * 8 + 4] = __builtin_shufflevector(a, b, 4, 12, 5, 13, 6, 14, 7, 15);
         }
-        for (int j = tid; DIST && j < BK; j += NT)
-            Kn[j] = kb + j < nk ? (TURN ? kpos[rows[kb + j]] : pos[start + kb + j]) : DIST_NOWHERE;
+        if (DIST) {
+            for (int j = tid; j < BK; j += NT) Kn[j] = kb + j < n ? pos[start + kb + j] : DIST_NOWHERE;
+        }
         __syncthreads();
         float s[QPT][BK];
         float mt[QPT];
@@ -250,7 +232,7 @@ __device__ __forceinline__ void attn_fwd(
                     dot[r] = __builtin_amdgcn_fdot2(qr[r][c * 4 + 3], k3, dot[r], false);
                 }
             }
-            const bool valid = kb + j < nk;
+            const bool valid = kb + j < n;
             const int kn = DIST ? Kn[j] : 0;
             #pragma unroll
             for (int r = 0; r < QPT; ++r) {

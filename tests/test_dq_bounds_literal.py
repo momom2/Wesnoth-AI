@@ -45,8 +45,7 @@ def literal(k: dq_mirror.Kernel, L: dq_bounds.Launch) -> dict:
     """The largest index each statement of attn_bwd_dq instantiated as `k`
     computes on launch `L`, by the check's name for its site: a shared
     array's "<site> (<array> dimension <i>)", a tensor's "<site>" (elements
-    from its first). The comments quote the source's lines, as they read
-    without the TURN flag."""
+    from its first). The comments quote the source's lines."""
     nt, qpt, bk, D, dist, E = k.nt, k.qpt, k.bk, k.d, k.dist, k.entries
     CH, BQ = D // 8, nt * qpt                         # constexpr int C = D / 2, CH = D / 8, BQ = NT * QPT;
     a, (gx, gy, gz) = L.args, L.grid
