@@ -100,6 +100,11 @@ round 1,040's network, both sampling:
   of about 6.9e-4 once Adam's average is reckoned in, so 81 Elo a nat, and the forecast would have been
   +48.
 
+- **Only a little of it is a sharper law** (`spread.py`, 2026-12-29 at 04:50, 120 positions). A player that
+  draws its moves plays better the sharper its law, and a colder draw gives that for nothing. The step at
+  scale 16 takes the law's entropy from 0.782 to 0.733 nats a decision (-0.049 ± 0.021), that at scale 8 to
+  0.753. The self-play test's first 32 rounds sharpened theirs by 0.14, and its matches moved by +7 ± 10.
+
 ## What a nat of noise costs
 
 *Registered at 04:35 on 2026-12-29, before its matches.*

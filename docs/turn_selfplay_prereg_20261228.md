@@ -96,10 +96,22 @@ It runs since 2026-12-28, 19:59, on the code of 0.67.0 (7a801a15, CI run 5235869
 | 8 | +204.7 ± 14.5 (612 of 800) | +200.6 ± 11.3 |
 | 16 | +191.7 ± 14.2 (601 of 800) | +187.3 ± 11.3 |
 | 24 | +188.3 ± 14.1 (598 of 800) | +195.0 ± 11.3 |
+| 32 | +183.7 ± 14.0 (594 of 800) | +194.1 ± 11.5 |
 
 The third test's match of the same network read +174.7 ± 13.9 and +184.6 ± 11.6, so the start is at
-about +187 ± 8 corrected, where the old small network's level is +197.0 ± 2.7. Rounds 8 to 24 read
-+194 ± 6.5 together: no change yet that can be told from noise, and none was expected so early.
+about +187 ± 8 corrected, where the old small network's level is +197.0 ± 2.7. Rounds 8 to 32 read
++194.2 ± 5.7 together. The forecast has +194 for these four at the pace that the logs give this lesson, and
++185 at the old one: on its course so far, and nothing shown yet.
+
+**It has sharpened, not climbed** (read on 2026-12-29 at 04:46). At its own games' positions the law's
+entropy fell steadily from 0.849 ± 0.008 nats a decision in round 1 to 0.706 ± 0.006 in round 32; the
+network it was copied from plays at 0.702 ± 0.006. What the 24 first rounds moved the network by still
+reads +27 ± 5 Elo to first order along the gradients of rounds 25 to 32
+(`training/metrics/natural_step_20261229/after.py`), where the matches show +7 ± 10. Part of what these
+rounds learned is to undo the copy's blur.
+
+**It pauses after round 32** (2026-12-29, 04:47) for a line of its own with another optimizer's step from
+the same network (`docs/natural_step_prereg_20261229.md`), whose result says whether it goes on.
 
 **The rounds.** A round takes 7 to 8 minutes, as reckoned: rounds 2 to 8 played for 128 to 153 s and
 learned for 273 to 311 s, from 460 game-sides and 115,000 to 122,000 decisions each (round 1 from

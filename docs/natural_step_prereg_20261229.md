@@ -21,7 +21,7 @@ and the same matches. One thing differs:
 - **The policy's step:** `--natural-kl {KL}` in Adam's place, for all but the value and belief heads, which
   keep Adam at the test's rate. Its metric starts from the gradients of rounds 22 to 32 and takes in each
   round's after it (a weight of 0.98 a round).
-- **Its length** goes by what noise costs, by a rule set at 04:42 on December 29, before that price was
+- **Its length** goes by what noise costs, by a rule set at 04:41 on December 29, before that price was
   read (`../training/metrics/natural_step_20261229/README.md`, "What a nat of noise costs"). A round gains
   a·√KL and loses c·KL, c being the price, and a comes from the running test's own gradients: what its
   networks moved by between rounds 16 and 24 reads +8.7 ± 2.4 Elo along the gradients of rounds 25 to 30.
@@ -59,7 +59,7 @@ the code found no defect in it.
    first), or if a tool's barrier fires.
 
 **Adam's own gain in the same measure:** 800 games of round 32's network against the one that the running
-test started from, both sampling, seeds from 960,000, played before the line starts (written at 04:44, before
+test started from, both sampling, seeds from 960,000, played before the line starts (written at 04:42, before
 its first game). A line's first rounds should gain more than its later ones, so this is what Adam would gain
 at the most from round 32 to 64. My forecast: +25; the first order along the test's own gradients says +30
 to +50, its matches against the reference about +7 ± 10. It reads {ADAM32}.

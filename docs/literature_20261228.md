@@ -24,7 +24,9 @@ equilibria. (ours)
    equal hours, five seeds a setting. Two other systems do the same, and Stratego
    too. All of them are biased: they drop the rest. The unbiased form draws a
    decision with a probability in proportion to the size of its gradient and
-   divides by it. **Shown** (the biased form); proven (the unbiased one).
+   divides by it. **Shown** (the biased form); proven (the unbiased one). By a
+   second reading of the paper this part alone was not significantly better
+   (p = 0.08), so the 243 Elo are not to be leaned on.
    *Here:* 16 to 25% more noise at a quarter of the decisions on the small
    network's games, 57% on the larger one's, 21% at 35%.
 2. **An average of the weights plays; the raw weights learn.** Generals.io: ahead
@@ -34,7 +36,14 @@ equilibria. (ours)
 3. **A step that shrinks,** about as one over the round's number, or is cut when
    gains stop. The five strongest game players read all do it. Its mechanism is
    noise in the steps, which is what holds the small network's plateau here.
-   **Used**, and shown in supervised training.
+   **Used**, and shown in supervised training. The two closest systems set
+   nearly the same course by hand: Stratego an Adam rate of 0.5 / k^1.1 over the
+   iterations k, held between 5e-6 and 1e-4 (it calls the course crucial
+   against plateaus); Generals.io 0.5 (s/512 + 1)^-1.1 over its updates s,
+   between the same bounds, and of three courses that it tried the range told
+   more than the shape. *Here:* the natural step's KL can fall as one over the
+   round, and where it starts to fall follows from what a nat of noise costs
+   (`training/metrics/natural_step_20261229/`, "What a nat of noise costs").
 4. **A strong teacher's whole law on the learner's own games, with a weight that
    fades** ("kickstarting", arXiv 1803.03835): a large student with a small
    teacher reached the teacher's level in a tenth of the frames and ended 43%
@@ -59,17 +68,20 @@ equilibria. (ours)
    PerfectDou at about the same number of steps. **Shown** by its authors; I read
    the main text, not the appendices. *Here:* on the logs of the old loop 59% of
    the noise of a move's credit (λ 0.95) comes from changes across turn switches
-   and 29% from later moves of the same turn. Whether a network can foresee those
-   changes is a registered test (`training/metrics/foresight_20261228/`, on the
-   branch `exp/foresight`).
+   and 29% from later moves of the same turn. A network cannot foresee those
+   changes here: the credit's noise stayed at 1.04 to 1.09 of what it was, where
+   0.85 was asked for, and the idea is dropped
+   (`training/metrics/foresight_20261228/`).
 6. **A win estimate of its own network, seeing both sides, taught on many
    rounds.** Unbiased, as long as it sees what the player saw as well: Baisero and
    Amato (arXiv 2105.11674) show that an estimate from the full state alone can
    mislead a player who remembers what it saw. Results
    are uneven: large in three strategy or simulation games, one to four points of
    win rate in card games (PerfectDou, arXiv 2203.16406), nothing in one careful
-   mahjong test. **Mixed.** It can be tried on stored games first: that test runs
-   (`training/metrics/critic_20261228/`, on the branch `exp/critic`).
+   mahjong test. **Mixed.** *Here:* taught on stored games it explains 50% of the
+   results where the players' own estimates explain 43% and the truth 60%, and
+   averaged with theirs it makes a better lesson at the same bias
+   (`training/metrics/critic_20261228/`). No games of a loop with it yet.
 7. **A lower weight for later changes in the policy's lesson** (λ of 0.5 to 0.95
    a decision, or a decay counted in turns) than in the win estimate's target.
    **Used** by all; few comparisons. It trades noise for bias.
