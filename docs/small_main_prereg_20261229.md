@@ -234,6 +234,33 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **What takes it out again:** rule 3, read after round 40 for one, two and four products: more than two stay if four are not worse than two by the
      slopes that other rounds' gradients read.
 
+11. **Is what the critic's rounds agree on true? Games say it** (written on 2026-12-29 at 13:31, the line standing after round 21's pass, before
+   any of these games).
+   - **The reading of departure 2, with rounds 11 to 21.** By the old lesson's gradients the critic's steps have a slope of +14.4 ± 3.2 Elo a root
+     nat and its own steps +16.6 ± 2.5. Half as much again was expected, and by the rule less than the old ones means that the old
+     lesson comes back. I do not follow the rule yet, for a reason that does not depend on the outcome: four of the eleven steps were taken
+     after the second long step, which had spent part of what the older gradients still read. The seven before it have +16.3 ± 4.0.
+   - **What is worse than that figure.** By each other the critic's steps have +36.4 ± 2.7. Two of its rounds share 211 ± 30 thousand Elo² a
+     nat of signal, one of its and one of the old lesson's 78 ± 17, two of the old one's 98 ± 24. The stored games had promised 124 : 101 : 100.
+     Either the critic's lesson finds what the old one misses, or more than half of what its rounds share is the critic's own error, which adds up
+     over the rounds like a gain. Within the span of the second long step the two agree: a step made from either's rounds has 103 ± 14 and 111 ± 12 by
+     the other's. So that step stands, and what is in doubt lies outside it.
+   - **The steps are too long either way.** A KL of 0.0114 a round was reckoned from the slope by all gradients at round 16. By the critic's own
+     rounds after the long step 0.006 would be right, by the old lesson's 0.001.
+   - **What** (`../training/metrics/small_main_20261229/along_rounds.py`). The direction is the sum of the gradients of rounds 11 to 21, each by its noise,
+     solved as their steps were. Round 20's network moved forward along it by a KL of 0.1 plays the same one moved back by as much: 1,600 games, both
+     sampling, seeds from 930,000, read with the luck of the dice and the seeds taken out. The price of a step's KL falls out of the difference D, which is
+     twice the slope times the root of the KL.
+   - **What they say beforehand,** at 0.9 of first order: the critic's rounds after the long step +53 ± 7 (a slope of 94 ± 12), the old lesson's
+     +20 to +28 (43 ± 10). **My forecast: +32 ± 9.**
+   - **What decides** (`lesson_by_match.py` in that folder). q is the slope that games show over 0.9 times the 94. Of what the critic's rounds share, 1/(0.9 q) - 1 of the
+     kept part's square is then wrong, and the true signal follows too. The model of departure 9 with these two in the place of its own guesses gives every lesson's Elo after three
+     days, and the one with the most is taken, in the critic's form or the old one's: at D under +33 λ 0.95 with the critic, under +43 λ 0.93, above
+     it λ 0.90, where 0.93 is as good within 1 Elo. The KL of a round's step is what the model takes for it: 0.0011 at +32, 0.0028 at +44, 0.005 at +50.
+   - **The step itself:** if D is at least +19, the network goes along the direction by its best KL, the square of the slope shown over twice the price of 182, 0.1 at the most,
+     together with round 21's step at its new length: 3 Elo at +32, 9 at +50.
+   - At +5 or less the line stops, and the cause is looked for.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the

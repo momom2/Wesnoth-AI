@@ -67,3 +67,10 @@ its distances; the finer tables no more than their errors.
 
 ## Result
 
+**The first try stopped the card** (13:21 to 13:23). The check on the tiny network passed and the first of round 17's 29 groups too; the second one
+had a map with statues, units of neither side, whose side is numbered 2. The program counted units by decision and side in a table of two sides, so the last decision's
+statue lay one past its end. On the processor torch refuses that; on this card the kernel hung, Windows started the display driver again, and
+the queue and the mover did what they are there for: the larger network's run went on by itself, launch by launch. The fault was found by walking the same groups on
+the processor (13:31): 1 step in 88 of the fifth group fell outside. Statues now count for neither side, and every number that picks a place in the
+card's memory is held against its range before it goes there. It had nothing to do with how the run's launches wait, so `LAUNCH_WAIT` was removed.
+

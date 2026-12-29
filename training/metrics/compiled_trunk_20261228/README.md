@@ -20,6 +20,10 @@ numbered departure.
 
 ## What the card asks of a kernel
 
+Before all of them: **an index past the end of a tensor, in torch's own operations too, hangs the card and takes the display driver with it** (2026-12-29,
+`docs/new_parts_prereg_20261229.md`). A program that is new to the card walks a whole round's data on the processor first, not a few games, and holds what it sends against
+its ranges.
+
 Measured with `dots.py` and `layout.py`, on kernels written for the purpose; the card's peak is
 17.9 TFLOP/s in float16 dot products.
 
