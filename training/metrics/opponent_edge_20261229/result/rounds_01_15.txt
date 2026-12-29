@@ -1,0 +1,30 @@
+The share won less the chance the estimate gives, at the start of the learner's turns: against past selves | against itself
+turns           0.0 to 0.2        0.2 to 0.4        0.4 to 0.6        0.6 to 0.8        0.8 to 1.0
+ 1-4           -   |   -       +0.18 | +0.01     +0.18 | +0.03     +0.13 | +0.00       -   |   -  
+ 5-7         -0.05 | -0.09     +0.06 | -0.06     +0.12 | -0.01     +0.13 | +0.04     +0.09 | +0.04
+ 8-10        -0.06 | -0.07     -0.01 | -0.09     +0.07 | -0.04     +0.12 | +0.05     +0.08 | +0.05
+11-14        -0.05 | -0.06     -0.06 | -0.11     +0.04 | -0.04     +0.12 | +0.06     +0.07 | +0.04
+15-100       -0.05 | -0.04     -0.06 | -0.09     +0.05 | -0.04     +0.12 | +0.03     +0.05 | +0.01
+
+Held-out log loss a game against past selves, one edge an opponent, by how many turns it lasts:
+       no edge 0.5263  (+0.0490 ± 0.0029 against 9)
+       4 turns 0.4809  (+0.0036 ± 0.0005 against 9)
+       6 turns 0.4780  (+0.0007 ± 0.0002 against 9)
+       8 turns 0.4773  (+0.0000 ± 0.0001 against 9)
+       9 turns 0.4773  (+0.0000 ± 0.0000 against 9)
+      10 turns 0.4773  (+0.0001 ± 0.0000 against 9)
+      12 turns 0.4776  (+0.0004 ± 0.0001 against 9)
+      15 turns 0.4782  (+0.0009 ± 0.0002 against 9)
+  all the game 0.4841  (+0.0068 ± 0.0006 against 9)
+
+The edge by round, in log-odds: 1: 0.09, 2: 1.23, 3: 1.42, 4: 1.28, 5: 1.79, 6: 1.72, 7: 0.80, 8: 0.66, 9: 0.99, 10: 0.84, 11: 1.31, 12: 0.45, 13: 1.07, 14: 0.93, 15: 0.65
+
+The lesson's weights there: mean square 0.0482, with the edge 0.0428; mean +0.034 and -0.010; correlation 0.977
+  attack       mean by turns 1-4, 5-8, 9-13, later: +0.026 -> -0.028, +0.030 -> -0.015, +0.015 -> -0.012, -0.002 -> -0.012
+  move         mean by turns 1-4, 5-8, 9-13, later: +0.062 -> -0.008, +0.042 -> -0.007, +0.021 -> -0.008, +0.003 -> -0.009
+  recruit      mean by turns 1-4, 5-8, 9-13, later: +0.037 -> -0.039, +0.056 -> +0.001, +0.034 -> +0.002, +0.015 -> +0.002
+  end of turn  mean by turns 1-4, 5-8, 9-13, later: +0.039 -> -0.050, +0.087 -> +0.015, +0.058 -> +0.015, +0.034 -> +0.018
+  won by turn 12  0.41 of the games, the weights' sum a game +18.7 -> +10.8
+  won later       0.24 of the games, the weights' sum a game +19.9 -> +12.1
+  lost by turn 12 0.16 of the games, the weights' sum a game -18.3 -> -25.2
+  lost later      0.18 of the games, the weights' sum a game -19.7 -> -27.1

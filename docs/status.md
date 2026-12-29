@@ -81,7 +81,10 @@ where things stand.
     evening of December 30 decides how the larger network goes on. Its first 16 steps
     carried a needless noise of my making, about a quarter of their worth: the pass
     learned from a draw of the turns, which made the memory's part of the gradient
-    count thousands of times in rare games. From round 17 on it learns from every turn.
+    count thousands of times in rare games. From round 17 on it learns from every turn,
+    and from round 18 on the win estimates that weigh the lesson know how much weaker a
+    past self is; until then they took it for an equal. After round 16 the network reads
+    +210 ± 10 against the reference, the start +200 ± 10.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the

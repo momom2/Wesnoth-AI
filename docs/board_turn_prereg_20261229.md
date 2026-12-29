@@ -109,7 +109,22 @@ Round 20's network gained 42 ± 8 Elo against its start and nothing against the 
 - **What I expect:** the gradient's size in the metric at 1.1 to 1.3 in every round, the memory's write at 0.1 to 0.2, a pass of 480 to 530 s in place of 360 to 400 s, a round of 14 to 15 minutes. If the size still jumps, something else does it, and that is looked for before round 32.
 - The match after round 16 is of a network whose 16 steps all had this noise. The rules stay as they are.
 
+### Departure 2 (written at 19:31, before round 18's pass): in games against a past self the estimates know the opponent
+
+- **What was wrong.** At λ = 0.95 a decision's lesson is how the win estimates change over the next twenty or so decisions of its side. The estimates are taught mostly on games between equals and know nothing of the opponent. In the 7,500 games of rounds 1 to 15 against past selves the network won 65%, and where the
+  estimates called a game even it won 0.18 more often than they say in its first four turns, 0.12 in turns 5 to 7 and 0.04 to 0.07 later; against itself they are right there within 0.04 (`training/metrics/opponent_edge_20261229/`). So an even gamble cost nothing by the lesson, although it throws a favourite's
+  chances away. The past selves are half of the games because a favourite has to learn to take the sure win ("The quick win", `docs/small_main_prereg_20261229.md`), and that is what their lesson left out. The old loop learned at λ = 1 and 0.99, where the results themselves reach most decisions.
+- **The change:** `--opponent-edge` (branch `exp/board-turn`, 99fbfb95). From a round's games against its past self the pass reads one number, by how much the network is the better one, in log-odds at the game's start; exp(-t / 9) of it is left at turn t. The estimates of those games are moved by it, and nothing in games
+  against itself. In the games of rounds 1 to 15 it takes the log loss of the estimates from 0.526 to 0.477 a game, read by the half of the games that did not fit it.
+- **What it does to the lesson there:** the weights' mean square falls by 11%, their mean from +0.034 to -0.010, and over a lost game they sum to -25 to -27 in place of -18 to -20, over a won one to +11 to +12 in place of +19 to +20.
+- *The user's word:* on 2026-11-17 the estimate lost a coefficient that was fitted in every round. This is a number read in every round again, for another purpose: it says who the opponent is. A value head that is told the opponent would learn it by itself; it comes in this one's place if the reading holds.
+- **What I expect:** the share of all games against the reference won by turn 12 stays or falls (31.5% after round 16), the later wins rise (45.5%), and the match after round 32 reads about 25 Elo over the start's in place of 20.
+- *Not told apart:* this comes one round after departure 1. Each has a reading of its own (the gradient's size in the metric; the estimates' error against past selves), but the matches read both together.
+
 ## Results
 
 - **The start's match** (15:42 to 15:56): round 21's network in the new view wins 1,215 of 1,600 games against the reference, **+199.5 ± 10.2 Elo**, 32.6 ± 1.2% of all games by turn 12 (`training/metrics/small_main_20261229/where_won.py`).
 - *A false start, mine:* round 1 failed after its games, at 16:00: the gradients that its metric begins from lay in their folder without their readings. Laid beside them, the line went on at 16:01 from the games played.
+- **After round 16** (19:30): 1,233 of 1,600 against the reference, **+210.4 ± 10.3 Elo**; on the start's seeds +1.1 ± 1.2 points, about 11 ± 12 Elo, where +10 was expected. Of all games 31.5 ± 1.2% are won by turn 12 (32.6 at the start), 32.5 in turns 13 to 18 (29.8), 13.0 later (13.6); lost after turn 18 13.9 (15.1). The
+  drift to the quick kill has stopped; whether it turns, one match cannot say.
+- *Rule 1, too early:* by the gradients of the other rounds a step of rounds 1 to 15 gains 9 ± 13 Elo a root nat (17 before, 25 expected). It is read again after round 20.
