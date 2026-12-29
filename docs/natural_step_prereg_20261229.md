@@ -1,6 +1,7 @@
 # The natural step in the loop: a second line beside the running self-play test
 
-*Registered on 2026-12-29 at 05:41, before it runs.*
+*Registered on 2026-12-29 at 05:41, before it runs. Changed at 05:48, before its first game: the step's
+length, the forecast and what decides, after an error in a unit ("Changed before the start").*
 
 **The question.** Does the self-play loop gain more from the same games when the policy's step is the
 natural one and not Adam's?
@@ -18,7 +19,7 @@ and a second line goes on from its network, in a folder of its own (`wesnoth_run
 33 to 64 as the test would play them, with the same lesson, the same seeds, the same draws of past selves
 and the same matches. One thing differs:
 
-- **The policy's step:** `--natural-kl 0.0025` in Adam's place, for all but the value and belief heads, which
+- **The policy's step:** `--natural-kl 0.001` in Adam's place, for all but the value and belief heads, which
   keep Adam at the test's rate. Its metric starts from the gradients of rounds 22 to 32 and takes in each
   round's after it (a weight of 0.98 a round).
 - **Its length** goes by what noise costs, by a rule set at 04:41 on December 29, before that price was
@@ -28,10 +29,8 @@ and the same matches. One thing differs:
   With a natural step worth 1.5 to 3 times Adam's and half of the first order real, the best KL a round is
   **0.0025 where a nat costs over 250 Elo, 0.005 from 120 to 250, and 0.01 under 120**: longer steps would
   gain more still by this reckoning, and are not taken at once.
-- **The price reads 253 ± 89 Elo a nat** (05:24, two matches of 800 games), so the KL is **0.0025**. That is at
-  the rule's edge, and a second reading settles it the same way: by the bank's eleven rounds a round's own
-  gradient gains 28 Elo a root nat to first order, of which games show about 0.64, and at that price its best
-  length is (0.64 · 28 / 506)^2 = 0.0013 to 0.003.
+- **The price reads 253 ± 89 Elo a nat** (05:24, two matches of 800 games), so by that rule the KL would be
+  0.0025. **It is 0.001 instead** ("Changed before the start").
 - For comparison, Adam's steps in the running test: 7, 15 and 23 of its rounds moved the policy by a KL of
   0.006, 0.031 and 0.058 a decision, which is 0.0018 to 0.0028 for each round's gradient once Adam's
   average is reckoned in; its step along one round's gradient alone has 0.0015.
@@ -46,7 +45,24 @@ The code is `exp/next-lesson` at 885f8e22 (CI run 52438044791, green). Its kerne
 played it, has a KL of 0.0022 on that round's games, where 0.0025 was asked for. An independent review of
 the code found no defect in it.
 
-**What decides.**
+**Changed before the start (05:48).** The rule's lengths were reckoned with what a step gains a root nat in
+the step tool's own unit, before the card had read it. The card's KL is twice as large (a stretch of 418 to
+472 where the tool had read 211). So a round's own gradient gains 17 to 20 Elo a root nat to first order and
+not 28. Games show between 0.64 of the first order and all of it. At 253 Elo a nat the best KL a round is then
+between (0.64 · 17 / 506)^2 = 0.0005 and (20 / 506)^2 = 0.0016. At 0.0025 the noise of 32 steps would cost what
+they gain, or most of it.
+
+- **The step's KL is 0.001 a round.**
+- **The forecast is +8 for the 32 rounds, between 0 and +15:** they promise 17 to 20 to first order, and their
+  noise costs 8.
+- **So the match after round 64 cannot show the gain:** its error is 8.5. It can catch harm, and rule 1 below
+  is replaced by this one: **under -9 the step is dropped and the cause looked for; otherwise the line goes
+  on** as the small network's next line, registered in a document of its own, with a match against round 32's
+  network once the step has had some 128 rounds, where the same arithmetic promises 20 to 35 Elo. Adam is not
+  the safe choice in its place: its first 32 rounds of the running test gained nothing (below), nor did the
+  old loop's last 400.
+
+**What decides** (as first registered; rule 1 is replaced above).
 
 1. After round 64: 1,600 games of the line's network against round 32's, the one it started from, both
    sampling, seeds from 920,000 (standard error about 8.5).
@@ -70,9 +86,9 @@ at the most from round 32 to 64. My forecast: +25; the first order along the tes
 to +50, its matches against the reference about +7 ± 10. **It reads -4.3 ± 12.3** (395 of 800; -2.8 ± 10.9 with
 the dice's luck taken out): Adam's first 32 rounds gained nothing that games can show.
 
-**My forecast:** +10 for the line, between +5 and +25. By the price, 32 steps of 0.0025 cost 20 Elo; by the
-bank's gradients they promise 28 to 45 to first order, of which games may show two thirds or all. (Before the
-price was read I had written +25.)
+**My forecast, replaced above:** +10 for the line, between +5 and +25. By the price, 32 steps of 0.0025 cost
+20 Elo; by the bank's gradients they promise 28 to 45 to first order, of which games may show two thirds or
+all. (Before the price was read I had written +25.)
 
 **What it costs.** About four hours of the card, by which the running test's end moves back.
 

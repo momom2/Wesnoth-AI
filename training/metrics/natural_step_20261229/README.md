@@ -186,11 +186,12 @@ policy moves 1.4 times as far for the metric's length as along one round's gradi
 The curvature need not be written down to be used. Its product with a direction is one learning pass: the
 gradient of the KL from the network's whole laws to those of the network moved a little that way.
 `fisher_cg.py` solves for the same evidence with such products, by conjugate gradients that start from the
-step tool's solution: the first direction is today's step, each further product corrects it. Both sides of 24
-games of round 32 give the products, 16 other games read each solution's KL, and the bank's eleven
-gradients, none of them in the evidence, say what it gains to first order over the root of that KL (a, as above).
+step tool's solution: the first direction is today's step, each further product corrects it. Both sides of 64
+games of round 32 give the products (a try on the processor with one game shows that few decisions leave mostly
+their own noise to correct), 20 other games read each solution's KL, and the bank's eleven gradients, none of
+them in the evidence, say what it gains to first order over the root of that KL (a, as above).
 
-**What decides:** a after eight products against the first, round by round of the bank. **At 15% or more over it, at
+**What decides:** a after six products against the first, round by round of the bank. **At 15% or more over it, at
 two standard errors at least, the exact step is built into the loop** (a third more in squares, which counts
 like games), with as many products as pay for their time; less drops it. **My forecast:** 20 to 40% more, most of
 it by the fourth product.
