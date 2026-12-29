@@ -56,6 +56,7 @@ on its first use, so its failure leaves the others serving.
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import glob
 import hashlib
@@ -402,7 +403,8 @@ def compile_source(arch: str, source: str, name: str = "wesnoth_kernels.hip") ->
         os.replace(part, path)                              # whole, or not at all
     except OSError as e:                                    # another process has it open, or no room: this one has its code
         log.info("compiled kernels not kept (%s)", e)
-        part.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            part.unlink()
     return code
 
 
