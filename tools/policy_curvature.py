@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Dict, Iterator, List, Mapping, Sequence, Tuple
+from typing import Iterator, List, Mapping, Optional, Sequence, Tuple
 
 import torch
 
@@ -76,22 +76,24 @@ class PolicyWalk(TurnWalk):
 
 class PolicyCurvature:
     """Products with F over `groups` of game-sides, each its positions in play order (tools/pg_positions.py), at the
-    network as it stands now. Between calls the network is as it was. `params`: the policy's parameters by name."""
+    network as it stands now. Between calls the network is as it was. `params`: the policy's parameters by name. The
+    device holds what a pass holds and the laws: the start and the sums, each as large as the network, are in main memory."""
 
     def __init__(self, walk: PolicyWalk, params: Mapping[str, torch.nn.Parameter], groups: Sequence[Sequence[Sequence]],
-                 loss_scale: LossScale = None):
+                 loss_scale: Optional[LossScale] = None):
         self.walk, self.params, self.groups, self.loss_scale = walk, dict(params), list(groups), loss_scale
         self.flat = Flat({n: p.shape for n, p in self.params.items()})
-        self.start = {n: p.detach().clone() for n, p in self.params.items()}
+        self.start = self.flat.vector({n: to_host(p.detach()) for n, p in self.params.items()})
         self.held = [walk.laws(g) for g in self.groups]
         self.decisions = sum(len(side) for g in self.groups for side in g)
         self.per_square = 0.0                       # the last product's KL over the square of the change's norm
 
     @torch.no_grad()
-    def _move(self, change: Mapping[str, torch.Tensor] = None, scale: float = 1.0) -> None:
-        for n, p in self.params.items():
-            p.copy_(self.start[n] if change is None else
-                    self.start[n] + scale * to_device(change[n], p.device, pin=False).to(p.dtype))
+    def _move(self, d: Optional[torch.Tensor] = None, scale: float = 1.0) -> None:
+        """Puts the network at `scale` times `d` from its start (None: at its start)."""
+        at = self.start if d is None else torch.add(self.start, d, alpha=scale)
+        for n, t in self.flat.tensors(at).items():
+            self.params[n].copy_(to_device(t, self.params[n].device, pin=False))
         self.walk.model.weights_changed()
 
     def _forward(self, k: int) -> Tuple[torch.Tensor, int]:
@@ -112,7 +114,7 @@ class PolicyCurvature:
 
     def kl(self, change: torch.Tensor) -> float:
         """The KL a decision that `change` makes, over every game-side."""
-        self._move(self.flat.tensors(change))
+        self._move(change)
         try:
             return self._kl(range(len(self.groups)))
         finally:
@@ -120,11 +122,11 @@ class PolicyCurvature:
 
     def product(self, d: torch.Tensor) -> torch.Tensor:
         """F d."""
-        change, square = self.flat.tensors(d), float(torch.dot(d, d))
+        square = float(torch.dot(d, d))
         s = (AT / (self.per_square * square)) ** 0.5 if self.per_square else 0.1 / square ** 0.5
         try:
             for _ in range(TRIES):
-                self._move(change, s)
+                self._move(d, s)
                 seen = self._kl([len(self.groups) - 1])
                 if AT / 1.5 < seen < AT * 1.5:
                     break
@@ -133,29 +135,28 @@ class PolicyCurvature:
         finally:
             self._move()
         self.per_square = kl / (s * s * square)
-        return to_host(self.flat.vector(grad)) / s
+        return grad.div_(s)
 
-    def _gradient(self) -> Tuple[float, Dict[str, torch.Tensor]]:
+    def _gradient(self) -> Tuple[float, torch.Tensor]:
         """The KL a decision of the network as it is moved, and its gradient."""
-        total: Dict[str, torch.Tensor] = {}
+        total = torch.zeros(self.flat.size)
+        parts = self.flat.tensors(total)
         kl, k = 0.0, 0
         while k < len(self.groups):
             scale = 1.0 if self.loss_scale is None else self.loss_scale.scale
             loss, _ = self._forward(k)
             (loss * scale).backward()
             grads = {n: p.grad for n, p in self.params.items() if p.grad is not None}
-            for p in self.walk.model.parameters():
-                p.grad = None
-            for p in self.walk.encoder.parameters():
+            for p in (*self.walk.model.parameters(), *self.walk.encoder.parameters()):
                 p.grad = None
             if self.loss_scale is not None:
                 if not bool(torch.stack([torch.isfinite(g).all() for g in grads.values()]).all()):
                     self.loss_scale.overflowed()
                     continue
                 self.loss_scale.finite()
-            for n, g in grads.items():
-                g = g.float() / scale / self.decisions
-                total[n] = total[n] + g if n in total else g
+            while grads:
+                n, g = grads.popitem()
+                parts[n].add_(to_host(g).float(), alpha=1.0 / (scale * self.decisions))
             kl += float(loss.detach())
             k += 1
         return kl / self.decisions, total
