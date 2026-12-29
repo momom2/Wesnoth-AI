@@ -1,0 +1,30 @@
+all 30 directions
+  both 0.95, threshold 9.00: decisions 1.000, kept 1.000 ± 0.000, noise 1.000, pace squared a decision 1.00 ± 0.00
+  both 0.95, threshold 0.98: decisions 0.804, kept 1.004 ± 0.004, noise 0.984, pace squared a decision 1.27 ± 0.01
+  both 0.95, threshold 0.95: decisions 0.729, kept 0.987 ± 0.014, noise 0.958, pace squared a decision 1.39 ± 0.04
+  both 0.95, threshold 0.90: decisions 0.649, kept 0.958 ± 0.026, noise 0.915, pace squared a decision 1.55 ± 0.08
+  both 0.95, threshold 0.85: decisions 0.587, kept 0.900 ± 0.038, noise 0.863, pace squared a decision 1.60 ± 0.13
+  both 0.95, threshold 0.80: decisions 0.527, kept 0.830 ± 0.052, noise 0.790, pace squared a decision 1.65 ± 0.21
+  both 0.95, threshold 0.70: decisions 0.425, kept 0.713 ± 0.069, noise 0.635, pace squared a decision 1.88 ± 0.37
+  mean 0.9, threshold 9.00: decisions 1.000, kept 1.000 ± 0.000, noise 1.000, pace squared a decision 1.00 ± 0.00
+  mean 0.9, threshold 0.98: decisions 0.804, kept 1.003 ± 0.003, noise 0.985, pace squared a decision 1.27 ± 0.01
+  mean 0.9, threshold 0.95: decisions 0.729, kept 0.991 ± 0.008, noise 0.963, pace squared a decision 1.40 ± 0.02
+  mean 0.9, threshold 0.90: decisions 0.649, kept 0.960 ± 0.017, noise 0.926, pace squared a decision 1.53 ± 0.06
+  mean 0.9, threshold 0.85: decisions 0.587, kept 0.913 ± 0.025, noise 0.880, pace squared a decision 1.61 ± 0.09
+  mean 0.9, threshold 0.80: decisions 0.527, kept 0.856 ± 0.035, noise 0.809, pace squared a decision 1.72 ± 0.14
+  mean 0.9, threshold 0.70: decisions 0.425, kept 0.729 ± 0.043, noise 0.658, pace squared a decision 1.90 ± 0.22
+a sharper law (12)
+  both 0.95, threshold 9.00: decisions 1.000, kept 1.000 ± 0.000, noise 1.000, pace squared a decision 1.00 ± 0.00
+  both 0.95, threshold 0.98: decisions 0.804, kept 1.006 ± 0.004, noise 0.984, pace squared a decision 1.28 ± 0.01
+  both 0.95, threshold 0.95: decisions 0.729, kept 0.977 ± 0.015, noise 0.958, pace squared a decision 1.37 ± 0.04
+  both 0.95, threshold 0.90: decisions 0.649, kept 0.928 ± 0.028, noise 0.915, pace squared a decision 1.45 ± 0.09
+  both 0.95, threshold 0.85: decisions 0.587, kept 0.872 ± 0.040, noise 0.863, pace squared a decision 1.50 ± 0.14
+  both 0.95, threshold 0.80: decisions 0.527, kept 0.808 ± 0.049, noise 0.790, pace squared a decision 1.57 ± 0.19
+  both 0.95, threshold 0.70: decisions 0.425, kept 0.659 ± 0.062, noise 0.635, pace squared a decision 1.61 ± 0.31
+  mean 0.9, threshold 9.00: decisions 1.000, kept 1.000 ± 0.000, noise 1.000, pace squared a decision 1.00 ± 0.00
+  mean 0.9, threshold 0.98: decisions 0.804, kept 1.006 ± 0.003, noise 0.985, pace squared a decision 1.28 ± 0.01
+  mean 0.9, threshold 0.95: decisions 0.729, kept 0.986 ± 0.010, noise 0.963, pace squared a decision 1.39 ± 0.03
+  mean 0.9, threshold 0.90: decisions 0.649, kept 0.940 ± 0.021, noise 0.926, pace squared a decision 1.47 ± 0.07
+  mean 0.9, threshold 0.85: decisions 0.587, kept 0.892 ± 0.030, noise 0.880, pace squared a decision 1.54 ± 0.10
+  mean 0.9, threshold 0.80: decisions 0.527, kept 0.839 ± 0.039, noise 0.809, pace squared a decision 1.65 ± 0.16
+  mean 0.9, threshold 0.70: decisions 0.425, kept 0.686 ± 0.047, noise 0.658, pace squared a decision 1.68 ± 0.23
