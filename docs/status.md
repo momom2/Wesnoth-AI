@@ -7,9 +7,9 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-29.
+Last updated 2026-12-30.
 
-## Now (2026-12-29)
+## Now (2026-12-30)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -57,8 +57,12 @@ where things stand.
     next item.
 
 - **What the small network's games try next** (2026-12-29). Each piece was read
-  on stored games first and is built on the branch `exp/line-draw`; games
-  decide.
+  on stored games first; games decide. **What of it proved itself is in `main`
+  since 0.73.0** (`scripts/simple_loop_local.py`): the natural step, games that end
+  once they are decided, win estimates that know the opponent, and earlier networks
+  as past selves from the first round on (`--past-from`). The rest is out: the
+  critic in the lesson, the draw of the turns, the board seen from one end; its code
+  is at commit fc44b637.
   - **A step that carries less noise.** The old small loop stood level for 400
     rounds, yet its gradients agreed on a direction that Adam's steps hardly
     took. One long natural-gradient step along them plays **+20.9 ± 8.7 Elo**
@@ -109,8 +113,9 @@ where things stand.
     policy goes where it is wrong.
   - **Dropped:** taking the later moves' luck out of a move's credit
     (`training/metrics/foresight_20261228/`).
-  - **Then** the larger network's teaching in this form and its own games
-    (departure 26, not written yet).
+  - **Then** the larger network's teaching in this form and its own games: one
+    stretch of 1,000 steps beside the newest small network, then rounds of 500 games
+    with the lesson above (departure 26, on the branch `feature/large-change-over`).
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
   parameters), taught on the stored games of the small loop's rounds 609

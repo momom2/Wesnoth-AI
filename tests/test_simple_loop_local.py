@@ -67,13 +67,19 @@ class FakeTools:
                            "mean_square_at_1": 0.8},
                 "norm_by_group": {"trunk": 0.6 * self.norm(k), "value_head": 0.8 * self.norm(k)},
                 "rate": {"decisions_per_second": 80.0}, "peak_memory_mb": 2000.0,
+                "natural": {"kl": float(arg("--natural-kl"))} if "--natural-kl" in cmd else None,
                 "loss_scale": {"overflows": 0}, "groups": [{"scale": 1024.0}]}), encoding="utf-8")
+            return 0
+        if tool == "tools/pg_adam_step.py" and "--begin-metric" in cmd:
+            Path(arg("--state-out")).write_bytes(b"adam")
             return 0
         if tool == "tools/pg_adam_step.py":
             pi = Path(arg("--out"))
             pi.write_text(f"network after {pi.parent.name}", encoding="utf-8")
             Path(arg("--state-out")).write_bytes(b"adam")
-            pi.with_name("pi.step.json").write_text(json.dumps({"update_norm": 0.1}), encoding="utf-8")
+            natural = json.loads(Path(arg("--grad")).with_suffix(".json").read_text(encoding="utf-8"))["natural"]
+            pi.with_name("pi.step.json").write_text(json.dumps({"update_norm": 0.1, **({"natural": natural} if natural else {})}),
+                                                    encoding="utf-8")
             return 0
         if tool == "scripts/match_local.py":
             d = Path(arg("--out"))
@@ -178,8 +184,9 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
         loop.run()
     (loop.out / "STOP").unlink()
     again = FakeTools()
-    assert _loop(tmp_path, again, "--max-rounds", "3", "--lam", "0.99", "--both-estimates").run() == 0
+    assert _loop(tmp_path, again, "--max-rounds", "3", "--lam", "0.99", "--both-estimates", "--opponent-edge").run() == 0
     assert [name for name, _ in again.calls][0] == "round 2 step"
+    assert "--opponent-edge" in dict(again.calls)["round 3 pass"] and "--opponent-edge" not in dict(fake.calls)["round 2 pass"]
     assert _flag(dict(again.calls)["round 3 pass"], "--lam") == "0.99"
     assert "--both-estimates" in dict(again.calls)["round 3 pass"]
     assert "--both-estimates" not in dict(fake.calls)["round 2 pass"]
@@ -188,6 +195,60 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
     assert progress[2]["weight_mean_square"] == pytest.approx(0.8 * 0.99) and progress[2]["weight_mean_square_at_1"] == 0.8
     with pytest.raises(SystemExit):
         _args(tmp_path, "--lam", "1.5")
+
+
+def test_a_run_can_begin_with_the_past_of_earlier_ones(tmp_path):
+    """The networks of --past-from are past selves from round 1 on, numbered
+    past this run's rounds, and the file is read at the first start alone."""
+    members = []
+    for i in range(3):
+        (tmp_path / f"old_{i}.pt").write_bytes(b"network %d" % i)
+        members.append({"step": i, "checkpoint": str(tmp_path / f"old_{i}.pt"), "sha256": f"{i}"})
+    past = tmp_path / "past.json"
+    past.write_text(json.dumps(members), encoding="utf-8")
+    fake = FakeTools()
+    loop = _loop(tmp_path, fake, "--max-rounds", "3", "--past-from", str(past))
+    assert loop.run() == 0
+    earlier = [(sl.EARLIER + i, str(i)) for i in range(3)]
+    assert [(m["step"], m["sha256"]) for m in loop.pool() if m["step"] >= sl.EARLIER] == earlier
+    drawn = [json.loads((loop.out / f"round_{k:04d}" / "past.json").read_text(encoding="utf-8")) for k in (1, 2, 3)]
+    assert any(m["step"] >= sl.EARLIER for m in drawn) and all(m in loop.pool() for m in drawn)
+    past.write_text("[]", encoding="utf-8")
+    assert _loop(tmp_path, FakeTools(), "--max-rounds", "4", "--past-from", str(past)).run() == 0
+    assert [(m["step"], m["sha256"]) for m in loop.pool() if m["step"] >= sl.EARLIER] == earlier
+    members[1]["checkpoint"] = str(tmp_path / "gone.pt")
+    past.write_text(json.dumps(members), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        _args(tmp_path, "--past-from", str(past))
+
+
+def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp_path):
+    bank = tmp_path / "bank"
+    bank.mkdir()
+    for refused in (["--natural-kl", "1e-3"], ["--natural-kl", "1e-3", "--natural-from", str(bank)]):
+        with pytest.raises(SystemExit):
+            _args(tmp_path, *refused)
+    for k in (24, 23):
+        (bank / f"grad_{k:04d}.pt").write_bytes(b"grad")
+    with pytest.raises(SystemExit):
+        _args(tmp_path, "--natural-from", str(bank))
+    fake = FakeTools()
+    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-from", str(bank),
+                 "--natural-products", "3", "--natural-games", "24")
+    assert loop.run() == 0
+    by_name, begun = dict(fake.calls), [name for name, _ in fake.calls]
+    start = by_name["the metric's start"]
+    at = start.index("--begin-metric")
+    assert start[at + 1:] == [str(bank / "grad_0023.pt"), str(bank / "grad_0024.pt")]
+    assert begun.count("the metric's start") == 1 and begun.index("the metric's start") + 1 == begun.index("round 1 pass")
+    # The state of the round before has the metric, for the pass that makes the step and for the tool that takes it.
+    for k in (1, 2):
+        state = str(tmp_path / "run" / f"round_{k - 1:04d}" / "adam.pt")
+        made = by_name[f"round {k} pass"]
+        assert (_flag(made, "--natural-kl"), _flag(made, "--natural-state"), _flag(made, "--natural-products"),
+                _flag(made, "--natural-games")) == ("0.001", state, "3", "24")
+        assert _flag(by_name[f"round {k} step"], "--state") == state
+    assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 
 
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):
@@ -533,14 +594,17 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     assert _loop(tmp_path / "plain", plain, "--max-rounds", "1").run() == 0
     for _, cmd in plain.calls:
         assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
-                    "--log-memories", "--played-memories"} & set(cmd), cmd
+                    "--log-memories", "--played-memories", "--stop-decided",
+                    "--natural-kl", "--natural-state", "--begin-metric"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
+    (tmp_path / "grad_0001.pt").write_bytes(b"grad")
     assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
+                 "--natural-kl", "1e-3", "--natural-from", str(tmp_path),
                  "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000",
-                 "--played-memories").run() == 0
+                 "--played-memories", "--stop-decided", "0.9", "--both-estimates", "--opponent-edge").run() == 0
     seen = set()
     for _, cmd in fake.calls:
         seen.add(cmd[0])

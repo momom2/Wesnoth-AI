@@ -207,7 +207,7 @@ policy moves 1.4 times as far for the metric's length as along one round's gradi
 
 The curvature need not be written down to be used. Its product with a direction is one learning pass: the
 gradient of the KL from the network's whole laws to those of the network moved a little that way.
-`fisher_cg.py` (on the branch `exp/exact-step`) solves for the same evidence with such products, by conjugate gradients that start from the
+`fisher_cg.py` (at commit fc44b637, as the other programs that this record names and this folder lacks) solves for the same evidence with such products, by conjugate gradients that start from the
 step tool's solution: the first direction is today's step, each further product corrects it. Both sides of 64
 games of round 32 give the products (a try on the processor with one game shows that few decisions leave mostly
 their own noise to correct), 20 other games read each solution's KL, and the bank's eleven gradients, none of
@@ -265,7 +265,7 @@ all four and the KL's reading take 87 s, so two take about 45 of a round's 550.
 ## One long step along all that past rounds told (registered 2026-12-29, 07:38, before its first game)
 
 The evidence is the sum of the past rounds' gradients up to round 32, by the weights above, with the bank's; the network is
-round 40's of the natural line, the last one there is. `long_step.py` (branch `exp/exact-step`) solves for it with 24
+round 40's of the natural line, the last one there is. `long_step.py` (at fc44b637) solves for it with 24
 products, each over 24 games of its own from rounds 37 to 40, and reads its KL on 24 others. The line's own eight gradients
 (33 to 40), which are not in the evidence, read it:
 

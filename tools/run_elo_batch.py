@@ -62,9 +62,10 @@ sys.path.insert(0, str(_THIS.parent))
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 from wesnoth_ai.paths import TOOLS_DIR  # noqa: E402
 from tools.checkpoint_settings import checkpoint_settings  # noqa: E402
+from tools.decided_games import played_out  # noqa: E402
 from tools.eval_provenance import (  # noqa: E402
     _pt_config, basis_refusal, checkpoint_refusal, effective_memory,
-    faction_refusal, forced_faction_tag, memory_refusal, spec_sha256, terrain_refusal,
+    faction_refusal, forced_faction_tag, memory_refusal, spec_sha256, stop_refusal, terrain_refusal,
 )
 
 log = logging.getLogger("run_elo_batch")
@@ -701,6 +702,12 @@ def main(argv: List[str]) -> int:
                     help="With --log-decisions: the memory each decision read is kept in files "
                          "beside the game records (tools/memory_log.py). The memory states then "
                          "cross the wire (--no-server-memory).")
+    ap.add_argument("--stop-decided", type=float, default=0.0, metavar="T",
+                    help="With --log-decisions, for training games: a game ends once the mean of both "
+                         "players' win estimates passes T (tools/decided_games.py; 0: never).")
+    ap.add_argument("--play-out", type=float, default=1.0, metavar="SHARE",
+                    help="With --stop-decided: this share of the games, the first ones, is played to "
+                         "the end all the same.")
     ap.add_argument("--view-refresh", choices=("incremental", "full"), default="incremental",
                     help="How a game's simulator refreshes its view after each command: rebuilding "
                          "only what the command changed (wesnoth_core.ViewCache) or the whole view; "
@@ -799,6 +806,9 @@ def main(argv: List[str]) -> int:
         if not args.log_decisions:
             ap.error("--log-memories keeps the memory of each logged decision: it needs --log-decisions")
         args.server_memory = False
+    if args.stop_decided and not (args.log_decisions and 0 < args.stop_decided < 1 and 0 < args.play_out <= 1):
+        ap.error("--stop-decided takes an estimate between 0 and 1, reads it from the players' decision logs "
+                 "(--log-decisions), and leaves a share of the games to be played out (--play-out)")
     if args.log_decisions:
         _why = decision_log_refusal((("a", args.spec_a, sims_a, args.raw_temperature_a),
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
@@ -1018,6 +1028,9 @@ def main(argv: List[str]) -> int:
             raise SystemExit(
                 f"{f.name} was played with a {prev.get('max_actions_per_side')}-action cap per "
                 f"side, this run with {_cap}: the cap is a second horizon -- fresh outdir.")
+        _why = stop_refusal(f.name, prev, args.stop_decided)
+        if _why is not None:
+            raise SystemExit(_why)
         if bool(prev.get("decisions_logged", False)) != args.log_decisions:
             raise SystemExit(
                 f"{f.name} was played with decisions_logged={bool(prev.get('decisions_logged', False))} "
@@ -1276,6 +1289,10 @@ def main(argv: List[str]) -> int:
             cmd.append("--log-decisions")
         if args.log_memories:
             cmd.append("--log-memories")
+        if args.stop_decided:
+            cmd += ["--stop-decided", str(args.stop_decided)]
+            if i < played_out(args.games, args.play_out):
+                cmd.append("--play-out")
         if servers:
             # The servers' effective precision, stated explicitly so
             # the game records what ran (elo_eval_game checks it
@@ -1354,6 +1371,7 @@ def main(argv: List[str]) -> int:
              # aborted every resume of a cuda outdir (2026-09-04 review).
              "mcts_batch": args.mcts_batch_size,
              "decisions_logged": bool(args.log_decisions),
+             "stop_decided": args.stop_decided or None,
              "infer_bf16": (shared_bf16 if servers
                             else _effective_precision(args, "infer_bf16")),
              "infer_compile": (bool(args.compile_packed) if servers

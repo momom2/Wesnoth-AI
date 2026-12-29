@@ -39,6 +39,10 @@ GROUP_ORDER = ("encoder", "trunk", "actor_head", "type_head", "target_proj", "we
                "belief_head", "gbc_heads", "moves_left_head") + MEMORY_GROUPS
 
 
+# The groups that learn from losses of their own: the policy's gradient is the others'.
+OWN_LOSS = ("value_head", "belief_head")
+
+
 def group_of(name: str) -> str:
     """The group of a namespaced parameter name."""
     for group, claims in PARAM_GROUPS:

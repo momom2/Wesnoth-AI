@@ -22,6 +22,7 @@ from typing import Dict, Optional
 from wesnoth_ai.classes import GameState
 from wesnoth_ai.game_core import snapshot_view
 from wesnoth_ai.stage_timing import current as current_timer, stage
+from tools.decided_games import DecidedGame
 from tools.selfplay_game import _update_closest_approach, _would_recruit_bounce
 from wesnoth_ai.transformer_policy import TransformerPolicy
 from tools.game_record import note_search_outcomes
@@ -104,6 +105,7 @@ def _play_one_eval_game(
     pair_b: _PolicyPair,
     *,
     game_label: str,
+    decided: Optional[DecidedGame] = None,
 ) -> GameResult:
     """Drive `sim` to completion. On each step the acting side is
     looked up in `(pair_a, pair_b)` -- one of them owns side 1, the
@@ -111,6 +113,9 @@ def _play_one_eval_game(
 
     No training. Pending Transitions are dropped at game end so the
     policies' internal queues stay clean for the next game.
+
+    `decided` ends the game once both players' estimates agree on the
+    winner; they log their decisions.
     """
     by_side: Dict[int, _PolicyPair] = {pair_a.side: pair_a,
                                        pair_b.side: pair_b}
@@ -188,6 +193,10 @@ def _play_one_eval_game(
         with stage("bookkeeping"):
             note_search_outcomes(sim, actor.policy, game_label, commands_before)
             _update_closest_approach(sim.gs, closest_approach)
+            if decided is not None and not sim.done:
+                winner = decided.winner(acting_side, actor.policy.last_value(game_label), commands_before)
+                if winner is not None:
+                    sim.end_as_decided(winner)
         if timer is not None:
             timer.end_decision()
 

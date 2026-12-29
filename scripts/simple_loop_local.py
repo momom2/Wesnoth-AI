@@ -12,7 +12,8 @@ One round is one optimizer step:
    no end_turn offset, its decisions logged (tools/run_elo_batch.py, the
    local pool of scripts/match_local.py): --past-games of them against one
    past self, drawn uniformly from the pool, the rest against itself. The
-   pool is the start network and every checkpoint a match has read. A
+   pool is the start network, those that --past-from names, and every
+   checkpoint a match has read. A
    game killed past its time limit (`play_limits`: GAME_TIMEOUT_MIN
    minutes, or the play's time budget when that is shorter) leaves no
    record and is missing: a set short of more than LOST_MAX games is
@@ -20,6 +21,10 @@ One round is one optimizer step:
    --sets-at-once the two sets are played at the same time, on three
    servers. The play's seeds, command line and limits are in
    scripts/simple_loop_play.py.
+   Under --stop-decided a game ends once both sides' estimates call it
+   decided, but for a share of them (tools/decided_games.py); a warning
+   in warnings.log says when the games played on show those estimates to be
+   surer than they are right.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -28,15 +33,24 @@ One round is one optimizer step:
    counting for --lam times the one before it (generalised advantage
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
-   side's latest one, sign turned. Under --played-memories the
+   side's latest one, sign turned. Under --opponent-edge the estimates of
+   the games against a past self know how much better than it the network
+   is, by those games' results. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
    and not two. A pass starts at the loss scale at which the round before's
    ended (tools/pg_loss_scale.py). The pass's exact checks (every logged decision trained, the
    replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
-   state carried from round to round. A gradient that is not finite stops
-   the run.
+   state carried from round to round. Under --natural-kl the policy's part
+   is a natural step of that KL a decision instead, which the pass makes at
+   its end: from the metric that the gradients of the rounds before tell
+   (wesnoth_ai/natural_step.py), at first those of --natural-from, corrected
+   by --natural-products products with the policy's own Fisher matrix, each
+   over as many game-sides as --natural-games games have, its length read on
+   as many more, the past selves' sides first, from which the gradient has
+   nothing (tools/pg_game_pass.py). The value head keeps Adam. A gradient
+   that is not finite stops the run.
 
 Before the first round and after every --match-every rounds,
 scripts/match_local.py reads the network as it trains (--sampled-candidate:
@@ -103,8 +117,8 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --recompute-layers-from, --turn-rows and
---pass-workers not under a pass's partial save), round_0007/ (games_self/,
+other options may change, --lam, --both-estimates, --opponent-edge, --recompute-layers-from,
+--turn-rows and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -145,6 +159,7 @@ from scripts.simple_loop_play import (  # noqa: E402
 )
 from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
 from tools import reference_player  # noqa: E402
+from tools.decided_games import tally, too_sure  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
 
 GAMES = 128                 # a round's games (user ruling 2026-11-17, a number to revise)
@@ -155,6 +170,7 @@ KILL_SE = 3.0               # the kill criterion's standard errors
 BLOWUP_FACTOR = 10.0        # the blow-up warning's factor over the median norm
 BLOWUP_MIN_ROUNDS = 5       # rounds of norms before the warning reads
 KEEP_LATEST = 2             # rounds whose checkpoints are kept beside the pool's
+EARLIER = 10_000            # the pool numbers the networks of --past-from from here on, past every round of this run
 PLAYED_MEMORIES = "games_*/*.memory.npy*"   # in a round's directory (tools/memory_log.py), a half-written one too
 JOBS = 96                   # games in flight (scripts/match_local.py's pool)
 WORKER_GAMES = 8
@@ -368,7 +384,8 @@ class Loop:
         budget, limit = play_limits(self.a.play_cut_min)
         cmds = [play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, round_dir(self.out, k) / f"games_{name}", games,
                           seed_base, self.a.jobs, self.a.worker_games, limit, self.a.max_batch,
-                          self.a.played_memories) + ["--time-budget-min", str(budget)]
+                          self.a.played_memories, self.a.stop_decided, self.a.play_out)
+                + ["--time-budget-min", str(budget)]
                 for name, label_b, spec_b, games, seed_base in sets]
         rc = None
         if self.a.sets_at_once and len(sets) > 1:
@@ -420,8 +437,14 @@ class Loop:
         play_s = time.time() - t_play
 
         part = f"r{k:04d}_pass"
-        grad = d / "grad.pt"
+        grad, state = d / "grad.pt", round_dir(self.out, k - 1) / "adam.pt"
         t_pass = time.time()
+        if self.a.natural_kl and k == 1 and not state.exists():
+            cmd = ["tools/pg_adam_step.py", "--checkpoint", str(theta), "--lr", str(self.a.lr), "--state-out", str(state),
+                   "--begin-metric", *map(str, sorted(self.a.natural_from.glob("*.pt")))]
+            rc = self.runner(self.out, "the metric's start", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
+            if rc != 0:
+                self.fail(f"the metric's start ended rc={rc}")
         if not self.steps.done(part):
             dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
             before = round_dir(self.out, k - 1) / "grad.json"
@@ -430,11 +453,15 @@ class Loop:
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
                     "--lam", str(self.a.lam)]
                    + (["--both-estimates"] if self.a.both_estimates else [])
+                   + (["--opponent-edge"] if self.a.opponent_edge else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
                    + (["--loss-scale-from", str(before)] if before.exists() else [])
+                   + (["--natural-kl", str(self.a.natural_kl),
+                       "--natural-state", str(state), "--natural-products", str(self.a.natural_products),
+                       "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
@@ -454,10 +481,9 @@ class Loop:
             if any(g["scale"] is not None and g["scale"] < 1.0 for g in reading["groups"]):
                 self.warn(f"round {k}: a group's gradient ran at a loss scale under 1 "
                           f"({min(g['scale'] for g in reading['groups']):g}): fp16's range is short")
-            state = round_dir(self.out, k - 1) / "adam.pt"
             cmd = (["tools/pg_adam_step.py", "--checkpoint", str(theta), "--grad", str(grad), "--lr", str(self.a.lr),
                     "--out", str(d / "pi.pt"), "--state-out", str(d / "adam.pt")]
-                   + (["--state", str(state)] if k > 1 else []))
+                   + (["--state", str(state)] if k > 1 or self.a.natural_kl else []))
             self.steps.check_stop(f"round {k} step")
             rc = self.runner(self.out, f"round {k} step", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
             if rc != 0:
@@ -468,22 +494,29 @@ class Loop:
             weight = reading.get("weight") or {}
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
+                    **({"opponents": weight["opponents"]} if weight.get("opponents") else {}),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
                     "decisions": reading["decisions"], "grad_norm": reading["norm"],
                     "grad_norm_by_group": reading.get("norm_by_group"),
                     "update_norm": step["update_norm"], "replay_kl": reading["replay"]["kl"],
+                    **({"natural": step["natural"]} if step.get("natural") else {}),
                     "value_cross_entropy": reading["value"]["cross_entropy"],
                     "value_squared_error": reading["value"]["squared_error"],
                     "pass_decisions_per_second": reading["rate"]["decisions_per_second"],
                     "peak_memory_mb": reading["peak_memory_mb"],
                     "overflows": (reading["loss_scale"] or {}).get("overflows"),
+                    **({"decided": tally(d.glob("games_*/game_*.json"))} if self.a.stop_decided else {}),
                     "play_seconds": round(play_s), "pass_seconds": round(pass_s), "warning": why}
             if not any(p["round"] == k for p in self.progress()):     # a step run again writes no second line
                 with open(self.out / "progress.jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps(line) + "\n")
             self.steps.mark(part)
+            why = self.a.stop_decided and too_sure([p["decided"] for p in self.progress() if p.get("decided")],
+                                                   self.a.stop_decided)
+            if why:
+                self.warn(f"round {k}: {why}")
             log(self.out, f"round {k} done: {reading['game_sides']} game-sides, {reading['decisions']} decisions, "
                           f"gradient norm {reading['norm']:.4g}, update norm {step['update_norm']:.4g}, value CE "
                           f"{reading['value']['cross_entropy']:.4f}, play {play_s:.0f} s, pass {pass_s:.0f} s")
@@ -564,8 +597,10 @@ class Loop:
             tmp = d / "pi.pt.tmp"
             shutil.copyfile(self.a.start, tmp)
             os.replace(tmp, d / "pi.pt")
-            _write_json(self.out / "pool.json", [{"step": 0, "checkpoint": str(d / "pi.pt"),
-                                                  "sha256": file_sha256(d / "pi.pt")}])
+            earlier = _read_json(self.a.past_from, []) if self.a.past_from else []
+            _write_json(self.out / "pool.json",
+                        [{"step": 0, "checkpoint": str(d / "pi.pt"), "sha256": file_sha256(d / "pi.pt")}]
+                        + [{**m, "step": EARLIER + i} for i, m in enumerate(earlier)])
             self.steps.mark("r0000_step")
 
     def run(self) -> int:
@@ -617,14 +652,30 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--out", type=Path, required=True, help="the run's directory (resumed when it exists)")
     ap.add_argument("--start", type=Path, required=True, help="the network the run starts from")
     ap.add_argument("--lr", type=float, required=True, help="the learning rate (a change is a numbered departure)")
+    ap.add_argument("--natural-kl", type=float, default=0.0, metavar="KL",
+                    help="the policy takes a natural step of this KL a decision each round, and --lr moves the value head "
+                         "alone (0: Adam's step for all; a change is a numbered departure)")
+    ap.add_argument("--natural-from", type=Path, default=None, metavar="DIR",
+                    help="with --natural-kl: gradients of earlier rounds of the same network (grad_*.pt, each with its "
+                         "pass's .json), from which the first step takes its metric")
+    ap.add_argument("--natural-products", type=int, default=4, metavar="N",
+                    help="with --natural-kl: products with the policy's Fisher matrix that a step is solved with")
+    ap.add_argument("--natural-games", type=int, default=8, metavar="N",
+                    help="with --natural-kl: games each product is taken over, and as many more that read the step's KL")
     ap.add_argument("--lam", type=float, default=1.0,
                     help="the pass's weight: each later change of the value estimate counts for this much of the "
                          "one before it (1: the result less the estimate; a change is a numbered departure)")
     ap.add_argument("--both-estimates", action="store_true",
                     help="the pass's value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned (a change is a numbered departure)")
+    ap.add_argument("--opponent-edge", action="store_true",
+                    help="in a round's games against a past self the pass's value estimates know how much better than it "
+                         "the network is, by those games' results (a change is a numbered departure)")
     ap.add_argument("--games", type=int, default=GAMES)
     ap.add_argument("--past-games", type=int, default=PAST_GAMES)
+    ap.add_argument("--past-from", type=Path, default=None, metavar="POOL",
+                    help="read at the first start: a file like a run's pool.json, whose networks are past selves from the "
+                         "first round on (earlier lines of this network, or others that play as well)")
     ap.add_argument("--match-every", type=int, default=MATCH_EVERY)
     ap.add_argument("--match-games", type=int, default=MATCH_GAMES)
     ap.add_argument("--early-match", type=int, default=0, help="one more match after this round (0: none)")
@@ -641,6 +692,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--played-memories", action="store_true",
                     help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
                          "and the pass walks back over them with one forward a decision, not two")
+    ap.add_argument("--stop-decided", type=float, default=0.0, metavar="T",
+                    help="a round's game ends once the mean of both sides' win estimates passes T, which then stands "
+                         "for its result (tools/decided_games.py; 0: none does; a change is a numbered departure)")
+    ap.add_argument("--play-out", type=float, default=0.2, metavar="SHARE",
+                    help="with --stop-decided: the share of a round's games that is played to the end all the same")
     ap.add_argument("--sets-at-once", action="store_true",
                     help="a round's games against itself and those against its past self are played at the same time")
     ap.add_argument("--pass-workers", type=int, default=6)
@@ -687,6 +743,14 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lr must be positive")
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
+    if args.natural_kl < 0 or bool(args.natural_kl) != (args.natural_from is not None and any(args.natural_from.glob("*.pt"))):
+        ap.error("--natural-kl goes with --natural-from, a folder of earlier rounds' gradients")
+    if args.past_from is not None and not all(Path(m["checkpoint"]).is_file() for m in _read_json(args.past_from, [{"checkpoint": ""}])):
+        ap.error("--past-from names a file like pool.json, whose networks are all there")
+    if args.natural_products < 1 or args.natural_games < 1:
+        ap.error("--natural-products and --natural-games are 1 at least")
+    if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
+        ap.error("--stop-decided is an estimate under 1, and --play-out a share over 0")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
     if not args.play_cut_min > PLAY_DRAIN_MIN:
@@ -717,10 +781,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         below_normal_priority()
     if args.keep_awake:
         keep_awake()
-    log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}"
-                  f"{' over both sides estimates' if args.both_estimates else ''}, "
+    log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}"
+                  f"{f' and a natural step of KL {args.natural_kl:g} for the policy' if args.natural_kl else ''}"
+                  f", lambda {args.lam:g}"
+                  f"{' over both sides estimates' if args.both_estimates else ''}"
+                  f"{' that know the opponent' if args.opponent_edge else ''}, "
                   f"{args.games} games a round "
-                  f"({args.past_games} against a past self), a match every {args.match_every} rounds, python "
+                  f"({args.past_games} against a past self), "
+                  + (f"ended at an estimate of {args.stop_decided:g} but for {args.play_out:g} of them, "
+                     if args.stop_decided else "")
+                  + f"a match every {args.match_every} rounds, python "
                   f"{args.python}, tools {args.tools_python}"
                   + (f", the pass's copies in the kernels' queue on {args.order_test}" if args.copies_in_queue else ""))
     loop = Loop(args)

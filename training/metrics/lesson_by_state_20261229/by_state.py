@@ -4,7 +4,7 @@
     python by_state.py read TREE OUT.npz                        the tables
 
 Both are read along directions of the policy whose score each stored decision gives: a sharper law (log p(a) + entropy) and a higher
-weight of one kind of action (1 if it was taken, less its probability). TREE holds `both_sides_estimates` and `turns_in`.
+weight of one kind of action (1 if it was taken, less its probability). TREE is the code at 99fbfb95.
 """
 import gzip
 import json

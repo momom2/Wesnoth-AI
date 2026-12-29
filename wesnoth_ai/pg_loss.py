@@ -104,6 +104,17 @@ def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
     return -((1.0 - upper) * at_lo + upper * at_hi)
 
 
+def result_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+    """[B]: `value_cross_entropy` against each row's result z, which may also
+    be a chance: a z that is no result (none of -1, 0 and 1) stands for a game
+    won with the probability (1 + z) / 2 and lost otherwise, whose law lies on
+    the ends of the atoms. As a point between them it would be a result that
+    no game has."""
+    logp = torch.log_softmax(logits, dim=-1)
+    ends = -((1 + z) * logp[:, -1] + (1 - z) * logp[:, 0]) / 2
+    return torch.where((z == 0) | (z.abs() == 1), value_cross_entropy(logits, z), ends)
+
+
 # What a pass adds up over its decisions, in this order: the differences between the logged log probabilities
 # and its own (their absolute values, the largest of these, their sum, their squares), the value head's
 # cross-entropies and the squared errors of its expectation.
@@ -122,7 +133,7 @@ def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: t
     loss = -(w * lp).sum()
     ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
     if value_logits is not None:
-        rows = value_cross_entropy(value_logits.float(), z)
+        rows = result_cross_entropy(value_logits.float(), z)
         loss = loss + rows.sum()
         ce = rows.detach().double()
     with torch.no_grad():
@@ -164,6 +175,61 @@ def both_sides_estimates(own: Sequence[Tuple[int, float]], other: Sequence[Tuple
             k += 1
         out.append(v if latest is None else 0.5 * (v - latest))
     return out
+
+
+# An estimate is taught on a network's games against itself and knows nothing of
+# its opponent. Of what the better player has at a game's start over what the
+# estimate says, in the log-odds of winning, exp(-t / EDGE_TURNS) is left at its
+# turn t: the rest has been played out into what the estimate reads
+# (docs/design_constants.md).
+EDGE_TURNS = 9.0
+# One standard deviation of an edge before any game is seen, some 350 Elo. It
+# tells nothing beside hundreds of games, and keeps a few that were all won from
+# asking for an endless edge.
+EDGE_PRIOR = 2.0
+SURE = 1.0 - 1e-6                         # an estimate of a certain result has no finite log-odds
+
+
+def _log_odds(v: Sequence[float]) -> np.ndarray:
+    """The log-odds of winning of estimates in -1..1."""
+    return 2.0 * np.arctanh(np.clip(np.asarray(v, dtype=np.float64), -SURE, SURE))
+
+
+def _edge_left(turns: Sequence[int]) -> np.ndarray:
+    return np.exp(-np.asarray(turns, dtype=np.float64) / EDGE_TURNS)
+
+
+def own_turns(places: Sequence[int]) -> List[int]:
+    """The player's own turn, from 0, that each of its decisions belongs to,
+    from their places in the game's log: a turn is a run that no decision of
+    the other side breaks."""
+    return np.cumsum(np.diff(places, prepend=places[0]) > 1).tolist()
+
+
+def with_edge(v: Sequence[float], turns: Sequence[int], edge: float) -> List[float]:
+    """The estimates `v` (-1..1) as they are for a player who is better than its
+    opponent by `edge`, the log-odds of winning that this adds at the game's
+    start (under 0: worse). `turns`: the player's own turn that each belongs to,
+    from 0."""
+    return np.tanh(0.5 * (_log_odds(v) + edge * _edge_left(turns))).tolist()
+
+
+def fitted_edge(v: Sequence[float], turns: Sequence[int], won: Sequence[float], counts: Sequence[float]) -> float:
+    """The `edge` under which `with_edge`'s estimates best tell the results of
+    some games against one opponent: the likeliest one, by EDGE_PRIOR and by the
+    chance they give what happened. Per estimate: whether its player won (0..1),
+    and how much it counts."""
+    x, left = _log_odds(v), _edge_left(turns)
+    won, counts = (np.asarray(a, dtype=np.float64) for a in (won, counts))
+    edge, stiff = 0.0, EDGE_PRIOR ** -2
+    for _ in range(100):
+        chance = 1.0 / (1.0 + np.exp(-(x + edge * left)))
+        step = ((counts * left * (won - chance)).sum() - stiff * edge) / (
+            (counts * left ** 2 * chance * (1.0 - chance)).sum() + stiff)
+        edge += float(np.clip(step, -1.0, 1.0))
+        if abs(step) < 1e-9:
+            break
+    return edge
 
 
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:

@@ -61,6 +61,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from tools.decided_games import worth  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of, side_counts  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, KIND_RECRUIT, PackedMasks  # noqa: E402
@@ -382,14 +383,15 @@ def _record_facts(path: str) -> Dict[int, dict]:
     memory its player recorded (tools/elo_eval_game.py), and the checkpoint,
     memory reset, serving precision and result its match result names (None
     without a result). `z` is the side's result as the match result gives
-    it (+1 a win, -1 a loss, 0 a game without a winner) and `winner` the
+    it (+1 a win, -1 a loss, 0 a game without a winner; of a game ended as
+    decided its chances then, tools/decided_games.py) and `winner` the
     record's own winning side, for a reader to hold against it."""
     record = Path(path)
     rec = read_record(record)
     counts = side_counts(decisions_of(rec))
     players = {int(p.get("side", 0)): p for p in rec.get("players", {}).values()}
     res = json.loads(result_path(record).read_text(encoding="utf-8")) if result_path(record).is_file() else None
-    z_a = None if res is None else {"win": 1.0, "loss": -1.0}.get(res.get("outcome_a") or "", 0.0)
+    z_a = None if res is None else {"win": 1.0, "loss": -1.0}.get(res.get("outcome_a") or "", 0.0) * worth(res)
     facts = {}
     for side in (1, 2):
         player = players.get(side, {})
@@ -433,6 +435,21 @@ def record_facts(paths: Dict[str, Path], workers: int = 0,
     finally:
         if own is not None:
             own.shutdown()
+
+
+def _estimates(path: str) -> Dict[int, List[Tuple[int, float]]]:
+    out: Dict[int, List[Tuple[int, float]]] = {1: [], 2: []}
+    for i, d in enumerate(decisions_of(read_record(Path(path)))):
+        out[d.side].append((i, float(d.v)))
+    return out
+
+
+def logged_estimates(paths: Dict[str, Path], pool: Optional[ProcessPoolExecutor] = None) -> Dict[GameSide, List[Tuple[int, float]]]:
+    """(its place in the game's log, the logged value estimate) of each
+    decision of both sides of every game, read by `pool` (none: here)."""
+    games = sorted(paths)
+    read = (map if pool is None else pool.map)(_estimates, [str(paths[g]) for g in games])
+    return {GameSide(g, side): x for g, of in zip(games, read) for side, x in of.items()}
 
 
 def side_lengths(facts: Dict[str, Dict[int, dict]]) -> Dict[GameSide, int]:

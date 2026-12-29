@@ -30,8 +30,8 @@ AT_ONCE = "scripts/simple_loop_play.py"     # this program, in a runner's comman
 AND = "--and"                               # between the sets it plays at the same time
 SLOTS = 64                  # the memory both players play at (configs/reference_player.json's)
 SEED_BASE = 100_000_000     # clear of the earlier rounds' seeds (10M + k * 1M, 39 rounds planned: under 50M)
-ROUND_SEEDS = 1000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +500
-PAST_SEED_OFFSET = 500
+ROUND_SEEDS = 2000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +1000
+PAST_SEED_OFFSET = 1000
 LOST_MAX = 2                # games a round may lack (a failed slot, a game killed past its time)
 # A game of the play is killed past this many minutes, which bounds a hung
 # one. run_elo_batch's own limit, 20, would cut the larger shape's longest
@@ -74,7 +74,7 @@ def play_limits(cut_min: float) -> Tuple[float, float]:
 
 def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
               jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0,
-              log_memories: bool = False) -> List[str]:
+              log_memories: bool = False, stop_decided: float = 0.0, play_out: float = 1.0) -> List[str]:
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
@@ -82,7 +82,9 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
     game_timeout_min minutes (`play_limits`). `max_batch` caps the
     positions of one forward (0: the games in flight, the tool's
     default). `log_memories`: the memory each decision read is kept too
-    (tools/memory_log.py)."""
+    (tools/memory_log.py). `stop_decided`: the estimate past which a game
+    ends as decided, but for the share `play_out` of them
+    (tools/decided_games.py; 0: none does)."""
     return ([PLAYER, "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
@@ -90,7 +92,8 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
              "--per-game-timeout-min", f"{game_timeout_min:g}", "--seed-base", str(seed_base)] + POOL
             + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
             + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else [])
-            + (["--log-memories"] if log_memories else []))
+            + (["--log-memories"] if log_memories else [])
+            + (["--stop-decided", str(stop_decided), "--play-out", str(play_out)] if stop_decided else []))
 
 
 def at_once(sets: List[List[str]]) -> List[str]:

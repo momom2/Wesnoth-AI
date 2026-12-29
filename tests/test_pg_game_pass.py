@@ -675,6 +675,68 @@ def test_the_weight_can_read_both_sides_estimates(tmp_path):
     assert weight["mean_square_at_1"] == pytest.approx(alone["weight"]["mean_square_at_1"])
 
 
+@needs_core
+def test_in_a_game_against_another_network_the_estimates_know_the_opponent(tmp_path):
+    """With `opponent_edge` the weights of a game against another network are
+    those of its estimates moved by the edge that these games' results tell,
+    turn by turn, and so is an estimate that stands for a result. A game of the
+    network against itself keeps its weights. The pass records the edge."""
+    from tools.game_record import GameRecordLog
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_positions import read_record, result_path
+    from wesnoth_ai.pg_loss import EDGE_TURNS, fitted_edge
+    games, records, z = _games_with_results(tmp_path)
+    for name in ("g1", "g2"):                                    # their sides B are another network's
+        told = result_path(records[games.names[name]])
+        told.write_text(json.dumps({**json.loads(told.read_text(encoding="utf-8")), "checkpoint_sha256_b": "0" * 64}),
+                        encoding="utf-8")
+    rng = np.random.default_rng(4)
+    for path in records.values():
+        rec = read_record(path)
+        for d in rec["decisions"]:
+            d["v"] = float(rng.uniform(-0.9, 0.9))
+        path.unlink()
+        GameRecordLog(path).write(rec)
+    lam = 0.9
+    plain, knows = (GamePass(games.checkpoint, records, CPU, GamePassConfig(both_estimates=True, lam=lam, opponent_edge=on))
+                    for on in (False, True))
+    try:
+        apart = [g for g in knows.sides if (g.file, 3 - g.side) not in {(s.file, s.side) for s in knows.sides}]
+        assert len(apart) == 2 and len(knows.sides) == 4 and not plain.edges
+        said, turns, won, counts, moved = [], [], [], [], {}
+        for g in apart:                                          # the edge, by code of the test's own
+            rows, others = knows.loader.side(g.file, g.side), knows.loader.side(g.file, 3 - g.side)
+            turn = [0]                                           # one more wherever the other side decided in between
+            for before, p in zip(rows, rows[1:]):
+                turn.append(turn[-1] + any(before.index < o.index < p.index for o in others))
+            v = _both(rows, others)
+            first = [i for i in range(len(rows)) if i == 0 or turn[i] != turn[i - 1]]
+            said += [v[i] for i in first]
+            turns += [turn[i] for i in first]
+            won += [(1 + z[(g.file, g.side)]) / 2] * len(first)
+            counts += [1 / len(first)] * len(first)
+            moved[g] = (v, turn)
+        edge = fitted_edge(said, turns, won, counts)
+        assert abs(edge) > 0.01 and list(knows.opponents.values()) == [{"edge": pytest.approx(edge), "games": len(apart)}]
+
+        def by_hand(v, turn):
+            return [math.tanh(math.atanh(a) + 0.5 * edge * math.exp(-t / EDGE_TURNS)) for a, t in zip(v, turn)]
+        for g in knows.sides:
+            rows = knows.loader.side(g.file, g.side)
+            mine = knows._weights(g, rows)
+            if g not in moved:
+                assert mine == plain._weights(g, rows)
+                continue
+            v = by_hand(*moved[g])
+            assert mine == pytest.approx(_blend(v, z[(g.file, g.side)], lam))
+            assert mine != pytest.approx(plain._weights(g, rows), abs=1e-3)
+            knows.z[g] = 0.93                                    # as if the game had ended as decided
+            assert knows._weights(g, rows) == pytest.approx(_blend(v, by_hand([0.93], moved[g][1][-1:])[0], lam))
+    finally:
+        plain.loader.close()
+        knows.loader.close()
+
+
 def test_an_estimate_is_averaged_with_the_other_sides_latest_one():
     """The own estimate alone before the other side has decided anything,
     then the mean with the other side's last one before the decision, its
@@ -821,6 +883,8 @@ def test_under_copies_in_queue_the_pass_starts_only_with_the_modes_settings(tmp_
     mode's it goes on to its checkpoint."""
     from scripts.local_machine import COPIES_IN_QUEUE, RUNTIME_MODE_SETTINGS, tool_env
     from tools.pg_game_pass import main
+    from wesnoth_ai import host_copy
+    monkeypatch.setattr(host_copy, "_copies_run", False)                        # put back after the test
     argv = ["--checkpoint", str(tmp_path / "none.pt"), "--games", str(tmp_path), "--out", str(tmp_path / "grad.pt"),
             "--device", "cpu", COPIES_IN_QUEUE]
     for k in RUNTIME_MODE_SETTINGS:

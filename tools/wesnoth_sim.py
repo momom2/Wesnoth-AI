@@ -1261,6 +1261,11 @@ class WesnothSim:
             raise AssertionError(f"sim invariant: {bad} (after cmd={after_cmd!r}, "
                                  f"turn={self.turn_number})")
 
+    def end_as_decided(self, winner: int) -> None:
+        """The game ends here, won by `winner` by its players' estimates
+        (tools/decided_games.py)."""
+        self.done, self.winner, self.ended_by = True, int(winner), "decided"
+
     def _check_game_over(self) -> None:
         if self.done:
             return

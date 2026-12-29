@@ -147,10 +147,11 @@ def game_stem(side_a: int, seed: int) -> str:
 
 def selfplay_games(checkpoint: Path, out_dir: Path, slots: Sequence[Tuple[int, int]],
                    refuse: Optional[Mapping[int, Sequence[int]]] = None,
-                   max_turns: int = MAX_TURNS) -> Dict[str, Path]:
+                   max_turns: int = MAX_TURNS, extra: Sequence[str] = ()) -> Dict[str, Path]:
     """Each (side A's side, seed) of `slots` played into `out_dir` as a
     stage 1 match plays it (module docstring), the recruit decisions of
-    `refuse[seed]` refused; {stem: record path}."""
+    `refuse[seed]` refused, with the further options `extra`; {stem: record
+    path}."""
     import tools.elo_eval_game as eg
     from wesnoth_ai.rules.scenario_pool import random_setup
     refuse = refuse or {}
@@ -163,7 +164,7 @@ def selfplay_games(checkpoint: Path, out_dir: Path, slots: Sequence[Tuple[int, i
                 "--memory-a", str(SLOTS), "--memory-b", str(SLOTS), "--max-turns", str(max_turns),
                 "--device", "cpu", "--inference-address-a", transport.address,
                 "--inference-address-b", transport.address, "--no-infer-bf16", "--no-infer-compile",
-                "--no-infer-packed-trunk", "--log-decisions", "--log-memories"]
+                "--no-infer-packed-trunk", "--log-decisions", "--log-memories", *extra]
         with ExitStack() as patches:
             patches.enter_context(mock.patch.object(eg, "_shared_client", lambda address: transport))
             patches.enter_context(mock.patch.object(eg, "random_setup",

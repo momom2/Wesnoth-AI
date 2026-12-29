@@ -1,7 +1,7 @@
 # The small network's line: what was read beside its matches
 
-The run and its results: `docs/small_main_prereg_20261229.md`. The programs of its steps lie in this folder on the branch
-`exp/line-draw` until that is merged. Written on 2026-12-29 at 12:51.
+The run and its results: `docs/small_main_prereg_20261229.md`. The programs of its steps that this folder
+lacks are at commit fc44b637, with the code they ran on (`git show fc44b637:<path>`). Written on 2026-12-29 at 12:51.
 
 ## λ over the days
 

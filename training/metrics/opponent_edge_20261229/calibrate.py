@@ -5,7 +5,7 @@
                                                              of each game against itself; on 3 processes
     python calibrate.py read TREE OUT.npz                    the tables
 
-TREE has `with_edge` (branch exp/board-turn).
+TREE is the code at 99fbfb95.
 """
 import json
 import sys

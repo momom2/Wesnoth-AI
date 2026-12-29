@@ -10,7 +10,7 @@ turns drawn one after another. For a line's rounds, from each round's own draw, 
 
     python chain_weights.py TREE RUN BANK FIRST-LAST
 
-TREE has the code with the draw (branch exp/board-turn), RUN the line's folder, BANK its kept gradients and networks. On the
+TREE is the code at 99fbfb95, with the draw, RUN the line's folder, BANK its kept gradients and networks. On the
 processor, some 10 s a round. It says whether the draw made is the round's own.
 """
 import json

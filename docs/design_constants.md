@@ -44,6 +44,7 @@ defended by experiment, the experiment goes in BACKLOG.md.
 - [`_T_CRIT` (tools/plan_tournament.py)](#_t_crit--2-337-3-20-4-172-5-161-toolsplan_tournamentpy)
 - [Search tempo bonus: `tempo_bonus`](#search-tempo-bonus-tempo_bonus-2026-09-04-default-is-00)
 - [Activation bytes per token (tools/sequence_timing.py)](#activation-bytes-per-token-toolssequence_timingpy-2026-10-13)
+- [The natural step's KL](#the-natural-steps-kl-0003-2026-12-29)
 
 ---
 
@@ -406,3 +407,29 @@ Too low a figure keeps more steps than fit: the step runs out of device
 memory. Too high keeps fewer: slower, never wrong. Whichever figure is
 used, the numbers trained are the same (the recomputation restores the
 random state its forward drew from).
+
+## The natural step's KL: 0.003 (2026-12-29)
+
+`scripts/simple_loop_local.py --natural-kl 0.003`, for rounds of 1,000 games of the small network. A step of KL x a decision
+along a round's lesson gains a sqrt(x) - c x Elo:
+
+- a, the lesson's slope in Elo a root nat, is read by the gradients of other rounds: 16.6 ± 2.5 over the line `small_main`,
+  12.1 ± 8.3 over `small_ends`, and 20 is expected since the estimates know the opponent (`docs/board_turn_prereg_20261229.md`).
+- c = 182 ± 52 Elo a nat, what a step costs that is only noise: two networks with noise steps of a known KL, 1,600 games each
+  (`training/metrics/natural_step_20261229/README.md`).
+
+The gain is largest at x = (a / 2c)^2, which is 0.0030 for a = 20, and is a^2 / 4c there, 0.55 Elo a round. Between slopes of
+12 and 24 a KL of 0.003 loses at most 0.1 Elo a round against the best one. The gain is flat around the best: a step of half or twice that KL keeps 0.91 or 0.83 of it. For another size of round a goes
+with the root of its game-sides while the lesson is mostly noise, and so the KL with their number.
+
+## How long an edge lasts: `EDGE_TURNS = 9.0` (2026-12-29)
+
+`wesnoth_ai/pg_loss.py`. The value estimate is taught on a network's games against itself. Against a weaker opponent the
+network wins more often than it says, by the most at the start: later the edge already shows in the position. Fitted on the
+7,500 games of the line `small_ends` against 14 past selves (rounds 1 to 15), one number an opponent, each half of the games
+read by the other half's fit: with exp(-t / 9) of the edge left at the player's turn t the log loss a game is 0.4773. Eight or
+ten turns read the same within its error, six 0.0007 ± 0.0002 more, fifteen 0.0009 ± 0.0002, an edge that stays whole 0.0068,
+no edge 0.049 (`training/metrics/opponent_edge_20261229/`).
+
+`EDGE_PRIOR = 2.0`, one standard deviation of an edge in log-odds before any game is seen, is some 350 Elo, about the most
+between two networks of the pool. Beside 500 games it takes 0.015 off an edge of 1.8, the largest there, and less off others.

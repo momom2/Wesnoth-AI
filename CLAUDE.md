@@ -336,6 +336,10 @@ The user's, with dates. Ask before acting against one.
     `turn_cache.py`, what a player
     keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
     laws.
+  - The natural step (`training/metrics/natural_step_20261229/README.md`):
+    `natural_step.py`, the metric that past rounds' gradients tell and a
+    first solution by it; `fisher_solve.py`, its correction by products with
+    the policy's Fisher matrix, which `tools/policy_curvature.py` computes.
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.
@@ -356,7 +360,8 @@ The user's, with dates. Ask before acting against one.
     checkpoint's settings, read without torch);
   - the loop that runs today: `pg_game_pass.py` (a group's backward
     pass; its partial saves in `pg_partial.py`; the memories the play may
-    keep for it in `memory_log.py`), `pg_adam_step.py`, and
+    keep for it in `memory_log.py`; games that end once they are decided in
+    `decided_games.py`), `pg_adam_step.py`, and
     `pg_teach.py` (the larger network's teaching from stored games, from the
     moves played or from the whole laws of a teacher read beside it; the
     averages of its weights, one of which plays the legs' matches, in
