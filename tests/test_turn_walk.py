@@ -313,7 +313,7 @@ def test_a_run_from_before_the_turn_form_goes_on(taught, tmp_path):
             "--probe-games", "0", "--probe-every", "0", "--steps", "1"]
     assert main(args) == 0
     held = json.loads((out / "config.json").read_text(encoding="utf-8"))
-    del held["turn_form"], held["teacher_sha256"]
+    del held["fall_until"], held["turn_form"], held["teacher_sha256"]
     (out / "config.json").write_text(json.dumps(held), encoding="utf-8")
     assert main(args) == 0 and len(_rows(out / "log.jsonl")) == 2
     assert not torch.load(out / "pi.pt", map_location="cpu", weights_only=True).get("turn_form")

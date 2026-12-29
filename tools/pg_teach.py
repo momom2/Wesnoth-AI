@@ -34,8 +34,9 @@ groups taken in a shuffled order.
 **The step.** One Adam step a group (the loop's optimizer,
 tools/pg_adam_step.py: one learning rate for every parameter, no weight
 decay, no clipping), along the group's gradient divided by its decisions.
-The learning rate rises linearly over the first --warmup steps and is
-constant after. The weights of record and the optimizer's moments are
+The learning rate rises linearly over the first --warmup steps. It is constant
+after, or falls along a half cosine to a twentieth at step --fall-until
+(LAST_RATE), where it stays. The weights of record and the optimizer's moments are
 float32 on the CPU; the device holds a copy for the pass.
 
 **The probe.** Before the first step, every --probe-every steps and when
@@ -132,6 +133,7 @@ import argparse
 import hashlib
 import json
 import logging
+import math
 import os
 import random
 import sys
@@ -305,6 +307,8 @@ class TeachPass(GamePass):
         return {"game_sides": len(self.sides), "decisions": int(total["decisions"]), **step_readings(total)}
 
 
+LAST_RATE = 0.05                            # of the learning rate, at --fall-until: the small network's teaching (tools/turn_teach.py)
+
 # What makes a turn's rows: a teacher reads those of the network it teaches.
 READS_ALIKE = ("turn_form", "unit_row_version", "relevant_set_version", "observation_parity", "unit_type_to_id",
                "faction_to_id")
@@ -338,6 +342,7 @@ class TeachConfig:
     packed: Optional[bool] = None           # None: the trunk the forward picks
     probe_games: int = 8                    # games held out for the probe, the first of the sample's order
     probe_every: int = 25                   # steps between two probes (0: no probe)
+    fall_until: int = 0                     # the step by which the learning rate has fallen to LAST_RATE of it (0: it stays)
     turn_form: int = 0                      # the start is made to read a side's turn as one sequence (turn_form_of)
     teacher_sha256: str = ""                # the network whose whole laws are taught ("": the players' moves are)
 
@@ -424,7 +429,7 @@ class Teaching:
         mine = asdict(self.config)
         if path.is_file():
             added = {f.name: f.default for f in fields(TeachConfig)
-                     if f.name in ("turn_form", "teacher_sha256")}
+                     if f.name in ("fall_until", "turn_form", "teacher_sha256")}
             held = {**added, **json.loads(path.read_text(encoding="utf-8"))}      # a run from before they existed
             if held != mine:
                 differ = sorted(k for k in set(held) | set(mine) if held.get(k) != mine.get(k))
@@ -493,7 +498,7 @@ class Teaching:
         c = self.config
         return {**self._head, "model_state": model_state, "encoder_state": encoder_state,
                 "teaching": {"step": self.step, "decisions": self.decisions, "start_sha256": c.start_sha256,
-                             "lr": c.lr, "warmup": c.warmup, "seed": c.seed, "games_digest": c.games_digest}}
+                             "lr": c.lr, "warmup": c.warmup, "fall_until": c.fall_until, "seed": c.seed, "games_digest": c.games_digest}}
 
     def save(self) -> None:
         atomic_save({"checkpoint": self.checkpoint(), "names": self.names, "optimizer": self.opt.state_dict(),
@@ -568,7 +573,11 @@ class Teaching:
 
     def learning_rate(self, step: int) -> float:
         """The learning rate of step `step` (the first is 1)."""
-        return self.config.lr * min(1.0, step / max(1, self.config.warmup))
+        c = self.config
+        if step <= c.warmup or not c.fall_until:
+            return c.lr * min(1.0, step / max(1, c.warmup))
+        part = min(1.0, (step - c.warmup) / max(1, c.fall_until - c.warmup))
+        return c.lr * (LAST_RATE + (1 - LAST_RATE) * 0.5 * (1 + math.cos(math.pi * part)))
 
     def _apply(self, grad: Dict[str, torch.Tensor], decisions: int) -> Dict:
         """One Adam step along `grad` (an ascent direction summed over
@@ -754,6 +763,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--lr", type=float, required=True)
     ap.add_argument("--warmup", type=int, required=True, help="steps of the learning rate's linear rise (0: none)")
+    ap.add_argument("--fall-until", type=int, default=0, metavar="STEP",
+                    help=f"the learning rate falls along a half cosine to {LAST_RATE} of it at this step (0: it stays)")
     ap.add_argument("--seed", type=int, required=True, help="the sample's order")
     defaults = TeachConfig("", 0, "", 0, 0.0, 0)
     ap.add_argument("--chunk-games", type=int, default=defaults.chunk_games)
@@ -798,6 +809,8 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--save-minutes", type=float, default=120.0, help="the state is saved this often")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
+    if 0 < args.fall_until <= args.warmup:
+        ap.error("--fall-until lies after --warmup")
     if not args.lr > 0 or args.warmup < 0 or args.rounds[0] > args.rounds[1]:
         ap.error("--lr must be positive, --warmup not negative, and --rounds FIRST at most LAST")
     if args.keep_layers_under_mb > 0 and args.recompute_layers_from is None:
@@ -812,6 +825,7 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     records, players = round_games(args.run, *args.rounds)
     config = TeachConfig(start_sha256=file_sha256(args.start), games=len(records),
                          games_digest=games_digest(players), seed=args.seed, lr=args.lr, warmup=args.warmup,
+                         fall_until=args.fall_until,
                          chunk_games=args.chunk_games, streams=args.streams, group_decisions=args.group_decisions,
                          slots=args.slots, fp16=args.fp16, packed=True if args.packed_trunk else None,
                          probe_games=args.probe_games, probe_every=args.probe_every, turn_form=args.turn_form,
