@@ -160,6 +160,10 @@ on the 4,080 games of rounds 1001 to 1040, 2,154,901 decisions; `read_lesson.py`
   departure from what was written before the reading (the critic's estimates alone, λ by the rule), taken
   because the rule's λ would throw the gain away and the mean passes the same reading: 28% wrong at λ 0.9
   against 18% today and 25 ± 9% when the running test's lesson was chosen. The mean has nothing to fit.
+- **It has to be read at every decision** (added on 2026-12-29, 01:25). Read at each turn's first decision
+  only, with the players' changes within the turn, it would cost a quarter as much and bring nothing: at λ
+  0.9 a pace of 1.19 ± 0.09 averaged with both sides' estimates and 0.96 ± 0.13 alone, where both sides'
+  estimates have 1.25 without it and the mean at every decision 1.54.
 
 ## Third: what it learns from
 

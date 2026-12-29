@@ -1,6 +1,7 @@
 """What each way of weighing self-play's decisions finds along 30 readable directions of the policy, and its noise
 (../speed_survey_20261228/algorithm.md, 3.7: offsets on a kind of action, or a sharper law, by phase, estimate and place
-in the turn). The estimates compared: the mean of both sides' logged ones ("both"), a critic's, and their mixes.
+in the turn). The estimates compared (`estimate`): the mean of both sides' logged ones ("both"), a critic's, the mean of
+the two, and the critic read at each turn's first decision only.
 
     python lesson_slopes.py reference FIRST LAST OUT.npz         the directions' slopes from the players' own estimates alone,
                                                                  over many rounds: what the others are held against
@@ -19,7 +20,8 @@ from pathlib import Path
 import numpy as np
 
 SURVEY = Path("C:/Users/momom2/wesnoth_runs/surveys_20261228")
-LAMBDAS, MIXES = (0.0, 0.8, 0.85, 0.9, 0.93, 0.95, 0.97), (0.0, 0.5, 1.0)       # a mix: the critic's share
+LAMBDAS = (0.0, 0.8, 0.85, 0.9, 0.93, 0.95, 0.97)
+ESTIMATES = ("both", "mean", "critic", "critic at starts", "mean at starts")
 TODAY, REFERENCE, FROM = "both 0.95", "d0.99+o.5", 625                          # the test's lesson; the reference's; its first round
 
 
@@ -38,6 +40,15 @@ def spans(first: int, last: int):
         if b >= first and a <= last:
             with np.load(p) as z:
                 yield a, b, {k: z[k] for k in z.files}
+
+
+def estimate(name: str, critic: np.ndarray, both: np.ndarray, turn: np.ndarray) -> np.ndarray:
+    """At each of a side's decisions. "At starts": the critic's part is what it said at the turn's first decision, and the
+    changes within the turn are the players'."""
+    first = np.concatenate([[True], turn[1:] != turn[:-1]])
+    if name.endswith("at starts"):
+        critic = (critic - both)[np.flatnonzero(first)[np.cumsum(first) - 1]] + both
+    return both if name == "both" else critic if name.startswith("critic") else (critic + both) / 2
 
 
 def credit(e: np.ndarray, z: float, lam: float) -> np.ndarray:
@@ -82,9 +93,9 @@ def reference(first: int, last: int, out: str) -> None:
 
 def games(folder: Path, first: int, last: int, out: str) -> None:
     feats, names = directions()
-    ways = [(a, lam) for a in MIXES for lam in LAMBDAS]
-    slopes, sides, fisher, noise, n, wrong = [], [], 0, 0, 0, np.zeros(len(MIXES))
-    real, size = np.zeros((len(MIXES), 5)), np.zeros((len(MIXES), 5))
+    ways = [(a, lam) for a in ESTIMATES for lam in LAMBDAS]
+    slopes, sides, fisher, noise, n, wrong = [], [], 0, 0, 0, np.zeros(len(ESTIMATES))
+    real, size = np.zeros((len(ESTIMATES), 5)), np.zeros((len(ESTIMATES), 5))
     for a, b, d in spans(first, last):
         X, T = feats(d)[0], d["s_T"]
         off = np.concatenate([[0], np.cumsum(T)])
@@ -108,8 +119,8 @@ def games(folder: Path, first: int, last: int, out: str) -> None:
                 for i, at in two:
                     x, kind = X[off[i]:off[i + 1]].astype(np.float64), d["kind"][off[i]:off[i + 1]]
                     q, result = (1 - np.exp(np.minimum(c["logp"][at].astype(np.float64), 0))) ** 2, float(c["z"][at[0]])
-                    for m, share in enumerate(MIXES):
-                        e = share * c["critic"][at].astype(np.float64) + (1 - share) * c["both"][at].astype(np.float64)
+                    for m, name in enumerate(ESTIMATES):
+                        e = estimate(name, c["critic"][at].astype(np.float64), c["both"][at].astype(np.float64), c["turn"][at])
                         dv = np.append(e[1:], result) - e
                         wrong[m] += ((e - result) ** 2).sum()
                         for k in range(5):
@@ -124,11 +135,11 @@ def games(folder: Path, first: int, last: int, out: str) -> None:
                 slopes.append(row)
                 sides.append(len(two))
     np.savez(out, G=np.stack(slopes), c=np.array(sides, float), F=fisher, noise=noise / n, names=np.array(names),
-             ways=np.array([f"{'both' if a == 0 else 'critic' if a == 1 else f'mix {a}'} {lam}" for a, lam in ways]))
-    print("the critic's share, squared error | the share of a one-decision change that lasts, at attacks, moves, recruits, ends of "
-          "turn, all (mean square of the changes, e-3 a decision of all)")
-    for m, share in enumerate(MIXES):
-        print(f"{share:4.2f} {wrong[m] / n:.4f} |", " ".join(f"{x:.3f} ({y:.2f})" for x, y in zip(real[m] / size[m], size[m] / n * 1e3)))
+             ways=np.array([f"{a} {lam}" for a, lam in ways]))
+    print("estimate, squared error | the share of a one-decision change that lasts, at attacks, moves, recruits, ends of turn, all "
+          "(mean square of the changes, e-3 a decision of all)")
+    for m, name in enumerate(ESTIMATES):
+        print(f"{name:16s} {wrong[m] / n:.4f} |", " ".join(f"{x:.3f} ({y:.2f})" for x, y in zip(real[m] / size[m], size[m] / n * 1e3)))
 
 
 def read(new: str, against: str) -> None:
@@ -160,7 +171,7 @@ def read(new: str, against: str) -> None:
         part, noise = error(out / out[:, today:today + 1]), N["noise"] / N["noise"][today]
         print(f"== {label}: the reference's square {size * 1e3:.3f}e-3 ({int(old_c.sum())} sides); {int(n)} sides read")
         for i, w in enumerate(ways):
-            print(f"{w:12s} keeps {kept[i]:5.2f} ± {np.hypot(error(out)[i], error(out_r)[i]):.2f}, its square "
+            print(f"{w:21s} keeps {kept[i]:5.2f} ± {np.hypot(error(out)[i], error(out_r)[i]):.2f}, its square "
                   f"{square(g[:, i], c, inverse) / size:5.2f} | noise {noise[i]:.3f} of today's | pace over today's "
                   f"{kept[i] / kept[today] / np.sqrt(noise[i]):.2f} ± {part[i] / np.sqrt(noise[i]):.2f}")
 
