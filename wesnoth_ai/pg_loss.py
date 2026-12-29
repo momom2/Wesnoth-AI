@@ -104,6 +104,17 @@ def value_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
     return -((1.0 - upper) * at_lo + upper * at_hi)
 
 
+def result_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+    """[B]: `value_cross_entropy` against each row's result z, which may also
+    be a chance: a z that is no result (none of -1, 0 and 1) stands for a game
+    won with the probability (1 + z) / 2 and lost otherwise, whose law lies on
+    the ends of the atoms. As a point between them it would be a result that
+    no game has."""
+    logp = torch.log_softmax(logits, dim=-1)
+    ends = -((1 + z) * logp[:, -1] + (1 - z) * logp[:, 0]) / 2
+    return torch.where((z == 0) | (z.abs() == 1), value_cross_entropy(logits, z), ends)
+
+
 # What a pass adds up over its decisions, in this order: the differences between the logged log probabilities
 # and its own (their absolute values, the largest of these, their sum, their squares), the value head's
 # cross-entropies and the squared errors of its expectation.
@@ -122,7 +133,7 @@ def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: t
     loss = -(w * lp).sum()
     ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
     if value_logits is not None:
-        rows = value_cross_entropy(value_logits.float(), z)
+        rows = result_cross_entropy(value_logits.float(), z)
         loss = loss + rows.sum()
         ce = rows.detach().double()
     with torch.no_grad():

@@ -47,6 +47,29 @@ def test_the_two_sets_at_once_are_one_tool_and_a_short_set_plays_again_alone(tmp
     assert [slp.PLAYER, *cmd[at + 1:]] == want["round 1 games (past)"] == played[1][1]
 
 
+def test_a_rounds_games_end_as_decided_and_the_loop_says_what_the_others_show(tmp_path):
+    """--stop-decided reaches both sets of a round and no match, and the
+    games played out are counted a round and held against the estimates."""
+    class Wrong(FakeTools):
+        def __call__(self, out, name, cmd, *rest, **kw):
+            rc = super().__call__(out, name, cmd, *rest, **kw)
+            if cmd[0] == slp.PLAYER:
+                for i, p in enumerate(sorted(Path(_flag(cmd, "--outdir")).glob("game_*.json"))):
+                    p.write_text(json.dumps({"side_a": 1, "outcome_a": "loss", "decided": {
+                        "estimate": 0.95, "played_out": i < 2}}), encoding="utf-8")
+            return rc
+    fake = Wrong()
+    loop = _loop(tmp_path, fake, "--max-rounds", "1", "--stop-decided", "0.9", "--play-out", "0.25")
+    assert loop.run() == 0
+    by_name = dict(fake.calls)
+    for name in ("self", "past"):
+        cmd = by_name[f"round 1 games ({name})"]
+        assert (_flag(cmd, "--stop-decided"), _flag(cmd, "--play-out")) == ("0.9", "0.25")
+    assert "--stop-decided" not in by_name["match at step 0"]
+    assert loop.progress()[0]["decided"] == {"ended": GAMES - 4, "played_out": 4, "wrong": 4}
+    assert "surer than they are right" in (loop.out / "warnings.log").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("ends, rc", [((4, 0), 4), ((0, 4), 4), ((4, 7), 7), ((3, 0), 3)])
 def test_sets_at_once_end_with_the_first_end_that_is_not_a_plays_own(tmp_path, monkeypatch, ends, rc):
     """The program plays its sets side by side: each waits for the other to

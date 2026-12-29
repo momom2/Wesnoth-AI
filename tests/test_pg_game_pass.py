@@ -821,6 +821,8 @@ def test_under_copies_in_queue_the_pass_starts_only_with_the_modes_settings(tmp_
     mode's it goes on to its checkpoint."""
     from scripts.local_machine import COPIES_IN_QUEUE, RUNTIME_MODE_SETTINGS, tool_env
     from tools.pg_game_pass import main
+    from wesnoth_ai import host_copy
+    monkeypatch.setattr(host_copy, "_copies_run", False)                        # put back after the test
     argv = ["--checkpoint", str(tmp_path / "none.pt"), "--games", str(tmp_path), "--out", str(tmp_path / "grad.pt"),
             "--device", "cpu", COPIES_IN_QUEUE]
     for k in RUNTIME_MODE_SETTINGS:

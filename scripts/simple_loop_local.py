@@ -20,6 +20,14 @@ One round is one optimizer step:
    --sets-at-once the two sets are played at the same time, on three
    servers. The play's seeds, command line and limits are in
    scripts/simple_loop_play.py.
+   Under --stop-decided a game ends once both sides' estimates call it
+   decided, but for a share of them (tools/decided_games.py); a warning
+   in warnings.log says when the games played on show those estimates to be
+   surer than they are right.
+   Under --critic, tools/critic_round.py then reads the round's games with a
+   critic, a network that only training uses and that sees the whole board
+   (tools/critic.py), and teaches it on by them. It goes on in the run's
+   folder critic/, from the taught critic that --critic names.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -28,9 +36,8 @@ One round is one optimizer step:
    counting for --lam times the one before it (generalised advantage
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
-   side's latest one, sign turned; under --critic it is that of a network
-   which only training uses and which sees the whole board
-   (tools/critic.py). Under --played-memories the
+   side's latest one, sign turned; under --critic it is the mean of that
+   and of the critic's. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
    and not two. A pass starts at the loss scale at which the round before's
@@ -147,6 +154,7 @@ from scripts.simple_loop_play import (  # noqa: E402
 )
 from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
 from tools import reference_player  # noqa: E402
+from tools.decided_games import tally, too_sure  # noqa: E402
 from tools.eval_provenance import file_sha256  # noqa: E402
 
 GAMES = 128                 # a round's games (user ruling 2026-11-17, a number to revise)
@@ -347,13 +355,15 @@ class Loop:
             if self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked):
                 raise Stopped(f"STOP found while the display driver settled after {name}")
 
-    def pass_guard(self, k: int) -> GuardedTool:
-        """The runner of round k's pass under --copies-in-queue
-        (scripts/unwaited.py; module docstring, "The wait for the card").
-        The pass logs a line a group, so the round's log grows with each."""
+    def guarded(self, k: int, unit: str) -> Optional[Callable[[], GuardedTool]]:
+        """What makes the runner of round k's pass, or of its critic, under
+        --copies-in-queue (scripts/unwaited.py; module docstring, "The wait
+        for the card"); None without. The tool logs a line a `unit` of its
+        work, so the round's log grows with each."""
         path = self.out / f"round_{k:04d}.log"
-        return GuardedTool(self.waits, self.runner, self.resets, self.sure_resets,
-                           progress=lambda: path.stat().st_size if path.exists() else None, unit="group",
+        return None if not self.waits.flag else lambda: GuardedTool(
+                           self.waits, self.runner, self.resets, self.sure_resets,
+                           progress=lambda: path.stat().st_size if path.exists() else None, unit=unit,
                            did="finished", stall_min=self.pass_stall_min, ordinary=(0,), own_stops=(PASS_REFUSED,),
                            driver=self.driver, settle_s=self.settle_s)
 
@@ -370,7 +380,8 @@ class Loop:
         budget, limit = play_limits(self.a.play_cut_min)
         cmds = [play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, round_dir(self.out, k) / f"games_{name}", games,
                           seed_base, self.a.jobs, self.a.worker_games, limit, self.a.max_batch,
-                          self.a.played_memories) + ["--time-budget-min", str(budget)]
+                          self.a.played_memories, self.a.stop_decided, self.a.play_out)
+                + ["--time-budget-min", str(budget)]
                 for name, label_b, spec_b, games, seed_base in sets]
         rc = None
         if self.a.sets_at_once and len(sets) > 1:
@@ -421,6 +432,20 @@ class Loop:
             self.steps.mark(part)
         play_s = time.time() - t_play
 
+        part = f"r{k:04d}_critic"
+        read = d / "critic.npz"
+        if self.a.critic is not None and not self.steps.done(part):
+            cmd = (["tools/critic_round.py", "--critic", str(self.out / "critic"), "--taught", str(self.a.critic),
+                    "--games", str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
+                   + ["--out", str(read), "--steps", str(self.a.critic_steps), "--lr", str(self.a.critic_lr),
+                      "--target-lam", str(self.a.critic_target_lam), "--workers", str(self.a.pass_workers)]
+                   + self.waits.options())
+            rc = self.gpu_tool(f"round {k} critic", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
+                               guard=self.guarded(k, "part of the games"))
+            if rc != 0:
+                self.fail(f"round {k}'s critic ended rc={rc}")
+            self.steps.mark(part)
+
         part = f"r{k:04d}_pass"
         grad = d / "grad.pt"
         t_pass = time.time()
@@ -432,7 +457,7 @@ class Loop:
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
                     "--lam", str(self.a.lam)]
                    + (["--both-estimates"] if self.a.both_estimates else [])
-                   + (["--critic", str(self.a.critic)] if self.a.critic is not None else [])
+                   + (["--critic-estimates", str(read)] if self.a.critic is not None else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
@@ -441,7 +466,7 @@ class Loop:
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
-                               guard=(lambda: self.pass_guard(k)) if self.waits.flag else None)
+                               guard=self.guarded(k, "group"))
             if rc != 0:
                 self.fail(f"round {k}'s pass ended rc={rc}"
                           + (": an exact check failed (round log)" if rc == PASS_REFUSED else ""))
@@ -471,7 +496,7 @@ class Loop:
             weight = reading.get("weight") or {}
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
-                    "critic": reading.get("critic"),
+                    **({"critic": _read_json(read.with_suffix(".json"), None)} if reading.get("critic") else {}),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
@@ -483,11 +508,16 @@ class Loop:
                     "pass_decisions_per_second": reading["rate"]["decisions_per_second"],
                     "peak_memory_mb": reading["peak_memory_mb"],
                     "overflows": (reading["loss_scale"] or {}).get("overflows"),
+                    **({"decided": tally(d.glob("games_*/game_*.json"))} if self.a.stop_decided else {}),
                     "play_seconds": round(play_s), "pass_seconds": round(pass_s), "warning": why}
             if not any(p["round"] == k for p in self.progress()):     # a step run again writes no second line
                 with open(self.out / "progress.jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps(line) + "\n")
             self.steps.mark(part)
+            why = self.a.stop_decided and too_sure([p["decided"] for p in self.progress() if p.get("decided")],
+                                                   self.a.stop_decided)
+            if why:
+                self.warn(f"round {k}: {why}")
             log(self.out, f"round {k} done: {reading['game_sides']} game-sides, {reading['decisions']} decisions, "
                           f"gradient norm {reading['norm']:.4g}, update norm {step['update_norm']:.4g}, value CE "
                           f"{reading['value']['cross_entropy']:.4f}, play {play_s:.0f} s, pass {pass_s:.0f} s")
@@ -627,8 +657,15 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--both-estimates", action="store_true",
                     help="the pass's value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned (a change is a numbered departure)")
-    ap.add_argument("--critic", type=Path, default=None, metavar="CHECKPOINT",
-                    help="the pass's value estimate of a decision is this critic's (a change is a numbered departure)")
+    ap.add_argument("--critic", type=Path, default=None, metavar="DIR",
+                    help="with --both-estimates: a critic's estimates too weigh the pass's decisions, and it learns from "
+                         "each round's games (module docstring); the folder of the taught one that it starts from "
+                         "(tools/critic_teach.py; a change is a numbered departure)")
+    ap.add_argument("--critic-steps", type=int, default=8, help="the critic's steps a round")
+    ap.add_argument("--critic-lr", type=float, default=2e-5, help="the critic's learning rate")
+    ap.add_argument("--critic-target-lam", type=float, default=0.99,
+                    help="what the critic learns blends its own later estimates and the result "
+                         "(tools/critic.py lambda_targets; 1: the result alone)")
     ap.add_argument("--games", type=int, default=GAMES)
     ap.add_argument("--past-games", type=int, default=PAST_GAMES)
     ap.add_argument("--match-every", type=int, default=MATCH_EVERY)
@@ -647,6 +684,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--played-memories", action="store_true",
                     help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
                          "and the pass walks back over them with one forward a decision, not two")
+    ap.add_argument("--stop-decided", type=float, default=0.0, metavar="T",
+                    help="a round's game ends once the mean of both sides' win estimates passes T, which then stands "
+                         "for its result (tools/decided_games.py; 0: none does; a change is a numbered departure)")
+    ap.add_argument("--play-out", type=float, default=0.2, metavar="SHARE",
+                    help="with --stop-decided: the share of a round's games that is played to the end all the same")
     ap.add_argument("--sets-at-once", action="store_true",
                     help="a round's games against itself and those against its past self are played at the same time")
     ap.add_argument("--pass-workers", type=int, default=6)
@@ -693,8 +735,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lr must be positive")
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
-    if args.critic is not None and (args.both_estimates or not args.critic.is_file()):
-        ap.error("--critic names a checkpoint, and is not for --both-estimates")
+    if args.critic is not None and not (args.both_estimates and (args.critic / "state.pt").is_file()):
+        ap.error("--critic names a taught critic's folder, and goes with --both-estimates")
+    if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
+        ap.error("--stop-decided is an estimate under 1, and --play-out a share over 0")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
     if not args.play_cut_min > PLAY_DRAIN_MIN:
@@ -727,9 +771,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         keep_awake()
     log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
-                  f"{f' over the estimates of {args.critic}' if args.critic is not None else ''}, "
+                  f"{f' and those of the critic of {args.critic}' if args.critic is not None else ''}, "
                   f"{args.games} games a round "
-                  f"({args.past_games} against a past self), a match every {args.match_every} rounds, python "
+                  f"({args.past_games} against a past self), "
+                  + (f"ended at an estimate of {args.stop_decided:g} but for {args.play_out:g} of them, "
+                     if args.stop_decided else "")
+                  + f"a match every {args.match_every} rounds, python "
                   f"{args.python}, tools {args.tools_python}"
                   + (f", the pass's copies in the kernels' queue on {args.order_test}" if args.copies_in_queue else ""))
     loop = Loop(args)

@@ -216,6 +216,12 @@ class RawPolicyPlayer:
         if self.log_memories:
             self._log_memory(game_label, output)
 
+    def last_value(self, game_label: str) -> float:
+        """The value head's reading at the last decision logged for the
+        game, in the deciding side's frame; NaN before one."""
+        logged = self._decision_logs.get(game_label)
+        return logged[-1]["v"] if logged else float("nan")
+
     def _log_memory(self, game_label: str, output) -> None:
         """The memory the decision just logged read."""
         (_, side), read = self._undo[game_label]

@@ -61,6 +61,7 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence,
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from tools.decided_games import worth  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of, side_counts  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, KIND_RECRUIT, PackedMasks  # noqa: E402
@@ -391,14 +392,15 @@ def _record_facts(path: str) -> Dict[int, dict]:
     memory its player recorded (tools/elo_eval_game.py), and the checkpoint,
     memory reset, serving precision and result its match result names (None
     without a result). `z` is the side's result as the match result gives
-    it (+1 a win, -1 a loss, 0 a game without a winner) and `winner` the
+    it (+1 a win, -1 a loss, 0 a game without a winner; of a game ended as
+    decided its chances then, tools/decided_games.py) and `winner` the
     record's own winning side, for a reader to hold against it."""
     record = Path(path)
     rec = read_record(record)
     counts = side_counts(decisions_of(rec))
     players = {int(p.get("side", 0)): p for p in rec.get("players", {}).values()}
     res = json.loads(result_path(record).read_text(encoding="utf-8")) if result_path(record).is_file() else None
-    z_a = None if res is None else {"win": 1.0, "loss": -1.0}.get(res.get("outcome_a") or "", 0.0)
+    z_a = None if res is None else {"win": 1.0, "loss": -1.0}.get(res.get("outcome_a") or "", 0.0) * worth(res)
     facts = {}
     for side in (1, 2):
         player = players.get(side, {})

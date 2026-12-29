@@ -192,6 +192,17 @@ def faction_refusal(name: str, record: dict, want: str) -> Optional[str]:
             f"outdir.")
 
 
+def stop_refusal(name: str, record: dict, want: float) -> Optional[str]:
+    """The refusal to keep `record` in an outdir whose games end once their
+    players' estimates pass `want` (tools/decided_games.py; 0: they are all
+    played out); None when they agree."""
+    got = record.get("stop_decided") or 0.0
+    if got == want:
+        return None
+    return (f"{name} was played with --stop-decided {got:g} but this run uses {want:g}: an outdir's games all end "
+            f"by one rule. Use a fresh outdir.")
+
+
 def _pt_config(args):
     """TournamentConfig for eval: explicit --pt-* knobs override the
     code defaults so a match can play the SAME config the leg

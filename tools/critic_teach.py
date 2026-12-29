@@ -13,7 +13,7 @@ have been read they are read again, other turns of each. The learning rate rises
 
 With --targets it learns at each decision a chance of winning in the bare result's
 place, a blend of a critic's later estimates and the result (tools/critic.py
-`lambda_targets`, --target-lam, `blend_cross_entropy`): --targets names the folder of those estimates, one file for each folder of games, as
+`lambda_targets`, --target-lam): --targets names the folder of those estimates, one file for each folder of games, as
 training/metrics/critic_20261228/read_critic.py writes them.
 
 Written in --out: log.jsonl (a line a step), probe.jsonl (the readings on turns
@@ -24,6 +24,7 @@ on from. A STOP file ends the run after the step.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import itertools
 import json
 import logging
@@ -49,7 +50,7 @@ from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_positions import RECORD_SUFFIX  # noqa: E402
 from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from wesnoth_ai.host_copy import copy_into, to_device, to_host  # noqa: E402
-from wesnoth_ai.pg_loss import value_cross_entropy  # noqa: E402
+from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 
 log = logging.getLogger("critic_teach")
 
@@ -161,10 +162,9 @@ class CriticTeaching:
             for batch in batches_of(turns, self.config.rows, self.reader.slots):
                 z = to_device(torch.tensor([t.z for t in batch for _ in range(t.rows.decisions)]), device, pin=False)
                 logits = self.reader.logits(batch)
-                if self.targets is None:
-                    ce = value_cross_entropy(logits, z)
-                else:
-                    ce = blend_cross_entropy(logits, to_device(torch.from_numpy(np.concatenate([t.target for t in batch])), device, pin=False))
+                y = z if self.targets is None else to_device(
+                    torch.from_numpy(np.concatenate([t.target for t in batch])), device, pin=False)
+                ce = result_cross_entropy(logits, y)
                 (ce.sum() * (scale / n)).backward()
                 with torch.no_grad():
                     v = (torch.softmax(logits.detach(), dim=1) * atoms).sum(1)
@@ -190,25 +190,34 @@ class CriticTeaching:
         return {"step": self.step_done, "decisions": n, "lr": g["lr"], "ce": ce, "se": se, "own_se": own, "both_se": both,
                 "grad_norm": norm / scale}
 
+    @contextlib.contextmanager
+    def averaged(self) -> Iterator[CriticReader]:
+        """The reader, with the weights' average in the weights' place."""
+        here = [p.detach().clone() for p in self.params]
+        self._put(self.average)
+        try:
+            yield self.reader
+        finally:
+            self._put(here)
+
+    def _put(self, weights: Sequence[torch.Tensor]) -> None:
+        for p, w in zip(self.params, weights):
+            p.data.copy_(w)
+        self.reader.model.weights_changed()
+
     def probe(self) -> None:
         """The held-out turns' readings, for the weights and for their average."""
         z = np.concatenate([np.full(t.rows.decisions, t.z) for t in self.held_out])
         own, both = (np.concatenate([getattr(t, k) for t in self.held_out]) for k in ("own", "both"))
-        here = [p.detach().clone() for p in self.params]
-        for name, weights in (("weights", here), ("average", self.average)):
-            for p, w in zip(self.params, weights):
-                p.data.copy_(w)
-            self.reader.model.weights_changed()
-            v = np.concatenate(self.reader.values(self.held_out))
+        for name, of in (("weights", contextlib.nullcontext), ("average", self.averaged)):
+            with of():
+                v = np.concatenate(self.reader.values(self.held_out))
             row = {"step": self.step_done, "of": name, "decisions": len(z), "se": float(((v - z) ** 2).mean()),
                    "own_se": float(((own - z) ** 2).mean()), "both_se": float(((both - z) ** 2).mean()),
                    "with_both_se": float((((v + both) / 2 - z) ** 2).mean())}
             self._row("probe.jsonl", row)
             log.info("probe at step %d, %s: squared error %.4f; the players' own estimates %.4f, both sides' %.4f", self.step_done,
                      name, row["se"], row["own_se"], row["both_se"])
-        for p, w in zip(self.params, here):
-            p.data.copy_(w)
-        self.reader.model.weights_changed()
 
     def _row(self, name: str, row: Dict) -> None:
         with open(self.out / name, "a", encoding="utf-8") as f:
@@ -244,15 +253,6 @@ class CriticTeaching:
             self.pool.shutdown(cancel_futures=True)
         self.save()
         return 0
-
-
-def blend_cross_entropy(logits: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-    """[B]: the cross-entropy of the value head's law against the one that
-    wins with the chance (1 + y) / 2 and loses otherwise, whose mean is the
-    blend y. The law is one over results, the ends of its atoms: y as a point
-    between them would be a result that no game has."""
-    logp = torch.log_softmax(logits, dim=1)
-    return -((1 + y) * logp[:, -1] + (1 - y) * logp[:, 0]) / 2
 
 
 def targets_of(folders: Sequence[Path], estimates: Path, lam: float) -> Dict[Path, np.ndarray]:

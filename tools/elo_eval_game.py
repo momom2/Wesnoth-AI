@@ -63,13 +63,14 @@ import torch
 
 from wesnoth_ai.constants import OBSERVATION_EPOCH
 from wesnoth_ai.stage_timing import StageTimer, stage, timing
+from tools.decided_games import DecidedGame
 from tools.elo_ladder import _ScriptedAdapter
 from tools.eval_players import (_PolicyPair, _load_policy,
                                 _play_one_eval_game, peek_checkpoint_arch)
 from tools.inference_seam import RemoteEncoder
 from tools.eval_provenance import (_pt_config, basis_refusal, checkpoint_refusal,
                                    effective_memory, faction_refusal, file_sha256,
-                                   forced_faction_tag, memory_refusal, terrain_refusal)
+                                   forced_faction_tag, memory_refusal, stop_refusal, terrain_refusal)
 from wesnoth_ai.rules import scenario_pool
 from wesnoth_ai.rules.scenario_pool import build_scenario_gamestate, random_setup
 from tools.wesnoth_sim import WesnothSim
@@ -687,6 +688,13 @@ def main(argv) -> int:
                     help="With --log-decisions: the memory each decision read is kept too, in "
                          "files beside the game record (tools/memory_log.py). It changes no "
                          "choice.")
+    ap.add_argument("--stop-decided", type=float, default=0.0, metavar="T",
+                    help="With --log-decisions, for training games: the game ends once the mean of both "
+                         "players' win estimates passes T, and that estimate is its result "
+                         "(tools/decided_games.py; 0: never).")
+    ap.add_argument("--play-out", action="store_true",
+                    help="With --stop-decided: this game is played to its end all the same, and its "
+                         "result says where it would have stopped.")
     ap.add_argument("--memory-a", type=int, default=None,
                     help="The memory slots player A uses when its model has a memory "
                          "(default: all of the checkpoint's); recorded as memory_a, "
@@ -865,6 +873,9 @@ def main(argv) -> int:
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
         if _why is not None:
             raise SystemExit(_why)
+    if (args.stop_decided or args.play_out) and not (args.log_decisions and 0 < args.stop_decided < 1):
+        raise SystemExit("--stop-decided takes an estimate between 0 and 1, reads it from the players' decision logs "
+                         "(--log-decisions), and is what --play-out sets aside")
     for _n, _spec in (("spec_a", args.spec_a),
                       ("spec_b", args.spec_b)):
         if _spec not in ("dummy", "random") \
@@ -1077,6 +1088,9 @@ def main(argv) -> int:
                 raise SystemExit(f"{out_path.name} was played with decisions_logged="
                                  f"{bool(prev.get('decisions_logged', False))} but this run uses "
                                  f"{bool(args.log_decisions)}: refusing to mix. Use a fresh outdir.")
+            _why = stop_refusal(out_path.name, prev, args.stop_decided)
+            if _why is not None:
+                raise SystemExit(_why)
             if (got_a, got_b, got_mt) != (want_a, want_b,
                                           args.max_turns):
                 raise SystemExit(
@@ -1169,6 +1183,7 @@ def main(argv) -> int:
     # a salted seed reaches [random_seed] unchanged.
     sim._seed_salt = combat_salt(args.seed, args.shared_combat_stream)
     game_label = out_path.stem
+    decided = DecidedGame(args.stop_decided, args.play_out) if args.stop_decided else None
     timer.add("game_setup", time.perf_counter() - t_setup)
     t0 = time.time()
     try:
@@ -1177,7 +1192,7 @@ def main(argv) -> int:
                 sim,
                 _PolicyPair(policy=pa, label=args.label_a, side=args.side_a),
                 _PolicyPair(policy=pb, label=args.label_b, side=3 - args.side_a),
-                game_label=game_label)
+                game_label=game_label, decided=decided)
     finally:
         if shared:
             _release_served_memories()
@@ -1241,6 +1256,12 @@ def main(argv) -> int:
         # Whether the game record carries the players' decision log
         # (`decisions`, tools/decision_log.py); it changes no choice.
         "decisions_logged": bool(args.log_decisions),
+        # A training game may end by its players' estimates (tools/decided_games.py):
+        # the threshold (None: no), whether this one was to be played out all the
+        # same, and where it passed the threshold.
+        "stop_decided": args.stop_decided or None,
+        "play_out": bool(args.play_out),
+        "decided": None if decided is None else decided.passed,
         # The second horizon: a side's action cap ends the game as a
         # no-result (outcome "timeout", ended_by "max_actions").
         "max_actions_per_side": int(sim.max_actions_per_side),
@@ -1341,7 +1362,8 @@ def main(argv) -> int:
                        "procedure": result["procedure_a"], "memory": memory_a},
                  "b": {"label": args.label_b, "spec": str(args.spec_b), "side": 3 - args.side_a,
                        "procedure": result["procedure_b"], "memory": memory_b}},
-        extra={"seed": args.seed}, decisions=decisions))
+        extra={"seed": args.seed, **{k: result[k] for k in ("play_out", "decided") if result[k]}},
+        decisions=decisions))
     os.replace(_rec_tmp, _rec_path)
     timer.add("game_record", time.perf_counter() - t_record)
     # Where this game's decisions spent their time (wesnoth_ai/stage_timing.py):

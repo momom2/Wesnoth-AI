@@ -133,44 +133,152 @@ def test_a_critics_estimates_are_the_networks_whatever_the_batches():
             assert a.tolist() == pytest.approx(b, abs=1e-5)
 
 
-def test_a_pass_weighs_its_decisions_by_the_critics_estimates(tmp_path):
-    """The pass with a critic is the pass over the same games whose players had logged the critic's estimates."""
-    import shutil
+def _taught(tmp_path, steps: int = 1):
+    """A taught critic's folder: a small network of its own, its estimates
+    far apart, after `steps` steps on the suite's games."""
     from helpers.pg_games import save_network, tiny_network
-    from tools.critic import CriticReader
-    from tools.eval_provenance import file_sha256
-    from tools.game_record import GameRecordLog
-    from tools.pg_game_pass import GamePass, GamePassConfig
-    from tools.pg_positions import read_record
-    s = _suite()
+    from tools.critic_teach import CriticConfig, CriticTeaching
     vocab, encoder, model = tiny_network(9, turn_form=1)
     with torch.no_grad():
-        model.value_head[-1].weight.normal_(0, 5.0, generator=torch.Generator().manual_seed(5))    # estimates that differ
-    critic = save_network(tmp_path / "critic.pt", vocab, encoder, model)
-    reader = CriticReader(torch.load(critic, map_location="cpu", weights_only=True), CPU)
-    said = shutil.copytree(s.paths[0].parent, tmp_path / "said")
-    errors = []
-    for path, turns in zip(s.paths, s.turns):
+        model.value_head[-1].weight.normal_(0, 5.0, generator=torch.Generator().manual_seed(5))
+    start, s = save_network(tmp_path / "critic_start.pt", vocab, encoder, model), _suite()
+    made = CriticTeaching(tmp_path / "taught", start, s.paths, [], 0, CPU, CriticConfig(steps=steps, warmup=0))
+    (tmp_path / "taught").mkdir()
+    for _ in range(steps):
+        made._teach([t for ts in s.turns for t in ts])
+    made.save()
+    return tmp_path / "taught"
+
+
+def _round(tmp_path, taught, games, *more):
+    from tools.critic_round import main
+    return main(["--critic", str(tmp_path / "critic"), "--taught", str(taught), "--games", str(games), "--workers", "0",
+                 "--out", str(tmp_path / "critic.npz"), "--steps", "2", "--step-games", "1", "--device", "cpu", *more])
+
+
+def _step(folder) -> int:
+    return torch.load(folder / "state.pt", map_location="cpu", weights_only=True)["step"]
+
+
+def _changed(out, paths, change):
+    """Copies in `out` of the records, each changed by `change(its number,
+    record)`, their result files with them: the records' paths by name."""
+    from tools.critic_round import name_of
+    from tools.game_record import GameRecordLog
+    from tools.pg_positions import read_record, result_path
+    out.mkdir()
+    for g, path in enumerate(paths):
         rec = read_record(path)
-        for t in turns:
-            for i in range(t.rows.decisions):
-                v = rec["decisions"][t.first + i]["v"] = _alone(reader, t, i)
-                errors.append((v - t.z) ** 2)
-        (said / path.name).unlink()
-        GameRecordLog(said / path.name).write(rec)
+        change(g, rec)
+        GameRecordLog(out / path.name).write(rec)
+        res = json.loads(result_path(path).read_text(encoding="utf-8"))
+        res.update(outcome_a="win" if rec["winner"] == int(res["side_a"]) else "loss", decided=rec.get("decided"))
+        result_path(out / path.name).write_text(json.dumps(res), encoding="utf-8")
+    return {name_of(path): out / path.name for path in paths}
 
-    def run(paths, **config):
-        return GamePass(s.played.checkpoint, {p.name.split(".")[0]: p for p in paths}, CPU, GamePassConfig(lam=0.9, **config)).run()
 
-    a, b, own = run(s.paths, critic=str(critic)), run([said / p.name for p in s.paths]), run(s.paths)
+def test_a_round_is_read_by_the_critic_as_it_was_before_it_learns_from_it(tmp_path):
+    from tools.critic import CriticReader
+    s, taught = _suite(), _taught(tmp_path)
+    assert _round(tmp_path, taught, s.paths[0].parent) == 0
+    reader = CriticReader(torch.load(taught / "critic_ema.pt", map_location="cpu", weights_only=True), CPU)
+    with np.load(tmp_path / "critic.npz") as z:
+        read = {k: z[k] for k in z.files}
+    assert int(read.pop("critic_step")) == 1 and set(read) == {ts[0].game for ts in s.turns}
+    for turns in s.turns:
+        want = np.concatenate([v * (1 if t.side == 1 else -1) for t, v in zip(turns, reader.values(turns))])
+        assert read[turns[0].game].tolist() == pytest.approx(want.tolist(), abs=1e-5)
+    said = json.loads((tmp_path / "critic.json").read_text(encoding="utf-8"))
+    errors = [(v * (1 if t.side == 1 else -1) - t.z) ** 2 for ts in s.turns for t in ts
+              for v in read[t.game][t.first:t.first + t.rows.decisions]]
+    assert said["squared_error"]["critic"] == pytest.approx(np.mean(errors), rel=1e-4) and len(said["steps"]) == 2
+    assert said["squared_error"]["both"] == pytest.approx(
+        np.mean([(v - t.z) ** 2 for ts in s.turns for t in ts for v in t.both]), rel=1e-4)
+    assert (_step(tmp_path / "critic"), _step(taught)) == (3, 1)
+    # Run again after its end it reads and learns nothing; after a stop between the two it learns once.
+    kept = (tmp_path / "critic.npz").read_bytes()
+    assert _round(tmp_path, taught, s.paths[0].parent) == 0 and _step(tmp_path / "critic") == 3
+    assert (tmp_path / "critic.npz").read_bytes() == kept
+    learnt = torch.load(tmp_path / "critic" / "critic.pt", map_location="cpu", weights_only=True)["model_state"]
+    (tmp_path / "critic" / "state.pt").write_bytes((taught / "state.pt").read_bytes())
+    assert _round(tmp_path, taught, s.paths[0].parent) == 0 and _step(tmp_path / "critic") == 3
+    again = torch.load(tmp_path / "critic" / "critic.pt", map_location="cpu", weights_only=True)["model_state"]
+    assert all(torch.equal(x, again[k]) for k, x in learnt.items())
+
+
+def test_a_decided_game_teaches_the_critic_its_own_last_estimate(tmp_path):
+    """And the errors that a round tells are those of the games played out."""
+    from tools.critic_round import lesson_of, name_of
+    from tools.pg_positions import read_record
+    s = _suite()
+
+    def change(g, rec):
+        rec.update({"ended_by": "decided", "decided": {"command": 5, "estimate": 0.92, "threshold": 0.9, "played_out": False}}
+                   if g == 0 else {"play_out": True})
+    paths = list(_changed(tmp_path / "changed", s.paths, change).values())
+    seen = {name_of(p): np.random.default_rng(g).uniform(-1, 1, len(read_record(p)["decisions"])).astype(np.float32)
+            for g, p in enumerate(paths)}
+    targets, errors = lesson_of(paths, seen, 1.0)
+    sides = [np.array([1.0 if d["side"] == 1 else -1.0 for d in read_record(p)["decisions"]]) for p in paths]
+    assert targets[paths[0]].tolist() == pytest.approx((seen[name_of(paths[0])][-1] * sides[0]).tolist(), abs=1e-6)
+    won = 1.0 if read_record(paths[1])["winner"] == 1 else -1.0
+    assert targets[paths[1]].tolist() == pytest.approx((won * sides[1]).tolist())
+    assert errors["games"] == 1 and errors["critic"] == pytest.approx(np.mean((seen[name_of(paths[1])] - won) ** 2), rel=1e-5)
+
+
+@pytest.mark.parametrize("ended", (False, True))
+def test_a_pass_weighs_its_decisions_by_the_critics_and_both_sides_estimates(tmp_path, ended):
+    """The pass with a critic's estimates is the pass over the same games
+    whose players had logged the mean of both sides' estimates and the
+    critic's. The last decision of a game that ended as decided weighs
+    nothing."""
+    from tools.critic import estimates_of_both
+    from tools.critic_round import name_of
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from tools.pg_positions import read_record
+    from wesnoth_ai.pg_records import decisions_of as logged
+    s, seen, means = _suite(), {}, {}
+    for g, path in enumerate(s.paths):
+        decisions = logged(read_record(path))
+        seen[name_of(path)] = np.random.default_rng(g).uniform(-1, 1, len(decisions)).astype(np.float32)
+        sign = np.array([1.0 if d.side == 1 else -1.0 for d in decisions])
+        means[name_of(path)] = (estimates_of_both(decisions) + seen[name_of(path)] * sign) / 2, sign
+
+    def decided(estimate):
+        return {"ended_by": "decided", "decided": {"command": 5, "estimate": estimate, "threshold": 0.0, "played_out": False}}
+
+    def as_played(g, rec):
+        if ended:                                          # what both estimates said at the last decision
+            decisions = logged(rec)
+            v = float(estimates_of_both(decisions)[-1]) * (1 if decisions[-1].side == 1 else -1)
+            rec.update(decided(v), winner=1 if v > 0 else 2)
+
+    def as_if_logged(g, rec):
+        mean, sign = means[name_of(s.paths[g])]
+        for entry, v in zip(rec["decisions"], mean):
+            entry["v"] = float(v)
+        if ended:
+            last = float(mean[-1] * sign[-1])
+            rec.update(decided(last), winner=1 if last > 0 else 2)
+    played, said = _changed(tmp_path / "played", s.paths, as_played), _changed(tmp_path / "said", s.paths, as_if_logged)
+    np.savez(tmp_path / "critic.npz", **seen, critic_step=np.array(7))
+
+    def run(records, **config):
+        made = GamePass(s.played.checkpoint, records, CPU, GamePassConfig(lam=0.9, value_loss=False, verify=False, **config))
+        last = {side: made._weights(side, made.loader.side(side.file, side.side))[-1] for side in made.sides}
+        return made.run(), last
+
+    mine = {"both_estimates": True, "critic_estimates": str(tmp_path / "critic.npz")}
+    (a, last), (b, _), (own, _) = run(played, **mine), run(said), run(played, both_estimates=True)
     size = max(float(x.abs().max()) for x in b["total"].values())
     assert all(torch.allclose(a["total"][n], x, rtol=1e-3, atol=1e-5 * size) for n, x in b["total"].items())
     assert a["weight"]["mean_square"] == pytest.approx(b["weight"]["mean_square"], rel=1e-4)
     apart, long = (sum(float((x ** 2).sum()) for x in xs) ** 0.5
                    for xs in ([a["total"][n] - x for n, x in own["total"].items()], a["total"].values()))
-    assert apart > 0.1 * long                              # the players' own estimates give another gradient
-    assert a["critic"] == {"sha256": file_sha256(critic), "squared_error": pytest.approx(np.mean(errors), rel=1e-4)}
-    assert own["critic"] is None
+    assert apart > 0.1 * long                              # both sides' estimates alone give another gradient
+    assert a["critic"] == {"step": 7} and own["critic"] is None
+    ends = [abs(last[side]) for side in last if logged(read_record(s.paths[0]))[-1].side == side.side and side.file == name_of(s.paths[0])]
+    assert len(ends) == 1 and (ends[0] < 1e-6) == ended
 
 
 def test_a_batch_holds_at_most_its_rows_and_every_turn_once():

@@ -5,8 +5,9 @@ It may see what neither player sees (user ruling 2026-10-19), so each decision
 is read from its side's view with the fog off: every unit, the other side's
 faction, gold and income (`open_view`). A turn is then all a critic needs, and
 it reads each turn by itself, with the memory a game begins with.
-tools/critic_teach.py teaches one; tools/pg_game_pass.py `--critic` weighs its
-decisions by one's estimates (`estimates_of`).
+tools/critic_teach.py teaches one. In self-play tools/critic_round.py reads
+each round's games with it (`estimates_of`), for tools/pg_game_pass.py
+`--critic-estimates` to weigh their decisions by, and teaches it on.
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from tools.decided_games import worth  # noqa: E402
 from tools.pg_positions import read_record, replayed  # noqa: E402
 from tools.preencode_sequences import ENCODING  # noqa: E402
 from wesnoth_ai.host_copy import to_host  # noqa: E402
@@ -107,7 +109,7 @@ def open_turns(rec: dict, game: str, pick: Callable[[str, List[range], List[int]
     out = []
     for k in picked:
         side, at = decisions[turns[k][0]].side, turns[k]
-        z = 0.0 if rec["winner"] not in (1, 2) else 1.0 if rec["winner"] == side else -1.0
+        z = 0.0 if rec["winner"] not in (1, 2) else worth(rec) if rec["winner"] == side else -worth(rec)
         out.append(OpenTurn(game=game, side=side, turn=number[k], first=at[0], z=z, both=both[at.start:at.stop],
                             own=np.array([decisions[i].v for i in at], dtype=np.float32),
                             rows=whole_turn(raws[k], int(checkpoint["turn_form"]))))
@@ -232,15 +234,16 @@ class CriticReader:
         return [out[id(t)] for t in turns]
 
 
-def estimates_of(reader: CriticReader, checkpoint: Dict, records: Dict[str, Path], sides: Dict[str, Tuple[int, ...]],
-                 pool: Optional[ProcessPoolExecutor] = None, at_once: int = 32) -> Dict[str, Dict[int, Dict[int, float]]]:
-    """By game and by each of the `sides` named for it, the critic's estimate
-    at each of the side's decisions, by the decision's place in the game's log."""
-    out: Dict[str, Dict[int, Dict[int, float]]] = {g: {side: {} for side in s} for g, s in sides.items()}
-    games = list(sides)
-    source = turns_in_order([records[g] for g in games], OfSides(sides), checkpoint, pool)
-    for start in range(0, len(games), at_once):
-        some = [(g, t) for g in games[start:start + at_once] for t in next(source)]
-        for (g, t), v in zip(some, reader.values([t for _, t in some])):
-            out[g][t.side].update(enumerate(v.tolist(), t.first))
-    return out
+def estimates_of(reader: CriticReader, checkpoint: Dict, paths: Sequence[Path], pool: Optional[ProcessPoolExecutor] = None,
+                 at_once: int = 32) -> Iterator[Tuple[Path, np.ndarray]]:
+    """Per game record of `paths`, in their order, the critic's estimate at
+    each decision of its log, as side 1's chances."""
+    source = turns_in_order(paths, OfSides(), checkpoint, pool)
+    for start in range(0, len(paths), at_once):
+        some = [(path, next(source)) for path in paths[start:start + at_once]]
+        read = iter(reader.values([t for _, turns in some for t in turns]))
+        for path, turns in some:
+            v = np.empty(sum(t.rows.decisions for t in turns), dtype=np.float32)
+            for t in turns:
+                v[t.first:t.first + t.rows.decisions] = next(read) * (1 if t.side == 1 else -1)
+            yield path, v

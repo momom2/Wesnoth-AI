@@ -55,6 +55,12 @@ class FakeTools:
             if "--log-memories" in cmd:
                 (d / "game_x_1.side1.memory.npy").write_bytes(b"rows")
             return 4
+        if tool == "tools/critic_round.py":
+            out = Path(arg("--out"))
+            out.write_bytes(b"estimates")
+            out.with_suffix(".json").write_text(json.dumps({"critic_step": 8 * int(out.parent.name.split("_")[1])}),
+                                                encoding="utf-8")
+            return 0
         if tool == "tools/pg_game_pass.py":
             grad = Path(arg("--out"))
             k = int(grad.parent.name.split("_")[1])
@@ -65,6 +71,7 @@ class FakeTools:
                 "replay": {"kl": 1e-6}, "value": {"cross_entropy": 0.4, "squared_error": 0.5},
                 "weight": {"lam": lam, "both_estimates": "--both-estimates" in cmd, "mean_square": 0.8 * lam,
                            "mean_square_at_1": 0.8},
+                "critic": {"step": 8 * k} if "--critic-estimates" in cmd else None,
                 "norm_by_group": {"trunk": 0.6 * self.norm(k), "value_head": 0.8 * self.norm(k)},
                 "rate": {"decisions_per_second": 80.0}, "peak_memory_mb": 2000.0,
                 "loss_scale": {"overflows": 0}, "groups": [{"scale": 1024.0}]}), encoding="utf-8")
@@ -190,13 +197,30 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
         _args(tmp_path, "--lam", "1.5")
 
 
-def test_a_critic_reaches_the_pass_and_not_beside_both_sides_estimates(tmp_path):
-    critic = tmp_path / "critic.pt"
-    critic.write_bytes(b"a network")
+def test_a_critic_reads_a_rounds_games_between_its_play_and_its_pass(tmp_path):
+    taught = tmp_path / "taught"
+    taught.mkdir()
+    (taught / "state.pt").write_bytes(b"a critic")
     fake = FakeTools()
-    assert _loop(tmp_path, fake, "--max-rounds", "1", "--critic", str(critic)).run() == 0
-    assert _flag(dict(fake.calls)["round 1 pass"], "--critic") == str(critic)
-    for refused in (["--critic", str(critic), "--both-estimates"], ["--critic", str(tmp_path / "none.pt")]):
+    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--both-estimates", "--critic", str(taught), "--critic-steps", "5",
+                 "--critic-lr", "3e-5", "--critic-target-lam", "0.98")
+    assert loop.run() == 0
+    names = [n for n, _ in fake.calls if n.startswith("round 2")]
+    assert names == ["round 2 games (self)", "round 2 games (past)", "round 2 critic", "round 2 pass", "round 2 step"]
+    d, by_name = loop.out / "round_0002", dict(fake.calls)
+    cmd = by_name["round 2 critic"]
+    at = cmd.index("--games")
+    assert cmd[at + 1:at + 3] == [str(d / "games_self"), str(d / "games_past")]
+    assert [_flag(cmd, f) for f in ("--critic", "--taught", "--out", "--steps", "--lr", "--target-lam")] == [
+        str(loop.out / "critic"), str(taught), str(d / "critic.npz"), "5", "3e-05", "0.98"]
+    assert _flag(by_name["round 2 pass"], "--critic-estimates") == str(d / "critic.npz")
+    assert [p["critic"] for p in loop.progress()] == [{"critic_step": 8}, {"critic_step": 16}]
+    (loop.out / "r0002_pass.done").unlink()                 # a pass that runs again reads the same estimates
+    (loop.out / "r0002_step.done").unlink()
+    again = FakeTools()
+    assert _loop(tmp_path, again, "--max-rounds", "2", "--both-estimates", "--critic", str(taught)).run() == 0
+    assert [n for n, _ in again.calls if n.startswith("round 2")] == ["round 2 pass", "round 2 step"]
+    for refused in (["--critic", str(taught)], ["--both-estimates", "--critic", str(tmp_path / "none")]):
         with pytest.raises(SystemExit):
             _args(tmp_path, *refused)
 
@@ -544,14 +568,15 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     assert _loop(tmp_path / "plain", plain, "--max-rounds", "1").run() == 0
     for _, cmd in plain.calls:
         assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
-                    "--log-memories", "--played-memories"} & set(cmd), cmd
+                    "--log-memories", "--played-memories", "--stop-decided", "--critic-estimates"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
+    (tmp_path / "state.pt").write_bytes(b"a critic")
     assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
                  "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000",
-                 "--played-memories").run() == 0
+                 "--played-memories", "--stop-decided", "0.9", "--both-estimates", "--critic", str(tmp_path)).run() == 0
     seen = set()
     for _, cmd in fake.calls:
         seen.add(cmd[0])
@@ -559,7 +584,7 @@ def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
         for tok in cmd[1:]:
             if tok.startswith("--"):
                 assert tok in declared or (tok.startswith("--no-") and "--" + tok[5:] in declared), (cmd[0], tok)
-    assert seen == {"tools/run_elo_batch.py", "tools/pg_game_pass.py", "tools/pg_adam_step.py",
+    assert seen == {"tools/run_elo_batch.py", "tools/critic_round.py", "tools/pg_game_pass.py", "tools/pg_adam_step.py",
                     "scripts/match_local.py"}
 
 

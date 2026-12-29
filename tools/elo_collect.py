@@ -284,6 +284,9 @@ def main(argv) -> int:
         raise SystemExit(f"mixed terrain views in one games dir: "
                          f"{sorted(_views)} -- estimands don't mix.")
     refuse_mixed_checkpoints(games)
+    if any(g.get("stop_decided") for g in games):
+        raise SystemExit("games that end by their players' estimates (tools/decided_games.py) are training games, "
+                         "and no match")
     _mt = next(iter(_mts)) if _mts else None
     _proc_tag = next(iter(procs)) if procs else ("legacy", "legacy")
     _basis_tag = next(iter(_bases))
