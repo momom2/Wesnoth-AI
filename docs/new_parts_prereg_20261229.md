@@ -74,3 +74,6 @@ the queue and the mover did what they are there for: the larger network's run we
 the processor (13:31): 1 step in 88 of the fifth group fell outside. Statues now count for neither side, and every number that picks a place in the
 card's memory is held against its range before it goes there. It had nothing to do with how the run's launches wait, so `LAUNCH_WAIT` was removed.
 
+**Changed at 21:05 on December 29, before the first round was read:** the reading uses the lesson as it is now, both sides' estimates at λ 0.95 without the critic, whose lesson was wrong
+(`small_main_prereg_20261229.md`, departure 12), and every turn in place of the draw (`board_turn_prereg_20261229.md`, departure 1). It takes about 34 minutes a round, some two and a half hours in all, not half an
+hour. The card has them now that the line has stopped. What decides stays as written.

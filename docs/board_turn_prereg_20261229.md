@@ -131,3 +131,30 @@ Round 20's network gained 42 ± 8 Elo against its start and nothing against the 
   size in the metric 1.48. Round 18's knew its opponent (an edge of 1.30 in log-odds): memory write 0.13, the weights' mean square 0.0431 against 0.0471, the size 1.65. The size was to be 1.1 to 1.3; it is as in the quiet rounds before, 1.26 to 1.65, so what the
   draw cost was its bad rounds (2.0 to 4.1 in five of rounds 9 to 14) and little in the others.
 - *Rule 1, too early:* by the gradients of the other rounds a step of rounds 1 to 15 gains 9 ± 13 Elo a root nat (17 before, 25 expected). It is read again after round 20.
+- **After round 20** (20:44): 797 of 1,600 against its start, both sampling, **-1.3 ± 8.7 Elo**, and +0.7 ± 7.9 with the luck of the dice taken out; +20 ± 9 was the forecast. **Rule 2: under 0 the line stops and the cause is looked for.** It stopped at 20:59, after
+  round 21's step.
+- *Rule 1, after 20 rounds:* by the gradients of the other rounds a step gains **12.1 ± 8.3 Elo a root nat**, where 24.6 was expected. The two agree: at 12 a step of a KL of 0.0045 gains 0.8 Elo, and at 182 Elo a nat its noise costs 0.8.
+
+### The cause, as far as it is known
+
+- *Two flaws of the lesson*, mended from rounds 17 and 18 on (departures 1 and 2). The draw of the turns took about a quarter of the steps' worth, by the gradient's size in the metric; the estimates that took a past self for an equal bent the lesson in a third of the learner's sides, by how much is not known.
+- *Half of the games against past selves:* a sixth fewer sides that learn, and a third of those did not play an equal.
+- *The view:* the same weights play 16 ± 8 Elo worse in the new view, and nothing here shows that they learn faster in it.
+- *Steps too long for what the lesson told.* At 12 the best KL is 0.0011, at 20 it is 0.0030.
+- *Chance:* had the slope been 20, the line would have gained 10, 1.3 standard errors above what the games said.
+
+None of these is shown to be the cause.
+
+## The same weights in the old view (registered at 21:05, before its first game)
+
+What this line changed is taken back where nothing speaks for it, and what was mended stays. If the lesson as it is now teaches, it should show here.
+
+- **Start:** the same weights as this line's, in the old view (round 21's network of `small_main_prereg_20261229.md`). Folder `small_fifth`, code 99fbfb95 as before, leg program `line_leg.py`.
+- **Settings:** the lesson as mended: both sides' estimates at λ 0.95, no critic, every turn, the opponent's edge in games against a past self. 1,000 games a round, **200 against a past self, the user's fifth again**, drawn from the whole past (75 networks). Games end at an estimate of 0.9 but for a fifth. A
+  natural step with four products, its metric begun from the same 40 gradients, and **a KL of 0.003**: between slopes of 12 and 24 Elo a root nat it loses at most 0.1 Elo a round against the best length.
+- **What decides.** After round 32: 1,600 games against its start, both sampling, seeds from 955,000. With a slope of 20 ± 5 it gains 0.55 ± 0.27 Elo a round: **my forecast is +18 ± 9.**
+  - *At +9 or more* the lesson teaches: the line goes on as long as the card is not needed elsewhere, and the larger network's own games begin with these settings, in the old view.
+  - *Under +9* the small network's lines end. At its level a day's games tell it too little, and the card goes to the larger network.
+- **Read besides:** 1,600 games against the reference at the start and after rounds 16 and 32; a step's slope by the other rounds' gradients.
+- The larger network does not wait for this. Its change to the new form is prepared from December 30 on, and that evening decides how it goes on, as registered.
+- *Before it on the card:* what new parts of the network would bring (`new_parts_prereg_20261229.md`), over the kept rounds 17 to 21 of the older line, with the lesson as mended in place of the critic's and every turn in place of the draw. About 34 minutes a round.

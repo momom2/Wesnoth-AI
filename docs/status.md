@@ -73,18 +73,18 @@ where things stand.
     network, but +198 ± 12 against the reference where its start has +229 ± 13. The old
     loop's direct gains had shown there almost in full. The probable cause: that
     loop played its past selves back to the first network, this one only its own start.
-  - **Running since 2026-12-29, 15:42** (`docs/board_turn_prereg_20261229.md`): the
-    line goes on from there with its whole past as opponents, 74 networks, in half of the
-    games. Both sides now read the board from the same end: 16 of the 21 maps look
-    alike from both, and the network had learnt each of them twice. Matches of 1,600
-    games against the reference decide, every 16 rounds. Where it stands on the
-    evening of December 30 decides how the larger network goes on. Its first 16 steps
-    carried a needless noise of my making, about a quarter of their worth: the pass
-    learned from a draw of the turns, which made the memory's part of the gradient
-    count thousands of times in rare games. From round 17 on it learns from every turn,
-    and from round 18 on the win estimates that weigh the lesson know how much weaker a
-    past self is; until then they took it for an equal. After round 16 the network reads
-    +210 ± 10 against the reference, the start +200 ± 10.
+  - **The next line, 2026-12-29, 15:42 to 20:59** (`docs/board_turn_prereg_20261229.md`):
+    21 rounds from there with its whole past as opponents, 74 networks, in half of the
+    games, and both sides reading the board from the same end. After round 16 it read
+    +210 ± 10 against the reference, its start +200 ± 10. **After round 20 it had gained
+    nothing against its start** (-1.3 ± 8.7 Elo in 1,600 games), so it stopped by its rule.
+    Two flaws of the lesson, both mine, were mended on the way: the pass learned
+    from a draw of the turns, which made the memory's part of the gradient count thousands
+    of times in rare games, and the win estimates took a past self for an equal.
+  - **Running since that evening, for the night** (same document, "The same weights in the
+    old view"): the same start in the old view, which plays 16 ± 8 Elo better so, the mended
+    lesson, the user's fifth of games against the past, shorter steps. A match after
+    round 32 decides whether the small network goes on; the larger network does not wait.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
