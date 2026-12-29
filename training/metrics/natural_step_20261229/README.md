@@ -176,6 +176,25 @@ where the gradients of the rounds after read +27 ± 5 for its first 24 rounds al
 reference say +7 ± 10. So what a lesson's own later gradients read of its steps is not to be taken for
 strength: they share its wrong part, and the length has its price.
 
+## The policy's own curvature in the metric's place (registered 2026-12-29, 06:05, before the card's run)
+
+The step tool's metric is a product of two covariances for each weight matrix, each matrix by itself. The
+card says how far that is from the policy's own curvature: along the sum of the past rounds' evidence the
+policy moves 1.4 times as far for the metric's length as along one round's gradient (stretches of 586 and
+418), so what the parts do together tells.
+
+The curvature need not be written down to be used. Its product with a direction is one learning pass: the
+gradient of the KL from the network's whole laws to those of the network moved a little that way.
+`fisher_cg.py` solves for the same evidence with such products, by conjugate gradients that start from the
+step tool's solution: the first direction is today's step, each further product corrects it. Both sides of 24
+games of round 32 give the products, 16 other games read each solution's KL, and the bank's eleven
+gradients, none of them in the evidence, say what it gains to first order over the root of that KL (a, as above).
+
+**What decides:** a after eight products against the first, round by round of the bank. **At 15% or more over it, at
+two standard errors at least, the exact step is built into the loop** (a third more in squares, which counts
+like games), with as many products as pay for their time; less drops it. **My forecast:** 20 to 40% more, most of
+it by the fourth product.
+
 ## In the loop
 
 `tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the
