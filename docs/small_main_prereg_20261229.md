@@ -63,3 +63,11 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
 None yet.
 
 ## Results
+
+**The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the
+luck of the dice and the seeds taken out. The networks of the running test's rounds 8 to 32 read +194.2 ± 5.7 so, and the
+long step played 30.9 ± 8.7 above round 40's. The small network has not stood this high before.
+
+**Round 1** (08:02 to 08:11), the first with decided games on the card: 350 of 500 games ended early, and all 89 decided games that
+were played on went as called. The step has a KL of 0.00204 on games that gave it nothing, for 0.002 asked, and the second product
+adds 23% to what the first promises. Play 148 s, pass 396 s of which the products and their reading 29, step 6 s.

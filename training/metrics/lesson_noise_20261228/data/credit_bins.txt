@@ -1,0 +1,33 @@
+own        keeps  0.395 ± 0.029, noise 0.053 of today's, pace alone  2.03
+in 1       keeps  0.129 ± 0.021, noise 0.048 of today's, pace alone  0.70
+in 2-3     keeps -0.076 ± 0.035, noise 0.072 of today's, pace alone -0.33
+in 4-7     keeps  0.004 ± 0.039, noise 0.095 of today's, pace alone  0.02
+in 8+      keeps  0.014 ± 0.028, noise 0.068 of today's, pace alone  0.06
+switch 0   keeps  0.259 ± 0.145, noise 1.293 of today's, pace alone  0.27
+turn 1     keeps -0.027 ± 0.080, noise 0.376 of today's, pace alone -0.05
+switch 1   keeps  0.309 ± 0.150, noise 1.310 of today's, pace alone  0.32
+turn 2     keeps  0.085 ± 0.076, noise 0.356 of today's, pace alone  0.17
+switch 2   keeps -0.071 ± 0.140, noise 1.251 of today's, pace alone -0.07
+turn 3     keeps  0.002 ± 0.075, noise 0.328 of today's, pace alone  0.00
+switch 3   keeps -0.034 ± 0.134, noise 1.175 of today's, pace alone -0.04
+turn 4-5   keeps -0.027 ± 0.107, noise 0.679 of today's, pace alone -0.04
+switch 4-5 keeps -0.031 ± 0.186, noise 1.801 of today's, pace alone -0.03
+turn 6-8   keeps  0.163 ± 0.114, noise 0.832 of today's, pace alone  0.21
+switch 6-8 keeps -0.168 ± 0.210, noise 1.903 of today's, pace alone -0.14
+turn 9+    keeps  0.313 ± 0.226, noise 2.597 of today's, pace alone  0.23
+switch 9+  keeps -0.015 ± 0.243, noise 3.462 of today's, pace alone -0.01
+0.95 a decision, 0.95 at a switch          keeps  0.76, wrong   29% of it, noise 1.01, pace 0.89
+0.97 a decision, 0.97 at a switch          keeps  0.83, wrong   11% of it, noise 1.70, pace 0.76
+1 a decision, 0.7 at a switch              keeps  0.91, wrong    7% of it, noise 2.46, pace 0.69
+1 a decision, 0.5 at a switch              keeps  0.86, wrong   15% of it, noise 1.70, pace 0.78
+1 a decision, 0.3 at a switch              keeps  0.81, wrong   29% of it, noise 1.45, pace 0.79
+1 a decision, 0.15 at a switch             keeps  0.77, wrong   43% of it, noise 1.41, pace 0.76
+0.98 a decision, 0.5 at a switch           keeps  0.79, wrong   24% of it, noise 1.22, pace 0.85
+0.95 a decision, 0.5 at a switch           keeps  0.71, wrong   48% of it, noise 0.81, pace 0.93
+0.9 a decision, 0.5 at a switch            keeps  0.62, wrong  116% of it, noise 0.45, pace 1.09
+best at 15% wrong, all games               keeps  0.89, wrong   15% of it, noise 0.88, pace 1.13
+best at 15% wrong, half the games, read on the other keeps  0.51, wrong  232% of it, noise 0.66, pace 0.75
+best at 15% wrong, the other way round     keeps  0.39, wrong  476% of it, noise 0.60, pace 0.59
+best at 40% wrong, all games               keeps  0.80, wrong   40% of it, noise 0.60, pace 1.23
+best at 40% wrong, half the games, read on the other keeps  0.48, wrong  293% of it, noise 0.48, pace 0.82
+best at 40% wrong, the other way round     keeps  0.40, wrong  464% of it, noise 0.41, pace 0.73
