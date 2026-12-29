@@ -590,7 +590,7 @@ class RawEncoded:
     unit_ids:        List[str]
     unit_is_ours:    np.ndarray             # float32 [U]
     unit_type_ids:   np.ndarray             # int64 [U]; clamped to MAX-1
-    unit_side_ids:   np.ndarray             # int64 [U]; 0 = ours, 1 = theirs
+    unit_side_ids:   np.ndarray             # int64 [U]; 0 = ours, 1 = theirs, 2 = no side (a statue)
     unit_xs:         np.ndarray             # int64 [U]
     unit_ys:         np.ndarray             # int64 [U]
     unit_feats:      np.ndarray             # float32 [U, UNIT_FEAT_DIM]

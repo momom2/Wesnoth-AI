@@ -88,7 +88,7 @@ def test_the_layout_adds_one_column():
     with pytest.raises(ValueError, match="observation_parity"):
         enc.observation_widths(False, 3)
     with pytest.raises(ValueError, match="unit_row_version"):
-        enc.observation_widths(True, 4)
+        enc.observation_widths(True, enc.UNIT_ROW_VERSIONS[-1] + 1)
     from helpers.pg_games import TINY_ARCH
     from tools.preencode_sequences import fresh_vocab
     from tools.sequence_setup import build_modules

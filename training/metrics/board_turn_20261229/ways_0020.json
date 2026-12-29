@@ -1,0 +1,304 @@
+{
+ "multiplayer_Aethermaw": {
+  "decisions": 429,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.00820460853043136,
+   "turned": 1.1331186716928905,
+   "as side 1": 1.1152708680479677
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Arcanclave_Citadel": {
+  "decisions": 1475,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.00456727916911497,
+   "turned": 3.0204164459745764,
+   "as side 1": 3.007899894067797
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Basilisk": {
+  "decisions": 649,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.003156481979440651,
+   "turned": 0.8866139839536787,
+   "as side 1": 0.8900703230330316
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Clearing_Gushes": {
+  "decisions": 1182,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.0031973841630061066,
+   "turned": 1.1029102306075507,
+   "as side 1": 1.1074616356347822
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Den_of_Onis": {
+  "decisions": 921,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.010685819238586095,
+   "turned": 0.6912001486580484,
+   "as side 1": 0.6945668240194083
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Fallenstar_Lake": {
+  "decisions": 831,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.0038980189643611977,
+   "turned": 0.6874006250705099,
+   "as side 1": 0.6935321243231047
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Hamlets": {
+  "decisions": 721,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.004183680935144094,
+   "turned": 0.8275692499295683,
+   "as side 1": 0.8360405232803831
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Hellhole": {
+  "decisions": 783,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.0041801457508618195,
+   "turned": 1.0828710875139687,
+   "as side 1": 1.0826515012621727
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Howling_Ghost_Badlands": {
+  "decisions": 533,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.005882085599774044,
+   "turned": 1.4243166352749765,
+   "as side 1": 1.4306855908477956
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Ruined_Passage": {
+  "decisions": 1273,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.005929950270611568,
+   "turned": 0.0,
+   "as side 1": 0.005929950270611568
+  },
+  "turned": false,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Ruphus_Isle": {
+  "decisions": 695,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.006740665435791016,
+   "turned": 0.0,
+   "as side 1": 0.006740665435791016
+  },
+  "turned": false,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Sablestone_Delta": {
+  "decisions": 353,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.010078921871887726,
+   "turned": 1.0174830277310551,
+   "as side 1": 1.02251099324429
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Silverhead_Crossing": {
+  "decisions": 660,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.007102406386173133,
+   "turned": 0.0,
+   "as side 1": 0.007102406386173133
+  },
+  "turned": false,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Sullas_Ruins": {
+  "decisions": 736,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.0022978356674961424,
+   "turned": 0.0,
+   "as side 1": 0.0022978356674961424
+  },
+  "turned": false,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Swamp_of_Dread": {
+  "decisions": 595,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.004929054885351358,
+   "turned": 0.8210425625328256,
+   "as side 1": 0.8255207478499212
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_The_Freelands": {
+  "decisions": 828,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.013344558540749665,
+   "turned": 1.0802699287156552,
+   "as side 1": 1.109893798828125
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_The_Walls_of_Pyrennis": {
+  "decisions": 724,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.0032797880594243,
+   "turned": 0.9711025512020891,
+   "as side 1": 0.9898196900088484
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Tombs_of_Kesorak": {
+  "decisions": 641,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.004057346379701135,
+   "turned": 1.1891887980206708,
+   "as side 1": 1.2018471656835024
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_Weldyn_Channel": {
+  "decisions": 848,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.003074211894341235,
+   "turned": 0.8275733803803066,
+   "as side 1": 0.8354877975751769
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_elensefar_courtyard": {
+  "decisions": 632,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.00520844059654429,
+   "turned": 0.0,
+   "as side 1": 0.00520844059654429
+  },
+  "turned": false,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "multiplayer_thousand_stings_garrison": {
+  "decisions": 424,
+  "kl": {
+   "now": 0.0,
+   "named 1": 0.008191439340699394,
+   "turned": 1.3770151678121314,
+   "as side 1": 1.4130043173735995
+  },
+  "turned": true,
+  "named": [
+   1.0,
+   -1.0
+  ]
+ },
+ "overlap": {
+  "now / turned": 0.10817093878752335,
+  "named 1 / now": 0.9687272109155246,
+  "named 1 / turned": 0.10773760031179816,
+  "as side 1 / now": 0.1060276358424933,
+  "as side 1 / named 1": 0.10873839605436458,
+  "as side 1 / turned": 0.9694920116108702
+ }
+}
