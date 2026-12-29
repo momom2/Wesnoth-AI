@@ -999,11 +999,11 @@ def test_the_chains_teaching_takes_the_averages_up_through_both_runners(tmp_path
     assert leg_cmd[:leg_cmd.index("--")] == [legs_runner.TOOL, COPIES_IN_QUEUE]
     assert tool_argvs == [tool_args + ["--out", str(teach), "--until-step", "1000", "--save-minutes", "30.0"]]
     [(args, kwargs)] = built
-    assert args[4].probe_every == 100
+    assert args[4].probe_every == 50
     every = int(tool_args[tool_args.index("--ema-probe-every") + 1])
-    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([0.99, 0.998], every)
+    assert (kwargs["ema_decays"], kwargs["ema_probe_every"]) == ([float(chain.MATCH_AVERAGE)], every)
     assert int(cmd[cmd.index("--leg-steps") + 1]) % every == 0
-    assert play == [0.998]
+    assert play == [float(chain.MATCH_AVERAGE)]
 
 
 def test_the_averages_lines_for_the_card_reach_torch_as_its_calls_take_them(tmp_path, monkeypatch):

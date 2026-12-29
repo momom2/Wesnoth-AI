@@ -116,19 +116,18 @@ where things stand.
     (`training/metrics/foresight_20261228/`).
   - **Then** the larger network's teaching in this form and its own games: one
     stretch of 1,000 steps beside the newest small network, then rounds of 500 games
-    with the lesson above (departure 26, on the branch `feature/large-change-over`).
+    with the lesson above (departure 26, in `main` since 0.75.0; the run's pin moves to it
+    once the small network's line gives up the card).
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
   parameters), taught on the stored games of the small loop's rounds 609
   to 1027, in legs of 1,000 steps with a match after each as a reading
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
-  **It ends after the match at step 15,000, between January 2 and 4, and the
-  network then plays its own games** (departure 25, in the run since
-  2026-12-28 at 10:03, from step 10,735: that day the user asked for a plan to
-  switch earlier, and when). No match's reading ends it. **It stands at step
-  10,801 since 2026-12-28, 19:44,** for the test of self-play (above), after six
-  hours of the afternoon for the turn form's own tests, and starts again by
-  itself when that ends.
+  **It stands at step 10,812 since 2026-12-29, 13:39,** while the small network's
+  lines have the card, and starts again by itself when they end. Departure 26 then
+  takes its place: whole laws in the turn form for 1,000 steps, and its own games
+  after that. Without it, it would end after the match at step 15,000 (departure 25:
+  on 2026-12-28 the user asked for a plan to switch earlier, and when).
   - It had taken 10,000 steps on 2026-12-27 at 12:06 (10,390,760
     decisions, at chunk 341 of the stored games' 838). Against the
     reference, sampling, its last weights read -750.7 ± 54.0 Elo after

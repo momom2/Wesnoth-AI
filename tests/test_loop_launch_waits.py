@@ -313,6 +313,8 @@ def chain(tmp_path, monkeypatch):
     monkeypatch.setattr(chain, "TEACH", tmp_path / "turns")
     monkeypatch.setattr(chain, "BIG_LOOP", tmp_path / "loop")
     monkeypatch.setattr(chain, "LOOP", tmp_path / "simple_loop")
+    monkeypatch.setattr(chain, "PAST", tmp_path / "past.json")
+    chain.PAST.write_text("[]", encoding="utf-8")
     monkeypatch.setattr(chain.Chain, "run", lambda self, name, python, cmd, env=None: chained.append(cmd) or 0)
     chain.TEACH.mkdir()
     chain.BEFORE.mkdir()
@@ -337,7 +339,7 @@ def chain(tmp_path, monkeypatch):
 # legs.json's lines: one written before the averages played the matches, one the average played, one where the
 # average could not be written.
 OLD = {"step": 7000, "checkpoint": "legs/step_007000/pi.pt"}
-AVERAGE = {"step": 8000, "checkpoint": "legs/step_008000/pi_ema_0.998.pt", "weights": "the 0.998 average"}
+AVERAGE = {"step": 8000, "checkpoint": "legs/step_008000/pi_ema_0.99.pt", "weights": "the 0.99 average"}
 LAST = {"step": 9000, "checkpoint": "legs/step_009000/pi.pt", "weights": "the last weights"}
 
 
@@ -353,9 +355,9 @@ def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tm
         return (tmp_path / "STOP").read_text(encoding="utf-8")
     assert "without its ENDED file" in stopped()
     (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
-    assert "no leg's match was played by the 0.998 average" in stopped()
+    assert "no leg's match was played by the 0.99 average" in stopped()
     args = chain.own([OLD, AVERAGE])
-    assert args.start == Path(AVERAGE["checkpoint"])
+    assert args.start == Path(AVERAGE["checkpoint"]) and args.past_from == chain.PAST
     assert args.copies_in_queue and args.order_test == chain.MODE_ORDER_TEST
     assert "starts from the average" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
     assert chain.own([OLD, AVERAGE, LAST]).start == Path(AVERAGE["checkpoint"])
@@ -366,7 +368,8 @@ def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tm
 def test_the_teaching_of_turns_starts_from_the_average_the_one_before_left(tmp_path, chain):
     """Item 26: that average is copied and taught, with the wait for the
     card where one stands, and nothing is written where it came from: the
-    commit before goes on there. A later start keeps the copy."""
+    commit before goes on there. A later start keeps the copy, and the
+    rate that the folder was begun with (the trial of two)."""
     from tools.pg_teach import main as teach
     (chain.BEFORE / LAUNCH_WAIT).write_text("why", encoding="utf-8")
     there = sorted(p.name for p in chain.BEFORE.iterdir())
@@ -377,13 +380,19 @@ def test_the_teaching_of_turns_starts_from_the_average_the_one_before_left(tmp_p
     assert chain.Chain(tmp_path).teaching() == 0
     assert (chain.TEACH / "start.pt").read_bytes() == b"the average" and not (chain.TEACH / LAUNCH_WAIT).exists()
     assert sorted(p.name for p in chain.BEFORE.iterdir()) == there
-    first, cmd = chain.commands
+    (chain.TEACH / "config.json").write_text(json.dumps({"lr": 3e-4}), encoding="utf-8")
+    assert chain.Chain(tmp_path).teaching() == 0
+    first, cmd, tried = chain.commands
+    at = cmd.index("--lr") + 1
+    assert float(cmd[at]) == chain.RATE and float(tried[at]) == 3e-4 and tried[:at] + tried[at + 1:] == cmd[:at] + cmd[at + 1:]
+    (chain.TEACH / "config.json").unlink()
     assert first == cmd and cmd[0] == "scripts/teach_legs_local.py"
     cut = cmd.index("--")
     args = tl.parse_args(cmd[1:cut])
-    assert (args.out, args.last_step, args.match_average) == (chain.TEACH, chain.LAST_STEP, 0.998)
+    assert (args.out, args.last_step, args.match_average) == (chain.TEACH, chain.LAST_STEP, float(chain.MATCH_AVERAGE))
     # The tool takes every argument: it gets as far as looking for the games.
-    with pytest.raises(FileNotFoundError, match="round_0609"):
+    cmd[cmd.index("--run") + 1] = str(tmp_path / "no_games")
+    with pytest.raises(FileNotFoundError, match="no_games"):
         teach([*cmd[cut + 1:], "--out", str(chain.TEACH)])
 
 
