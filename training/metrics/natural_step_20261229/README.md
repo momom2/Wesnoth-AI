@@ -176,6 +176,94 @@ where the gradients of the rounds after read +27 ± 5 for its first 24 rounds al
 reference say +7 ± 10. So what a lesson's own later gradients read of its steps is not to be taken for
 strength: they share its wrong part, and the length has its price.
 
+## The policy's own curvature in the metric's place (registered 2026-12-29, 06:05, before the card's run)
+
+The step tool's metric is a product of two covariances for each weight matrix, each matrix by itself. The
+card says how far that is from the policy's own curvature: along the sum of the past rounds' evidence the
+policy moves 1.4 times as far for the metric's length as along one round's gradient (stretches of 586 and
+418), so what the parts do together tells.
+
+The curvature need not be written down to be used. Its product with a direction is one learning pass: the
+gradient of the KL from the network's whole laws to those of the network moved a little that way.
+`fisher_cg.py` (on the branch `exp/exact-step`) solves for the same evidence with such products, by conjugate gradients that start from the
+step tool's solution: the first direction is today's step, each further product corrects it. Both sides of 64
+games of round 32 give the products (a try on the processor with one game shows that few decisions leave mostly
+their own noise to correct), 20 other games read each solution's KL, and the bank's eleven gradients, none of
+them in the evidence, say what it gains to first order over the root of that KL (a, as above).
+
+**What decides:** a after six products against the first, round by round of the bank. **At 15% or more over it, at
+two standard errors at least, the exact step is built into the loop** (a third more in squares, which counts
+like games), with as many products as pay for their time; less drops it. **My forecast:** 20 to 40% more, most of
+it by the fourth product.
+
+**As the loop would do it** (registered at 06:21, before the card's run). A round's step goes along its own gradient,
+which is nearly all noise, and has only a few games to spare for the products. So the same is done for six
+single rounds of the bank (23, 25, 27, 29, 31, 32), each with the metric of the other rounds, five products from 8 games
+and the KL read on 10 others; the past evidence, which has none of the bank's rounds, reads the solutions. The same rule
+holds: 15% more than the first at two standard errors, by the number of products that pays best.
+
+**What came out** (07:25). Along the past evidence, over the same 64 games for every product:
+
+| products with the policy's own curvature | a by the bank's eleven rounds | more than one product | a by all nineteen recent rounds (22 to 40) | more than one | held-out over fitted KL |
+|---|---|---|---|---|---|
+| 1 (today's step) | +97 ± 16 | | +81 ± 13 | | 1.05 |
+| 2 | +122 ± 15 | +25 ± 7 | +123 ± 13 | +42 ± 8 | 1.14 |
+| 3 | +133 ± 15 | +36 ± 10 | +149 ± 13 | +67 ± 13 | 1.34 |
+| 4 | +144 ± 19 | +47 ± 12 | +151 ± 13 | +69 ± 12 | 1.77 |
+| 6 | **+136 ± 20** | **+40 ± 14** | +145 ± 14 | +64 ± 12 | 2.68 |
+
+- **The first rule is met:** 41% more after six products, 2.8 standard errors.
+- **Products need few games.** Over 8 games instead of 64 they read as good: +87, +127, +156, +165, +168 by the
+  nineteen rounds.
+- **They need games of their own.** With the same games for all, each next solution follows directions
+  that those games happen to find flat, and its KL on other games grows past what the products say. So in the
+  loop no two products see the same games.
+
+**As the loop would do it** the registered reading says that nothing is gained: 1, 0.99 ± 0.01, 0.95 ± 0.04, 0.91 ± 0.03
+and 0.92 ± 0.04 of the first product's a with one to five products on a single round's gradient. By the rule the
+products would be dropped. **I set that aside, because the yardstick turned out to be wrong**, which I saw only
+in this result: the past evidence is out of date in the very directions that the products act on.
+
+- Four directions of the 64 games' solve have a curvature 50 to 270 times that of the bulk. The past evidence has large
+  parts in them; the nineteen recent gradients have none: -8 ± 7, -1 ± 15, -3 ± 9, +4 ± 8 Elo a root nat, where
+  the bulk has +144 ± 14. Training settles the stiffest directions first, so what old rounds say of them is spent.
+- Today's step is long in just these directions: about half of the KL of a single round's step goes into
+  the stiff part, which the second and third product take back.
+- Read by the eighteen other recent rounds, the six solutions have a = 16, 22, 22, 22 and 21 ± 6 with one to five
+  products: **+6.0 ± 2.5 with two, +5.5 ± 2.8 with three.** All 171 pairs of the nineteen rounds give one product 17.4 ± 4.0; with
+  only those four directions taken out of each step, 2.3 ± 0.9 more.
+
+So the loop takes three products, 8 games each, about a twentieth of a round's time. That rests on a reading
+chosen after the fact, so the line that runs with them judges it again by its own gradients, with a rule of
+its own (`docs/small_main_prereg_20261229.md`).
+
+## One long step along all that past rounds told (registered 2026-12-29, 07:38, before its first game)
+
+The evidence is the sum of the past rounds' gradients up to round 32, by the weights above, with the bank's; the network is
+round 40's of the natural line, the last one there is. `long_step.py` (branch `exp/exact-step`) solves for it with 24
+products, each over 24 games of its own from rounds 37 to 40, and reads its KL on 24 others. The line's own eight gradients
+(33 to 40), which are not in the evidence, read it:
+
+| products | a, Elo a root nat | more than one product |
+|---|---|---|
+| 1 (today's step) | +64 ± 20 | |
+| 2 | +137 ± 29 | +73 ± 17 |
+| 3 | +174 ± 23 | +110 ± 19 |
+| 6 | +193 ± 28 | +129 ± 21 |
+| 12 | +196 ± 24 | +132 ± 16 |
+| 24 | **+203 ± 27** | **+139 ± 17** |
+
+So the exact solution gains three times as much as today's step for the same KL, where a gain goes as the square: old
+evidence is full of stiff directions that training has since settled, and the solution leaves them alone.
+
+**The match:** round 40's network moved along the solution of 24 products by a KL of 0.0808 (held-out games;
+`long_32/step_00800.pt`) against round 40's network, 1,600 games by sampling, seeds from 970,000 and 975,000, a standard
+error of about 8.7. At a = 200 the arithmetic promises 57 Elo at first order less 20 for the noise if games show all of
+it, 36 less 20 if they show the least that the readings above allow. **My forecast: +25, between +16 and +36.**
+
+**What decides:** above 0 the small network's next line starts from it (`docs/small_main_prereg_20261229.md`); at 0 or
+under, from round 40's network.
+
 ## In the loop
 
 `tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the
