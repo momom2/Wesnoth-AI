@@ -12,10 +12,12 @@ rounds' gradients, each over the root of its noise, tell F, and the step that ga
 product of its two sides' covariances over the rounds, L = mean g g' and R = mean g' g, over their common trace (K-FAC,
 Martens and Grosse 2015; from whole gradients, as in Shampoo, Gupta et al. 2018):
 
-    F^-1 g  =  trace (L + d l I)^-1 g (R + d r I)^-1,        l, r: the sides' mean eigenvalues, d: DAMPING
+    F  =  (L + d l I) x (R + d r I) / trace  +  d^2 f I,        l, r: the sides' mean eigenvalues, d: DAMPING
 
-A tensor with fewer than SMALL rows or columns has its squares' mean. The covariances are of the rounds before, so a round's
-noise does not bend its own step.
+and f the mean eigenvalue over the whole policy: without it a part that hardly tells on the policy is thrown far (the
+weapon's question went nine times its own length for no gain). A tensor with fewer than SMALL rows or columns has its
+squares' mean in the product's place. The covariances are of the rounds before, so a round's noise does not bend its own
+step.
 
 **A step's length** is the KL a decision it is to make. The product is no more than F's shape, and the tensors move the
 policy together: by the product's own measure a step would be some hundred times too long. So each round's gradient g
@@ -24,12 +26,13 @@ what the product says of them.
 """
 from __future__ import annotations
 
+import math
 from typing import Dict, List, Mapping, Sequence, Tuple
 
 import torch
 
-DAMPING = 0.1                       # of a side's mean eigenvalue: 0.01 to 0.3 read alike on the old loop's rounds
-SMALL, SMALL_DAMPING = 17, 1e-3     # the diagonal's own damping, of its mean
+DAMPING = 0.1                       # 0.01 to 0.3 read alike on the old loop's rounds
+SMALL = 17
 DECAY = 0.98                        # a round's weight in every average here falls by this much each round: about 50 count
 
 Tensors = Mapping[str, torch.Tensor]
@@ -54,13 +57,6 @@ def matrix_of(block: Sequence[str], tensors: Tensors) -> torch.Tensor:
     return first.flatten(1) if first.dim() > 1 else first[None]
 
 
-def _solved(side: torch.Tensor, m: torch.Tensor) -> torch.Tensor:
-    """(side + DAMPING x its mean eigenvalue)^-1 m"""
-    side = side.clone()
-    side.diagonal().add_(DAMPING * float(side.diagonal().mean()))
-    return torch.cholesky_solve(m, torch.linalg.cholesky(side))
-
-
 def product(a: Tensors, b: Tensors) -> float:
     return float(sum((a[n].double() * b[n].double()).sum() for n in a))
 
@@ -81,10 +77,11 @@ class NaturalStep:
             read = product(self.direction, grad) ** 2 / (noise * self.square)
             self.stretches, self.readings = read + self.decay * self.stretches, 1.0 + self.decay * self.readings
         known, self.direction, self.square = self.rounds > 0, {}, 0.0
+        floor = DAMPING ** 2 * self._mean_eigenvalue() if known else 0.0
         for block in self.blocks:
             g = matrix_of(block, grad)
             if known:
-                d = self._solve(block, g)
+                d = self._solve(block, g, floor)
                 self.square += float((g * d).sum())
                 if len(block) == 2:
                     self.direction[block[1]], d = d[:, -1].float(), d[:, :-1]
@@ -95,13 +92,19 @@ class NaturalStep:
             self.sums[block[0]] = [(x if old is None else x + self.decay * o.double()).float() for x, o in zip(new, old or new)]
         self.rounds, self.weight = self.rounds + 1, self.decay * self.weight + 1.0
 
-    def _solve(self, block: Sequence[str], g: torch.Tensor) -> torch.Tensor:
+    def _mean_eigenvalue(self) -> float:
+        """Of F over the whole policy: the parameters' mean square, a round's over its noise."""
+        of = [s[0] if len(s) == 1 else s[0].diagonal() for s in self.sums.values()]
+        return float(sum(x.double().sum() for x in of)) / self.weight / sum(math.prod(s) for s in self.shapes.values())
+
+    def _solve(self, block: Sequence[str], g: torch.Tensor, floor: float) -> torch.Tensor:
         sums = [s.double() / self.weight for s in self.sums[block[0]]]
         if len(sums) == 1:
-            floor = SMALL_DAMPING * float(sums[0].mean())
-            return g / (sums[0] + floor) if floor > 0 else torch.zeros_like(g)        # a tensor the rounds never moved
-        trace = float(sums[0].diagonal().sum())
-        return trace * _solved(sums[1], _solved(sums[0], g).T).T if trace > 0 else torch.zeros_like(g)
+            return g / (sums[0] + DAMPING ** 2 * sums[0].mean() + floor)
+        (left, U), (right, V) = (torch.linalg.eigh(s) for s in sums)
+        left, right = (x.clamp_min(0) + DAMPING * x.clamp_min(0).mean() for x in (left, right))
+        F = left[:, None] * right / max(float(sums[0].diagonal().sum()), 1e-300) + floor
+        return U @ (U.T @ g @ V / F) @ V.T
 
     def step(self, kl: float) -> Tuple[Dict[str, torch.Tensor], Dict[str, float]]:
         """The step of KL `kl` a decision along the last round's natural direction, and its figures."""

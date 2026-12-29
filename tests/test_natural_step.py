@@ -40,6 +40,8 @@ def test_the_direction_solves_the_two_sides_covariances():
     natural = _after([{n: 2 * t for n, t in g.items()} for g in rounds[:-1]] + rounds[-1:], [4 * n for n in noises[:-1]] + noises[-1:])
     assert blocks_of(SHAPES) == [["a.weight", "a.bias"], ["bare.weight"], ["table.weight"], ["norm.weight"], ["norm.bias"]]
     weights = torch.tensor([0.9 ** (4 - r) for r in range(5)], dtype=torch.float64)
+    squares = torch.stack([product(g, g) / torch.tensor(noise, dtype=torch.float64) for g, noise in zip(rounds[:-1], noises)])
+    floor = DAMPING ** 2 * weights @ squares / weights.sum() / sum(t.numel() for t in rounds[0].values())
     for block in natural.blocks:
         gs = torch.stack([matrix_of(block, g) / noise ** 0.5 for g, noise in zip(rounds[:-1], noises)])
         g, d = matrix_of(block, rounds[-1]), matrix_of(block, natural.direction)
@@ -48,10 +50,10 @@ def test_the_direction_solves_the_two_sides_covariances():
             R = torch.einsum("r,rij,rik->jk", weights, gs, gs) / weights.sum()
             trace = L.trace()
             L, R = (m + DAMPING * m.diagonal().mean() * torch.eye(len(m), dtype=torch.float64) for m in (L, R))
-            fd = torch.einsum("ij,jk,kl->il", L, d, R) / trace
+            fd = torch.einsum("ij,jk,kl->il", L, d, R) / trace + floor * d
         else:
             squares = torch.einsum("r,rij->ij", weights, gs ** 2) / weights.sum()
-            fd = (squares + 1e-3 * squares.mean()) * d
+            fd = (squares + DAMPING ** 2 * squares.mean() + floor) * d
         assert torch.allclose(fd, g, rtol=1e-3, atol=1e-5 * float(g.abs().max())), block
     assert natural.square == pytest.approx(product(natural.direction, rounds[-1]), rel=1e-5)
 
