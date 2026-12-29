@@ -80,7 +80,8 @@ class FakeTools:
             pi = Path(arg("--out"))
             pi.write_text(f"network after {pi.parent.name}", encoding="utf-8")
             Path(arg("--state-out")).write_bytes(b"adam")
-            pi.with_name("pi.step.json").write_text(json.dumps({"update_norm": 0.1}), encoding="utf-8")
+            natural = {"natural": {"kl": float(arg("--natural-kl"))}} if "--natural-kl" in cmd else {}
+            pi.with_name("pi.step.json").write_text(json.dumps({"update_norm": 0.1, **natural}), encoding="utf-8")
             return 0
         if tool == "scripts/match_local.py":
             d = Path(arg("--out"))
@@ -223,6 +224,27 @@ def test_a_critic_reads_a_rounds_games_between_its_play_and_its_pass(tmp_path):
     for refused in (["--critic", str(taught)], ["--both-estimates", "--critic", str(tmp_path / "none")]):
         with pytest.raises(SystemExit):
             _args(tmp_path, *refused)
+
+
+def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp_path):
+    bank = tmp_path / "bank"
+    bank.mkdir()
+    for refused in (["--natural-kl", "1e-3"], ["--natural-kl", "1e-3", "--natural-from", str(bank)]):
+        with pytest.raises(SystemExit):
+            _args(tmp_path, *refused)
+    for k in (24, 23):
+        (bank / f"grad_{k:04d}.pt").write_bytes(b"grad")
+    with pytest.raises(SystemExit):
+        _args(tmp_path, "--natural-from", str(bank))
+    fake = FakeTools()
+    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-from", str(bank))
+    assert loop.run() == 0
+    by_name = dict(fake.calls)
+    for k in (1, 2):
+        cmd = by_name[f"round {k} step"]
+        at = cmd.index("--natural-from")
+        assert _flag(cmd, "--natural-kl") == "0.001" and cmd[at + 1:] == [str(bank / "grad_0023.pt"), str(bank / "grad_0024.pt")]
+    assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 
 
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):
@@ -568,13 +590,16 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     assert _loop(tmp_path / "plain", plain, "--max-rounds", "1").run() == 0
     for _, cmd in plain.calls:
         assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
-                    "--log-memories", "--played-memories", "--stop-decided", "--critic-estimates"} & set(cmd), cmd
+                    "--log-memories", "--played-memories", "--stop-decided", "--critic-estimates",
+                    "--natural-kl", "--natural-from"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
     (tmp_path / "state.pt").write_bytes(b"a critic")
+    (tmp_path / "grad_0001.pt").write_bytes(b"grad")
     assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
+                 "--natural-kl", "1e-3", "--natural-from", str(tmp_path),
                  "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000",
                  "--played-memories", "--stop-decided", "0.9", "--both-estimates", "--critic", str(tmp_path)).run() == 0
     seen = set()

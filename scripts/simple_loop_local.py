@@ -44,8 +44,11 @@ One round is one optimizer step:
    ended (tools/pg_loss_scale.py). The pass's exact checks (every logged decision trained, the
    replay identity, the memories kept) stop the run.
 3. **Step.** tools/pg_adam_step.py: one Adam step at --lr, the optimizer's
-   state carried from round to round. A gradient that is not finite stops
-   the run.
+   state carried from round to round. Under --natural-kl the policy's part
+   is a natural step of that KL a decision instead, in the metric that the
+   rounds' gradients tell (wesnoth_ai/natural_step.py), at first those of
+   --natural-from; the value head keeps Adam. A gradient that is not
+   finite stops the run.
 
 Before the first round and after every --match-every rounds,
 scripts/match_local.py reads the network as it trains (--sampled-candidate:
@@ -485,7 +488,9 @@ class Loop:
             state = round_dir(self.out, k - 1) / "adam.pt"
             cmd = (["tools/pg_adam_step.py", "--checkpoint", str(theta), "--grad", str(grad), "--lr", str(self.a.lr),
                     "--out", str(d / "pi.pt"), "--state-out", str(d / "adam.pt")]
-                   + (["--state", str(state)] if k > 1 else []))
+                   + (["--state", str(state)] if k > 1 else [])
+                   + (["--natural-kl", str(self.a.natural_kl), "--natural-from",
+                       *map(str, sorted(self.a.natural_from.glob("*.pt")))] if self.a.natural_kl else []))
             self.steps.check_stop(f"round {k} step")
             rc = self.runner(self.out, f"round {k} step", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
             if rc != 0:
@@ -503,6 +508,7 @@ class Loop:
                     "decisions": reading["decisions"], "grad_norm": reading["norm"],
                     "grad_norm_by_group": reading.get("norm_by_group"),
                     "update_norm": step["update_norm"], "replay_kl": reading["replay"]["kl"],
+                    **({"natural": step["natural"]} if step.get("natural") else {}),
                     "value_cross_entropy": reading["value"]["cross_entropy"],
                     "value_squared_error": reading["value"]["squared_error"],
                     "pass_decisions_per_second": reading["rate"]["decisions_per_second"],
@@ -651,6 +657,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--out", type=Path, required=True, help="the run's directory (resumed when it exists)")
     ap.add_argument("--start", type=Path, required=True, help="the network the run starts from")
     ap.add_argument("--lr", type=float, required=True, help="the learning rate (a change is a numbered departure)")
+    ap.add_argument("--natural-kl", type=float, default=0.0, metavar="KL",
+                    help="the policy takes a natural step of this KL a decision each round, and --lr moves the value head "
+                         "alone (0: Adam's step for all; a change is a numbered departure)")
+    ap.add_argument("--natural-from", type=Path, default=None, metavar="DIR",
+                    help="with --natural-kl: gradients of earlier rounds of the same network (grad_*.pt, each with its "
+                         "pass's .json), from which the first step takes its metric")
     ap.add_argument("--lam", type=float, default=1.0,
                     help="the pass's weight: each later change of the value estimate counts for this much of the "
                          "one before it (1: the result less the estimate; a change is a numbered departure)")
@@ -735,6 +747,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lr must be positive")
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
+    if args.natural_kl < 0 or bool(args.natural_kl) != (args.natural_from is not None and any(args.natural_from.glob("*.pt"))):
+        ap.error("--natural-kl goes with --natural-from, a folder of earlier rounds' gradients")
     if args.critic is not None and not (args.both_estimates and (args.critic / "state.pt").is_file()):
         ap.error("--critic names a taught critic's folder, and goes with --both-estimates")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
@@ -769,7 +783,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         below_normal_priority()
     if args.keep_awake:
         keep_awake()
-    log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}, lambda {args.lam:g}"
+    log(args.out, f"simple loop: out {args.out}, start {args.start}, lr {args.lr:g}"
+                  f"{f' and a natural step of KL {args.natural_kl:g} for the policy' if args.natural_kl else ''}"
+                  f", lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
                   f"{f' and those of the critic of {args.critic}' if args.critic is not None else ''}, "
                   f"{args.games} games a round "

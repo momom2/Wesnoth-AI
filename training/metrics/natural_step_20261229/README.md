@@ -56,7 +56,7 @@ self-play test. Between 0 and +25 another 800 games on other seeds decide, by th
 errors. Under 0 the reading does not carry over to games: nothing is built, and the cause is looked for
 (a longer step than the first order bears; an error common to all rounds, such as float16's).
 
-**A second match, at scale 8** (registered at 02:19, with 160 games of the first one played): a KL of 0.118
+**A second match, at scale 8** (registered at 02:17, with 160 games of the first one played): a KL of 0.118
 a decision is long. Over a side's 270 decisions it changes the games themselves, and the first order may
 end before it. At scale 8 the KL is 0.025 and the first order +29 Elo. Forecast: +24, the first order less
 the noise's price; +14 if the first match reads about 0 and the shortfall goes with the square of the

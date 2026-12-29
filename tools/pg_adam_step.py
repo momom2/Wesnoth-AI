@@ -12,9 +12,17 @@ the step count, is carried from step to step in a file of its own, which
 names the checkpoint it was left at: a state of another checkpoint is
 refused.
 
+With --natural-kl KL the policy's parameters take the natural step in
+Adam's place (wesnoth_ai/natural_step.py), in the metric that the
+gradients of the rounds before tell: KL, a decision, is the step's
+length. The value and belief heads, which learn from losses of their
+own, keep Adam at --lr. The metric travels in the state; the first step
+takes it from the gradients --natural-from names, of earlier rounds of
+the same network, each with the pass's .json beside it.
+
 Refused (exit 3, nothing written): a gradient that is not finite, a
 gradient of another checkpoint or of other parameters, a state that does
-not continue from the checkpoint.
+not continue from the checkpoint, a natural step without a metric.
 
 Writes the stepped checkpoint (the source's fields with its weights
 replaced, and `pg_step` recording the step), the optimizer's state, and
@@ -32,7 +40,7 @@ import logging
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import torch
 
@@ -40,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_pass import load_network  # noqa: E402
+from wesnoth_ai.natural_step import NaturalStep  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, group_of, named_model_parameters  # noqa: E402
 
 log = logging.getLogger("pg_adam_step")
@@ -47,6 +56,7 @@ log = logging.getLogger("pg_adam_step")
 EXIT_REFUSED = 3
 # Adam's defaults (Kingma and Ba 2015; torch.optim.Adam).
 BETA1, BETA2, EPS = 0.9, 0.999, 1e-8
+OWN_LOSS = ("value_head", "belief_head")          # the parameter groups that learn from losses of their own
 
 
 class StepRefused(ValueError):
@@ -93,8 +103,33 @@ def group_norms(sums: Dict[str, torch.Tensor]) -> Dict[str, float]:
     return {g: by_group[g] ** 0.5 for g in GROUP_ORDER if g in by_group}
 
 
+def noise_of(grad_path: Path) -> float:
+    """The noise of a pass's gradient, over the Fisher matrix (wesnoth_ai/natural_step.py), from the pass's record."""
+    reading = json.loads(grad_path.with_suffix(".json").read_text(encoding="utf-8"))
+    return reading["decisions"] * reading["weight"]["mean_square"] / reading["game_sides"] ** 2
+
+
+def natural_step(total: Dict[str, torch.Tensor], noise: float, kl: float, kept: Optional[Dict],
+                 started_from: Sequence[Path]) -> Tuple[Dict[str, torch.Tensor], Dict[str, float], Dict]:
+    """The policy's natural step along a pass's gradient, its figures, and the metric that took the gradient in. `kept`:
+    the state's metric; without one it starts from the gradients at `started_from`."""
+    policy = {n: t for n, t in total.items() if group_of(n) not in OWN_LOSS}
+    metric = NaturalStep({n: t.shape for n, t in policy.items()})
+    try:
+        if kept is not None:
+            metric.load_state_dict(kept)
+        for path in started_from if kept is None else ():
+            metric.take(torch.load(path, map_location="cpu", weights_only=True)["total"], noise_of(path))
+        metric.take(policy, noise)
+        step, figures = metric.step(kl)
+    except ValueError as e:
+        raise StepRefused(f"the natural step: {e}") from e
+    return step, {"noise": noise, **figures}, metric.state_dict()
+
+
 def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr: float, out: Path,
-              state_out: Path, beta1: float = BETA1, beta2: float = BETA2, eps: float = EPS) -> Dict:
+              state_out: Path, beta1: float = BETA1, beta2: float = BETA2, eps: float = EPS,
+              natural_kl: float = 0.0, natural_from: Sequence[Path] = ()) -> Dict:
     """The step of the module docstring; its record (step.json's dict).
     Raises `StepRefused` before anything is written."""
     from tools.eval_provenance import file_sha256
@@ -118,7 +153,7 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
         if not bool(torch.isfinite(total[n]).all()):
             raise StepRefused(f"{n}: the gradient is not finite")
     optimizer = torch.optim.Adam([p for _, p in named], lr=lr, betas=(beta1, beta2), eps=eps, maximize=True)
-    step = 0
+    step, kept = 0, None
     if state_path is not None:
         state = torch.load(state_path, map_location="cpu", weights_only=True)
         if state.get("checkpoint_sha256") != sha:
@@ -129,11 +164,16 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
         optimizer.load_state_dict(state["optimizer"])
         for group in optimizer.param_groups:          # this step's settings, not the saved ones
             group.update(lr=lr, betas=(beta1, beta2), eps=eps)
-        step = int(state["step"])
+        step, kept = int(state["step"]), state.get("metric")
+    natural, figures, metric = (natural_step(total, noise_of(grad_path), natural_kl, kept, natural_from)
+                                if natural_kl > 0 else ({}, None, None))
     before = {n: p.detach().clone() for n, p in named}
     for n, p in named:
         p.grad = total[n].to(p.dtype)
     optimizer.step()
+    for n, p in named:
+        if n in natural:
+            p.data.copy_(before[n] + natural[n])
     step += 1
     update = {n: p.detach() - before[n] for n, p in named}
     total_sums, update_sums = squares(total), squares(update)
@@ -141,15 +181,16 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
     ck["model_state"] = {k: v.detach().cpu() for k, v in model.state_dict().items()}
     ck["encoder_state"] = {k: v.detach().cpu() for k, v in encoder.state_dict().items()}
     ck["pg_step"] = {"base_sha256": sha, "step": step, "lr": float(lr), "betas": [float(beta1), float(beta2)],
-                     "eps": float(eps)}
+                     "eps": float(eps), **({"natural": figures} if figures else {})}
     _atomic_save(ck, out)
     out_sha = file_sha256(out)
-    _atomic_save({"names": names, "optimizer": optimizer.state_dict(), "step": step, "checkpoint_sha256": out_sha},
-                 state_out)
+    _atomic_save({"names": names, "optimizer": optimizer.state_dict(), "step": step, "checkpoint_sha256": out_sha,
+                  **({"metric": metric} if metric else {})}, state_out)
     record = {"step": step, "lr": float(lr), "betas": [float(beta1), float(beta2)], "eps": float(eps),
               "base_sha256": sha, "checkpoint_sha256": out_sha,
               "grad_norm": norm(total_sums), "update_norm": norm(update_sums),
               "grad_norms": group_norms(total_sums), "update_norms": group_norms(update_sums),
+              **({"natural": figures} if figures else {}),
               "parameters": int(sum(p.numel() for _, p in named))}
     summary = out.with_name(out.stem + ".step.json")
     tmp = summary.with_name(summary.name + ".tmp")
@@ -169,12 +210,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--eps", type=float, default=EPS)
     ap.add_argument("--out", type=Path, required=True, help="theta_{k+1}")
     ap.add_argument("--state-out", type=Path, required=True)
+    ap.add_argument("--natural-kl", type=float, default=0.0,
+                    help="the policy takes the natural step of this KL a decision (0: Adam's)")
+    ap.add_argument("--natural-from", type=Path, nargs="*", default=[],
+                    help="gradients of earlier rounds, for the metric of a first natural step")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     try:
         r = adam_step(args.checkpoint, args.grad, args.state, args.lr, args.out, args.state_out,
-                      args.beta1, args.beta2, args.eps)
+                      args.beta1, args.beta2, args.eps, args.natural_kl, args.natural_from)
     except StepRefused as e:
         log.error("PG_ADAM_STEP_REFUSED %s", e)
         return EXIT_REFUSED
