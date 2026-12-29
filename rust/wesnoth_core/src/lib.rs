@@ -28,6 +28,7 @@ mod core_label;
 mod core_masks;
 mod core_view;
 mod core_parity;
+mod core_reach;
 mod core_shroud;
 mod core_sight;
 mod core_sim;
@@ -701,7 +702,9 @@ fn wesnoth_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // option, and while a unit waits for its side's choice its options are
     // rows of the unit as it would become (core_parity.rs
     // `advancement_rows`; parity_layout names the width).
-    m.add("__phase__", 44)?;
+    // 45: `unit_row_version` 5 adds the marks of reach to the hex and unit
+    // rows (core_reach.rs; parity_layout names the widths).
+    m.add("__phase__", 45)?;
     m.add("__source_hash__", env!("WESNOTH_CORE_SOURCE_HASH"))?;
     m.add("mask_layout", (core_masks::UNIT_ACTION_TYPES, core_masks::TYPE_ATTACK, core_masks::TYPE_MOVE,
                           core_masks::MAX_ATTACKS))?;

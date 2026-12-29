@@ -19,7 +19,15 @@ the options' rows are no longer fresh units of the option's type but the
 waiting unit as it would become, so the network's output moves there by
 what its old weights read in those rows.
 
-Either way it writes the source's fields with the weight widened, the new
+**From version 3 to 5** (docs/new_parts_prereg_20261229.md). Version 5 has
+the marks of reach after version 3's columns, 8 on a hex row and 3 on a
+unit row (encoder.py, "The marks of reach"). Two projections of their
+own read them, `hex_mark_proj` and `unit_mark_proj`, which this tool adds
+at zero, so the widened network computes exactly what the source
+computed. (Version 4, the board laid for the second side, is no step on
+this way.)
+
+In every case it writes the source's fields with the weights widened, the new
 `unit_row_version`, the running code's observation epoch, and
 `unit_rows_widened` naming the source.
 
@@ -30,6 +38,8 @@ of the source is carried to the widened checkpoint.
   Adam then meets it as a parameter it has never stepped, and gives it its
   ordinary update at the loop's one learning rate. Every other
   parameter's moments and step counts are the source's.
+- To version 5: none is carried. The state is made anew at the widened
+  checkpoint (tools/pg_adam_step.py --begin-metric).
 - To version 3: the projection's two moments gain a column of zeros, and
   its step count stays. Adam corrects its averages by a parameter's step
   count, so the new column's averages start empty under a correction that
@@ -40,9 +50,9 @@ of the source is carried to the widened checkpoint.
   that with a parameter of its own; version 3's column is part of the
   projection, and is read on advancement options only.
 
-Refused (exit 3, nothing written): a checkpoint of the last version, or
-not of the parity observation, or a state that does not continue from the
-checkpoint.
+Refused (exit 3, nothing written): a checkpoint of version 4 or 5, or not
+of the parity observation, a state that does not continue from the
+checkpoint, or one beside a checkpoint of version 3.
 
     python tools/widen_unit_rows.py --checkpoint pi.pt --out pi_wide.pt \\
         [--state adam.pt --state-out adam_wide.pt]
@@ -64,7 +74,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from wesnoth_ai.checkpoint_structure import saved_structure  # noqa: E402
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
-from wesnoth_ai.encoder import UNIT_FEAT_DIM_PARITY, UNIT_FEAT_DIM_ROWS2, UNIT_FEAT_DIM_ROWS3  # noqa: E402
+from wesnoth_ai.encoder import (  # noqa: E402
+    HEX_MARKS, UNIT_FEAT_DIM_PARITY, UNIT_FEAT_DIM_ROWS2, UNIT_FEAT_DIM_ROWS3, UNIT_FEAT_DIM_ROWS5, UNIT_MARKS)
 
 log = logging.getLogger("widen_unit_rows")
 
@@ -72,10 +83,13 @@ EXIT_REFUSED = 3
 BASE_WEIGHT = "unit_feat_proj.weight"            # in the checkpoint's encoder_state
 NEW_WEIGHT = "unit_feat_proj2.weight"
 PARAMETER = "encoder." + NEW_WEIGHT              # in the optimizer state's names
+# Version 5's, with their columns.
+MARK_WEIGHTS = {"hex_mark_proj.weight": len(HEX_MARKS), "unit_mark_proj.weight": len(UNIT_MARKS)}
 ADDED_COLUMNS = UNIT_FEAT_DIM_ROWS2 - UNIT_FEAT_DIM_PARITY          # version 2's, 232
 ADDED_COLUMNS_ROWS3 = UNIT_FEAT_DIM_ROWS3 - UNIT_FEAT_DIM_PARITY    # version 3's, 233
 # The columns of a unit row, by version.
-COLUMNS = {1: UNIT_FEAT_DIM_PARITY, 2: UNIT_FEAT_DIM_ROWS2, 3: UNIT_FEAT_DIM_ROWS3}
+COLUMNS = {1: UNIT_FEAT_DIM_PARITY, 2: UNIT_FEAT_DIM_ROWS2, 3: UNIT_FEAT_DIM_ROWS3, 5: UNIT_FEAT_DIM_ROWS5}
+NEXT = {1: 2, 2: 3, 3: 5}
 
 
 class WidenRefused(ValueError):
@@ -102,8 +116,8 @@ def source_version(ck: Dict) -> int:
     if not structure["observation_parity"]:
         raise WidenRefused("the checkpoint does not read the parity observation, whose rows the versions widen")
     version = int(structure["unit_row_version"])
-    if version not in (1, 2):
-        raise WidenRefused(f"the checkpoint is of unit row version {version}, the last")
+    if version not in NEXT:
+        raise WidenRefused(f"the checkpoint is of unit row version {version}, which has none after it here")
     return version
 
 
@@ -120,15 +134,18 @@ def widen_checkpoint(ck: Dict, base_sha256: str) -> Dict:
                                f"or the checkpoint already holds {NEW_WEIGHT}")
         # The new weight goes last, where a version-2 encoder registers it.
         out["encoder_state"] = {**state, NEW_WEIGHT: torch.zeros(base.shape[0], ADDED_COLUMNS, dtype=base.dtype)}
+    elif version == 3:
+        d, dtype = state[NEW_WEIGHT].shape[0], state[NEW_WEIGHT].dtype
+        out["encoder_state"] = {**state, **{n: torch.zeros(d, k, dtype=dtype) for n, k in MARK_WEIGHTS.items()}}
     else:
         wide = state.get(NEW_WEIGHT)
         if wide is None or wide.shape[1] != ADDED_COLUMNS:
             raise WidenRefused(f"{NEW_WEIGHT} is not version 2's [d_model, {ADDED_COLUMNS}]")
         out["encoder_state"] = {**state, NEW_WEIGHT: _padded(wide)}
-    out["unit_row_version"] = version + 1
+    out["unit_row_version"] = NEXT[version]
     out["observation_epoch"] = int(OBSERVATION_EPOCH)
     out["unit_rows_widened"] = {"base_sha256": base_sha256, "from_columns": int(COLUMNS[version]),
-                                "to_columns": int(COLUMNS[version + 1])}
+                                "to_columns": int(COLUMNS[NEXT[version]])}
     if "unit_rows_widened" in ck:                        # the widening before this one
         out["unit_rows_widened"]["earlier"] = ck["unit_rows_widened"]
     return out
@@ -182,17 +199,19 @@ def widen(checkpoint: Path, out: Path, state: Optional[Path] = None, state_out: 
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
     version = source_version(ck)
     wide = widen_checkpoint(ck, base_sha)
+    if state is not None and version == 3:
+        raise WidenRefused("no state is carried to version 5: make one at the widened checkpoint (tools/pg_adam_step.py --begin-metric)")
     saved_state = None
     if state is not None:
         saved_state = torch.load(state, map_location="cpu", weights_only=True)
         widen_state(saved_state, base_sha, "", version)     # refuse before the checkpoint is written
     _atomic_save(wide, out)
     out_sha = file_sha256(out)
-    columns: Tuple[int, int] = (int(COLUMNS[version]), int(COLUMNS[version + 1]))
+    columns: Tuple[int, int] = (int(COLUMNS[version]), int(COLUMNS[NEXT[version]]))
     record = {"base_sha256": base_sha, "checkpoint_sha256": out_sha,
-              "from_version": version, "to_version": version + 1,
+              "from_version": version, "to_version": NEXT[version],
               "from_columns": columns[0], "to_columns": columns[1],
-              "parameter": PARAMETER, "observation_epoch": int(OBSERVATION_EPOCH), "state": None}
+              "parameter": PARAMETER if version < 3 else ["encoder." + n for n in MARK_WEIGHTS], "observation_epoch": int(OBSERVATION_EPOCH), "state": None}
     if saved_state is not None:
         _atomic_save(widen_state(saved_state, base_sha, out_sha, version), state_out)
         record["state"] = {"step": int(saved_state["step"]), "sha256": file_sha256(state_out)}

@@ -508,14 +508,14 @@ def test_the_laws_kl_is_that_of_the_enumerated_actions():
 
 # ---- play is what a pass over the turns computes ----------------------------
 
-@pytest.mark.parametrize("near", [1, 2])
-def test_a_played_game_is_what_a_pass_over_its_turns_computes(near):
+@pytest.mark.parametrize("near, version", [(1, 1), (2, 1), (2, 5)])
+def test_a_played_game_is_what_a_pass_over_its_turns_computes(near, version):
     from helpers.pg_games import played_turn_games
     from tools.pg_positions import positions_of, read_record
-    games = played_turn_games(near)
+    games = played_turn_games(near, version)
     refused = longest = 0
     for stem, path in games.records.items():
-        for rows in positions_of(read_record(path), *games.vocab, game=stem).sides.values():
+        for rows in positions_of(read_record(path), *games.vocab, game=stem, unit_row_version=version).sides.values():
             memory = games.model.initial_memory(64).detach()[None]
             for _, group in itertools.groupby(rows, key=lambda p: p.turn):
                 turn = list(group)

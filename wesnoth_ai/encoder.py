@@ -387,7 +387,26 @@ ROWS3_ADVANCE_AT = UNIT_FEAT_DIM_ROWS2                                          
 # places they have on the board laid so that both sides play it from the
 # same end (2026-12-29, board_turn.py; docs/board_turn_prereg_20261229.md).
 # Side 1's rows are version 3's.
-UNIT_ROW_VERSIONS = (1, 2, 3, 4)
+# ---------------------------------------------------------------------
+# The marks of reach: the rows of version 5 (2026-12-29,
+# docs/new_parts_prereg_20261229.md). Version 3's columns, then what each
+# side's units can reach, as the side to move sees the board: the reach
+# that the game's interface shows of a selected unit, and of the enemy's
+# under "Show Enemy Moves" (rust/wesnoth_core/src/core_reach.rs). Own
+# units have the moves and the attack they have left, an enemy a whole
+# turn's. A hex row gains after its dynamic flags, and a unit row after
+# column 341, HEX_MARKS and UNIT_MARKS; a recruit row's are 0. Each count
+# stands as "more than none" and as the number over MARK_UNITS_NORM (4.0) or
+# MARK_HEXES_NORM (40.0), both in the core. No outcome of a fight is worked
+# out.
+# A hex row keeps the marks it entered a turn's sequence with until it is
+# read again: marks alone do not make a row new (turn_rows.py).
+HEX_MARKS = ("own units can move there", "how many", "enemies can move there", "how many",
+             "own units can strike there", "how many", "enemies can strike there", "how many")
+UNIT_MARKS = ("the other side can strike at it", "by how many", "how many hexes it can move to")
+NUM_HEX_DYNAMIC_FLAGS_ROWS5 = NUM_HEX_DYNAMIC_FLAGS_PARITY + len(HEX_MARKS)         # 13
+UNIT_FEAT_DIM_ROWS5 = UNIT_FEAT_DIM_ROWS3 + len(UNIT_MARKS)                         # 345
+UNIT_ROW_VERSIONS = (1, 2, 3, 4, 5)
 
 
 @dataclass(frozen=True)
@@ -415,6 +434,10 @@ ROWS3_WIDTHS = ObservationWidths(NUM_TERRAINS_PARITY, NUM_HEX_DYNAMIC_FLAGS_PARI
                                  UNIT_FEAT_DIM_ROWS3, NUM_SIDE_CODES_PARITY,
                                  GLOBAL_FEAT_DIM_PARITY)
 
+ROWS5_WIDTHS = ObservationWidths(NUM_TERRAINS_PARITY, NUM_HEX_DYNAMIC_FLAGS_ROWS5,
+                                 UNIT_FEAT_DIM_ROWS5, NUM_SIDE_CODES_PARITY,
+                                 GLOBAL_FEAT_DIM_PARITY)
+
 
 def observation_widths(observation_parity: bool, unit_row_version: int = 1) -> ObservationWidths:
     """The input widths of an observation: obs8's, the parity observation's,
@@ -426,7 +449,7 @@ def observation_widths(observation_parity: bool, unit_row_version: int = 1) -> O
         if not observation_parity:
             raise ValueError(f"unit_row_version {unit_row_version} widens the parity observation's unit rows: "
                              f"it needs observation_parity")
-        return ROWS2_WIDTHS if unit_row_version == 2 else ROWS3_WIDTHS
+        return {2: ROWS2_WIDTHS, 5: ROWS5_WIDTHS}.get(unit_row_version, ROWS3_WIDTHS)
     return PARITY_WIDTHS if observation_parity else LEGACY_WIDTHS
 
 # Normalization divisors. Re-exported from `constants.py` so era
@@ -752,7 +775,9 @@ class GameStateEncoder(nn.Module):
         # projection -- old checkpoints lacking this Linear initialize
         # it from scratch under load_checkpoint(strict=False); the
         # static modifier projection above is unaffected.
-        self.dynamic_flag_proj = nn.Linear(widths.hex_dynamic, d_model, bias=False)
+        marked = self.unit_row_version == 5          # the marks of reach have projections of their own (below)
+        self.hex_base_flags = widths.hex_dynamic - (len(HEX_MARKS) if marked else 0)
+        self.dynamic_flag_proj = nn.Linear(self.hex_base_flags, d_model, bias=False)
 
         # --- shared position embeddings --------------------------------
         self.pos_x_embed = Table(MAX_MAP_SIZE, d_model)
@@ -801,8 +826,18 @@ class GameStateEncoder(nn.Module):
         # Built last, so the modules above draw as without it.
         self.unit_feat_proj2 = None
         if self.unit_row_version != 1:
-            self.unit_feat_proj2 = nn.Linear(widths.unit_feats - self.unit_base_feats, d_model, bias=False)
+            columns = widths.unit_feats - self.unit_base_feats - (len(UNIT_MARKS) if marked else 0)
+            self.unit_feat_proj2 = nn.Linear(columns, d_model, bias=False)
             nn.init.zeros_(self.unit_feat_proj2.weight)
+        # --- the marks of reach ----------------------------------------
+        # Zero at the start for the same reason: a network given them plays
+        # as it did (tools/widen_unit_rows.py).
+        self.hex_mark_proj = self.unit_mark_proj = None
+        if marked:
+            self.hex_mark_proj = nn.Linear(len(HEX_MARKS), d_model, bias=False)
+            self.unit_mark_proj = nn.Linear(len(UNIT_MARKS), d_model, bias=False)
+            nn.init.zeros_(self.hex_mark_proj.weight)
+            nn.init.zeros_(self.unit_mark_proj.weight)
 
     # ----- public API --------------------------------------------------
 
@@ -843,12 +878,23 @@ class GameStateEncoder(nn.Module):
 
     def unit_row_tokens(self, feats: torch.Tensor) -> torch.Tensor:
         """The unit row's term of a unit or recruit token: version 1's
-        columns through `unit_feat_proj`, and under a later unit row version
-        the added columns through `unit_feat_proj2`."""
+        columns through `unit_feat_proj`, under a later unit row version the
+        added columns through `unit_feat_proj2`, and the marks of reach
+        through `unit_mark_proj`."""
         if self.unit_feat_proj2 is None:
             return self.unit_feat_proj(feats)
         n = self.unit_base_feats
-        return self.unit_feat_proj(feats[..., :n]) + self.unit_feat_proj2(feats[..., n:])
+        m = n + self.unit_feat_proj2.in_features
+        out = self.unit_feat_proj(feats[..., :n]) + self.unit_feat_proj2(feats[..., n:m])
+        return out if self.unit_mark_proj is None else out + self.unit_mark_proj(feats[..., m:])
+
+    def hex_flag_tokens(self, flags: torch.Tensor) -> torch.Tensor:
+        """The dynamic flags' term of a hex token, and that of its marks of
+        reach after them."""
+        if self.hex_mark_proj is None:
+            return self.dynamic_flag_proj(flags)
+        n = self.hex_base_flags
+        return self.dynamic_flag_proj(flags[..., :n]) + self.hex_mark_proj(flags[..., n:])
 
     def terrain_tokens(self, hex_terrain: torch.Tensor) -> torch.Tensor:
         """The terrain term of the hex tokens: under `terrain_multi_hot`
@@ -1061,7 +1107,7 @@ class GameStateEncoder(nn.Module):
                 + self.pos_y_embed(hy)
                 + self.terrain_tokens(ht)
                 + self.modifier_proj(hm)
-                + self.dynamic_flag_proj(hd)
+                + self.hex_flag_tokens(hd)
             ).unsqueeze(0)  # [1, H, d]
 
         # ---- units ----
@@ -1246,7 +1292,7 @@ class GameStateEncoder(nn.Module):
         batched path shares, so their embeddings are the same tensor."""
         return (self.pos_x_embed(xs) + self.pos_y_embed(ys)
                 + self.terrain_tokens(terrain_ids) + self.modifier_proj(modifier_flags)
-                + self.dynamic_flag_proj(dynamic_flags))
+                + self.hex_flag_tokens(dynamic_flags))
 
     def _unit_embedding(self, type_ids, side_ids, xs, ys, feats):
         """Unit tokens, and recruit tokens: a recruit is a phantom unit at
@@ -1671,7 +1717,8 @@ def encode_raw(
     (encode a core's view; a deep copy is unbound,
     `game_core.snapshot_view` keeps the binding).
     `unit_row_version`: 2 widens the parity observation's unit and recruit
-    rows ("The unit row, version 2" above).
+    rows ("The unit row, version 2" above), 5 its hex rows too ("The marks
+    of reach").
 
     Self-contained: no torch, no nn modules, no GPU. The result is
     picklable, so workers can call this and ship results back to the

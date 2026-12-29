@@ -15,7 +15,8 @@
 //! `unit_row_version` 2 widens its unit and recruit rows further, with the
 //! sidebar's facts and the attack dialog's lines (core_parity.rs), and 3
 //! shows an advancement option as the unit it would become
-//! (core_parity.rs `advancement_rows`).
+//! (core_parity.rs `advancement_rows`), and 5 adds to the hex and unit rows
+//! what each side's units can reach (core_reach.rs).
 
 use numpy::ndarray::Array2;
 use numpy::{IntoPyArray, PyArray2};
@@ -28,8 +29,9 @@ use crate::core_masks::{LeafMasks, UNIT_ACTION_TYPES};
 use crate::core_observe::{observation_dict, CoreObservation};
 use crate::core_parity::{
     recruit_extra, unit_extra_cols, widen, ParityNorms, FACTS_COLS, GLOBAL_EXTRA, HAS_ATTACKED_COL, HEX_EXTRA,
-    NUM_PARITY_NORMS, SIGHT_FEAT_DIM, UNIT_EXTRA,
+    NUM_PARITY_NORMS, SIGHT_FEAT_DIM, UNIT_EXTRA, UNIT_EXTRA_V3,
 };
+use crate::core_reach::{HEX_MARKS, UNIT_MARKS};
 use crate::encode::{compose_streams, Composed, GLOBAL_FEAT_DIM, NUM_HEX_DYNAMIC_FLAGS, NUM_HEX_MODIFIERS, NUM_NORMS};
 
 /// encoder.py position clamp: `0 if v < 0 else (LIMIT if v > LIMIT else v)`.
@@ -112,6 +114,11 @@ impl GameCore {
     /// (`advancement_rows`; docs/large_network_prereg_20261204.md). Every
     /// other row is version 2's with the marker 0.
     ///
+    /// `unit_row_version` 5 appends the marks of reach (core_reach.rs):
+    /// `HEX_MARKS` columns to the dynamic flags of every hex row, and
+    /// `UNIT_MARKS` to every unit row after version 3's columns (0 on the
+    /// recruit rows).
+    ///
     /// With `recruit_costs` (the gold of each of the side's recruit
     /// options, in its recruit-list order) the decision's packed legality
     /// masks come with the encoding (core_masks.rs): mask_actor [A],
@@ -190,7 +197,8 @@ struct EncodeArgs {
 
 /// The parity observation's rows and its sighting stream.
 struct ParityParts {
-    hex_dynamic: Vec<f32>,      // [ht, NUM_HEX_DYNAMIC_FLAGS + HEX_EXTRA]
+    hex_cols: usize,            // NUM_HEX_DYNAMIC_FLAGS + HEX_EXTRA, and the row version's marks
+    hex_dynamic: Vec<f32>,      // [ht, hex_cols]
     unit_cols: usize,           // feat_dim + the row version's extra columns
     unit_feats: Vec<f32>,       // [u, unit_cols]
     recruit_feats: Vec<f32>,    // [r, unit_cols]
@@ -267,7 +275,7 @@ impl EncodedParts {
                 d.set_item("global_feats", c.global_feats.into_pyarray(py))?;
             }
             Some(p) => {
-                d.set_item("hex_dynamic_flags", to2(ht, NUM_HEX_DYNAMIC_FLAGS + HEX_EXTRA, p.hex_dynamic))?;
+                d.set_item("hex_dynamic_flags", to2(ht, p.hex_cols, p.hex_dynamic))?;
                 d.set_item("unit_feats", to2(c.u, p.unit_cols, p.unit_feats))?;
                 d.set_item("recruit_feats", to2(c.r, p.unit_cols, p.recruit_feats))?;
                 d.set_item("global_feats", p.global.into_pyarray(py))?;
@@ -496,6 +504,16 @@ impl GameCore {
                     self.unit_row_extra(i, side, &obs.view, pn, unit_row_version,
                                         &mut unit_extra[k * extra_cols..(k + 1) * extra_cols])?;
                 }
+                let mut hex_cols = NUM_HEX_DYNAMIC_FLAGS + HEX_EXTRA;
+                let mut hex_dynamic = widen(&c.dynamic_flags, NUM_HEX_DYNAMIC_FLAGS, &hex_extra, HEX_EXTRA);
+                if unit_row_version == 5 {
+                    let (hexes, units) = self.reach_marks(side, &obs.view, &slots, &vis)?;
+                    hex_dynamic = widen(&hex_dynamic, hex_cols, &hexes, HEX_MARKS);
+                    hex_cols += HEX_MARKS;
+                    for (row, marks) in unit_extra.chunks_exact_mut(extra_cols).zip(units.chunks_exact(UNIT_MARKS)) {
+                        row[UNIT_EXTRA_V3..].copy_from_slice(marks);
+                    }
+                }
                 // Under unit row version 3 the options of a unit that waits
                 // are rows of that unit as it would become.
                 let waits = if unit_row_version >= 3 { self.pending_choice(side) } else { None };
@@ -511,7 +529,7 @@ impl GameCore {
                 let (sight_ids, sight_xs, sight_ys, sight_feats) =
                     self.sighting_stream(side, &obs.view.visible, type_vocab, map_limit, norms[0]);
                 Some(ParityParts {
-                    hex_dynamic: widen(&c.dynamic_flags, NUM_HEX_DYNAMIC_FLAGS, &hex_extra, HEX_EXTRA),
+                    hex_cols, hex_dynamic,
                     unit_cols: feat_dim + extra_cols,
                     unit_feats: widen(&c.feats, feat_dim, &unit_extra, extra_cols),
                     recruit_feats,

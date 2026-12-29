@@ -260,14 +260,17 @@ def moved_network(checkpoint: Path, direction: Dict[str, torch.Tensor], s: float
 
 
 @functools.lru_cache(maxsize=None)
-def played_turn_games(near: int = 1) -> SimpleNamespace:
+def played_turn_games(near: int = 1, unit_row_version: int = 1) -> SimpleNamespace:
     """Two games of a network that reads a side's turn as one sequence
     (wesnoth_ai/turn_form.py), the second with two of its recruits refused."""
     root = Path(tempfile.mkdtemp(prefix="turn_games_"))
     atexit.register(shutil.rmtree, root, True)
-    vocab, encoder, model = tiny_network(turn_form=near)
+    vocab, encoder, model = tiny_network(turn_form=near, unit_row_version=unit_row_version)
     with torch.no_grad():
         model.turn_age_embed.weight.normal_(generator=torch.Generator().manual_seed(3))
+        if unit_row_version == 5:                       # the marks of reach, whose weights start at 0
+            for part in (encoder.hex_mark_proj, encoder.unit_mark_proj):
+                part.weight.normal_(generator=torch.Generator().manual_seed(4))
     checkpoint = save_network(root / "net.pt", vocab, encoder, model)
     records = selfplay_games(checkpoint, root / "games", [(1, 13), (1, 52)], {52: (0, 2)})
     return SimpleNamespace(root=root, games=root / "games", vocab=vocab, encoder=encoder, model=model,

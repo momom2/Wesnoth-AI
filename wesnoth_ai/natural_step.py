@@ -17,7 +17,9 @@ common trace (K-FAC, Martens and Grosse 2015; from whole gradients, as in Shampo
 
 and f the mean eigenvalue over the whole policy: without it a part that hardly tells on the policy is thrown far (the
 weapon's question went nine times its own length for no gain). A tensor with fewer than SMALL rows or columns has its
-squares' mean in the product's place. The covariances are of the rounds before, so a round's noise does not bend its own step.
+squares' mean in the product's place, for the rounds tell its longer side too little; a block whose state holds two sides, told
+by the groups of the rounds' games, goes on with two (training/metrics/reach_marks_20261229/start.py). The covariances are of
+the rounds before, so a round's noise does not bend its own step.
 
 P is F's shape at best: it knows nothing of what the matrices do together. So it is where the step begins. A few products
 with F itself, each over other games of the round, correct it (wesnoth_ai/fisher_solve.py; tools/policy_curvature.py), and
@@ -91,8 +93,8 @@ class Metric:
         """One more round's gradient, with its noise."""
         for block in self.blocks:
             g = matrix_of(block, grad) / noise ** 0.5
-            new = [g ** 2] if min(g.shape) < SMALL else [g @ g.T, g.T @ g]
             old = self.sums.get(block[0])
+            new = [g @ g.T, g.T @ g] if (min(g.shape) >= SMALL if old is None else len(old) == 2) else [g ** 2]
             self.sums[block[0]] = [(x if old is None else x + self.decay * o.double()).float() for x, o in zip(new, old or new)]
         self.rounds, self.weight = self.rounds + 1, self.decay * self.weight + 1.0
 

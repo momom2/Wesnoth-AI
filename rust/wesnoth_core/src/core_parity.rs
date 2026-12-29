@@ -12,6 +12,7 @@ use pyo3::types::PyDict;
 use crate::combat::combat_modifier;
 use crate::core::{ClassRec, GameCore, UnitRec};
 use crate::core_attack::{apply_illumination, dt_index};
+use crate::core_reach::{HEX_MARKS, UNIT_MARKS};
 use crate::db::{UnitType, DAMAGE_TYPES};
 use crate::encode::{unit_base_cols, unit_base_row, NUM_NORMS};
 use crate::observe::SideView;
@@ -93,6 +94,11 @@ pub const UNIT_EXTRA_V2: usize = UNIT_EXTRA + FACTS_COLS + FIGHTS_COLS;
 pub const UNIT_EXTRA_V3: usize = UNIT_EXTRA_V2 + 1;
 /// The marker's column among those a row gains after its first 13.
 pub const ADVANCE_OPTION_AT: usize = UNIT_EXTRA_V2;
+/// The unit row of version 5 (docs/new_parts_prereg_20261229.md): version
+/// 3's columns, then the marks of reach (core_reach.rs), which a hex row
+/// gains too. A recruit row's are 0. Version 4 is the adapter's own, with
+/// the columns of 3 (game_core.py).
+pub const UNIT_EXTRA_V5: usize = UNIT_EXTRA_V3 + UNIT_MARKS;
 /// The level's divisor: the highest level of the default era's unit types
 /// (encoder.LEVEL_NORM).
 pub const LEVEL_NORM: f64 = 4.0;
@@ -100,13 +106,15 @@ const PERCENT: f64 = 100.0;
 
 /// The columns a unit or recruit row gains after its first 13 under a
 /// unit row version: 1, the parity observation's; 2, with the sidebar's
-/// facts and the fights' lines; 3, with the advancement option's marker.
+/// facts and the fights' lines; 3, with the advancement option's marker;
+/// 5, with the marks of reach.
 pub(crate) fn unit_extra_cols(unit_row_version: i64) -> PyResult<usize> {
     match unit_row_version {
         1 => Ok(UNIT_EXTRA),
         2 => Ok(UNIT_EXTRA_V2),
         3 => Ok(UNIT_EXTRA_V3),
-        v => Err(pyo3::exceptions::PyValueError::new_err(format!("unit_row_version {v}: 1, 2 or 3"))),
+        5 => Ok(UNIT_EXTRA_V5),
+        v => Err(pyo3::exceptions::PyValueError::new_err(format!("unit_row_version {v}: 1, 2, 3 or 5"))),
     }
 }
 
@@ -329,7 +337,8 @@ impl GameCore {
     /// Unit `i`'s columns after its first 13 under a unit row version: the
     /// parity columns, and from version 2 the sidebar's facts and, for a
     /// unit of `side` with an attack left, its fights' lines. The columns
-    /// past them (version 3's marker) are left as they are.
+    /// past them (version 3's marker, version 5's marks) are left as they
+    /// are.
     pub(crate) fn unit_row_extra(&self, i: usize, side: i64, view: &SideView, pn: &ParityNorms,
                                  unit_row_version: i64, out: &mut [f32]) -> PyResult<()> {
         let (row, more) = out.split_at_mut(UNIT_EXTRA);
@@ -572,6 +581,8 @@ pub fn parity_layout(py: Python<'_>) -> PyResult<Bound<'_, PyDict>> {
     // order when the tables' columns line up with the hex tokens' classes).
     d.set_item("unit_extra_v2", UNIT_EXTRA_V2)?;
     d.set_item("unit_extra_v3", UNIT_EXTRA_V3)?;
+    d.set_item("unit_extra_v5", UNIT_EXTRA_V5)?;
+    d.set_item("hex_marks", HEX_MARKS)?;
     d.set_item("facts_cols", FACTS_COLS)?;
     d.set_item("fight_directions", FIGHT_DIRECTIONS)?;
     d.set_item("fight_cols", FIGHT_COLS)?;

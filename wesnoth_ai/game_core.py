@@ -99,8 +99,9 @@ _RECORD_SIDES = (1, 2)
 # (`advance_options`, `apply_advance`), 43 gives a unit that advances the
 # must-have traits of its new type (`advance_without_musthave` keeps the
 # earlier rule for records of format 8 and earlier), 44 builds the unit row
-# of version 3, where an advancement option is the unit as it would become.
-_CORE_PHASE = 44
+# of version 3, where an advancement option is the unit as it would become,
+# 45 the rows of version 5, with the marks of reach.
+_CORE_PHASE = 45
 # The arrays `encode_raw(masks=True)` takes from the core into
 # `RawEncoded.core_masks`.
 CORE_MASK_KEYS = ("mask_actor", "mask_type_valid", "mask_attack_bits", "mask_move_bits",
@@ -951,12 +952,12 @@ class CoreState:
             enc.MAX_MAP_SIZE - 1, enc.NUM_ALIGNMENTS, bool(terrain_multi_hot),
             observation_parity=bool(observation_parity), parity_norms=parity_norms,
             relevant_set_version=int(relevant_set_version), recruit_costs=recruit_costs, label=label_args,
-            unit_row_version=min(int(unit_row_version), 3))      # version 4 is laid out below
+            unit_row_version=3 if int(unit_row_version) == 4 else int(unit_row_version))     # 4 is laid out below
         label = d.get("label")
         if label_args is not None and label is None:
             return None, None
         _require_widths(d, bool(observation_parity), int(unit_row_version))
-        if int(unit_row_version) >= 4 and side == 2:
+        if int(unit_row_version) == 4 and side == 2:
             self._lay_board(d)
         static = enc._static_hex_arrays(self._view())
         if relevant_set:
@@ -1160,16 +1161,16 @@ def _require_global_width(global_feats) -> None:
 
 def _require_widths(d: dict, parity: bool, unit_row_version: int = 1) -> None:
     """`_require_global_width` for an encoding, and under the parity flag
-    every row the parity observation widens, the unit and recruit rows at
-    their version's width."""
+    every row the parity observation widens, the hex, unit and recruit rows
+    at their version's width."""
     from wesnoth_ai import encoder as enc
     if not parity:
         _require_global_width(d["global_feats"])
         return
-    unit_feats = enc.observation_widths(True, unit_row_version).unit_feats
-    for key, width in (("global_feats", enc.GLOBAL_FEAT_DIM_PARITY), ("unit_feats", unit_feats),
-                       ("recruit_feats", unit_feats),
-                       ("hex_dynamic_flags", enc.NUM_HEX_DYNAMIC_FLAGS_PARITY),
+    widths = enc.observation_widths(True, unit_row_version)
+    for key, width in (("global_feats", enc.GLOBAL_FEAT_DIM_PARITY), ("unit_feats", widths.unit_feats),
+                       ("recruit_feats", widths.unit_feats),
+                       ("hex_dynamic_flags", widths.hex_dynamic),
                        ("sight_feats", enc.SIGHT_FEAT_DIM)):
         _require_width(key, d[key], width)
 
@@ -1228,6 +1229,7 @@ def _check_parity_layout() -> None:
         # per-class columns in the hex tokens' class order.
         "unit_extra_v2": enc.UNIT_EXTRA_ROWS2, "facts_cols": enc.UNIT_FACTS_COLS,
         "unit_extra_v3": enc.UNIT_FEAT_DIM_ROWS3 - enc.UNIT_FEAT_DIM,
+        "unit_extra_v5": enc.UNIT_FEAT_DIM_ROWS5 - enc.UNIT_FEAT_DIM, "hex_marks": len(enc.HEX_MARKS),
         "fight_directions": enc.FIGHT_DIRECTIONS, "fight_cols": enc.FIGHT_COLS,
         "level_norm": enc.LEVEL_NORM, "archetype_classes": list(range(enc.NUM_TERRAINS_PARITY)),
     }

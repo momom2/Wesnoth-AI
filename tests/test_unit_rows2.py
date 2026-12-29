@@ -549,8 +549,9 @@ def test_a_widened_checkpoint_computes_what_its_source_computed(tmp_path):
     for name, weight in source_state.items():
         assert torch.equal(ck["encoder_state"][name], weight), name
     assert widen(wide, tmp_path / "again.pt")["to_version"] == 3
-    with pytest.raises(WidenRefused, match="version 3"):
-        widen(tmp_path / "again.pt", tmp_path / "thrice.pt")
+    assert widen(tmp_path / "again.pt", tmp_path / "thrice.pt")["to_version"] == 5
+    with pytest.raises(WidenRefused, match="version 5"):
+        widen(tmp_path / "thrice.pt", tmp_path / "once_more.pt")
     assert peek_checkpoint_arch(wide)["unit_row_version"] == 2
     assert "unit_row_version" not in peek_checkpoint_arch(source) or peek_checkpoint_arch(source)["unit_row_version"] == 1
 

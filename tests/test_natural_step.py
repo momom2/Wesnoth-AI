@@ -87,6 +87,19 @@ def test_the_metric_goes_on_from_its_saved_state(tmp_path):
         Preconditioner(Metric(SHAPES))
 
 
+def test_a_small_tensor_whose_state_holds_two_sides_goes_on_with_two():
+    rounds, n = _rounds(5), "table.weight"
+    metric = _after(rounds[:3])
+    assert len(metric.sums[n]) == 1
+    units = torch.stack([g[n].double() for g in rounds[:3]])
+    metric.sums[n] = [torch.einsum("gij,gkj->ik", units, units).float(), torch.einsum("gij,gik->jk", units, units).float()]
+    metric.take(rounds[3], 1.0)
+    left = 0.9 * torch.einsum("gij,gkj->ik", units, units) + (rounds[3][n].double() @ rounds[3][n].double().T)
+    assert [tuple(s.shape) for s in metric.sums[n]] == [(5, 5), (30, 30)] and torch.allclose(metric.sums[n][0].double(), left, rtol=1e-5)
+    step = Preconditioner(metric)
+    assert step.flat.tensors(step(step.flat.vector(rounds[4])))[n].any()
+
+
 def test_a_tensor_the_rounds_never_moved_stays():
     rounds = _rounds(3)
     for g in rounds:

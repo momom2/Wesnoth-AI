@@ -263,7 +263,7 @@ def test_a_checkpoint_widened_to_version_3_is_its_source_where_no_unit_waits(tmp
     with a 0. Where one waits, the options' rows are the unit as it would
     become, and the output moves by what the old weights read in them.
     The widening names its source and the widening before it, and a
-    checkpoint of version 3 is refused."""
+    checkpoint of the last version is refused."""
     from helpers.pg_games import SLOTS, initial_forward
     from tools.eval_provenance import file_sha256
     from tools.pg_pass import load_network
@@ -286,8 +286,9 @@ def test_a_checkpoint_widened_to_version_3_is_its_source_where_no_unit_waits(tmp
         for name, weight in old[part].items():
             if name != NEW_WEIGHT:
                 assert torch.equal(new[part][name], weight), name
-    with pytest.raises(WidenRefused, match="version 3"):
-        widen(wide, tmp_path / "again.pt")
+    assert widen(wide, tmp_path / "again.pt")["to_version"] == 5
+    with pytest.raises(WidenRefused, match="version 5"):
+        widen(tmp_path / "again.pt", tmp_path / "last.pt")
 
     cpu = torch.device("cpu")
     enc2, model2 = load_network(source, cpu)

@@ -11,11 +11,15 @@ turn's first decision, and each later decision adds what is new:
   lie within `NEAR` of a hex where a unit row changed, came or went. A hex row
   computed at the turn's start knows the units as they stood then, and the
   heads choose a target by it. Such a row takes the place of the hex's last
-  one. A hex that leaves the observation stops counting.
+  one. A hex that leaves the observation stops counting. The marks of reach
+  at a row's end (encoder.py) do not make it new, nor does a unit row whose
+  marks alone changed count as changed: one unit's move changes the marks of
+  every hex it could reach, and most of those are read again anyway.
 
 At every decision, then, the rows in force are the observation the encoder
 gives for it, row for row and value for value. What is older than the
-decision is only the context a hex row took up when it entered.
+decision is only the context a hex row took up when it entered, and its
+marks of reach.
 
 The memory's rows enter with the first decision. The memory is written once a
 turn: after the last decision the memory's rows are read again (the closing
@@ -34,6 +38,7 @@ from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from wesnoth_ai.encoder import NUM_HEX_DYNAMIC_FLAGS_PARITY, UNIT_FEAT_DIM_ROWS3
 from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources
 from wesnoth_ai.turn_attention import NEVER, life_codes
 
@@ -147,12 +152,16 @@ def _same_rows(before, after, fields: Sequence[str], i: np.ndarray, j: np.ndarra
     same = np.ones(len(i), dtype=bool)
     for f in fields:
         a, b = getattr(before, f)[i], getattr(after, f)[j]
+        if f in _TOLD:
+            a, b = a[:, :_TOLD[f]], b[:, :_TOLD[f]]
         same &= (a == b) if a.ndim == 1 else (a == b).all(axis=1)
     return same
 
 
 _HEX_FIELDS = ("hex_terrain_ids", "hex_modifier_flags", "hex_dynamic_flags")
 _UNIT_FIELDS = ("unit_type_ids", "unit_side_ids", "unit_feats")
+# The columns by which a row is told from the last one: those before the marks of reach.
+_TOLD = {"hex_dynamic_flags": NUM_HEX_DYNAMIC_FLAGS_PARITY, "unit_feats": UNIT_FEAT_DIM_ROWS3}
 
 
 def _changed_places(before, after) -> np.ndarray:

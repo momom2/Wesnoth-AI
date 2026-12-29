@@ -96,6 +96,9 @@ RULES_VERSION_OF_PHASE: Dict[int, int] = {
     # 2026-12-04): asked for by the encoding's own switch, it changes no
     # position of version 1 or 2.
     44: 43,
+    # The rows of version 5, with the marks of reach, for a network that
+    # reads them (exp/reach-marks): the other versions' are unchanged.
+    45: 43,
 }
 
 
