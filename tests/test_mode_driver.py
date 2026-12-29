@@ -384,7 +384,6 @@ def test_the_chains_teaching_reads_the_tracked_verdict_through_the_runners_readi
     monkeypatch.chdir(tmp_path)                          # the path does not hang on the current directory
     monkeypatch.setattr(chain, "TEACH", teach)
     monkeypatch.setattr(chain, "BEFORE", tmp_path)
-    monkeypatch.setattr(chain, "LAWS", tmp_path / "laws")
     (tmp_path / "pi_ema_0.998.pt").write_bytes(b"what the teaching before left")
     monkeypatch.setattr(chain.Chain, "run", part)
     for name in ("require_visible_gpu", "below_normal_priority", "keep_awake"):

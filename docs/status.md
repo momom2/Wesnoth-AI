@@ -35,7 +35,12 @@ where things stand.
     same seeds. A learning step takes 4.5 ms a decision in place of about 15.
   - **For the larger network** a teaching step takes 25 to 37 ms a decision in
     place of 92, and its servers answer 128 to 166 decisions a second in place
-    of 53 (`training/metrics/large_turns_20261228/README.md`).
+    of 53 (`training/metrics/large_turns_20261228/README.md`). On the small network,
+    Adam at three times the rate copies whole laws faster than at today's 1e-4, and
+    faster than Muon at either rate (0.75, 0.87 and at best 0.78 nats after 300 steps,
+    `training/metrics/teach_optimizer_20261229/README.md`). Its teacher reads each turn
+    beside it since 0.72.0, from the same staged rows, so the newest small network can
+    teach it and no file of laws is written before; not tried on the card yet.
   - **Self-play ran end to end in it on the card:** two rounds of 20 games and
     two of 256, in 9 and 11 minutes, and the replay's checks held. Since then the
     server, the learning pass and the start of a set of games are faster
@@ -44,27 +49,52 @@ where things stand.
     larger network's shape (0.68.0). So has the rest of its layers since 0.69.0:
     the learning pass takes 18% less time over the same games, a server's batch
     20 to 26% less (`training/metrics/compiled_trunk_20261228/README.md`).
-  - **Running since 2026-12-28, 19:59:** the small network's own games in this
-    form, 128 rounds with a less noisy lesson
-    (`docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held it
-    at +195? Its match after round 32 reads +194.1 ± 11.5 with the luck of the
-    dice taken out, those after rounds 8 to 32 +194 ± 6 together, where its
-    forecast has +194 and the old pace +185. Against the network that it started
-    from, round 32's wins 395 of 800 games (-3 ± 11): no gain yet that games can
-    show. It pauses there for the optimizer's test (next item).
+  - **Its first line of self-play** (2026-12-28, 19:59, 32 rounds;
+    `docs/turn_selfplay_prereg_20261228.md`): was it noise or size that held the
+    small network at +195? Its matches after rounds 8 to 32 read +194 ± 6
+    together with the luck of the dice taken out, and round 32's network wins 395
+    of 800 games against the one it started from: no gain. What came of it is the
+    next item.
 
 - **What the small network's games try next** (2026-12-29). Each piece was read
-  on stored games first and is built on the branch `exp/next-lesson`; games
+  on stored games first and is built on the branch `exp/line-draw`; games
   decide.
   - **A step that carries less noise.** The old small loop stood level for 400
     rounds, yet its gradients agreed on a direction that Adam's steps hardly
     took. One long natural-gradient step along them plays **+20.9 ± 8.7 Elo**
     against round 1,040's network (848 of 1,600 games), where Adam had gained
-    nothing from them (`training/metrics/natural_step_20261229/`). Two networks
-    moved by nothing but such a step's noise lose 23 ± 8 Elo, which sets how long
-    a step may be: 253 ± 89 Elo a nat of it. **It takes Adam's place in a line of
-    its own since 2026-12-29, 05:51,** from round 32's network, with a KL of 0.001
-    a round (`docs/natural_step_prereg_20261229.md`).
+    nothing from them (`training/metrics/natural_step_20261229/`). Networks
+    moved by nothing but such steps' noise lose 182 ± 52 Elo a nat of it (four
+    matches of 800 games), which sets how long a step may be. It took Adam's place for eight rounds
+    from round 32's network (`docs/natural_step_prereg_20261229.md`), and is now
+    corrected by products with the policy's own curvature. Solved so along all that the
+    old loop's and the test's gradients told, one step more plays **+30.9 ± 8.7 Elo** against
+    the network it was made from (871 of 1,600 games).
+  - **The small network's next line, 2026-12-29, 07:53 to 13:21**
+    (`docs/small_main_prereg_20261229.md`): 21 rounds of 500 and then 1,000 games,
+    that step each round, games that end once they are decided, and since round 11
+    the win estimate below. **It gained within the family and not against the
+    reference:** +42 ± 8 Elo against its start and as much against round 1,040's
+    network, but +198 ± 12 against the reference where its start has +229 ± 13. The old
+    loop's direct gains had shown there almost in full. The probable cause: that
+    loop played its past selves back to the first network, this one only its own start.
+  - **The next line, 2026-12-29, 15:42 to 20:59** (`docs/board_turn_prereg_20261229.md`):
+    21 rounds from there with its whole past as opponents, 74 networks, in half of the
+    games, and both sides reading the board from the same end. After round 16 it read
+    +210 ± 10 against the reference, its start +200 ± 10. **After round 20 it had gained
+    nothing against its start** (-1.3 ± 8.7 Elo in 1,600 games), so it stopped by its rule.
+    Two flaws of the lesson, both mine, were mended on the way: the pass learned
+    from a draw of the turns, which made the memory's part of the gradient count thousands
+    of times in rare games, and the win estimates took a past self for an equal.
+  - **Running since that evening, for the night** (same document, "The same weights in the
+    old view"): the same start in the old view, which plays 16 ± 8 Elo better so, the mended
+    lesson, the user's fifth of games against the past, shorter steps. A match after
+    round 32 decides whether the small network goes on; the larger network does not wait.
+  - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table
+    of distances in its attention would teach, or marks of the hexes that each side can
+    reach, was read from the gradients of 4,500 games: nothing beyond chance. The marks
+    looked strong after three of the five rounds and were gone after five. One part, by
+    what a unit can do to a hex or another unit, is read again on the next line's games.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
@@ -73,7 +103,10 @@ where things stand.
   - **A win estimate that only the training uses,** taught on stored games with
     the whole board in view: it explains 50% of the results where the players'
     own estimates explain 43% and the truth 60%. Averaged with theirs it gives a
-    less noisy lesson for the same bias (`training/metrics/critic_20261228/`).
+    less noisy lesson for the same bias (`training/metrics/critic_20261228/`). **Out of
+    the lesson since 2026-12-29:** what its rounds agreed on lost 16.5 ± 7.9 Elo in
+    1,600 games. It overrates a move at once and takes that back later, and the
+    policy goes where it is wrong.
   - **Dropped:** taking the later moves' luck out of a move's credit
     (`training/metrics/foresight_20261228/`).
   - **Then** the larger network's teaching in this form and its own games

@@ -70,30 +70,7 @@ def test_the_solution_comes_near_with_each_product():
         got = solve(b, lambda r: r.clone(), lambda d: (F @ d.double()).float(), products)
         off = got.x.double() - exact
         errors.append(float(off @ F @ off / (exact @ F @ exact)))
-        assert len(got.pairs) == products and len(got.gains) == products + 1 and got.gains[0] == 0
+        assert len(got.gains) == products + 1 and got.gains[0] == 0
         assert all(x < y * (1 + 1e-6) for x, y in zip(got.gains, got.gains[1:]))
     assert got.gains[-1] == pytest.approx(float(b.double() @ exact), rel=1e-4)
     assert errors[0] > 0.5 > 0.1 > errors[1] > errors[2] > errors[3] and errors[3] < 1e-6
-    given = got.pairs
-    again = solve(b, lambda r: r.clone(), lambda d: pytest.fail("no product was asked for"), 0, given)
-    assert torch.allclose(again.x, got.x, rtol=1e-2, atol=1e-4) and again.pairs == []
-
-
-def test_products_of_other_right_sides_spare_a_new_one_most_of_its_own():
-    """The directions of three other right sides hold the three large eigenvalues: with them given, one product does what
-    takes four from nothing."""
-    F, b = _problem()
-    exact = torch.linalg.solve(F, b.double())
-
-    def error(x):
-        off = x.double() - exact
-        return float(off @ F @ off / (exact @ F @ exact))
-
-    def product(d):
-        return (F @ d.double()).float()
-
-    given = []
-    for seed in range(1, 6):
-        given += solve(torch.randn(60, generator=torch.Generator().manual_seed(seed)), lambda r: r.clone(), product, 3).pairs
-    alone, helped = (solve(b, lambda r: r.clone(), product, 1, kept).x for kept in ([], given))
-    assert error(helped) < 0.15 < 0.5 < error(alone)

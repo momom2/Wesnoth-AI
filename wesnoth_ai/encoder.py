@@ -383,11 +383,7 @@ ROWS2_FIGHT_AT = ROWS2_MOVE_AT + NUM_TERRAINS_PARITY                            
 # GameCore.encode_streams builds it (core_parity.rs `advancement_rows`).
 UNIT_FEAT_DIM_ROWS3 = UNIT_FEAT_DIM_ROWS2 + 1                                       # 342
 ROWS3_ADVANCE_AT = UNIT_FEAT_DIM_ROWS2                                              # 341
-# Version 4 has version 3's columns, and the second side's rows carry the
-# places they have on the board laid so that both sides play it from the
-# same end (2026-12-29, board_turn.py; docs/board_turn_prereg_20261229.md).
-# Side 1's rows are version 3's.
-UNIT_ROW_VERSIONS = (1, 2, 3, 4)
+UNIT_ROW_VERSIONS = (1, 2, 3)
 
 
 @dataclass(frozen=True)
@@ -418,7 +414,7 @@ ROWS3_WIDTHS = ObservationWidths(NUM_TERRAINS_PARITY, NUM_HEX_DYNAMIC_FLAGS_PARI
 
 def observation_widths(observation_parity: bool, unit_row_version: int = 1) -> ObservationWidths:
     """The input widths of an observation: obs8's, the parity observation's,
-    or the parity observation's with the unit row of a later version (which
+    or the parity observation's with the unit row of version 2 or 3 (which
     only the parity observation has)."""
     if unit_row_version not in UNIT_ROW_VERSIONS:
         raise ValueError(f"unit_row_version {unit_row_version!r}: one of {UNIT_ROW_VERSIONS}")
@@ -590,7 +586,7 @@ class RawEncoded:
     unit_ids:        List[str]
     unit_is_ours:    np.ndarray             # float32 [U]
     unit_type_ids:   np.ndarray             # int64 [U]; clamped to MAX-1
-    unit_side_ids:   np.ndarray             # int64 [U]; 0 = ours, 1 = theirs, 2 = no side (a statue)
+    unit_side_ids:   np.ndarray             # int64 [U]; 0 = ours, 1 = theirs
     unit_xs:         np.ndarray             # int64 [U]
     unit_ys:         np.ndarray             # int64 [U]
     unit_feats:      np.ndarray             # float32 [U, UNIT_FEAT_DIM]

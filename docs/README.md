@@ -17,6 +17,9 @@ leg records and runbooks (index in `archive/README.md`).
 | literature_20261228.md | what the literature says about this training, as of 2026-12-28, and what it does not support here |
 | turn_selfplay_prereg_20261228.md | the small network's own games in the turn form, with a less noisy lesson: was it noise or size that held it at +195? (registered 2026-12-28) |
 | natural_step_prereg_20261229.md | those games go on from round 32 with a natural-gradient step in Adam's place: does the loop gain more from the same games? (registered 2026-12-29) |
+| small_main_prereg_20261229.md | the small network's next line: a natural step corrected by the policy's own curvature, decided games ended, 500 games a round, 1,000 since round 18 (registered 2026-12-29) |
+| board_turn_prereg_20261229.md | both sides play the board from the same end: 16 of the 21 boards look the same from either end, and the network learns the two ends apart (registered 2026-12-29) |
+| new_parts_prereg_20261229.md | what small parts that the small network lacks would bring (a table of distances, the hexes a unit can reach), read from their gradients over that line's games (registered 2026-12-29) |
 | turn_sequence_prereg_20261228.md | a side's turn read as one sequence, tested on the small network: its third form passes, +174.7 +- 13.9 Elo at 0.147 nats from the network it copies and 4.5 ms a decision (2026-12-28) |
 | simple_loop_prereg_20261117.md | the simple loop's pre-registration (2026-11-17): what runs, what is measured, the numbers that decide, the kill criteria, and its departures |
 | input_facts_prereg_20261125.md | the new inputs and the end of the attack from a distance, the simple loop's departure 10, switched in at round 545 |

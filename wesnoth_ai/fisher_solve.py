@@ -4,26 +4,22 @@ F is far too large to be written down, but its product with a direction costs on
 the span of a few directions whose products are known, such that what is left of b has no part along any of them (Galerkin's
 condition; for a symmetric F that x is the nearest to the solution in F's own norm). Each new direction is an approximate
 solution for what is left, `precondition(left)`, without its parts that the known products already cover: preconditioned
-conjugate gradients (Hestenes and Stiefel 1952). `given`: directions and products of solutions before, of the same F or one
-near it. They tell the parts of F that the preconditioner has most wrong, which hardly change from one b to the next, so a new
-solution begins with them (recycled Krylov subspaces, Parks et al. 2006).
+conjugate gradients (Hestenes and Stiefel 1952).
 
 A vector is one flat float32 tensor in main memory.
 """
 from __future__ import annotations
 
-from typing import Callable, List, NamedTuple, Sequence, Tuple
+from typing import Callable, List, NamedTuple, Sequence
 
 import torch
 
-Pair = Tuple[torch.Tensor, torch.Tensor]                        # a direction d and F d
 FLOOR = 1e-3                        # of the known directions, scaled to d'Fd = 1, a combination under this is left out
 
 
 class Solution(NamedTuple):
     x: torch.Tensor
-    pairs: List[Pair]               # the new directions, with their products
-    gains: List[float]              # b'x with none, one, ... all of the new products: it can only grow, towards b'F^-1 b
+    gains: List[float]              # b'x with none, one, ... all of the products: it can only grow, towards b'F^-1 b
 
 
 def _coefficients(A: torch.Tensor, right: Sequence[float]) -> List[float]:
@@ -36,12 +32,10 @@ def _coefficients(A: torch.Tensor, right: Sequence[float]) -> List[float]:
 
 
 def solve(b: torch.Tensor, precondition: Callable[[torch.Tensor], torch.Tensor], product: Callable[[torch.Tensor], torch.Tensor],
-          products: int, given: Sequence[Pair] = ()) -> Solution:
-    """x with F x = b, as near as `products` new products and the `given` ones bring it."""
-    S, Y = [d for d, _ in given], [w for _, w in given]
-    A = torch.tensor([[_dot(d, w) for w in Y] for d in S], dtype=torch.float64).reshape(len(S), len(S))
-    told, gains = [_dot(d, b) for d in S], []
-    c = _coefficients(A, told) if S else []
+          products: int) -> Solution:
+    """x with F x = b, as near as `products` products bring it."""
+    S, Y, told, gains, c = [], [], [], [], []                   # the directions, their products, d'b of each
+    A = torch.zeros((0, 0), dtype=torch.float64)
     for _ in range(products):
         gains.append(sum(x * y for x, y in zip(c, told)))
         left = b.clone()
@@ -59,7 +53,7 @@ def solve(b: torch.Tensor, precondition: Callable[[torch.Tensor], torch.Tensor],
     x = torch.zeros_like(b)
     for y, s in zip(c, S):
         x.add_(s, alpha=y)
-    return Solution(x, list(zip(S, Y))[len(given):], gains)
+    return Solution(x, gains)
 
 
 def _dot(a: torch.Tensor, b: torch.Tensor) -> float:

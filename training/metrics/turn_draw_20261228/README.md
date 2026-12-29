@@ -78,3 +78,15 @@ rounds' logs and times. The code waits on the branch `exp/turn-draw`.
 worth: faster kernels (1.23 with a pass a quarter shorter) and a critic that reads every decision
 before the pass (about 97 s a round, which the draw does not shorten: 1.19). It is weighed again
 with the settings of the next run.
+
+**What it did to the memory's gradient** (2026-12-29, 19:10). The draw was taken up at a share of
+0.7 in the small network's line (`docs/small_main_prereg_20261229.md`, departure 4) and given up
+the same day. This reading had taken the memory's part as cut at every turn left out. The code
+that was built multiplied it by the weights of the turns it passes instead, so as to keep its
+mean. The mean is right, and the noise is not bounded: over a run of drawn turns the weights
+multiply (`chain_weights.py`, `result/chains_small_ends.txt`). Without a draw each pair of a turn
+that writes and a later one that learns counts once. Under it the mean square of what they count
+was 22 to 450 in most rounds and 4,870 in round 11, where one pair counted 17,000 times. The
+check of the drawn pass against the whole one, before it was taken up, was over a single round
+and did not meet such a game. A draw that is to keep the memory's part must take whole
+game-sides, or cut it as the reading did and say so.

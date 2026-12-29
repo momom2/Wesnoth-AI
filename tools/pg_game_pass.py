@@ -31,11 +31,9 @@ history before a_t, so at lam = 1 the first sum stays unbiased. They are
 taught on games between equals. With `opponent_edge` the estimates of a game
 against another network are those of a player as much better than it as the
 games against it here say (`with_edge`, `fitted_edge`, wesnoth_ai/pg_loss.py):
-else a favourite's fair gamble would count as costing nothing. With
-`critic_estimates` v_t is the mean of that and of the estimate of a critic, a
-network that training alone uses and that sees the whole board
-(tools/critic_round.py). z is then the same mean where a game ended as decided
-(tools/decided_games.py): the estimate that stands for its result.
+else a favourite's fair gamble would count as costing nothing. So is the
+estimate that stands for the result of a game that ended as decided
+(tools/decided_games.py).
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
@@ -64,14 +62,6 @@ in that memory. It is the same uncut gradient, taken where the play was
 and not where a forward of the pass's own would be: the two differ by the
 rounding of the player's batches and of a float16 row. A group with a
 game-side whose memories the play did not keep has the two forwards.
-
-With `turn_share` under 1, of a network that reads a side's turn as one
-sequence, the pass learns from a weighted draw of the turns
-(tools/turn_draw.py): each turn is walked with a chance of its own and then
-counts one over it times, so that on average the pass's gradient is that of
-every turn, the memories' part of it too. It needs the played memories, and
-takes every turn of a game-side that has none. The draw is one of the games
-and the checkpoint: a pass that is stopped goes on with the same.
 
 Game-sides are dealt to groups longest first, at most
 `streams` to a group and at most `group_decisions` decisions (a game-side
@@ -104,8 +94,7 @@ reset each turn) is refused.
 
 Exact checks fail the pass (exit 3), its sums written beside the output
 as `<out stem>.refused.pt`:
-- every decision the logs hold for the trained game-sides was trained
-  (under `turn_share`, for their drawn turns);
+- every decision the logs hold for the trained game-sides was trained;
 - the replay identity: with d = logged log p - the pass's log p at each
   decision, half the mean of d squared is at most `replay_kl_limit`. It is
   the second-order reading of the KL from the law that played to the law
@@ -170,8 +159,6 @@ grad.pt holds:
     weight           lam, both_estimates, under `opponent_edge` how much better than
                      each opponent, the weights' mean square and what it
                      is at lam = 1 over the side's own estimates
-    critic           the critic's step at its estimates
-                     against z; None without one
     step, natural    under --natural-kl, the policy's natural step by parameter,
                      and its figures: `kl` asked, `read`, the KL that games of no
                      product read of it, `slope`, its product with the gradient,
@@ -179,10 +166,6 @@ grad.pt holds:
                      one, ... all of the products with F, `stretch`, the KL read
                      over the one that the products told, `decisions` that read
                      it, `seconds`
-    draw             under `turn_share`: the turns drawn and all, the decisions
-                     drawn and all, the most a turn counts, and `square`, the sum
-                     of the drawn decisions' squared weights as they count. The
-                     readings of the value head and of the weights stand for all
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -213,17 +196,15 @@ from torch.utils.checkpoint import checkpoint
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from tools.critic_round import STEP  # noqa: E402
 from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
                               save_progress)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
-                                disagreements, foreign_sides, record_facts, start_processes)
+                                disagreements, foreign_sides, logged_estimates, record_facts, start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.policy_curvature import SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
-from tools.turn_draw import draw_turns, side_logs, turns_in  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
 from wesnoth_ai.fisher_solve import solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
@@ -231,7 +212,7 @@ from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
-    READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, signed_loss, with_edge,
+    READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, own_turns, signed_loss, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
@@ -267,10 +248,8 @@ class GamePassConfig:
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
     opponent_edge: bool = False             # v_t knows how much better than its opponent the network is (`with_edge`)
-    critic_estimates: Optional[str] = None  # v_t averages them too, with both sides' (a file of tools/critic_round.py)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
-    turn_share: float = 1.0                 # the turns learned from, as a share of the pass's time (turn_draw.py)
     loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_state: Optional[str] = None     # the step tool's state after the round before, for the metric
@@ -365,25 +344,15 @@ class GamePass:
         self.named = named_model_parameters(self.model, self.encoder)
         facts = record_facts(dict(records), pool=pool)
         self.sides, self.skipped = self._sides(facts)
-        self.logged = {g: int(f["decisions"]) for g, f in self.sides.items()}
+        self.lengths = {g: int(f["decisions"]) for g, f in self.sides.items()}
         self.others = {g: int(f["decisions"]) for g, f in ((GameSide(name, s), f) for name, of in facts.items() for s, f in of.items())
                        if g not in self.sides}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
-        self.critic, self.critic_step = {}, None           # its estimates by game, at each decision of the log
-        if config.critic_estimates is not None:
-            self._read_critic(Path(config.critic_estimates), facts)
         self.edges: Dict[str, float] = {}                   # by game against another network: how much better this one is
         self.opponents: Dict[str, Dict] = {}                # the same by opponent, with the games it was read on
         if config.opponent_edge:
             self._fit_edges(facts, pool)
-        self.times: Dict[GameSide, np.ndarray] = {}         # how many times each turn counts, where they are drawn
-        self.lengths, self.draw = self.logged, None         # the decisions the pass takes of each game-side
-        if config.turn_share < 1.0:
-            self._draw(pool)
-        # Under a draw the game-sides without the play's memories, whose turns are all taken, have groups of their own.
-        apart = [g for g in self.logged if self.times and not self._kept([g])]
-        self.groups = [group for some in ([g for g in self.logged if g not in apart], apart) for group in
-                       deal_groups({g: self.lengths[g] for g in some}, config.streams, config.group_decisions)]
+        self.groups = deal_groups(self.lengths, config.streams, config.group_decisions)
         if not self.groups:
             raise ValueError("the checkpoint played no decision of these games")
         games = {g.file for group in self.groups for g in group}
@@ -429,14 +398,6 @@ class GamePass:
         out): the checkpoint's own (`own_sides`)."""
         return own_sides(facts, self.checkpoint_sha256, self.config.slots, self.config.procedure)
 
-    def _read_critic(self, path: Path, facts: Dict[str, Dict[int, dict]]) -> None:
-        with np.load(path) as z:
-            self.critic = {g: z[g] for g in sorted({side.file for side in self.sides})}
-            self.critic_step = int(z[STEP])
-        for g, read in self.critic.items():
-            if len(read) != sum(int(f["decisions"]) for f in facts[g].values()):
-                raise ValueError(f"{path} holds {len(read)} estimates of {g}, which logged another number of decisions")
-
     def _fit_edges(self, facts: Dict[str, Dict[int, dict]], pool) -> None:
         """How much better the checkpoint is than each other network it
         played, by the results of these games and what both sides' estimates
@@ -446,16 +407,16 @@ class GamePass:
             other = facts[g.file].get(3 - g.side)
             if other is not None and other["checkpoint_sha256"] not in (None, self.checkpoint_sha256):
                 against.setdefault(other["checkpoint_sha256"], []).append(g)
-        logs = side_logs({g.file: self.records[g.file] for of in against.values() for g in of}, pool)
+        said = logged_estimates({g.file: self.records[g.file] for of in against.values() for g in of}, pool)
         for other, sides in sorted(against.items()):
             v, turns, won, counts = [], [], [], []
             for g in sides:
-                own, its = (list(zip(map(int, x.place), map(float, x.v)))
-                            for x in (logs[g], logs[GameSide(g.file, 3 - g.side)]))
-                read = both_sides_estimates(own, its) if self.config.both_estimates else [a for _, a in own]
-                first = [t.start for t in turns_in(logs[g].place)]
+                own, other_side = said[g], said[GameSide(g.file, 3 - g.side)]
+                read = both_sides_estimates(own, other_side) if self.config.both_estimates else [a for _, a in own]
+                turn = own_turns([at for at, _ in own])
+                first = [i for i, t in enumerate(turn) if i == 0 or t != turn[i - 1]]
                 v += [read[i] for i in first]
-                turns += range(len(first))
+                turns += [turn[i] for i in first]
                 won += [(1.0 + self.z[g]) / 2.0] * len(first)
                 counts += [1.0 / len(first)] * len(first)
             edge = fitted_edge(v, turns, won, counts)
@@ -465,26 +426,17 @@ class GamePass:
 
     def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
         """The weight of each decision of one game-side, in play order
-        (`_lesson`)."""
-        other = self.loader.side(side.file, 3 - side.side) if self.config.both_estimates else ()
-        return self._lesson(side, [(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
-
-    def _lesson(self, side: GameSide, own: Sequence[Tuple[int, float]],
-                other: Sequence[Tuple[int, float]]) -> List[float]:
-        """`lambda_weights` over a game-side's estimates, or over
-        `both_sides_estimates`, `with_edge` and the critic's when asked. `own`, `other`:
-        (place in the game's log, estimate) of each side's decisions."""
-        v, end = both_sides_estimates(own, other) if self.config.both_estimates else [v for _, v in own], self.z[side]
+        (`lambda_weights`, over `both_sides_estimates` and `with_edge` when
+        asked)."""
+        v, end = [p.v for p in rows], self.z[side]
+        if self.config.both_estimates:
+            other = self.loader.side(side.file, 3 - side.side)
+            v = both_sides_estimates([(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
         if side.file in self.edges:
-            turn = np.cumsum(np.diff([at for at, _ in own], prepend=own[0][0]) > 1)       # as `turns_in` counts them
+            turn = own_turns([p.index for p in rows])
             v = with_edge(v, turn, self.edges[side.file])
             if 0 < abs(end) < 1:                            # it ended as decided: an estimate stands for its result
                 end = with_edge([end], turn[-1:], self.edges[side.file])[0]
-        if self.critic_step is not None:
-            read, sign = self.critic[side.file], 1 if side.side == 1 else -1
-            v = [(x + sign * float(read[at])) / 2 for x, (at, _) in zip(v, own)]
-            if 0 < abs(end) < 1:
-                end = (end + sign * float(read[-1])) / 2
         return lambda_weights(v, end, self.config.lam)
 
     @property
@@ -494,7 +446,7 @@ class GamePass:
 
     def _curvature(self, sides: Sequence[GameSide]) -> PolicyCurvature:
         """The policy's Fisher matrix over `sides`, of the pass's own or of others'."""
-        c, lengths = self.config, {**self.others, **self.logged}
+        c, lengths = self.config, {**self.others, **self.lengths}
         walk = PolicyWalk(self.encoder, self.model, self.device, autocast=self.autocast, slots=c.slots,
                           recompute=self.recompute, value_loss=False, rows=c.turn_rows)
         groups = deal_groups({g: lengths[g] for g in sides}, c.streams, c.group_decisions)
@@ -505,7 +457,7 @@ class GamePass:
         """(the policy's natural step along the pass's gradient, its figures): module docstring."""
         begun, c = time.time(), self.config
         drawn, pool = random.Random(self.checkpoint_sha256), []
-        for some in (self.others, self.logged):                 # first those that the gradient has nothing from
+        for some in (self.others, self.lengths):                # first those that the gradient has nothing from
             some = sorted(g for g, k in some.items() if k > 0)
             drawn.shuffle(some)
             pool += some
@@ -536,39 +488,6 @@ class GamePass:
         log.info("the natural step: %s", json.dumps(figures))
         return reader.flat.tensors(length * got.x), figures
 
-    def _draw(self, pool) -> None:
-        """Draws the turns the pass learns from (tools/turn_draw.py): how
-        many times each counts, the decisions that makes of each game-side,
-        and what the result tells of it. A game-side whose memories the play
-        did not keep has every turn, once."""
-        if not (self.model.turn_form and self.config.played_memories):
-            raise ValueError("a draw of the turns needs a network that reads a side's turn as one sequence, and the "
-                             "memories the play kept")
-        logs = side_logs({g.file: self.records[g.file] for g in self.sides}, pool)
-        read = {g: list(zip(map(int, x.place), map(float, x.v))) for g, x in logs.items()}
-        weights = {g: self._lesson(g, read[g], read[GameSide(g.file, 3 - g.side)]) for g in self.sides}
-        drawn = draw_turns(logs, {g: w for g, w in weights.items() if self._kept([g])}, self.config.turn_share,
-                           f"{self.checkpoint_sha256} {sorted(self.sides)}")
-        lengths, turns, drawn_square = {}, 0, 0.0
-        for g in self.sides:
-            spans = turns_in(logs[g].place)
-            self.times[g] = drawn.get(g, np.ones(len(spans)))
-            lengths[g] = sum(t.stop - t.start for t, n in zip(spans, self.times[g]) if n)
-            turns += len(spans)
-            drawn_square += sum(n * n * sum(a * a for a in weights[g][t]) for t, n in zip(spans, self.times[g]) if n)
-        self.lengths = lengths
-        self.draw = {"share": self.config.turn_share,
-                     "turns": [sum(int(np.count_nonzero(n)) for n in self.times.values()), turns],
-                     "decisions": [sum(lengths.values()), sum(self.logged.values())],
-                     "most": max(float(n.max()) for n in self.times.values() if len(n)),
-                     "square": float(drawn_square),
-                     "squares": [sum(a * a for w in weights.values() for a in w),
-                                 sum((self.z[g] - v) ** 2 for g in self.sides for _, v in read[g])]}
-
-    def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
-        """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
-        return None
-
     # ---- one time step ----------------------------------------------------
     def _step(self, positions, mems, w, z, logged):
         """The step's signed loss, its new memories and its readings: the
@@ -597,8 +516,8 @@ class GamePass:
         result less the side's own estimate)."""
         rows = [self.loader.side(g.file, g.side) for g in group]
         for g, r in zip(group, rows):
-            if len(r) != self.logged[g]:
-                raise RuntimeError(f"{g.file} side {g.side}: {len(r)} positions replayed for {self.logged[g]} "
+            if len(r) != self.lengths[g]:
+                raise RuntimeError(f"{g.file} side {g.side}: {len(r)} positions replayed for {self.lengths[g]} "
                                    f"logged decisions")
         # A refused decision is in its side's chain like any other: its
         # estimate was logged, and the side decided again at once.
@@ -621,7 +540,7 @@ class GamePass:
         last, and its readings."""
         rows, weights, squares = self._rows_of(group)
         if self.turns is not None:
-            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group], self._laws(group))
+            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group])
             return total, {**readings, "squares": squares}
         router = PGMemoryRouter(self.model, self.device, {})
         total = torch.zeros((), device=self.device)
@@ -659,8 +578,7 @@ class GamePass:
         kept = [len(r) if self.turns is None else len({p.turn for p in r}) for r in rows]
         read = [read_memories(self.records[g.file].parent, g.file, g.side, (k, slots, d)) for g, k in zip(group, kept)]
         if self.turns is not None:
-            total, readings = self.turns.walk_back(rows, weights, [self.z[g] for g in group], read, scale,
-                                                   [self.times.get(g) for g in group])
+            total, readings = self.turns.walk_back(rows, weights, [self.z[g] for g in group], read, scale)
             return total, {**readings, "squares": squares}
         for g, r, kept in zip(group, rows, read):
             for t, p in enumerate(r[:-1]):
@@ -816,7 +734,7 @@ class GamePass:
             if partial is not None and s["done"] < len(self.groups) and time.monotonic() - saved >= save_every_s:
                 save_progress(partial, s, identity, sums, self.loss_scale, t0, self.device, len(self.groups))
                 saved = time.monotonic()
-        n_sides = sum(n > 0 for n in self.logged.values())
+        n_sides = sum(len(g) for g in self.groups)
         # Divided on the device, a parameter at a time, as before: a CUDA or
         # ROCm build divides by a number as a product by its reciprocal
         # (aten/src/ATen/native/cuda/BinaryDivTrueKernel.cu), the CPU by a
@@ -828,32 +746,28 @@ class GamePass:
         (log.warning if off else log.info)("the replay of this start's games counted %s%s",
                                            json.dumps(dict(sorted(self.loader.counts.items()))),
                                            f" (not 0: {', '.join(off)})" if off else "")
-        decisions, shadow = s["decisions"], s["shadow"]
-        squares = s["squares"] if self.draw is None else self.draw["squares"]      # of all the decisions
+        decisions, shadow, squares = s["decisions"], s["shadow"], s["squares"]
         by_group: Dict[str, float] = {}
         for n, t in total.items():
             by_group[group_of(n)] = by_group.get(group_of(n), 0.0) + float((t.double() ** 2).sum())
         rows = max(1, decisions)
-        logged = max(1, sum(self.logged.values()))             # drawn turns count for all: these readings' decisions
         spent = sum(g["seconds"] for g in groups)
         result = {
             "names": [n for n, _ in self.named], "total": total,
             "norm": float(torch.sqrt(sum((t.double() ** 2).sum() for t in total.values()))),
             "norm_by_group": {g: by_group[g] ** 0.5 for g in GROUP_ORDER if g in by_group},
             "finite": all(g["finite"] for g in groups),
-            "game_sides": n_sides, "games": len({g.file for g, n in self.logged.items() if n > 0}),
+            "game_sides": n_sides, "games": len({g.file for group in self.groups for g in group}),
             "decisions": int(decisions), "shadow": int(shadow), "skipped_sides": int(self.skipped),
             "groups": groups,
             "replay": {"kl": float(sums[2]) / rows, "half_mean_square": 0.5 * float(sums[3]) / rows,
                        "mean_abs": float(sums[0]) / rows, "max_abs": float(sums[1]),
                        "limit": float(self.config.replay_kl_limit)},
-            "value": {"cross_entropy": float(sums[4]) / logged, "squared_error": float(sums[5]) / logged},
+            "value": {"cross_entropy": float(sums[4]) / rows, "squared_error": float(sums[5]) / rows},
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
                        **({"opponents": self.opponents} if self.opponents else {}),
-                       "mean_square": squares[0] / logged,
-                       "mean_square_at_1": squares[1] / logged},
-            "draw": self.draw,
-            "critic": None if self.critic_step is None else {"step": self.critic_step},
+                       "mean_square": squares[0] / rows,
+                       "mean_square_at_1": squares[1] / rows},
             "step": step, "natural": natural,
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
@@ -883,8 +797,7 @@ class GamePass:
 
 SUMMARY_KEYS = ("game_sides", "games", "decisions", "shadow", "skipped_sides", "norm", "norm_by_group", "finite",
                 "groups",
-                "replay", "value", "weight", "draw", "critic", "natural", "loss_scale", "seconds", "rate",
-                "peak_memory_mb",
+                "replay", "value", "weight", "natural", "loss_scale", "seconds", "rate", "peak_memory_mb",
                 "checkpoint_sha256", "config")
 
 
@@ -945,18 +858,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--turn-rows", type=int, default=ROWS,
                     help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
                          "(tools/turn_walk.py): less of the device's memory, the same gradient")
-    ap.add_argument("--turn-share", type=float, default=defaults.turn_share, metavar="SHARE",
-                    help="learn from a weighted draw of the turns that takes about this share of the time, each "
-                         "counted one over its chance (tools/turn_draw.py; needs --played-memories; 1: every turn)")
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
     ap.add_argument("--opponent-edge", action="store_true",
                     help="in games against another network the value estimates know how much better than it this one "
                          "is, by the results of those games")
-    ap.add_argument("--critic-estimates", type=Path, default=None, metavar="FILE",
-                    help="with --both-estimates: the value estimate of a decision is the mean of that one and the "
-                         "critic's in FILE (tools/critic_round.py)")
     ap.add_argument("--natural-kl", type=float, default=defaults.natural_kl, metavar="KL",
                     help="also make the policy's natural step of this KL a decision along the gradient (0: none)")
     ap.add_argument("--natural-state", type=Path, default=None, metavar="ADAM",
@@ -974,14 +881,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
-    if args.critic_estimates is not None and not args.both_estimates:
-        ap.error("--critic-estimates are averaged with both sides' estimates: --both-estimates")
     if args.natural_kl < 0 or (args.natural_kl > 0) != (args.natural_state is not None):
         ap.error("--natural-kl, above 0, goes with --natural-state")
     if args.natural_products < 1 or args.natural_games < 1:
         ap.error("--natural-products and --natural-games are 1 at least")
-    if not 0.0 < args.turn_share <= 1.0 or (args.turn_share < 1.0 and not args.played_memories):
-        ap.error("--turn-share must lie in 0..1, and under 1 it needs --played-memories")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -998,13 +901,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             opponent_edge=args.opponent_edge,
-                            critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games,
                             natural_state=None if args.natural_state is None else str(args.natural_state),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
-                            played_memories=args.played_memories, turn_share=args.turn_share,
-                            loss_scale=None if args.loss_scale_from is None
+                            played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
     partial = partial_of(args.out)
     try:
@@ -1018,10 +919,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     save_grad(result, args.out)
     drop_partial(partial)
     log.info("PG_GAME_PASS_DONE %d game-sides (%d skipped), %d decisions, %d groups in %.0f s; norm %.4g; "
-             "replay %s; value %s; weight %s; draw %s; peak %s MB",
+             "replay %s; value %s; weight %s; peak %s MB",
              result["game_sides"], result["skipped_sides"], result["decisions"], len(result["groups"]),
              result["seconds"], result["norm"], json.dumps(result["replay"]), json.dumps(result["value"]),
-             json.dumps(result["weight"]), json.dumps(result["draw"]),
+             json.dumps(result["weight"]),
              None if result["peak_memory_mb"] is None else round(result["peak_memory_mb"]))
     return 0
 

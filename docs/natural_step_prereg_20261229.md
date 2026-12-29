@@ -96,3 +96,22 @@ all. (Before the price was read I had written +25.)
 matches against the reference beside the running test's.
 
 ## Results
+
+**Rounds 33 to 40** (December 29, 05:51 to 06:48), and the line ends there: the small network's next line takes over
+with a better solution for the step (below). The match after round 64 is not played.
+
+- **The step has the length it is asked for.** For a KL of 0.001 the rounds' steps read 0.00066, 0.00097, 0.00126, 0.00074,
+  0.00095, 0.00084 and 0.00090 on the next round's games.
+- **What the steps promised.** Along the next round's gradient they gained +0.67 ± 0.58 Elo a round to first order, where the
+  arithmetic says 0.54 to 0.63.
+- **No part runs away.** The three small tables of the newest inputs moved most, by 58, 39 and 12% of their size in eight
+  rounds; every other part by less than 2.1%. The largest of them, the units' second projection, was still growing under Adam.
+- **The match after round 40:** 594 of 800, +183.7 ± 14.0, the same count as round 32's; with the luck of the dice and
+  the seeds taken out +176.1 ± 11.1 against +194.1 ± 11.5. Eight rounds should bring 5 Elo: this shows neither gain nor harm.
+
+**Why it ends.** The step here divides by the two sides' covariances of each weight matrix by itself. On the card the
+policy's own curvature shows what that leaves out: a few directions in which the parts move the policy together, 50 to 270
+times stiffer than the metric has them, take about half of a round's step and have nothing left to gain. A few products
+with the curvature itself take that back, and one long step solved so along all past evidence promises three times as
+much for its KL (`../training/metrics/natural_step_20261229/README.md`). The line that comes next has both
+(`small_main_prereg_20261229.md`).

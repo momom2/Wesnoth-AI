@@ -107,6 +107,8 @@ round 1,040's network, both sampling:
 
 ## What a nat of noise costs
 
+(Read since in games: networks moved by such steps' noise alone lose **182 ± 52 Elo a nat**, `docs/small_main_prereg_20261229.md`. What follows is the first estimate.)
+
 *Registered at 04:35 on 2026-12-29, before its matches.*
 
 How long a step may be rests on what its noise costs, and two readings of that differ five times. At the
@@ -176,6 +178,26 @@ where the gradients of the rounds after read +27 ± 5 for its first 24 rounds al
 reference say +7 ± 10. So what a lesson's own later gradients read of its steps is not to be taken for
 strength: they share its wrong part, and the length has its price.
 
+## What a sharper law alone would bring
+
+`sharper.py` (2026-12-29) reads from the running test's 32 rounds what the lesson promises for one direction alone, the same
+preferences at a lower temperature. A unit of inverse temperature costs a KL of 0.42 a decision.
+
+| the lesson's lambda | Elo a unit at first order | a, Elo a root nat |
+|---|---|---|
+| 0.9 | +65 ± 6 | 101 ± 9 |
+| 0.95 (the running lesson) | +73 ± 8 | 113 ± 12 |
+| 0.97 | +79 ± 10 | 122 ± 16 |
+| 0.99 (the old loop's) | +90 ± 17 | 138 ± 26 |
+| 1, the plain result | +127 ± 33 | 196 ± 52 |
+
+- So sharpness is one of the strongest directions there is, and at 253 Elo a nat it is worth 10 to 20 Elo in all. By sampling
+  the old loop's last network plays 21 ± 21 Elo under what it does at the reference's decode, which is the same thing read in games.
+- The running test's law has sharpened from 0.849 ± 0.008 to 0.706 ± 0.006 nats of entropy in 32 rounds, about 12 Elo at first
+  order; the old loop stood at 0.702 ± 0.006.
+- **A gain in matches by sampling may be of this kind, and one at the reference's decode is not.** So a line's last network
+  is read both ways.
+
 ## The policy's own curvature in the metric's place (registered 2026-12-29, 06:05, before the card's run)
 
 The step tool's metric is a product of two covariances for each weight matrix, each matrix by itself. The
@@ -185,7 +207,7 @@ policy moves 1.4 times as far for the metric's length as along one round's gradi
 
 The curvature need not be written down to be used. Its product with a direction is one learning pass: the
 gradient of the KL from the network's whole laws to those of the network moved a little that way.
-`fisher_cg.py` solves for the same evidence with such products, by conjugate gradients that start from the
+`fisher_cg.py` (at commit fc44b637, as the other programs that this record names and this folder lacks) solves for the same evidence with such products, by conjugate gradients that start from the
 step tool's solution: the first direction is today's step, each further product corrects it. Both sides of 64
 games of round 32 give the products (a try on the processor with one game shows that few decisions leave mostly
 their own noise to correct), 20 other games read each solution's KL, and the bank's eleven gradients, none of
@@ -201,6 +223,75 @@ which is nearly all noise, and has only a few games to spare for the products. S
 single rounds of the bank (23, 25, 27, 29, 31, 32), each with the metric of the other rounds, five products from 8 games
 and the KL read on 10 others; the past evidence, which has none of the bank's rounds, reads the solutions. The same rule
 holds: 15% more than the first at two standard errors, by the number of products that pays best.
+
+**What came out** (07:25). Along the past evidence, over the same 64 games for every product:
+
+| products with the policy's own curvature | a by the bank's eleven rounds | more than one product | a by all nineteen recent rounds (22 to 40) | more than one | held-out over fitted KL |
+|---|---|---|---|---|---|
+| 1 (today's step) | +97 ± 16 | | +81 ± 13 | | 1.05 |
+| 2 | +122 ± 15 | +25 ± 7 | +123 ± 13 | +42 ± 8 | 1.14 |
+| 3 | +133 ± 15 | +36 ± 10 | +149 ± 13 | +67 ± 13 | 1.34 |
+| 4 | +144 ± 19 | +47 ± 12 | +151 ± 13 | +69 ± 12 | 1.77 |
+| 6 | **+136 ± 20** | **+40 ± 14** | +145 ± 14 | +64 ± 12 | 2.68 |
+
+- **The first rule is met:** 41% more after six products, 2.8 standard errors.
+- **Products need few games.** Over 8 games instead of 64 they read as good: +87, +127, +156, +165, +168 by the
+  nineteen rounds.
+- **They need games of their own.** With the same games for all, each next solution follows directions
+  that those games happen to find flat, and its KL on other games grows past what the products say. So in the
+  loop no two products see the same games.
+
+**As the loop would do it** the registered reading says that nothing is gained: 1, 0.99 ± 0.01, 0.95 ± 0.04, 0.91 ± 0.03
+and 0.92 ± 0.04 of the first product's a with one to five products on a single round's gradient. By the rule the
+products would be dropped. **I set that aside, because the yardstick turned out to be wrong**, which I saw only
+in this result: the past evidence is out of date in the very directions that the products act on.
+
+- Four directions of the 64 games' solve have a curvature 50 to 270 times that of the bulk. The past evidence has large
+  parts in them; the nineteen recent gradients have none: -8 ± 7, -1 ± 15, -3 ± 9, +4 ± 8 Elo a root nat, where
+  the bulk has +144 ± 14. Training settles the stiffest directions first, so what old rounds say of them is spent.
+- Today's step is long in just these directions: about half of the KL of a single round's step goes into
+  the stiff part, which the second and third product take back.
+- Read by the eighteen other recent rounds, the six solutions have a = 16, 22, 22, 22 and 21 ± 6 with one to five
+  products: **+6.0 ± 2.5 with two, +5.5 ± 2.8 with three.** All 171 pairs of the nineteen rounds give one product 17.4 ± 4.0; with
+  only those four directions taken out of each step, 2.3 ± 0.9 more.
+
+So the loop takes two products, 8 games each. That rests on a reading chosen after the fact, so the line that
+runs with them judges it again by its own gradients, with a rule of its own (`docs/small_main_prereg_20261229.md`).
+
+**The pass's trial on the card** (07:38, 64 of round 40's games): the step has a KL of 0.00205 where 0.002 was asked, on
+games that gave no product; the gradient's product with the solution grows by 1, 2.1, 2.7 and 2.8 with one to four products;
+all four and the KL's reading take 87 s, so two take about 45 of a round's 550.
+
+## One long step along all that past rounds told (registered 2026-12-29, 07:38, before its first game)
+
+The evidence is the sum of the past rounds' gradients up to round 32, by the weights above, with the bank's; the network is
+round 40's of the natural line, the last one there is. `long_step.py` (at fc44b637) solves for it with 24
+products, each over 24 games of its own from rounds 37 to 40, and reads its KL on 24 others. The line's own eight gradients
+(33 to 40), which are not in the evidence, read it:
+
+| products | a, Elo a root nat | more than one product |
+|---|---|---|
+| 1 (today's step) | +64 ± 20 | |
+| 2 | +137 ± 29 | +73 ± 17 |
+| 3 | +174 ± 23 | +110 ± 19 |
+| 6 | +193 ± 28 | +129 ± 21 |
+| 12 | +196 ± 24 | +132 ± 16 |
+| 24 | **+203 ± 27** | **+139 ± 17** |
+
+So the exact solution gains three times as much as today's step for the same KL, where a gain goes as the square: old
+evidence is full of stiff directions that training has since settled, and the solution leaves them alone.
+
+**The match:** round 40's network moved along the solution of 24 products by a KL of 0.0808 (held-out games;
+`long_32/step_00800.pt`) against round 40's network, 1,600 games by sampling, seeds from 970,000 and 975,000, a standard
+error of about 8.7. At a = 200 the arithmetic promises 57 Elo at first order less 20 for the noise if games show all of
+it, 36 less 20 if they show the least that the readings above allow. **My forecast: +25, between +16 and +36.**
+
+**What decides:** above 0 the small network's next line starts from it (`docs/small_main_prereg_20261229.md`); at 0 or
+under, from round 40's network.
+
+**Result (07:53): 871 of 1,600 (442 and 429 of 800), +30.9 ± 8.7 Elo.** The main line starts from it. With the price of noise as read,
+games show 0.9 ± 0.2 of the first order that the line's gradients promised, and the best length along this direction would
+have been a KL of 0.13, for 1 Elo more.
 
 ## In the loop
 

@@ -47,12 +47,20 @@ def test_an_estimate_that_is_no_number_ends_no_game():
     assert watch.winner(1, float("nan"), 0) is None and watch.winner(2, -1.0, 1) is None and watch.passed is None
 
 
+def _mean_of_both(decisions):
+    """At each decision the mean of what each side last said, as side 1's chances."""
+    said, out = {}, []
+    for d in decisions:
+        said[d.side] = float(d.v) if d.side == 1 else -float(d.v)
+        out.append(sum(said.values()) / len(said))
+    return out
+
+
 @functools.lru_cache(maxsize=None)
 def _games() -> SimpleNamespace:
     """One game of a tiny network as it is, ended as decided at the last
     of its highest estimates so far, and played out past that."""
     from helpers.pg_games import game_stem, save_network, selfplay_games, tiny_network
-    from tools.critic import estimates_of_both
     from tools.pg_positions import read_record
     from wesnoth_ai.pg_records import decisions_of
     root = Path(tempfile.mkdtemp(prefix="decided_games_"))
@@ -67,7 +75,7 @@ def _games() -> SimpleNamespace:
 
     whole = play("whole")
     decisions = decisions_of(whole.rec)
-    both = [abs(float(x)) for x in estimates_of_both(decisions)]
+    both = [abs(x) for x in _mean_of_both(decisions)]
     spoken = next(i for i, d in enumerate(decisions) if d.side == 2)    # from here on both sides have
     at = max(i for i in range(spoken + 1, len(both) - 1) if both[i] > max(both[spoken:i]))
     threshold = (both[at] + max(both[spoken:at])) / 2
@@ -92,7 +100,6 @@ def test_the_game_is_the_same_up_to_its_end_and_a_game_played_out_is_the_same_th
 
 
 def test_the_estimate_a_game_ended_with_stands_for_its_result():
-    from tools.critic import open_turns
     from tools.pg_game_pass import own_sides
     from tools.pg_positions import record_facts
     from helpers.pg_games import SLOTS
@@ -105,9 +112,6 @@ def test_the_estimate_a_game_ended_with_stands_for_its_result():
     assert len(mine) == 2 and others == 0                               # the winner agrees with the estimate's sign
     assert worth(g.full.rec) == worth(g.whole.rec) == 1.0 and worth(g.cut.rec) == pytest.approx(abs(estimate))
     assert record_facts({name: g.full.path})[name][1]["z"] == 0.0       # no side had won at the turn limit
-    ck = {**torch.load(g.checkpoint, map_location="cpu", weights_only=True), "turn_form": 1}
-    for t in open_turns(g.cut.rec, name, lambda _, turns, sides: range(len(turns)), ck):
-        assert t.z == pytest.approx(estimate if t.side == 1 else -estimate)
 
 
 def test_an_outdirs_games_end_by_one_rule_and_make_no_match():

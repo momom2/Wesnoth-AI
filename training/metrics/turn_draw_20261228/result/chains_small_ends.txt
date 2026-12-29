@@ -1,0 +1,15 @@
+  1 the same draw True | pairs 140377 second 21.9 | largest 900 (2 of 24), 364 (5 of 20), 219 (10 of 17), 209 (3 of 19) | memory 0.21 0.06 trunk 6.8
+  2 the same draw True | pairs 140543 second 38.2 | largest 972 (11 of 20), 641 (8 of 11), 519 (15 of 20), 220 (5 of 17) | memory 0.30 0.11 trunk 7.0
+  3 the same draw True | pairs 138871 second 65.4 | largest 1.72e+03 (14 of 19), 1e+03 (2 of 12), 824 (10 of 16), 452 (8 of 25) | memory 0.38 0.12 trunk 6.6
+  4 the same draw True | pairs 138653 second 45 | largest 1e+03 (3 of 31), 449 (14 of 26), 432 (14 of 18), 307 (6 of 12) | memory 0.37 0.08 trunk 6.5
+  5 the same draw True | pairs 151011 second 195 | largest 1.48e+03 (20 of 31), 1.17e+03 (19 of 21), 553 (11 of 17), 357 (8 of 20) | memory 0.57 0.06 trunk 7.2
+  6 the same draw True | pairs 143713 second 382 | largest 2.48e+03 (12 of 19), 789 (10 of 19), 708 (11 of 13), 673 (16 of 30) | memory 0.49 0.15 trunk 6.6
+  7 the same draw True | pairs 152484 second 111 | largest 3.28e+03 (10 of 11), 469 (8 of 19), 400 (17 of 24), 272 (16 of 21) | memory 0.32 0.11 trunk 6.6
+  8 the same draw True | pairs 145128 second 199 | largest 2.96e+03 (15 of 26), 887 (13 of 26), 702 (2 of 32), 543 (10 of 17) | memory 0.54 0.08 trunk 6.6
+  9 the same draw True | pairs 143477 second 218 | largest 2.35e+03 (7 of 20), 2.35e+03 (15 of 16), 1.62e+03 (4 of 25), 1.04e+03 (10 of 14) | memory 0.47 0.20 trunk 6.8
+ 10 the same draw True | pairs 144887 second 447 | largest 3.08e+03 (15 of 25), 2.01e+03 (13 of 16), 1.35e+03 (20 of 43), 763 (3 of 20) | memory 1.10 0.75 trunk 7.2
+ 11 the same draw True | pairs 144590 second 4.87e+03 | largest 1.7e+04 (18 of 30), 1.14e+03 (7 of 18), 1.04e+03 (19 of 21), 1e+03 (2 of 32) | memory 3.82 1.80 trunk 16.0
+ 12 the same draw True | pairs 153736 second 35.1 | largest 1.09e+03 (9 of 12), 809 (2 of 23), 641 (2 of 14), 503 (2 of 10) | memory 0.25 0.08 trunk 6.8
+ 13 the same draw True | pairs 138558 second 112 | largest 1.21e+03 (6 of 15), 1e+03 (2 of 26), 1e+03 (2 of 16), 552 (7 of 11) | memory 0.84 0.08 trunk 7.1
+ 14 the same draw True | pairs 141303 second 1.29e+03 | largest 6.33e+03 (18 of 45), 2.01e+03 (10 of 18), 1.68e+03 (13 of 23), 581 (6 of 9) | memory 2.20 1.31 trunk 8.3
+ 15 the same draw True | pairs 136184 second 54.5 | largest 2.07e+03 (5 of 15), 308 (5 of 18), 299 (8 of 10), 249 (5 of 13) | memory 0.28 0.07 trunk 6.9

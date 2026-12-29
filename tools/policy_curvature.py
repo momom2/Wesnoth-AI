@@ -12,20 +12,17 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Dict, List, Mapping, Sequence, Tuple
+from typing import Dict, Iterator, List, Mapping, Sequence, Tuple
 
-import numpy as np
 import torch
-import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.turn_walk import TurnWalk, _Forwarded, turns_of  # noqa: E402
-from wesnoth_ai import law_loss  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
-from wesnoth_ai.law_loss import Law, choices_of, law_kl, stage_choices  # noqa: E402
+from wesnoth_ai.law_loss import ChoiceBatch, choices_of, law_kl, stage_choices, taught_by  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Flat  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
@@ -36,25 +33,17 @@ TRIES = 4                           # forwards that look for the length of that 
 SCALE = 2.0 ** 12                   # its loss scale under float16 to begin with: from 2^19 the card came down to it (2026-12-29)
 
 
-def exact_laws(out, choices, batch) -> List[Law]:
-    """law_loss.laws_of in float32: float16 would round the laws by more than a small step moves them."""
-    q = law_loss._factors(out, batch)
-    rows = np.cumsum([0] + [len(c.row_actor) for c in choices])
-    per_row = to_host(batch.row_ok.sum(dim=1)).numpy()
-    counts = {"actor": [int(c.actor_ok.sum()) for c in choices], "type": [int(c.type_ok.sum()) for c in choices],
-              "target": [int(per_row[lo:hi].sum()) for lo, hi in zip(rows[:-1], rows[1:])],
-              "weapon": [int(c.hit_weapons.sum()) for c in choices]}
-    flat = {"actor": q.actor[batch.actor_ok], "type": q.type[batch.type_ok], "target": q.target[batch.row_ok],
-            "weapon": q.weapon[q.weapon_ok]}
-    flat = {k: np.split(to_host(t.detach()).numpy().copy(), np.cumsum(counts[k])[:-1]) for k, t in flat.items()}
-    value = to_host(F.log_softmax(out.value_logits.float(), dim=-1).detach()).numpy().copy()
-    return [Law(**{k: flat[k][i] for k in flat}, value=value[i]) for i in range(len(choices))]
-
-
 class PolicyWalk(TurnWalk):
-    """The walk whose loss is the KL from the policy's whole laws alone."""
+    """The walk whose loss is the KL from the policy's whole laws alone: `own`, those that `laws` kept of the same
+    game-sides, a batch a forward, in the forwards' order."""
 
-    def _step(self, staged, index, batch, laws, memory, w, z, logged, times=None) -> _Forwarded:
+    own: Iterator[ChoiceBatch] = iter(())
+
+    def _staged(self, turns, results, closing):
+        staged, index, batch, _, *targets = super()._staged(turns, results, closing)
+        return (staged, index, batch, next(self.own), *targets)
+
+    def _step(self, staged, index, batch, laws, memory, w, z, logged) -> _Forwarded:
         held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
         with self.model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
             out, written = self.model.forward_turns(self.encoder.embed_staged(staged), index, held)
@@ -63,11 +52,12 @@ class PolicyWalk(TurnWalk):
         return _Forwarded(kl.sum(), none, none, none, written, torch.stack([kl.detach().sum(), kl.new_zeros(())]).double())
 
     @torch.no_grad()
-    def laws(self, positions: Sequence[Sequence]) -> List[List[Law]]:
-        """Per game-side the network's own laws at its decisions."""
+    def laws(self, positions: Sequence[Sequence]) -> List[ChoiceBatch]:
+        """The network's own laws at the decisions of a group of game-sides, a batch for each forward of `forward`.
+        They stay on the device in float32: float16 would round them by more than a small step moves them."""
         sides = [turns_of(p, [0.0] * len(p)) for p in positions]
         memory = self.model.initial_memory(self.slots).to(self.device)[None].expand(len(sides), -1, -1)
-        got: List[List[Law]] = [[] for _ in sides]
+        got: List[ChoiceBatch] = []
         for t in range(max(len(s) for s in sides)):
             for part in self._parts(sides, [i for i, s in enumerate(sides) if t < len(s)], t):
                 turns = [sides[i][t] for i in part]
@@ -80,9 +70,7 @@ class PolicyWalk(TurnWalk):
                     out, written = self.model.forward_turns(self.encoder.embed_staged(staged), turn_index(layout, self.device), held)
                 if written is not None:
                     memory = memory.index_copy(0, at, written)
-                read = iter(exact_laws(out.float32(), choices, stage_choices(choices, layout.A_max, layout.H_max, self.device)))
-                for i, x in zip(part, turns):
-                    got[i] += [next(read) for _ in x.positions]
+                got.append(taught_by(out.float32(), stage_choices(choices, layout.A_max, layout.H_max, self.device)))
         return got
 
 
@@ -108,7 +96,8 @@ class PolicyCurvature:
 
     def _forward(self, k: int) -> Tuple[torch.Tensor, int]:
         rows = self.groups[k]
-        loss, r = self.walk.forward(rows, [[0.0] * len(x) for x in rows], [0.0] * len(rows), self.held[k])
+        self.walk.own = iter(self.held[k])
+        loss, r = self.walk.forward(rows, [[0.0] * len(x) for x in rows], [0.0] * len(rows))
         return loss, r["decisions"]
 
     @torch.no_grad()

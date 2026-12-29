@@ -336,6 +336,10 @@ The user's, with dates. Ask before acting against one.
     `turn_cache.py`, what a player
     keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
     laws.
+  - The natural step (`training/metrics/natural_step_20261229/README.md`):
+    `natural_step.py`, the metric that past rounds' gradients tell and a
+    first solution by it; `fisher_solve.py`, its correction by products with
+    the policy's Fisher matrix, which `tools/policy_curvature.py` computes.
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.
@@ -348,22 +352,25 @@ The user's, with dates. Ask before acting against one.
   - replays: `replay_extract.py`, `replay_dataset.py`, `diff_replay.py`;
   - imitation: `supervised_train.py`, `sequence_train.py`,
     `preencode_corpus.py`;
+  - a network without a teacher: `fresh_network.py` (random weights),
+    `grow_network.py` (a wider one that plays as its source does);
   - matches: `run_elo_batch.py`, `elo_eval_game.py`,
     `eval_inference_server.py`, `raw_player.py`, `reference_player.py`,
     `elo_collect.py`, `game_record.py`, `checkpoint_settings.py` (a
     checkpoint's settings, read without torch);
   - the loop that runs today: `pg_game_pass.py` (a group's backward
     pass; its partial saves in `pg_partial.py`; the memories the play may
-    keep for it in `memory_log.py`; the weighted draw of the turns it may
-    learn from in `turn_draw.py`), `pg_adam_step.py`, and
-    `pg_teach.py` (the larger network's teaching from stored games; the
+    keep for it in `memory_log.py`; games that end once they are decided in
+    `decided_games.py`), `pg_adam_step.py`, and
+    `pg_teach.py` (the larger network's teaching from stored games, from the
+    moves played or from the whole laws of a teacher read beside it; the
     averages of its weights, one of which plays the legs' matches, in
     `pg_ema.py`);
   - the same in the turn form: `turn_walk.py` (the pass, a turn at a time),
-    `turn_laws.py` and `turn_data.py` (a teacher's laws at the stored games'
-    decisions, written and read), `serve_turns.py` and `turn_player.py` (its
-    server and its player), `turn_teach.py` (the small network's teaching in
-    the form's tests), `check_turn_kernels.py`;
+    `serve_turns.py` and `turn_player.py` (its server and its player),
+    `turn_teach.py` (the small network's teaching in the form's tests, from a
+    teacher's laws kept in files: `turn_laws.py`, `turn_data.py`),
+    `check_turn_kernels.py`;
   - the earlier rounds' steps: `pg_corrections.py`, `pg_pass.py`,
     `pg_round.py`, `pg_eval.py`, `pg_stage_c.py`, `pg_plant*.py`;
   - live Wesnoth: `live_vs_rca.py`, `live_mirror.py`,

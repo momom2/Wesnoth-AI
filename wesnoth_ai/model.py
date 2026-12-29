@@ -1081,24 +1081,6 @@ class WesnothModel(nn.Module):
         an index without the closing block). `streams`: the turns' new rows
         embedded (turn_rows.TurnRows.raws, staged turn after turn);
         `memory`: what each turn reads."""
-        x = self._turn_trunk(streams, index, memory)
-        written = None
-        if index.closing is not None:
-            with region("memory_write"):
-                h = x.index_select(0, index.closing).view(len(memory.counts), memory.K_max, self.d_model)
-                written = self.slot_memory.write(h, memory)
-        with region("heads"):
-            return self.turn_heads(x, index.heads), written
-
-    def turn_values(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
-        """The value head's logits [decisions, atoms] over whole turns, and
-        nothing else of `forward_turns`: a critic's forward."""
-        x = self._turn_trunk(streams, index, memory)
-        with region("heads"):
-            return self.value_head(self._value_input(x.index_select(0, index.heads.glob), None))
-
-    def _turn_trunk(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
-        """The trunk's outputs of the turns' rows, in the turns' order."""
         if not self.turn_form:
             raise ValueError("this network reads each decision alone: forward_embedded")
         if not getattr(self, "_packed_trunk_checked", False):
@@ -1107,7 +1089,14 @@ class WesnothModel(nn.Module):
         with region("order"):
             x, distance = turn_tokens(self, streams, index, memory)
         with region("trunk"):
-            return self.turn_layers(x, index, distance)
+            x = self.turn_layers(x, index, distance)
+        written = None
+        if index.closing is not None:
+            with region("memory_write"):
+                h = x.index_select(0, index.closing).view(len(memory.counts), memory.K_max, self.d_model)
+                written = self.slot_memory.write(h, memory)
+        with region("heads"):
+            return self.turn_heads(x, index.heads), written
 
     # ------------------------------------------------------------------
     # Compiled packed trunk (design note section 13)

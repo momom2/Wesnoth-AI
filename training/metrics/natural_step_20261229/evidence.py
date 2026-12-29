@@ -51,8 +51,8 @@ def solve(sums, g, floor):
 
 
 class Evidence:
-    def __init__(self, more=()):
-        self.paths = sorted(BANK.glob("grad_*.pt")) + [Path(p) for p in more]
+    def __init__(self):
+        self.paths = sorted(BANK.glob("grad_*.pt"))
         self.grads = [{n: t for n, t in torch.load(p, map_location="cpu", weights_only=True)["total"].items() if not any(o in n for o in OWN)}
                       for p in self.paths]
         self.noises = [noise_of(p) for p in self.paths]

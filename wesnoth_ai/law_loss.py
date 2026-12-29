@@ -15,11 +15,13 @@ A decision has a few hundred legal actions among tens of thousands of
 and kind that is legal, with its targets' bits, and one hit for each legal
 (attacker, target) pair, with the attacker's weapons (`Choices`, made from the
 masks the player decided under). A teacher's law is kept as the log
-probabilities of the legal entries alone, in the order of `Choices` (`Law`).
+probabilities of the legal entries alone, in the order of `Choices`: from a
+file (`Law`), or on the device from its outputs at the same decisions
+(`taught_by`).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -224,18 +226,25 @@ def value_kl(value_logits: torch.Tensor, batch: ChoiceBatch) -> torch.Tensor:
     return (p.exp() * (p - F.log_softmax(value_logits.float(), dim=-1))).sum(dim=-1)
 
 
+def taught_by(out, batch: ChoiceBatch) -> ChoiceBatch:
+    """`batch` with the laws of the network whose outputs these are, for
+    another one to learn (`law_kl`, `value_kl`)."""
+    q = _factors(out, batch)
+    return replace(batch, values={
+        "actor": q.actor[batch.actor_ok], "type": q.type[batch.type_ok], "target": q.target[batch.row_ok],
+        "weapon": q.weapon[q.weapon_ok], "value": F.log_softmax(out.value_logits.float(), dim=-1)})
+
+
 def laws_of(out, choices: Sequence[Choices], batch: ChoiceBatch) -> List[Law]:
     """The network's laws at the batch's decisions, one `Law` each (float16)."""
-    q = _factors(out, batch)
+    flat = taught_by(out, batch).values
     n_rows = [len(c.row_actor) for c in choices]
     counts = {"actor": [int(c.actor_ok.sum()) for c in choices], "type": [int(c.type_ok.sum()) for c in choices],
               "weapon": [int(c.hit_weapons.sum()) for c in choices]}
     per_row = to_host(batch.row_ok.sum(dim=1)).numpy()
     ends = np.cumsum([0] + n_rows)
     counts["target"] = [int(per_row[lo:hi].sum()) for lo, hi in zip(ends[:-1], ends[1:])]
-    flat = {"actor": q.actor[batch.actor_ok], "type": q.type[batch.type_ok], "target": q.target[batch.row_ok],
-            "weapon": q.weapon[q.weapon_ok]}
-    flat = {k: np.split(to_host(t.detach()).numpy().astype(np.float16), np.cumsum(counts[k])[:-1]) for k, t in flat.items()}
-    value = to_host(F.log_softmax(out.value_logits.float(), dim=-1).detach()).numpy().astype(np.float16)
+    value = to_host(flat["value"].detach()).numpy().astype(np.float16)
+    flat = {k: np.split(to_host(flat[k].detach()).numpy().astype(np.float16), np.cumsum(n)[:-1]) for k, n in counts.items()}
     return [Law(actor=flat["actor"][i], type=flat["type"][i], target=flat["target"][i], weapon=flat["weapon"][i],
                 value=value[i]) for i in range(len(choices))]

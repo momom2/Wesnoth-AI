@@ -200,3 +200,32 @@ played, both sides', at λ 0.99 (about eight side's turns) the target lies 0.089
   rounds read the first critic at 25% too, where the forty rounds had 41%: they cannot tell the two λ
   apart. And with a better step (`../natural_step_20261229/`) the noise matters less and the wrong part as
   much as before, which speaks for the higher λ.
+
+## Fourth: should changes over fights count for less?
+
+Read on 2026-12-29 at 12:51 from the stored games of rounds 1001 to 1040 (`credit_by_event.py`, 20 s). Not registered
+before; no card, no game.
+
+**Why ask.** Of the critic's changes from one decision to the next, 23% in squares come over fights and 45% over ends of
+turns (round 18 of the small network's line). A fight's are mostly dice, and what the dice did after a
+decision says nothing of the decision. The simulator knows each fight's odds, so the dice could be taken out exactly, but the critic would
+have to read two or more outcomes of every fight, a decision in five. Counting the changes over later fights for half costs nothing.
+
+| λ, over the mean with the critic's estimates | keeps | wrong part | noise over λ 0.90's |
+|---|---|---|---|
+| 0.90, today's lesson | 0.90 ± 0.12 | 27 ± 16% | 1.00 |
+| 0.90, later fights for half | 0.94 ± 0.10 | 37 ± 17% | 0.77 |
+| 0.95 | 0.92 ± 0.16 | 15 ± 20% | 1.93 |
+| 0.95, later fights for half | 0.97 ± 0.14 | 22 ± 17% | 1.43 |
+| 0.97 | 0.95 ± 0.21 | 12 ± 29% | 3.15 |
+| 0.97, later fights for half | 1.03 ± 0.17 | 12 ± 19% | 2.28 |
+
+**Not built.** It takes a quarter of the noise away and nothing of what the lesson keeps, but the wrong part looks larger by about as
+much as the lower noise is worth: a change over a later fight also corrects what the estimate got wrong before it. By the model in
+`../small_main_20261229/README.md` it is worth 0 to 5 Elo after three days, within that model's error. Taking the dice out exactly would leave
+the wrong part as it is; at λ 0.95 the noise would fall to 0.7 of what it is at best, for a tenth more time a round: some 3 Elo.
+
+**A better expectation at the decision itself** (the estimate that a credit is counted from may be anything known by then): the best
+line through the critic's and the players' estimates now and before, fitted on half of the games and read on the other,
+takes 2 to 5% off the noise. The plain mean is close to the best there is.
+

@@ -4,6 +4,9 @@ holds and whether it takes its layers in turn (README.md).
 
     read_card.py OUT --start pi_ema.pt --teacher pi.pt --run <simple_loop> --round 1040 [--games 6]
 
+The teacher reads each turn beside the network it teaches, so it has to be one of the turn form too. (The readings of
+2026-12-28 had round 1040's laws, written before; the time a decision held the larger network alone.)
+
 Run it as the runs' passes are (the copies in the kernels' queue), at a stop of
 the run. OUT/result.json takes each setting's reading as it comes.
 
@@ -26,8 +29,7 @@ sys.path.insert(0, str(REPO))
 
 from tools.pg_game_pass import GamePassConfig  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
-from tools.pg_teach import TeachPass, round_games, step_readings  # noqa: E402
-from tools.turn_laws import Teacher  # noqa: E402
+from tools.pg_teach import TeachPass, round_games, step_readings, teacher_beside  # noqa: E402
 from wesnoth_ai.turn_form import turn_form_of  # noqa: E402
 from wesnoth_ai.turn_rows import NEAR  # noqa: E402
 
@@ -74,13 +76,9 @@ def main() -> int:
     records, players = round_games(args.run, args.round, args.round)
     names = sorted(records)[:args.games]
     records, players = {g: records[g] for g in names}, {g: players[g] for g in names}
-    teacher = Teacher(args.teacher, args.out / "laws", device, workers=3)
-    laws = teacher.write(records, [(g, s) for g in names for s in (1, 2)])
-    del teacher
-    print("the teacher's laws:", laws, flush=True)
-    start = torch.load(args.start, map_location="cpu", weights_only=True)
-    network = network_of(turn_form_of(start, args.near), device)
-    result = {"laws": laws, "settings": []}
+    start = turn_form_of(torch.load(args.start, map_location="cpu", weights_only=True), args.near)
+    network, teacher = network_of(start, device), teacher_beside(args.teacher, start, device)
+    result = {"settings": []}
     first = None
     for rows, in_turn_from in ([args.profile] if args.profile else (*SETTINGS, SETTINGS[0])):
         if time.time() - begun > 60 * args.minutes:
@@ -88,7 +86,7 @@ def main() -> int:
             break
         config = GamePassConfig(streams=4, group_decisions=2600, workers=0, fp16=cuda, recompute=True, packed=True,
                                 recompute_layers_from=in_turn_from, turn_rows=rows)
-        p = TeachPass(network, records, players, device, config, "read_card", args.out / "laws")
+        p = TeachPass(network, records, players, device, config, "read_card", teacher)
         if args.profile:
             profile(p, args.out, cuda)
             return 0

@@ -122,26 +122,23 @@ READINGS = 6
 
 
 def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: torch.Tensor, z: torch.Tensor,
-                logged: torch.Tensor, times: Optional[torch.Tensor] = None):
+                logged: torch.Tensor):
     """(the summed loss of a forward's decisions, and each one's readings:
     the logged log probability less its own, the value head's cross-entropy
     against `z`, the squared error of its expectation). The loss is minus
     each weight times the log probability of the action, plus the
     cross-entropies of `value_logits` ([n, K], from the trunk's detached rows)
-    where given. `out`: the forward's outputs in float32. `times`: how many
-    times each decision counts (tools/turn_draw.py), in the loss and in the
-    value head's two readings; None: once each."""
+    where given. `out`: the forward's outputs in float32."""
     lp = action_log_probs(out, batch)
-    counted = 1.0 if times is None else times
-    loss = -(counted * w * lp).sum()
+    loss = -(w * lp).sum()
     ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
     if value_logits is not None:
-        rows = counted * result_cross_entropy(value_logits.float(), z)
+        rows = result_cross_entropy(value_logits.float(), z)
         loss = loss + rows.sum()
         ce = rows.detach().double()
     with torch.no_grad():
         diff = logged - lp.detach().double()
-        error = counted * (out.value.detach().double().squeeze(1) - z.double()) ** 2
+        error = (out.value.detach().double().squeeze(1) - z.double()) ** 2
     return loss, diff, ce, error
 
 
@@ -200,6 +197,13 @@ def _log_odds(v: Sequence[float]) -> np.ndarray:
 
 def _edge_left(turns: Sequence[int]) -> np.ndarray:
     return np.exp(-np.asarray(turns, dtype=np.float64) / EDGE_TURNS)
+
+
+def own_turns(places: Sequence[int]) -> List[int]:
+    """The player's own turn, from 0, that each of its decisions belongs to,
+    from their places in the game's log: a turn is a run that no decision of
+    the other side breaks."""
+    return np.cumsum(np.diff(places, prepend=places[0]) > 1).tolist()
 
 
 def with_edge(v: Sequence[float], turns: Sequence[int], edge: float) -> List[float]:

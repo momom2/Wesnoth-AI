@@ -56,7 +56,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -180,44 +180,6 @@ def action_is_legal(masks: PackedMasks, action: ActionKey) -> bool:
 # The replay
 # ---------------------------------------------------------------------------
 
-def replayed(rec: dict, decisions: Sequence[Decision], verify: bool = False,
-             before: Optional[Callable] = None) -> Iterator[Tuple[int, object]]:
-    """(i, the core where decision i of the record was taken), in log order.
-    The core is the walk's own: a reader forks it or leaves it unchanged.
-    `before`: called with the core and each command about to be applied. With
-    `verify`, the record's fingerprints are checked as `game_record.walk`
-    checks them, the last one once the walk is read to its end."""
-    from tools.game_record import _check, start_core
-    commands = rec["commands"]
-    rejections = [(int(k), int(x), int(y)) for k, x, y in rec.get("rejections", ())]
-    slots = decision_slots(decisions, rejections, len(commands))
-    by_slot: Dict[int, List[Tuple[int, int]]] = {}
-    for k, x, y in rejections:
-        by_slot.setdefault(k, []).append((x, y))
-    digests = {int(k): d for k, d in rec.get("turn_digests", ())} if verify else {}
-    cs, applied, seen = start_core(rec, verify=verify), 0, Counter()
-
-    def reject_up_to(k: int, n: int) -> None:
-        for x, y in by_slot.get(k, [])[seen[k]:n]:
-            cs.core.add_recruit_rejected(x, y)
-        seen[k] = max(seen[k], n)
-
-    for i, (k, r) in enumerate([*slots, (len(commands), None)]):
-        while applied < k:
-            reject_up_to(applied, len(by_slot.get(applied, ())))
-            if before is not None:
-                before(cs, commands[applied])
-            cs.apply_command(list(commands[applied]))
-            _check(rec, cs, digests.get(applied), f"after command {applied} ({commands[applied][0]})")
-            applied += 1
-        reject_up_to(k, len(by_slot.get(k, ())) if r is None else r)
-        if i < len(slots):
-            yield i, cs
-    if "final_side" in rec:
-        cs.core.set_global_int("current_side", int(rec["final_side"]))
-    _check(rec, cs, rec.get("final_digest") if verify else None, "at the end")
-
-
 def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
                  game: Optional[str] = None, verify: bool = True, luck: bool = False,
                  unit_row_version: int = 1, near: int = 0) -> GamePositions:
@@ -228,28 +190,57 @@ def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str,
     unit row the positions are encoded with, the reading network's
     (encoder.py, "The unit row, version 2"), and `near` its `turn_form`
     (module docstring)."""
+    from tools.game_record import _check, start_core
     from tools.match_luck import COLUMNS, attack_luck
     decisions = decisions_of(rec)
+    commands = rec["commands"]
+    rejections = [(int(k), int(x), int(y)) for k, x, y in rec.get("rejections", ())]
+    slots = decision_slots(decisions, rejections, len(commands))
+    by_slot: Dict[int, List[Tuple[int, int]]] = {}
+    for k, x, y in rejections:
+        by_slot.setdefault(k, []).append((x, y))
+    digests = {int(k): d for k, d in rec.get("turn_digests", ())} if verify else {}
     out = GamePositions(game=game or str(rec.get("game_label")), sides={1: [], 2: []})
     counts: Counter = Counter()
     distance_attacks = int(rec.get("format", 1)) < ADJACENT_ATTACK_FORMAT
+    cs = start_core(rec, verify=verify)
+    applied = {"commands": 0}
+    seen: Counter = Counter()
     dealt = [0.0] * len(COLUMNS)              # the luck of the attacks applied so far, side 1's frame
 
-    def deal(cs, command) -> None:
-        terms = attack_luck(cs, list(command), 1).terms if command[0] == "attack" else None    # read on a fork
-        if terms is not None:
-            for j, col in enumerate(COLUMNS):
-                dealt[j] += terms[col]
+    def reject_up_to(k: int, n: int) -> None:
+        for x, y in by_slot.get(k, [])[seen[k]:n]:
+            cs.core.add_recruit_rejected(x, y)
+        seen[k] = max(seen[k], n)
 
-    for i, cs in replayed(rec, decisions, verify, deal if luck else None):
-        d = decisions[i]
+    def advance_to(k: int) -> None:
+        while applied["commands"] < k:
+            c = applied["commands"]
+            reject_up_to(c, len(by_slot.get(c, ())))
+            if luck and commands[c][0] == "attack":
+                terms = attack_luck(cs, list(commands[c]), 1).terms     # read on a fork: cs is unchanged
+                if terms is not None:
+                    for j, col in enumerate(COLUMNS):
+                        dealt[j] += terms[col]
+            cs.apply_command(list(commands[c]))
+            _check(rec, cs, digests.get(c), f"after command {c} ({commands[c][0]})")
+            applied["commands"] += 1
+
+    for i, (d, (k, r)) in enumerate(zip(decisions, slots)):
+        advance_to(k)
+        reject_up_to(k, r)
         position = _position(cs, d, i, type_to_id, faction_to_id, counts, out.game, unit_row_version,
                              distance_attacks)
         if luck:                      # the luck terms flip sign with the frame (match_luck's side_sign)
             position.luck = tuple(dealt) if d.side == 1 else tuple(-x for x in dealt)
         out.sides[d.side].append(position)
-        if not d.refused and rec["commands"][d.cmd][0] not in KIND_COMMANDS.get(d.kind, ()):
+        if not d.refused and commands[d.cmd][0] not in KIND_COMMANDS.get(d.kind, ()):
             counts["command_mismatch"] += 1
+    advance_to(len(commands))
+    reject_up_to(len(commands), len(by_slot.get(len(commands), ())))
+    if "final_side" in rec:
+        cs.core.set_global_int("current_side", int(rec["final_side"]))
+    _check(rec, cs, rec.get("final_digest") if verify else None, "at the end")
     counts.update(decisions=len(decisions), shadow=sum(d.refused for d in decisions),
                   side1=len(out.sides[1]), side2=len(out.sides[2]))
     out.counts = dict(counts)
@@ -444,6 +435,21 @@ def record_facts(paths: Dict[str, Path], workers: int = 0,
     finally:
         if own is not None:
             own.shutdown()
+
+
+def _estimates(path: str) -> Dict[int, List[Tuple[int, float]]]:
+    out: Dict[int, List[Tuple[int, float]]] = {1: [], 2: []}
+    for i, d in enumerate(decisions_of(read_record(Path(path)))):
+        out[d.side].append((i, float(d.v)))
+    return out
+
+
+def logged_estimates(paths: Dict[str, Path], pool: Optional[ProcessPoolExecutor] = None) -> Dict[GameSide, List[Tuple[int, float]]]:
+    """(its place in the game's log, the logged value estimate) of each
+    decision of both sides of every game, read by `pool` (none: here)."""
+    games = sorted(paths)
+    read = (map if pool is None else pool.map)(_estimates, [str(paths[g]) for g in games])
+    return {GameSide(g, side): x for g, of in zip(games, read) for side, x in of.items()}
 
 
 def side_lengths(facts: Dict[str, Dict[int, dict]]) -> Dict[GameSide, int]:
