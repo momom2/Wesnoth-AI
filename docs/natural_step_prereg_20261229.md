@@ -18,7 +18,7 @@ and a second line goes on from its network, in a folder of its own (`wesnoth_run
 33 to 64 as the test would play them, with the same lesson, the same seeds, the same draws of past selves
 and the same matches. One thing differs:
 
-- **The policy's step:** `--natural-kl {KL}` in Adam's place, for all but the value and belief heads, which
+- **The policy's step:** `--natural-kl 0.0025` in Adam's place, for all but the value and belief heads, which
   keep Adam at the test's rate. Its metric starts from the gradients of rounds 22 to 32 and takes in each
   round's after it (a weight of 0.98 a round).
 - **Its length** goes by what noise costs, by a rule set at 04:41 on December 29, before that price was
@@ -28,6 +28,10 @@ and the same matches. One thing differs:
   With a natural step worth 1.5 to 3 times Adam's and half of the first order real, the best KL a round is
   **0.0025 where a nat costs over 250 Elo, 0.005 from 120 to 250, and 0.01 under 120**: longer steps would
   gain more still by this reckoning, and are not taken at once.
+- **The price reads 253 ± 89 Elo a nat** (05:24, two matches of 800 games), so the KL is **0.0025**. That is at
+  the rule's edge, and a second reading settles it the same way: by the bank's eleven rounds a round's own
+  gradient gains 28 Elo a root nat to first order, of which games show about 0.64, and at that price its best
+  length is (0.64 · 28 / 506)^2 = 0.0013 to 0.003.
 - For comparison, Adam's steps in the running test: 7, 15 and 23 of its rounds moved the policy by a KL of
   0.006, 0.031 and 0.058 a decision, which is 0.0018 to 0.0028 for each round's gradient once Adam's
   average is reckoned in; its step along one round's gradient alone has 0.0015.
@@ -35,10 +39,8 @@ and the same matches. One thing differs:
   before the last step (a forward, about 1% of a round), and the next step goes by the KL that the last one
   really had. The first step has only the rounds' gradients to go by and may be off by a half.
 
-The code is `exp/next-lesson` at {COMMIT} (CI run {CI}). Its kernels are newer than the running test's
+The code is `exp/next-lesson` at 885f8e22 (CI run 52438044791, green). Its kernels are newer than the running test's
 (0.69.0): the arithmetic is the same but for rounding, and a round takes less time.
-
-**The price of noise** read {PRICE}, so the KL is {KL}.
 
 **Before the start** a try on the card: a natural step along round 32's gradient, from the network that
 played it, has a KL of {KLREAD} on that round's games, where 0.0025 was asked for. An independent review of

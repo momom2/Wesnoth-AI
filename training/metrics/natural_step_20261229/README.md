@@ -124,6 +124,21 @@ games against round 1,040's network, both sampling, seeds from 940,000 and from 
   course falls as B/k over the rounds k with B = 40.5 Elo over the price, 0.109 at 370 and 0.5 at 81. It
   does not touch the lengths of the first rounds, which hang on what the step is worth against Adam's.
 
+**Results** (2026-12-29, 05:24). Both noise networks play worse than the one they come from:
+
+| network | games won of 800 | Elo as played | dice taken out | KL a decision, 120 positions | on 24 games of round 1,040 |
+|---|---|---|---|---|---|
+| plus | 369 | -27.0 ± 12.3 | -28.7 ± 11.2 | 0.147 | 0.085 |
+| minus | 383 | -14.8 ± 12.3 | -16.5 ± 11.3 | 0.188 | 0.094 |
+
+- **A nat of noise costs 253 ± 89 Elo** in the measure that the loop keeps its step's length by, the KL over
+  the decisions of its own games (12,954 of them here). The 120 positions, one in each game, give twice the
+  KL: they are drawn evenly over the turns, and the games' many small decisions are easier ones.
+- So 81 and 370 are each a third to a half off, in opposite directions, and neither is refuted.
+- With that price the long step's two matches put the part of the first order that games show at
+  0.64 ± 0.16: 57.5 of it promised at scale 16, about 17 paid for its length, 20.9 ± 8.7 played.
+- The course of the step's length has B = 40.5 / 253 = 0.16: 0.0025 a round until round 64, and 0.16 / k after.
+
 ## In the loop
 
 `tools/pg_adam_step.py --natural-kl` (`wesnoth_ai/natural_step.py`), one step a round along the

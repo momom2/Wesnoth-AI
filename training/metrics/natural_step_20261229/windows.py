@@ -15,21 +15,23 @@ RUN, EVERY, LR = Path("C:/Users/momom2/wesnoth_runs/simple_loop"), 16, 1e-5
 APART = 4
 
 
-def weights_of(k: int):
-    ck = torch.load(RUN / f"round_{k:04d}/pi.pt", map_location="cpu", weights_only=True)
+def weights_of(k: int, run: Path = RUN):
+    ck = torch.load(run / f"round_{k:04d}/pi.pt", map_location="cpu", weights_only=True)
     return {**{"model." + n: t for n, t in ck["model_state"].items()}, **{"encoder." + n: t for n, t in ck["encoder_state"].items()}}
 
 
 class Windows:
     """The windows from round `first` to round `last`. A block is a weight with its bias as a last column, or a tensor alone
-    as one row. The heads that the policy does not use (the value's, the belief's) are left out."""
+    as one row. The heads that the policy does not use (the value's, the belief's) are left out. Another loop than the old
+    one names its folder, the rounds between its kept networks, its rate and the round whose state is read."""
 
-    def __init__(self, first: int, last: int):
-        adam = torch.load(RUN / "round_1040/adam.pt", map_location="cpu", weights_only=True)
+    def __init__(self, first: int, last: int, run: Path = RUN, every: int = EVERY, lr: float = LR, state: int = 1040):
+        self.scale = every * lr
+        adam = torch.load(run / f"round_{state:04d}/adam.pt", map_location="cpu", weights_only=True)
         n = int(adam["step"])
         v = {x: adam["optimizer"]["state"][i]["exp_avg_sq"].float() / (1 - 0.999 ** n) for i, x in enumerate(adam["names"])}
-        self.marks = list(range(first, last + 1, EVERY))
-        self.nets = [weights_of(k) for k in self.marks]
+        self.marks = list(range(first, last + 1, every))
+        self.nets = [weights_of(k, run) for k in self.marks]
         self.count = len(self.marks) - 1
         self.v = {x: t for x, t in v.items() if "value_head" not in x and "belief" not in x and float(t.max()) > 0
                   and all(x in net and net[x].shape == t.shape for net in self.nets)}
@@ -57,7 +59,7 @@ class Windows:
         """[windows, out, in]"""
         def of(x):
             moved = torch.stack([b[x].double() - a[x].double() for a, b in zip(self.nets, self.nets[1:])])
-            return (moved / (EVERY * LR) * (self.v[x].double().sqrt() + 1e-8)).float()
+            return (moved / self.scale * (self.v[x].double().sqrt() + 1e-8)).float()
         return self._matrix([of(x) for x in block], 1)
 
     def tensors(self, block, matrix: torch.Tensor):
