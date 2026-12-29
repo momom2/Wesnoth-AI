@@ -60,7 +60,30 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
 
 ## Departures
 
-None yet.
+1. **The training-only estimator comes in after round 8 and not near +260** (written on 2026-12-29 at 09:00, at round 6, for the
+   end of round 16; moved forward to round 8's at 09:15, before it took effect).
+   - **What.** After round 8 the critic (`../training/metrics/critic_20261228/`) learns on, from the one taught on blended
+     targets: the 25,268 games played by its rules that it has not seen (this line's 8 rounds, the running test's but the 204
+     games its error is read on, the natural line's, and those of rounds 609 to 1040 against past selves), each once, two turns a
+     game, on the plain result: 789 steps, rate 1e-4 falling to a twentieth, half an hour of the card. From round 9 on it reads
+     each round's games before the learning pass, and then learns from them itself, 16 steps. The lesson becomes λ 0.90 over the mean of its
+     estimates and both sides'.
+   - **Why now.** I had put it off because a lower λ makes up more: 28% of the lesson's square at 0.90 against 18% now. That tells at the
+     end of a line. At its start the noise tells: a round's step gains as the square of the pace, and the pace at λ 0.90 with the critic is
+     1.54 ± 0.14 times today's. So a round should gain up to 2.4 times as much, for about a quarter more time.
+     By the model of `algorithm.md`, 5.2, the critic as it stands gains 5 to 7 Elo within the first day, one half as wrong 11 to 12.
+   - **Why at round 8.** The steps so far have a slope of 16.5 ± 5.5 Elo a root nat by the gradients of the rounds before them. At a KL
+     of 0.002, with noise at 253 Elo a nat, that is 0.2 Elo a round, and half as much again of a slope is 0.5: eight rounds more of the
+     old lesson would cost more than they tell.
+   - **It stays in if** its teaching lowers its squared error on two turns of each of the 1,020 games of rounds 1031 to 1040, which it
+     does not learn from, the same turns before and after. If not, the line goes on as it was.
+   - **What takes it out again.** After round 24 the steps of rounds 9 to 24 are read by the gradients of the old lesson: this line's
+     rounds 1 to 8, the natural line's and the running test's last eleven. So are the steps of rounds 1 to 8 and the natural line's, each
+     by the others' gradients (13.7 ± 4.1 now). At the same KL the new steps should have half as much slope again, with an error of
+     about 3 in 20. If they have less than the old ones, the old lesson comes back.
+   - **λ rises again,** to 0.93 and then 0.95, once the products between the rounds' gradients have fallen to half of what they are at its start,
+     or the matches near +260.
+   - Rules 1 to 4 stay as they are.
 
 ## Results
 
