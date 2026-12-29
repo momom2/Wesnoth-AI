@@ -75,5 +75,32 @@ the processor (13:31): 1 step in 88 of the fifth group fell outside. Statues now
 card's memory is held against its range before it goes there. It had nothing to do with how the run's launches wait, so `LAUNCH_WAIT` was removed.
 
 **Changed at 21:05 on December 29, before the first round was read:** the reading uses the lesson as it is now, both sides' estimates at λ 0.95 without the critic, whose lesson was wrong
-(`small_main_prereg_20261229.md`, departure 12), and every turn in place of the draw (`board_turn_prereg_20261229.md`, departure 1). It takes about 34 minutes a round, some two and a half hours in all, not half an
+(`small_main_prereg_20261229.md`, departure 12), and every turn in place of the draw (`board_turn_prereg_20261229.md`, departure 1). It takes 19 to 21 minutes a round, an hour and a half in all, not half an
 hour. The card has them now that the line has stopped. What decides stays as written.
+
+**Read from 21:00 to 22:31 over rounds 17 to 21** (4,500 games, 8,100 game-sides, each round's by the network that played it). The square of the slope in thousands of Elo squared a nat, where
+the network's own weights hold 78 to 105:
+
+| part | numbers | read |
+|---|---|---|
+| the marks together | 4,224 | 16 ± 22 |
+| the marks on hexes; on units | 3,072; 1,152 | 1 ± 19; 8 ± 7 |
+| the two largest single marks: how many can strike at a unit; how many enemies can strike at a hex | 384 each | 11 ± 5; 11 ± 7 |
+| what a unit can do, a table a layer; one for all layers | 1,920; 240 | 44 ± 17; 13 ± 6 |
+| the distance, a table a layer; one | 1,824; 228 | −12 ± 20; −2 ± 6 |
+| the exact offset, a table a layer; one | 6,144; 768 | −30 ± 34; −8 ± 10 |
+| the distance and the offset by the rows' kinds, a table a layer | 10,944; 36,864 | −23 ± 62; −68 ± 107 |
+
+**Verdict: nothing is built now, and the small network keeps its shape.** The tables of places and the marks fail outright. "What a unit can do", a table a layer, stands 2.55 of the program's errors above 0, just over the line, but it does not
+count yet: with the groups' signs turned at random the same sum scatters by 19, not 17, which makes it 2.3 errors, and it is the best of 32 readings. It gets a second reading before anything is built (below).
+
+**A false start.** After three of the five rounds (19 to 21) the marks read 110 ± 38, 2.9 errors above 0, and I began to build them: the core, the encoder, the tools and their tests stand on `exp/reach-marks` (c3c409ba), which is not merged.
+The last two rounds took the reading back to 16 ± 22. Nothing was wrong with the games: the 15 pairs of rounds scatter as much as their errors say (chi-square 16 over 14). With 32 readings, one that is 2.9 errors off by chance is no great surprise. A
+reading is judged where it was registered to end.
+
+### The second reading of "what a unit can do" (registered at 22:45 on December 29)
+
+- **What:** the same table a layer (20 numbers a head and layer), over eight rounds of the next line (`board_turn_prereg_20261229.md`, "The same weights in the old view"), 8,000 games that the first reading does not have. That line keeps its rounds' games and memories for it. Its
+  error should be about 11.
+- **What decides:** it is built if these rounds alone read at least 15 and at least two and a half errors above 0, the error being the scatter with the groups' signs turned at random. Else it is out.
+- **When:** about 2 h 40 of the card, so only if the small network goes on after that line's round 32, or when the larger network's shape is next open.

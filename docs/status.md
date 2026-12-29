@@ -85,6 +85,11 @@ where things stand.
     old view"): the same start in the old view, which plays 16 ± 8 Elo better so, the mended
     lesson, the user's fifth of games against the past, shorter steps. A match after
     round 32 decides whether the small network goes on; the larger network does not wait.
+  - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table
+    of distances in its attention would teach, or marks of the hexes that each side can
+    reach, was read from the gradients of 4,500 games: nothing beyond chance. The marks
+    looked strong after three of the five rounds and were gone after five. One part, by
+    what a unit can do to a hex or another unit, is read again on the next line's games.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
