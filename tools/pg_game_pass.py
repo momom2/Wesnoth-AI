@@ -352,10 +352,6 @@ class GamePass:
             v = both_sides_estimates([(p.index, p.v) for p in rows], [(p.index, p.v) for p in other])
         return lambda_weights(v, self.z[side], self.config.lam)
 
-    def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
-        """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
-        return None
-
     # ---- one time step ----------------------------------------------------
     def _step(self, positions, mems, w, z, logged):
         """The step's signed loss, its new memories and its readings: the
@@ -408,7 +404,7 @@ class GamePass:
         last, and its readings."""
         rows, weights, squares = self._rows_of(group)
         if self.turns is not None:
-            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group], self._laws(group))
+            total, readings = self.turns.forward(rows, weights, [self.z[g] for g in group])
             return total, {**readings, "squares": squares}
         router = PGMemoryRouter(self.model, self.device, {})
         total = torch.zeros((), device=self.device)
