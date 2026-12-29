@@ -447,7 +447,7 @@ network wins more often than it says, by the most at the start: later the edge a
 7,500 games of the line `small_ends` against 14 past selves (rounds 1 to 15), one number an opponent, each half of the games
 read by the other half's fit: with exp(-t / 9) of the edge left at the player's turn t the log loss a game is 0.4773. Eight or
 ten turns read the same within its error, six 0.0007 ± 0.0002 more, fifteen 0.0009 ± 0.0002, an edge that stays whole 0.0068,
-no edge 0.053 (`training/metrics/opponent_edge_20261229/`).
+no edge 0.049 (`training/metrics/opponent_edge_20261229/`).
 
 `EDGE_PRIOR = 2.0`, one standard deviation of an edge in log-odds before any game is seen, is some 350 Elo, about the most
-between two networks of the pool. Beside 500 games it moves an edge by under a hundredth.
+between two networks of the pool. Beside 500 games it takes 0.015 off an edge of 1.8, the largest there, and less off others.
