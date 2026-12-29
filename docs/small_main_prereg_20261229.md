@@ -200,6 +200,18 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - The KL of the whole step of round 17, with this and departure 3's in it, is read on round 16's games. Nothing hangs on it but
      that it adds up.
 
+8. **Departures 3 and 7 are weighed together, as one step** (written on 2026-12-29 at 12:15, the line standing before round 17's step).
+   - **Why.** It did not add up. The whole step has a KL of 0.148 on round 16's games, where its parts, had they nothing in common,
+     would have had 0.095 (0.076, 0.016 and 0.002). They go the same way for a good part: both follow the gradients of rounds 1 to 17,
+     each as if the other were not there, so the same evidence was counted twice. The step was not taken: the program that runs the
+     card's jobs had ended on a file name that was there already, and the older run had the card for six minutes.
+   - **What** (`../training/metrics/small_main_20261229/span_step.py`, `--own`; `lengthen.py` goes). The sum of the steps of rounds 1 to 10 and
+     that of rounds 11 to 17 are two more directions of departure 3's span. A round whose own step is in such a sum reads the others'
+     steps alone, for as many rounds. The shrinking, the price (182 Elo a nat, as departure 3's step already had it) and the KL are
+     then settled once for all of it, on round 17's own gradient put back as its pass left it.
+   - **Forecast:** a KL of 0.09 to 0.10 and +16 to +18 Elo, where departure 3's directions alone gave 0.076 and +14.0.
+   - What tells whether it was right is what departure 3 says.
+
 ## Results
 
 **The start** (December 29, 07:54). Against the reference by sampling: 632 of 800, **+229.8 ± 15.1**, and +229.0 ± 12.9 with the
