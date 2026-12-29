@@ -1,0 +1,27 @@
+# Does the lesson's signal lie in some directions of the curvature more than in others?
+
+Registered on 2026-12-30 at 00:09, before any result was read.
+
+**Why.** A round's gradient is nearly all noise. The natural step (`../natural_step_20261229`) divides it by the policy's
+curvature F, which gives every direction the same noise for its KL, and then trusts each direction alike. That is the best
+step only if the signal is spread like the noise. If some directions hold more of it for their noise, a step that leans to
+them gains more from the same games: with s_b the signal's square in a band b of directions and t_b the whole gradient's, by
+
+    sum (s_b^2 / t_b) x sum t_b / (sum s_b)^2,
+
+for which the weight of a band is s_b / t_b. One hint is there already: the four stiffest directions of the policy hold
+none of the signal of recent rounds, and half of a step's KL went into them until the products took it out.
+
+**What is read** (`spectrum.py`, on the processor, from gradients that are kept): the small network's rounds 22 to 40 (the
+turn form's test and the natural step's rounds) and the 21 rounds of `small_main`. The metric is told by one group of rounds,
+and the other group's gradients are written in its eigenvectors. Each coordinate has the curvature that the metric gives it;
+the coordinates are put into bands of it, a factor of 4 each. In every band: the mean product of two different rounds'
+gradients (the signal), and of a gradient with itself (signal and noise), in the damped metric that the step uses. What the
+bands' steps cost together in KL is read from the other rounds' gradients, as in the README of the natural step.
+
+**What decides.** Weights by band, fitted on one group of rounds, are read on the other, both ways: the squared gain for the KL
+against the present step's. **At 1.15 or more on average, by two standard errors at least (the rounds left out one by one), the
+weights are built into the step** (they multiply the gradient before the products) and then judged by a line's own rounds. That
+much counts like 15% more games. Under it nothing changes.
+
+**My forecast:** the stiffest band holds little, the middle most; 1.1 to 1.4.
