@@ -27,7 +27,11 @@ it: the weight is less noisy, and the gradient is biased by whatever the
 readings get wrong. With `both_estimates` the reading v_t is the mean of the
 side's own and of the other side's latest one, sign turned
 (`both_sides_estimates`, wesnoth_ai/pg_loss.py): both are functions of the
-history before a_t, so at lam = 1 the first sum stays unbiased. With
+history before a_t, so at lam = 1 the first sum stays unbiased. They are
+taught on games between equals. With `opponent_edge` the estimates of a game
+against another network are those of a player as much better than it as the
+games against it here say (`with_edge`, `fitted_edge`, wesnoth_ai/pg_loss.py):
+else a favourite's fair gamble would count as costing nothing. With
 `critic_estimates` v_t is the mean of that and of the estimate of a critic, a
 network that training alone uses and that sees the whole board
 (tools/critic_round.py). z is then the same mean where a game ended as decided
@@ -163,7 +167,8 @@ grad.pt holds:
                      where groups were walked back
     value            the mean cross-entropy and the mean squared error of
                      the head's expectation against z, before the step
-    weight           lam, both_estimates, the weights' mean square and what it
+    weight           lam, both_estimates, under `opponent_edge` how much better than
+                     each opponent, the weights' mean square and what it
                      is at lam = 1 over the side's own estimates
     critic           the critic's step at its estimates
                      against z; None without one
@@ -226,7 +231,7 @@ from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
-    READINGS, add_readings, both_sides_estimates, lambda_weights, signed_loss,
+    READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, signed_loss, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 
@@ -261,6 +266,7 @@ class GamePassConfig:
     value_loss: bool = True                 # train the value head on z (module docstring)
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
+    opponent_edge: bool = False             # v_t knows how much better than its opponent the network is (`with_edge`)
     critic_estimates: Optional[str] = None  # v_t averages them too, with both sides' (a file of tools/critic_round.py)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
@@ -366,6 +372,10 @@ class GamePass:
         self.critic, self.critic_step = {}, None           # its estimates by game, at each decision of the log
         if config.critic_estimates is not None:
             self._read_critic(Path(config.critic_estimates), facts)
+        self.edges: Dict[str, float] = {}                   # by game against another network: how much better this one is
+        self.opponents: Dict[str, Dict] = {}                # the same by opponent, with the games it was read on
+        if config.opponent_edge:
+            self._fit_edges(facts, pool)
         self.times: Dict[GameSide, np.ndarray] = {}         # how many times each turn counts, where they are drawn
         self.lengths, self.draw = self.logged, None         # the decisions the pass takes of each game-side
         if config.turn_share < 1.0:
@@ -427,6 +437,32 @@ class GamePass:
             if len(read) != sum(int(f["decisions"]) for f in facts[g].values()):
                 raise ValueError(f"{path} holds {len(read)} estimates of {g}, which logged another number of decisions")
 
+    def _fit_edges(self, facts: Dict[str, Dict[int, dict]], pool) -> None:
+        """How much better the checkpoint is than each other network it
+        played, by the results of these games and what both sides' estimates
+        said at the start of each of its turns. Each game counts once."""
+        against: Dict[str, List[GameSide]] = {}
+        for g in self.sides:
+            other = facts[g.file].get(3 - g.side)
+            if other is not None and other["checkpoint_sha256"] not in (None, self.checkpoint_sha256):
+                against.setdefault(other["checkpoint_sha256"], []).append(g)
+        logs = side_logs({g.file: self.records[g.file] for of in against.values() for g in of}, pool)
+        for other, sides in sorted(against.items()):
+            v, turns, won, counts = [], [], [], []
+            for g in sides:
+                own, its = (list(zip(map(int, x.place), map(float, x.v)))
+                            for x in (logs[g], logs[GameSide(g.file, 3 - g.side)]))
+                read = both_sides_estimates(own, its) if self.config.both_estimates else [a for _, a in own]
+                first = [t.start for t in turns_in(logs[g].place)]
+                v += [read[i] for i in first]
+                turns += range(len(first))
+                won += [(1.0 + self.z[g]) / 2.0] * len(first)
+                counts += [1.0 / len(first)] * len(first)
+            edge = fitted_edge(v, turns, won, counts)
+            self.edges.update({g.file: edge for g in sides})
+            self.opponents[other[:12]] = {"edge": edge, "games": len(sides)}
+        log.info("how much better than its opponents, in log-odds: %s", json.dumps(self.opponents))
+
     def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
         """The weight of each decision of one game-side, in play order
         (`_lesson`)."""
@@ -436,9 +472,14 @@ class GamePass:
     def _lesson(self, side: GameSide, own: Sequence[Tuple[int, float]],
                 other: Sequence[Tuple[int, float]]) -> List[float]:
         """`lambda_weights` over a game-side's estimates, or over
-        `both_sides_estimates` and the critic's when asked. `own`, `other`:
+        `both_sides_estimates`, `with_edge` and the critic's when asked. `own`, `other`:
         (place in the game's log, estimate) of each side's decisions."""
         v, end = both_sides_estimates(own, other) if self.config.both_estimates else [v for _, v in own], self.z[side]
+        if side.file in self.edges:
+            turn = np.cumsum(np.diff([at for at, _ in own], prepend=own[0][0]) > 1)       # as `turns_in` counts them
+            v = with_edge(v, turn, self.edges[side.file])
+            if 0 < abs(end) < 1:                            # it ended as decided: an estimate stands for its result
+                end = with_edge([end], turn[-1:], self.edges[side.file])[0]
         if self.critic_step is not None:
             read, sign = self.critic[side.file], 1 if side.side == 1 else -1
             v = [(x + sign * float(read[at])) / 2 for x, (at, _) in zip(v, own)]
@@ -808,6 +849,7 @@ class GamePass:
                        "limit": float(self.config.replay_kl_limit)},
             "value": {"cross_entropy": float(sums[4]) / logged, "squared_error": float(sums[5]) / logged},
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
+                       **({"opponents": self.opponents} if self.opponents else {}),
                        "mean_square": squares[0] / logged,
                        "mean_square_at_1": squares[1] / logged},
             "draw": self.draw,
@@ -909,6 +951,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
+    ap.add_argument("--opponent-edge", action="store_true",
+                    help="in games against another network the value estimates know how much better than it this one "
+                         "is, by the results of those games")
     ap.add_argument("--critic-estimates", type=Path, default=None, metavar="FILE",
                     help="with --both-estimates: the value estimate of a decision is the mean of that one and the "
                          "critic's in FILE (tools/critic_round.py)")
@@ -952,6 +997,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             workers=args.workers, fp16=args.fp16, packed=True if args.packed_trunk else None,
                             verify=not args.no_verify, replay_kl_limit=args.replay_kl_limit,
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
+                            opponent_edge=args.opponent_edge,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games,

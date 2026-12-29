@@ -5,6 +5,7 @@ the derivatives of log pi along the heads' own weights."""
 from __future__ import annotations
 
 import dataclasses
+import math
 import sys
 from pathlib import Path
 
@@ -185,3 +186,35 @@ def test_the_head_scores_are_the_derivatives_along_the_heads_weights():
     kinds = np.array([a[1] for a in actions])
     assert np.all(scores[kinds == KIND_END_TURN, 1:] == 0) and np.all(scores[kinds != KIND_ATTACK, 3] == 0)
     assert np.abs(scores[kinds == KIND_ATTACK, 3]).max() > 0
+
+
+def test_an_estimate_that_knows_the_opponent_and_the_edge_read_from_results():
+    """No edge leaves an estimate as it is. One adds itself to the log-odds at
+    the game's start and a part exp(-t / EDGE_TURNS) of itself at turn t; it
+    leaves what is certain. Read from the results of games it is the one that
+    made them; a few games that were all won have a finite one."""
+    from wesnoth_ai.pg_loss import EDGE_TURNS, fitted_edge, with_edge
+
+    def odds(v):
+        return math.log((1 + v) / (1 - v))
+    v = [-0.9, -0.2, 0.0, 0.5, 0.97]
+    assert with_edge(v, [0, 3, 5, 9, 20], 0.0) == pytest.approx(v)
+    for t in (0, 4, 30):
+        for a, b in zip(v, with_edge(v, [t] * len(v), 0.8)):
+            assert odds(b) - odds(a) == pytest.approx(0.8 * math.exp(-t / EDGE_TURNS))
+    assert with_edge([1.0, -1.0], [0, 0], 3.0) == pytest.approx([1.0, -1.0], abs=1e-4)
+
+    rng = np.random.default_rng(5)
+    for edge in (-0.6, 1.1):
+        said, turns, won, counts = [], [], [], []
+        for _ in range(20000):                                   # a game: its turns' estimates, and one result
+            result = float(rng.random() < 1 / (1 + math.exp(-edge)))
+            for t in range(4):                                   # at turn t the estimate knows the result with chance t / 8
+                known = rng.random() < t / 8
+                x = 6.0 * (2 * result - 1) if known else edge * (1 - math.exp(-t / EDGE_TURNS))
+                said.append(math.tanh(x / 2))
+                turns.append(t)
+                won.append(result)
+                counts.append(0.25)
+        assert fitted_edge(said, turns, won, counts) == pytest.approx(edge, abs=0.12)
+    assert 0 < fitted_edge([0.0] * 5, [0] * 5, [1.0] * 5, [1.0] * 5) < 6

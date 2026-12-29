@@ -439,3 +439,15 @@ course stays within 3 Elo of the best one where w is 1.4 to 3, and within 5 wher
 up to 4, with 130 up to 18. A KL that stays at 0.0025 for good loses 46 Elo by round 512 where w is 1.4, and one of 0.0015
 loses 27. D and E are each known to about a third, so B may be off by half; at half or twice the best KL a round keeps
 91 or 83% of the best one's gain.
+
+## How long an edge lasts: `EDGE_TURNS = 9.0` (2026-12-29)
+
+`wesnoth_ai/pg_loss.py`. The value estimate is taught on a network's games against itself. Against a weaker opponent the
+network wins more often than it says, by the most at the start: later the edge already shows in the position. Fitted on the
+7,500 games of the line `small_ends` against 14 past selves (rounds 1 to 15), one number an opponent, each half of the games
+read by the other half's fit: with exp(-t / 9) of the edge left at the player's turn t the log loss a game is 0.4773. Eight or
+ten turns read the same within its error, six 0.0007 ± 0.0002 more, fifteen 0.0009 ± 0.0002, an edge that stays whole 0.0068,
+no edge 0.053 (`training/metrics/opponent_edge_20261229/`).
+
+`EDGE_PRIOR = 2.0`, one standard deviation of an edge in log-odds before any game is seen, is some 350 Elo, about the most
+between two networks of the pool. Beside 500 games it moves an edge by under a hundredth.

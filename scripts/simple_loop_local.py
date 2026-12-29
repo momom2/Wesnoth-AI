@@ -37,7 +37,9 @@ One round is one optimizer step:
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
    side's latest one, sign turned; under --critic it is the mean of that
-   and of the critic's. Under --played-memories the
+   and of the critic's. Under --opponent-edge the estimates of the games
+   against a past self know how much better than it the network is, by those
+   games' results. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
    pass walks back over those a round's play kept: one forward a decision
    and not two. Under --turn-share it learns from a weighted draw of the
@@ -123,8 +125,8 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --critic, --recompute-layers-from, --turn-rows and
---pass-workers not under a pass's partial save), round_0007/ (games_self/,
+other options may change, --lam, --both-estimates, --opponent-edge,
+--critic, --recompute-layers-from, --turn-rows and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -481,6 +483,7 @@ class Loop:
                     "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
                     "--lam", str(self.a.lam)]
                    + (["--both-estimates"] if self.a.both_estimates else [])
+                   + (["--opponent-edge"] if self.a.opponent_edge else [])
                    + (["--critic-estimates", str(read)] if self.a.critic is not None else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
@@ -524,6 +527,7 @@ class Loop:
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
                     **({"critic": _read_json(read.with_suffix(".json"), None)} if reading.get("critic") else {}),
+                    **({"opponents": weight["opponents"]} if weight.get("opponents") else {}),
                     "draw": reading.get("draw"),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
@@ -699,6 +703,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--both-estimates", action="store_true",
                     help="the pass's value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned (a change is a numbered departure)")
+    ap.add_argument("--opponent-edge", action="store_true",
+                    help="in a round's games against a past self the pass's value estimates know how much better than it "
+                         "the network is, by those games' results (a change is a numbered departure)")
     ap.add_argument("--critic", type=Path, default=None, metavar="DIR",
                     help="with --both-estimates: a critic's estimates too weigh the pass's decisions, and it learns from "
                          "each round's games (module docstring); the folder of the taught one that it starts from "
@@ -827,6 +834,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"{f', falling after round {args.natural_kl_until}' if args.natural_kl_until else ''}"
                   f", lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
+                  f"{' that know the opponent' if args.opponent_edge else ''}"
                   f"{f' and those of the critic of {args.critic}' if args.critic is not None else ''}, "
                   f"{f'a draw of {args.turn_share:g} of the turns, ' if args.turn_share < 1 else ''}"
                   f"{args.games} games a round "

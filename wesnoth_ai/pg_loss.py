@@ -180,6 +180,54 @@ def both_sides_estimates(own: Sequence[Tuple[int, float]], other: Sequence[Tuple
     return out
 
 
+# An estimate is taught on a network's games against itself and knows nothing of
+# its opponent. Of what the better player has at a game's start over what the
+# estimate says, in the log-odds of winning, exp(-t / EDGE_TURNS) is left at its
+# turn t: the rest has been played out into what the estimate reads
+# (docs/design_constants.md).
+EDGE_TURNS = 9.0
+# One standard deviation of an edge before any game is seen, some 350 Elo. It
+# tells nothing beside hundreds of games, and keeps a few that were all won from
+# asking for an endless edge.
+EDGE_PRIOR = 2.0
+SURE = 1.0 - 1e-6                         # an estimate of a certain result has no finite log-odds
+
+
+def _log_odds(v: Sequence[float]) -> np.ndarray:
+    """The log-odds of winning of estimates in -1..1."""
+    return 2.0 * np.arctanh(np.clip(np.asarray(v, dtype=np.float64), -SURE, SURE))
+
+
+def _edge_left(turns: Sequence[int]) -> np.ndarray:
+    return np.exp(-np.asarray(turns, dtype=np.float64) / EDGE_TURNS)
+
+
+def with_edge(v: Sequence[float], turns: Sequence[int], edge: float) -> List[float]:
+    """The estimates `v` (-1..1) as they are for a player who is better than its
+    opponent by `edge`, the log-odds of winning that this adds at the game's
+    start (under 0: worse). `turns`: the player's own turn that each belongs to,
+    from 0."""
+    return np.tanh(0.5 * (_log_odds(v) + edge * _edge_left(turns))).tolist()
+
+
+def fitted_edge(v: Sequence[float], turns: Sequence[int], won: Sequence[float], counts: Sequence[float]) -> float:
+    """The `edge` under which `with_edge`'s estimates best tell the results of
+    some games against one opponent: the likeliest one, by EDGE_PRIOR and by the
+    chance they give what happened. Per estimate: whether its player won (0..1),
+    and how much it counts."""
+    x, left = _log_odds(v), _edge_left(turns)
+    won, counts = (np.asarray(a, dtype=np.float64) for a in (won, counts))
+    edge, stiff = 0.0, EDGE_PRIOR ** -2
+    for _ in range(100):
+        chance = 1.0 / (1.0 + np.exp(-(x + edge * left)))
+        step = ((counts * left * (won - chance)).sum() - stiff * edge) / (
+            (counts * left ** 2 * chance * (1.0 - chance)).sum() + stiff)
+        edge += float(np.clip(step, -1.0, 1.0))
+        if abs(step) < 1e-9:
+            break
+    return edge
+
+
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
     """One game-side's weights in play order: generalised advantage
     estimation (Schulman et al. 2016) with no discount and the result as

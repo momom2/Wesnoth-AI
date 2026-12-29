@@ -191,8 +191,9 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
         loop.run()
     (loop.out / "STOP").unlink()
     again = FakeTools()
-    assert _loop(tmp_path, again, "--max-rounds", "3", "--lam", "0.99", "--both-estimates").run() == 0
+    assert _loop(tmp_path, again, "--max-rounds", "3", "--lam", "0.99", "--both-estimates", "--opponent-edge").run() == 0
     assert [name for name, _ in again.calls][0] == "round 2 step"
+    assert "--opponent-edge" in dict(again.calls)["round 3 pass"] and "--opponent-edge" not in dict(fake.calls)["round 2 pass"]
     assert _flag(dict(again.calls)["round 3 pass"], "--lam") == "0.99"
     assert "--both-estimates" in dict(again.calls)["round 3 pass"]
     assert "--both-estimates" not in dict(fake.calls)["round 2 pass"]
