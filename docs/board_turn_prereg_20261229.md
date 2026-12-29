@@ -97,6 +97,18 @@ Round 20's network gained 42 ± 8 Elo against its start and nothing against the 
 - **What is not controlled for:** against the last line three things change at once, the view, the opponents and the critic. If the gain carries over, the matches do not say which did it. The view has its own reading (1), the critic had its own (departure 12).
 - *Tried first:* the simple loop's networks of rounds 0, 560 and 624 play beside this one from the same code (16 games each: 14, 8 and 7 won).
 
+### Departure 1 (written at 19:10, before round 17's pass): the pass learns from every turn again
+
+- **What was wrong, my doing.** The pass learned from a weighted draw of about 0.7 of the turns, each drawn turn counting one over its chance (`docs/small_main_prereg_20261229.md`, departure 4). What a turn hands back to earlier ones through the memory was multiplied by the same weights,
+  turn after turn, so that it is right on average. Along a run of drawn turns the weights multiply. In most games the run is soon cut; in a rare one it counts thousands of times. In round 11 one game-side's part counted 17,000 times over 18 turns.
+- **How it shows** (`training/metrics/turn_draw_20261228/chain_weights.py`, `result/chains_small_ends.txt`). Over rounds 1 to 15 the size of the gradient in the memory's write follows the root mean square of these products, made again from each round's own draw: 0.93 is the correlation of their logarithms, 0.86 for
+  the memory's first state. In round 11 the trunk's gradient was 16.0, against 6.5 to 7.2 in the quiet rounds.
+- **What it cost.** The gradient's size in the step's own metric, alike from round to round if only the usual noise is in it, read 1.3 to 1.6 in ten of the 15 rounds and 2.0, 2.2, 4.1, 2.1 and 2.9 in rounds 9, 10, 11, 13 and 14. A step has a fixed length, so what is noise in it is missing from the lesson: by these
+  numbers the steps were worth 0.76 of what they could have been, in rounds 9 to 15 0.59.
+- **The change:** `--turn-share 1` from round 17's pass on. Nothing else. The draw saved a seventh of a round's time for a ninth more noise in the turns' own part, so it was worth about 5%; that is not worth a second estimator for the memory's part.
+- **What I expect:** the gradient's size in the metric at 1.1 to 1.3 in every round, the memory's write at 0.1 to 0.2, a pass of 480 to 530 s in place of 360 to 400 s, a round of 14 to 15 minutes. If the size still jumps, something else does it, and that is looked for before round 32.
+- The match after round 16 is of a network whose 16 steps all had this noise. The rules stay as they are.
+
 ## Results
 
 - **The start's match** (15:42 to 15:56): round 21's network in the new view wins 1,215 of 1,600 games against the reference, **+199.5 ± 10.2 Elo**, 32.6 ± 1.2% of all games by turn 12 (`training/metrics/small_main_20261229/where_won.py`).

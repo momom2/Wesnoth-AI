@@ -124,7 +124,7 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
      the price of its KL, is what it brought, to about 1.5 Elo. If that is under 0 there is no other step of this kind. Else the
      same span is weighed again after round 48 by the rounds after this step, which also takes back what was too much.
 
-4. **1,000 games a round, and the learning pass takes a weighted draw of their turns, from round 18 on** (written on 2026-12-29 at
+4. *(The draw is given up since: it made the memory's part of the gradient count thousands of times in rare games, `board_turn_prereg_20261229.md`, departure 1.)* **1,000 games a round, and the learning pass takes a weighted draw of their turns, from round 18 on** (written on 2026-12-29 at
    10:24, in round 12).
    - **Why.** Both buy more lesson for the time and leave its mean alone. A round of 500 games takes 594 s with the critic, some 110 s
      of them for starting, filling and draining the programs, which twice the games do not need twice. And a third of the turns hold

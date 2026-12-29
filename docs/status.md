@@ -78,7 +78,10 @@ where things stand.
     games. Both sides now read the board from the same end: 16 of the 21 maps look
     alike from both, and the network had learnt each of them twice. Matches of 1,600
     games against the reference decide, every 16 rounds. Where it stands on the
-    evening of December 30 decides how the larger network goes on.
+    evening of December 30 decides how the larger network goes on. Its first 16 steps
+    carried a needless noise of my making, about a quarter of their worth: the pass
+    learned from a draw of the turns, which made the memory's part of the gradient
+    count thousands of times in rare games. From round 17 on it learns from every turn.
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
