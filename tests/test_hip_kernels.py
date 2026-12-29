@@ -45,6 +45,39 @@ from wesnoth_ai.packed_trunk import (  # noqa: E402
 FIELDS = ("actor_logits", "type_logits", "target_logits", "weapon_logits", "value_logits")
 
 
+def test_compiled_kernels_are_kept_for_the_next_process(tmp_path, monkeypatch):
+    """A source is compiled once for its architecture, options and compiler; a damaged copy is compiled again; and where no
+    copy can be kept, or the compiler is not known, each call compiles."""
+    from wesnoth_ai import hip_kernels
+    made, compiler = [], ["hiprtc.dll 100 1.0"]
+    monkeypatch.setattr(hip_kernels, "KEPT", tmp_path / "kept")
+    monkeypatch.setattr(hip_kernels, "_compiler", lambda: list(compiler))
+    monkeypatch.setattr(hip_kernels, "_compile", lambda *a: made.append(a) or repr((a, len(made))).encode())
+
+    first = hip_kernels.compile_source("gfx1032", "a", "k.hip")
+    assert hip_kernels.compile_source("gfx1032", "a", "k.hip") == first and len(made) == 1
+    hip_kernels.compile_source("gfx1032", "b", "k.hip")
+    hip_kernels.compile_source("gfx1030", "a", "k.hip")
+    compiler[0] = "hiprtc.dll 101 2.0"
+    hip_kernels.compile_source("gfx1032", "a", "k.hip")
+    monkeypatch.setattr(hip_kernels, "COMPILE_OPTIONS", ("-O3",))
+    hip_kernels.compile_source("gfx1032", "a", "k.hip")
+    files = sorted((tmp_path / "kept").iterdir())
+    assert len(made) == 5 and len(files) == 5 and all(p.suffix == ".bin" for p in files)
+
+    for p in files:
+        p.write_bytes(p.read_bytes()[:-1])
+    again = hip_kernels.compile_source("gfx1032", "a", "k.hip")
+    assert len(made) == 6 and hip_kernels.compile_source("gfx1032", "a", "k.hip") == again and len(made) == 6
+
+    monkeypatch.setattr(hip_kernels, "KEPT", files[0] / "a folder in a file")
+    assert [len(made) for _ in range(2) if hip_kernels.compile_source("gfx1032", "a", "k.hip")] == [7, 8]
+    monkeypatch.setattr(hip_kernels, "KEPT", tmp_path / "none")
+    compiler.clear()
+    hip_kernels.compile_source("gfx1032", "a", "k.hip")
+    assert len(made) == 9 and not (tmp_path / "none").exists()
+
+
 def test_dispatch_off_rocm():
     """No HIP kernel on a CPU device or off a ROCm build; no flash kernel
     on a ROCm build."""
