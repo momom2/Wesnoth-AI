@@ -337,7 +337,7 @@ The user's, with dates. Ask before acting against one.
     keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
     laws.
   - The natural step (`training/metrics/natural_step_20261229/README.md`):
-    `natural_step.py`, the metric that past rounds' gradients tell and a
+    `natural_step.py`, the metric that the pass's own groups tell and a
     first solution by it; `fisher_solve.py`, its correction by products with
     the policy's Fisher matrix, which `tools/policy_curvature.py` computes.
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and

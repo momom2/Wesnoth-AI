@@ -335,3 +335,23 @@ It is tried in a line of its own beside the running test: `docs/natural_step_pre
 **Not built:** the parts of a step share most of their noise, and weighing 6 to 15 of them against each
 other by the products between rounds (K-FAC's exact rescaling) would bring 12 to 20% more gain over noise
 in both stretches of the old loop, with weights shrunk by three quarters. That is little for its parts.
+
+## The metric told by the pass's own groups (from 0.74.0)
+
+The lines of December 29 carried the metric from round to round: each round's gradient entered it once its step was made, and the
+first round needed the gradients of some 40 earlier ones. A network that has none, as the larger one, could not begin. Now the
+groups of game-sides that a pass sums its gradient over tell the metric, 48 of them or more where there are as many, and nothing
+is carried (`wesnoth_ai/natural_step.py`).
+
+- **How many gradients it takes** (2026-12-29, 23:56, on the processor; the 40 gradients of `grad_bank_ends_20261229`: some
+  of the first 22 tell the metric, each of the last 18 takes a step by it, whose KL the other 17 read): the square of the gain
+  over the KL is, against 22 gradients, 0.94 with 14, 0.91 with 8 and 0.85 with 4 (the errors 0.02 to 0.03). The plain gradient's is 0.03.
+- **Its inverse without a decomposition.** The floor under the whole product became a larger damping of its two sides, so that two
+  inverse matrices take the place of the eigenvectors: 1.004 ± 0.006 of the old form's gain over KL. A 4,096-wide side of the
+  larger network takes a few seconds that way.
+- A damping of 0.05 in place of 0.1 reads 1.14 by the same measure, which counts a gradient's noise as gain. By other rounds'
+  gradients 0.01 to 0.3 read alike, and the products correct what the metric lacks, so 0.1 stays.
+
+**To check on the card before a run takes it up:** the pass of a round of the line `small_fifth`, taken again by this code: the
+same gradient to the bit, the step's KL within a tenth of what is asked, and a gain by the products at least that of the line's own
+step (`gains`' last number).

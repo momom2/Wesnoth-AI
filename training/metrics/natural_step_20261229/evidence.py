@@ -41,7 +41,7 @@ def noise_of(path: Path) -> float:
 
 
 def solve(sums, g, floor):
-    """wesnoth_ai/natural_step.py's F^-1 g."""
+    """The loop's P^-1 g until 0.73.0, on eigenvectors."""
     if len(sums) == 1:
         return g / (sums[0] + DAMPING ** 2 * sums[0].mean() + floor)
     (left, U), (right, V) = (torch.linalg.eigh(s) for s in sums)
@@ -64,7 +64,7 @@ class Evidence:
 
     def of(self, block):
         """A block's gradients in the bank, the metric's sums of each, and the evidence of the old loop's parts."""
-        G = [matrix_of(block, g) for g in self.grads]
+        G = [matrix_of(block, g).double() for g in self.grads]
         W = [g / z ** 0.5 for g, z in zip(G, self.noises)]
         sums = [[w ** 2] if min(G[0].shape) < SMALL else [w @ w.T, w.T @ w] for w in W]
         past = []
