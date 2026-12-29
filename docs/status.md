@@ -63,8 +63,8 @@ where things stand.
     nothing from them (`training/metrics/natural_step_20261229/`). Two networks
     moved by nothing but such a step's noise lose 23 ± 8 Elo, which sets how long
     a step may be: 253 ± 89 Elo a nat of it. **It takes Adam's place in a line of
-    its own since 2026-12-29, 05:45,** 32 rounds from round 32's network
-    (`docs/natural_step_prereg_20261229.md`).
+    its own since 2026-12-29, 05:51,** from round 32's network, with a KL of 0.001
+    a round (`docs/natural_step_prereg_20261229.md`).
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the
