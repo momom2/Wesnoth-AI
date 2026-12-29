@@ -71,9 +71,11 @@ gradient, of that KL a decision (wesnoth_ai/natural_step.py), which the step
 tool then takes in Adam's place. The metric of the rounds before, in
 `natural_state`, gives a first solution of F x = gradient, and
 `natural_products` products with the policy's own Fisher matrix F correct it
-(wesnoth_ai/fisher_solve.py, tools/policy_curvature.py). They are taken over
-`natural_sides` of the pass's game-sides, drawn by the checkpoint's digest; as
-many others read the KL that the step makes, and its length goes by that.
+(wesnoth_ai/fisher_solve.py, tools/policy_curvature.py), each over
+`natural_games` of the pass's games, drawn by the checkpoint's digest. No two
+see the same ones: a direction that some games happen to find flat would be
+followed too far. As many others read the KL that the step makes, and its
+length goes by that.
 
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
@@ -155,12 +157,12 @@ grad.pt holds:
     critic           the critic's step at its estimates
                      against z; None without one
     step, natural    under --natural-kl, the policy's natural step by parameter,
-                     and its figures: `kl` asked, `read`, the KL that the other
-                     game-sides read of it, `slope`, its product with the
-                     gradient, `gains`, the gradient's product with the solution
-                     after none, one, ... all of the products with F (the slope
-                     for a given KL goes as its root, were F that of every
-                     game), `decisions` of the two sets, `seconds`
+                     and its figures: `kl` asked, `read`, the KL that games of no
+                     product read of it, `slope`, its product with the gradient,
+                     `gains`, the gradient's product with the solution after none,
+                     one, ... all of the products with F, `stretch`, the KL read
+                     over the one that the products told, `decisions` that read
+                     it, `seconds`
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -250,7 +252,7 @@ class GamePassConfig:
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_state: Optional[str] = None     # the step tool's state after the round before, for the metric
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
-    natural_sides: int = 16                 # game-sides they are taken over, and as many that read the step's KL
+    natural_games: int = 8                  # games each of them is taken over, and as many that read the step's KL
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -419,35 +421,45 @@ class GamePass:
         """The parameters that the policy's gradient moves, by name."""
         return {n: p for n, p in self.named if group_of(n) not in OWN_LOSS}
 
-    def _curvature(self, sides: Sequence[GameSide]) -> PolicyCurvature:
-        """The policy's Fisher matrix over some of the pass's game-sides."""
-        c = self.config
+    def _curvature(self, games: Sequence[str]) -> PolicyCurvature:
+        """The policy's Fisher matrix over the game-sides of `games` that the pass trains."""
+        c, among = self.config, set(games)
         walk = PolicyWalk(self.encoder, self.model, self.device, autocast=self.autocast, slots=c.slots,
                           recompute=self.recompute, value_loss=False, rows=c.turn_rows)
-        groups = deal_groups({g: self.lengths[g] for g in sides}, c.streams, c.group_decisions)
+        groups = deal_groups({g: n for g, n in self.lengths.items() if g.file in among}, c.streams, c.group_decisions)
         return PolicyCurvature(walk, self.policy, [[self.loader.side(g.file, g.side) for g in group] for group in groups],
                                None if self.loss_scale is None else LossScale(scale=SCALE))
 
     def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """(the policy's natural step along the pass's gradient, its figures): module docstring."""
         begun, c = time.time(), self.config
-        sides = sorted((g for g, n in self.lengths.items() if n > 0), key=lambda g: (g.file, g.side))
-        drawn = random.Random(self.checkpoint_sha256).sample(sides, min(2 * c.natural_sides, len(sides)))
-        self.loader.prefetch({g.file for g in drawn})
-        fitted, reader = (self._curvature(part) for part in (drawn[::2], drawn[1::2]))
-        b = fitted.flat.vector(total)
-        got = solve(b, self.precondition.result(), fitted.product, c.natural_products)
-        slope = float(torch.dot(b, got.x))                      # x'F x, were F that of every game
-        length = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
+        games = sorted({g.file for g, n in self.lengths.items() if n > 0})
+        random.Random(self.checkpoint_sha256).shuffle(games)
+        n = min(c.natural_games, len(games))                    # few games in all are used again
+        sets = [[games[(k * n + i) % len(games)] for i in range(n)] for k in range(1 + c.natural_products)]
+        self.loader.prefetch({g for of in sets for g in of})
+        reader, per_square = self._curvature(sets.pop(0)), 0.0
+        b = reader.flat.vector(total)
+
+        def product(d: torch.Tensor) -> torch.Tensor:
+            nonlocal per_square
+            curvature = self._curvature(sets.pop(0))
+            curvature.per_square = per_square
+            w, per_square = curvature.product(d), curvature.per_square
+            return w
+
+        got = solve(b, self.precondition.result(), product, c.natural_products)
+        slope = float(torch.dot(b, got.x))                      # x'F x by the products
+        length = told = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
         for again in (True, True, False):
             read = reader.kl(length * got.x)
             if not again or abs(read / c.natural_kl - 1) < 0.1:
                 break
             length *= (c.natural_kl / read) ** 0.5
         figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
-                   "decisions": [fitted.decisions, reader.decisions], "seconds": time.time() - begun}
+                   "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
-        return fitted.flat.tensors(length * got.x), figures
+        return reader.flat.tensors(length * got.x), figures
 
     def _laws(self, group: Sequence[GameSide]) -> Optional[List]:
         """Per game-side the laws its decisions are taught (tools/pg_teach.py); None: the pass's own loss."""
@@ -835,8 +847,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="with --natural-kl: the step tool's state at --checkpoint, which holds the rounds' metric")
     ap.add_argument("--natural-products", type=int, default=defaults.natural_products, metavar="N",
                     help="products with the policy's Fisher matrix that the step is solved with")
-    ap.add_argument("--natural-sides", type=int, default=defaults.natural_sides, metavar="N",
-                    help="game-sides they are taken over, and as many others that read the step's KL")
+    ap.add_argument("--natural-games", type=int, default=defaults.natural_games, metavar="N",
+                    help="games each of them is taken over, and as many others that read the step's KL")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -850,8 +862,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--critic-estimates are averaged with both sides' estimates: --both-estimates")
     if args.natural_kl < 0 or (args.natural_kl > 0) != (args.natural_state is not None):
         ap.error("--natural-kl, above 0, goes with --natural-state")
-    if args.natural_products < 1 or args.natural_sides < 1:
-        ap.error("--natural-products and --natural-sides are 1 at least")
+    if args.natural_products < 1 or args.natural_games < 1:
+        ap.error("--natural-products and --natural-games are 1 at least")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -869,7 +881,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
-                            natural_sides=args.natural_sides,
+                            natural_games=args.natural_games,
                             natural_state=None if args.natural_state is None else str(args.natural_state),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None

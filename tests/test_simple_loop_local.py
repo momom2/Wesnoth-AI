@@ -243,7 +243,7 @@ def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp
         _args(tmp_path, "--natural-from", str(bank))
     fake = FakeTools()
     loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-from", str(bank),
-                 "--natural-products", "3", "--natural-sides", "24")
+                 "--natural-products", "3", "--natural-games", "24")
     assert loop.run() == 0
     by_name, begun = dict(fake.calls), [name for name, _ in fake.calls]
     start = by_name["the metric's start"]
@@ -255,7 +255,7 @@ def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp
         state = str(tmp_path / "run" / f"round_{k - 1:04d}" / "adam.pt")
         made = by_name[f"round {k} pass"]
         assert (_flag(made, "--natural-kl"), _flag(made, "--natural-state"), _flag(made, "--natural-products"),
-                _flag(made, "--natural-sides")) == ("0.001", state, "3", "24")
+                _flag(made, "--natural-games")) == ("0.001", state, "3", "24")
         assert _flag(by_name[f"round {k} step"], "--state") == state
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 

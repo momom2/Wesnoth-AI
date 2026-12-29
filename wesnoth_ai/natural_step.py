@@ -19,9 +19,9 @@ and f the mean eigenvalue over the whole policy: without it a part that hardly t
 weapon's question went nine times its own length for no gain). A tensor with fewer than SMALL rows or columns has its
 squares' mean in the product's place. The covariances are of the rounds before, so a round's noise does not bend its own step.
 
-P is F's shape at best: it knows nothing of what the matrices do together. So it is where the step begins, and a few products
-with F itself, over some of the round's own games, correct it (wesnoth_ai/fisher_solve.py; tools/policy_curvature.py), and
-other games read the KL that the step makes, before it is taken.
+P is F's shape at best: it knows nothing of what the matrices do together. So it is where the step begins. A few products
+with F itself, each over other games of the round, correct it (wesnoth_ai/fisher_solve.py; tools/policy_curvature.py), and
+yet others read the KL that the step makes, before it is taken.
 """
 from __future__ import annotations
 

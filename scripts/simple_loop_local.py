@@ -48,9 +48,9 @@ One round is one optimizer step:
    is a natural step of that KL a decision instead, which the pass makes at
    its end: from the metric that the gradients of the rounds before tell
    (wesnoth_ai/natural_step.py), at first those of --natural-from, corrected
-   by --natural-products products with the policy's own Fisher matrix over
-   --natural-sides of its game-sides, its length read on as many others
-   (tools/pg_game_pass.py). Under --natural-kl-until N round k's KL
+   by --natural-products products with the policy's own Fisher matrix, each
+   over --natural-games other games of the round, its length read on as many
+   more (tools/pg_game_pass.py). Under --natural-kl-until N round k's KL
    is N/k of it once k is past N: the noise's cost a round goes with the KL,
    and the gain left falls as the network plays better (`kl_of_round`). The
    value head keeps Adam. A gradient that is not finite stops the run.
@@ -486,7 +486,7 @@ class Loop:
                    + (["--loss-scale-from", str(before)] if before.exists() else [])
                    + (["--natural-kl", f"{kl_of_round(k, self.a.natural_kl, self.a.natural_kl_until):.4g}",
                        "--natural-state", str(state), "--natural-products", str(self.a.natural_products),
-                       "--natural-sides", str(self.a.natural_sides)] if self.a.natural_kl else [])
+                       "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED),
@@ -686,8 +686,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                          "pass's .json), from which the first step takes its metric")
     ap.add_argument("--natural-products", type=int, default=4, metavar="N",
                     help="with --natural-kl: products with the policy's Fisher matrix that a step is solved with")
-    ap.add_argument("--natural-sides", type=int, default=16, metavar="N",
-                    help="with --natural-kl: game-sides the products are taken over, and as many that read the step's KL")
+    ap.add_argument("--natural-games", type=int, default=8, metavar="N",
+                    help="with --natural-kl: games each product is taken over, and as many more that read the step's KL")
     ap.add_argument("--lam", type=float, default=1.0,
                     help="the pass's weight: each later change of the value estimate counts for this much of the "
                          "one before it (1: the result less the estimate; a change is a numbered departure)")
@@ -776,8 +776,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--natural-kl goes with --natural-from, a folder of earlier rounds' gradients")
     if args.natural_kl_until < 0 or (args.natural_kl_until and not args.natural_kl):
         ap.error("--natural-kl-until goes with --natural-kl")
-    if args.natural_products < 1 or args.natural_sides < 1:
-        ap.error("--natural-products and --natural-sides are 1 at least")
+    if args.natural_products < 1 or args.natural_games < 1:
+        ap.error("--natural-products and --natural-games are 1 at least")
     if args.critic is not None and not (args.both_estimates and (args.critic / "state.pt").is_file()):
         ap.error("--critic names a taught critic's folder, and goes with --both-estimates")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):

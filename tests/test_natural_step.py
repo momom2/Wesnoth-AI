@@ -161,7 +161,7 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     for products in (1, 6):
         out = tmp_path / f"grad{products}.pt"
         assert main([*common, "--out", str(out), "--natural-kl", "1e-3", "--natural-state", str(state), "--natural-products",
-                     str(products), "--natural-sides", "2"]) == 0
+                     str(products), "--natural-games", "1"]) == 0
         made[products] = torch.load(out, weights_only=True)
     first = torch.load(plain, weights_only=True)
     assert first["step"] is None and first["natural"] is None
@@ -169,7 +169,7 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
         figures = got["natural"]
         assert all(torch.equal(t, first["total"][n]) for n, t in got["total"].items())
         assert figures["read"] == pytest.approx(1e-3, rel=0.35) and figures["kl"] == 1e-3 and len(figures["gains"]) == products + 1
-        assert sum(figures["decisions"]) == got["decisions"]
+        assert 0 < figures["decisions"] < got["decisions"]
         assert set(got["step"]) == {n for n in got["names"] if group_of(n) not in OWN_LOSS}
         assert figures["slope"] == pytest.approx(sum(float((d * got["total"][n]).sum()) for n, d in got["step"].items()), rel=1e-3)
     one, six = (made[k]["natural"] for k in (1, 6))
