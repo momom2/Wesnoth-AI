@@ -141,6 +141,10 @@ move is played and a sharper law gains nothing (round 1,040's network: +231.1 ±
    - **The check on the card** (`../training/metrics/small_main_20261229/draw_check.py`, in the stop of departure 3). The new code takes the
      pass over round 17's games once more with a draw. In the step tool's metric the two gradients may lie apart by a third to three times
      (and 0.02) of what the draw's own noise says, with less than a tenth of the whole one along it. If they do not, both changes stay out.
+     **Changed at 11:36, in round 17, before it ran:** the two may lie apart by 0.005 to 0.2 of the whole gradient's square. What the draw's
+     record says of its own noise counts the weights alone, and one turn whose move was all but forced can treble it and tell nothing:
+     by the logs of rounds 11 to 15 the first rule would have refused a sound draw 4 times in 100. A review of the new code found
+     that, and no error in the lesson.
    - **What takes it out again:** 1,000 games in more than 1,100 s on the average of rounds 19 to 24.
 
 5. **What the noise of the steps costs is measured again, and sets how long they are from round 18 on** (written on 2026-12-29 at 10:30,
