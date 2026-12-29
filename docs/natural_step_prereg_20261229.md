@@ -48,14 +48,21 @@ the code found no defect in it.
 
 1. After round 64: 1,600 games of the line's network against round 32's, the one it started from, both
    sampling, seeds from 920,000 (standard error about 8.5).
-   - **+30 or more:** the natural step takes Adam's place. The line goes on as the small network's main
-     line, with the running test's question and bar (+212), and the running test ends at round 32: Adam's
-     line is forecast to gain about 14 in as many rounds.
+   - **+30 or more, and no less than Adam's own first 32 rounds gained** (below): the natural step takes
+     Adam's place. The line goes on as the small network's main line, with the running test's question and
+     bar (+212), and the running test ends at round 32: Adam's line is forecast to gain about 14 in as many
+     rounds.
    - **Under 0:** the step is dropped, and the cause is looked for.
    - **Between:** the running test plays its own rounds 33 to 64. Then 1,600 games between the two lines'
      networks, seeds from 930,000, decide by two standard errors.
 2. It ends early by the loop's own rule (two matches in a row more than three standard errors under the
    first), or if a tool's barrier fires.
+
+**Adam's own gain in the same measure:** 800 games of round 32's network against the one that the running
+test started from, both sampling, seeds from 960,000, played before the line starts (written at 04:44, before
+its first game). A line's first rounds should gain more than its later ones, so this is what Adam would gain
+at the most from round 32 to 64. My forecast: +25; the first order along the test's own gradients says +30
+to +50, its matches against the reference about +7 ± 10. It reads {ADAM32}.
 
 **My forecast:** +25 for the line, +14 for Adam's. The balance that the survey fitted to the old loop
 gives +25, +37 and +60 where the step is worth 1.4, 2 and 4 times Adam's for its noise; the long step's
