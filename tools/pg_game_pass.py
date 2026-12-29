@@ -70,8 +70,8 @@ longer than that is a group of its own), so a group's rows stay near
 
 With `natural_kl` the pass also makes the policy's natural step along its
 gradient, of that KL a decision (wesnoth_ai/natural_step.py), which the step
-tool then takes in Adam's place. The metric of the rounds before, in
-`natural_state`, gives a first solution of F x = gradient, and
+tool then takes in Adam's place. The metric that the groups' gradients tell,
+METRIC_GROUPS of them at least where there are as many, gives a first solution of F x = gradient, and
 `natural_products` products with the policy's own Fisher matrix F correct it
 (wesnoth_ai/fisher_solve.py, tools/policy_curvature.py), each over as many
 game-sides as `natural_games` games have, drawn by the checkpoint's digest.
@@ -184,7 +184,6 @@ import os
 import random
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -219,6 +218,7 @@ from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 log = logging.getLogger("pg_game_pass")
 
 EXIT_REFUSED = 3
+METRIC_GROUPS = 48          # tell the natural step's metric: with more groups than twice that, not each one
 MEMORY_GAP_LIMIT = 0.01     # a difference a tenth of the memory's own change from one decision to the next
 
 
@@ -252,7 +252,6 @@ class GamePassConfig:
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
-    natural_state: Optional[str] = None     # the step tool's state after the round before, for the metric
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
     natural_games: int = 8                  # games' worth of game-sides each of them is taken over, and as many that read the step's KL
 
@@ -371,18 +370,11 @@ class GamePass:
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
                                recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
                       if self.model.turn_form else None)
-        self.precondition = None
+        self.metric = None
         if config.natural_kl > 0:
             if self.turns is None:
                 raise ValueError("the natural step is made for a network that reads turns only (tools/policy_curvature.py)")
-            kept = torch.load(config.natural_state, map_location="cpu", weights_only=True)
-            if kept.get("checkpoint_sha256") != self.checkpoint_sha256 or not kept.get("metric"):
-                raise ValueError(f"{config.natural_state} is not a state with a metric, left at this checkpoint")
-            metric = Metric({n: p.shape for n, p in self.policy.items()})
-            metric.load_state_dict(kept["metric"])
-            thread = ThreadPoolExecutor(1)                      # some seconds of the processor, while the groups run
-            self.precondition = thread.submit(Preconditioner, metric, device)
-            thread.shutdown(wait=False)
+            self.metric = Metric({n: p.shape for n, p in self.policy.items()})
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -475,7 +467,7 @@ class GamePass:
             w, per_square = curvature.product(d), curvature.per_square
             return w
 
-        got = solve(b, self.precondition.result(), product, c.natural_products)
+        got = solve(b, Preconditioner(self.metric, self.device), product, c.natural_products)
         slope = float(torch.dot(b, got.x))                      # x'F x by the products
         length = told = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
         for again in (True, True, False):
@@ -711,11 +703,16 @@ class GamePass:
         s = pass_state(partial, identity, self.named, len(self.groups))       # a save another pass made is refused
         if s["loss_scale"] is not None:
             self.loss_scale = LossScale(**s["loss_scale"])
+        if s.get("metric"):
+            self.metric.load_state_dict(s["metric"])
+        told = max(1, len(self.groups) // METRIC_GROUPS)        # each how many-th group tells the metric
         total, groups = s["total"], s["groups"]
         sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
         saved = time.monotonic()
         for k, group, grad, r, seconds in self.group_gradients(s["done"]):
             norm = self._add(total, grad)
+            if self.metric is not None and k % told == 0:
+                self.metric.take(grad, r["squares"][0])
             del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
@@ -732,6 +729,8 @@ class GamePass:
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
                      r["decisions"] / max(seconds, 1e-9))
             if partial is not None and s["done"] < len(self.groups) and time.monotonic() - saved >= save_every_s:
+                if self.metric is not None:
+                    s["metric"] = self.metric.state_dict()
                 save_progress(partial, s, identity, sums, self.loss_scale, t0, self.device, len(self.groups))
                 saved = time.monotonic()
         n_sides = sum(len(g) for g in self.groups)
@@ -740,7 +739,7 @@ class GamePass:
         # (aten/src/ATen/native/cuda/BinaryDivTrueKernel.cu), the CPU by a
         # division, so a division in main memory could move last bits.
         total = {n: to_host(to_device(t, self.device, pin=False) / n_sides) for n, t in total.items()}
-        step, natural = (None, None) if self.precondition is None else self._natural(total)
+        step, natural = (None, None) if self.metric is None else self._natural(total)
         self.loader.close()
         off = disagreements(self.loader.counts)            # each should read 0 (tools/pg_positions.py)
         (log.warning if off else log.info)("the replay of this start's games counted %s%s",
@@ -866,8 +865,6 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "is, by the results of those games")
     ap.add_argument("--natural-kl", type=float, default=defaults.natural_kl, metavar="KL",
                     help="also make the policy's natural step of this KL a decision along the gradient (0: none)")
-    ap.add_argument("--natural-state", type=Path, default=None, metavar="ADAM",
-                    help="with --natural-kl: the step tool's state at --checkpoint, which holds the rounds' metric")
     ap.add_argument("--natural-products", type=int, default=defaults.natural_products, metavar="N",
                     help="products with the policy's Fisher matrix that the step is solved with")
     ap.add_argument("--natural-games", type=int, default=defaults.natural_games, metavar="N",
@@ -881,10 +878,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
-    if args.natural_kl < 0 or (args.natural_kl > 0) != (args.natural_state is not None):
-        ap.error("--natural-kl, above 0, goes with --natural-state")
-    if args.natural_products < 1 or args.natural_games < 1:
-        ap.error("--natural-products and --natural-games are 1 at least")
+    if args.natural_kl < 0 or args.natural_products < 1 or args.natural_games < 1:
+        ap.error("--natural-kl is 0 at least, --natural-products and --natural-games 1")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -903,7 +898,6 @@ def main(argv: Optional[List[str]] = None) -> int:
                             opponent_edge=args.opponent_edge,
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games,
-                            natural_state=None if args.natural_state is None else str(args.natural_state),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])

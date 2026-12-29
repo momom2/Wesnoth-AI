@@ -70,9 +70,6 @@ class FakeTools:
                 "natural": {"kl": float(arg("--natural-kl"))} if "--natural-kl" in cmd else None,
                 "loss_scale": {"overflows": 0}, "groups": [{"scale": 1024.0}]}), encoding="utf-8")
             return 0
-        if tool == "tools/pg_adam_step.py" and "--begin-metric" in cmd:
-            Path(arg("--state-out")).write_bytes(b"adam")
-            return 0
         if tool == "tools/pg_adam_step.py":
             pi = Path(arg("--out"))
             pi.write_text(f"network after {pi.parent.name}", encoding="utf-8")
@@ -222,32 +219,19 @@ def test_a_run_can_begin_with_the_past_of_earlier_ones(tmp_path):
         _args(tmp_path, "--past-from", str(past))
 
 
-def test_the_natural_step_takes_its_first_metric_from_the_rounds_it_is_given(tmp_path):
-    bank = tmp_path / "bank"
-    bank.mkdir()
-    for refused in (["--natural-kl", "1e-3"], ["--natural-kl", "1e-3", "--natural-from", str(bank)]):
+def test_the_pass_makes_the_natural_step_and_the_tool_takes_it(tmp_path):
+    for refused in (["--natural-kl", "-1"], ["--natural-products", "0"]):
         with pytest.raises(SystemExit):
             _args(tmp_path, *refused)
-    for k in (24, 23):
-        (bank / f"grad_{k:04d}.pt").write_bytes(b"grad")
-    with pytest.raises(SystemExit):
-        _args(tmp_path, "--natural-from", str(bank))
     fake = FakeTools()
-    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-from", str(bank),
-                 "--natural-products", "3", "--natural-games", "24")
+    loop = _loop(tmp_path, fake, "--max-rounds", "2", "--natural-kl", "1e-3", "--natural-products", "3", "--natural-games", "24")
     assert loop.run() == 0
-    by_name, begun = dict(fake.calls), [name for name, _ in fake.calls]
-    start = by_name["the metric's start"]
-    at = start.index("--begin-metric")
-    assert start[at + 1:] == [str(bank / "grad_0023.pt"), str(bank / "grad_0024.pt")]
-    assert begun.count("the metric's start") == 1 and begun.index("the metric's start") + 1 == begun.index("round 1 pass")
-    # The state of the round before has the metric, for the pass that makes the step and for the tool that takes it.
+    by_name = dict(fake.calls)
     for k in (1, 2):
-        state = str(tmp_path / "run" / f"round_{k - 1:04d}" / "adam.pt")
         made = by_name[f"round {k} pass"]
-        assert (_flag(made, "--natural-kl"), _flag(made, "--natural-state"), _flag(made, "--natural-products"),
-                _flag(made, "--natural-games")) == ("0.001", state, "3", "24")
-        assert _flag(by_name[f"round {k} step"], "--state") == state
+        assert (_flag(made, "--natural-kl"), _flag(made, "--natural-products"), _flag(made, "--natural-games")) == ("0.001", "3", "24")
+    assert "--state" not in by_name["round 1 step"]
+    assert _flag(by_name["round 2 step"], "--state") == str(tmp_path / "run" / "round_0001" / "adam.pt")
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
 
 
@@ -595,15 +579,13 @@ def test_the_larger_shapes_settings_reach_the_play_and_the_match_and_are_absent_
     for _, cmd in plain.calls:
         assert not {"--inference-max-batch", "--max-batch", "--games-per-h", "--recompute-layers-from", "--turn-rows",
                     "--log-memories", "--played-memories", "--stop-decided",
-                    "--natural-kl", "--natural-state", "--begin-metric"} & set(cmd), cmd
+                    "--natural-kl"} & set(cmd), cmd
 
 
 def test_every_flag_the_loop_passes_is_one_its_tool_declares(tmp_path):
     fake = FakeTools()
-    (tmp_path / "grad_0001.pt").write_bytes(b"grad")
     assert _loop(tmp_path, fake, "--max-rounds", "2", "--yield-gpu", "20", "--max-batch", "32",
-                 "--natural-kl", "1e-3", "--natural-from", str(tmp_path),
-                 "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000",
+                 "--natural-kl", "1e-3", "--match-games-per-h", "600", "--recompute-layers-from", "2750", "--turn-rows", "4000",
                  "--played-memories", "--stop-decided", "0.9", "--both-estimates", "--opponent-edge").run() == 0
     seen = set()
     for _, cmd in fake.calls:
