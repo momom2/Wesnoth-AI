@@ -103,8 +103,29 @@ game, since the simulator is exact; hindsight credit; cutting a game into pieces
   turn and add short rows for what changed. The support is indirect (language
   models live from it). Nobody has published it for a game of this kind. This is
   piece A of the plan.
-- Sparse products, fast matrix multiplication, reversible layers and 8-bit or
-  bf16 numbers do not fit this card or this network.
+- Fast matrix multiplication, reversible layers and 8-bit or bf16 numbers do not
+  fit this card or this network. (Sparse products stood here too, until a whole
+  wave shared what it skips: below.)
+
+## Nine ideas weighed on 2026-12-30
+
+Four readers looked for what could still speed the small network's line up, in
+the literature and in the program, and a fifth tried to refute what they
+brought. The factor is on the Elo a day, by the fifth.
+
+| idea | verdict | factor |
+|---|---|---|
+| Products that skip the hidden neurons that are off in all the rows of a wave, to the same bits | worth a test on the card | 1.045 (1.00 to 1.08) |
+| Start each part of a round before the last one ends: 45 s of a round pass between the last game and the pass at full rate and between the step and the next servers | worth a test; rounds of 4,000 games save as much, if steps of twice the KL hold | 1.03 |
+| A baseline for each credit by map, side, factions and turn: unbiased, 5 to 6% off the credits' squares | a table fitted beside the network, which the user's rulings of 2026-11-12 and 2026-11-17 took out: not built, theirs to reopen | 1.05 |
+| One kernel for the whole embedding, one for its gradient | weak: everything outside the layers is 72 s of a round at most | 1.025 |
+| One map row for a block of four hexes (3 x 3 in arXiv 2606.23348) | weak for the small network; kept in mind for the larger one's own games, whose rows would halve | 1.0; 1.2 (0.8 to 1.8) |
+| A step's KL priced by the choice it blurs | weak: the two prices it rests on are 1.7 errors apart | 1.02 |
+| Credit which units act, not the order they acted in | weak: the estimate strays as soon as the next law depends on the order | 1.03 (0.90 to 1.13) |
+| A fading pull towards the small network in the larger one's own games | item E of `work_plan_20261228.md` already | 1.15, in the first week only |
+| Richer choosing heads | wrong: the 16% of the signal that it rests on is 3% in the step's own metric | 1.00 |
+
+What came of the first: `../training/metrics/products_on_20261230/README.md`.
 
 ## A sober yardstick
 

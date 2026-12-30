@@ -32,6 +32,8 @@ def scaled(X: torch.Tensor) -> torch.Tensor:
 
 
 def products(X: torch.Tensor) -> np.ndarray:
+    if not X.any():                                  # the last layer's rows that no head reads: units of the other side
+        return np.zeros((len(X), len(X)))
     W = scaled(X).reshape(len(X), -1)
     return (W @ W.T).double().numpy()
 

@@ -363,6 +363,10 @@ networks, and main's code adds the change to the weights in another order of rou
 moves a product by 4% of its length (0.007% on the processor in float32), while each code repeats its own products to the bit. In squares, which count,
 it is a five-hundredth.
 
+**Then main's code with the metric that the pass's own groups tell** (66d55ef6, 0.74.0; 2026-12-30, 17:51), on the same round 2: again the gradient to the bit in all 140 tensors. The step is another
+one, 0.78 of its length apart, as its metric comes of 60 groups of this round and not of the rounds before. It reads a KL of 0.00302 where 0.003 was asked, its gain by the products is 310 against the
+line's 259, and its own first-order gain at that KL 1.03 against 0.92. So the new line's code computes the lesson that the old one did, and what was asked of it (a KL within a tenth, a gain no smaller) holds.
+
 ## Are four products enough? (registered at 15:56 on December 30, before its reading)
 
 A round's step is solved with four products over 8 games each (16 game-sides), 50 s of a round. In the line's rounds the gradient's product with the solution still

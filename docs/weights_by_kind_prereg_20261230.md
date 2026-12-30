@@ -89,4 +89,21 @@ cost some 40% less a game (`small_quick_prereg_20261230.md`). Its rounds 1 to 8 
 
 ## Result
 
-(Open.)
+**After round 48 (read at 17:58 and 18:09 on December 30, rounds 33 to 48): nothing is built, the three forms of vectors are out, the two forms of copies stay open.** The gain a game is relative to the shared weights';
+the percentiles are those of the rounds drawn again.
+
+| form | signal | noise | gain a game | 5% | 16% | 84% | |
+|---|---|---|---|---|---|---|---|
+| four copies by kind of row | 1.77 | 3.05 | **1.03** | 0.26 | 0.57 | 1.48 | open |
+| six copies by the side's own faction | 1.70 | 5.86 | **0.49** | 0.01 | 0.09 | 1.40 | open |
+| a vector for each hex of each map, before the layers | 1.14 | 1.89 | **0.69** | 0.32 | 0.48 | 0.95 | out |
+| the same, after them | 1.06 | 1.28 | **0.87** | 0.77 | 0.81 | 0.97 | out |
+| a vector for each type of row, after them | 1.00 | 1.00 | **1.00** | 0.98 | 0.99 | 1.00 | out |
+
+- *The whole's signal* is 7,560 ± 2,165 (signs turned at random) on a noise of 4.55 million. The copies have 3.05 and 5.86 times its noise, so they would need 1.75 and 2.4 times its signal to be
+  worth as much a game; they have 1.77 and 1.70.
+- *A map known by heart* is not what the lesson asks for: its vectors hold 6 to 14% of the signal of the weights, on 28 to 89% of the noise.
+- For ideas only: three copies (hexes, units, the rest) 1.13 (0.31 to 1.57), by stretch of the game 1.09 (0.06 to 2.53), by kind and faction 0.43.
+- **The recorder runs on through the first eight rounds of `small_quick`,** as departure 2 says, and the two forms are looked at again.
+- *A flaw of the reading, mended before its number was seen:* `by_kind.py` gave no number for the copies by kind. In the last layer no head reads the other side's units, so that part's gradient is zero in every round, and it was divided by its own size. An empty part now
+  counts as zero signal and zero noise. The other forms do not have such a part.
