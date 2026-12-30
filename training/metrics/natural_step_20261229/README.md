@@ -362,3 +362,22 @@ its gain by the products 258.5 against 258.7. *Why:* a product with the policy's
 networks, and main's code adds the change to the weights in another order of roundings than the line's. On the card, whose weights are float16, that alone
 moves a product by 4% of its length (0.007% on the processor in float32), while each code repeats its own products to the bit. In squares, which count,
 it is a five-hundredth.
+
+## Are four products enough? (registered at 15:56 on December 30, before its reading)
+
+A round's step is solved with four products over 8 games each (16 game-sides), 50 s of a round. In the line's rounds the gradient's product with the solution still
+grows from the third product to the fourth, by 0 to 40%, and in one round by 150%, so the solution has not settled. That growth may be the round's own noise, or come of
+products that each see other games. What counts is what a step gains for its KL on games that gave no product.
+
+**The test,** some 15 minutes of the card after round 48 (`more_products.py`): the gradients of rounds 36, 39, 42 and 45 of `small_fifth`, each solved with 12
+products over 16 game-sides, no two over the same ones. For rounds 36 and 42 also with 12 products over 8. The solutions with 1 to 12 products are brought to a KL of
+0.012 on 32 game-sides that gave none. Two readings:
+
+1. *the slope along the step's own gradient, squared, over its KL,* against four products' over 16 game-sides. The best solution has the largest. It counts the gradient's noise as gain,
+   as the damping's reading did above;
+2. *what the gradients of the other rounds of 33 to 48 read of the step,* less what they read of four products'. It counts only what rounds share, with a larger error: some ±1.5 of
+   43 Elo a root nat over the four rounds.
+
+**What decides.** A product takes about 1% of a round of `small_quick`. So by the first reading each solution is worth its ratio over 1 + 0.01 for each product more than four (half that for products
+over 8 game-sides). The best one is taken for `small_quick` if it is worth 1.03 or more and the second reading does not lie under 0 by more than two standard errors. *My forecast:* eight products
+at 1.12 by the first reading and +1.5 by the second; products over half as many game-sides no worse for the same time.
