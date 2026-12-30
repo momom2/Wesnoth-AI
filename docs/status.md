@@ -104,11 +104,18 @@ where things stand.
     best KL a round is about 0.012 now. From round 33 on it is 0.010 in place of 0.003,
     worth about a quarter more Elo a round, I reckoned. **It brought nothing: round 48's network against round 32's
     reads -3 ± 9 Elo** in 1,600 games, and +224 ± 11 against the reference, level since round 16. Read over all 48 rounds the
-    slope is smaller than I had taken it to be, and both lengths are worth the same. Whether the lesson itself is partly
-    wrong is being looked into: games show 0.7 ± 0.1 of what the rounds' gradients agree on.
-  - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`): the same lesson in rounds of
-    2,000 games that should cost some 40% less a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for twice the games. Its
-    steps have a KL of 0.0108, half of what the last rounds' gradients told, by the rule for a match under 0.
+    slope is smaller than I had taken it to be, and both lengths are worth the same.
+  - **The lesson was false where its rounds agreed** (2026-12-30, `training/metrics/lesson_truth_20261230/README.md`). Two networks,
+    moved forward and back along the sum of the line's own steps, should have been 43 ± 5 Elo apart by the lesson and
+    read **+1 ± 9** in 1,600 games. The win estimates promise that gain, and their head hardly learned: one step a round. Taught
+    by many steps on its own later estimates it makes a quarter of the false promise. That is probably why the line stood
+    still; it is not shown yet. **And of a loss whose size games had told, the lesson sees two fifths:** what a move costs shows
+    in the estimates too late. An estimate that sees more of it is what is looked for now.
+  - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`), with the
+    win estimate taught by many steps a round (its departure 1). Its rounds of 2,000 games should cost some 40% less
+    a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for
+    twice the games. Its steps have a KL of 0.0108, half of what the last rounds' gradients told, by the rule for a
+    match under 0.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

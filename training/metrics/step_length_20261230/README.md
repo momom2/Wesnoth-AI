@@ -5,6 +5,9 @@
 A step along a round's lesson gains a sqrt(KL) - c KL Elo: a is the slope that it begins with, c what a nat of it costs, since nearly all
 of a step is noise. The best KL is (a / 2c)^2.
 
+**Read with care (added on 2026-12-30 at 20:40): the slope of agreement is not the true slope.** Along what this line's rounds agree on, the lesson promised +43 ± 5 Elo and 1,600 games gave +1 ± 9 (`../lesson_truth_20261230/README.md`). So `a` below holds an error of the win estimates that every round shares, and a best KL
+reckoned from it is too long by an unknown amount. What a nat of noise costs was measured by games and stands.
+
 ## The slope had been read too low
 
 The gradients of a line's other rounds read a round's step (`docs/design_constants.md`, "The natural step's KL"). I had taken what they read

@@ -1,6 +1,6 @@
 # The small network's next line: the same lesson in cheaper rounds (registered 2026-12-30)
 
-**Status: registered before its first game; the length of its steps was set at 18:50 on December 30 by the rule below. It starts that evening from round 48 of `small_fifth`.**
+**Status: started on December 30 at 19:45 and stopped at 20:08 in its first round's learning pass, by a fault of the recorder. The lesson is mended before its rounds go on (departure 1).**
 
 The small network goes on learning from its own games (`board_turn_prereg_20261229.md`, "The same weights in the old view") as long as a day of it brings more than the larger network's start would lose by
 waiting. This line does not change what a game is meant to teach. It changes what a round costs:
@@ -64,6 +64,20 @@ more* this line starts from round 48's network with steps as above. *Under 0* it
 - The steps by the other rounds' gradients: 0 ± 2.5 Elo a root nat if their length is right.
 - The matches against the reference.
 
+## Departures
+
+**1 (written at 20:40 on December 30, before any step of the line): the win estimate is taught by many steps a round, and the recorder stays off.** The lesson that this line was to go on with is false where its rounds agree: two networks that it held 43 ± 5 Elo apart read +1 ± 9 in 1,600 games
+(`../training/metrics/lesson_truth_20261230/README.md`). So the line begins with the mended one:
+
+- *What changes:* the head that reads the win estimate learns at the end of each round's pass, eight times over the decisions of the round's games against itself, on its own later estimates (`--value-sweeps 8 --value-lam 0.95`; one step of Adam at `--lr` before). The policy's lesson stays at λ 0.95 over both sides' estimates.
+- *What it is expected to bring:* three quarters of the false promise go and three quarters of what the lesson saw of a known loss stay, with a quarter less noise in the credits. So a round teaches about as much that is true as before, and it no longer leads away.
+- *The recorder of the gradient's parts* (`weights_by_kind_prereg_20261230.md`) is off: what it reads is how far rounds agree, and that holds the false part. It also ended the first pass: a very small forward drew no row at all, which the recorder did not expect. The fault was mine and not the card's, so `LAUNCH_WAIT` was
+  removed.
+- *The code* is main's from the version that has both this teaching and the products that skip neurons that are off, not `exp/kinds-quick`.
+- *Round 1's games stay.* They were played before the change, by the start network, whose estimate had been taught the old way; round 1's own lesson is therefore still the old one, and the head learns from its games for round 2.
+- *The rules stand,* counted from round 1. Rule 2 compares with the start, so with the line before only by size.
+
 ## Results
 
-(Open.)
+- **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.
+- **2,000 games took 485 s to play** (round 1, 19:59 to 20:07, 96 games of a set at once).

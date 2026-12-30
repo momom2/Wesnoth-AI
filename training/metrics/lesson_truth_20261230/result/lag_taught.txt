@@ -1,0 +1,31 @@
+rounds 41 to 48, 2319916 decisions; KL 0.00458 (minus the mean log ratio 0.00456), 23 s
+the served estimates, rounds 43 to 48 (30 s)
+  by lambda  0.8: +75 ± 9  0.9: +68 ± 13  0.95: +58 ± 17  0.97: +53 ± 22  0.99: +59 ± 33  1: +82 ± 59   | less 0.95's: 0.8: +18 ± 11  0.9: +10 ± 6  0.97: -5 ± 6  0.99: +1 ± 21  1: +24 ± 51
+  by lag     0-0: +87 ± 4  1-3: -22 ± 9  4-9: +2 ± 13  10-19: -3 ± 16  20-39: -51 ± 20  40-79: +54 ± 25  80-: +15 ± 41
+  0.95 by kind  attack -8 ± 3  move +21 ± 12  recruit +27 ± 12  end +18 ± 3   | 0.95 by round 33 26 63 79 18 127
+round 43 taught (48 s)
+  served                             own estimate's error 0.6343, both sides' mean 0.6132; mean own - result +0.0268; the credits' mean square 0.0451 (at 1: 0.6132)
+  taught                             own estimate's error 0.6125, both sides' mean 0.6000; mean own - result +0.0055; the credits' mean square 0.0427 (at 1: 0.6000)
+round 44 taught (73 s)
+  served                             own estimate's error 0.6242, both sides' mean 0.6023; mean own - result +0.0315; the credits' mean square 0.0459 (at 1: 0.6023)
+  taught                             own estimate's error 0.5925, both sides' mean 0.5809; mean own - result +0.0048; the credits' mean square 0.0435 (at 1: 0.5809)
+round 45 taught (104 s)
+  served                             own estimate's error 0.6293, both sides' mean 0.6093; mean own - result +0.0170; the credits' mean square 0.0435 (at 1: 0.6093)
+  taught                             own estimate's error 0.5985, both sides' mean 0.5862; mean own - result -0.0122; the credits' mean square 0.0419 (at 1: 0.5862)
+round 46 taught (145 s)
+  served                             own estimate's error 0.6272, both sides' mean 0.6044; mean own - result +0.0416; the credits' mean square 0.0458 (at 1: 0.6044)
+  taught                             own estimate's error 0.5897, both sides' mean 0.5765; mean own - result +0.0105; the credits' mean square 0.0445 (at 1: 0.5765)
+round 47 taught (190 s)
+  served                             own estimate's error 0.6335, both sides' mean 0.6131; mean own - result +0.0528; the credits' mean square 0.0440 (at 1: 0.6131)
+  taught                             own estimate's error 0.6074, both sides' mean 0.5968; mean own - result +0.0065; the credits' mean square 0.0432 (at 1: 0.5968)
+round 48 taught (246 s)
+  served                             own estimate's error 0.6242, both sides' mean 0.5974; mean own - result +0.0636; the credits' mean square 0.0452 (at 1: 0.5974)
+  taught                             own estimate's error 0.5810, both sides' mean 0.5671; mean own - result +0.0214; the credits' mean square 0.0434 (at 1: 0.5671)
+the taught estimates
+  by lambda  0.8: +51 ± 8  0.9: +47 ± 11  0.95: +41 ± 15  0.97: +40 ± 19  0.99: +51 ± 31  1: +79 ± 56   | less 0.95's: 0.8: +9 ± 10  0.9: +5 ± 6  0.97: -2 ± 6  0.99: +10 ± 20  1: +38 ± 50
+  by lag     0-0: +48 ± 4  1-3: -4 ± 8  4-9: -0 ± 12  10-19: +14 ± 16  20-39: -54 ± 19  40-79: +57 ± 24  80-: +18 ± 40
+  0.95 by kind  attack -1 ± 3  move +11 ± 12  recruit +10 ± 9  end +20 ± 3   | 0.95 by round 29 1 42 72 31 74
+taught less served
+  by lambda  0.8: -25 ± 5  0.9: -21 ± 6  0.95: -16 ± 7  0.97: -13 ± 8  0.99: -8 ± 9  1: -2 ± 11   | less 0.95's: 0.8: -8 ± 4  0.9: -5 ± 2  0.97: +3 ± 1  0.99: +8 ± 4  1: +14 ± 8
+  by lag     0-0: -39 ± 3  1-3: +18 ± 6  4-9: -2 ± 7  10-19: +17 ± 7  20-39: -2 ± 8  40-79: +4 ± 8  80-: +3 ± 6
+  0.95 by kind  attack +7 ± 1  move -10 ± 5  recruit -16 ± 4  end +2 ± 1   | 0.95 by round -4 -25 -22 -7 13 -53

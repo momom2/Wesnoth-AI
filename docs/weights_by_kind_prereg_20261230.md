@@ -87,6 +87,9 @@ cost some 40% less a game (`small_quick_prereg_20261230.md`). Its rounds 1 to 8 
 - *The reading* (`by_kind.py`) counts each round by its games, and puts the gradients of the narrowed network back in the whole one's shape: a neuron that is never on has none. On rounds of one size it gives the old program's numbers, on made-up rounds of two sizes the true signal
   and noise within 1%, and with three of six rounds narrowed by hand the products move by 0.6% of a round's own at most. (Only these differences were looked at, no reading.)
 
+**Departure 3 (20:40 on December 30): the second look waits, and the recorder is off.** What this reading takes for signal is what the rounds' gradients agree on, and along that direction the lesson is false: +43 ± 5 Elo promised, +1 ± 9 in 1,600 games (`../training/metrics/lesson_truth_20261230/README.md`). Copies of
+the weights that agree with themselves may agree on the same error. The two open forms are read again on the rounds of a mended lesson, if at all. The recorder also fails where a forward draws no row.
+
 ## Result
 
 **After round 48 (read at 17:58 and 18:09 on December 30, rounds 33 to 48): nothing is built, the three forms of vectors are out, the two forms of copies stay open.** The gain a game is relative to the shared weights';
@@ -104,6 +107,6 @@ the percentiles are those of the rounds drawn again.
   worth as much a game; they have 1.77 and 1.70.
 - *A map known by heart* is not what the lesson asks for: its vectors hold 6 to 14% of the signal of the weights, on 28 to 89% of the noise.
 - For ideas only: three copies (hexes, units, the rest) 1.13 (0.31 to 1.57), by stretch of the game 1.09 (0.06 to 2.53), by kind and faction 0.43.
-- **The recorder runs on through the first eight rounds of `small_quick`,** as departure 2 says, and the two forms are looked at again.
+- **The recorder runs on through the first eight rounds of `small_quick`,** as departure 2 says, and the two forms are looked at again. *Not so, see departure 3.*
 - *A flaw of the reading, mended before its number was seen:* `by_kind.py` gave no number for the copies by kind. In the last layer no head reads the other side's units, so that part's gradient is zero in every round, and it was divided by its own size. An empty part now
   counts as zero signal and zero noise. The other forms do not have such a part.
