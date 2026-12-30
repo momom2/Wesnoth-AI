@@ -19,7 +19,7 @@ KINDS = ("hexes", "own units", "other units", "the rest")
 STRETCHES = (3, 8)                          # a side's turns 1 to 3, 4 to 8, and from the 9th on
 WEIGHTS = ("self_attn.in_proj_weight", "self_attn.out_proj.weight", "linear1.weight", "linear2.weight")
 SPAN = 64                                   # a map's width and height at most
-PLACES = 40_000                             # the hexes of the pool's 21 maps, for each of the two sides: 38,726 in the maps' boxes
+PLACES = 41_452                             # the hexes of the pool's 21 maps, for each of the two sides
 
 ACTIVE: Optional["GradientParts"] = None    # what the trunk's backward sums into, while a pass records
 

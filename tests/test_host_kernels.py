@@ -168,13 +168,20 @@ def a_player_and_a_pass_compute_the_rows_alike():
 
 def a_pass_tells_the_trunks_gradient_apart():
     """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, and the parts by
-    faction, kind of row and stretch of the game add up to it, as do the hexes' by map; each row is of one kind, and the side's own units are its own."""
+    faction, kind of row and stretch of the game add up to it, as do the hexes' by map; each row is of one kind, and the side's own units are its own.
+    The recorder has room for every hex of the pool's maps."""
+    import dataclasses
+    import random
     import tempfile
     from helpers import pg_games
     from test_pg_game_pass import with_results
     from tools.pg_game_pass import GamePass, GamePassConfig
-    from wesnoth_ai.gradient_parts import KINDS, GradientParts
+    from wesnoth_ai.gradient_parts import KINDS, PLACES, SPAN, GradientParts
     from wesnoth_ai.model_output import TokenKind
+    from wesnoth_ai.rules.scenario_pool import LADDER_SCENARIO_IDS, build_scenario_gamestate, random_setup
+    game = random_setup(random.Random(0))
+    maps = [build_scenario_gamestate(dataclasses.replace(game, scenario_id=s)).map for s in LADDER_SCENARIO_IDS]
+    assert PLACES == 2 * sum(m.size_x * m.size_y for m in maps) and all(max(m.size_x, m.size_y) <= SPAN for m in maps)
     seen = []
 
     class Watched(GradientParts):
