@@ -102,3 +102,30 @@ Since 807732f3 each player's orders are written by a thread, and the players sta
   the other: its first games are replayed after 9.5 s in place of 16.
 
 What that brings a round is read in the test of self-play (`docs/turn_selfplay_prereg_20261228.md`).
+
+## What bounds a round on December 30
+
+Read in rounds 32 to 37 of the small network's line `small_fifth` (1,000 games a round, 200 of them against a past self) and in one measurement of its own
+(`../drawn_rows_20261230/result/outside.txt`).
+
+**The card, in the play and in the pass.** By Windows' own counters the card is busy for 97 to 99% of a play, with three servers on it and with one, and for 98% of a pass. So nothing is left in a better
+overlap of the host and the card: a round gets faster by asking the card for less.
+
+**A server's batch,** the network of round 31 without its silent neurons, each batch launched while the one before it computes, milliseconds:
+
+| decisions a batch | 8 | 16 | 32 | 54 |
+|---|---|---|---|---|
+| whole | 5.7 | 8.7 | 15.6 | 24.8 |
+| without the eight layers | 3.5 | 4.0 | 4.9 | 5.8 |
+
+Without the layers it is the host that bounds, so what the embedding, the choice among the legal moves and the heads take of the card is less than the lower line. By these times the batches of a round's play take 201 to 209 s of the card, and the
+plays that they explain take 227 to 242.
+
+**A past self in the old form costs 45 s a round.** The pool of past selves holds 78 networks, 65 of them from the simple loop, which read every decision afresh. In rounds 1, 12, 24, 35 and 36 the past self drawn plays in the turn form, and the play lasts 227 to 242 s from the servers'
+readiness on; in the other 31 rounds it is one of the 65, and the play lasts 257 to 302, 280 in the middle. Its server answers some 36,000 decisions at about 1.8 ms each, where a turn-form network takes 0.5.
+
+**The remedy, for the next line:** the past selves are put in the turn form as they are, without teaching. Over 203 decisions of two game-sides such a network's choices lie 0.18 (the simple loop's round 16), 0.28 (512) and 0.37 (1008) nats a decision from its old form's.
+A nat costs about 150 Elo here, so they play some 25 to 55 Elo weaker and stay the opponents they were. The line that plays now keeps its pool, so that its match after round 64 judges one thing.
+
+**A pass that tells the gradient's parts apart** (`docs/weights_by_kind_prereg_20261230.md`) costs more than its own time. The card stands idle for 1 to 1.5 s at each group's end (85% busy in all), and the round after it starts late: the 45 processes of the play are made one a second and none of them computes until some 43 s
+after the pass has ended, so the servers are ready after 52 to 54 s in place of 8 to 9. **Why is not shown.** The disk is all but idle meanwhile, and starting a process is slow for as long as such a pass runs (0.4 s for the plainest program), and not while an ordinary pass runs (0.01 s). It goes away with the recording.

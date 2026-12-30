@@ -73,7 +73,7 @@ About a tenth of the pass, so a minute a round, and 2 GB a round on the disk. Be
 with it and without: the gradient must be the plain one's up to rounding (within 2e-3 of its length; the plain one taken again is given beside it), and the parts must add up to it.
 
 **The check (on the card, 11:34 to 11:42 on December 30):** the gradient lies 4.5e-4 of its length from the plain one, which taken again is the same to the bit; the parts add up to it within 3.1e-4 of any weight, the
-vectors within 3.7e-4. So the recorder is right. **It is dearer than written above: the groups take 1.3 times as long, not 1.1**, which is four minutes a round and not one (round 33's pass took 850 s, round 32's 608), and the check's own program was to let
+vectors within 3.7e-4. So the recorder is right. **It is dearer than written above: the groups take 1.3 times as long, not 1.1**, which is three to four minutes a round and not one (the passes of rounds 33 and 34 took 850 and 767 s, round 32's 608), and the check's own program was to let
 the line run with it only up to 1.25. The line runs with it all the same, from round 33 on, by my decision: nothing else that is open could make a game teach clearly more, and the whole reading costs two hours of the card.
 
 **Departure 1 (12:07 on December 30, while round 33 was learned from and before any round was read): a form can also go after round 48.** As the recorder costs that much, a form whose gain a game lies under 1.2 (vectors: 1.1) at
