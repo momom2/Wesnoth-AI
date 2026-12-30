@@ -154,7 +154,7 @@ from tools.pg_game_pass import GamePass, GamePassConfig, game_records, own_sides
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_pass import network_of  # noqa: E402
 from tools.pg_positions import disagreements  # noqa: E402
-from tools.sequence_setup import ARCH  # noqa: E402
+from tools.sequence_setup import shape_of  # noqa: E402
 from wesnoth_ai.checkpoint_structure import checkpoint_structure, saved_structure  # noqa: E402
 from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 from wesnoth_ai.host_copy import copy_into, to_host  # noqa: E402
@@ -389,7 +389,7 @@ class Teaching:
         # What a checkpoint holds beside the weights, and the entries of the
         # two states that are not trained (buffers): saved as they stand.
         self._head = {"observation_epoch": int(OBSERVATION_EPOCH),
-                      "arch": {k: int(ck["arch"][k]) for k in ARCH},
+                      "arch": shape_of(ck),
                       "relevant_set_hexes": True, "fog_hides_enemy_villages": True, "terrain_multi_hot": True,
                       **checkpoint_structure(self.model, self.encoder),
                       "unit_type_to_id": dict(ck["unit_type_to_id"]), "faction_to_id": dict(ck["faction_to_id"])}

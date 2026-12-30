@@ -706,7 +706,7 @@ def inference_blueprint(model, encoder) -> InferenceBlueprint:
         model_kwargs=dict(
             d_model=int(model.d_model), num_layers=len(model.encoder.layers),
             num_heads=int(layer.self_attn.num_heads),
-            d_ff=int(layer.linear1.out_features), dropout=float(layer.dropout.p),
+            d_ff=model.d_ff, dropout=float(layer.dropout.p),
             max_attacks=int(model.max_attacks),
             moves_left=bool(model.has_moves_left), gbc=bool(model.has_gbc),
             value_material=bool(model.has_value_material),

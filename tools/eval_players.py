@@ -288,8 +288,8 @@ def peek_checkpoint_arch(
         return out
     for k in ("d_model", "num_layers", "num_heads", "d_ff"):
         v = (raw.get("arch") or {}).get(k)
-        if v is not None:
-            out[k] = int(v)
+        if v is not None:                           # a `d_ff` may be a list, a width a layer
+            out[k] = [int(n) for n in v] if isinstance(v, (list, tuple)) else int(v)
     for k in CHECKPOINT_STRUCT_FLAGS:
         if raw.get(k):
             out[k] = True

@@ -142,7 +142,7 @@ from tools.pg_positions import (SELF_PLAY_PROCEDURE, PositionLoader, RecordIndex
                                 refuse_foreign, servings, side_lengths)
 from tools.pg_pass_splits import SplitFiles  # noqa: E402
 from tools.pg_schedule import PGMemoryRouter, split_schedules  # noqa: E402
-from tools.sequence_setup import ARCH, build_modules  # noqa: E402
+from tools.sequence_setup import build_modules, shape_of  # noqa: E402
 from tools.pg_floor import (FLOOR_DTYPES, FLOOR_SIDES, FloorReader, draw_sides, refusal,  # noqa: E402
                             replay_limit, resolve_floor_dtype)
 from wesnoth_ai.param_groups import named_model_parameters  # noqa: E402
@@ -164,7 +164,7 @@ def network_of(ck: Dict, device: torch.device):
     tools' no-grad fp16 forwards, the floor's and the evaluator's, run the
     loop that served stage 1)."""
     from wesnoth_ai.checkpoint_structure import saved_structure
-    arch = {k: int(ck["arch"][k]) for k in ARCH}
+    arch = shape_of(ck)
     structure = saved_structure(ck)
     encoder, model = build_modules(ck["unit_type_to_id"], ck["faction_to_id"], device, arch,
                                    unit_row_version=structure["unit_row_version"],

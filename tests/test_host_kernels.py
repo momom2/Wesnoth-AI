@@ -59,20 +59,21 @@ def the_turns_kernels():
 
 
 def the_trunks_kernels():
-    """Two layers over turns shaped like the games', at both networks' head
-    sizes, against float32 autograd through the reference attention; the same
-    bits when the backward computes the layers again, and without a
-    gradient."""
+    """Two layers, each with a hidden width of its own, over turns shaped like
+    the games', at both networks' head sizes, against float32 autograd through
+    the reference attention; the same bits when the backward computes the
+    layers again, and without a gradient."""
     from torch.nn.functional import linear, relu
     from tools.check_turn_kernels import game_turns
     from wesnoth_ai.packed_trunk import packed_attention
     from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
-    for width, d, hidden in ((128, 32, 256), (256, 64, 512)):
+    for width, d, hidden in ((128, 32, (256, 128)), (256, 64, (512, 384))):
         heads, termed = width // d, d == 64
         t = game_turns(1, 2, d, CPU)
         torch.manual_seed(d)
-        encoder = torch.nn.TransformerEncoder(torch.nn.TransformerEncoderLayer(
-            width, heads, hidden, dropout=0.0, batch_first=True), 2, enable_nested_tensor=False)
+        layers = [torch.nn.TransformerEncoderLayer(width, heads, n, dropout=0.0, batch_first=True) for n in hidden]
+        encoder = torch.nn.TransformerEncoder(layers[0], 2, enable_nested_tensor=False)
+        encoder.layers[1] = layers[1]
         rows, index = t.cu_host[-1], SimpleNamespace(life=t.lives, kept=None, cu_host=t.cu_host)
         table = torch.randn(heads, DISTANCE_ENTRIES).mul_(0.3).requires_grad_()
         term = DistanceTerm(table, t.places) if termed else None

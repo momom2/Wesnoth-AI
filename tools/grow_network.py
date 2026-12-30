@@ -32,7 +32,7 @@ from torch import nn
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from tools.sequence_setup import ARCH, build_modules  # noqa: E402
+from tools.sequence_setup import build_modules, shape_of  # noqa: E402
 from wesnoth_ai.checkpoint_structure import checkpoint_structure, model_state_of, saved_structure  # noqa: E402
 
 WIDER = ("d_model", "num_heads", "d_ff")            # of the shape; the heads keep their own width
@@ -86,8 +86,8 @@ def grow_checkpoint(ck: Dict, times: int, seed: int, attention_distance: bool = 
     """`ck` as a checkpoint of a network `times` times as wide."""
     if times < 2:
         raise ValueError(f"a network grows 2 times or more, not {times}")
-    arch, structure = {k: int(ck["arch"][k]) for k in ARCH}, saved_structure(ck)
-    arch.update({k: times * arch[k] for k in WIDER})
+    arch, structure = shape_of(ck), saved_structure(ck)
+    arch.update({k: [times * n for n in arch[k]] if isinstance(arch[k], list) else times * arch[k] for k in WIDER})
     encoder, model = build_modules(ck["unit_type_to_id"], ck["faction_to_id"], torch.device("cpu"), arch,
                                    unit_row_version=structure["unit_row_version"], weapon_target=structure["weapon_target"],
                                    attention_distance=structure["attention_distance"] or attention_distance,
