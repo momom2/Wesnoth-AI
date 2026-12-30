@@ -1,6 +1,6 @@
-"""The trunk's weight gradients told apart, beside the pass that sums them: by the kind of row they come from and by the stretch of the
-game (docs/weights_by_kind_prereg_20261230.md). It asks whether rows of different kinds would teach weights of their own different
-things. Nothing is told apart unless a pass over kept memories records (`recording`), and what it sums is the same gradient.
+"""The trunk's weight gradients told apart, beside the pass that sums them: by the kind of row they come from, by the stretch of the
+game and by the side's faction (docs/weights_by_kind_prereg_20261230.md). It asks whether rows or games of different kinds would teach weights
+of their own different things. Nothing is told apart unless a pass over kept memories records (`recording`), and what it sums is the same gradient.
 """
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ ACTIVE: Optional["GradientParts"] = None    # what the trunk's backward sums int
 
 
 class GradientParts:
-    """Sums by (stretch, kind, layer, weight), float32 on the device: of the group in hand at its loss scale, and of the pass."""
+    """Sums by (stretch, kind, layer, weight), float32 on the device: of the group in hand at its loss scale, and of the groups of one
+    faction, which come one after the other. A faction's sums then go to main memory, float16 at a scale of their own."""
 
     def __init__(self, device: torch.device):
         self.device = device
@@ -29,6 +30,9 @@ class GradientParts:
         self.stretch = 0
         self.held: Dict[Tuple[int, int, int, int], torch.Tensor] = {}
         self.total: Dict[Tuple[int, int, int, int], torch.Tensor] = {}
+        self.faction: Optional[str] = None
+        self.parts: Dict[Tuple[str, int, int], Dict[str, torch.Tensor]] = {}          # by (faction, stretch, kind)
+        self.scales: Dict[Tuple[str, int, int], Dict[str, float]] = {}
 
     def read(self, layout, raws: Sequence, turn: int) -> None:
         """The rows of a forward over `layout`, each side's turn number `turn` (from 0)."""
@@ -61,8 +65,14 @@ class GradientParts:
                     to += g
         return whole
 
+    def next_group(self, faction: str) -> None:
+        """The game-sides of the group to come are all of `faction`."""
+        if faction != self.faction:
+            self.put_away()
+            self.faction = faction
+
     def keep(self, scale: float) -> None:
-        """The group in hand counts: its sums, a loss's, go into the pass's as an ascent direction."""
+        """The group in hand counts: its sums, a loss's, go into the faction's as an ascent direction."""
         for key, g in self.held.items():
             if key not in self.total:
                 self.total[key] = torch.zeros_like(g)
@@ -73,14 +83,23 @@ class GradientParts:
         for g in self.held.values():
             g.zero_()
 
+    def put_away(self) -> None:
+        """The faction's sums, to main memory."""
+        if not self.total or self.faction is None:
+            return
+        tops = torch.stack([g.abs().max() for g in self.total.values()]).tolist()
+        for ((stretch, kind, layer, n), g), top in zip(self.total.items(), tops):
+            cell, name = (self.faction, stretch, kind), f"model.encoder.layers.{layer}.{WEIGHTS[n]}"
+            if cell in self.parts and name in self.parts[cell]:
+                raise ValueError(f"the groups of {self.faction} do not come one after the other")
+            self.parts.setdefault(cell, {})[name] = to_host((g / max(top, 1e-30)).half())
+            self.scales.setdefault(cell, {})[name] = top
+            g.zero_()
+
     def summary(self, sides: int) -> Dict:
-        """What torch.save takes: per (stretch, kind) and weight the mean over `sides` game-sides, float16 at a scale of its own."""
-        halves, scales = {}, {}
-        for (stretch, kind, layer, n), g in self.total.items():
-            top, name = float(g.abs().max()), f"model.encoder.layers.{layer}.{WEIGHTS[n]}"
-            halves.setdefault((stretch, kind), {})[name] = to_host((g / max(top, 1e-30)).half())
-            scales.setdefault((stretch, kind), {})[name] = top / sides
-        return {"kinds": KINDS, "stretches": STRETCHES, "game_sides": int(sides), "parts": halves, "scales": scales}
+        """What torch.save takes: `parts` times `scales` over `game_sides` add up to the pass's mean over its game-sides."""
+        self.put_away()
+        return {"kinds": KINDS, "stretches": STRETCHES, "game_sides": int(sides), "parts": self.parts, "scales": self.scales}
 
 
 @contextmanager

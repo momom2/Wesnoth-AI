@@ -168,7 +168,7 @@ def a_player_and_a_pass_compute_the_rows_alike():
 
 def a_pass_tells_the_trunks_gradient_apart():
     """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, and the parts by
-    kind of row and by stretch of the game add up to it; each row is of one kind, and the side's own units are its own."""
+    faction, kind of row and stretch of the game add up to it; each row is of one kind, and the side's own units are its own."""
     import tempfile
     from helpers import pg_games
     from test_pg_game_pass import with_results
@@ -196,13 +196,15 @@ def a_pass_tells_the_trunks_gradient_apart():
         for parts in (None, Watched(CPU)):
             made = GamePass(played.checkpoint, records, CPU, GamePassConfig(lam=0.95, streams=8, played_memories=True))
             made.autocast = made.turns.autocast = torch.float16
-            made.parts = parts
+            if parts is not None:
+                made.tell_apart(parts)
             results.append(made.run())
         torch.save(parts.summary(results[1]["game_sides"]), Path(folder) / "parts.pt")
         summary = torch.load(Path(folder) / "parts.pt", weights_only=True)
     plain, told = (r["total"] for r in results)
-    assert all(torch.allclose(told[n], g, rtol=1e-4, atol=1e-6 * float(g.abs().max())) for n, g in plain.items())
-    assert {kind for _, kind in summary["parts"]} == set(range(len(KINDS))) and all(a and b for a, b, *_ in seen)
+    assert all((told[n] - g).norm() <= 1e-3 * g.norm() for n, g in plain.items())              # other groups: float16 rounds elsewhere
+    assert {kind for *_, kind in summary["parts"]} == set(range(len(KINDS))) and all(a and b for a, b, *_ in seen)
+    assert {faction for faction, *_ in summary["parts"]} == {"Loyalists", "Undead", "Drakes"} == set(made.factions)
     assert {turn >= 3 for *_, turn in seen} == {stretch > 0 for _, _, stretch, _ in seen}
     names = {n for part in summary["parts"].values() for n in part}
     assert len(names) == 4 * len(played.model.encoder.layers) and names <= set(plain)

@@ -220,7 +220,7 @@ from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_ident
                               save_progress)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
-                                disagreements, foreign_sides, record_facts, start_processes)
+                                disagreements, foreign_sides, record_facts, result_path, start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.policy_curvature import SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
 from tools.turn_draw import draw_turns, side_logs, turns_in  # noqa: E402
@@ -398,7 +398,7 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = None
-        self.parts = None                      # a gradient_parts.GradientParts where the trunk's gradient is told apart
+        self.parts, self.factions = None, []   # where the trunk's gradient is told apart: `tell_apart`
         if config.fp16:
             self.loss_scale = LossScale() if config.loss_scale is None else LossScale.after(config.loss_scale)
         # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
@@ -422,6 +422,19 @@ class GamePass:
             (log.info if kept == len(self.groups) else log.warning)(
                 "the play kept the memories of %d of %d groups: the others have two forwards a decision",
                 kept, len(self.groups))
+
+    def tell_apart(self, parts: gradient_parts.GradientParts) -> None:
+        """The pass sums the trunk's gradient into `parts` too. For that each
+        group holds the game-sides of one faction, the factions one after the
+        other; the gradient is the same up to rounding."""
+        results = {g: json.loads(result_path(self.records[g]).read_text(encoding="utf-8")) for g in {g.file for g in self.lengths}}
+        of: Dict[str, Dict[GameSide, int]] = {}
+        for g, n in self.lengths.items():
+            r = results[g.file]
+            of.setdefault(r["faction_a"] if int(r["side_a"]) == g.side else r["faction_b"], {})[g] = n
+        dealt = [(f, group) for f in sorted(of) for group in deal_groups(of[f], self.config.streams, self.config.group_decisions)]
+        self.factions, self.groups = [f for f, _ in dealt], [group for _, group in dealt]
+        self.parts = parts
 
     def _kept(self, group: Sequence[GameSide]) -> bool:
         """Whether the play kept the memories of every game-side of `group`."""
@@ -770,6 +783,8 @@ class GamePass:
         for k in range(start, len(self.groups)):
             group, following = self.groups[k], self.groups[min(k + 1, len(self.groups) - 1)]
             self.loader.prefetch({g.file for g in group} | {g.file for g in following})
+            if self.parts is not None:
+                self.parts.next_group(self.factions[k])
             begun = self._clock()
             grad, r = self._group_gradient(group)
             seconds = self._clock() - begun
@@ -1020,7 +1035,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         made = GamePass(args.checkpoint, records, torch.device(args.device), config)
         if told_apart:
-            made.parts = gradient_parts.GradientParts(made.device)
+            made.tell_apart(gradient_parts.GradientParts(made.device))
         result = made.run(partial)
     except GamePassRefused as e:
         refused = args.out.with_name(f"{args.out.stem}.refused.pt")
