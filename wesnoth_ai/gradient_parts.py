@@ -54,7 +54,6 @@ class GradientParts:
         self.held_places, self.places = (torch.zeros(2, PLACES + SPAN ** 2, width, device=device) for _ in range(2))
         self.kind = np.zeros(0, dtype=np.int64)               # of each row of the forward in hand
         self.split: Dict[int, _ByKind] = {}                   # the lists of its rows that its way back has gone over
-        self.ends: Tuple[Dict[int, torch.Tensor], ...] = ({}, {})               # before the first layer and after the last, its parts' gradients by their first row
         self.stretch = 0
         self.held: Dict[Tuple[int, int, int, int], torch.Tensor] = {}
         self.total: Dict[Tuple[int, int, int, int], torch.Tensor] = {}
@@ -66,7 +65,7 @@ class GradientParts:
         """The rows of a forward over `layout` of `turns` (tools/turn_walk.py), `self.turn` of each of `self.sides`."""
         raws = [r for x in turns for r in x.rows.raws]
         units = layout.kind == TokenKind.UNIT                             # in the raws' order: decision after decision
-        self.kind, self.split, self.ends = np.where(layout.kind == TokenKind.HEX, 0, 3), {}, ({}, {})
+        self.kind, self.split = np.where(layout.kind == TokenKind.HEX, 0, 3), {}
         self.kind[units] = np.where(np.concatenate([r.unit_side_ids for r in raws]) == 0, 1, 2)
         self.stretch = int(np.searchsorted(STRETCHES, self.turn, side="right"))
         self._read_places(layout, raws, np.repeat([self.group[i] for i in self.sides], [len(x.rows.raws) for x in turns]))
@@ -99,36 +98,30 @@ class GradientParts:
         long[np.cumsum(pieces) - 1] = count - (pieces - 1) * PIECE
         self.placed = tuple(to_device(torch.from_numpy(a.astype(np.int64)), self.device) for a in (rows[order], long, pieces, self.place_of[hexes] - 1))
 
-    def at_ends(self, layer: int, first: int, before: torch.Tensor, after: torch.Tensor) -> None:
-        """The gradients in the rows before and after `layer`, of the forward's part from row `first` on. Before the first layer and
-        after the last, their sums over the forward by hex and by type are the gradients of vectors added there."""
+    def at_ends(self, layer: int, before: torch.Tensor, after: torch.Tensor) -> None:
+        """The gradients in the rows before and after `layer`. Before the first layer and after the last, their sums by hex and by
+        type are the gradients of vectors added there."""
         rows, long, pieces, vectors = self.placed
         for end, at, g in ((0, 0, before), (1, self.layers - 1, after)):
-            if layer != at:
-                continue
-            parts = self.ends[end]
-            parts[first] = g
-            if sum(map(len, parts.values())) == len(self.kind):
-                g = torch.cat([parts[lo] for lo in sorted(parts)])
-                parts.clear()
+            if layer == at:
                 sums = torch.segment_reduce(g.index_select(0, rows).float(), "sum", lengths=long)
                 self.held_places[end].index_add_(0, vectors, torch.segment_reduce(sums, "sum", lengths=pieces))         # each vector once
 
-    def _by_kind(self, first: int, listed: Listed) -> _ByKind:
-        """The host reads the list, of the forward's part from row `first` on: the card may have drawn it."""
+    def _by_kind(self, listed: Listed) -> _ByKind:
+        """The host reads the list: the card may have drawn it."""
         if id(listed) not in self.split:
             rows = to_host(listed.rows).numpy()
             rows = rows[1:1 + rows[0]]
-            at = [np.flatnonzero(self.kind[first + rows] == k) for k in range(len(KINDS))]
+            at = [np.flatnonzero(self.kind[rows] == k) for k in range(len(KINDS))]
             flat = [a.astype(np.int32) for some in at for a in (np.concatenate([[len(some)], rows[some], np.zeros(SPARE)]), some)]
             on = to_device(torch.from_numpy(np.concatenate(flat)), self.device).split([len(a) for a in flat])
             self.split[id(listed)] = _ByKind(listed, len(rows), [(Listed(r, listed.before), a) for r, a in zip(on[::2], on[1::2])])
         return self.split[id(listed)]
 
-    def gradients(self, layer: int, first: int, kernels, dys: Sequence[torch.Tensor], xs: Sequence[torch.Tensor],
+    def gradients(self, layer: int, kernels, dys: Sequence[torch.Tensor], xs: Sequence[torch.Tensor],
                   parts: Sequence[torch.Tensor], listed: Listed, listed_in: Listed):
-        """`TrunkKernels.gradients` of the listed rows of the forward's part from row `first` on, taken a kind at a time."""
-        rows, rows_in, whole = self._by_kind(first, listed), self._by_kind(first, listed_in), None
+        """`TrunkKernels.gradients` of the listed rows, taken a kind at a time."""
+        rows, rows_in, whole = self._by_kind(listed), self._by_kind(listed_in), None
         norms = [p[:-(-rows.n // _NORM_ROWS)].sum(0) for p in parts]       # the parts are of all the kinds' rows together
         for kind, ((some, at), (some_in, at_in)) in enumerate(zip(rows.kinds, rows_in.kinds)):
             if not len(at) and not len(at_in):

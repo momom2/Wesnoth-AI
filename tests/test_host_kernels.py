@@ -71,8 +71,8 @@ class _Times(torch.autograd.Function):
         return (None, *(g * ctx.by[:, None] for g in gradients))
 
 
-def _trunk(width, d, hidden, turns=1):
-    """A trunk with a layer for each of `hidden`, over `turns` turns shaped like the games': (its layers by the kernels, called with the
+def _trunk(width, d, hidden):
+    """A trunk with a layer for each of `hidden`, over turns shaped like the games': (its layers by the kernels, called with the
     rows, `recompute_layers_from` and the draws; the same by float32 autograd through the reference attention, called with the
     rows and, for each draw, what each row's gradient is multiplied by; the rows and an output's gradient; a function that runs
     either on the rows and gives the output and every gradient; the encoder)."""
@@ -81,7 +81,7 @@ def _trunk(width, d, hidden, turns=1):
     from wesnoth_ai.packed_trunk import packed_attention
     from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
     heads, termed = width // d, d == 64
-    t = game_turns(turns, 2, d, CPU)
+    t = game_turns(1, 2, d, CPU)
     torch.manual_seed(d)
     layers = [torch.nn.TransformerEncoderLayer(width, heads, n, dropout=0.0, batch_first=True) for n in hidden]
     encoder = torch.nn.TransformerEncoder(layers[0], len(hidden), enable_nested_tensor=False)
@@ -135,29 +135,6 @@ def the_trunks_kernels():
         assert all(torch.equal(a, b) for a, b in zip(got, again)) and torch.equal(bare, got[0])
         apart = _apart(got, right)
         assert apart[0] < 2e-3 and max(apart) < 5e-2, apart         # a ReLU's sign that the rounding turns: 2 % of a gradient
-
-
-def a_forward_in_parts():
-    """A forward whose turns go through the layers in parts gives the same outputs, and the gradients that it has in one, to
-    the rounding of their sums; also where rows are drawn, every row that has a gradient going on."""
-    for width, d, hidden in ((128, 32, (256, 128)), (128, 64, (256,))):
-        kernels, _, x, _, run, _ = _trunk(width, d, hidden, turns=2)
-        with host_kernels.on_the_host():
-            whole, sizes = run(kernels), []
-            of = turn_trunk.parts_of
-
-            def noted(lives, size):
-                parts = of(lives, size)
-                sizes.append([hi - lo for lo, hi, _ in parts])
-                assert all(hi - lo == len(turns.host) == turns.cu_host[-1] for lo, hi, turns in parts)
-                return parts
-            with host_kernels.mock.patch.multiple(turn_trunk, PART_ROWS=len(x) // 2, parts_of=noted):
-                got = run(kernels)
-                drawn = turn_trunk.DrawnRows(1e-9, 7, len(hidden), CPU)
-                all_go = run(lambda y: kernels(y, None, drawn))
-        assert all(len(s) > 1 and sum(s) == len(x) for s in sizes) and drawn.rows == len(x), sizes
-        assert torch.equal(got[0], whole[0]) and torch.equal(all_go[0], whole[0])
-        assert max(_apart(got, whole)) < 1e-5 and max(_apart(all_go, whole)) < 1e-3, (_apart(got, whole), _apart(all_go, whole))
 
 
 def the_way_back_over_drawn_rows():
@@ -319,7 +296,7 @@ def a_pass_over_drawn_rows():
 
 def a_pass_tells_the_trunks_gradient_apart():
     """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, over every row and
-    over drawn ones of a forward's parts, and the parts by faction, kind of row and stretch of the game add up to it, as do the hexes' by map and the
+    over drawn ones, and the parts by faction, kind of row and stretch of the game add up to it, as do the hexes' by map and the
     types'; each row is of one kind, and the side's own units are its own. The recorder has room for every hex of the pool's maps."""
     import dataclasses
     import random
@@ -333,7 +310,7 @@ def a_pass_tells_the_trunks_gradient_apart():
     game = random_setup(random.Random(0))
     maps = [build_scenario_gamestate(dataclasses.replace(game, scenario_id=s)).map for s in LADDER_SCENARIO_IDS]
     assert PLACES == 2 * sum(m.size_x * m.size_y for m in maps) and all(max(m.size_x, m.size_y) <= SPAN for m in maps)
-    seen, short, firsts = [], [], set()
+    seen, short = [], []
 
     class Watched(GradientParts):
         def read(self, layout, turns):
@@ -347,14 +324,13 @@ def a_pass_tells_the_trunks_gradient_apart():
             assert [ours[layout.src[r] - before] for r in own + others] == [True] * len(own) + [False] * len(others)
             seen.append((len(own), len(others), self.stretch, self.turn))
 
-        def _by_kind(self, first, listed):
-            told = super()._by_kind(first, listed)
-            firsts.add(first)
+        def _by_kind(self, listed):
+            told = super()._by_kind(listed)
             rows = listed.rows[1:1 + told.n]
             assert sorted(torch.cat([a for _, a in told.kinds]).tolist()) == list(range(told.n))
             for k, (some, at) in enumerate(told.kinds):
                 assert int(some.rows[0]) == len(at) and torch.equal(some.rows[1:1 + len(at)], rows[at.long()])
-                assert (self.kind[first + rows[at.long()].numpy()] == k).all()
+                assert (self.kind[rows[at.long()].numpy()] == k).all()
                 short.append(len(at) == 0 < told.n)
             return told
 
@@ -377,13 +353,10 @@ def a_pass_tells_the_trunks_gradient_apart():
             assert set(made.factions) == {"Loyalists", "Undead", "Drakes"}
             return total, told
 
-        for under, size in ((0.0, turn_trunk.PART_ROWS), (0.02, 300)):               # over drawn rows in parts of a forward, too
-            firsts.clear()
-            with host_kernels.mock.patch.object(turn_trunk, "PART_ROWS", size):
-                plain, _ = run(under, recorded=False)
-                seen.clear()
-                total, summary = run(under, recorded=True)
-            assert (len(firsts) > 1) == bool(under)
+        for under in (0.0, 0.02):
+            plain, _ = run(under, recorded=False)
+            seen.clear()
+            total, summary = run(under, recorded=True)
             assert all((total[n] - g).norm() <= 1e-5 * g.norm() for n, g in plain.items()), under
             assert {kind for *_, kind in summary["parts"]} == set(range(len(KINDS))) and all(a and b for a, b, *_ in seen)
             assert {faction for faction, *_ in summary["parts"]} == {"Loyalists", "Undead", "Drakes"}
@@ -499,7 +472,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
-                                   a_forward_in_parts, the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
+                                   the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
                                    the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike,
                                    a_pass_tells_the_trunks_gradient_apart],
                          ids=lambda f: f.__name__)
