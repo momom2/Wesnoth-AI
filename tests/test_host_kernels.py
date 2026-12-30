@@ -210,7 +210,7 @@ def a_pass_tells_the_trunks_gradient_apart():
     assert len(names) == 4 * len(played.model.encoder.layers) and names <= set(plain)
     for n in names:
         added = sum(part[n].float() * summary["scales"][key][n] for key, part in summary["parts"].items() if n in part)
-        assert (added - plain[n]).norm() < 1e-3 * plain[n].norm(), n
+        assert (added / summary["game_sides"] - told[n]).norm() < 1e-3 * told[n].norm(), n
 
 
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
