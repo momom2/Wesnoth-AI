@@ -1,12 +1,14 @@
 """What the trunk would learn from weights of its own for each kind of row, by what a line's rounds agree on (docs/weights_by_kind_prereg_20261230.md).
 
     by_kind.py FOLDER FIRST LAST            FOLDER: parts_round_NNNN.pt, a pass's trunk gradient told apart (exp/weights-by-kind); some 20 minutes
+    by_kind.py FOLDER FIRST LAST NEXT FIRST LAST WIDE.pt NARROW.pt         and rounds of the next line, whose network NARROW is WIDE without the hidden
+                                                                           neurons that it never uses (tools/narrow_network.py)
     by_kind.py --simulate                   the same reading on made-up lines whose answer is known (simulated.txt)
 
 Every weight matrix's gradient, whole or a part (by kind of row, by faction, by stretch of the game), is scaled to its own noise by its two sides over the rounds (the step's metric, damped by 0.1).
 Then the products of two different rounds are signal, a round's with itself signal and noise, and a round's step gains as signal squared
 over noise. A vector for each hex of each map, or for each type of row, added before the layers or after them, is read in the same units: it adds its
-signal and its noise to theirs.
+signal and its noise to theirs. A round of more games counts for more, and the noise is that of the rounds' mean size.
 """
 import sys
 from pathlib import Path
@@ -34,20 +36,24 @@ def products(X: torch.Tensor) -> np.ndarray:
     return (W @ W.T).double().numpy()
 
 
-def signal_noise(P: np.ndarray, c: np.ndarray):
-    """The mean product of two different rounds and of a round with itself, round k counted c[k] times."""
-    w = np.outer(c, c)
+def signal_noise(P: np.ndarray, c: np.ndarray, size=1.0):
+    """The mean product of two different rounds and of a round with itself, round k counted c[k] times. `size`: each round's games
+    over their mean, where P has every round times the root of its own."""
+    w = np.outer(c, c) * np.sqrt(np.outer(size, size))
     np.fill_diagonal(w, 0)
-    return (w * P).sum() / w.sum(), (c * np.diag(P)).sum() / c.sum()
+    of = np.outer(c * size, c * size)
+    np.fill_diagonal(of, 0)
+    return (w * P).sum() / of.sum(), (c * np.diag(P)).sum() / c.sum()
 
 
-def reading(named, draws: int = 2000):
+def reading(named, draws: int = 2000, size=None):
     """`named`: {name: [the products of each part]}, "whole" among them. Prints each one's signal and noise beside the whole's."""
     rng, rounds = np.random.default_rng(0), len(next(iter(named.values()))[0])
+    size = np.ones(rounds) if size is None else size
 
     def worth(parts, c):
-        s, t = np.sum([signal_noise(P, c) for P in parts], axis=0)
-        s0, t0 = signal_noise(named["whole"][0], c)
+        s, t = np.sum([signal_noise(P, c, size) for P in parts], axis=0)
+        s0, t0 = signal_noise(named["whole"][0], c, size)
         return s / s0, t / t0, (s / s0) ** 2 * t0 / t
 
     once, again = np.ones(rounds), [np.bincount(rng.integers(0, rounds, rounds), minlength=rounds).astype(float) for _ in range(draws)]
@@ -57,9 +63,9 @@ def reading(named, draws: int = 2000):
         turned = []
         for _ in range(400):                                             # the rounds' signs turned at random: no signal at all
             x = rng.choice([-1.0, 1.0], rounds)
-            turned.append(sum(signal_noise(P * np.outer(x, x), once)[0] for P in parts))
-        each = " ".join("{:.0f}/{:.0f}".format(*signal_noise(P, once)) for P in parts) if len(parts) < 8 else f"{len(parts)} of them"
-        print(f"{name:62s} signal {sum(signal_noise(P, once)[0] for P in parts):9.0f} ± {np.std(turned):6.0f} | to the whole's: signal {s:5.2f}, noise {t:5.2f}, "
+            turned.append(sum(signal_noise(P * np.outer(x, x), once, size)[0] for P in parts))
+        each = " ".join("{:.0f}/{:.0f}".format(*signal_noise(P, once, size)) for P in parts) if len(parts) < 8 else f"{len(parts)} of them"
+        print(f"{name:62s} signal {sum(signal_noise(P, once, size)[0] for P in parts):9.0f} ± {np.std(turned):6.0f} | to the whole's: signal {s:5.2f}, noise {t:5.2f}, "
               f"gain a game {w:5.2f} (rounds drawn again: 5, 16, 84% {' '.join(f'{np.percentile(drawn[:, 2], q):.2f}' for q in (5, 16, 84))}) | parts {each}", flush=True)
 
 
@@ -70,14 +76,45 @@ FORMS = {"whole": lambda f, s, k: 0,                                      # the 
 OF_ONE_WEIGHT = ("whole", "by kind of row", "by faction")                # printed for each of the four weights of a layer too
 
 
-def vectors(files):
+class Round:
+    """A round's file: its weights' parts and vectors as means over its game-sides, times the root of its `size`."""
+
+    def __init__(self, file, kept):
+        self.file, self.kept, self.size = file, kept, 1.0                  # kept: of a narrowed network, by layer, the whole one's neurons that it has
+
+    def part(self, cell, name: str, shape):
+        """The whole network's shape: a neuron that the narrowed one lacks has no gradient."""
+        f, whole = self.file, torch.zeros(shape)
+        if name not in f["parts"].get(cell, ()):
+            return whole
+        g, layer = f["parts"][cell][name].float() * (f["scales"][cell][name] / f["game_sides"] * self.size ** 0.5), int(name.split(".")[3])
+        if self.kept is None or ".linear" not in name:
+            return g
+        return whole.index_copy_(0 if ".linear1." in name else 1, self.kept[layer], g)
+
+    def vectors(self, end: int):
+        return self.file["places"][end].float() * (self.file["place_scales"][end] / self.file["game_sides"] * self.size ** 0.5)
+
+
+def kept_neurons(wide: Path, narrow: Path):
+    """By layer, which hidden neurons of the network `wide` `narrow` has: the same weights, in the same order."""
+    a, b = (torch.load(p, map_location="cpu", weights_only=True, mmap=True)["model_state"] for p in (wide, narrow))
+    kept = {}
+    for name in (n for n in a if n.endswith("linear1.weight")):
+        at = {row.numpy().tobytes(): i for i, row in enumerate(a[name])}
+        kept[int(name.split(".")[2])] = torch.tensor([at[row.numpy().tobytes()] for row in b[name]])
+    return kept
+
+
+def vectors(rounds):
     """{form: the products of each table of vectors [hexes or types, width]}."""
+    files = [r.file for r in rounds]
     span, done = 64, {}
     boards = sorted({tuple(b) for f in files for b in f["boards"][1:]})                      # the first is the types of rows
     tables = {"hexes' vectors by map": sorted({b[:1] for b in boards}), "hexes' vectors by map and side": boards,
               "types' vectors": [tuple(files[0]["boards"][0])]}
     for end, where in enumerate(("before the layers", "after them")):
-        kept = [f["places"][end].float() * (f["place_scales"][end] / f["game_sides"]) for f in files]
+        kept = [r.vectors(end) for r in rounds]
         for form, keys in tables.items():
             for key in keys:                                             # (map,) or (map, side)
                 X = torch.zeros(len(files), span ** 2, kept[0].shape[1])
@@ -90,17 +127,26 @@ def vectors(files):
     return done
 
 
-def read(folder: Path, first: int, last: int) -> None:
-    kept = [folder / f"parts_round_{k:04d}.pt" for k in range(first, last + 1)]
-    print("not there:", ", ".join(p.name for p in kept if not p.exists()) or "none")          # a pass that took up a save writes none
-    files = [torch.load(p, map_location="cpu", weights_only=True, mmap=True) for p in kept if p.exists()]
+def rounds_of(folder: Path, first: int, last: int, neurons=None):
+    paths = [folder / f"parts_round_{k:04d}.pt" for k in range(first, last + 1)]
+    print("not there:", ", ".join(p.name for p in paths if not p.exists()) or "none")          # a pass that took up a save writes none
+    return [Round(torch.load(p, map_location="cpu", weights_only=True, mmap=True), neurons) for p in paths if p.exists()]
+
+
+def read(folder: Path, first: int, last: int, more=()) -> None:
+    """`more`: rounds of the next line."""
+    rounds = [*rounds_of(folder, first, last), *more]
+    files = [r.file for r in rounds]
+    sides = np.array([f["game_sides"] for f in files], dtype=float)
+    size = sides / sides.mean()
+    for r, s in zip(rounds, size):
+        r.size = s
     cells = sorted({c for f in files for c in f["parts"]})
-    print(f"{len(files)} rounds, {first} to {last}; kinds {files[0]['kinds']}, stretches from turn {[s + 1 for s in files[0]['stretches']]}, "
-          f"factions {sorted({c[0] for c in cells})}", flush=True)
+    print(f"{len(files)} rounds, {first} to {last} and {len(more)} of the next line, {sides.sum():.0f} game-sides; kinds {files[0]['kinds']}, stretches from turn "
+          f"{[s + 1 for s in files[0]['stretches']]}, factions {sorted({c[0] for c in cells})}", flush=True)
     names, sums = list(files[0]["parts"][cells[0]]), {}
     for n in names:
-        of = {c: torch.stack([f["parts"][c][n].float() * (f["scales"][c][n] / f["game_sides"]) if n in f["parts"].get(c, ()) else
-                              torch.zeros(files[0]["parts"][cells[0]][n].shape) for f in files]) for c in cells}
+        of = {c: torch.stack([r.part(c, n, files[0]["parts"][cells[0]][n].shape) for r in rounds]) for c in cells}
         for form, share in FORMS.items():
             by = {}
             for c in cells:
@@ -111,14 +157,14 @@ def read(folder: Path, first: int, last: int) -> None:
                     parts = sums.setdefault(weight, {}).setdefault(form, [0.0] * len(by))
                     parts[i] = parts[i] + P
     whole = sums[""]["whole"]
-    added = vectors(files)
+    added = vectors(rounds)
     for of, parts in added.items():
         sums[""][f"{of}, alone"] = parts
         sums[""][f"shared, and {of}"] = whole + parts
     sums[""]["shared, and hexes' (by map) and types' vectors after the layers"] = whole + added["hexes' vectors by map after them"] + added["types' vectors after them"]
     for weight, forms in sums.items():
         print(weight or "all of the layers' weight matrices")
-        reading(forms, draws=400 if weight else 2000)
+        reading(forms, 400 if weight else 2000, size)
 
 
 def simulate(sets: int = 24) -> None:
@@ -151,4 +197,8 @@ def simulate(sets: int = 24) -> None:
 if __name__ == "__main__":
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS)
     torch.set_num_threads(3)
-    simulate() if sys.argv[1] == "--simulate" else read(Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]))
+    if sys.argv[1] == "--simulate":
+        simulate()
+    else:
+        (folder, a, b), then = sys.argv[1:4], sys.argv[4:]
+        read(Path(folder), int(a), int(b), rounds_of(Path(then[0]), int(then[1]), int(then[2]), kept_neurons(*map(Path, then[3:]))) if then else ())

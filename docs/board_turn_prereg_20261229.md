@@ -170,3 +170,6 @@ What this line changed is taken back where nothing speaks for it, and what was m
 - **Departure 1 of this line (08:45 on December 30, before round 33): steps of a KL of 0.010, not 0.003.** Nothing else changes. A network with nothing added but the noise of this line's own steps
   loses 69.5 ± 8.9 Elo at a KL of 0.51, so a nat costs 137 ± 15 with the older reading, and the best length now is about 0.012. *What decides:* after round 64, 1,600 games against round 32's network, both
   sampling; at +9 or more it goes on so, under it the KL goes back to 0.003 and the cause is looked for. *My forecast:* +34 ± 9, and the pairs of rounds 33 to 64 at 0 ± 2.5.
+- **Departure 2 of this line (14:20 on December 30, in round 39): it ends after round 48, and `small_quick` goes on from its network** (`small_quick_prereg_20261230.md`), where a game should cost some 40% less of the card's time. So the match after
+  round 64 falls away. *What judges the longer steps in its place:* 1,600 games of round 48's network against round 32's, both sampling, seeds from 995,000. *My forecast:* +17 ± 10. At 0 or more the next line's steps have the length
+  that the rounds' gradients tell; under 0 half that KL, and the cause is looked for. Read besides: the pairs of rounds 33 to 48, at 0 ± 5, and the match against the reference after round 48.

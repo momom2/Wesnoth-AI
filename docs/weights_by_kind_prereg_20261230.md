@@ -79,6 +79,14 @@ the line run with it only up to 1.25. The line runs with it all the same, from r
 **Departure 1 (12:07 on December 30, while round 33 was learned from and before any round was read): a form can also go after round 48.** As the recorder costs that much, a form whose gain a game lies under 1.2 (vectors: 1.1) at
 the 84th percentile of the rounds drawn again is out then. Once every form is out or built, the rounds after that run without the recorder.
 
+**Departure 2 (14:20 on December 30, in round 39, before any round was read): the second look takes its later rounds from the next line.** The line ends after round 48 and `small_quick` goes on from its network, in rounds of 2,000 games that should
+cost some 40% less a game (`small_quick_prereg_20261230.md`). Its rounds 1 to 8 stand for rounds 49 to 64, as many games, and its rounds 9 to 24 for rounds 65 to 96. The rules stay, and so does the look after round 48.
+
+- *The recorder* works on that line's pass, whose way back goes over drawn rows (branch `exp/kinds-quick`). By the processor's build of the kernels the pass that records gives the gradient of the one that does not within 1e-5 of its length, and the parts add up to it within
+  1e-3. The draw adds some 1.5% to the whole's noise; how that spreads over the parts is not measured.
+- *The reading* (`by_kind.py`) counts each round by its games, and puts the gradients of the narrowed network back in the whole one's shape: a neuron that is never on has none. On rounds of one size it gives the old program's numbers, on made-up rounds of two sizes the true signal
+  and noise within 1%, and with three of six rounds narrowed by hand the products move by 0.6% of a round's own at most. (Only these differences were looked at, no reading.)
+
 ## Result
 
 (Open.)
