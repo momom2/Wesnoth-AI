@@ -24,11 +24,17 @@ estimates that a turn learns from have just been read, by the same weights: a
 forward and a backward a turn, as tools/turn_walk.py `walk_back` does for the
 policy.
 
+Where the play drew more moves beside the one it made (tools/decision_log.py,
+`beside`), the simulator plays each of them on that decision's board, with dice of
+its own, and the critic reads what it leads to, right behind that board and by the
+same words as after a move that was played (`boards_beside`). Of those readings it
+learns nothing: no game went on from there.
+
 The program goes over stored games, one named set of folders after the other and
 each set's games in a drawn order, a step of Adam every --step-games games. What
 it reads before and after each decision of a game, before the step that the game
-is part of, it writes to RUN/NAME.npz (`estimates_in`): a critic's word on a game
-never comes from that game's own result. By those the learning pass weighs a
+is part of, it writes to RUN/NAME.npz (`estimates_in`, `beside_in`): a critic's word
+on a game never comes from that game's own result. By those the learning pass weighs a
 round's decisions (tools/pg_game_pass.py --critic-estimates;
 scripts/simple_loop_local.py --critic runs both). A set marked `read:` is read and
 not taught. RUN/critic.pt and state.pt, its optimizer's, are written after each
@@ -39,7 +45,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import functools
 import json
 import logging
 import math
@@ -71,7 +76,7 @@ from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E40
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
-from wesnoth_ai.server_priors import KIND_END_TURN  # noqa: E402
+from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -81,12 +86,24 @@ log = logging.getLogger("critic")
 
 # ---- the games ---------------------------------------------------------------------------------------------------
 @dataclass
+class Drawn:
+    """The moves that the play drew beside those it made, in the log's order, and where they are read."""
+    at: np.ndarray                      # int32 [moves]: the decision that each was drawn at
+    boards: np.ndarray                  # int32 [moves]: the boards that stand for it; 0: it is the one played, and led to what came
+    won: np.ndarray                     # float32 [moves]: side 1's results of those boards on which the game is over, added up
+    read: np.ndarray                    # int32 [the others, 2]: which of the game's readings each is, and which move it is of
+
+
+@dataclass
 class OpenGame:
     """A stored game read without fog, a turn of a side after the other. A
-    turn's readings: one before each of its decisions and, if the game goes on
-    after it, one once it is over."""
+    turn's readings: one before each of its decisions, behind it those of the
+    moves drawn beside the one played, and, if the game goes on after the
+    turn, one once it is over."""
     name: str
     turns: List[TurnRows]
+    lines: List[np.ndarray]             # which of each turn's readings are of the game as it was played
+    drawn: Drawn
     sides: List[int]                    # whose turn each is
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
@@ -99,15 +116,17 @@ class OpenGame:
     def side_of(self) -> np.ndarray:
         """Whose each decision is."""
         last = len(self.turns) - 1
-        return np.repeat(self.sides, [t.decisions - (i < last) for i, t in enumerate(self.turns)]).astype(np.int8)
+        return np.repeat(self.sides, [len(x) - (i < last) for i, x in enumerate(self.lines)]).astype(np.int8)
 
-    def told(self, read: Sequence[np.ndarray]) -> np.ndarray:
-        """[2, decisions]: the estimates before and right after each decision, of those at each turn's readings. What follows the
-        game's last decision is its result."""
-        last = len(read) - 1
-        return np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(read)]),
-                         np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(read)])]
-                        ).astype(np.float32)
+    def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
+        """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
+        decision, where the game's result follows the last; [moves], that of each move drawn beside, the mean over its boards)."""
+        line, last = [r[x] for r, x in zip(read, self.lines)], len(read) - 1
+        said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
+                         np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
+        d = self.drawn
+        total = d.won + np.bincount(d.read[:, 1], np.concatenate(read)[d.read[:, 0]], minlength=len(d.at))
+        return said.astype(np.float32), np.where(d.boards > 0, total / np.maximum(d.boards, 1), said[1][d.at]).astype(np.float32)
 
 
 def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False):
@@ -129,6 +148,27 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     return dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
 
 
+def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict) -> Iterator[Tuple[int, object]]:
+    """(which of the moves drawn beside `decision`'s, a board that it leads to as `open_view` reads it by `how`; or side 1's
+    result, a float, where the game is over there). One for each move, and for a fight as many as it was drawn times, each with
+    dice of its own. None for the move that was played, but for a fight: its board is what came."""
+    from tools.wesnoth_sim import WesnothSim
+    actor, kind, target, weapon, often = np.array(decision.beside, dtype=np.int32).T
+    drawn = CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=often)
+    seen = cs.encode_raw(type_to_id=how["types"], faction_to_id=how["factions"], masks=False,
+                         unit_row_version=how["unit_row_version"], **ENCODING)       # as its player sees it: the indices are its own
+    sim = WesnothSim.on_core(cs.fork(), scenario_id)
+    for move, (*action, times) in enumerate(decision.beside):
+        if tuple(action) == decision.action and action[1] != KIND_ATTACK:
+            continue
+        if action[1] == KIND_END_TURN:
+            yield move, open_view(cs, over=True, **how)
+            continue
+        for throw in range(times if action[1] == KIND_ATTACK else 1):
+            core, winner = sim.led_to(compact_action(drawn, move, seen), f"{name} {move} {throw}")
+            yield move, open_view(core, **how) if winner is None else {1: 1.0, 2: -1.0}.get(winner, 0.0)
+
+
 def side_turns(decisions: Sequence[Decision]) -> List[range]:
     """The decisions of each side's turn, by their places in the log."""
     starts = [i for i, d in enumerate(decisions)
@@ -141,19 +181,38 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     """The game record at `path` as the network of `checkpoint` reads it."""
     rec = read_record(path)
     decisions = decisions_of(rec)
-    view = functools.partial(open_view, types=checkpoint["unit_type_to_id"], factions=checkpoint["faction_to_id"],
-                             unit_row_version=int(checkpoint["unit_row_version"]))
-    turns = side_turns(decisions)
+    how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
+           "unit_row_version": int(checkpoint["unit_row_version"])}
+    name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
     read: List[List] = [[]]
+    lines: List[List[int]] = [[]]
+    first = 0                                                                 # the turn's first reading, among the game's
+    at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(d.beside or ()) for d in decisions])
+    boards, won, found = np.zeros(len(at), np.int32), np.zeros(len(at), np.float32), []
     for i, cs in replayed(rec, decisions):
-        read[-1].append(view(cs))
+        lines[-1].append(len(read[-1]))
+        read[-1].append(open_view(cs, **how))
+        if decisions[i].beside:
+            of = int(np.searchsorted(at, i))
+            for move, board in boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how):
+                boards[of + move] += 1
+                if isinstance(board, float):
+                    won[of + move] += board
+                else:
+                    found.append((first + len(read[-1]), of + move))
+                    read[-1].append(board)
         if i in ends:
-            read[-1].append(view(cs, over=True))
+            lines[-1].append(len(read[-1]))
+            read[-1].append(open_view(cs, over=True, **how))
+            first += len(read[-1])
             read.append([])
+            lines.append([])
     z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
-    return OpenGame(name=path.name.removesuffix(RECORD_SUFFIX), z=z, sides=[decisions[t[0]].side for t in turns],
+    return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
                     turns=[whole_turn(raws, int(checkpoint["turn_form"])) for raws in read],
+                    lines=[np.array(x) for x in lines],
+                    drawn=Drawn(at, boards, won, np.array(found, dtype=np.int32).reshape(-1, 2)),
                     logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], dtype=np.float32))
 
 
@@ -250,32 +309,38 @@ class Critic:
             held += n
         return parts
 
-    def walk(self, games: Sequence[OpenGame], teach: bool = False, scale: float = 1.0) -> Tuple[List[np.ndarray], Dict]:
-        """(per game what `OpenGame.told` makes of the estimates, as side 1's
+    def walk(self, games: Sequence[OpenGame], teach: bool = False, scale: float = 1.0) -> Tuple[List[List[np.ndarray]], Dict]:
+        """(per game its estimates at each turn's readings, as side 1's
         chances; the sums of the cross-entropy against the lambda-returns, over
-        the readings, and of the squared error against the results, over the
-        decisions). With `teach` the gradient of `scale` times the cross-entropy's sum is added
-        to the parameters': in float16 a mean's would round to nothing."""
+        the readings of the games as they were played, and of the squared error
+        against the results, over their decisions). With `teach` the gradient of
+        `scale` times the cross-entropy's sum is added to the parameters': in
+        float16 a mean's would round to nothing."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # the estimate and the return after the turn read
         sums = torch.zeros(2, dtype=torch.float64, device=self.device)
-        read, places = [], []
+        read, places, played = [], [], 0
         with torch.set_grad_enabled(teach):
             for back in range(max(len(g.turns) for g in games)):
                 live = [i for i, g in enumerate(games) if back < len(g.turns)]
                 for part in self._parts(games, live, back):
-                    turns = [games[i].turns[-1 - back] for i in part]
-                    sizes = [t.decisions for t in turns]
+                    turns, lines = ([getattr(games[i], what)[-1 - back] for i in part] for what in ("turns", "lines"))
+                    starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), [len(x) for x in lines]
                     logits = self.logits(turns)
                     with torch.no_grad():
-                        of, sign, first = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
+                        of, sign, on, first = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
                             np.repeat(part, sizes), np.repeat([1.0 if games[i].sides[-1 - back] == 1 else -1.0 for i in part],
-                                                              sizes).astype(np.float32), np.cumsum([0, *sizes[:-1]])))
+                                                              np.diff(starts)).astype(np.float32),
+                            np.concatenate([a + x for a, x in zip(starts, lines)]), np.cumsum([0, *sizes[:-1]])))
                         own, value, later = (to_device(torch.from_numpy(x), self.device, pin=False)
                                              for x in returns_within(sizes, self.config.lam))
-                        v = (torch.softmax(logits, dim=1) * self.atoms).sum(1) * sign
+                        every = (torch.softmax(logits, dim=1) * self.atoms).sum(1) * sign
+                        v = every[on]
                         g = own @ v + value * after[of] + later * onward[of]
-                    ce = result_cross_entropy(logits, (g * sign).clamp(-1.0, 1.0))
+                        goal, counts = torch.zeros_like(every), torch.zeros_like(every)      # a move not played teaches nothing
+                        goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
+                        counts.index_fill_(0, on, 1.0)
+                    ce = result_cross_entropy(logits, goal) * counts
                     if teach:
                         (ce.sum() * scale).backward()
                     with torch.no_grad():
@@ -287,17 +352,19 @@ class Critic:
                             ends = to_device(torch.from_numpy(np.cumsum(sizes) - 1), self.device, pin=False)
                             miss.index_fill_(0, ends, 0.0)
                         sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
-                    read.append(v)
-                    places += [(i, back, size) for i, size in zip(part, sizes)]
+                    read.append(every)
+                    places += [(i, back, int(n)) for i, n in zip(part, np.diff(starts))]
+                    played += len(v)
         by_turn: Dict[Tuple[int, int], np.ndarray] = {}
         all_v = to_host(torch.cat(read)).numpy()
         for (i, back, size), x in zip(places, np.split(all_v, np.cumsum([p[2] for p in places])[:-1])):
             by_turn[i, back] = x
-        estimates = [g.told([by_turn[i, back] for back in reversed(range(len(g.turns)))]) for i, g in enumerate(games)]
+        estimates = [[by_turn[i, back] for back in reversed(range(len(g.turns)))] for i, g in enumerate(games)]
         ce, se = (float(x) for x in to_host(sums))
-        return estimates, {"decisions": sum(g.decisions for g in games), "readings": len(all_v), "ce": ce, "se": se}
+        return estimates, {"decisions": sum(g.decisions for g in games), "readings": played, "beside": len(all_v) - played,
+                           "ce": ce, "se": se}
 
-    def teach(self, games: Sequence[OpenGame]) -> Tuple[List[np.ndarray], Dict]:
+    def teach(self, games: Sequence[OpenGame]) -> Tuple[List[List[np.ndarray]], Dict]:
         """`walk` with a step of Adam after it, on the mean over the readings; the estimates are those before the step."""
         layers = len(self.model.encoder.layers)
         while True:
@@ -367,6 +434,17 @@ def estimates_in(path: Path) -> Dict[str, np.ndarray]:
         return {str(name): said[:, a:b] for name, a, b in zip(f["names"], starts, starts[1:])}
 
 
+def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+    """What it wrote of the moves drawn beside those that were played: by game (the decision that each was drawn at, in the log's
+    order; the critic's estimate right after it, as side 1's chances). Nothing of a file from before there were any."""
+    with np.load(path) as f:
+        if "beside" not in f.files:
+            return {}
+        names, of, at, said = (f[k] for k in ("names", "beside_game", "beside_at", "beside"))
+    starts = np.searchsorted(of, np.arange(len(names) + 1))
+    return {str(name): (at[a:b], said[a:b]) for name, a, b in zip(names, starts, starts[1:])}
+
+
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
             pool: Optional[ProcessPoolExecutor] = None, limit: int = 0) -> Dict:
     """Reads the games of `folders` and, with `teach`, learns from them; what it read of them first goes to `out`."""
@@ -380,8 +458,8 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
             if len(group) == critic.config.step_games or i == len(order) - 1:
                 estimates, row = critic.teach(group) if teach else critic.walk(group)
                 rows.append({**row, "sweep": sweep, "own_se": sum(float(((g.logged - g.z) ** 2).sum()) for g in group)})
-                for g, v in zip(group, estimates):
-                    seen.setdefault(g.name, (v, g.side_of))
+                for g, read in zip(group, estimates):
+                    seen.setdefault(g.name, (*g.told(read), g.side_of, g.drawn.at))
                 group = []
                 if len(rows) % 10 == 0:
                     log.info("%s: %d of %d games, %d decisions in %.0f s; squared error %.4f, the players' %.4f", out.stem, i + 1,
@@ -389,18 +467,21 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
                              *(sum(r[k] for r in rows[-10:]) / sum(r["decisions"] for r in rows[-10:]) for k in ("se", "own_se")))
     names = sorted(seen)
     critic_, after = np.concatenate([seen[n][0] for n in names], axis=1)
-    sizes = [len(seen[n][1]) for n in names]
+    sizes, moves = ([len(seen[n][k]) for n in names] for k in (2, 3))
     part = out.with_suffix(".part.npz")
     np.savez(part, names=np.array(names), critic=critic_, after=after,
              game=np.repeat(np.arange(len(names), dtype=np.int32), sizes),
              index=np.concatenate([np.arange(n, dtype=np.int32) for n in sizes]),
-             side=np.concatenate([seen[n][1] for n in names]))
+             side=np.concatenate([seen[n][2] for n in names]),
+             beside=np.concatenate([seen[n][1] for n in names]), beside_at=np.concatenate([seen[n][3] for n in names]),
+             beside_game=np.repeat(np.arange(len(names), dtype=np.int32), moves))
     if teach:
         critic.save(out.parent)
     put_in_place(part, out)
     first = [r for r in rows if r["sweep"] == 0]
-    n, readings = (sum(r[k] for r in first) for k in ("decisions", "readings"))
+    n, readings, more = (sum(r[k] for r in first) for k in ("decisions", "readings", "beside"))
     done = {"folders": [str(d) for d in folders], "taught": teach, "games": len(names), "decisions": n, "steps": critic.steps,
+            "moves_beside": sum(moves), "boards_beside": more,
             **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings))},
             "seconds": time.time() - begun,
             "rows_kept": float(np.mean([r["rows_kept"] for r in rows])) if "rows_kept" in rows[0] else None,

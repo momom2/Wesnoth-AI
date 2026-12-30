@@ -69,7 +69,7 @@ import os
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 # Make project root importable when run as a script.
 _THIS = Path(__file__).resolve()
@@ -80,6 +80,9 @@ from wesnoth_ai import delayed_shroud
 from wesnoth_ai.classes import PLAYER_SIDES, GameState, Position, state_digest
 from tools.replay_dataset import _build_initial_gamestate
 from wesnoth_ai.paths import UNIT_STATS_PATH
+
+if TYPE_CHECKING:
+    from wesnoth_ai.game_core import CoreState
 
 
 log = logging.getLogger("wesnoth_sim")
@@ -734,29 +737,35 @@ class WesnothSim:
         anything mutable downstream is properly isolated, immutable
         config (max_turns, max_actions_per_side, scenario_id) is
         aliased."""
-        out = WesnothSim.__new__(WesnothSim)
-        out.core = self.core.fork()
-        out._gs = None                       # the fork's view is built on first use
+        out = WesnothSim.on_core(self.core.fork(), self.scenario_id)
+        for name in ("incremental_view", "max_turns", "max_actions_per_side", "no_progress_turns", "_last_progress_turn",
+                     "done", "winner", "ended_by", "_rng_requests", "_seed_salt", "_is_search_fork"):
+            setattr(out, name, getattr(self, name))
+        out._actions_by_side = dict(self._actions_by_side)
+        return out
+
+    @classmethod
+    def on_core(cls, core, scenario_id: str) -> "WesnothSim":
+        """A simulator that explores from `core`, which becomes its own: its
+        history is no game's, and no limit of turns or actions ends it. The
+        view is built on first use."""
+        out = cls.__new__(cls)
+        out.core = core
+        out._gs = None
         out._view_cache = None
-        out.incremental_view = self.incremental_view
-        out.scenario_id = self.scenario_id
-        out.max_turns = self.max_turns
-        out.max_actions_per_side = self.max_actions_per_side
-        out.no_progress_turns = self.no_progress_turns
-        out._last_progress_turn = self._last_progress_turn
+        out.scenario_id = scenario_id
+        out.max_turns = out.max_actions_per_side = sys.maxsize
+        out.no_progress_turns = 0
+        out._last_progress_turn = int(core.core.turn_number)
         out._max_quiet = 0
         out._quiet_resumed = []
-        out.done     = self.done
-        out.winner   = self.winner
-        out.ended_by = self.ended_by
-        out._actions_by_side = dict(self._actions_by_side)
-        out._rng_requests    = self._rng_requests
-        out._seed_salt       = self._seed_salt
-        out._is_search_fork  = self._is_search_fork
-        out.command_history  = []   # forks don't track history
-        # A fork's refusals are its own (the loop guard's counters).
-        out.last_step_rejected = False
-        out.last_step_refusal = None
+        out.done, out.winner, out.ended_by = False, 0, ""
+        out._actions_by_side = {1: 0, 2: 0}
+        out._rng_requests, out._seed_salt = 0, ""
+        out._is_search_fork = True
+        out.command_history = []
+        # Its refusals are its own (the loop guard's counters).
+        out.last_step_rejected, out.last_step_refusal = False, None
         out._consecutive_rejects = 0
         out.forced_end_turns = {}
         out.recruit_rejections = []
@@ -764,6 +773,27 @@ class WesnothSim:
         out._keeps_record = False
         out._pending_counter_tables = None
         return out
+
+    def led_to(self, action: dict, salt: str) -> Tuple[CoreState, Optional[int]]:
+        """Where an order other than the turn's end leads from here: (the
+        board after it, a core of its own; who has won by it, None while both
+        leaders live). Its dice are those of `salt`, and this simulator stays
+        as it is. The board is the one `step` would leave, without the views,
+        the records and the checks that a game keeps up: a sixth of the time."""
+        core, held = self.core.fork(), len(self.recruit_rejections)
+        self._seed_salt, self._rng_requests = salt, 0
+        cmd, _ = self._action_to_command(action)
+        if cmd is None:
+            raise ValueError(f"no order of the side to move: {action!r}")
+        if len(self.recruit_rejections) > held:
+            # A unit that the side does not see held the hex. The board the order leads to knows it, this one does not.
+            core, self.core = self.core, core
+            self._gs = self._view_cache = None
+            del self.recruit_rejections[held:]
+        if not cmd[0].startswith("__"):                 # else refused: the side decides again on the same board
+            core.apply_command(cmd)
+        alive = [side for side in PLAYER_SIDES if side in core.core.leader_sides()]
+        return core, None if len(alive) == 2 else sum(alive)
 
     def enable_uniform_advancement(self) -> None:
         """The earlier self-play's rule (tools/selfplay_game.py): pick

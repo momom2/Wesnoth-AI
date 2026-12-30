@@ -54,6 +54,9 @@ class Decision:
     p_att_actor: float              # p(attack | the sampled actor); NaN when it has no attack
     cdf: Tuple[float, float]
     v: float                        # the value head's expectation, the deciding side's frame
+    # More draws from the same law, (*action, how often) of each action drawn, () where all were the one played
+    # (tools/decision_log.py `drawn_beside`); None: none were asked for.
+    beside: Optional[Tuple[Tuple[int, ...], ...]] = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "Decision":
@@ -64,11 +67,14 @@ class Decision:
                       action=action, n=int(d["n"]), mass=_float(d, "mass"), logp=_float(d, "logp"),
                       H=_float(d, "H"), p_end=_float(d, "p_end"), p_att=_float(d, "p_att"),
                       p_rec=_float(d, "p_rec"), p_att_actor=_float(d, "p_att_actor"), cdf=cdf,
-                      v=_float(d, "v"))
+                      v=_float(d, "v"),
+                      beside=tuple(tuple(int(x) for x in row) for row in d["beside"]) if "beside" in d else None)
         except (KeyError, TypeError, ValueError) as e:
             raise RecordFormatError(f"a decision entry is not in the contract's format ({e!r}): {d!r}") from e
         if len(action) != 4 or len(cdf) != 2 or dec.side not in (1, 2):
             raise RecordFormatError(f"a decision entry is not in the contract's format: {d!r}")
+        if any(len(row) != 5 or row[4] < 1 for row in dec.beside or ()):
+            raise RecordFormatError(f"a move drawn beside is [actor, kind, target, weapon, how often]: {d!r}")
         if dec.refused != (dec.cmd < 0):
             raise RecordFormatError(f"a decision is refused exactly when it names no command: {d!r}")
         return dec
@@ -82,7 +88,8 @@ class Decision:
                 "n": self.n, "mass": self.mass, "logp": self.logp, "H": self.H, "p_end": self.p_end,
                 "p_att": self.p_att, "p_rec": self.p_rec,
                 "p_att_actor": None if math.isnan(self.p_att_actor) else self.p_att_actor,
-                "cdf": list(self.cdf), "v": self.v}
+                "cdf": list(self.cdf), "v": self.v,
+                **({} if self.beside is None else {"beside": [list(row) for row in self.beside]})}
 
 
 def decisions_of(rec: dict) -> List[Decision]:

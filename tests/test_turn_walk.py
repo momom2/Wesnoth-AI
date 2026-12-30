@@ -42,11 +42,17 @@ def _pass(played, records, rows=None, **config):
     return made.run()
 
 
-def _reference(played, records, z, lam):
+def blended(z, lam):
+    """For `_reference`: each decision's one action with its lambda weight, from the players' own estimates."""
+    from test_pg_game_pass import _blend
+    return lambda game, side, rows: [[(p.action, w)] for p, w in zip(rows, _blend([p.v for p in rows], z[(game, side)], lam))]
+
+
+def _reference(played, records, z, weigh):
     """The same gradient with every decision forwarded as the player did,
     alone at the end of its turn so far, by code of its own; divided by the
-    game-sides."""
-    from test_pg_game_pass import _blend
+    game-sides. `weigh(game, side, rows)`: per decision its actions, each with
+    its weight."""
     from tools.pg_pass import head_shapes, load_network
     from tools.pg_positions import positions_of, read_record
     from wesnoth_ai.memory import MemoryBatch
@@ -66,14 +72,15 @@ def _reference(played, records, z, lam):
     for game, path in records.items():
         for side, rows in positions_of(read_record(path), *played.vocab, game=game).sides.items():
             sides += 1
-            weights = iter(_blend([p.v for p in rows], z[(game, side)], lam))
+            weights = iter(weigh(game, side, rows))
             memory = model.initial_memory(64)[None]
             for _, group in itertools.groupby(rows, key=lambda p: p.turn):
                 turn = list(group)
                 for d, p in enumerate(turn):
                     out, _, layout = read(turn[:d + 1], memory, closing=False)
-                    batch = stage_actions([0], [p.masks], [p.action], layout.A_max, layout.H_max, *head_shapes(model), CPU)
-                    policy = policy + next(weights) * action_log_probs(out, batch)[0]
+                    for action, w in next(weights):
+                        batch = stage_actions([0], [p.masks], [action], layout.A_max, layout.H_max, *head_shapes(model), CPU)
+                        policy = policy + w * action_log_probs(out, batch)[0]
                     value = value - value_cross_entropy(out.value_logits.float(), torch.tensor([z[(game, side)]]))[0]
                 memory = read(turn, memory, closing=True)[1]
     named = named_model_parameters(model, encoder)
@@ -92,7 +99,7 @@ def test_the_pass_is_the_gradient_of_each_decision_as_it_was_played(games):
     played, records, z = games
     whole = _pass(played, records, lam=0.95, streams=8, group_decisions=10 ** 6)
     names = whole["names"]
-    want = _flat(_reference(played, records, z, 0.95), names)
+    want = _flat(_reference(played, records, z, blended(z, 0.95)), names)
     got = _flat(whole["total"], names)
     near = dict(rtol=2e-4, atol=2e-6 * float(want.abs().max()))
     assert want.norm() > 0 and torch.allclose(got, want, **near)

@@ -28,6 +28,10 @@ merged log as its `decisions` field (tools/game_record.py). An entry:
     cdf          [mass before, mass up to and with] the sampled action, in
                  the legal list's order
     v            the value head's expectation, in the deciding side's frame
+    beside       only of a player asked for it (`log_beside`): more draws
+                 from that law, [actor, kind, target, weapon, how often] of
+                 each action drawn; empty where every one was the action
+                 played (`drawn_beside`)
 
 While a game runs, each entry also carries `_at`, the length of the
 command list when the decision was made: the decision emitted nothing
@@ -95,6 +99,20 @@ def decision_entry(*, side: int, at: int, actor: np.ndarray, kind: np.ndarray, t
     return entry
 
 
+def drawn_beside(actor: np.ndarray, kind: np.ndarray, target: np.ndarray, weapon: np.ndarray, prior: np.ndarray,
+                 pick: int, times: int, rng: np.random.Generator) -> List[List[int]]:
+    """`times` more draws from the law of a legal list (compact arrays), none
+    of them played: [actor, kind, target, weapon, how often] of each action
+    drawn, in the list's order. Empty where every one is the action played,
+    at index `pick`: such a decision has nothing to weigh it against."""
+    q = np.cumsum(np.asarray(prior, dtype=np.float64))
+    at = np.minimum(np.searchsorted(q, rng.random(times) * q[-1], side="right"), len(q) - 1)
+    drawn, often = np.unique(at, return_counts=True)
+    if len(drawn) == 1 and drawn[0] == pick:
+        return []
+    return [[*action_key(actor[i], kind[i], target[i], weapon[i]), int(n)] for i, n in zip(drawn, often)]
+
+
 def finish_log(entries: Sequence[Dict], n_commands: int) -> List[Dict]:
     """One player's entries of a finished game with `cmd` and `refused`
     final: a decision is refused when the harness reported it
@@ -120,7 +138,7 @@ def merge_logs(logs: Sequence[Sequence[Dict]]) -> List[Dict]:
     for (at0, p0, _, e0), (at1, p1, _, e1) in zip(tagged, tagged[1:]):
         if at0 == at1 and (p0 != p1 or e0["side"] != e1["side"]):
             raise ValueError(f"two sides decided at command {at0}: the logs do not belong to one game")
-    return [{k: e[k] for k in ENTRY_KEYS} for _, _, _, e in tagged]
+    return [{k: e[k] for k in (*ENTRY_KEYS, "beside") if k in ENTRY_KEYS or k in e} for _, _, _, e in tagged]
 
 
 def value_of(output) -> float:

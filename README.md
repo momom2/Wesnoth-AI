@@ -139,9 +139,11 @@ whole corpus command by command (`tools/diff_replay.py`).
 sampling from its policy. A second network, the judge
 ([`tools/critic.py`](tools/critic.py)), then goes over them: it sees the
 whole board, as no player does, and says before and after every decision who
-is winning. One backward pass weighs each decision by what the judge says it
-changed (`tools/pg_game_pass.py`), and one step of a set length, measured by
-how much it changes the policy, is taken (`tools/pg_adam_step.py`). Matches
+is winning; it can do the same for a few more moves that the policy drew there
+and did not play (`--beside`). One backward pass weighs each decision by what
+the judge says it changed (`tools/pg_game_pass.py`), and one step of a set
+length, measured by how much it changes the policy, is taken
+(`tools/pg_adam_step.py`). Matches
 read the network against the reference player. A network ten times larger is being taught
 on that loop's stored games (`tools/pg_teach.py`, run by
 [`scripts/teach_legs_local.py`](scripts/teach_legs_local.py)). It reads a

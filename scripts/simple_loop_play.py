@@ -74,7 +74,7 @@ def play_limits(cut_min: float) -> Tuple[float, float]:
 
 def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
               jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0,
-              log_memories: bool = False, stop_decided: float = 0.0, play_out: float = 1.0) -> List[str]:
+              log_memories: bool = False, stop_decided: float = 0.0, play_out: float = 1.0, beside: int = 0) -> List[str]:
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
@@ -84,7 +84,8 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
     default). `log_memories`: the memory each decision read is kept too
     (tools/memory_log.py). `stop_decided`: the estimate past which a game
     ends as decided, but for the share `play_out` of them
-    (tools/decided_games.py; 0: none does)."""
+    (tools/decided_games.py; 0: none does). `beside`: that many more moves
+    are drawn at each decision and logged, not played (tools/decision_log.py)."""
     return ([PLAYER, "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
@@ -93,6 +94,7 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
             + ["--jobs", str(min(jobs, games)), "--worker-games", str(worker_games)]
             + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else [])
             + (["--log-memories"] if log_memories else [])
+            + (["--log-beside", str(beside)] if beside else [])
             + (["--stop-decided", str(stop_decided), "--play-out", str(play_out)] if stop_decided else []))
 
 
