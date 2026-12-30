@@ -1,0 +1,10 @@
+copies run: True
+64 games built in 12.1 s by 4 processes; 31153 decisions, 3586993 rows in 2209 turns
+reading: 3082 decisions/s
+every row: 800 decisions/s; a step's gradient: squared length 0.04556, its noise 0.04199; finite True; peak 1422 MB
+under 0.001: 1397 decisions/s; rows kept 0.338 (0.01 0.18 0.30 0.38 0.44 0.46 0.48 0.46); the draw adds 0.0001 of the noise
+under 0.003: 1634 decisions/s; rows kept 0.217 (0.01 0.09 0.17 0.24 0.28 0.31 0.33 0.32); the draw adds 0.0007 of the noise
+under 0.01: 1878 decisions/s; rows kept 0.119 (0.01 0.03 0.08 0.12 0.16 0.18 0.19 0.19); the draw adds 0.0065 of the noise
+under 0.03: 2041 decisions/s; rows kept 0.063 (0.00 0.01 0.03 0.06 0.08 0.10 0.11 0.11); the draw adds 0.0388 of the noise
+under 0.1: 2158 decisions/s; rows kept 0.029 (0.00 0.01 0.01 0.02 0.04 0.05 0.05 0.05); the draw adds 0.2331 of the noise
+done

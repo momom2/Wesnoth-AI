@@ -91,7 +91,7 @@ An estimate is then taught on one half of the games and read on the other, both 
 **In the form it will run in** (`wesnoth_ai/value_teaching.py`: each round's games teach the head that has played them, 8 times over at λ 0.95, and the next round is read with it; from round 41's served head on, read on rounds 42 to 48): error 0.606 for 0.631, the credits' mean square 0.0355 for 0.0449, along the false
 direction **+20 ± 13 for +59 ± 16** (`result/heads_by_round.txt`, beside five other settings).
 
-`directions.py` reads any win estimate along both directions: the players' own, a head taught by the loop's code (`--heads 8:0.95:5e-4`), a network of its own (`--critic FOLDER`).
+`directions.py` reads any win estimate along both directions: the players' own, a head taught by the loop's code (`--heads 8:0.95:5e-4`), a network of its own (`--critic FOLDER`, also by what it said before and right after each decision).
 
 ## What follows
 
@@ -133,3 +133,32 @@ rounds 41, 43, 45 and 47):
 *What it costs:* on the card it reads 3,080 and learns from 1,880 decisions a second (its way back over drawn rows, `--rows-under 0.01`), about a third of a round's time on top.
 
 **Its proof is games:** in the loop, `small_quick` with the judge's lesson against its start after round 8, registered there before it runs.
+
+### What it read
+
+**The rate: 3e-5** (21:32 to 21:47). On round 34, read before it is learned from, its squared error is 0.542 and that of the one at 1e-4 0.548, +0.006 ± 0.003 on the same games; the players' own is 0.642. At 1e-4 it went off at first (0.607 on round 33, against 0.555).
+
+**The way back over drawn rows** costs next to nothing: at `--rows-under 0.01` 12% of the rows go on, and the draw adds 0.65% to the noise of a step's gradient (`result/judge_speed.txt`).
+
+### A reading once the turn is over
+
+Found and written on December 30 at 22:00, while the test above ran (`turn_ends.py`, `result/turn_ends.txt`, the judge `more` on the known loss's games).
+
+- **The judge's estimate jumps where the turn passes,** by ±0.21 (mean square 0.044, against 0.004 at the other decisions). No action makes that jump. The judge reads each turn from the view of the side that moves, and its two views of one board disagree. The
+  disagreement stays with a side for some turns: the jumps one end apart go against each other (-0.46), those two apart go together (+0.42).
+- **They are nearly half of the credits' noise** at λ 0. A lesson that counts along a side's own decisions gives them to the end of the turn, and in part to the decisions before it.
+- *What it would be worth to be without them:* at λ 0.5 a game would teach 72 along the known loss in place of 30; of that, 41 comes from counting each change of both sides' decisions by itself.
+
+So the judge reads the board once more when a turn is over, from the view of the side that played it, with nothing left for its units to do (branch `feature/judge-closes-turns`). A decision's credit is then what the judge says right after it less what it said before
+it, both in one view, plus λ times less at each step the same for the later ones, both sides' in the order played.
+
+*The test above stands as it is written,* with credits along a side's own decisions. The new form is read along the known loss before it goes into the loop.
+
+### Is it sight, or only strangeness?
+
+Written at 22:05 on December 30, before the reading. The network that played the known loss's games strays from the play that any judge has learned from, and a judge may call strange boards bad. In the loop it will know the kind of game that it judges. So the judge as it stands
+after round 40, with the reading at the end of a turn, learns from those 1,600 games themselves, each read before it is learned from.
+
+- *If it is sight,* it sees as much of the loss in the last 800 games, whose kind it knows by then, as in the first ones. If it is strangeness, less and less.
+- *What decides:* in the last 800 games a game teaches at least 10 along the loss, at the best λ up to 0.9. Under that the judge does not go into the loop, whatever the test above says.
+- *My forecast:* it sees +80 ± 20 of the 196 there at λ 0.5, worth some 35.

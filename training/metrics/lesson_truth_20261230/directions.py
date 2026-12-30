@@ -8,7 +8,9 @@ as a whole drops out. In Elo a root nat (a decision's KL). Beside each estimate 
 share of the known loss that it sees squared over them: what a game teaches along a true direction, up to a factor that is
 the same for all.
 
---critic DIR: a critic's estimates (harm.npz, false_NNNN.npz: critic_at.py), alone and averaged with the players' own.
+--critic DIR: a critic's estimates (harm.npz, false_NNNN.npz, as tools/critic.py writes them), alone and averaged with the
+players' own; and if it was asked before and right after each decision, its credits by what each decision changed, both
+sides' in the order they were played, as the loop's pass weighs them (tools/pg_game_pass.py, `critic_estimates`).
 --heads SWEEPS:LAMBDA:RATE ...: the served head taught so on one half of the games and read on the other, by the loop's own
 code (wesnoth_ai/value_teaching.py). The network of round 40 for the false direction, of round 32 for the known loss.
 """
@@ -102,7 +104,11 @@ class Games:
         first = self.at[:, 0]
         self.of_game, self.z = self.game[first], self.result[first]
         self.rho = np.where(self.on, np.expm1(ratio)[self.at], 0.0)
-        self.before = np.concatenate([np.zeros((len(self.n), 1)), np.cumsum(self.rho, 1)], 1)
+        # both sides' decisions of a game in the order they were played, for changes that are side 1's chances
+        length = np.bincount(self.game, minlength=self.games)
+        self.all_on = np.arange(length.max())[None] < length[:, None]
+        self.all_rho = np.zeros(self.all_on.shape)
+        self.all_rho[self.all_on] = np.expm1(ratio) * self.sign
 
     def seen(self, v: np.ndarray, both: bool = True) -> np.ndarray:
         """What the credits count from: the side's estimate, or its mean with the other side's latest one."""
@@ -116,22 +122,33 @@ class Games:
         return np.where(self.on, np.where(last, self.z[:, None], later) - m, 0.0)
 
     def reading(self, m: np.ndarray) -> Dict[str, np.ndarray]:
-        """Per game the sums of rho times the credit by lambda and times the changes by lag; the credits' mean squares."""
-        d, by_lam, squares = self.changes(m), [], []
-        for lam in LAMS:
-            w, total = np.zeros(len(d)), np.zeros(len(d))
-            square = 0.0
-            for t in reversed(range(d.shape[1])):
-                w = (d[:, t] + lam * w) * self.on[:, t]
-                total += w * self.rho[:, t]
-                square += float(w @ w)
-            by_lam.append(total)
-            squares.append(square / self.on.sum())
-        t = np.arange(d.shape[1])
-        by_lag = [(d * (self.before[:, np.maximum(t - lo + 1, 0)] - self.before[:, np.maximum(t - hi + 1, 0)])).sum(1)
-                  for lo, hi in LAGS]
-        return {"games": np.stack([np.bincount(self.of_game, x, self.games) for x in (*by_lam, *by_lag)]),
-                "squares": np.array(squares), "error": float(np.mean((self.z[:, None] - m)[self.on] ** 2))}
+        """Per game the sums of rho times the credit by lambda and times the changes by lag; the credits' mean squares. `m`: what
+        the credits of each game-side count from (`seen`)."""
+        return {**along(self.changes(m), self.rho, self.on, self.of_game, self.games),
+                "error": float(np.mean((self.z[:, None] - m)[self.on] ** 2))}
+
+    def reading_of(self, said: np.ndarray) -> Dict[str, np.ndarray]:
+        """The same for what a critic said before and right after each decision, [2, decisions], from its side's view."""
+        d = np.zeros(self.all_on.shape)
+        d[self.all_on] = (said[1] - said[0]) * self.sign
+        return {**along(d, self.all_rho, self.all_on, np.arange(self.games), self.games),
+                "error": float(np.mean((self.result - said[0]) ** 2))}
+
+
+def along(d: np.ndarray, rho: np.ndarray, on: np.ndarray, of_game: np.ndarray, games: int) -> Dict[str, np.ndarray]:
+    """`Games.reading` for the changes `d` of some rows of decisions (`on`: which places are one)."""
+    before, by_lam, squares = np.concatenate([np.zeros((len(d), 1)), np.cumsum(rho, 1)], 1), [], []
+    for lam in LAMS:
+        w, total, square = np.zeros(len(d)), np.zeros(len(d)), 0.0
+        for t in reversed(range(d.shape[1])):
+            w = (d[:, t] + lam * w) * on[:, t]
+            total += w * rho[:, t]
+            square += float(w @ w)
+        by_lam.append(total)
+        squares.append(square / on.sum())
+    t = np.arange(d.shape[1])
+    by_lag = [(d * (before[:, np.maximum(t - lo + 1, 0)] - before[:, np.maximum(t - hi + 1, 0)])).sum(1) for lo, hi in LAGS]
+    return {"games": np.stack([np.bincount(of_game, x, games) for x in (*by_lam, *by_lag)]), "squares": np.array(squares)}
 
 
 def taught_on(games: Games, start: Path, sweeps: int, lam: float, lr: float) -> Callable[[torch.Tensor], np.ndarray]:
@@ -160,14 +177,16 @@ def taught_on(games: Games, start: Path, sweeps: int, lam: float, lr: float) -> 
     return read
 
 
-Estimate = Callable[[str, int, Games], np.ndarray]      # (direction, half, the games to read) -> what the credits count from
+Estimate = Callable[[str, int, Games], np.ndarray]      # (direction, half, the games to read) -> what the credits count from,
+                                                        # or what a critic said before and after each decision
 
 
 def table(name: str, sets: Dict[str, List[Games]], estimate: Estimate, first: Dict[str, np.ndarray]) -> str:
     """One estimate's lines. `first` keeps the first one's readings, which the later ones are compared with."""
     out, share = [name], None
     for which, halves in sets.items():
-        got = [g.reading(estimate(which, i, g)) for i, g in enumerate(halves)]
+        got = [(g.reading if x.shape[0] != 2 else g.reading_of)(x) for g, x in
+               ((g, estimate(which, i, g)) for i, g in enumerate(halves))]
         weights = np.array([g.on.sum() for g in halves], float)
         games = np.concatenate([r["games"] for r in got], 1)
         squares = np.average([r["squares"] for r in got], axis=0, weights=weights)
@@ -188,7 +207,7 @@ def table(name: str, sets: Dict[str, List[Games]], estimate: Estimate, first: Di
 
 
 def critics_of(folder: Path, which: str, games: Games) -> Dict[str, np.ndarray]:
-    """Per critic its estimate at each decision of the games, from its side's view."""
+    """Per critic its estimate at each decision of the games, from its side's view ("after": the one right after it)."""
     held: Dict[str, List[np.ndarray]] = {}
     for part, names, _ in games.parts:
         with np.load(folder / ("harm.npz" if which == "harm" else f"false_{part.number:04d}.npz")) as f:
@@ -236,7 +255,10 @@ def main() -> None:
     say(table("served, its own side's", sets, lambda which, i, g: g.seen(g.v, both=False), first))
     if a.critic:
         read = {(which, i): critics_of(a.critic, which, g) for which, gs in sets.items() for i, g in enumerate(gs)}
-        for critic in sorted(next(iter(read.values()))):
+        for critic in sorted(set(next(iter(read.values()))) - {"after"}):
+            if critic == "critic" and "after" in next(iter(read.values())):
+                say(table("critic, by what each decision changed", sets,
+                          lambda which, i, g: np.stack([read[which, i]["critic"], read[which, i]["after"]]), first))
             say(table(f"critic {critic}", sets, lambda which, i, g: g.seen(read[which, i][critic], both=False), first))
             say(table(f"critic {critic} with the served, both sides'", sets,
                       lambda which, i, g: 0.5 * (g.seen(read[which, i][critic], both=False) + g.seen(g.v)), first))

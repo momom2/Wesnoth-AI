@@ -81,3 +81,6 @@ more* this line starts from round 48's network with steps as above. *Under 0* it
 
 - **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.
 - **2,000 games took 485 s to play** (round 1, 19:59 to 20:07, 96 games of a set at once).
+- **Round 1 keeps rule 1** (its pass 21:18 to 21:29): the replay's KL is 1.9e-5 of the 1e-4 allowed, 33% of the rows went on, the step reads a KL of 0.0106 for the 0.0108 asked, no gradient overflowed.
+- **The round took 1,163 s:** 485 s of play, 673 s of pass (566 s for its 635,828 decisions, 65 s for the natural step, 3.5 s to teach the head), 5 s for the step. The forecast was 1,050 s.
+- The head's squared error on the games that it learned from went from 0.671 to 0.624.
