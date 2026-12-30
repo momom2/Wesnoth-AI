@@ -149,7 +149,8 @@ from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner,
     below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
-    display_resets_since, keep_awake, log, require_visible_gpu, reset_reason, run_match, run_tool, write_stop,
+    display_resets_since, keep_awake, log, put_in_place, require_visible_gpu, reset_reason, run_match, run_tool,
+    write_stop,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 from scripts.mode_driver import ModeDriver  # noqa: E402
@@ -240,10 +241,15 @@ def _read_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
-def _write_json(path: Path, obj) -> None:
+def _write_whole(path: Path, text: str) -> None:
+    """Whole or not at all, also through a power cut: half a file, or half a line, would fail every later start."""
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    tmp.write_text(text, encoding="utf-8")
+    put_in_place(tmp, path)
+
+
+def _write_json(path: Path, obj) -> None:
+    _write_whole(path, json.dumps(obj, indent=1) + "\n")
 
 
 class Loop:
@@ -502,9 +508,9 @@ class Loop:
                     "overflows": (reading["loss_scale"] or {}).get("overflows"),
                     **({"decided": tally(d.glob("games_*/game_*.json"))} if self.a.stop_decided else {}),
                     "play_seconds": round(play_s), "pass_seconds": round(pass_s), "warning": why}
-            if not any(p["round"] == k for p in self.progress()):     # a step run again writes no second line
-                with open(self.out / "progress.jsonl", "a", encoding="utf-8") as f:
-                    f.write(json.dumps(line) + "\n")
+            rounds = self.progress()
+            if not any(p["round"] == k for p in rounds):     # a step run again writes no second line
+                _write_whole(self.out / "progress.jsonl", "".join(json.dumps(p) + "\n" for p in [*rounds, line]))
             self.steps.mark(part)
             why = self.a.stop_decided and too_sure([p["decided"] for p in self.progress() if p.get("decided")],
                                                    self.a.stop_decided)

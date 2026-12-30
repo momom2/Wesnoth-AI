@@ -165,6 +165,23 @@ def test_a_round_plays_passes_and_steps_and_a_match_reads_every_second(tmp_path)
     assert past_of_round_4["step"] in (0, 2)
 
 
+def test_a_power_cut_while_a_round_is_written_down_leaves_the_rounds_before(tmp_path, monkeypatch):
+    out = _loop(tmp_path, FakeTools(), "--max-rounds", "1")
+    assert out.run() == 0
+    first = (out.out / "progress.jsonl").read_text(encoding="utf-8")
+
+    def cut(part, path):
+        part.write_text(part.read_text(encoding="utf-8")[:-40], encoding="utf-8")
+        raise KeyboardInterrupt
+    monkeypatch.setattr(sl, "put_in_place", cut)
+    with pytest.raises(KeyboardInterrupt):
+        _loop(tmp_path, FakeTools(), "--max-rounds", "2").run()
+    monkeypatch.undo()
+    assert (out.out / "progress.jsonl").read_text(encoding="utf-8") == first
+    again = _loop(tmp_path, FakeTools(), "--max-rounds", "2")
+    assert again.run() == 0 and [p["round"] for p in again.progress()] == [1, 2]
+
+
 def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_used(tmp_path):
     """--lam and --both-estimates go to the pass. A round's line carries
     what its pass recorded: a pass run before a stop keeps the settings it
