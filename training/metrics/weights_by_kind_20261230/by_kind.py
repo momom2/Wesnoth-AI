@@ -5,7 +5,7 @@
 
 Every weight matrix's gradient, whole or a part (by kind of row, by faction, by stretch of the game), is scaled to its own noise by its two sides over the rounds (the step's metric, damped by 0.1).
 Then the products of two different rounds are signal, a round's with itself signal and noise, and a round's step gains as signal squared
-over noise.
+over noise. A vector for each hex of each map, added to the layers' input, is read in the same units: it adds its signal and its noise to theirs.
 """
 import sys
 from pathlib import Path
@@ -69,6 +69,21 @@ FORMS = {"whole": lambda f, s, k: 0,                                      # the 
 OF_ONE_WEIGHT = ("whole", "by kind of row", "by faction")                # printed for each of the four weights of a layer too
 
 
+def hexes(files):
+    """{by map | by map and side: the products of each one's hexes' vectors [hexes, width]}."""
+    span, by = 64, {}
+    for r, f in enumerate(files):
+        vectors = f["places"].float() * (f["place_scale"] / f["game_sides"])
+        board, hex_ = f["place_codes"] // span ** 2, f["place_codes"] % span ** 2
+        for b, (name, side) in enumerate(f["boards"]):
+            at = board == b
+            for key in ((name,), (name, side)):
+                X = by.setdefault(key, torch.zeros(len(files), span ** 2, vectors.shape[1]))
+                X[r].index_add_(0, hex_[at], vectors[at])
+    done = {key: products(X[:, X.abs().amax((0, 2)) > 0]) for key, X in by.items()}
+    return {"by map": [P for k, P in done.items() if len(k) == 1], "by map and side": [P for k, P in done.items() if len(k) == 2]}
+
+
 def read(folder: Path, first: int, last: int) -> None:
     kept = [folder / f"parts_round_{k:04d}.pt" for k in range(first, last + 1)]
     print("not there:", ", ".join(p.name for p in kept if not p.exists()) or "none")          # a pass that took up a save writes none
@@ -89,6 +104,10 @@ def read(folder: Path, first: int, last: int) -> None:
                 for weight in ("", n.split(".", 4)[-1]) if form in OF_ONE_WEIGHT else ("",):
                     parts = sums.setdefault(weight, {}).setdefault(form, [0.0] * len(by))
                     parts[i] = parts[i] + P
+    whole = sums[""]["whole"]
+    for of, parts in hexes(files).items():
+        sums[""][f"the hexes' vectors {of}, alone"] = parts
+        sums[""][f"shared, and hexes' vectors {of}"] = whole + parts
     for weight, forms in sums.items():
         print(weight or "all of the layers' weight matrices")
         reading(forms, draws=400 if weight else 2000)

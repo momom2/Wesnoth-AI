@@ -1,7 +1,7 @@
-# Weights of its own for each kind of row, or for each faction: what they would bring, read from gradients (registered 2026-12-30)
+# Weights of its own for each kind of row or each faction, and a map known by heart: what they would bring, read from gradients (registered 2026-12-30)
 
 Principle 1's document for a reading, not for a run: the small network's line (`board_turn_prereg_20261229.md`) goes on as it is, and its passes keep one more file a
-round. The reading decides whether the network gets such weights. Registered at 09:19; the factions and the look at round 48 were added at 09:28, before any
+round. The reading decides whether the network gets such weights. Registered at 09:19; the factions and the look at round 48 were added at 09:28, the maps' hexes at 09:39, all before any
 round was read.
 
 ## The question
@@ -21,11 +21,16 @@ how the input is cut into rows (https://arxiv.org/abs/2410.01930), which this ne
 
 It is a loss if the kinds, or the factions, teach the same thing. Then each copy learns it from a part of the rows, with the noise of a part.
 
+**A map known by heart** is the same idea at the network's input, and cheaper still. Players know the ladder's maps hex by hex. The network adds to each row that stands on a hex a vector for the
+hex's column and one for its row, the same on every map; what a hex means on this map it must work out from the terrain around it, in every game anew. A vector of its own for each hex of each of the 21
+maps, begun at 0, would let the games on a map teach the map. It costs a look-up. On any other map it stays 0, and the network plays as it would without.
+
 ## How it is read before anything is built
 
 While the copies are equal, the gradient of a copy is the part of today's gradient that comes from its rows or games, and the parts add up to the whole. So the
 line's own passes can tell them apart (`wesnoth_ai/gradient_parts.py`, branch `exp/weights-by-kind`; the training is the same up to rounding). Kept for each round: the 32
-weight matrices of the layers by faction (six), by kind of row (hexes, the side's own units, other units, the rest) and by stretch of a side's game (its turns 1 to 3, 4 to 8, from the 9th on).
+weight matrices of the layers by faction (six), by kind of row (hexes, the side's own units, other units, the rest) and by stretch of a side's game (its turns 1 to 3, 4 to 8, from the 9th on). The gradient
+in the layers' input rows, summed over the rows that stand on a hex, is that of the hex's vector: kept by map, side and hex.
 
 `../training/metrics/weights_by_kind_20261230/by_kind.py` scales each part to its own noise. The products of two different rounds are then signal, a round's with itself is
 signal and noise, and a round's step at its best length gains as the signal squared over the noise (`../training/metrics/step_length_20261230/README.md`). It prints that gain a game
@@ -37,22 +42,22 @@ that do not meet 0.88 (0.63 to 1.05) where 1 is right.
 
 ## What is read, and what decides
 
-**Two forms decide, each for itself: four copies by kind of row, and six by the side's own faction.**
+**Three forms decide, each for itself: four copies by kind of row, six by the side's own faction, and a vector for each hex of each map** (beside the shared weights, adding its signal and its noise to theirs).
 
 - **After round 48, on rounds 33 to 48:** a gain a game of 2 or more, with 1.2 or more at the 5th percentile of the rounds drawn again: it is built at once.
 - **After round 64, on rounds 33 to 64:** 1.5 or more, with 1 or more at the 5th percentile: it is built. Under 1.2: out. Between, the parts are kept until round 96, and the 64 rounds
-  decide by the same rule.
+  decide by the same rule. For the hexes' vectors 1.3 is enough and under 1.1 is out, as they cost neither time nor a kernel.
 
-If both pass, the higher one comes first, and the reading by kind and faction together says whether the other would add to it. Games judge what is built, as they judge every change. The
-recorder goes when neither form is left.
+If more than one passes, the highest comes first, and the reading by kind and faction together says whether the other would add to it. Games judge what is built, as they judge every change. The
+recorder goes when no form is left.
 
 By kind of row it needs the products by kind on the card, in the pass and in the server, and a step that knows them: some 600 to 800 lines, and 5 to 10% of the time. By faction the pass
 learns from one faction's games at a time already, and the server would take a batch's games faction by faction.
 
-The other forms (three copies: hexes, units, the rest; copies by stretch of the game; two of these together) are looked at for ideas. One that reads better is built only
+The other forms (three copies: hexes, units, the rest; copies by stretch of the game; two of these together; hexes' vectors for each side of a map) are looked at for ideas. One that reads better is built only
 if the next 32 rounds say so too, as the best of several readings is too high by chance.
 
-**My forecast:** 1.2 for each, with a wide margin (0.5 to 2.5), and one chance in three that one of them passes.
+**My forecast:** 1.2 for each, with a wide margin (0.5 to 2.5), and two chances in five that one of them passes.
 
 ## What it costs
 
