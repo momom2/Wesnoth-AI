@@ -364,7 +364,10 @@ The user's, with dates. Ask before acting against one.
   - the loop that runs today: `pg_game_pass.py` (a group's backward
     pass; its partial saves in `pg_partial.py`; the memories the play may
     keep for it in `memory_log.py`; games that end once they are decided in
-    `decided_games.py`), `pg_adam_step.py`, and
+    `decided_games.py`), `critic.py` (the judge: a network of its own that
+    training alone uses, sees the whole board, says who is winning before and
+    after every decision, and so weighs the pass's decisions; the loop's
+    `--critic`), `pg_adam_step.py`, and
     `pg_teach.py` (the larger network's teaching from stored games, from the
     moves played or from the whole laws of a teacher read beside it; the
     averages of its weights, one of which plays the legs' matches, in

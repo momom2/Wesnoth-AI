@@ -232,6 +232,14 @@ def fitted_edge(v: Sequence[float], turns: Sequence[int], won: Sequence[float], 
     return edge
 
 
+def later_changes(changes: Sequence[float], lam: float) -> List[float]:
+    """At each place the change there and those after it, each later one counting for `lam` times the one before it."""
+    out, later = [0.0] * len(changes), 0.0
+    for t in range(len(changes) - 1, -1, -1):
+        out[t] = later = changes[t] + lam * later
+    return out
+
+
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
     """One game-side's weights in play order: generalised advantage
     estimation (Schulman et al. 2016) with no discount and the result as
@@ -248,13 +256,7 @@ def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
 
         a_t = (1 - lam) sum_{k>=1} lam^(k-1) v_{t+k}  +  lam^(T-t) z  -  v_t
     """
-    out = [0.0] * len(v)
-    after, later = float(z), 0.0
-    for t in range(len(v) - 1, -1, -1):
-        later = (after - v[t]) + lam * later
-        out[t] = later
-        after = v[t]
-    return out
+    return later_changes([after - now for now, after in zip(v, [*v[1:], float(z)])], lam)
 
 
 # ---------------------------------------------------------------------------
