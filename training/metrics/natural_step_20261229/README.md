@@ -398,3 +398,15 @@ at 1.12 by the first reading and +1.5 by the second; products over half as many 
   the readers, products beyond four add nothing that other rounds share, and six more cost 6% of a round. My forecast of +1.5 for eight was wrong.
 - *Products over 8 game-sides* do as well (+0.5 ± 1.0 for four of them) and would save 2% of a round. Not told apart by this, so nothing changes.
 - **One product alone is not enough:** over all 47 rounds (the metric rebuilt as the line had it) it reads 10.5 ± 0.9 where the steps as taken read 13.4 ± 1.0, 2.85 ± 0.53 less.
+
+### Asked again under the judge's lesson (registered at 00:51 on December 31, before its reading)
+
+The players' lesson was nearly all noise (its square 290 times the part that rounds share), so a better solution of its step mostly fitted noise. The judge's is not: 2.3 times over rounds 2 to 4 of `small_quick`
+(`../lesson_truth_20261230/README.md`, "Noise, agreement and truth"). And there each product still adds as much to the gradient's product with the solution as the one before: 0.56, 1.39, 2.13, 2.79 in round 3.
+
+**The test,** some 10 minutes of the card after round 5: the gradients of rounds 4 and 5 of `small_quick`, each solved with 12 products over 16 game-sides, round 5's also over 8. The metric is told by 24 groups of the round's games under weights of a random sign,
+which the Fisher matrix allows. The solutions with 0 to 12 products are brought to a KL of 0.05 on 24 game-sides that gave none, and **what counts is what the gradients of the other rounds of 2 to 5 read of them,** in Elo a root nat: four products' steps read about 210.
+Other rounds' noise is worth some ±5 in it.
+
+**What decides:** a round's gain goes as that reading squared, and a product costs 12 s, of some 1,520 s in a round of 2,000 games and some 500 in one of 500. The number of products with the largest reading squared over the round's time is taken from the next departure on,
+if it is worth 1.05 of four products or more. *My forecast:* eight products read 1.10 times what four do.
