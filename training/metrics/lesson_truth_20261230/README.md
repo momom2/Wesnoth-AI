@@ -140,6 +140,18 @@ rounds 41, 43, 45 and 47):
 
 **The way back over drawn rows** costs next to nothing: at `--rows-under 0.01` 12% of the rows go on, and the draw adds 0.65% to the noise of a step's gradient (`result/judge_speed.txt`).
 
+**It learns from the current games, and says more of their results than the players do:** over rounds 34 to 40, each read before it is learned from, its squared error is 0.51 to 0.54 where the players' own estimate has 0.62 to 0.64, 14 to 18% less.
+
+**The known loss, after round 40** (22:11, `result/judge_after40_loss.txt`; games say +196 ± 21):
+
+| credits along a side's own decisions | λ 0 | 0.5 | 0.8 | 0.9 | 0.95 |
+|---|---|---|---|---|---|
+| what it sees | **+120 ± 7** | +118 ± 8 | +108 ± 12 | +103 ± 17 | +104 ± 24 |
+| the credits' mean square | 0.0058 | 0.0073 | 0.0145 | 0.0262 | 0.0490 |
+| what a game teaches along it (at least 10 is asked) | **65** | 49 | 21 | 10.5 | 5.8 |
+
+It sees more of the loss than the judge that it started from (+103 ± 8 at λ 0), with a quarter less noise. Today's lesson (the players' estimates at λ 0.95) stands at 3.4. The false direction is read from rounds 41 to 48 next.
+
 ### A reading once the turn is over
 
 Found and written on December 30 at 22:00, while the test above ran (`turn_ends.py`, `result/turn_ends.txt`, the judge `more` on the known loss's games).
@@ -153,6 +165,10 @@ So the judge reads the board once more when a turn is over, from the view of the
 it, both in one view, plus λ times less at each step the same for the later ones, both sides' in the order played.
 
 *The test above stands as it is written,* with credits along a side's own decisions. The new form is read along the known loss before it goes into the loop.
+
+**Fewer rows** (written at 22:10, before the test). Of the 1,633 rows of a turn that the judge reads, 897 are hexes within 5 of a change, read again at each decision (counted on 8 games of `small_quick`'s round 1). The policy needs them to choose a target; the judge is asked for one number. With
+those within 1 alone a turn has 909 rows. *The test:* the judge as it stands after round 48 goes over `small_quick`'s round 1 in both forms, in the same order, and reads the known loss after it. The cheaper form is taken if its squared error on those 2,000 games is no more than 0.005 higher and
+it sees at least nine tenths as much of the loss at λ 0.5.
 
 ### Is it sight, or only strangeness?
 
