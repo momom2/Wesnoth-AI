@@ -1,6 +1,6 @@
 # How long a round's step may be: what the rounds' agreement says
 
-*Written on 2026-12-30 at 08:35, while the noise match below was being played and before its result was read.*
+*Written on 2026-12-30 at 08:33, while the noise match below was being played and before its result was read (commit 06962257). Its result is at the end.*
 
 A step along a round's lesson gains a sqrt(KL) - c KL Elo: a is the slope that it begins with, c what a nat of it costs, since nearly all
 of a step is noise. The best KL is (a / 2c)^2.
@@ -23,7 +23,7 @@ contradict each other take steps that are too long. That needs no price of noise
 | line | rounds | KL a step | the pairs read, Elo a root nat |
 |---|---|---|---|
 | `small_fifth` | 1 to 32 | 0.0030 | 12.6 ± 3.8 |
-| **the same without round 1's step** | 2 to 32 | 0.0030 | **15.5 ± 2.5** |
+| **the same without round 1's step** (`pairs.py`; 15.5 with the steps weighed like the readers, the figure used below) | 2 to 32 | 0.0030 | **15.7 ± 2.5** |
 | `small_main` | 1 to 21 | 0.0020, the last four 0.011 | 16.6 ± 2.5 |
 | `small_ends` | 1 to 20 | 0.0046 | 12.1 ± 8.2 |
 
@@ -58,3 +58,16 @@ most over 96 rounds (`course.py`, `result/course.txt`):
 **What judges the longer steps:** after round 64, 1,600 games against round 32's network, both sampling. At +9 or more the line goes on with
 them; under it the KL goes back to 0.003 and the cause is looked for. Read besides: the pairs of rounds 33 to 64. They must fall by 2c times the
 difference of the roots, 12 at 134 Elo a nat from 0.003 to 0.010, and tell c a third time.
+
+## Result (08:41)
+
+The network with the noise wins 642 of 1,600: **-69.5 ± 8.9 Elo**, -67.8 ± 8.2 with the dice's luck taken out, where -68 was forecast. **A nat costs 136 ± 17 Elo at
+this network,** 133 ± 16 with the dice out.
+
+- With the older reading weighed in that is 141, or 137. The rule's border is 140, and I had not said beforehand which of the two counts. It hardly matters: at the border a KL
+  of 0.006 and one of 0.010 gain the same over 96 rounds.
+- **The line goes on with 0.010.** Over the 32 rounds until its next match that is worth 48 Elo by the model, 0.006 is worth 45 and 0.003 38; and the longer step tells the price
+  once more.
+- **Forecast for round 64 against round 32: +34 ± 9.** The model promised 38 for the first 32 rounds, and the two matches gave 28 ± 7 (dice out, both together), three quarters of it; the
+  slope falls a little as the network learns.
+- **The pairs of rounds 33 to 64 should read about 0,** ± 2.5: a step of 0.010 has the best length then.

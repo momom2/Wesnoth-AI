@@ -161,3 +161,12 @@ What this line changed is taken back where nothing speaks for it, and what was m
 - **As it goes** (begun on December 29 at 23:27; what follows decides nothing before round 32):
   - *After round 16 (03:50 on December 30):* **+223.5 ± 10.5** against the reference (1,254 of 1,600), where its start has +199.5 ± 10.2 on the same seeds (1,215). With the dice's luck taken out +230.1 ± 9.5 and +201.4 ± 8.9: a gain of 29 ± 13.
   - Sixteen rounds in 3 h 56, 14.7 minutes each: 1,800 game-sides and 304,000 to 330,000 decisions a round, every step between 0.0029 and 0.0031 nats, no game failed.
+  - ***After round 32 (08:07 to 08:24 on December 30): the lesson teaches.*** Round 32's network against the line's start, 1,600 games, both sampling: 865 won, **+28.3 ± 8.7 Elo**, and
+    +25.8 ± 7.9 with the dice's luck taken out. The bar was +9, my forecast +18 ± 9. **So the line goes on, and the larger network's own games begin with these settings.**
+  - Against the reference 1,266 of 1,600, **+231.3 ± 10.7**, where the start has +199.5 ± 10.2 on the same seeds; dice out +235.9 ± 9.5 and +201.4 ± 8.9, a gain of 34.5 ± 13.0. It is the first line in the
+    turn form whose gain within the family shows against the reference too.
+  - *The steps, read by the other rounds' gradients:* 15.7 ± 2.5 Elo a root nat without round 1's, whose reading of -85 has an error of 32. That is less than a step begins with, by what its length costs, so
+    the steps are too short (`training/metrics/step_length_20261230/README.md`).
+- **Departure 1 of this line (08:45 on December 30, before round 33): steps of a KL of 0.010, not 0.003.** Nothing else changes. A network with nothing added but the noise of this line's own steps
+  loses 69.5 ± 8.9 Elo at a KL of 0.51, so a nat costs 137 ± 15 with the older reading, and the best length now is about 0.012. *What decides:* after round 64, 1,600 games against round 32's network, both
+  sampling; at +9 or more it goes on so, under it the KL goes back to 0.003 and the cause is looked for. *My forecast:* +34 ± 9, and the pairs of rounds 33 to 64 at 0 ± 2.5.

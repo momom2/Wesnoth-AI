@@ -4755,10 +4755,12 @@ session to read it.
       natural step of the policy a round, by four products over eight games each;
       Adam at 2e-5 moves the value head alone. Items 21 and 22 on the rate no
       longer apply.
-      - **The step's KL is 0.002 a decision,** the best length if a round's lesson
-        climbs 16 Elo a root nat, and nine tenths as good as the best if it climbs
-        23 (`docs/design_constants.md`, "The natural step's KL"). It stays until
-        the match after round 16: a dozen rounds tell their slope too poorly.
+      - **The step's KL is 0.002 a decision.** At 137 Elo a nat of noise that is the best
+        length for a step that begins with 12 Elo a root nat, and nine tenths as good as
+        the best for one that begins with 18 (`docs/design_constants.md`, "The natural
+        step's KL"). I expect 17, if some 300 Elo are left to gain in its shape and
+        its steps are as noisy as the small network's. It stays until the match after
+        round 16.
       - A round should take about 100 minutes: 17 of play, 70 of its pass, 11 of
         the natural step.
       - **What decides whether it learns:** after round 16 its network plays 1,600
@@ -4766,12 +4768,12 @@ session to read it.
         Under 0, the session looks for the cause before more rounds are played.
         Matches against the reference every 16
         rounds.
-      - **An earlier sign, which decides nothing:** how much a round's step climbs by
-        the gradients of the other rounds, in Elo a root nat. *Expected:* about 30,
-        if this network has some 300 Elo left to gain in its shape; by the noise of
-        500 games the error is 10 after 8 rounds and 5 after 16. The small network's
-        lines read 16.6 ± 2.5 and 12.1 ± 8.3
-        (`docs/design_constants.md`, "The natural step's KL").
+      - **What tells the length later:** how much the other rounds' gradients read of
+        a round's step, in Elo a root nat. It is 0 at the best length, above it when
+        the steps are too short (corrected on December 30, 08:45, before any of these
+        rounds: I had taken it for the slope itself, and had expected 30).
+        *Expected:* about 5; by the noise of 500 games the error is 10 after 8 rounds,
+        5 after 16 and 2.5 after 32 (`training/metrics/step_length_20261230/pairs.py`).
     - **A ruling taken up again.** On 2026-12-09 the user turned down teaching from
       the small network's move probabilities: "No, let's keep things uncomplicated
       for now." On 2026-12-28 they asked for every gain in the training's

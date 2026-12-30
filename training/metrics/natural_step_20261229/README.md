@@ -355,3 +355,10 @@ is carried (`wesnoth_ai/natural_step.py`).
 **To check on the card before a run takes it up:** the pass of a round of the line `small_fifth`, taken again by this code: the
 same gradient to the bit, the step's KL within a tenth of what is asked, and a gain by the products at least that of the line's own
 step (`gains`' last number).
+
+**First, main's lesson with the metric still carried from round to round** (90129620, 0.73.0; 2026-12-30, 08:28), on round 2: the same gradient
+to the bit in all 140 tensors. The step is 1% of its length apart from the line's own, where I had expected the same bits; its KL is 0.00305 against 0.00304,
+its gain by the products 258.5 against 258.7. *Why:* a product with the policy's curvature is the difference of two gradients at nearby
+networks, and main's code adds the change to the weights in another order of roundings than the line's. On the card, whose weights are float16, that alone
+moves a product by 4% of its length (0.007% on the processor in float32), while each code repeats its own products to the bit. In squares, which count,
+it is a five-hundredth.

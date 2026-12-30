@@ -44,7 +44,7 @@ defended by experiment, the experiment goes in BACKLOG.md.
 - [`_T_CRIT` (tools/plan_tournament.py)](#_t_crit--2-337-3-20-4-172-5-161-toolsplan_tournamentpy)
 - [Search tempo bonus: `tempo_bonus`](#search-tempo-bonus-tempo_bonus-2026-09-04-default-is-00)
 - [Activation bytes per token (tools/sequence_timing.py)](#activation-bytes-per-token-toolssequence_timingpy-2026-10-13)
-- [The natural step's KL](#the-natural-steps-kl-0003-2026-12-29)
+- [The natural step's KL](#the-natural-steps-kl-0010-2026-12-30)
 
 ---
 
@@ -408,19 +408,21 @@ memory. Too high keeps fewer: slower, never wrong. Whichever figure is
 used, the numbers trained are the same (the recomputation restores the
 random state its forward drew from).
 
-## The natural step's KL: 0.003 (2026-12-29)
+## The natural step's KL: 0.010 (2026-12-30)
 
-`scripts/simple_loop_local.py --natural-kl 0.003`, for rounds of 1,000 games of the small network. A step of KL x a decision
-along a round's lesson gains a sqrt(x) - c x Elo:
+`scripts/simple_loop_local.py --natural-kl 0.010`, for rounds of 1,000 games of the small network. A step of KL x a decision
+along a round's lesson gains a sqrt(x) - c x Elo (`training/metrics/step_length_20261230/README.md`):
 
-- a, the lesson's slope in Elo a root nat, is read by the gradients of other rounds: 16.6 ± 2.5 over the line `small_main`,
-  12.1 ± 8.3 over `small_ends`, and 20 is expected since the estimates know the opponent (`docs/board_turn_prereg_20261229.md`).
-- c = 182 ± 52 Elo a nat, what a step costs that is only noise: two networks with noise steps of a known KL, 1,600 games each
-  (`training/metrics/natural_step_20261229/README.md`).
+- a is the slope that it begins with, in Elo a root nat. The gradients of the line's other rounds read a - 2c sqrt(x) of it: 15.5 ± 2.5 over
+  rounds 2 to 32 of `small_fifth` at x = 0.003, so a is 30.
+- c = 137 ± 15 Elo a nat, what a step costs that is only noise: networks moved by such noise to a known KL, at the old loop's level (182 ± 52,
+  four matches of 800 games) and at this line's (133 ± 16, 1,600 games).
 
-The gain is largest at x = (a / 2c)^2, which is 0.0030 for a = 20, and is a^2 / 4c there, 0.55 Elo a round. Between slopes of
-12 and 24 a KL of 0.003 loses at most 0.1 Elo a round against the best one. The gain is flat around the best: a step of half or twice that KL keeps 0.91 or 0.83 of it. For another size of round a goes
-with the root of its game-sides while the lesson is mostly noise, and so the KL with their number.
+The gain is largest at x = (a / 2c)^2, 0.012 at first, and less as the network learns: over the next 96 rounds 0.006 to 0.010 come within 3% of the
+best course. **At the best length the rounds read 0 of each other's steps:** above it the steps are too short, under it too long. For another size of round
+a goes with the root of its game-sides while the lesson is mostly noise, and so the KL with their number.
+
+Until 2026-12-30 it was 0.003: what the other rounds read had been taken for a itself.
 
 ## How long an edge lasts: `EDGE_TURNS = 9.0` (2026-12-29)
 

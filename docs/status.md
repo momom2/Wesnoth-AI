@@ -70,7 +70,7 @@ where things stand.
     against round 1,040's network (848 of 1,600 games), where Adam had gained
     nothing from them (`training/metrics/natural_step_20261229/`). Networks
     moved by nothing but such steps' noise lose 182 ± 52 Elo a nat of it (four
-    matches of 800 games), which sets how long a step may be. It took Adam's place for eight rounds
+    matches of 800 games; 133 ± 16 at the level of the last line below), which sets how long a step may be. It took Adam's place for eight rounds
     from round 32's network (`docs/natural_step_prereg_20261229.md`), and is now
     corrected by products with the policy's own curvature. Solved so along all that the
     old loop's and the test's gradients told, one step more plays **+30.9 ± 8.7 Elo** against
@@ -91,11 +91,18 @@ where things stand.
     Two flaws of the lesson, both mine, were mended on the way: the pass learned
     from a draw of the turns, which made the memory's part of the gradient count thousands
     of times in rare games, and the win estimates took a past self for an equal.
-  - **Running since that evening, for the night** (same document, "The same weights in the
-    old view"): the same start in the old view, which plays 16 ± 8 Elo better so, the mended
-    lesson, the user's fifth of games against the past, shorter steps. After round 16 it
-    reads +223 ± 11 against the reference, its start +199 ± 10. A match against its start after
-    round 32 decides whether the small network goes on; the larger network does not wait.
+  - **The mended lesson teaches** (the line `small_fifth`, since that evening; same document,
+    "The same weights in the old view"): the same start in the old view, which plays 16 ± 8 Elo
+    better so, and the user's fifth of games against the past. **After 32 rounds, 8 h 40, its network
+    beats its start by +28 ± 9 Elo** (865 of 1,600; the bar was +9) **and reads +231 ± 11
+    against the reference,** by sampling, where the start has +199 ± 10: with the dice's luck
+    taken out a gain of 35 ± 13. So the small network goes on, and the larger one's own games will
+    begin with this lesson.
+  - **Its steps were too short** (`training/metrics/step_length_20261230/README.md`). The rounds' gradients
+    still agree with each other's steps, and they would not at the best length. A network
+    moved by nothing but the noise of the line's own steps loses 69.5 ± 8.9 Elo at a KL of 0.51, so the
+    best KL a round is about 0.012 now. From round 33 on it is 0.010 in place of 0.003,
+    worth about a quarter more Elo a round; a match after round 64 judges it.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table
     of distances in its attention would teach, or marks of the hexes that each side can
     reach, was read from the gradients of 4,500 games: nothing beyond chance. The marks

@@ -1,0 +1,9 @@
+each step by the other rounds: 1:-85 2:25 3:12 4:16 5:17 6:21 7:25 8:26 9:9 10:4 11:19 12:20 13:17 14:14 15:15 16:4 17:10 18:22 19:16 20:22 21:13 22:9 23:19 24:23 25:10 26:18 27:12 28:24 29:19 30:14 31:11 32:6
+the scatter of a step's readers: 180 29 38 29 44 38 34 36 37 37 32 28 31 25 21 21 36 28 31 31 32 27 30 27 25 25 27 26 20 25 24 21
+grad_bank_small_fifth, 32 rounds of 1 to 32, KL 0.0030: the pairs read 12.6 ± 3.8 (rounds drawn again; 2.0 with their signs turned at random); by later rounds 10.0, by earlier 15.3; a round's own step 7033
+each step by the other rounds: 2:24 3:10 4:17 5:15 6:19 7:24 8:26 9:9 10:5 11:21 12:20 13:18 14:14 15:14 16:3 17:9 18:22 19:17 20:21 21:13 22:8 23:19 24:23 25:12 26:17 27:11 28:23 29:19 30:14 31:12 32:5
+the scatter of a step's readers: 29 38 29 44 37 35 37 38 37 31 28 30 25 21 22 37 29 31 31 32 27 30 27 24 25 27 25 20 25 24 21
+grad_bank_small_fifth, 31 rounds of 2 to 32, KL 0.0030: the pairs read 15.7 ± 2.5 (rounds drawn again; 1.6 with their signs turned at random); by later rounds 16.3, by earlier 15.1; a round's own step 7029
+each step by the other rounds: 1:24 2:9 3:-6 4:-22 5:35 6:9 7:25 8:30 9:18 10:-8 11:30 12:-4 13:3 14:28 15:5 16:6 17:35 18:7 19:4 20:14
+the scatter of a step's readers: 112 149 255 269 54 147 42 83 286 281 318 48 75 97 34 60 34 32 23 33
+grad_bank_small_ends, 20 rounds of 1 to 20, KL 0.0046: the pairs read 12.1 ± 8.2 (rounds drawn again; 4.8 with their signs turned at random); by later rounds 13.8, by earlier 10.6; a round's own step 8996
