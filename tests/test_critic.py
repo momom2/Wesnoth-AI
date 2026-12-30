@@ -180,6 +180,18 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     assert [(r["name"], r["steps"], r["taught"]) for r in rows] == [("one", 4, True), ("two", 4, False)]
 
 
+def test_a_critic_may_go_on_with_another_distance_for_the_hexes_it_reads_again(tmp_path):
+    from tools.critic import main, open_game
+    s = _suite()
+    main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--near", "2",
+          "--games", "1", f"one={s.paths[0].parent}"])
+    ck = torch.load(tmp_path / "critic.pt", weights_only=True)
+    assert (s.ck["turn_form"], ck["turn_form"]) == (1, 2)
+    farther = open_game(s.paths[0], ck)
+    assert sum(t.rows for t in farther.turns) > sum(t.rows for t in s.games[0].turns)
+    assert [t.decisions for t in farther.turns] == [t.decisions for t in s.games[0].turns]
+
+
 def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
     """A decision weighs what the critic said after it less what it said before,
     and so for the later ones of both sides, each lam times less; side 2's with

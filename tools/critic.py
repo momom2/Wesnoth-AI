@@ -419,6 +419,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
                          "the chance of its length over it (0: over every row)")
+    ap.add_argument("--near", type=int, default=None, metavar="RADIUS",
+                    help="how far from a change the hexes are read again (wesnoth_ai/turn_rows.py), 1 at least; its network goes on so "
+                         "(default: as it is)")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--fp32", action="store_true")
@@ -432,8 +435,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
-    critic = Critic(torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True),
-                    torch.device(a.device), config)
+    checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
+    if a.near is not None:
+        if a.near < 1:
+            ap.error("--near is 1 at least")
+        checkpoint["turn_form"] = a.near
+    critic = Critic(checkpoint, torch.device(a.device), config)
     if start.is_dir():
         critic.take_up(torch.load(start / "state.pt", map_location="cpu", weights_only=True))
     pool = None
