@@ -1,0 +1,19 @@
+800 games, 20632 decisions, one of each turn; 1.0000 of them read whole; KL 0.004936, from the drawn ones 0.004639, from the others 0.004721
+the move played, against what was said before it             +64.1 ±  26.5   (reading / error)²     5.9   mean square x 1e6    18.708
+with 1 more drawn, each against the mean of all              +84.2 ±  23.8   (reading / error)²    12.5   mean square x 1e6    13.912
+                                                           less the move alone +20.1 ± 26.9
+with 2 more drawn, each against the mean of all              +95.0 ±  17.3   (reading / error)²    30.1   mean square x 1e6     7.988
+                                                           less the move alone +30.8 ± 24.6
+with 4 more drawn, each against the mean of all              +94.5 ±  14.7   (reading / error)²    41.3   mean square x 1e6     5.545
+                                                           less the move alone +30.3 ± 25.1
+with 8 more drawn, each against the mean of all             +105.2 ±  12.6   (reading / error)²    69.9   mean square x 1e6     3.887
+                                                           less the move alone +41.0 ± 24.5
+the 8 drawn alone, without the one played                   +111.8 ±  12.9   (reading / error)²    75.1   mean square x 1e6     4.068
+the move played, against the mean of the drawn ones          +62.0 ±  23.7   (reading / error)²     6.8   mean square x 1e6    14.753
+what the judge says before a decision less the mean over the drawn moves: +0.0013, rms 0.0451; the drawn moves' spread at a decision 0.0311
+1 drawn: 0.32 boards more a decision, needed at 0.320 of them, of which fights 0.02
+2 drawn: 0.55 boards more a decision, needed at 0.427 of them, of which fights 0.06
+3 drawn: 0.75 boards more a decision, needed at 0.485 of them, of which fights 0.10
+4 drawn: 0.92 boards more a decision, needed at 0.524 of them, of which fights 0.15
+6 drawn: 1.23 boards more a decision, needed at 0.576 of them, of which fights 0.25
+8 drawn: 1.49 boards more a decision, needed at 0.605 of them, of which fights 0.36

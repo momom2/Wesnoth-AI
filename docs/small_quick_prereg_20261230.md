@@ -99,6 +99,9 @@ allowed; games say +1 ± 14, today's lesson +60) and still sees 89 ± 7 of a kno
 - *An early reading after round 5:* 1,600 games of its network against round 1's, both sampling. If the slope stayed as it is, the four rounds would bring +60 (9.5 + 3 · 17). *My forecast:* +45 ± 20. Under +20 the line stops there and the cause is looked for: most likely the policy would then be climbing the judge's errors.
 - *The match after round 9* (departure 2): the reckoning is +128, *my forecast* +85 ± 35. Under +45 the line stops.
 
+**4 (written at 23:52 on December 30, before round 3 began): the judge reads the hexes again within 1 of a change, not within 5.** The rule for it stood in `../training/metrics/lesson_truth_20261230/README.md` ("Fewer rows") before the reading, and it is met: the squared error is 0.0007 higher
+where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were asked. A round's judge should take some 130 s less. Nothing else changes: the network and its optimizer go on from round 2 (`turn_form` in its `critic.pt`).
+
 ## Results
 
 - **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.

@@ -114,7 +114,8 @@ where things stand.
     (`tools/critic.py`), sees half of it right after the move: by that measure a game teaches some twenty times as much. It reads
     the false direction at -12 ± 4 Elo a root nat, where games say +1 ± 14 and the lesson said +60. **And its lesson gains in
     games:** the network moved forward against back along the first round's step that it weighed reads +67 ± 9 Elo, 106 ± 14 a
-    root nat. By that the line below takes steps of a KL of 0.05 from round 3 on (its departure 3).
+    root nat. By that the line below takes steps of a KL of 0.05 from round 3 on (its departure 3). **Next, being built:** the
+    judge also weighs a few moves that were drawn and not played, which cuts the lesson's noise to a third or a fifth.
   - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`), with the
     win estimate taught by many steps a round (its departure 1). Its rounds of 2,000 games should cost some 40% less
     a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for

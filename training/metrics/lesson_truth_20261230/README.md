@@ -212,3 +212,36 @@ the turn's end, the last 800 games are worth 45 at λ 0 and 35 at λ 0.5.
 **So the judge goes into the loop, at λ 0.5:** there it keeps two thirds of what a game teaches at λ 0, with little more than half of its prejudice (-12 in place of -21 along the false direction). Its proof is games: `docs/small_quick_prereg_20261230.md`, departure 2.
 
 **In games it gains** (23:36): `small_quick`'s round 2 is the first whose moves it weighed. Its network moved forward against back along that one round's step, by a KL of 0.10 each way, won 953 of 1,600 games: +67 ± 9 Elo, 106 ± 14 a root nat, where the old lesson's 39 rounds together had read +1 ± 14.
+
+### Fewer rows for the judge: taken
+
+Two judges learned from `small_quick`'s round 1 from the same start, reading the hexes again within 5 of a change and within 1 (23:51, `result/judge_near1_loss.txt`):
+
+| hexes read again | squared error on the round | the loss at λ 0 / 0.5 / 0.8 | a game's worth there | to learn from 2,000 games |
+|---|---|---|---|---|
+| within 5 | 0.5501 | +100 ± 5 / +102 ± 6 / +102 ± 8 | 117 / 93 / 46 | 438 s |
+| within 1 | 0.5508 (+0.0007 ± 0.0003 on the same games) | +98 ± 5 / +96 ± 5 / +93 ± 8 | 124 / 89 / 42 | 310 s |
+
+The rule asked for an error at most 0.005 higher and +92 of the loss at λ 0.5: **within 1 is taken**, from `small_quick`'s round 3 on.
+
+### Moves that were considered and not played
+
+**The idea.** A decision teaches by one drawn move, the one played, and by one throw of the dice. But the judge can say what it thinks of any board, and the simulator can make the board that another move leads to. So let the player draw a few more moves from the same law, that are not
+played, and let the judge read where each leads. The decision's gradient is then the mean over all the draws of (what the judge says after it, less the mean of what it says after all of them) times the gradient of its log probability. That is right on average, whatever the judge says,
+and a move gains nothing by having been drawn. It is a policy gradient over several actions (https://arxiv.org/abs/2210.13011, https://arxiv.org/abs/1910.09093), no search: the player plays its own law.
+
+**The reading** (`not_played.py`, 23:36 to 23:43, `result/not_played.txt`): the known loss's games, 800 of them, one decision of each turn, eight moves more at each, read by the judge that had learned up to round 40. *The rule, written before it ran:* go on if (reading / error)² at
+least doubles against the played move alone.
+
+| moves drawn beside the one played | the loss, by the move's own change | (reading / error)² | mean square of a decision's share | boards more a decision |
+|---|---|---|---|---|
+| none | +64 ± 27 | 5.9 | 18.7 | 0 |
+| 1 | +84 ± 24 | 12.5 | 13.9 | 0.32 |
+| 2 | +95 ± 17 | 30 | 8.0 | 0.55 |
+| 4 | +95 ± 15 | 41 | 5.5 | 0.92 |
+| 8 | +105 ± 13 | 70 | 3.9 | 1.49 |
+
+**It passes by far.** The noise falls to a third with four moves and to a fifth with eight, and the reading stays what the judge says on average (the rise from +64 is within the error of the first line). Few boards are needed: where all draws are the same move, at 40 to 48% of the
+decisions, there is nothing to weigh, and the dice of a fight that is chosen anyway fall out of the lesson altogether (two thirds of the spread stood at fights).
+
+**What follows:** it is built into the loop (the play writes the drawn moves, the judge reads their boards, the pass weighs them all) and then tried by a match forward against back along a round's step, as the judge's lesson was.
