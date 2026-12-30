@@ -16,7 +16,9 @@ Everything after `--` is the tool's. What the desktop adds:
   training/metrics/wait_cause_20261216);
 - under --copies-in-queue nothing waits at a copy or a launch, and the
   runtime has no copy engine: every copy is made in the kernels' own
-  queue (PAL_DISABLE_SDMA=1 in the other's place). A start whose
+  queue (PAL_DISABLE_SDMA=1 in the other's place), so that the walk's
+  next part is staged while the card computes the one before
+  (wesnoth_ai/host_copy.py, `let_copies_run`). A start whose
   environment is not exactly that before torch loads is refused (exit 3,
   which scripts/teach_legs_local.py reads as a failed leg: LAUNCH_WAIT
   and a STOP file). The run's legs use it since departure 16
@@ -123,6 +125,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.keep_awake:
         keep_awake()
     from tools.pg_teach import main as teach
+    from wesnoth_ai.host_copy import let_copies_run
+    let_copies_run()                                 # by the settings above: under --copies-in-queue alone
     return teach(argv[cut + 1:], guard=ResetGuard())
 
 

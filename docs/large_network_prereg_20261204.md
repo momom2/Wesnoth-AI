@@ -4736,6 +4736,12 @@ session to read it.
       (`training/metrics/teach_optimizer_20261229/README.md`). The distance on the
       8 held-out games decides, and the nearer one's folder goes on as
       `large_network\turns`.
+      The trials also time a change of the code: the one at 1e-4 runs from
+      53ee378c, the other from 0.75.2, whose teaching no longer waits at its
+      copies, so that a part is staged while the card computes the one before
+      (`scripts/teach_local.py`). Their first step reads the same games with the
+      same weights: its losses and gradient norm must be the same to the bit, or
+      neither trial counts until the cause is found.
     - **The match** after step 1,000 is that of the teaching so far, 800 games
       against the reference, played by the 0.99 average of the weights: as the
       rate falls, a longer one would hold the network back. *Expected:* +165 ± 20.

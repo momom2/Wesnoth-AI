@@ -136,11 +136,12 @@ def test_the_copies_in_queue_mode_is_set_whole_before_the_tool_loads_or_refused(
     import scripts.teach_local as runner
     import tools.pg_teach as tool
     from scripts.local_machine import COPIES_IN_QUEUE, RUNTIME_MODE_SETTINGS, WAIT_COPIES_ONLY
+    from wesnoth_ai import host_copy
     names = RUNTIME_MODE_SETTINGS
-    seen = []
+    seen, free = [], []
     monkeypatch.setattr(runner, "require_visible_gpu", lambda: None)
     monkeypatch.setattr(tool, "main", lambda argv, guard=None: seen.append(
-        (argv, {k: os.environ.get(k) for k in names if os.environ.get(k)})) or 0)
+        (argv, {k: os.environ.get(k) for k in names if os.environ.get(k)})) or free.append(host_copy._copies_run) or 0)
     for k in names:
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("AMD_SERIALIZE_KERNEL", "3")
@@ -149,6 +150,7 @@ def test_the_copies_in_queue_mode_is_set_whole_before_the_tool_loads_or_refused(
     assert seen == [(["--start", "x"], {"PAL_DISABLE_SDMA": "1"})]
     assert runner.main(["--", "--start", "x"]) == 0                     # the flag gone, the mode with it
     assert seen[-1] == (["--start", "x"], {"AMD_SERIALIZE_KERNEL": "3"})
+    assert free == [True, False]                                       # the tool's own copies wait only without the mode
     monkeypatch.setenv("HIP_LAUNCH_BLOCKING", "1")
     assert runner.main([COPIES_IN_QUEUE, "--", "--start", "x"]) == runner.EXIT_REFUSED
     assert len(seen) == 2 and "HIP_LAUNCH_BLOCKING" in capsys.readouterr().out

@@ -155,3 +155,12 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
         w("   the tests that need a newer phase skipped.")
     w("   Rebuild the wheel (pip install ./rust/wesnoth_core) or let CI certify")
     w("   the Rust (CLAUDE.md, Testing).")
+
+
+@pytest.fixture(autouse=True)
+def _copies_wait_again():
+    """What a tool run inside a test said of its process's copies (host_copy.let_copies_run) ends with the test."""
+    yield
+    copies = sys.modules.get("wesnoth_ai.host_copy")
+    if copies is not None:
+        copies._copies_run = False
