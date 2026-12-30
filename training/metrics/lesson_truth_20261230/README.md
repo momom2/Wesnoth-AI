@@ -245,3 +245,25 @@ least doubles against the played move alone.
 decisions, there is nothing to weigh, and the dice of a fight that is chosen anyway fall out of the lesson altogether (two thirds of the spread stood at fights).
 
 **What follows:** it is built into the loop (the play writes the drawn moves, the judge reads their boards, the pass weighs them all) and then tried by a match forward against back along a round's step, as the judge's lesson was.
+
+**Which moves to take** (simulated on the read laws). Weighing each distinct drawn move by its exact chance is no better than counting how often it was drawn. Taking every move likelier than 1/k for certain, and drawing only among the rarer ones, saves some 10% of the boards for the same
+noise. So plain draws from the law it is: the player logs them, nothing else has to be known, and the weights of a decision sum to nought by themselves.
+
+**Which credit** (λ). What the judge says before a decision lies 0.045 (rms) from the mean of what it says after the drawn moves, and these lie only 0.031 from each other. So a later change would add more noise than the draws leave: with them the lesson is taken at λ 0.
+
+**What a board costs** (one processor thread): to make a drawn move takes 1.06 ms by the simulator's whole step and 0.18 by the way built for it (`WesnothSim.led_to`, which leaves out what only a game keeps up). To that come 0.53 ms for the judge's view of the board and 0.48 for the rows that changed.
+The boards are the same: 5,294 of 5,294 over twelve games with random legal moves, 149 of 149 choices of an advancement, 7,003 of 7,003 in a trial before.
+
+### Noise, agreement and truth
+
+(`shared.py`, 00:34 on December 31.) Along its own step a round's gradient reads its whole length, noise and all. Along another round's step it reads only what the two rounds share. And the match forward against back says what is true. In Elo a root nat of KL:
+
+| lesson | along its own step | along another round's step | the shared part's length | the noise's square, in the shared part's |
+|---|---|---|---|---|
+| the players' estimates at λ 0.95 (`small_fifth`, rounds 41 to 44, 1,000 games each) | 7,097 | +24 | 414 | 293 times |
+| the judge's at λ 0.5 (`small_quick`, rounds 2 and 3, 2,000 games each) | 714 | +201 | 379 | 2.5 times |
+
+- **The judge's rounds agree.** For the same games its noise is some sixty times smaller. (That the old rounds agreed on something false is what the match at the top of this page showed.)
+- **Half of what they agree on is true.** Games gave 106 ± 14 along round 2's step, which is the shared part's direction only to 379 / 714. So the shared part alone would gain about 200 where it promises 379. The rest is what the judge gets wrong the same way each time.
+- **What the drawn moves can still bring:** with a sixth of the noise a round's step would gain about 170 in place of 106. After that the noise is no longer the limit, but what the judge sees and how often it is right.
+- **Rounds could then be smaller.** By the same numbers 500 games a round would gain most an hour.

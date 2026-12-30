@@ -102,6 +102,17 @@ allowed; games say +1 ± 14, today's lesson +60) and still sees 89 ± 7 of a kno
 **4 (written at 23:52 on December 30, before round 3 began): the judge reads the hexes again within 1 of a change, not within 5.** The rule for it stood in `../training/metrics/lesson_truth_20261230/README.md` ("Fewer rows") before the reading, and it is met: the squared error is 0.0007 higher
 where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were asked. A round's judge should take some 130 s less. Nothing else changes: the network and its optimizer go on from round 2 (`turn_form` in its `critic.pt`).
 
+**5 (written at 00:35 on December 31, while round 4 ran; before round 6 begins): from round 6 on the judge also weighs eight moves that were drawn and not played, and both lessons are tried on the same games.** It begins once the code's checks are green and a small trial round went through; else rounds 6 to 9 go on as they were.
+
+- *What changes:* at each decision the play draws eight more moves from the same law and logs them (`--beside 8`); the judge reads where each leads; the pass weighs all nine, each against the mean of them all, by what the judge says right after it and nothing later (`--lam 0`). The judge's boards are made by
+  ten processes (`--pass-workers 10`). The threshold of the drawn rows is set by the trial, so that a third of the rows goes on.
+- *Why:* the noise falls to a fifth, the reading of the known loss stays (`../training/metrics/lesson_truth_20261230/README.md`, "Moves that were considered and not played"), for some 10% more time a round.
+- *The test:* round 6's games go through the pass twice, with the drawn moves (this is the step that the line takes) and, as until now, without them at λ 0.5. The network that played them is moved forward and back along each of the two steps by a KL of 0.10 each way, and each pair plays 1,600 games, both sampling:
+  a within ± 14 Elo a root nat for each. *My forecast:* 100 ± 25 for the lesson until now, 165 ± 35 for the new one ("Noise, agreement and truth" there).
+- *The rule:* the new lesson stays if its a is the higher of the two. If not, the line goes back to the old one and the cause is looked for before another round.
+- *The step's length after it* follows from the a of the lesson that stays, by departure 2's rule: 0.5·(a / 274)². Its cap rises to 0.10, once the match after round 5 has shown that such steps add up (at +20 or more).
+- *The match after round 9* is no longer against round 1's network but against round 5's, so that it reads the new lesson alone. Its forecast is reckoned from a before it is played; under half of the reckoning the line stops.
+
 ## Results
 
 - **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.
@@ -112,3 +123,6 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - **Round 2, the first that a judge weighed** (22:58 to 23:28): 468 s of play, 492 s of the judge (it reads the games' results with a squared error of 0.497, the players' own estimates with 0.598), 655 s of pass, 27 minutes in all. The credits' mean square is 0.0024, a twentieth of round 1's 0.0463.
   - *Its step failed at first:* the pass's file held one number of a kind that the step's strict loader refuses (the credits' mean square, a numpy number). The gradient was whole. The file was written again with a plain number, all its 278 tensors the same to the bit, and the step taken at 23:27. The code is mended on `fix/critic-weights-plain`.
 - **The judge's lesson gains in games** (23:28 to 23:36): the network that played round 2's games, moved forward by a KL of 0.10 along that round's step, beat the one moved back 953 to 647, **+67 ± 9 Elo: 106 ± 14 Elo a root nat.** The forecast was +95 ± 25; the old lesson read +1 ± 14 along the sum of 39 rounds.
+- **Round 3 keeps rule 1** (23:53 to 00:19): the replay's KL is 3.1e-5 of the 1e-4 allowed, 27% of the rows went on, the step reads a KL of 0.0512 for the 0.05 asked, no gradient overflowed. 484 s of play, 341 s of the judge (492 before departure 4; its squared error 0.506 against the players' 0.597), 693 s of
+  pass: 25 minutes.
+- **Rounds 2 and 3 agree:** each one's gradient reads +188 and +215 Elo a root nat along the other's step, a quarter of what it reads along its own (`../training/metrics/lesson_truth_20261230/README.md`, "Noise, agreement and truth").
