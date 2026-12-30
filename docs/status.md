@@ -93,7 +93,8 @@ where things stand.
     of times in rare games, and the win estimates took a past self for an equal.
   - **Running since that evening, for the night** (same document, "The same weights in the
     old view"): the same start in the old view, which plays 16 ± 8 Elo better so, the mended
-    lesson, the user's fifth of games against the past, shorter steps. A match after
+    lesson, the user's fifth of games against the past, shorter steps. After round 16 it
+    reads +223 ± 11 against the reference, its start +199 ± 10. A match against its start after
     round 32 decides whether the small network goes on; the larger network does not wait.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table
     of distances in its attention would teach, or marks of the hexes that each side can

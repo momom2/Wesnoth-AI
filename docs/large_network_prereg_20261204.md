@@ -4766,6 +4766,12 @@ session to read it.
         Under 0, the session looks for the cause before more rounds are played.
         Matches against the reference every 16
         rounds.
+      - **An earlier sign, which decides nothing:** how much a round's step climbs by
+        the gradients of the other rounds, in Elo a root nat. *Expected:* about 30,
+        if this network has some 300 Elo left to gain in its shape; by the noise of
+        500 games the error is 10 after 8 rounds and 5 after 16. The small network's
+        lines read 16.6 ± 2.5 and 12.1 ± 8.3
+        (`docs/design_constants.md`, "The natural step's KL").
     - **A ruling taken up again.** On 2026-12-09 the user turned down teaching from
       the small network's move probabilities: "No, let's keep things uncomplicated
       for now." On 2026-12-28 they asked for every gain in the training's

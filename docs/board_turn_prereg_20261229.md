@@ -158,3 +158,6 @@ What this line changed is taken back where nothing speaks for it, and what was m
 - **Read besides:** 1,600 games against the reference at the start and after rounds 16 and 32; a step's slope by the other rounds' gradients.
 - The larger network does not wait for this. Its change to the new form is prepared from December 30 on, and that evening decides how it goes on, as registered.
 - *Before it on the card:* what new parts of the network would bring (`new_parts_prereg_20261229.md`), over the kept rounds 17 to 21 of the older line, with the lesson as mended in place of the critic's and every turn in place of the draw. It took 20 minutes a round and nothing passed, so this line begins as registered. Its rounds' games and memories are kept (on the disk, by the leg program) for a second reading of one part.
+- **As it goes** (begun on December 29 at 23:27; what follows decides nothing before round 32):
+  - *After round 16 (03:50 on December 30):* **+223.5 ± 10.5** against the reference (1,254 of 1,600), where its start has +199.5 ± 10.2 on the same seeds (1,215). With the dice's luck taken out +230.1 ± 9.5 and +201.4 ± 8.9: a gain of 29 ± 13.
+  - Sixteen rounds in 3 h 56, 14.7 minutes each: 1,800 game-sides and 304,000 to 330,000 decisions a round, every step between 0.0029 and 0.0031 nats, no game failed.
