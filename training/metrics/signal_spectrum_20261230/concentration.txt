@@ -1,0 +1,22 @@
+56 matrices, 32 rounds: two rounds' gradients share 8448 ± 961 units, one with itself 4051527
+singular directions, by rank
+  over 0 to 1:   2.0% of the mean's square, found again +0.0287 (± 0.0209 between splits)
+  over 1 to 2:   1.8% of the mean's square, found again +0.0357 (± 0.0129 between splits)
+  over 2 to 4:   3.2% of the mean's square, found again +0.0375 (± 0.0072 between splits)
+  over 4 to 8:   5.6% of the mean's square, found again +0.0330 (± 0.0045 between splits)
+  over 8 to 16:   9.7% of the mean's square, found again +0.0332 (± 0.0031 between splits)
+  over 16 to 32:  15.4% of the mean's square, found again +0.0305 (± 0.0035 between splits)
+  over 32 to 64:  21.4% of the mean's square, found again +0.0296 (± 0.0027 between splits)
+  over 64 to 1e+06:  41.0% of the mean's square, found again +0.0263 (± 0.0022 between splits)
+  all +0.0293; the best weights by these classes over even ones, in the squared gain for the KL: 1.03
+single numbers, by |mean| over its noise
+  over 0 to 0.5:   2.9% of the mean's square, found again +0.0306 (± 0.0036 between splits)
+  over 0.5 to 1:  16.2% of the mean's square, found again +0.0315 (± 0.0028 between splits)
+  over 1 to 1.5:  28.1% of the mean's square, found again +0.0300 (± 0.0027 between splits)
+  over 1.5 to 2:  27.4% of the mean's square, found again +0.0290 (± 0.0029 between splits)
+  over 2 to 2.5:  16.9% of the mean's square, found again +0.0276 (± 0.0027 between splits)
+  over 2.5 to 3:   6.7% of the mean's square, found again +0.0265 (± 0.0026 between splits)
+  over 3 to 3.5:   1.6% of the mean's square, found again +0.0235 (± 0.0033 between splits)
+  over 3.5 to 4:   0.2% of the mean's square, found again +0.0212 (± 0.0054 between splits)
+  over 4 to 1e+09:   0.0% of the mean's square, found again +0.0400 (± 0.0291 between splits)
+  all +0.0293; the best weights by these classes over even ones, in the squared gain for the KL: 1.00

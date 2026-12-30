@@ -71,3 +71,6 @@ this network,** 133 ± 16 with the dice out.
 - **Forecast for round 64 against round 32: +34 ± 9.** The model promised 38 for the first 32 rounds, and the two matches gave 28 ± 7 (dice out, both together), three quarters of it; the
   slope falls a little as the network learns.
 - **The pairs of rounds 33 to 64 should read about 0,** ± 2.5: a step of 0.010 has the best length then.
+- **What would change this:** the pairs measure the lesson by the lesson itself. If games show only a part of the slope that it promises, 0.8 of it by the first 32 rounds, the best KL is 0.008 and not
+  0.012, and the pairs read about 6 there and not 0. A KL of 0.010 has 98% of the best gain in that case too.
+- **Not done:** making the line's whole path of 32 rounds longer by hand, which its short steps would allow. By the same model it brings +3 ± 3 Elo, no more than three rounds do.

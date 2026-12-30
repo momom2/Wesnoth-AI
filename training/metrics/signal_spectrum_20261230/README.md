@@ -41,3 +41,16 @@ on the other, and 0.89 ± 0.08 the other way round (`result.txt`), where 1.15 wa
 - **What this cannot see:** how the signal lies once those few directions are out. The kept solutions say that little
   is left there: single rounds' steps read 22, 22, 22 and 21 ± 6 Elo a root nat after two, three, four and five products, though
   each product shares the step out over the directions differently.
+
+## Nor does it lie in a few directions of each matrix, or in a few numbers
+
+**2026-12-30, 08:52** (`concentration.py`, `concentration.txt`; a reading for ideas, not registered). Fine-tuning studies find that the change a network
+needs is often of low rank. If that held here, the singular directions in which many rounds agree could be taken alone, and most of the noise left out. Read on the 32
+rounds of `small_fifth`: half of the rounds find directions, the other half judge them.
+
+- **By rank:** the first eight singular directions of each matrix are found again by the other half at 2.9 to 3.8% of their square, those past the 64th
+  at 2.6%. The best weights by rank would be worth 1.03 times the present step's squared gain, too high by chance as it is.
+- **By single numbers,** in the noise's own axes: those that stand 3 errors above their noise are found again no better (2.4%) than those within half of one (3.1%): 1.00.
+
+So what the rounds agree on is spread evenly at whatever it is looked at, like a draw from a normal law. For such a signal the natural step at its best length is the
+best use of the rounds there is (`../step_length_20261230/README.md`). More gain a game has to come from a larger signal: more that the network can still learn, or a lesson that shows more of it.
