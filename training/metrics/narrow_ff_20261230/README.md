@@ -51,7 +51,8 @@ far hardly any does. The network of the line's round 31 was held against the one
 over the same 12 game-sides: of 3,413 neurons that were never on in the one and 3,406 in the other, 58 and 129 are on now, in at most four rows of 100,000 on average, and all of a layer's together add at most two millionths of what the
 layer adds (`result/awake.txt`).
 
-**Looked at beside it, and left:** kernels that skip the zeros row by row (the card computes whole waves); the same width in every layer (above); fewer heads (one of layer 1's twelve holds 81 to 91% of
+**Looked at beside it, and left:** one layer less for the hexes' rows, seven rows of ten (without what any one layer does for them the play moves by 0.13 to 4 nats, on one game-side: every layer works on them);
+kernels that skip the zeros row by row (the card computes whole waves); the same width in every layer (above); fewer heads (one of layer 1's twelve holds 81 to 91% of
 that layer's attention, but none is unused); fewer memory slots (the first 48 of 64: 0.0005 nats; 32: 0.0020 ± 0.0002, for 3% fewer rows: the memory's rework is the user's own).
 
 - `result/narrow_card.txt`: the pass, `narrow_card.py`'s output.
