@@ -481,7 +481,7 @@ class GamePass:
             before, after = (np.asarray(with_edge(x, on, edge)) for x in (before, after))
         after[-1] = end
         w = later_changes(after - before, self.config.lam)
-        return [w[at] for at in places]
+        return [float(w[at]) for at in places]              # plain: grad.pt holds their mean square, and its readers load nothing else
 
     @property
     def policy(self) -> Dict[str, torch.nn.Parameter]:
