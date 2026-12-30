@@ -1,0 +1,13 @@
+rounds 27 to 32, 4800 games, 1765062 decisions: a credit's mean square 0.0428 at lambda 0.95
+  the decision's own change                        its own square  0.124 of that; the credits' square without it  0.901
+  own fights later                                 its own square  0.128 of that; the credits' square without it  1.038
+  own moves later                                  its own square  0.331 of that; the credits' square without it  0.900
+  own recruits later                               its own square  0.061 of that; the credits' square without it  1.028
+  the own estimate over the enemy's turn           its own square  0.311 of that; the credits' square without it  1.020
+  the enemy's estimate over its fights             its own square  0.130 of that; the credits' square without it  1.037
+  the enemy's estimate over its other decisions    its own square  0.319 of that; the credits' square without it  0.948
+  the enemy's estimate over my turn                its own square  0.286 of that; the credits' square without it  1.008
+  the last estimate to the result                  its own square  0.083 of that; the credits' square without it  0.890
+  without the own fights later: 1.038 times
+  without both sides' fights: 1.082 times
+  without both sides' fights and my turn as the enemy sees it: 1.089 times

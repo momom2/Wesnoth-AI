@@ -54,3 +54,23 @@ rounds of `small_fifth`: half of the rounds find directions, the other half judg
 
 So what the rounds agree on is spread evenly at whatever it is looked at, like a draw from a normal law. For such a signal the natural step at its best length is the
 best use of the rounds there is (`../step_length_20261230/README.md`). More gain a game has to come from a larger signal: more that the network can still learn, or a lesson that shows more of it.
+
+## Some layers do hold more than others, by too little to use
+
+**2026-12-30, 09:18** (`blocks.py`, `blocks.txt`; a reading for ideas, not registered), on the 31 rounds of `small_fifth` after its first and the 21 of `small_main`. A round's step is cut into blocks,
+and the other rounds' gradients read each of them. For its noise the signal is least in the first layer (0.28 and 0.37 of the average in the two lines) and
+most in the last (1.58 and 1.64); the attention's inputs in layers 0 to 3 hold a quarter of the noise and a tenth of the signal. The two lines agree on this.
+
+Weights by block, learned on one line and judged on the other, are worth this times the present step's squared gain for its KL:
+
+| by | learned on `small_main`, judged on `small_fifth` | the other way round |
+|---|---|---|
+| the kind of weight (attention, feed-forward, …) | 1.13 ± 0.06 | 1.08 ± 0.08 |
+| the layer | 1.17 ± 0.10 | 1.10 ± 0.12 |
+| the kind of weight, in each half of the layers | 1.24 ± 0.10 | 1.14 ± 0.15 |
+
+Learned from a line's own other rounds, as a run would have to, they were worth 1.01 to 1.11. **Not built:** that is under the 1.15 asked of such weights above, and it would bring back
+a step size of its own for each part of the network, which the user turned down on 2026-11-12 ("Just use a single learning rate. Decomplicate things.").
+
+**Next in this direction:** whether hexes, units and the rest would teach weights of their own different things (`docs/weights_by_kind_prereg_20261230.md`). That gives the
+rounds more to agree on, where all of the readings on this page only share out what is there.

@@ -90,3 +90,7 @@ was 22 to 450 in most rounds and 4,870 in round 11, where one pair counted 17,00
 check of the drawn pass against the whole one, before it was taken up, was over a single round
 and did not meet such a game. A draw that is to keep the memory's part must take whole
 game-sides, or cut it as the reading did and say so.
+
+**Reckoned once more, for whole games ended once decided** (2026-12-30, 09:19, `draw_worth.py`, `draw_worth.txt`: 2,400 games of the small network's line, rounds 30 to 32, whose round takes 395 s
+besides 530 s of learning). A draw of the turns that cuts the memory's part would be worth at most 1.16, at 0.6 of the rows (noise 1.12, time 0.77); one of whole game-sides, which
+keeps that part, less than nothing at any share (0.96 at 0.8). The turns that a draw used to leave out are the ones after a game is decided, and those are no longer played. Not taken up.

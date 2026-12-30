@@ -229,3 +229,6 @@ the wrong part as it is; at λ 0.95 the noise would fall to 0.7 of what it is at
 line through the critic's and the players' estimates now and before, fitted on half of the games and read on the other,
 takes 2 to 5% off the noise. The plain mean is close to the best there is.
 
+**Read again on the present lesson** (2026-12-30, 09:19, `later_changes.py`, `later_changes.txt`: 4,800 games of the small network's line, rounds 27 to 32, λ 0.95, both players' estimates
+and no critic): **nothing to take.** Without the changes over the side's own later fights the credits' mean square is 1.04 times what it is, without both sides' fights
+1.08 times. With these estimates a later change takes back part of an earlier one, so leaving any of them out adds noise. That holds for taking the dice out exactly too.

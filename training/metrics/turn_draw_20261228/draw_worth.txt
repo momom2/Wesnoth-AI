@@ -1,0 +1,11 @@
+rounds 30 to 32: 2400 games, 4800 game-sides, 64256 turns; a round 395 s and 530 s of learning
+  turns            0.8: noise 1.014, time 0.885, worth 1.114
+  turns            0.7: noise 1.049, time 0.828, worth 1.151
+  turns            0.6: noise 1.120, time 0.771, worth 1.158
+  turns            0.5: noise 1.255, time 0.714, worth 1.117
+  turns            0.4: noise 1.503, time 0.656, worth 1.014
+  whole game-sides 0.8: noise 1.179, time 0.885, worth 0.958
+  whole game-sides 0.7: noise 1.336, time 0.828, worth 0.904
+  whole game-sides 0.6: noise 1.553, time 0.771, worth 0.835
+  whole game-sides 0.5: noise 1.861, time 0.714, worth 0.753
+  whole game-sides 0.4: noise 2.325, time 0.656, worth 0.655
