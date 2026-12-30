@@ -108,8 +108,8 @@ where things stand.
     reach, was read from the gradients of 4,500 games: nothing beyond chance. The marks
     looked strong after three of the five rounds and were gone after five. One part, by
     what a unit can do to a hex or another unit, is read again on the next line's games.
-    Whether hexes, units and the rest should have weights of their own is read from
-    rounds 33 to 64 (`docs/weights_by_kind_prereg_20261230.md`).
+    Whether hexes, units and the rest, or the six factions, should have weights of
+    their own is read from rounds 33 to 64 (`docs/weights_by_kind_prereg_20261230.md`).
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the

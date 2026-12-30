@@ -1,9 +1,9 @@
 """What the trunk would learn from weights of its own for each kind of row, by what a line's rounds agree on (docs/weights_by_kind_prereg_20261230.md).
 
-    by_kind.py FOLDER FIRST LAST            FOLDER: parts_round_NNNN.pt, a pass's trunk gradient told apart (exp/weights-by-kind)
+    by_kind.py FOLDER FIRST LAST            FOLDER: parts_round_NNNN.pt, a pass's trunk gradient told apart (exp/weights-by-kind); some 20 minutes
     by_kind.py --simulate                   the same reading on made-up lines whose answer is known (simulated.txt)
 
-Every weight matrix's gradient, whole or a part, is scaled to its own noise by its two sides over the rounds (the step's metric, damped by 0.1).
+Every weight matrix's gradient, whole or a part (by kind of row, by faction, by stretch of the game), is scaled to its own noise by its two sides over the rounds (the step's metric, damped by 0.1).
 Then the products of two different rounds are signal, a round's with itself signal and noise, and a round's step gains as signal squared
 over noise.
 """
@@ -57,45 +57,41 @@ def reading(named, draws: int = 2000):
         for _ in range(400):                                             # the rounds' signs turned at random: no signal at all
             x = rng.choice([-1.0, 1.0], rounds)
             turned.append(sum(signal_noise(P * np.outer(x, x), once)[0] for P in parts))
-        each = " ".join("{:.0f}/{:.0f}".format(*signal_noise(P, once)) for P in parts)
+        each = " ".join("{:.0f}/{:.0f}".format(*signal_noise(P, once)) for P in parts) if len(parts) < 8 else f"{len(parts)} of them"
         print(f"{name:34s} signal {sum(signal_noise(P, once)[0] for P in parts):9.0f} ± {np.std(turned):6.0f} | to the whole's: signal {s:5.2f}, noise {t:5.2f}, "
-              f"gain a game {w:5.2f} (rounds drawn again: 16 to 84% {np.percentile(drawn[:, 2], 16):.2f} to {np.percentile(drawn[:, 2], 84):.2f}) | parts {each}")
+              f"gain a game {w:5.2f} (rounds drawn again: 5, 16, 84% {' '.join(f'{np.percentile(drawn[:, 2], q):.2f}' for q in (5, 16, 84))}) | parts {each}", flush=True)
 
 
-def groupings(kinds, stretches):
-    every = [(s, k) for s in range(stretches) for k in range(kinds)]
-    pick = {"whole": [every], "by kind of row": [[x for x in every if x[1] == k] for k in range(kinds)],
-            "hexes, units, the rest": [[x for x in every if x[1] in g] for g in ((0,), (1, 2), (3,))],
-            "hexes, all others": [[x for x in every if x[1] in g] for g in ((0,), (1, 2, 3))],
-            "own units, all others": [[x for x in every if x[1] in g] for g in ((1,), (0, 2, 3))],
-            "by stretch of the game": [[x for x in every if x[0] == s] for s in range(stretches)]}
-    return {name: g for name, g in pick.items() if len(g) <= max(kinds, stretches)}
+FORMS = {"whole": lambda f, s, k: 0,                                      # the cells (faction, stretch, kind) that share weights
+         "by kind of row": lambda f, s, k: k, "by faction": lambda f, s, k: f, "by kind and faction": lambda f, s, k: (f, k),
+         "hexes, units, the rest": lambda f, s, k: {1: 1, 2: 1}.get(k, k), "by stretch of the game": lambda f, s, k: s,
+         "by faction and stretch": lambda f, s, k: (f, s)}
+OF_ONE_WEIGHT = ("whole", "by kind of row", "by faction")                # printed for each of the four weights of a layer too
 
 
 def read(folder: Path, first: int, last: int) -> None:
     kept = [folder / f"parts_round_{k:04d}.pt" for k in range(first, last + 1)]
     print("not there:", ", ".join(p.name for p in kept if not p.exists()) or "none")          # a pass that took up a save writes none
-    files = [torch.load(p, map_location="cpu", weights_only=True) for p in kept if p.exists()]
-    kinds, stretches = len(files[0]["kinds"]), len(files[0]["stretches"]) + 1
-    print(f"{len(files)} rounds, {first} to {last}; kinds {files[0]['kinds']}, stretches from turn {[s + 1 for s in files[0]['stretches']]}")
-    names, groups = list(next(iter(files[0]["parts"].values()))), groupings(kinds, stretches)
-    sums = {name: [0.0] * len(g) for name, g in groups.items()}
-    by_weight = {}
+    files = [torch.load(p, map_location="cpu", weights_only=True, mmap=True) for p in kept if p.exists()]
+    cells = sorted({c for f in files for c in f["parts"]})
+    print(f"{len(files)} rounds, {first} to {last}; kinds {files[0]['kinds']}, stretches from turn {[s + 1 for s in files[0]['stretches']]}, "
+          f"factions {sorted({c[0] for c in cells})}", flush=True)
+    names, sums = list(files[0]["parts"][cells[0]]), {}
     for n in names:
-        def part(cells):
-            return torch.stack([sum(f["parts"][c][n].float() * f["scales"][c][n] for c in cells if c in f["parts"]) for f in files])
-        for name, g in groups.items():
-            for i, cells in enumerate(g):
-                P = products(part(cells))
-                sums[name][i] = sums[name][i] + P
-                if name in ("whole", "by kind of row"):
-                    key = (name, n.split(".", 4)[-1])
-                    by_weight.setdefault(key, [0.0] * len(g))
-                    by_weight[key][i] = by_weight[key][i] + P
-    reading(sums)
-    for w in dict.fromkeys(k[1] for k in by_weight):
-        print(w)
-        reading({"whole": by_weight[("whole", w)], "by kind of row": by_weight[("by kind of row", w)]}, draws=400)
+        of = {c: torch.stack([f["parts"][c][n].float() * (f["scales"][c][n] / f["game_sides"]) if n in f["parts"].get(c, ()) else
+                              torch.zeros(files[0]["parts"][cells[0]][n].shape) for f in files]) for c in cells}
+        for form, share in FORMS.items():
+            by = {}
+            for c in cells:
+                by.setdefault(share(*c), []).append(c)
+            for i, group in enumerate(by.values()):
+                P = products(sum(of[c] for c in group))
+                for weight in ("", n.split(".", 4)[-1]) if form in OF_ONE_WEIGHT else ("",):
+                    parts = sums.setdefault(weight, {}).setdefault(form, [0.0] * len(by))
+                    parts[i] = parts[i] + P
+    for weight, forms in sums.items():
+        print(weight or "all of the layers' weight matrices")
+        reading(forms, draws=400 if weight else 2000)
 
 
 def simulate(sets: int = 24) -> None:
