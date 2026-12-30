@@ -85,8 +85,13 @@ An estimate is then taught on one half of the games and read on the other, both 
   it would with an estimate that saw all of it at the same noise.
 - *What a warm start costs:* a head that goes on from the served one in the rows' own units keeps most of the error (+43 ± 17 where a new one has +32 ± 17, on half the games): the rows' columns differ in size a hundredfold, and Adam's steps do not. In units of their spread it learns as a new one does.
 
+- **How the head is taught hardly matters beyond that** (`result/heads_ways.txt`, 23 ways: other widths, depths, rates, sweeps, starts, returns, its own side's games alone). At λ 0.95 they see +44 to +73 of the known loss and +10 to +49 along the false direction; those taught on their own returns +46 to +65 and +10 to +24. Every one of them reads the same row of the trunk, which no win
+  estimate has ever shaped: that row is the limit. More games help it a little (the squared error on a new round falls from 0.605 to 0.581 as it learns from seven rounds in place of one).
+
 **In the form it will run in** (`wesnoth_ai/value_teaching.py`: each round's games teach the head that has played them, 8 times over at λ 0.95, and the next round is read with it; from round 41's served head on, read on rounds 42 to 48): error 0.606 for 0.631, the credits' mean square 0.0355 for 0.0449, along the false
-direction **+20 ± 13 for +59 ± 16**.
+direction **+20 ± 13 for +59 ± 16** (`result/heads_by_round.txt`, beside five other settings).
+
+`directions.py` reads any win estimate along both directions: the players' own, a head taught by the loop's code (`--heads 8:0.95:5e-4`), a network of its own (`--critic FOLDER`).
 
 ## What follows
 
@@ -94,3 +99,37 @@ direction **+20 ± 13 for +59 ± 16**.
 2. **A lesson's rounds agreeing is no proof that it is right.** What was read of other rounds' gradients (the best step, the products, the weights by kind) holds the false part too. The proof is a match forward against back along what the rounds agree on, and the known loss.
 3. *Is the false part why the line stands still?* Probably, not shown. The network had gone 0.7 root nats along the direction, about where games say its worth ends, and the lesson sent it on.
 4. **The share of a real loss that the estimate sees is now the largest lever known:** a separate network that judges, taught through all its layers, is read along both directions next.
+
+## A network that judges
+
+Written on December 30 between 21:00 and 21:20, the readings of the two older networks first, the test of a new one before any of its teaching.
+
+**Two networks of their own that only say who is winning,** taught in December's first test of the idea (`../critic_20261228/README.md`: they see the whole board, read every decision, and learned mostly from bare results, on games of the older lines), read along both directions (`result/judges_loss.txt`, `judges_false.txt`; the false one on
+rounds 41, 43, 45 and 47):
+
+| win estimate | squared error on rounds 41 to 47 | known loss (games: +196 ± 21), λ 0 | 0.5 | 0.8 | 0.95 | what a game teaches along it, λ 0.5 | at λ 0.95 | false direction (games: +1 ± 14), λ 0 | 0.5 | 0.8 | 0.95 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| served in the play | 0.609 | +14 ± 7 | +38 ± 8 | +50 ± 13 | +80 ± 24 | 4.9 | 3.4 | +90 ± 5 | +84 ± 6 | +76 ± 9 | +45 ± 18 |
+| `blend` | 0.556 | +96 ± 8 | +94 ± 9 | +85 ± 14 | +91 ± 26 | 22.8 | 3.7 | -65 ± 6 | -55 ± 7 | -42 ± 10 | -35 ± 19 |
+| `more` | 0.548 | +103 ± 8 | +106 ± 9 | +92 ± 13 | +90 ± 25 | **30.1** | 3.7 | -78 ± 6 | -61 ± 6 | -44 ± 10 | -31 ± 18 |
+
+"What a game teaches" is the share of the loss that is seen, squared, over the credits' mean square: a round's gain at its best step goes as it.
+
+- **They see half of a real loss, and at once,** where the players' own estimate sees it only through what comes much later. So the lesson can stop counting early, where the noise is a fifth: at λ 0.5 a game would teach some 9 times as much along such a direction as today's lesson does at 0.95.
+- **They are wrong about the false direction too, the other way round.** They learned from games of older networks, and hold what the players have changed since for mistakes. The served head, one step a round, holds it for progress. Games say it is neither.
+- *Part of the loss that they see may be the same thing:* the noised network strays from the play that they know. So the known loss alone does not prove a judge either, and a judge must keep up with the players.
+
+**The test: a judge that learns from the current games** (`tools/critic.py`, branch `feature/value-network`). It starts from `more` and learns by temporal differences from every decision of both sides: the λ-return at 0.95 over its own later estimates, a step of Adam every 16 games, each game read before it is learned from.
+
+1. *The rate:* rounds 33 and 34 of `small_fifth`, 1,000 games each, at 3e-5 and at 1e-4. The one with the smaller squared error on round 34 goes on.
+2. *Then* rounds 35 to 40, the known loss's 1,600 games (read only), and rounds 41 to 48, each read before it is learned from, as a round of self-play would have it.
+
+**What decides whether it goes into the loop,** at the λ among 0, 0.5, 0.8 and 0.9 at which a game teaches most along the known loss:
+- *the false direction* on rounds 41 to 48 within ± 25 Elo a root nat (0 is right, `more` stands at -61 and the served head at +84 at λ 0.5);
+- *the known loss* worth at least 10 (three times today's 3.4).
+- *My forecast:* the false direction -20 ± 15, the loss worth 20 ± 8.
+- If the false direction stays wrong and the loss is seen, a judge that learns faster is tried (a higher rate, or two sweeps) before the idea is given up. If the loss is no longer seen, what the older ones saw was mostly strangeness, and the idea goes.
+
+*What it costs:* on the card it reads 3,080 and learns from 1,880 decisions a second (its way back over drawn rows, `--rows-under 0.01`), about a third of a round's time on top.
+
+**Its proof is games:** in the loop, `small_quick` with the judge's lesson against its start after round 8, registered there before it runs.
