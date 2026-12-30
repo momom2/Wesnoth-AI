@@ -210,3 +210,5 @@ the turn's end, the last 800 games are worth 45 at λ 0 and 35 at λ 0.5.
 **The reading at the turn's end does what was reckoned:** the credits' mean square is 0.0022 at λ 0 and 0.0029 at λ 0.5 (0.0023 and 0.0030 by the reckoning), against 0.0050 and 0.0065 along a side's own decisions.
 
 **So the judge goes into the loop, at λ 0.5:** there it keeps two thirds of what a game teaches at λ 0, with little more than half of its prejudice (-12 in place of -21 along the false direction). Its proof is games: `docs/small_quick_prereg_20261230.md`, departure 2.
+
+**In games it gains** (23:36): `small_quick`'s round 2 is the first whose moves it weighed. Its network moved forward against back along that one round's step, by a KL of 0.10 each way, won 953 of 1,600 games: +67 ± 9 Elo, 106 ± 14 a root nat, where the old lesson's 39 rounds together had read +1 ± 14.

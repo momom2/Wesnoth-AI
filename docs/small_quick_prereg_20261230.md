@@ -91,6 +91,14 @@ allowed; games say +1 ± 14, today's lesson +60) and still sees 89 ± 7 of a kno
 - *The second, after round 9:* 1,600 games against round 1's network, both sampling. *My forecast* is reckoned from a before those games are played. Under half of it the judge's errors have grown along the way, as the old estimate's did, and the line stops until they are mended.
 - *Rule 2* (after round 16, against the start) stands with its bar of +9.
 
+**3 (written at 23:37 on December 30, before round 3 began): longer steps, by departure 2's rule, and a finer draw of the rows.**
+
+- *The step:* round 2's lesson gains 106 ± 14 Elo a root nat (Results), so the rule gives 0.5·(106 / 274)² = 0.075, and its cap holds: **a KL of 0.05 a round** (`--natural-kl 0.05`, until now 0.0108). By the reckoning such a step brings 106·√0.05 - 137·0.05 = +17 Elo.
+- *The rows drawn in the pass:* `--rows-under 0.0018`, until now 0.008. The threshold is in the units of the loss, and the judge's credits are 4.4 times smaller than the old ones: in round 2 only 15% of the rows went on, where the draw would add some 15% to the lesson's noise. At 0.0018 a third should go
+  on again, with some 2% of noise, for about 90 s more a round.
+- *An early reading after round 5:* 1,600 games of its network against round 1's, both sampling. If the slope stayed as it is, the four rounds would bring +60 (9.5 + 3 · 17). *My forecast:* +45 ± 20. Under +20 the line stops there and the cause is looked for: most likely the policy would then be climbing the judge's errors.
+- *The match after round 9* (departure 2): the reckoning is +128, *my forecast* +85 ± 35. Under +45 the line stops.
+
 ## Results
 
 - **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.
@@ -98,3 +106,6 @@ allowed; games say +1 ± 14, today's lesson +60) and still sees 89 ± 7 of a kno
 - **Round 1 keeps rule 1** (its pass 21:18 to 21:29): the replay's KL is 1.9e-5 of the 1e-4 allowed, 33% of the rows went on, the step reads a KL of 0.0106 for the 0.0108 asked, no gradient overflowed.
 - **The round took 1,163 s:** 485 s of play, 673 s of pass (566 s for its 635,828 decisions, 65 s for the natural step, 3.5 s to teach the head), 5 s for the step. The forecast was 1,050 s.
 - The head's squared error on the games that it learned from went from 0.671 to 0.624.
+- **Round 2, the first that a judge weighed** (22:58 to 23:28): 468 s of play, 492 s of the judge (it reads the games' results with a squared error of 0.497, the players' own estimates with 0.598), 655 s of pass, 27 minutes in all. The credits' mean square is 0.0024, a twentieth of round 1's 0.0463.
+  - *Its step failed at first:* the pass's file held one number of a kind that the step's strict loader refuses (the credits' mean square, a numpy number). The gradient was whole. The file was written again with a plain number, all its 278 tensors the same to the bit, and the step taken at 23:27. The code is mended on `fix/critic-weights-plain`.
+- **The judge's lesson gains in games** (23:28 to 23:36): the network that played round 2's games, moved forward by a KL of 0.10 along that round's step, beat the one moved back 953 to 647, **+67 ± 9 Elo: 106 ± 14 Elo a root nat.** The forecast was +95 ± 25; the old lesson read +1 ± 14 along the sum of 39 rounds.
