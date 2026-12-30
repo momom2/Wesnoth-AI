@@ -1,0 +1,52 @@
+wide1 rc 0 46 s
+    copies in the kernels' queue: True
+    16 plain {'ms_a_batch': 15.24, 'decisions_a_second': 1050, 'phases_ms_a_batch': {'embed': 1.63, 'decide': 4.51, 'priors': 1.94, 'finish (waits)': 6.69}, 'memory_mb': {'peak': 229, 'kept': 260}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 apart {'ms_a_batch': 18.23, 'decisions_a_second': 878, 'phases_ms_a_batch': {'embed': 2.31, 'decide': 12.6, 'priors': 2.66, 'finish (waits)': 0.08}, 'memory_mb': {'peak': 229, 'kept': 260}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 ahead {'ms_a_batch': 10.12, 'decisions_a_second': 1580, 'phases_ms_a_batch': {'embed': 1.44, 'decide': 4.51, 'priors': 1.83, 'finish (waits)': 0.13}, 'memory_mb': {'peak': 306, 'kept': 378}, 'store': {'held': 64, 'rows': 65, 'kept_rows': 15001, 'released': 0}}
+    54 plain {'ms_a_batch': 35.02, 'decisions_a_second': 1542, 'phases_ms_a_batch': {'embed': 2.54, 'decide': 6.39, 'priors': 2.96, 'finish (waits)': 22.32}, 'memory_mb': {'peak': 562, 'kept': 846}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 apart {'ms_a_batch': 38.64, 'decisions_a_second': 1397, 'phases_ms_a_batch': {'embed': 3.31, 'decide': 29.63, 'priors': 4.59, 'finish (waits)': 0.16}, 'memory_mb': {'peak': 562, 'kept': 846}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 ahead {'ms_a_batch': 28.41, 'decisions_a_second': 1900, 'phases_ms_a_batch': {'embed': 2.2, 'decide': 7.13, 'priors': 2.72, 'finish (waits)': 0.35}, 'memory_mb': {'peak': 874, 'kept': 966}, 'store': {'held': 216, 'rows': 266, 'kept_rows': 50599, 'released': 0}}
+narrow1 rc 0 39 s
+    copies in the kernels' queue: True
+    16 plain {'ms_a_batch': 13.27, 'decisions_a_second': 1206, 'phases_ms_a_batch': {'embed': 1.35, 'decide': 3.89, 'priors': 1.67, 'finish (waits)': 5.99}, 'memory_mb': {'peak': 223, 'kept': 254}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 apart {'ms_a_batch': 15.0, 'decisions_a_second': 1067, 'phases_ms_a_batch': {'embed': 1.91, 'decide': 10.6, 'priors': 2.11, 'finish (waits)': 0.06}, 'memory_mb': {'peak': 223, 'kept': 254}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 ahead {'ms_a_batch': 8.89, 'decisions_a_second': 1801, 'phases_ms_a_batch': {'embed': 1.24, 'decide': 3.85, 'priors': 1.53, 'finish (waits)': 0.08}, 'memory_mb': {'peak': 297, 'kept': 376}, 'store': {'held': 64, 'rows': 65, 'kept_rows': 15001, 'released': 0}}
+    54 plain {'ms_a_batch': 29.46, 'decisions_a_second': 1833, 'phases_ms_a_batch': {'embed': 1.87, 'decide': 5.12, 'priors': 2.41, 'finish (waits)': 19.56}, 'memory_mb': {'peak': 553, 'kept': 820}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 apart {'ms_a_batch': 32.17, 'decisions_a_second': 1679, 'phases_ms_a_batch': {'embed': 2.76, 'decide': 25.04, 'priors': 3.76, 'finish (waits)': 0.1}, 'memory_mb': {'peak': 553, 'kept': 820}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 ahead {'ms_a_batch': 24.77, 'decisions_a_second': 2180, 'phases_ms_a_batch': {'embed': 1.68, 'decide': 6.55, 'priors': 2.44, 'finish (waits)': 0.26}, 'memory_mb': {'peak': 860, 'kept': 946}, 'store': {'held': 216, 'rows': 266, 'kept_rows': 50599, 'released': 0}}
+wide2 rc 0 40 s
+    copies in the kernels' queue: True
+    16 plain {'ms_a_batch': 13.64, 'decisions_a_second': 1173, 'phases_ms_a_batch': {'embed': 1.22, 'decide': 3.41, 'priors': 1.47, 'finish (waits)': 7.23}, 'memory_mb': {'peak': 229, 'kept': 260}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 apart {'ms_a_batch': 15.88, 'decisions_a_second': 1007, 'phases_ms_a_batch': {'embed': 1.88, 'decide': 11.48, 'priors': 2.12, 'finish (waits)': 0.06}, 'memory_mb': {'peak': 229, 'kept': 260}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 ahead {'ms_a_batch': 9.94, 'decisions_a_second': 1610, 'phases_ms_a_batch': {'embed': 1.23, 'decide': 3.69, 'priors': 1.39, 'finish (waits)': 0.11}, 'memory_mb': {'peak': 306, 'kept': 378}, 'store': {'held': 64, 'rows': 65, 'kept_rows': 15001, 'released': 0}}
+    54 plain {'ms_a_batch': 32.71, 'decisions_a_second': 1651, 'phases_ms_a_batch': {'embed': 1.86, 'decide': 4.8, 'priors': 2.27, 'finish (waits)': 23.26}, 'memory_mb': {'peak': 562, 'kept': 846}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 apart {'ms_a_batch': 34.29, 'decisions_a_second': 1575, 'phases_ms_a_batch': {'embed': 2.51, 'decide': 27.86, 'priors': 3.4, 'finish (waits)': 0.09}, 'memory_mb': {'peak': 562, 'kept': 846}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 ahead {'ms_a_batch': 28.25, 'decisions_a_second': 1911, 'phases_ms_a_batch': {'embed': 1.5, 'decide': 5.73, 'priors': 1.95, 'finish (waits)': 0.27}, 'memory_mb': {'peak': 874, 'kept': 966}, 'store': {'held': 216, 'rows': 266, 'kept_rows': 50599, 'released': 0}}
+narrow2 rc 0 39 s
+    copies in the kernels' queue: True
+    16 plain {'ms_a_batch': 13.83, 'decisions_a_second': 1157, 'phases_ms_a_batch': {'embed': 1.52, 'decide': 4.19, 'priors': 1.8, 'finish (waits)': 5.89}, 'memory_mb': {'peak': 223, 'kept': 254}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 apart {'ms_a_batch': 15.8, 'decisions_a_second': 1013, 'phases_ms_a_batch': {'embed': 2.05, 'decide': 10.95, 'priors': 2.33, 'finish (waits)': 0.06}, 'memory_mb': {'peak': 223, 'kept': 254}, 'store': {'held': 32, 'rows': 65, 'kept_rows': 8320, 'released': 0}}
+    16 ahead {'ms_a_batch': 8.93, 'decisions_a_second': 1793, 'phases_ms_a_batch': {'embed': 1.25, 'decide': 3.81, 'priors': 1.54, 'finish (waits)': 0.11}, 'memory_mb': {'peak': 297, 'kept': 376}, 'store': {'held': 64, 'rows': 65, 'kept_rows': 15001, 'released': 0}}
+    54 plain {'ms_a_batch': 29.86, 'decisions_a_second': 1808, 'phases_ms_a_batch': {'embed': 2.06, 'decide': 5.28, 'priors': 2.45, 'finish (waits)': 19.49}, 'memory_mb': {'peak': 553, 'kept': 820}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 apart {'ms_a_batch': 31.74, 'decisions_a_second': 1701, 'phases_ms_a_batch': {'embed': 2.7, 'decide': 24.8, 'priors': 3.64, 'finish (waits)': 0.1}, 'memory_mb': {'peak': 553, 'kept': 820}, 'store': {'held': 108, 'rows': 132, 'kept_rows': 28080, 'released': 2}}
+    54 ahead {'ms_a_batch': 24.87, 'decisions_a_second': 2172, 'phases_ms_a_batch': {'embed': 1.67, 'decide': 6.19, 'priors': 2.24, 'finish (waits)': 0.26}, 'memory_mb': {'peak': 860, 'kept': 946}, 'store': {'held': 216, 'rows': 266, 'kept_rows': 50599, 'released': 0}}
+profile_wide rc 0 45 s
+    copies in the kernels' queue: True
+    {'size': 54, 'ms_a_batch': 58.399713334317006}
+       3.910 ms    83.0  aten::copy_
+       2.169 ms    13.0  aten::addmm
+       2.036 ms    28.0  aten::add
+       2.030 ms    18.0  aten::index_copy_
+       1.940 ms    21.0  aten::gather
+       1.151 ms    16.0  aten::index
+       1.081 ms     8.0  aten::mm
+profile_narrow rc 0 45 s
+    copies in the kernels' queue: True
+    {'size': 54, 'ms_a_batch': 53.0993866675999}
+       4.033 ms    83.0  aten::copy_
+       2.195 ms    13.0  aten::addmm
+       2.102 ms    18.0  aten::index_copy_
+       2.079 ms    28.0  aten::add
+       1.984 ms    21.0  aten::gather
+       1.190 ms    16.0  aten::index
+       1.054 ms     8.0  aten::mm

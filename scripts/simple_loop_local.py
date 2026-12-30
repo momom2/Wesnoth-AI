@@ -769,7 +769,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             "games": args.games, "past_games": args.past_games, "match_every": args.match_every,
                             "early_match": args.early_match,
                             "match_games": args.match_games, "seed": args.seed, "slots": SLOTS,
-                            "seed_base": SEED_BASE, "streams": args.streams,
+                            "seed_base": SEED_BASE, "round_seeds": ROUND_SEEDS, "streams": args.streams,
                             "group_decisions": args.group_decisions, "reference": reference()})
     if not args.normal_priority:
         below_normal_priority()

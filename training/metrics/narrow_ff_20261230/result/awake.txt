@@ -1,0 +1,20 @@
+start rc 0
+pi_0021.pt 12 sides, 1896 decisions, rows [167745, 32623, 37597] 173 s
+layer 1: never on 264 then, 263 now; of the 264, 11 are on now and hold 5.4e-09 of the spread at most (by kind of row); fell silent 10; on in 1.9e-05 of the rows on average
+layer 2: never on 163 then, 161 now; of the 163, 2 are on now and hold 7.8e-11 of the spread at most (by kind of row); fell silent 0; on in 6.3e-06 of the rows on average
+layer 3: never on 473 then, 470 now; of the 473, 7 are on now and hold 1.3e-10 of the spread at most (by kind of row); fell silent 4; on in 6.0e-06 of the rows on average
+layer 4: never on 741 then, 738 now; of the 741, 10 are on now and hold 9.0e-08 of the spread at most (by kind of row); fell silent 7; on in 1.1e-05 of the rows on average
+layer 5: never on 671 then, 666 now; of the 671, 8 are on now and hold 7.4e-10 of the spread at most (by kind of row); fell silent 3; on in 5.3e-06 of the rows on average
+layer 6: never on 563 then, 559 now; of the 563, 5 are on now and hold 1.8e-09 of the spread at most (by kind of row); fell silent 1; on in 5.0e-06 of the rows on average
+layer 7: never on 369 then, 360 now; of the 369, 11 are on now and hold 1.1e-09 of the spread at most (by kind of row); fell silent 2; on in 9.6e-06 of the rows on average
+layer 8: never on 169 then, 184 now; of the 169, 4 are on now and hold 4.6e-11 of the spread at most (by kind of row); fell silent 19; on in 1.2e-05 of the rows on average
+first rc 0
+pi_ema.pt 12 sides, 1896 decisions, rows [167745, 32623, 37597] 171 s
+layer 1: never on 279 then, 263 now; of the 279, 25 are on now and hold 1.5e-06 of the spread at most (by kind of row); fell silent 9; on in 7.5e-05 of the rows on average
+layer 2: never on 162 then, 161 now; of the 162, 6 are on now and hold 2.1e-09 of the spread at most (by kind of row); fell silent 5; on in 1.1e-05 of the rows on average
+layer 3: never on 461 then, 470 now; of the 461, 6 are on now and hold 7.2e-08 of the spread at most (by kind of row); fell silent 15; on in 2.5e-05 of the rows on average
+layer 4: never on 738 then, 738 now; of the 738, 15 are on now and hold 1.5e-08 of the spread at most (by kind of row); fell silent 15; on in 1.1e-05 of the rows on average
+layer 5: never on 682 then, 666 now; of the 682, 26 are on now and hold 1.3e-07 of the spread at most (by kind of row); fell silent 10; on in 3.9e-05 of the rows on average
+layer 6: never on 557 then, 559 now; of the 557, 13 are on now and hold 2.3e-07 of the spread at most (by kind of row); fell silent 15; on in 3.1e-05 of the rows on average
+layer 7: never on 370 then, 360 now; of the 370, 22 are on now and hold 3.7e-08 of the spread at most (by kind of row); fell silent 12; on in 2.3e-05 of the rows on average
+layer 8: never on 157 then, 184 now; of the 157, 16 are on now and hold 1.7e-09 of the spread at most (by kind of row); fell silent 43; on in 1.4e-05 of the rows on average

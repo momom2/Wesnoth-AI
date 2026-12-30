@@ -108,3 +108,7 @@ that have attacked already, the parked network has not. Both read near 0 here (3
   error should be about 11.
 - **What decides:** it is built if these rounds alone read at least 15 and at least two and a half errors above 0, the error being the scatter with the groups' signs turned at random. Else it is out.
 - **When:** about 2 h 40 of the card, so only if the small network goes on after that line's round 32, or when the larger network's shape is next open.
+
+**Read from 08:44 to 11:35 on December 30 over rounds 25 to 32 of that line** (8,000 games): **19 thousand Elo² a nat, with an error of 11** by the groups' signs turned at random (9 by the program's own). That is
+1.7 errors where two and a half were asked for. **Verdict: it is out, and nothing is built.** By layer, 1 to 8: 1.9, 0.7, −0.1, 0.8, 2.0, 5.7, 8.5 and −0.5; without one of the eight rounds the sum reads between 7 and 30. Both readings together
+would say some 25 ± 10, which if true would be 1.25 times the gain a game ((1 + 25/214)², 214 being what the network's own weights hold); but the first is the best of 32 readings and so too high, nobody can tell by how much. The rule was made for that.

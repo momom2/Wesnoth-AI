@@ -1,0 +1,35 @@
+wide rc 0 101 s
+   52751 decisions, 87.4 s, 603.8 a second (without the first group 657.5); peak 1277.607421875 MB; groups 9 ; replay {'kl': 2.203901905525108e-05, 'half_mean_square': 1.3709805364977492e-05, 'mean_abs': 0.0025445343421322273, 'max_abs': 0.05959881542063328, 'limit': 0.01, 'memory_gap': 2.7290214333709128e-05}
+narrow rc 0 96 s
+   52751 decisions, 84.1 s, 627.4 a second (without the first group 759.2); peak 1125.47412109375 MB; groups 9 ; replay {'kl': 0.00022166340641408905, 'half_mean_square': 0.0001781817168325858, 'mean_abs': 0.006897442048725001, 'max_abs': 0.5214527776222424, 'limit': 0.01, 'memory_gap': 0.00351943696722809}
+wide2 rc 0 102 s
+   52751 decisions, 89.7 s, 588.0 a second (without the first group 643.3); peak 1277.607421875 MB; groups 9 ; replay {'kl': 2.203901905525108e-05, 'half_mean_square': 1.3709805364977492e-05, 'mean_abs': 0.0025445343421322273, 'max_abs': 0.05959881542063328, 'limit': 0.01, 'memory_gap': 2.7290214333709128e-05}
+narrow2 rc 0 91 s
+   52751 decisions, 77.5 s, 681.0 a second (without the first group 751.6); peak 1125.47412109375 MB; groups 9 ; replay {'kl': 0.00022166340641408905, 'half_mean_square': 0.0001781817168325858, 'mean_abs': 0.006897442048725001, 'max_abs': 0.5214527776222424, 'limit': 0.01, 'memory_gap': 0.00351943696722809}
+the narrowed one's time: 0.912 of the wide one's
+  model.encoder.layers.0.linear1.weight: the share of the wide one's gradient in what was left out: 7.44e-05
+  model.encoder.layers.0.linear1.bias: the share of the wide one's gradient in what was left out: 1.37e-04
+  model.encoder.layers.0.linear2.weight: the share of the wide one's gradient in what was left out: 2.37e-05
+  model.encoder.layers.1.linear1.weight: the share of the wide one's gradient in what was left out: 7.72e-05
+  model.encoder.layers.1.linear1.bias: the share of the wide one's gradient in what was left out: 9.16e-05
+  model.encoder.layers.1.linear2.weight: the share of the wide one's gradient in what was left out: 5.94e-06
+  model.encoder.layers.2.linear1.weight: the share of the wide one's gradient in what was left out: 5.37e-04
+  model.encoder.layers.2.linear1.bias: the share of the wide one's gradient in what was left out: 6.42e-04
+  model.encoder.layers.2.linear2.weight: the share of the wide one's gradient in what was left out: 4.16e-05
+  model.encoder.layers.3.linear1.weight: the share of the wide one's gradient in what was left out: 7.20e-04
+  model.encoder.layers.3.linear1.bias: the share of the wide one's gradient in what was left out: 8.00e-04
+  model.encoder.layers.3.linear2.weight: the share of the wide one's gradient in what was left out: 5.89e-05
+  model.encoder.layers.4.linear1.weight: the share of the wide one's gradient in what was left out: 2.54e-04
+  model.encoder.layers.4.linear1.bias: the share of the wide one's gradient in what was left out: 3.38e-04
+  model.encoder.layers.4.linear2.weight: the share of the wide one's gradient in what was left out: 1.86e-05
+  model.encoder.layers.5.linear1.weight: the share of the wide one's gradient in what was left out: 2.77e-05
+  model.encoder.layers.5.linear1.bias: the share of the wide one's gradient in what was left out: 3.03e-05
+  model.encoder.layers.5.linear2.weight: the share of the wide one's gradient in what was left out: 2.96e-06
+  model.encoder.layers.6.linear1.weight: the share of the wide one's gradient in what was left out: 4.22e-04
+  model.encoder.layers.6.linear1.bias: the share of the wide one's gradient in what was left out: 4.31e-04
+  model.encoder.layers.6.linear2.weight: the share of the wide one's gradient in what was left out: 8.00e-05
+  model.encoder.layers.7.linear1.weight: the share of the wide one's gradient in what was left out: 1.02e-03
+  model.encoder.layers.7.linear1.bias: the share of the wide one's gradient in what was left out: 1.09e-03
+  model.encoder.layers.7.linear2.weight: the share of the wide one's gradient in what was left out: 1.12e-04
+the gradients are apart by 4.109e-02 of their length; the worst: [('1.77e-01', 'model.actor_head.bias'), ('8.65e-02', 'model.encoder.layers.7.linear1.bias'), ('8.20e-02', 'model.encoder.layers.7.linear1.weight'), ('7.63e-02', 'model.encoder.layers.3.linear1.bias')]
+the wide one taken twice: 0.0e+00

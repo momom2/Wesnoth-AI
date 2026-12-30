@@ -873,12 +873,12 @@ def main(argv: List[str]) -> int:
     profiler = None
     if args.profile_batches > 0:
         from tools.server_profile import BatchProfiler
-        layer = model.encoder.layers[0]
+        hidden = [layer.linear1.out_features for layer in model.encoder.layers]
         profiler = infer_fn = BatchProfiler(
             infer_fn, after=args.profile_after, batches=args.profile_batches,
             workdir=args.stats_out.parent if args.stats_out is not None else Path("."), device=device,
             dims={"d_model": int(model.d_model), "num_layers": len(model.encoder.layers),
-                  "d_ff": int(layer.linear1.out_features)})
+                  "d_ff": sum(hidden) // len(hidden)})
     service_kw = dict(window_s=args.window_ms / 1000.0, max_batch=args.max_batch,
                       health_fn=_device_health_fn(device),
                       release_fn=None if memory is None else memory.release_connection)

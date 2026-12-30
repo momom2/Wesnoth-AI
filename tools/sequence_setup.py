@@ -9,7 +9,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 import torch
 
@@ -25,6 +25,14 @@ from wesnoth_ai.sequence_streams import GameSide, StreamSchedule
 # The recipe's architecture; the flags of the same names change it (a smoke run).
 ARCH = {"d_model": 384, "num_layers": 8, "num_heads": 12, "d_ff": 1536}
 MEMORY_SLOTS = 64
+
+
+def shape_of(ck: Dict) -> Dict[str, Union[int, List[int]]]:
+    """A checkpoint's architecture, by ARCH's names: whole numbers, but for a `d_ff` that is a list, a hidden width a
+    layer (tools/narrow_network.py)."""
+    return {k: [int(n) for n in ck["arch"][k]] if isinstance(ck["arch"][k], (list, tuple)) else int(ck["arch"][k]) for k in ARCH}
+
+
 # The recipe (docs/parity_memory_design_20260929.md "Training").
 DEFAULTS = {"streams": 32, "window": 16, "lr": 2.8e-4, "warmup_steps": 300, "weight_decay": 1e-4,
             "grad_clip": 1.0, "value_states_per_game": 16, "belief_weight": 1.0,

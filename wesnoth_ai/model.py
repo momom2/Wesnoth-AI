@@ -39,7 +39,7 @@ obs8's, parameter for parameter.
 from __future__ import annotations
 
 import contextlib
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -108,7 +108,7 @@ class WesnothModel(nn.Module):
         d_model:     int = 128,
         num_layers:  int = 3,
         num_heads:   int = 4,
-        d_ff:        int = 256,
+        d_ff:        Union[int, Sequence[int]] = 256,        # every layer's hidden width, or one a layer (tools/narrow_network.py)
         # dropout=1e-4 (not 0) to disable PyTorch's TransformerEncoderLayer
         # "better-transformer" fast path. That path invokes the fused op
         # `_transformer_encoder_layer_fwd`, which is NOT implemented on
@@ -167,11 +167,17 @@ class WesnothModel(nn.Module):
         self.token_kind_embed = Table(
             TokenKind.COUNT_EXTENDED if self.extended_streams else TokenKind.COUNT, d_model)
 
-        layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=num_heads,
-            dim_feedforward=d_ff, dropout=dropout,
-            batch_first=True,
-        )
+        self.d_ff = int(d_ff) if isinstance(d_ff, int) else tuple(int(n) for n in d_ff)
+        hidden = (self.d_ff,) * num_layers if isinstance(self.d_ff, int) else self.d_ff
+        if len(hidden) != num_layers:
+            raise ValueError(f"{num_layers} layers, and {len(hidden)} hidden widths: {hidden}")
+
+        def layer_of(width: int) -> nn.TransformerEncoderLayer:
+            return nn.TransformerEncoderLayer(
+                d_model=d_model, nhead=num_heads,
+                dim_feedforward=width, dropout=dropout,
+                batch_first=True,
+            )
         # enable_nested_tensor=False is required for CPU throughput with
         # src_key_padding_mask: PyTorch's nested-tensor path is a prototype
         # that's ~2× SLOWER than dense on CPU in 1.18-era torch. Our
@@ -179,8 +185,11 @@ class WesnothModel(nn.Module):
         # so eating a bit of wasted compute on pad positions is much
         # cheaper than going through the nested path.
         self.encoder = nn.TransformerEncoder(
-            layer, num_layers=num_layers, enable_nested_tensor=False,
+            layer_of(hidden[0]), num_layers=num_layers, enable_nested_tensor=False,
         )
+        for i, width in enumerate(hidden):
+            if width != hidden[0]:
+                self.encoder.layers[i] = layer_of(width)
         # Packed varlen trunk for batched inference (docs/
         # gpu_forward_design_20260904.md section 5.3; wesnoth_ai/
         # packed_trunk.py). Off until measured on the box. When on, it

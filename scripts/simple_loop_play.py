@@ -30,8 +30,8 @@ AT_ONCE = "scripts/simple_loop_play.py"     # this program, in a runner's comman
 AND = "--and"                               # between the sets it plays at the same time
 SLOTS = 64                  # the memory both players play at (configs/reference_player.json's)
 SEED_BASE = 100_000_000     # clear of the earlier rounds' seeds (10M + k * 1M, 39 rounds planned: under 50M)
-ROUND_SEEDS = 2000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +1000
-PAST_SEED_OFFSET = 1000
+ROUND_SEEDS = 4000          # round k's games take SEED_BASE + k * ROUND_SEEDS on, the past self's from +2000
+PAST_SEED_OFFSET = 2000
 LOST_MAX = 2                # games a round may lack (a failed slot, a game killed past its time)
 # A game of the play is killed past this many minutes, which bounds a hung
 # one. run_elo_batch's own limit, 20, would cut the larger shape's longest

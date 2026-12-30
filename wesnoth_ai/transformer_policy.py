@@ -28,7 +28,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import torch
 
@@ -81,7 +81,7 @@ class TransformerPolicy:
         d_model: int = 512,
         num_layers: int = 8,
         num_heads: int = 8,
-        d_ff: int = 2048,
+        d_ff: Union[int, Sequence[int]] = 2048,
         device=None,
         trainer_config: Optional[TrainerConfig] = None,
         moves_left: bool = False,
@@ -367,7 +367,7 @@ class TransformerPolicy:
             "d_model":     d_model,
             "num_layers":  num_layers,
             "num_heads":   num_heads,
-            "d_ff":        d_ff,
+            "d_ff":        d_ff if isinstance(d_ff, int) else list(d_ff),
         }
 
         # Eval mode avoids dropout noise during rollout; Trainer.step

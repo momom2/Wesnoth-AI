@@ -175,13 +175,13 @@ def trunk_serves(encoder: nn.TransformerEncoder, device: torch.device, distance:
     (`packed_trunk.check_packed_trunk_supported` has seen the rest), of a shape the kernels are written for, where the
     turns' attention serves too, its backward if a gradient is asked for."""
     first = encoder.layers[0]
-    width, hidden = first.self_attn.embed_dim, first.linear1.out_features
+    width = first.self_attn.embed_dim
     if (encoder.norm is not None or first.linear1.bias is None
             or not (first.activation in (F.relu, torch.relu) or isinstance(first.activation, nn.ReLU))):
         return False
     applies = hip_turn_backward_applies if backward else hip_turn_applies
     return (applies(device, torch.float16, width // first.self_attn.num_heads, distance)
-            and trunk_kernels(device, width, hidden) is not None)
+            and all(trunk_kernels(device, width, layer.linear1.out_features) is not None for layer in encoder.layers))
 
 
 def wants_gradient(encoder: nn.TransformerEncoder, x: torch.Tensor, distance: Optional[DistanceTerm]) -> bool:
@@ -197,21 +197,21 @@ def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance:
     first = encoder.layers[0]
     heads, eps = first.self_attn.num_heads, first.norm1.eps
     rows, width = x.shape
-    kernels = trunk_kernels(x.device, width, first.linear1.out_features)
+    kernels = [trunk_kernels(x.device, width, layer.linear1.out_features) for layer in encoder.layers]
     grad = wants_gradient(encoder, x, distance)
     x = x.to(torch.float16).contiguous()
     if grad:
         table = None if distance is None else distance.table
         places, _ = _term(table, None if distance is None else distance.places, x.view(rows, heads, width // heads))
         recompute = recompute_layers_from is not None and rows >= recompute_layers_from
-        for w, layer in zip(weights.layers, encoder.layers):
-            x = _TrunkLayer.apply(x, table, _Layer(kernels, w, heads, eps, index.life, places, table is not None, recompute),
+        for k, w, layer in zip(kernels, weights.layers, encoder.layers):
+            x = _TrunkLayer.apply(x, table, _Layer(k, w, heads, eps, index.life, places, table is not None, recompute),
                                   *_parameters(layer))
         return x.float()
-    for w in weights.layers:
+    for run, w in zip(kernels, weights.layers):
         norm1, norm2 = w.norms
-        q, k, v = kernels.linear(0, x, w.rows[0], w.biases[0]).view(rows, 3, heads, width // heads).unbind(1)
-        y = kernels.linear(1, attend(q, k, v, index, distance).reshape(rows, width), w.rows[1], w.biases[1])
-        h = kernels.norm(x, y, *norm1, eps)
-        x = kernels.norm(h, kernels.linear(3, kernels.linear(2, h, w.rows[2], w.biases[2]), w.rows[3], w.biases[3]), *norm2, eps)
+        q, k, v = run.linear(0, x, w.rows[0], w.biases[0]).view(rows, 3, heads, width // heads).unbind(1)
+        y = run.linear(1, attend(q, k, v, index, distance).reshape(rows, width), w.rows[1], w.biases[1])
+        h = run.norm(x, y, *norm1, eps)
+        x = run.norm(h, run.linear(3, run.linear(2, h, w.rows[2], w.biases[2]), w.rows[3], w.biases[3]), *norm2, eps)
     return x.float()
