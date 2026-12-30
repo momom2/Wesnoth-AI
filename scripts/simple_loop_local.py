@@ -118,7 +118,7 @@ In --out: config.json (a later start with other --games, --past-games,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
 other options may change, --lam, --both-estimates, --opponent-edge, --recompute-layers-from,
---turn-rows and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
+--turn-rows, --rows-under and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -457,6 +457,7 @@ class Loop:
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
+                   + (["--rows-under", str(self.a.rows_under)] if self.a.rows_under else [])
                    + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
                    + (["--loss-scale-from", str(before)] if before.exists() else [])
                    + (["--natural-kl", str(self.a.natural_kl), "--natural-products", str(self.a.natural_products),
@@ -685,6 +686,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--turn-rows", type=int, default=0,
                     help="rows a forward of the pass holds at most, of a network that reads a side's turn as one "
                          "sequence (tools/pg_game_pass.py; 0: the tool's default)")
+    ap.add_argument("--rows-under", type=float, default=0.0, metavar="LENGTH",
+                    help="the pass goes back over drawn rows: one whose gradient is shorter than this with the chance of "
+                         "its length over it (tools/pg_game_pass.py; 0: over every row; a change is a numbered departure)")
     ap.add_argument("--played-memories", action="store_true",
                     help="the play keeps the memory each decision read, about 8 GB a round at the larger shape, "
                          "and the pass walks back over them with one forward a decision, not two")
@@ -741,8 +745,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lam must lie in 0..1")
     if args.past_from is not None and not all(Path(m["checkpoint"]).is_file() for m in _read_json(args.past_from, [{"checkpoint": ""}])):
         ap.error("--past-from names a file like pool.json, whose networks are all there")
-    if args.natural_kl < 0 or args.natural_products < 1 or args.natural_games < 1:
-        ap.error("--natural-kl is 0 at least, --natural-products and --natural-games 1")
+    if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
+        ap.error("--natural-kl and --rows-under are 0 at least, --natural-products and --natural-games 1")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
         ap.error("--stop-decided is an estimate under 1, and --play-out a share over 0")
     if args.max_batch < 0 or args.match_games_per_h < 0:

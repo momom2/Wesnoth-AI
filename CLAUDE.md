@@ -332,8 +332,8 @@ The user's, with dates. Ask before acting against one.
     sequence and what the heads read of it; `turn_attention.py`, which rows a
     row reads; `hip_turns.py`, its kernels, and `hip_scalar.py`, their source;
     `turn_trunk.py`, a network's layers run by those kernels and
-    `hip_trunk.py`'s (the products, the norms, the weights' gradients);
-    `turn_cache.py`, what a player
+    `hip_trunk.py`'s (the products, the norms, the weights' gradients), whose
+    way back may go over drawn rows (`DrawnRows`); `turn_cache.py`, what a player
     keeps of an open turn; `law_loss.py`, the distance from a teacher's whole
     laws.
   - The natural step (`training/metrics/natural_step_20261229/README.md`):

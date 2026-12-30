@@ -67,7 +67,7 @@ for heads, d, distance, pads in ((12, 32, False, ((False, 0), (False, 128), (Fal
                 lse = torch.empty(heads, rows, device=D)
                 delta = torch.empty_like(lse)
                 forward = lambda: fwd.launch(q, k, v, o, tables.forward, where, tab, lse=lse)
-                backward = lambda: bwd.launch(q, k, v, o, up, lse, delta, *grads, tables, lives.codes, where, tab)
+                backward = lambda: bwd.launch(q, k, v, o, up, lse, delta, *grads, tables, lives.codes, ht.every_row(rows, D), where, tab)
                 for r in range(-1, ROUNDS):
                     for at, call in ((f, forward), (b, backward)):
                         wait()

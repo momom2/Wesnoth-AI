@@ -1,0 +1,74 @@
+the metric of 32 rounds: 15 s
+1 of 6: 151 decisions, 127 s
+   out 0.5    noise added, of the noise there is: natural 0.0217 (by side 0.022), plain 0.0174; along the gradient +0.0002; kept 0.493
+   out 0.25   noise added, of the noise there is: natural 0.2464 (by side 0.246), plain 0.1788; along the gradient +0.0008; kept 0.250
+   way 0.5    noise added, of the noise there is: natural 0.0193 (by side 0.019), plain 0.0113; along the gradient +0.0018; kept 0.493
+   way 0.25   noise added, of the noise there is: natural 0.2867 (by side 0.287), plain 0.2156; along the gradient -0.0028; kept 0.250
+   way 0.125  noise added, of the noise there is: natural 2.9408 (by side 2.941), plain 2.3654; along the gradient -0.0240; kept 0.125
+   sum 0.25   noise added, of the noise there is: natural 0.0745 (by side 0.075), plain 0.0410; along the gradient +0.0004; kept 0.250
+   sum 0.1    noise added, of the noise there is: natural 0.5278 (by side 0.528), plain 0.3540; along the gradient +0.0022; kept 0.100
+2 of 6: 167 decisions, 187 s
+   out 0.5    noise added, of the noise there is: natural 0.0168 (by side 0.022 0.007), plain 0.0134; along the gradient +0.0003; kept 0.491
+   out 0.25   noise added, of the noise there is: natural 0.2005 (by side 0.246 0.105), plain 0.1467; along the gradient +0.0012; kept 0.250
+   way 0.5    noise added, of the noise there is: natural 0.0151 (by side 0.019 0.006), plain 0.0091; along the gradient +0.0016; kept 0.491
+   way 0.25   noise added, of the noise there is: natural 0.2271 (by side 0.287 0.103), plain 0.1747; along the gradient -0.0027; kept 0.250
+   way 0.125  noise added, of the noise there is: natural 2.3191 (by side 2.941 1.028), plain 1.8938; along the gradient -0.0145; kept 0.125
+   sum 0.25   noise added, of the noise there is: natural 0.0601 (by side 0.075 0.030), plain 0.0335; along the gradient +0.0003; kept 0.250
+   sum 0.1    noise added, of the noise there is: natural 0.4300 (by side 0.528 0.227), plain 0.2961; along the gradient +0.0007; kept 0.100
+3 of 6: 169 decisions, 112 s
+   out 0.5    noise added, of the noise there is: natural 0.0171 (by side 0.022 0.007 0.017), plain 0.0097; along the gradient -0.0001; kept 0.487
+   out 0.25   noise added, of the noise there is: natural 0.2158 (by side 0.246 0.105 0.226), plain 0.1407; along the gradient +0.0053; kept 0.250
+   way 0.5    noise added, of the noise there is: natural 0.0159 (by side 0.019 0.006 0.016), plain 0.0079; along the gradient +0.0000; kept 0.487
+   way 0.25   noise added, of the noise there is: natural 0.2478 (by side 0.287 0.103 0.261), plain 0.1763; along the gradient +0.0030; kept 0.250
+   way 0.125  noise added, of the noise there is: natural 2.4216 (by side 2.941 1.028 2.487), plain 1.7006; along the gradient -0.0246; kept 0.125
+   sum 0.25   noise added, of the noise there is: natural 0.0650 (by side 0.075 0.030 0.068), plain 0.0325; along the gradient -0.0002; kept 0.250
+   sum 0.1    noise added, of the noise there is: natural 0.4535 (by side 0.528 0.227 0.469), plain 0.2987; along the gradient +0.0006; kept 0.100
+4 of 6: 97 decisions, 96 s
+   out 0.5    noise added, of the noise there is: natural 0.0156 (by side 0.022 0.007 0.017 0.008), plain 0.0087; along the gradient -0.0001; kept 0.489
+   out 0.25   noise added, of the noise there is: natural 0.1987 (by side 0.246 0.105 0.226 0.110), plain 0.1296; along the gradient +0.0041; kept 0.250
+   way 0.5    noise added, of the noise there is: natural 0.0145 (by side 0.019 0.006 0.016 0.007), plain 0.0072; along the gradient +0.0002; kept 0.489
+   way 0.25   noise added, of the noise there is: natural 0.2276 (by side 0.287 0.103 0.261 0.123), plain 0.1610; along the gradient +0.0011; kept 0.250
+   way 0.125  noise added, of the noise there is: natural 2.2145 (by side 2.941 1.028 2.487 1.142), plain 1.5408; along the gradient -0.0178; kept 0.125
+   sum 0.25   noise added, of the noise there is: natural 0.0598 (by side 0.075 0.030 0.068 0.033), plain 0.0296; along the gradient -0.0003; kept 0.250
+   sum 0.1    noise added, of the noise there is: natural 0.4210 (by side 0.528 0.227 0.469 0.252), plain 0.2757; along the gradient +0.0002; kept 0.100
+5 of 6: 87 decisions, 69 s
+   out 0.5    noise added, of the noise there is: natural 0.0159 (by side 0.022 0.007 0.017 0.008 0.019), plain 0.0092; along the gradient -0.0001; kept 0.494
+   out 0.25   noise added, of the noise there is: natural 0.2033 (by side 0.246 0.105 0.226 0.110 0.247), plain 0.1337; along the gradient +0.0049; kept 0.250
+   way 0.5    noise added, of the noise there is: natural 0.0147 (by side 0.019 0.006 0.016 0.007 0.017), plain 0.0074; along the gradient +0.0000; kept 0.494
+   way 0.25   noise added, of the noise there is: natural 0.2304 (by side 0.287 0.103 0.261 0.123 0.257), plain 0.1628; along the gradient +0.0013; kept 0.250
+   way 0.125  noise added, of the noise there is: natural 2.2501 (by side 2.941 1.028 2.487 1.142 2.591), plain 1.6252; along the gradient -0.0171; kept 0.125
+   sum 0.25   noise added, of the noise there is: natural 0.0603 (by side 0.075 0.030 0.068 0.033 0.065), plain 0.0300; along the gradient -0.0003; kept 0.250
+   sum 0.1    noise added, of the noise there is: natural 0.4240 (by side 0.528 0.227 0.469 0.252 0.454), plain 0.2788; along the gradient -0.0000; kept 0.100
+6 of 6: 126 decisions, 106 s
+   out 0.5    noise added, of the noise there is: natural 0.0148 (by side 0.022 0.007 0.017 0.008 0.019 0.007), plain 0.0086; along the gradient -0.0001; kept 0.498
+   out 0.25   noise added, of the noise there is: natural 0.1885 (by side 0.246 0.105 0.226 0.110 0.247 0.089), plain 0.1234; along the gradient +0.0048; kept 0.250
+   way 0.5    noise added, of the noise there is: natural 0.0136 (by side 0.019 0.006 0.016 0.007 0.017 0.007), plain 0.0070; along the gradient -0.0001; kept 0.498
+   way 0.25   noise added, of the noise there is: natural 0.2125 (by side 0.287 0.103 0.261 0.123 0.257 0.092), plain 0.1498; along the gradient +0.0013; kept 0.250
+   way 0.125  noise added, of the noise there is: natural 2.0918 (by side 2.941 1.028 2.487 1.142 2.591 1.030), plain 1.5067; along the gradient -0.0148; kept 0.125
+   sum 0.25   noise added, of the noise there is: natural 0.0558 (by side 0.075 0.030 0.068 0.033 0.065 0.026), plain 0.0277; along the gradient -0.0003; kept 0.250
+   sum 0.1    noise added, of the noise there is: natural 0.3980 (by side 0.528 0.227 0.469 0.252 0.454 0.223), plain 0.2600; along the gradient +0.0000; kept 0.100
+the metric of 32 rounds: 15 s
+a layer's worth, the root over the mean's: [0.29, 0.32, 0.33, 0.33, 0.35, 0.39, 0.47, 5.53]
+{'even 0.35': 0.003834, 'even 0.25': 0.008041, 'even 0.18': 0.01495, 'even 0.12': 0.02929, 'each 0.35': 0.001359, 'each 0.25': 0.002833, 'each 0.18': 0.005247, 'each 0.12': 0.0103}
+1 of 6: 167 decisions, 218 s
+   even 0.35  kept 0.355 (by layer 0.46 0.49 0.49 0.47 0.41 0.32 0.18 0.03): noise added 0.0089 natural (by side 0.009), 0.0062 plain; along -0.0014
+   even 0.25  kept 0.262 (by layer 0.34 0.37 0.37 0.35 0.30 0.22 0.12 0.02): noise added 0.0334 natural (by side 0.033), 0.0223 plain; along -0.0011
+   even 0.18  kept 0.199 (by layer 0.26 0.29 0.29 0.27 0.23 0.15 0.08 0.02): noise added 0.1028 natural (by side 0.103), 0.0658 plain; along -0.0039
+   even 0.12  kept 0.144 (by layer 0.19 0.22 0.22 0.20 0.16 0.10 0.05 0.01): noise added 0.3057 natural (by side 0.306), 0.2564 plain; along +0.0034
+   each 0.35  kept 0.352 (by layer 0.42 0.46 0.47 0.45 0.41 0.33 0.20 0.06): noise added 0.0093 natural (by side 0.009), 0.0047 plain; along -0.0004
+   each 0.25  kept 0.256 (by layer 0.30 0.35 0.35 0.34 0.29 0.23 0.14 0.05): noise added 0.0376 natural (by side 0.038), 0.0221 plain; along -0.0034
+   each 0.18  kept 0.191 (by layer 0.23 0.27 0.27 0.26 0.22 0.16 0.09 0.04): noise added 0.0928 natural (by side 0.093), 0.0556 plain; along +0.0041
+   each 0.12  kept 0.136 (by layer 0.16 0.20 0.20 0.18 0.15 0.10 0.06 0.04): noise added 0.2798 natural (by side 0.280), 0.2027 plain; along -0.0021
+2 of 6: 169 decisions, 129 s
+   even 0.35  kept 0.365 (by layer 0.47 0.50 0.49 0.47 0.42 0.33 0.20 0.03): noise added 0.0029 natural (by side 0.009 0.002), 0.0016 plain; along -0.0003
+   even 0.25  kept 0.277 (by layer 0.37 0.39 0.39 0.37 0.32 0.23 0.13 0.02): noise added 0.0113 natural (by side 0.033 0.007), 0.0064 plain; along -0.0016
+   even 0.18  kept 0.213 (by layer 0.28 0.31 0.30 0.29 0.24 0.17 0.09 0.02): noise added 0.0346 natural (by side 0.103 0.020), 0.0193 plain; along -0.0021
+   even 0.12  kept 0.157 (by layer 0.21 0.23 0.23 0.21 0.17 0.11 0.06 0.02): noise added 0.1062 natural (by side 0.306 0.065), 0.0750 plain; along +0.0040
+   each 0.35  kept 0.363 (by layer 0.43 0.47 0.48 0.46 0.42 0.35 0.23 0.07): noise added 0.0029 natural (by side 0.009 0.002), 0.0013 plain; along -0.0005
+   each 0.25  kept 0.271 (by layer 0.32 0.36 0.37 0.35 0.31 0.24 0.15 0.06): noise added 0.0117 natural (by side 0.038 0.006), 0.0059 plain; along -0.0006
+   each 0.18  kept 0.206 (by layer 0.25 0.28 0.29 0.27 0.23 0.17 0.11 0.05): noise added 0.0328 natural (by side 0.093 0.020), 0.0163 plain; along +0.0001
+   each 0.12  kept 0.151 (by layer 0.18 0.21 0.21 0.20 0.16 0.12 0.07 0.04): noise added 0.1001 natural (by side 0.280 0.063), 0.0598 plain; along -0.0007
+the metric of 32 rounds: 16 s
+1 of 6: 151 decisions, 147 s; the noise that each layer alone adds at a quarter: 0.0178 0.0244 0.0336 0.0341 0.0224 0.0095 0.0018 0.0000 | together 0.1436
+2 of 6: 167 decisions, 218 s; the noise that each layer alone adds at a quarter: 0.0083 0.0118 0.0107 0.0137 0.0096 0.0039 0.0006 0.0000 | together 0.0586
+3 of 6: 169 decisions, 131 s; the noise that each layer alone adds at a quarter: 0.0158 0.0245 0.0296 0.0267 0.0207 0.0090 0.0019 0.0000 | together 0.1283

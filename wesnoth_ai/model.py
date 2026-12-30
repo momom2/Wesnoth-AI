@@ -71,7 +71,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        padded_trunk_index, random_padded_streams, stream_widths)
 from wesnoth_ai.tables import Table, look_up
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
-from wesnoth_ai.turn_trunk import TrunkWeights, linears_of, trunk_serves, turn_trunk, wants_gradient
+from wesnoth_ai.turn_trunk import DrawnRows, TrunkWeights, linears_of, trunk_serves, turn_trunk, wants_gradient
 from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, turn_tokens
 from wesnoth_ai.turn_rows import N_AGES
 from wesnoth_ai.fp8_inference import Fp8TrunkWeights, check_fp8_inference_supported, make_fp8_trunk_layers
@@ -252,6 +252,8 @@ class WesnothModel(nn.Module):
         # arithmetic, one layer's activations held at a time. The whole-game
         # pass sets it (tools/pg_game_pass.py).
         self.recompute_layers_from: Optional[int] = None
+        # Lets a gradient go back through the turn form's trunk over drawn rows (turn_trunk.DrawnRows); None: over every row.
+        self.drawn_rows: Optional[DrawnRows] = None
         self._fp8_weights: Optional[Fp8TrunkWeights] = None
         self._fp8_compile: Optional[CompiledPackedTrunk] = None
         self._weights_version = 0        # bumped by load_state_dict; the copies follow it
@@ -1065,7 +1067,7 @@ class WesnothModel(nn.Module):
         if (torch.is_autocast_enabled(kind) and torch.get_autocast_dtype(kind) == torch.float16
                 and trunk_serves(self.encoder, x.device, distance is not None, backward)):
             return turn_trunk(self.encoder, x, index, distance, self._kernels_weights(x.device, backward), packed_attention,
-                              self.recompute_layers_from)
+                              self.recompute_layers_from, self.drawn_rows)
         return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
 
     def _kernels_weights(self, device: torch.device, backward: bool) -> TrunkWeights:

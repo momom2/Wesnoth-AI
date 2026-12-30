@@ -107,6 +107,13 @@ where things stand.
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network, after
     round 64, and may play 2,000 games a round.
+  - **A pass learns through a part of the rows** (0.77.0, `training/metrics/drawn_rows_20261230/README.md`). Most rows of a
+    layer carry next to nothing of the gradient, so on the way back each layer goes over rows drawn by the length of theirs,
+    each weighted by one over its chance: the gradient is right on average. At the length chosen 27% of the rows are kept, a pass
+    takes 1.75 times as many decisions a second, 1.96 times with the narrower network, and the draw adds 1.5% to the
+    gradient's noise. The next line takes it up too.
+  - **Past selves play in the turn form there** (`training/metrics/turn_speed_20261228/README.md`, "What bounds a round"). 65 of the 78
+    in the pool are the simple loop's, which read every decision afresh and cost the card 45 s a round.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table
     of distances in its attention would teach, or marks of the hexes that each side can
     reach, was read from the gradients of 4,500 games: nothing beyond chance. The marks

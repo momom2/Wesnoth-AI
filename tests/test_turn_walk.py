@@ -152,6 +152,12 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_same_gradient(game
     assert whole["norm_by_group"]["memory_write"] > 0 and len(walked["groups"]) == 4
 
 
+def test_a_pass_that_should_draw_rows_says_so_where_the_kernels_do_not_run(games):
+    played, records, _ = games
+    with pytest.raises(RuntimeError, match="no row was drawn"):
+        _pass(played, records, rows_under=1.0)
+
+
 def test_the_walk_refuses_memories_that_are_not_the_plays(games, tmp_path):
     from tools.memory_log import memory_path
     from tools.pg_game_pass import MEMORY_GAP_LIMIT, GamePassRefused

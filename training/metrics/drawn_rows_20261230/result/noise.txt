@@ -1,0 +1,52 @@
+the metric of 32 rounds: 16 s
+the first side: 11 s; {0.3: 0.002648, 0.22: 0.00506, 0.17: 0.008233}
+1 of 7: 71 decisions, 33 s
+   0.3   kept 0.451 (before layers 1 to 7 and at the top 0.57 0.60 0.60 0.58 0.52 0.42 0.28 0.04): noise added 0.0011 natural (by side 0.001), 0.0004 plain; along +0.0003
+   0.22  kept 0.360 (before layers 1 to 7 and at the top 0.46 0.49 0.49 0.47 0.42 0.32 0.20 0.03): noise added 0.0041 natural (by side 0.004), 0.0015 plain; along +0.0005
+   0.17  kept 0.301 (before layers 1 to 7 and at the top 0.39 0.42 0.42 0.40 0.34 0.25 0.15 0.03): noise added 0.0095 natural (by side 0.009), 0.0039 plain; along -0.0009
+2 of 7: 226 decisions, 136 s
+   0.3   kept 0.480 (before layers 1 to 7 and at the top 0.62 0.65 0.65 0.62 0.56 0.45 0.26 0.04): noise added 0.0022 natural (by side 0.001 0.003), 0.0010 plain; along -0.0001
+   0.22  kept 0.384 (before layers 1 to 7 and at the top 0.50 0.53 0.54 0.50 0.44 0.33 0.19 0.03): noise added 0.0081 natural (by side 0.004 0.012), 0.0035 plain; along +0.0004
+   0.17  kept 0.319 (before layers 1 to 7 and at the top 0.42 0.45 0.46 0.42 0.36 0.26 0.14 0.03): noise added 0.0196 natural (by side 0.009 0.030), 0.0117 plain; along +0.0010
+3 of 7: 227 decisions, 101 s
+   0.3   kept 0.474 (before layers 1 to 7 and at the top 0.61 0.64 0.64 0.61 0.55 0.44 0.27 0.04): noise added 0.0018 natural (by side 0.001 0.003 0.001), 0.0008 plain; along +0.0001
+   0.22  kept 0.380 (before layers 1 to 7 and at the top 0.49 0.53 0.53 0.50 0.43 0.33 0.19 0.03): noise added 0.0062 natural (by side 0.004 0.012 0.005), 0.0029 plain; along +0.0013
+   0.17  kept 0.315 (before layers 1 to 7 and at the top 0.42 0.45 0.45 0.42 0.36 0.26 0.15 0.03): noise added 0.0149 natural (by side 0.009 0.030 0.011), 0.0087 plain; along +0.0004
+4 of 7: 126 decisions, 61 s
+   0.3   kept 0.467 (before layers 1 to 7 and at the top 0.60 0.63 0.63 0.60 0.54 0.44 0.26 0.04): noise added 0.0019 natural (by side 0.001 0.003 0.001 0.003), 0.0008 plain; along +0.0002
+   0.22  kept 0.373 (before layers 1 to 7 and at the top 0.49 0.52 0.52 0.49 0.43 0.33 0.18 0.03): noise added 0.0068 natural (by side 0.004 0.012 0.005 0.010), 0.0031 plain; along +0.0011
+   0.17  kept 0.309 (before layers 1 to 7 and at the top 0.41 0.44 0.44 0.41 0.35 0.26 0.14 0.03): noise added 0.0162 natural (by side 0.009 0.030 0.011 0.025), 0.0091 plain; along +0.0002
+5 of 7: 139 decisions, 79 s
+   0.3   kept 0.473 (before layers 1 to 7 and at the top 0.61 0.64 0.64 0.61 0.55 0.44 0.26 0.04): noise added 0.0020 natural (by side 0.001 0.003 0.001 0.003 0.003), 0.0009 plain; along +0.0000
+   0.22  kept 0.379 (before layers 1 to 7 and at the top 0.50 0.52 0.53 0.50 0.43 0.33 0.19 0.03): noise added 0.0071 natural (by side 0.004 0.012 0.005 0.010 0.009), 0.0032 plain; along +0.0009
+   0.17  kept 0.315 (before layers 1 to 7 and at the top 0.42 0.45 0.45 0.42 0.36 0.26 0.14 0.03): noise added 0.0170 natural (by side 0.009 0.030 0.011 0.025 0.021), 0.0093 plain; along -0.0001
+6 of 7: 153 decisions, 88 s
+   0.3   kept 0.461 (before layers 1 to 7 and at the top 0.60 0.62 0.62 0.59 0.53 0.43 0.26 0.04): noise added 0.0021 natural (by side 0.001 0.003 0.001 0.003 0.003 0.002), 0.0009 plain; along -0.0003
+   0.22  kept 0.369 (before layers 1 to 7 and at the top 0.49 0.51 0.51 0.48 0.42 0.32 0.18 0.03): noise added 0.0072 natural (by side 0.004 0.012 0.005 0.010 0.009 0.008), 0.0033 plain; along +0.0009
+   0.17  kept 0.306 (before layers 1 to 7 and at the top 0.41 0.44 0.44 0.41 0.34 0.25 0.14 0.03): noise added 0.0173 natural (by side 0.009 0.030 0.011 0.025 0.021 0.019), 0.0095 plain; along -0.0001
+the metric of 32 rounds: 16 s
+the first side: 21 s; {0.13: 0.02668, 0.1: 0.03969, 0.08: 0.05479}
+1 of 7: 114 decisions, 49 s
+   0.13  kept 0.184 (before layers 1 to 7 and at the top 0.25 0.27 0.27 0.25 0.20 0.13 0.08 0.02): noise added 0.1509 natural (by side 0.151), 0.0700 plain; along +0.0146
+   0.1   kept 0.154 (before layers 1 to 7 and at the top 0.21 0.23 0.23 0.21 0.16 0.11 0.06 0.02): noise added 0.3062 natural (by side 0.306), 0.1506 plain; along -0.0088
+   0.08  kept 0.134 (before layers 1 to 7 and at the top 0.19 0.20 0.20 0.18 0.14 0.09 0.05 0.02): noise added 0.5146 natural (by side 0.515), 0.2729 plain; along +0.0021
+2 of 7: 153 decisions, 86 s
+   0.13  kept 0.164 (before layers 1 to 7 and at the top 0.23 0.25 0.24 0.22 0.17 0.11 0.06 0.02): noise added 0.1371 natural (by side 0.151 0.129), 0.0717 plain; along +0.0103
+   0.1   kept 0.139 (before layers 1 to 7 and at the top 0.20 0.21 0.21 0.19 0.14 0.09 0.05 0.02): noise added 0.2911 natural (by side 0.306 0.282), 0.1652 plain; along -0.0020
+   0.08  kept 0.119 (before layers 1 to 7 and at the top 0.17 0.19 0.18 0.16 0.12 0.08 0.04 0.01): noise added 0.4824 natural (by side 0.515 0.463), 0.3149 plain; along +0.0026
+3 of 7: 122 decisions, 68 s
+   0.13  kept 0.158 (before layers 1 to 7 and at the top 0.22 0.24 0.24 0.21 0.17 0.11 0.06 0.02): noise added 0.1391 natural (by side 0.151 0.129 0.144), 0.0765 plain; along +0.0076
+   0.1   kept 0.134 (before layers 1 to 7 and at the top 0.19 0.21 0.20 0.18 0.14 0.09 0.05 0.02): noise added 0.2924 natural (by side 0.306 0.282 0.296), 0.1743 plain; along -0.0032
+   0.08  kept 0.114 (before layers 1 to 7 and at the top 0.17 0.18 0.17 0.15 0.12 0.07 0.04 0.01): noise added 0.4812 natural (by side 0.515 0.463 0.478), 0.2989 plain; along +0.0025
+4 of 7: 197 decisions, 151 s
+   0.13  kept 0.156 (before layers 1 to 7 and at the top 0.22 0.24 0.23 0.21 0.17 0.11 0.06 0.02): noise added 0.1641 natural (by side 0.151 0.129 0.144 0.291), 0.0979 plain; along +0.0088
+   0.1   kept 0.131 (before layers 1 to 7 and at the top 0.19 0.20 0.20 0.18 0.14 0.09 0.05 0.01): noise added 0.3402 natural (by side 0.306 0.282 0.296 0.583), 0.2234 plain; along -0.0036
+   0.08  kept 0.112 (before layers 1 to 7 and at the top 0.16 0.18 0.17 0.15 0.11 0.07 0.04 0.01): noise added 0.5689 natural (by side 0.515 0.463 0.478 1.015), 0.3673 plain; along -0.0007
+5 of 7: 90 decisions, 40 s
+   0.13  kept 0.159 (before layers 1 to 7 and at the top 0.22 0.24 0.24 0.21 0.17 0.11 0.06 0.02): noise added 0.1589 natural (by side 0.151 0.129 0.144 0.291 0.130), 0.0960 plain; along +0.0056
+   0.1   kept 0.134 (before layers 1 to 7 and at the top 0.19 0.21 0.20 0.18 0.14 0.09 0.05 0.02): noise added 0.3283 natural (by side 0.306 0.282 0.296 0.583 0.263), 0.2121 plain; along -0.0028
+   0.08  kept 0.115 (before layers 1 to 7 and at the top 0.17 0.18 0.18 0.15 0.12 0.07 0.04 0.01): noise added 0.5506 natural (by side 0.515 0.463 0.478 1.015 0.451), 0.3498 plain; along +0.0001
+6 of 7: 70 decisions, 32 s
+   0.13  kept 0.167 (before layers 1 to 7 and at the top 0.23 0.25 0.25 0.22 0.18 0.12 0.06 0.02): noise added 0.1336 natural (by side 0.151 0.129 0.144 0.291 0.130 0.067), 0.0855 plain; along +0.0033
+   0.1   kept 0.140 (before layers 1 to 7 and at the top 0.20 0.22 0.21 0.19 0.15 0.09 0.05 0.02): noise added 0.2759 natural (by side 0.306 0.282 0.296 0.583 0.263 0.138), 0.1901 plain; along +0.0002
+   0.08  kept 0.121 (before layers 1 to 7 and at the top 0.17 0.19 0.18 0.16 0.12 0.08 0.04 0.01): noise added 0.4686 natural (by side 0.515 0.463 0.478 1.015 0.451 0.252), 0.3142 plain; along -0.0009
