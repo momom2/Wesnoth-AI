@@ -385,3 +385,16 @@ products over 16 game-sides, no two over the same ones. For rounds 36 and 42 als
 **What decides.** A product takes about 1% of a round of `small_quick`. So by the first reading each solution is worth its ratio over 1 + 0.01 for each product more than four (half that for products
 over 8 game-sides). The best one is taken for `small_quick` if it is worth 1.03 or more and the second reading does not lie under 0 by more than two standard errors. *My forecast:* eight products
 at 1.12 by the first reading and +1.5 by the second; products over half as many game-sides no worse for the same time.
+
+**Read at 18:35 on December 30: four products stay. By the letter of the rule ten would have passed, and the rule was wrong.** (`result/more_products.txt`; the scratch programs are not kept.)
+
+| products over 16 game-sides | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 | 12 |
+|---|---|---|---|---|---|---|---|---|---|
+| own slope squared over the KL, of four products' | 0.30 | 0.61 | 0.81 | 1 | 1.15 | 1.25 | 1.38 | **1.52** | 1.44 |
+| the other rounds of 33 to 48 read, less four's (Elo a root nat) | +3.3 ± 2.5 | -0.7 ± 1.3 | -0.1 ± 0.6 | 0 | -0.8 ± 0.6 | -0.3 ± 0.7 | -2.0 ± 1.2 | -1.4 ± 1.5 | -2.0 ± 2.1 |
+| all other rounds of 2 to 48 | -0.2 ± 1.3 | -0.7 ± 0.7 | +0.1 ± 0.3 | 0 | -0.9 ± 0.3 | -0.6 ± 0.4 | -1.5 ± 0.6 | -0.7 ± 0.7 | +0.5 ± 1.1 |
+
+- *Ten products are worth 1.43 by the first reading, and the second does not lie two errors under 0. I do not take them.* The first reading counts what the products fit of the gradient's own noise as gain, which I had written down and then let decide. With three times
+  the readers, products beyond four add nothing that other rounds share, and six more cost 6% of a round. My forecast of +1.5 for eight was wrong.
+- *Products over 8 game-sides* do as well (+0.5 ± 1.0 for four of them) and would save 2% of a round. Not told apart by this, so nothing changes.
+- **One product alone is not enough:** over all 47 rounds (the metric rebuilt as the line had it) it reads 10.5 ± 0.9 where the steps as taken read 13.4 ± 1.0, 2.85 ± 0.53 less.

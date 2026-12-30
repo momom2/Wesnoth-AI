@@ -101,3 +101,23 @@ same ratio for the price, the best KL is r² times that by sampling. The matches
 that is 1.25 or more, by 2 at the most.**
 
 *My forecast:* -45 ± 20 and +40 ± 20, r about 1.2. A step too short by half costs a tenth of what a game can teach, so this can bring that much and no more.
+
+**Read at 18:50 on December 30: it costs less there, and the lesson brings less too.**
+
+| at the reference's decode, 1,600 games each | as played | dice's luck taken out | by sampling |
+|---|---|---|---|
+| round 32's network with 0.510 nats of noise against it without | -48.1 ± 8.8 | -53.3 ± 8.0 | -69.5 ± 8.9 |
+| round 48's network against the line's start | +23.5 ± 8.7 | +19.9 ± 7.9 | +25.7 (the +28.3 and -2.6 of its two halves) |
+
+A nat of noise costs 94 ± 17 Elo at that decode, 0.69 of the 137 by sampling. The lesson alone, with the price of the 48 steps' noise given back, gave 47.6 Elo there and 60.6 by sampling, 0.79. So r is 1.14, the square of what is left of it 1.12:
+**under 1.25, so the next line's steps are not made longer.** With the dice's luck taken out r is 1.0.
+
+## What the longer steps brought (18:27 on December 30)
+
+**Nothing: round 48's network against round 32's reads -2.6 ± 8.7 Elo** in 1,600 games, -0.2 ± 7.8 with the dice's luck taken out, where +17 ± 10 was forecast.
+
+- *Why the forecast was too high.* It took the slope from the pairs of rounds 33 to 48 alone, 8.2 ± 4.6. All rounds together (`pairs.py --blocks`, `result/blocks.txt`): the steps of rounds 2 to 32 read by rounds 2 to 32 15.7 ± 2.5 and by 33 to 48 15.5 ± 2.7;
+  those of rounds 33 to 48 by rounds 2 to 32 11.1 ± 2.1 and by each other 8.1 ± 4.7. A pair pays for the noise of its earlier round, so these say that a step begins with 30.7, 30.5, 26.1 and 35.5 Elo a root nat: some **28.5** for a round of 1,000 games.
+- *What games show of it:* 0.75 ± 0.12 in rounds 1 to 32 and 0.54 ± 0.19 in rounds 33 to 48, together **0.7 ± 0.1**.
+- With both a round gains 0.76 Elo at a KL of 0.003, 0.84 at 0.0061 and 0.77 at 0.010. The best length is half of what was taken, and the two that were tried are worth the same.
+- *Open:* where the other 0.3 goes. A lesson that errs in the same way every round would do this: the rounds agree on the error, and games do not pay for it.

@@ -173,3 +173,12 @@ What this line changed is taken back where nothing speaks for it, and what was m
 - **Departure 2 of this line (14:20 on December 30, in round 39): it ends after round 48, and `small_quick` goes on from its network** (`small_quick_prereg_20261230.md`), where a game should cost some 40% less of the card's time. So the match after
   round 64 falls away. *What judges the longer steps in its place:* 1,600 games of round 48's network against round 32's, both sampling, seeds from 995,000. *My forecast:* +17 ± 10. At 0 or more the next line's steps have the length
   that the rounds' gradients tell; under 0 half that KL, and the cause is looked for. Read besides: the pairs of rounds 33 to 48, at 0 ± 5, and the match against the reference after round 48.
+  - ***After round 48 (17:40 to 18:27): the longer steps brought nothing.*** Round 48's network against round 32's, 1,600 games, both sampling: 794 won, **-2.6 ± 8.7 Elo**, and -0.2 ± 7.8 with the dice's
+    luck taken out, where +17 ± 10 was forecast. Against the reference 1,255 of 1,600, **+224.1 ± 10.6**; dice out +221.7 ± 9.3, after +230.1 and +235.9 ± 9.5 at rounds 16 and 32: level since round 16.
+    - *By the rule of departure 2* the next line's steps have half the KL that these rounds' gradients tell: 0.0108 (`small_quick_prereg_20261230.md`, "What the line before said").
+    - *The pairs of rounds 33 to 48:* 8.2 ± 4.6 Elo a root nat, where 0 ± 5 was expected.
+    - *The cause, as far as it is known: the forecast was too high, for it rested on few readers.* The steps of rounds 33 to 48 read by the gradients of rounds 2 to 32 have 11.1 ± 2.1. All 47 rounds together put the slope that a step of
+      1,000 games begins with at 28.5 Elo a root nat, not at 35, and the two matches of this line show 0.7 ± 0.1 of what the gradients promise, not 0.8. So reckoned a round gains 0.76 Elo at a KL of 0.003, 0.84 at 0.006 and 0.77 at 0.010: the
+      two lengths are worth the same, and sixteen rounds should have brought 12. The match lies 1.6 of its errors under that.
+    - *What chance does not have to explain:* the part of 0.3 that games never show. A lesson that is wrong in the same way in every round would look like this, and it would end in a level. The estimates that the credits
+      are counted from are the first suspect; they are being read (`../training/metrics/step_length_20261230/README.md`, "What the longer steps brought").

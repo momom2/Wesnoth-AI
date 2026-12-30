@@ -1,6 +1,6 @@
 # The small network's next line: the same lesson in cheaper rounds (registered 2026-12-30)
 
-**Status: registered before its first game. It starts after round 48 of `small_fifth`, on the evening of December 30, unless one of the checks below says otherwise.**
+**Status: registered before its first game; the length of its steps was set at 18:50 on December 30 by the rule below. It starts that evening from round 48 of `small_fifth`.**
 
 The small network goes on learning from its own games (`board_turn_prereg_20261229.md`, "The same weights in the old view") as long as a day of it brings more than the larger network's start would lose by
 waiting. This line does not change what a game is meant to teach. It changes what a round costs:
@@ -35,6 +35,17 @@ leg program `line_next.py`.
 
 It stops after round 48 (its departure 2), 16 rounds after its steps became longer. 1,600 games of round 48's network against round 32's, both sampling, say whether those rounds brought something: *forecast* +17 ± 10. *At 0 or
 more* this line starts from round 48's network with steps as above. *Under 0* its steps begin at half that KL, and the cause is looked for.
+
+**What the line before said** (18:27 to 18:50 on December 30): **a KL of 0.0108.**
+
+- Round 48's network against round 32's: -2.6 ± 8.7 Elo. So the steps begin at half the KL that the gradients tell. These read 8.2 of the steps of rounds 33 to 48, so a = 8.2 + 27.4 = 35.6 and the KL is 2·(0.8·35.6 / 274)² = 0.0216, half of it 0.0108.
+- By all 48 rounds together a is nearer to 28.5 and the share that games show 0.7. The best KL for 2,000 games is then 0.009 to 0.012 anyway, so the half costs nothing.
+- The two matches at the reference's decode do not make the steps longer: a nat of noise costs 94 there and 137 by sampling, and the lesson gains less there in the same measure
+  (`../training/metrics/step_length_20261230/README.md`).
+- *My forecast for rule 2 with these numbers:* +26 ± 9 in place of +30 ± 11. The bar stays at +9.
+- **Four products over 8 games** stay as they are (`../training/metrics/natural_step_20261229/README.md`, "Are four products enough?").
+- **The start network's hidden neurons stand in another order,** so that kernels which skip those that are off find less to do
+  (`../training/metrics/products_on_20261230/README.md`). It plays as `small_fifth`'s round 48 does: a KL of 1e-9 from the narrowed network over 555 decisions.
 
 ## What decides
 
