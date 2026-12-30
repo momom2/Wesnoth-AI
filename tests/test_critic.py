@@ -244,7 +244,9 @@ def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
                 turn.setdefault(i, turn.get(i - 1, 0))
                 before[i], after[i] = with_edge([before[i], after[i]], [turn[i]] * 2, run.edges[side.file])
         want = [sum(0.6 ** (j - i) * (after[j] - before[j]) for j in range(i, len(decisions))) for i in mine]
-        assert run._weights(side, [SimpleNamespace(index=i, v=99.0) for i in mine]) == pytest.approx(want, abs=1e-5)
+        weights = run._weights(side, [SimpleNamespace(index=i, v=99.0) for i in mine])
+        assert weights == pytest.approx(want, abs=1e-5)
+        assert {type(w) for w in weights} == {float}        # the step loads grad.pt with weights_only, which no numpy number passes
 
 
 def _record(path):
