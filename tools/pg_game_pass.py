@@ -398,7 +398,7 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = None
-        self.parts, self.factions = None, []   # where the trunk's gradient is told apart: `tell_apart`
+        self.parts, self.factions, self.boards = None, [], {}      # where the trunk's gradient is told apart: `tell_apart`
         if config.fp16:
             self.loss_scale = LossScale() if config.loss_scale is None else LossScale.after(config.loss_scale)
         # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
@@ -434,6 +434,7 @@ class GamePass:
             of.setdefault(r["faction_a"] if int(r["side_a"]) == g.side else r["faction_b"], {})[g] = n
         dealt = [(f, group) for f in sorted(of) for group in deal_groups(of[f], self.config.streams, self.config.group_decisions)]
         self.factions, self.groups = [f for f, _ in dealt], [group for _, group in dealt]
+        self.boards = {g: (results[g.file]["scenario_id"], g.side) for g in self.lengths}
         self.parts = parts
 
     def _kept(self, group: Sequence[GameSide]) -> bool:
@@ -784,7 +785,7 @@ class GamePass:
             group, following = self.groups[k], self.groups[min(k + 1, len(self.groups) - 1)]
             self.loader.prefetch({g.file for g in group} | {g.file for g in following})
             if self.parts is not None:
-                self.parts.next_group(self.factions[k])
+                self.parts.next_group(self.factions[k], [self.boards[g] for g in group])
             begun = self._clock()
             grad, r = self._group_gradient(group)
             seconds = self._clock() - begun
@@ -1035,7 +1036,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         made = GamePass(args.checkpoint, records, torch.device(args.device), config)
         if told_apart:
-            made.tell_apart(gradient_parts.GradientParts(made.device))
+            made.tell_apart(gradient_parts.GradientParts(made.device, made.model.d_model))
         result = made.run(partial)
     except GamePassRefused as e:
         refused = args.out.with_name(f"{args.out.stem}.refused.pt")

@@ -168,7 +168,7 @@ def a_player_and_a_pass_compute_the_rows_alike():
 
 def a_pass_tells_the_trunks_gradient_apart():
     """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, and the parts by
-    faction, kind of row and stretch of the game add up to it; each row is of one kind, and the side's own units are its own."""
+    faction, kind of row and stretch of the game add up to it, as do the hexes' by map; each row is of one kind, and the side's own units are its own."""
     import tempfile
     from helpers import pg_games
     from test_pg_game_pass import with_results
@@ -178,8 +178,9 @@ def a_pass_tells_the_trunks_gradient_apart():
     seen = []
 
     class Watched(GradientParts):
-        def read(self, layout, raws, turn):
-            super().read(layout, raws, turn)
+        def read(self, layout, turns):
+            super().read(layout, turns)
+            raws, turn = [r for x in turns for r in x.rows.raws], turns[0].place
             hexes, own, others, rest = ([] if r is None else r.tolist() for r in self.rows)
             assert sorted(hexes + own + others + rest) == list(range(len(layout.kind)))
             assert all((layout.kind[r] == k).all() for r, k in ((hexes, TokenKind.HEX), (own + others, TokenKind.UNIT)))
@@ -193,7 +194,7 @@ def a_pass_tells_the_trunks_gradient_apart():
         played = pg_games.played_turn_games(1)
         records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), Path(folder) / "games")
         results = []
-        for parts in (None, Watched(CPU)):
+        for parts in (None, Watched(CPU, 128)):
             made = GamePass(played.checkpoint, records, CPU, GamePassConfig(lam=0.95, streams=8, played_memories=True))
             made.autocast = made.turns.autocast = torch.float16
             if parts is not None:
@@ -211,6 +212,12 @@ def a_pass_tells_the_trunks_gradient_apart():
     for n in names:
         added = sum(part[n].float() * summary["scales"][key][n] for key, part in summary["parts"].items() if n in part)
         assert (added / summary["game_sides"] - told[n]).norm() < 1e-3 * told[n].norm(), n
+    # The network adds a vector for a hex's column and one for its row: their gradients are the hexes' own, summed over the maps.
+    vectors, codes = summary["places"].float() * summary["place_scale"] / summary["game_sides"], summary["place_codes"]
+    assert len(codes.unique()) == len(codes) and set(summary["boards"]) == {("enclave_micro_isar", 1), ("enclave_micro_isar", 2)}
+    for axis, at in (("x", codes // 64 % 64), ("y", codes % 64)):
+        whole = told[f"encoder.pos_{axis}_embed.weight"]
+        assert (torch.zeros_like(whole).index_add_(0, at, vectors) - whole).norm() < 1e-3 * whole.norm(), axis
 
 
 def _forward(change=lambda source: source, spoil=lambda blocks: None):

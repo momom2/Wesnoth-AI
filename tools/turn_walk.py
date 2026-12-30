@@ -148,7 +148,7 @@ class TurnWalk:
         positions = [p for x in turns for p in x.positions]
         raws = [r for x in turns for r in x.rows.raws]
         if gradient_parts.ACTIVE is not None:
-            gradient_parts.ACTIVE.read(layout, raws, turns[0].place)
+            gradient_parts.ACTIVE.read(layout, turns)
         staged = self.encoder.stage_raws(raws, device=self.device)
         batch = stage_actions(range(len(positions)), [p.masks for p in positions], [p.action for p in positions],
                               layout.A_max, layout.H_max, *head_shapes(self.model), self.device)
@@ -253,6 +253,8 @@ class TurnWalk:
             for part in self._parts(sides, live, t):
                 turns = [sides[i][t] for i in part]
                 more = [t + 1 < len(sides[i]) and sides[i][t + 1].place == x.place + 1 for i, x in zip(part, turns)]
+                if gradient_parts.ACTIVE is not None:
+                    gradient_parts.ACTIVE.sides = part
                 staged, index, batch, _, *targets = self._staged(turns, [z[i] for i in part], closing=any(more))
                 at = to_device(torch.tensor(part), self.device, pin=False)
                 held = to_device(torch.from_numpy(np.stack([kept[i][x.place] for i, x in zip(part, turns)])

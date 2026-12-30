@@ -140,6 +140,8 @@ class _Layer:
         sums = (dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2)
         parts = gradient_parts.ACTIVE
         weights, biases, norms = k.gradients(*sums) if parts is None else parts.gradients(self.number, k, *sums)
+        if parts is not None and self.number == 0:
+            parts.at_input(dx)
         return dx, dtable, [g for pair in zip(weights, biases) for g in pair] + [g for n in norms for g in n]
 
 
