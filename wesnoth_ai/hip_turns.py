@@ -392,8 +392,12 @@ def forward_errors(kern: TurnForward, t: Turns) -> Dict[str, float]:
 def backward_errors(fwd: TurnForward, bwd: TurnBackward, t: Turns) -> Dict[str, float]:
     """The forward with its log-sum-exp and each gradient against the
     closed-form float32 reference: the largest error over the reference's
-    largest magnitude."""
-    device = t.q.device
+    largest magnitude. The gradients of every row, and of some alone, none of
+    them in the first turn."""
+    device, n = t.q.device, len(t.q)
+    some = np.flatnonzero((np.arange(n) >= t.cu_host[1]) & (np.random.default_rng(n).random(n) < 0.4))
+    before = torch.from_numpy(np.searchsorted(some, np.arange(n + 1)).astype(np.int32))
+    rows = F.pad(torch.from_numpy(np.append(len(some), some).astype(np.int32)), (0, SPARE))
     with torch.no_grad(), torch.autocast(device.type, enabled=False):
         q, k, v = (_kernel_view(x) for x in (t.q, t.k, t.v))
         places, tab = (t.places, t.table) if bwd.distance else (None, None)
@@ -401,12 +405,20 @@ def backward_errors(fwd: TurnForward, bwd: TurnBackward, t: Turns) -> Dict[str, 
         lse = torch.empty((q.shape[1], q.shape[0]), dtype=torch.float32, device=device)
         tables, life = tables_of(t.lives, q.shape[-1]), t.lives.codes
         fwd.launch(q, k, v, out, tables.forward, places, tab, lse=lse)
-        dq, dk, dv = (torch.empty(q.shape, dtype=torch.float16, device=device) for _ in range(3))
-        dtable = bwd.launch(q, k, v, out, t.g, lse, torch.empty_like(lse), dq, dk, dv, tables, life,
-                            every_row(len(q), device), places, tab)
-        want = closed_form_gradients(q, k, v, t.g, t.cu_host, life, tab, places)
-        got = {"out": out, "dq": dq, "dk": dk, "dv": dv, "dtable": dtable}
-        return {name: ((got[name].float() - w).abs().max() / w.abs().max()).item() for name, w in want.items()}
+        errors = {}
+        for of, at, listed in (("", np.arange(n), every_row(n, device)),
+                               (" of some rows", some, Listed(to_device(rows, device), to_device(before, device)))):
+            at = to_device(torch.from_numpy(at), device)
+            packed = torch.full_like(t.g, float("nan"))                     # past the listed rows' gradients nothing is held
+            packed[:len(at)] = t.g[at]
+            dq, dk, dv = (torch.empty(q.shape, dtype=torch.float16, device=device) for _ in range(3))
+            dtable = bwd.launch(q, k, v, out, packed, lse, torch.empty_like(lse), dq, dk, dv, tables, life, listed,
+                                places, tab)
+            want = closed_form_gradients(q, k, v, torch.zeros_like(t.g).index_copy(0, at, t.g[at]), t.cu_host, life, tab, places)
+            got = {"out": out, "dq": dq[:len(at)], "dk": dk, "dv": dv, "dtable": dtable}
+            want["dq"] = want["dq"][at]
+            errors.update({name + of: ((got[name].float() - w).abs().max() / w.abs().max()).item() for name, w in want.items()})
+        return errors
 
 
 def _require(errors: Dict[str, float], bound: float, d: int) -> None:

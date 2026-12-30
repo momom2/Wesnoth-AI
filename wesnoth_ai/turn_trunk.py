@@ -40,6 +40,7 @@ from wesnoth_ai.hip_trunk import SURE, TrunkKernels, pairs_for_gradients, pairs_
 from wesnoth_ai.hip_turns import (
     Listed, _backward_for, _forward_for, _term, every_row, hip_turn_applies, hip_turn_backward_applies, tables_of,
 )
+from wesnoth_ai.host_copy import to_host
 from wesnoth_ai.turn_attention import TurnLives
 
 
@@ -110,6 +111,10 @@ class DrawnRows:
 
     def offset(self) -> int:
         return self.offsets.randrange(SURE)
+
+    def counts(self) -> List[int]:
+        """`went` in main memory."""
+        return [int(n) for n in to_host(self.went)]
 
 
 class _WayBack:

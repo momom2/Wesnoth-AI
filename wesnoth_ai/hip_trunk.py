@@ -633,9 +633,43 @@ def norm_and_gradients(t: torch.Tensor, gain: torch.Tensor, shift: torch.Tensor,
     return gain * n + shift, dt, (do * n).sum(0), do.sum(0)
 
 
+def _first(t: torch.Tensor, at: torch.Tensor) -> torch.Tensor:
+    """The rows `at` of t, and after them, up to its shape, rows that hold nothing: a gradient as the way back has it."""
+    return torch.cat([t[at], torch.full_like(t[len(at):], float("nan"))])
+
+
+def _drawn(kernels: TrunkKernels, parts: Sequence[Optional[torch.Tensor]], listed: Listed, at: torch.Tensor
+           ) -> Tuple[Listed, torch.Tensor, float]:
+    """Rows drawn, by the kernels, by the length of their gradient `parts`, (query's, key's and value's, past) with every row,
+    of which the first and the last hold for the rows `at` alone: (the list, its rows, the relative error of what the
+    gradients are multiplied by and of what is handed on, whichever is larger). Refuses a list that is none before any
+    kernel or look-up goes by it."""
+    (dq, dkdv, past), rows, device = parts, len(parts[-1]), kernels.device
+    held = torch.zeros(rows, 1, device=device).index_fill(0, at, 1.0)
+    whole = torch.cat([t.float() * by for t, by in ((dq, held), (dkdv, 1.0), (past, held)) if t is not None], dim=1)
+    chance, tally = whole.norm(dim=1).clamp(max=1.0).cpu(), torch.zeros(1, dtype=torch.int32, device=device)
+    dq, past = (None if t is None else _first(t, at) for t in (dq, past))
+    drawn, scale = kernels.draw(dkdv, dq, past, listed, 1.0, SURE // 3, tally)
+    numbers, before, n = drawn.rows.cpu().long(), drawn.before.cpu(), int(tally)
+    went = torch.zeros(rows, dtype=torch.bool)
+    if 0 < n <= rows and int(numbers[1:1 + n].min()) >= 0 and int(numbers[1:1 + n].max()) < rows:
+        went[numbers[1:1 + n]] = True
+    on = went.nonzero()[:, 0]
+    if not (len(on) == n == int(numbers[0]) and torch.equal(numbers[1:1 + n + SPARE], F.pad(on, (0, SPARE)))
+            and torch.equal(before, F.pad(went.cumsum(0), (1, 0)).int()) and abs(n - float(chance.sum())) < 1.01
+            and went[chance == 1].all() and not went[chance == 0].any()):
+        raise RuntimeError(f"a draw that is none: {n} of {rows} rows, {numbers.tolist()}, for the chances {chance.tolist()}")
+    on = on.to(device)
+    by = 1.0 / chance.to(device)[on]
+    got = torch.cat([t[:n] for t in kernels.take(dkdv, dq, past, listed, drawn, scale) if t is not None], dim=1)
+    want = whole[on] * by[:, None]
+    return drawn, on, max(float((scale[:n] / by - 1).abs().max()), float((got.float() - want).norm() / want.norm()))
+
+
 @torch.no_grad()
 def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
-    """The relative error of each kernel against float32, on `rows` rows drawn at random."""
+    """The relative error of each kernel against float32, on `rows` rows drawn at random; the way back's over every row, and
+    over rows that the kernels draw as in a pass: by a layer's output, and out of these by the gradient at its input."""
     gen, device, out = torch.Generator().manual_seed(seed), kernels.device, {}
 
     def rand(*shape, by=1.0, dtype=torch.float16):
@@ -643,9 +677,19 @@ def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
 
     def check(name, got, want):
         out[name] = float((got.float() - want).norm() / want.norm())
-    width, eps, every = kernels.width, 1e-5, every_row(rows, device)
+    width, eps = kernels.width, 1e-5
+    every, all_rows = every_row(rows, device), torch.arange(rows, device=device)
     xs, dys = [rand(rows, i) for i in kernels.ins], [rand(rows, o, by=0.01) for o in kernels.outs]
     ws = [rand(o, i, by=i ** -0.5) for o, i in zip(kernels.outs, kernels.ins)]
+    with torch.autocast(device.type, enabled=False):
+        long = torch.linspace(0.0, 2.0, rows)[:, None]                  # from no gradient to twice what is always drawn
+        upper, up, out["a draw at an output"] = _drawn(
+            kernels, (None, None, rand(rows, width, by=long * width ** -0.5)), every, all_rows)
+        lower, low, out["a draw at an input"] = _drawn(
+            kernels, [rand(rows, n * width, by=long * (4 * width) ** -0.5) for n in (1, 2, 1)], upper, up)
+    # What is drawn at a layer's input is the in-projection's alone.
+    ways = {"": [(every, all_rows)] * 2, ", drawn rows": [(lower, low), (upper, up)]}
+    parts, wants = {name: [] for name in ways}, {name: [] for name in ways}
     with torch.autocast(device.type, enabled=False):
         for n, (x, dy, w) in enumerate(zip(xs, dys, ws)):
             b = rand(len(w), dtype=torch.float32)
@@ -654,25 +698,31 @@ def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
             other = None if n == 1 else rand(rows, kernels.ins[n], by=0.1)
             dx = dy.float() @ w.float()
             want = dx if n == 1 else torch.where(other > 0, dx, 0.0) if n == 3 else dx + other.float()
-            check(f"its input's gradient {n}", kernels.back(n, dy, pairs_for_gradients(w), every, other), want)
-    parts, wants = [], []
-    for n in range(2):
-        x, y, do = rand(rows, width, by=3.0), rand(rows, width), rand(rows, width, by=0.01)
-        gain, shift = 0.5 + rand(width, dtype=torch.float32).abs(), rand(width, dtype=torch.float32)
-        with torch.autocast(device.type, enabled=False):
-            o, du, dgain, dshift = norm_and_gradients(x.float() + y.float(), gain, shift, eps, do.float())
-        check(f"norm {n}", kernels.norm(x, y, gain, shift, eps), o)
-        got, part = kernels.norm_back(do, x, y, gain, eps, every)
-        check(f"its input's gradient, norm {n}", got, du)
-        parts.append(part)
-        wants.append(torch.stack([dgain, dshift]))
-    weights, biases, norms = kernels.gradients(dys, xs, parts, every)
-    with torch.autocast(device.type, enabled=False):
-        for n, (x, dy) in enumerate(zip(xs, dys)):
-            check(f"weight's gradient {n}", weights[n], dy.float().T @ x.float())
-            check(f"bias's gradient {n}", biases[n], dy.float().sum(0))
+            for name, way in ways.items():
+                listed, at = way[n > 0]
+                got = kernels.back(n, _first(dy, at), pairs_for_gradients(w), listed,
+                                   other if n in (1, 3) else _first(other, at))
+                check(f"its input's gradient {n}{name}", got[:len(at)], want[at])
         for n in range(2):
-            check(f"norm's gradients {n}", norms[n], wants[n])
+            x, y, do = rand(rows, width, by=3.0), rand(rows, width), rand(rows, width, by=0.01)
+            gain, shift = 0.5 + rand(width, dtype=torch.float32).abs(), rand(width, dtype=torch.float32)
+            added = x.float() + y.float()
+            check(f"norm {n}", kernels.norm(x, y, gain, shift, eps), norm_and_gradients(added, gain, shift, eps, do.float())[0])
+            for name, (_, (listed, at)) in ways.items():
+                _, du, dgain, dshift = norm_and_gradients(added[at], gain, shift, eps, do.float()[at])
+                got, part = kernels.norm_back(_first(do, at), x, y, gain, eps, listed)
+                check(f"its input's gradient, norm {n}{name}", got[:len(at)], du)
+                parts[name].append(part)
+                wants[name].append(torch.stack([dgain, dshift]))
+        for name, way in ways.items():
+            of = [way[n > 0][1] for n in range(4)]
+            weights, biases, norms = kernels.gradients([_first(dy, at) for dy, at in zip(dys, of)], xs, parts[name],
+                                                       way[1][0], way[0][0])
+            for n, (x, dy, at) in enumerate(zip(xs, dys, of)):
+                check(f"weight's gradient {n}{name}", weights[n], dy[at].float().T @ x[at].float())
+                check(f"bias's gradient {n}{name}", biases[n], dy[at].float().sum(0))
+            for n in range(2):
+                check(f"norm's gradients {n}{name}", norms[n], wants[name][n])
     return out
 
 

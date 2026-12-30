@@ -345,6 +345,22 @@ def threads_that_part_at_a_barrier():
     _tiled(_replaced("if (q0 >= n) return;", "if (q0 >= n || tid >= n) return;"))
 
 
+def the_self_tests_see_a_fault_in_drawn_rows():
+    """A gradient that is wrong only where the way back goes over drawn rows
+    would end no pass: the self-tests refuse the kernels before one."""
+    for old, new in (("chance[r] = c == 0 && x > 0.f ? 1 : c;", "chance[r] = 0;"),
+                     ("scale[n] = (float)SURE / c;", "scale[n] = 1.f;"),
+                     ("dkdv + (long long)r * (2 * D), by", "dkdv + (long long)n * (2 * D), by"),
+                     ("of = (long long)list[r] * D", "of = (long long)r * D"),
+                     ("(long long)as_scalars(listed)[1 + first + r] * OUT + m", "(long long)(first + r) * OUT + m"),
+                     ("(long long)at[l] * (IN * 2)", "(long long)(n + l) * (IN * 2)")):
+        with host_kernels.on_the_host(_replaced(old, new)), pytest.raises(RuntimeError, match="a draw that is none|self-test"):
+            hip_trunk.trunk_kernels(CPU, 128, 128)
+    with host_kernels.on_the_host(lambda source: source.replace("row = listed[1 + at]", "row = at")):
+        with pytest.raises(RuntimeError, match="self-test"):
+            hip_turns._backward_for(CPU, False)
+
+
 # ---------------------------------------------------------------------
 # The tests
 # ---------------------------------------------------------------------
@@ -362,7 +378,8 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
                                    the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
-                                   a_player_and_a_pass_compute_the_rows_alike], ids=lambda f: f.__name__)
+                                   the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike],
+                         ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)
     assert done.returncode == 0, f"{done.returncode}: {done.stderr[-3000:]}"

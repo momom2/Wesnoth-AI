@@ -154,7 +154,7 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_same_gradient(game
 
 def test_a_pass_that_should_draw_rows_says_so_where_the_kernels_do_not_run(games):
     played, records, _ = games
-    with pytest.raises(RuntimeError, match="no rows were drawn"):
+    with pytest.raises(RuntimeError, match="no row was drawn"):
         _pass(played, records, rows_under=1.0)
 
 

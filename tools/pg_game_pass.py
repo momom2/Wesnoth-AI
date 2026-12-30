@@ -646,9 +646,9 @@ class GamePass:
             self.model.drawn_rows = None
             readings["loss"] = float(loss.detach())
             if drawn is not None:
-                if not drawn.rows:
-                    raise RuntimeError("no rows were drawn: the kernels of the trunk (wesnoth_ai/turn_trunk.py) did not run")
-                readings["rows"], readings["went"] = drawn.rows, to_host(drawn.went).tolist()
+                readings["rows"], readings["went"] = drawn.rows, drawn.counts()
+                if not any(readings["went"]):
+                    raise RuntimeError("no row was drawn: the kernels of the trunk (wesnoth_ai/turn_trunk.py) did not run")
             grads = [(n, p) for n, p in self.named if p.grad is not None]
             finite = bool(torch.stack([torch.isfinite(p.grad).all() for _, p in grads]).all())
             if scale is not None and not finite:
@@ -674,7 +674,7 @@ class GamePass:
         if not self.config.rows_under:
             return None
         rows, went = sum(g["rows"] for g in groups), np.sum([g["went"] for g in groups], 0)
-        return {"under": self.config.rows_under, "share": float(went.mean() / rows), "by_draw": (went / rows).tolist()}
+        return {"under": self.config.rows_under, "share": float(went.mean() / rows), "by_draw": [float(n) for n in went / rows]}
 
     def _clock(self) -> float:
         if self.device.type == "cuda":
