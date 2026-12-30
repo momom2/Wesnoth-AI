@@ -93,6 +93,12 @@ the trunk's global row detached (WesnothModel.value_logits_detached). Only
 the value head and the material projection receive that gradient, and no
 other parameter's gradient depends on it.
 
+With `value_sweeps` the head has no gradient: the pass keeps the rows it read
+and, at its end, teaches it on them by many steps (`taught`,
+wesnoth_ai/value_teaching.py), over the checkpoint's games against itself. In a
+game against another network a result says as much about that one. The step tool
+then adds what the teaching moved.
+
 A game-side another network played (a past self, in the games against one)
 is left out and counted. A game-side of this checkpoint that was not
 played as the pass's player (another procedure, memory size or a memory
@@ -172,6 +178,8 @@ grad.pt holds:
                      one, ... all of the products with F, `stretch`, the KL read
                      over the one that the products told, `decisions` that read
                      it, `seconds`
+    value_step       under --value-sweeps, what the teaching moved of the value
+                     head, by parameter; its figures are `value`'s `taught`
     loss_scale, rate, checkpoint_sha256, config
     seconds, peak_memory_mb   this start's, and each stopped start's up to
                      its last save (what it did after that is done again)
@@ -221,6 +229,7 @@ from wesnoth_ai.pg_loss import (  # noqa: E402
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
+from wesnoth_ai.value_teaching import ReadSide, taught  # noqa: E402
 
 log = logging.getLogger("pg_game_pass")
 
@@ -262,6 +271,9 @@ class GamePassConfig:
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
     natural_games: int = 8                  # games' worth of game-sides each of them is taken over, and as many that read the step's KL
+    value_sweeps: int = 0                   # times the value head is taught the round's decisions (0: one gradient of `value_loss`)
+    value_lam: float = 0.95                 # what it is taught at each: the lambda-return at this lambda (value_teaching.py)
+    value_lr: float = 5e-4                  # Adam's rate at the teaching's first step
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -376,8 +388,13 @@ class GamePass:
             self.loss_scale = LossScale() if config.loss_scale is None else LossScale.after(config.loss_scale)
         # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
         self.turns = (TurnWalk(self.encoder, self.model, device, autocast=self.autocast, slots=config.slots,
-                               recompute=self.recompute, value_loss=config.value_loss, rows=config.turn_rows)
+                               recompute=self.recompute, value_loss=config.value_loss and not config.value_sweeps, rows=config.turn_rows)
                       if self.model.turn_form else None)
+        if config.value_sweeps:
+            if self.turns is None or self.model.has_value_material or not (config.both_estimates and config.value_loss):
+                raise ValueError("the value head is taught by many steps for a network that reads turns, without the material's "
+                                 "input, whose lesson reads both sides' estimates")
+            self.turns.read_rows = True
         self.metric = None
         if config.natural_kl > 0:
             if self.turns is None:
@@ -487,6 +504,29 @@ class GamePass:
                    "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
         return reader.flat.tensors(length * got.x), figures
+
+    def _teach_value(self, read: Dict[str, Dict]) -> Tuple[Dict[str, torch.Tensor], Dict]:
+        """(what the teaching moves of the value head, by parameter; its figures), over the
+        games of which the pass kept what the head read on both sides (`_keep_read`)."""
+        games = []
+        for name in sorted({key[2:] for key in read}):
+            if f"1 {name}" in read and f"2 {name}" in read:
+                games.append(tuple(ReadSide(**read[f"{side} {name}"], z=self.z[GameSide(name, side)]) for side in (1, 2)))
+        if not games:
+            raise ValueError("the checkpoint played no game against itself: nothing to teach the value head")
+        c = self.config
+        step, figures = taught(self.model.value_head, self.model._value_atoms, games, sweeps=c.value_sweeps, lam=c.value_lam,
+                               lr=c.value_lr, device=self.device)
+        log.info("the value head's teaching: %s", json.dumps(figures))
+        return {f"model.value_head.{n}": d for n, d in step.items()}, figures
+
+    def _keep_read(self, group: Sequence[GameSide], rows: Sequence[torch.Tensor], read: Dict[str, Dict]) -> None:
+        """Into `read`, for the partial save and the teaching: what the value head read at each decision of the
+        group's game-sides whose other side is the checkpoint's too."""
+        for g, x in zip(group, rows):
+            if GameSide(g.file, 3 - g.side) in self.sides:
+                places = torch.tensor([p.index for p in self.loader.side(g.file, g.side)], dtype=torch.int32)
+                read[f"{g.side} {g.file}"] = {"places": places, "rows": x}
 
     # ---- one time step ----------------------------------------------------
     def _step(self, positions, mems, w, z, logged):
@@ -738,6 +778,8 @@ class GamePass:
         saved = time.monotonic()
         for k, group, grad, r, seconds in self.group_gradients(s["done"]):
             norm = self._add(total, grad)
+            if "read" in r:
+                self._keep_read(group, r["read"], s.setdefault("read", {}))
             if self.metric is not None and k % told == 0:
                 self.metric.take(grad, r["squares"][0])
             del grad                                            # the next group's gradient has the room
@@ -768,6 +810,7 @@ class GamePass:
         total = {n: to_host(to_device(t, self.device, pin=False) / n_sides) for n, t in total.items()}
         step, natural = (None, None) if self.metric is None else self._natural(total)
         self.loader.close()
+        value_step, value_taught = self._teach_value(s["read"]) if self.config.value_sweeps else (None, None)
         off = disagreements(self.loader.counts)            # each should read 0 (tools/pg_positions.py)
         (log.warning if off else log.info)("the replay of this start's games counted %s%s",
                                            json.dumps(dict(sorted(self.loader.counts.items()))),
@@ -789,13 +832,14 @@ class GamePass:
             "replay": {"kl": float(sums[2]) / rows, "half_mean_square": 0.5 * float(sums[3]) / rows,
                        "mean_abs": float(sums[0]) / rows, "max_abs": float(sums[1]),
                        "limit": float(self.config.replay_kl_limit)},
-            "value": {"cross_entropy": float(sums[4]) / rows, "squared_error": float(sums[5]) / rows},
+            "value": {"cross_entropy": float(sums[4]) / rows, "squared_error": float(sums[5]) / rows,
+                      **({"taught": value_taught} if value_taught else {})},
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
                        **({"opponents": self.opponents} if self.opponents else {}),
                        "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
             "drawn": self._drawn(groups),
-            "step": step, "natural": natural,
+            "step": step, "natural": natural, "value_step": value_step,
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
             "rate": {"decisions_per_second": decisions / max(spent, 1e-9), "seconds": spent},
@@ -888,6 +932,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--rows-under", type=float, default=defaults.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient is shorter than this with the chance of its "
                          "length over it (0: over every row)")
+    ap.add_argument("--value-sweeps", type=int, default=defaults.value_sweeps, metavar="N",
+                    help="the value head is taught by many steps at the pass's end, N times over the decisions of the games "
+                         "against itself (wesnoth_ai/value_teaching.py; 0: its gradient is summed for the step tool's one step)")
+    ap.add_argument("--value-lam", type=float, default=defaults.value_lam,
+                    help="with --value-sweeps: the lambda of the returns it is taught (1: the bare results)")
+    ap.add_argument("--value-lr", type=float, default=defaults.value_lr, help="with --value-sweeps: Adam's rate at its first step")
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
@@ -907,8 +957,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "unless the runtime's settings are that mode's (scripts/local_machine.py)")
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
-    if not 0.0 <= args.lam <= 1.0:
-        ap.error("--lam must lie in 0..1")
+    if not (0.0 <= args.lam <= 1.0 and 0.0 <= args.value_lam <= 1.0):
+        ap.error("--lam and --value-lam must lie in 0..1")
+    if args.value_sweeps < 0 or not args.value_lr > 0:
+        ap.error("--value-sweeps is 0 at least, and --value-lr positive")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
         ap.error("--natural-kl and --rows-under are 0 at least, --natural-products and --natural-games 1")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -931,6 +983,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             natural_games=args.natural_games,
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             rows_under=args.rows_under,
+                            value_sweeps=args.value_sweeps, value_lam=args.value_lam, value_lr=args.value_lr,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
     partial = partial_of(args.out)

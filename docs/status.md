@@ -108,8 +108,8 @@ where things stand.
   - **The lesson was false where its rounds agreed** (2026-12-30, `training/metrics/lesson_truth_20261230/README.md`). Two networks,
     moved forward and back along the sum of the line's own steps, should have been 43 ± 5 Elo apart by the lesson and
     read **+1 ± 9** in 1,600 games. The win estimates promise that gain, and their head hardly learned: one step a round. Taught
-    by many steps on its own later estimates it makes a quarter of the false promise. That is probably why the line stood
-    still; it is not shown yet. **And of a loss whose size games had told, the lesson sees two fifths:** what a move costs shows
+    by many steps on its own later estimates (`--value-sweeps`, 0.79.0) it makes a quarter of the false promise. That is
+    probably why the line stood still; it is not shown yet. **And of a loss whose size games had told, the lesson sees two fifths:** what a move costs shows
     in the estimates too late. An estimate that sees more of it is what is looked for now.
   - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`), with the
     win estimate taught by many steps a round (its departure 1). Its rounds of 2,000 games should cost some 40% less

@@ -340,6 +340,8 @@ The user's, with dates. Ask before acting against one.
     `natural_step.py`, the metric that the pass's own groups tell and a
     first solution by it; `fisher_solve.py`, its correction by products with
     the policy's Fisher matrix, which `tools/policy_curvature.py` computes.
+  - `value_teaching.py`: the value head taught by many steps a round, on the
+    returns that its own later estimates give (the pass's `--value-sweeps`).
   - `pg_*.py`: the self-play rounds' step, loss, protocol, records and
     cross-play.
   - `rules/`: the scenario pool, the scenarios and WML state.
