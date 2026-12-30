@@ -1,0 +1,41 @@
+rounds 36, 39, 42 and 45 of small_fifth, KL 0.012; read by the other rounds of 33 to 48, as registered
+all rounds together
+  16 sides,  1 products (4 rounds):  +16.3; less four's +3.27 ± 2.49; own slope^2 / KL 0.297
+  16 sides,  2 products (4 rounds):  +12.3; less four's -0.71 ± 1.34; own slope^2 / KL 0.609
+  16 sides,  3 products (4 rounds):  +13.0; less four's -0.06 ± 0.64; own slope^2 / KL 0.806
+  16 sides,  4 products (4 rounds):  +13.0; less four's +0.00 ± 0.00; own slope^2 / KL 1.000
+  16 sides,  5 products (4 rounds):  +12.2; less four's -0.80 ± 0.57; own slope^2 / KL 1.150
+  16 sides,  6 products (4 rounds):  +12.7; less four's -0.30 ± 0.71; own slope^2 / KL 1.252
+  16 sides,  8 products (4 rounds):  +11.1; less four's -1.97 ± 1.24; own slope^2 / KL 1.376
+  16 sides, 10 products (4 rounds):  +11.7; less four's -1.37 ± 1.46; own slope^2 / KL 1.520
+  16 sides, 12 products (4 rounds):  +11.1; less four's -1.97 ± 2.13; own slope^2 / KL 1.437
+  8 sides,  1 products (2 rounds):  +20.4; less four's +6.78 ± 3.99; own slope^2 / KL 0.328
+  8 sides,  2 products (2 rounds):  +15.7; less four's +2.10 ± 2.68; own slope^2 / KL 0.572
+  8 sides,  3 products (2 rounds):  +14.6; less four's +0.97 ± 2.02; own slope^2 / KL 0.724
+  8 sides,  4 products (2 rounds):  +14.7; less four's +1.12 ± 1.91; own slope^2 / KL 0.768
+  8 sides,  5 products (2 rounds):  +14.6; less four's +1.03 ± 1.92; own slope^2 / KL 0.773
+  8 sides,  6 products (2 rounds):  +15.2; less four's +1.55 ± 2.21; own slope^2 / KL 0.716
+  8 sides,  8 products (2 rounds):  +16.1; less four's +2.50 ± 2.08; own slope^2 / KL 0.812
+  8 sides, 10 products (2 rounds):  +17.6; less four's +3.99 ± 2.62; own slope^2 / KL 1.135
+  8 sides, 12 products (2 rounds):  +16.4; less four's +2.81 ± 2.65; own slope^2 / KL 1.146
+
+the same, read by all other rounds of 2 to 48
+all rounds together
+  16 sides,  1 products (4 rounds):  +12.2; less four's -0.22 ± 1.29; own slope^2 / KL 0.297
+  16 sides,  2 products (4 rounds):  +11.7; less four's -0.71 ± 0.69; own slope^2 / KL 0.609
+  16 sides,  3 products (4 rounds):  +12.5; less four's +0.08 ± 0.31; own slope^2 / KL 0.806
+  16 sides,  4 products (4 rounds):  +12.4; less four's +0.00 ± 0.00; own slope^2 / KL 1.000
+  16 sides,  5 products (4 rounds):  +11.6; less four's -0.88 ± 0.30; own slope^2 / KL 1.150
+  16 sides,  6 products (4 rounds):  +11.9; less four's -0.58 ± 0.40; own slope^2 / KL 1.252
+  16 sides,  8 products (4 rounds):  +11.0; less four's -1.46 ± 0.60; own slope^2 / KL 1.376
+  16 sides, 10 products (4 rounds):  +11.7; less four's -0.71 ± 0.73; own slope^2 / KL 1.520
+  16 sides, 12 products (4 rounds):  +12.9; less four's +0.49 ± 1.09; own slope^2 / KL 1.437
+  8 sides,  1 products (2 rounds):  +15.4; less four's +0.71 ± 1.93; own slope^2 / KL 0.328
+  8 sides,  2 products (2 rounds):  +14.9; less four's +0.27 ± 1.24; own slope^2 / KL 0.572
+  8 sides,  3 products (2 rounds):  +14.8; less four's +0.19 ± 0.99; own slope^2 / KL 0.724
+  8 sides,  4 products (2 rounds):  +15.1; less four's +0.45 ± 0.99; own slope^2 / KL 0.768
+  8 sides,  5 products (2 rounds):  +15.0; less four's +0.37 ± 0.98; own slope^2 / KL 0.773
+  8 sides,  6 products (2 rounds):  +15.0; less four's +0.33 ± 1.04; own slope^2 / KL 0.716
+  8 sides,  8 products (2 rounds):  +14.9; less four's +0.27 ± 1.01; own slope^2 / KL 0.812
+  8 sides, 10 products (2 rounds):  +15.1; less four's +0.44 ± 1.34; own slope^2 / KL 1.135
+  8 sides, 12 products (2 rounds):  +14.8; less four's +0.13 ± 1.32; own slope^2 / KL 1.146

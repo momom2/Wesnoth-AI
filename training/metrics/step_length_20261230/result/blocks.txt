@@ -1,0 +1,19 @@
+each step by the other rounds: 2:27 3:14 4:9 5:12 6:16 7:22 8:23 9:11 10:5 11:24 12:16 13:18 14:14 15:15 16:1 17:9 18:20 19:12 20:21 21:12 22:7 23:20 24:22 25:16 26:15 27:16 28:18 29:19 30:23 31:21 32:6 33:2 34:13 35:13 36:12 37:6 38:8 39:15 40:11 41:9 42:16 43:8 44:9 45:10 46:11 47:6 48:14
+the scatter of a step's readers: 31 37 32 41 38 34 37 37 35 42 33 27 30 28 28 35 30 35 31 28 31 28 28 28 28 32 26 25 29 32 22 36 26 32 23 34 27 32 24 26 34 26 30 28 20 27 30
+grad_bank_small_fifth, 47 rounds of 2 to 48, KL 0.0054: the pairs read 13.7 ± 1.8 (rounds drawn again; 1.0 with their signs turned at random); by later rounds 15.2, by earlier 12.3; a round's own step 6966
+  the steps of 2-32 read by 2-32: 15.7 ± 2.5
+  the steps of 2-32 read by 33-48: 15.5 ± 2.7
+  the steps of 2-32 read by 2-16: 16.0 ± 3.3
+  the steps of 2-32 read by 17-32: 15.4 ± 3.1
+  the steps of 33-48 read by 2-32: 11.1 ± 2.1
+  the steps of 33-48 read by 33-48: 8.1 ± 4.7
+  the steps of 33-48 read by 2-16: 11.0 ± 3.4
+  the steps of 33-48 read by 17-32: 11.2 ± 2.9
+  the steps of 2-16 read by 2-32: 16.0 ± 3.3
+  the steps of 2-16 read by 33-48: 13.5 ± 3.8
+  the steps of 2-16 read by 2-16: 18.4 ± 5.9
+  the steps of 2-16 read by 17-32: 13.9 ± 4.3
+  the steps of 17-32 read by 2-32: 15.4 ± 2.8
+  the steps of 17-32 read by 33-48: 17.4 ± 3.8
+  the steps of 17-32 read by 2-16: 13.8 ± 3.5
+  the steps of 17-32 read by 17-32: 17.0 ± 4.8

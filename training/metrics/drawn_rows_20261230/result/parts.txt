@@ -1,0 +1,11 @@
+copies in the kernels' queue: True
+groups 5 | read: [(64, 16260), (64, 7786)]
+as now: 12,000 rows a forward                              0.764 ms a decision,  1309 a second; 324 forwards of 9691 rows, 74 decisions, 56.7 ms each; peak 1121 MB
+24,000 rows, 12,000 through the layers                     0.775 ms a decision,  1290 a second; 178 forwards of 17641 rows, 135 decisions, 104.7 ms each; peak 2017 MB
+36,000 rows, 12,000 through the layers                     0.777 ms a decision,  1287 a second; 131 forwards of 23969 rows, 184 decisions, 142.6 ms each; peak 2845 MB
+36,000 rows, 6,000 through the layers                      0.800 ms a decision,  1250 a second; 131 forwards of 23969 rows, 184 decisions, 146.8 ms each; peak 2851 MB
+12,000 rows, 6,000 through the layers                      0.793 ms a decision,  1262 a second; 324 forwards of 9691 rows, 74 decisions, 58.8 ms each; peak 1116 MB
+twice the group: 36,000 rows, 12,000 through the layers    1.036 ms a decision,   965 a second; 115 forwards of 27306 rows, 209 decisions, 216.6 ms each; peak 2912 MB
+twice the group: 36,000 rows, 8,000 through the layers     0.782 ms a decision,  1279 a second; 115 forwards of 27306 rows, 209 decisions, 163.5 ms each; peak 2917 MB
+twice the group: 48,000 rows, 12,000 through the layers    0.788 ms a decision,  1269 a second; 90 forwards of 34889 rows, 267 decisions, 210.5 ms each; peak 3826 MB
+as now, again                                              0.764 ms a decision,  1308 a second; 324 forwards of 9691 rows, 74 decisions, 56.7 ms each; peak 1127 MB

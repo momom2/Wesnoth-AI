@@ -1,0 +1,12 @@
+Which share of the pairs of hidden neurons a tile of 8, 12 or 16 rows needs, and which share of the sixteens a single row, in three orders of the neurons, December 30. The network that the small network's next line
+starts from (`narrow_network.py`'s of round 48), 16 game-sides of round 48, 2,967 decisions, 382,926 rows: the first two thirds of the sides told the orders, the others are read. chain: each neuron beside the one it is on with
+most often; matched: pair_neurons.py's.
+layer 0, 1152 hidden, 60.8 on: as they are 0.255/0.303/0.342/0.527; chain 0.198/0.238/0.270/0.236; matched 0.188/0.225/0.255/0.213 10 s
+layer 1, 1280 hidden, 78.2 on: as they are 0.319/0.380/0.425/0.601; chain 0.257/0.308/0.348/0.302; matched 0.244/0.293/0.330/0.274 23 s
+layer 2, 896 hidden, 54.3 on: as they are 0.279/0.327/0.365/0.592; chain 0.215/0.255/0.285/0.280; matched 0.206/0.243/0.272/0.250 31 s
+layer 3, 640 hidden, 45.1 on: as they are 0.327/0.381/0.422/0.678; chain 0.257/0.301/0.335/0.345; matched 0.244/0.286/0.318/0.312 36 s
+layer 4, 768 hidden, 41.0 on: as they are 0.251/0.295/0.330/0.570; chain 0.202/0.238/0.266/0.282; matched 0.191/0.225/0.251/0.245 42 s
+layer 5, 896 hidden, 54.3 on: as they are 0.282/0.328/0.363/0.629; chain 0.220/0.257/0.286/0.293; matched 0.211/0.246/0.273/0.266 50 s
+layer 6, 1024 hidden, 89.7 on: as they are 0.377/0.433/0.475/0.740; chain 0.297/0.343/0.379/0.374; matched 0.286/0.330/0.364/0.340 63 s
+layer 7, 1024 hidden, 191.9 on: as they are 0.582/0.632/0.668/0.896; chain 0.447/0.494/0.528/0.507; matched 0.436/0.481/0.515/0.468 77 s
+all layers, by width, on the sides that told nothing (pairs a tile of 8, 12, 16 rows; sixteens a row): as they are 0.337/0.389/0.427/0.653; chain 0.264/0.307/0.340/0.327; matched 0.253/0.294/0.326/0.296

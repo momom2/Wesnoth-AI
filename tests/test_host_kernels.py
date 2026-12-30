@@ -208,6 +208,27 @@ def a_draw_gives_each_row_its_chance():
             assert (by[chance > 0] / 32 - 1).abs().max() < 1e-6
 
 
+def a_row_behind_the_relu_does_not_depend_on_its_neighbours():
+    """A product that leaves out the neurons that are off in all the rows of
+    a tile gives a row the same bits beside any others, and a whole tile of
+    rows that are all off the bias alone."""
+    from wesnoth_ai.hip_trunk import pairs_for_gradients, pairs_for_rows
+    from wesnoth_ai.hip_turns import every_row
+    gen, rows, hidden = torch.Generator().manual_seed(0), 61, 256
+    with host_kernels.on_the_host():
+        for width in (384, 256, 128):                            # three, two and one block of outputs a wave
+            kernels = hip_trunk.trunk_kernels(CPU, width, hidden)
+            f = torch.where(torch.rand(rows, hidden, generator=gen) < 0.1, torch.randn(rows, hidden, generator=gen), 0.0).half()
+            f[8:32] = 0.0
+            second, first = torch.randn(width, hidden, generator=gen).half(), torch.randn(hidden, width, generator=gen).half()
+            bias, past = torch.randn(width, generator=gen), torch.randn(rows, width, generator=gen).half()
+            order, every = torch.randperm(rows, generator=gen), every_row(rows, CPU)
+            for of in (lambda at: kernels.linear(3, f[at], pairs_for_rows(second), bias),
+                       lambda at: kernels.back(2, f[at], pairs_for_gradients(first), every, past[at])):
+                assert torch.equal(of(torch.arange(rows))[order], of(order))
+            assert torch.equal(kernels.linear(3, f, pairs_for_rows(second), bias)[8:32], bias.half().expand(24, width))
+
+
 def the_trunks_kernels_at_each_cut():
     """Their self-test with each number of inputs that a lane of the weight
     gradients takes, first asked for inside a step that its backward takes
@@ -472,6 +493,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
+                                   a_row_behind_the_relu_does_not_depend_on_its_neighbours,
                                    the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
                                    the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike,
                                    a_pass_tells_the_trunks_gradient_apart],

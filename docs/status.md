@@ -102,9 +102,13 @@ where things stand.
     still agree with each other's steps, and they would not at the best length. A network
     moved by nothing but the noise of the line's own steps loses 69.5 ± 8.9 Elo at a KL of 0.51, so the
     best KL a round is about 0.012 now. From round 33 on it is 0.010 in place of 0.003,
-    worth about a quarter more Elo a round; 1,600 games of round 48's network against round 32's judge it.
+    worth about a quarter more Elo a round, I reckoned. **It brought nothing: round 48's network against round 32's
+    reads -3 ± 9 Elo** in 1,600 games, and +224 ± 11 against the reference, level since round 16. Read over all 48 rounds the
+    slope is smaller than I had taken it to be, and both lengths are worth the same. Whether the lesson itself is partly
+    wrong is being looked into: games show 0.7 ± 0.1 of what the rounds' gradients agree on.
   - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`): the same lesson in rounds of
-    2,000 games that should cost some 40% less a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for twice the games.
+    2,000 games that should cost some 40% less a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for twice the games. Its
+    steps have a KL of 0.0108, half of what the last rounds' gradients told, by the rule for a match under 0.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
@@ -113,6 +117,9 @@ where things stand.
     each weighted by one over its chance: the gradient is right on average. At the length chosen 27% of the rows are kept, a pass
     takes 1.75 times as many decisions a second, 1.96 times with the narrower network, and the draw adds 1.5% to the
     gradient's noise. The next line takes it up too.
+  - **Two of the layers' products skip the hidden neurons that are off** (0.78.0, `training/metrics/products_on_20261230/README.md`). In a row 2 to 6%
+    of them are on; a wave of six rows reads only those that one of its rows needs. Alone the two take 0.46 and 0.54 of their time, with the
+    same results to the bit; the server answers 8 to 9% more decisions a second, the pass learns from 4 to 10% more.
   - **Past selves play in the turn form there** (`training/metrics/turn_speed_20261228/README.md`, "What bounds a round"). 65 of the 78
     in the pool are the simple loop's, which read every decision afresh and cost the card 45 s a round.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table
@@ -122,8 +129,8 @@ where things stand.
     what a unit can do to a hex or another unit, was read again over 8,000 games of the next line and
     did not pass either (19 ± 11 thousand Elo² a nat, 1.7 errors where 2.5 were asked for).
     Whether hexes, units and the rest, or the six factions, should have weights of
-    their own, and each hex of each map a vector, is read from rounds 33 to 48 and the next line's first
-    eight (`docs/weights_by_kind_prereg_20261230.md`).
+    their own was still open after rounds 33 to 48; the next line's first eight rounds go on with it. A
+    vector for each hex of each map, or for each unit type inside the layers, is out (`docs/weights_by_kind_prereg_20261230.md`).
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the

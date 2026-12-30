@@ -74,3 +74,50 @@ this network,** 133 ± 16 with the dice out.
 - **What would change this:** the pairs measure the lesson by the lesson itself. If games show only a part of the slope that it promises, 0.8 of it by the first 32 rounds, the best KL is 0.008 and not
   0.012, and the pairs read about 6 there and not 0. A KL of 0.010 has 98% of the best gain in that case too.
 - **Not done:** making the line's whole path of 32 rounds longer by hand, which its short steps would allow. By the same model it brings +3 ± 3 Elo, no more than three rounds do.
+
+## What the price of noise is made of (read at 16:19 on December 30)
+
+**About half of it is a flatter law, and there is little to save there.** `flatten.py` lays the noise of the match above on round 32's network once with each sign and reads every law over whole moves (30 game-sides, 5,458 decisions, on the
+processor); `priced.py` prices the mean of the two laws, less the law itself, by the lesson's own weights over the line's 44 rounds.
+
+- **The mean law is flatter, a single one is not.** At 0.56 nats the entropy is 0.655 before, 0.719 and 0.665 with the noise, and 0.906 for the mean of the two. Moves of a probability of 50 to 95% lose 15 to 26% of it on the average, those of 3 to 6% gain 80%.
+- **By the lesson that alone costs 32.8 ± 3.8 Elo** of the 69.5 ± 8.9 that the match lost (λ 0.95; 32 to 34 with any λ from 0.9 to 0.99). For small noise, at 0.04 nats, it is 64 Elo a nat of the 137.
+- **A step that keeps the mean law** (a move's probability times 1 + y, not times the exponential of y) would not pay this. But its single laws lose as much entropy as the noise has KL, a nat a nat, by settling on moves at random: 0.012 of 0.655 nats a round. By the same lesson a nat of entropy, given back
+  by a higher temperature, costs 43 Elo (a unit of inverse temperature brings 36 ± 3 and takes 0.84 nats). So 21 of the 137 could be saved at the most, for a second pass over games that brings noise of its own. *Not built.*
+
+## Does noise cost as much at the reference's decode? (registered at 15:27 on December 30, before either match)
+
+Everything above is read with both players sampling. What the network is trained for is told at the reference's decode, where the likeliest move is played. Noise may cost less there. In a player that samples, noise in a law's
+logarithms moves some of the weight from the likely moves to the unlikely ones, on the average over the noise. At a KL of k that costs a law of 90 and 10% about 0.8 k of the likely move's weight, whichever way the noise
+points. The likeliest move stays the likeliest unless the noise turns two moves round, and those were nearly as good as each other. If the price falls by more than the lesson's gain does, the best step is longer than the one reckoned above.
+
+Two matches of 1,600 games, both sides at the reference's decode, while the processor makes the next line's files after round 48:
+
+1. the network with 0.510 nats of noise against round 32's, on the seeds of the match above (-69.5 ± 8.9 by sampling);
+2. round 48's network against the line's start. By sampling its gain is the +28.3 ± 8.7 of round 32 and what round 48 brings over it, played beforehand.
+
+The steps of the 48 rounds hold 0.256 nats, nearly all of it noise. So the lesson alone gave what a match says plus 0.256 times the price of a nat at that match's decode. With r the lesson's gain at the reference's decode over that by sampling, divided by the
+same ratio for the price, the best KL is r² times that by sampling. The matches tell ln r to about 0.33. **So ln r is drawn towards 0 as if it were known beforehand to 0.3, and the next line's KL is multiplied by the square that is left if
+that is 1.25 or more, by 2 at the most.**
+
+*My forecast:* -45 ± 20 and +40 ± 20, r about 1.2. A step too short by half costs a tenth of what a game can teach, so this can bring that much and no more.
+
+**Read at 18:50 on December 30: it costs less there, and the lesson brings less too.**
+
+| at the reference's decode, 1,600 games each | as played | dice's luck taken out | by sampling |
+|---|---|---|---|
+| round 32's network with 0.510 nats of noise against it without | -48.1 ± 8.8 | -53.3 ± 8.0 | -69.5 ± 8.9 |
+| round 48's network against the line's start | +23.5 ± 8.7 | +19.9 ± 7.9 | +25.7 (the +28.3 and -2.6 of its two halves) |
+
+A nat of noise costs 94 ± 17 Elo at that decode, 0.69 of the 137 by sampling. The lesson alone, with the price of the 48 steps' noise given back, gave 47.6 Elo there and 60.6 by sampling, 0.79. So r is 1.14, the square of what is left of it 1.12:
+**under 1.25, so the next line's steps are not made longer.** With the dice's luck taken out r is 1.0.
+
+## What the longer steps brought (18:27 on December 30)
+
+**Nothing: round 48's network against round 32's reads -2.6 ± 8.7 Elo** in 1,600 games, -0.2 ± 7.8 with the dice's luck taken out, where +17 ± 10 was forecast.
+
+- *Why the forecast was too high.* It took the slope from the pairs of rounds 33 to 48 alone, 8.2 ± 4.6. All rounds together (`pairs.py --blocks`, `result/blocks.txt`): the steps of rounds 2 to 32 read by rounds 2 to 32 15.7 ± 2.5 and by 33 to 48 15.5 ± 2.7;
+  those of rounds 33 to 48 by rounds 2 to 32 11.1 ± 2.1 and by each other 8.1 ± 4.7. A pair pays for the noise of its earlier round, so these say that a step begins with 30.7, 30.5, 26.1 and 35.5 Elo a root nat: some **28.5** for a round of 1,000 games.
+- *What games show of it:* 0.75 ± 0.12 in rounds 1 to 32 and 0.54 ± 0.19 in rounds 33 to 48, together **0.7 ± 0.1**.
+- With both a round gains 0.76 Elo at a KL of 0.003, 0.84 at 0.0061 and 0.77 at 0.010. The best length is half of what was taken, and the two that were tried are worth the same.
+- *Open:* where the other 0.3 goes. A lesson that errs in the same way every round would do this: the rounds agree on the error, and games do not pay for it.

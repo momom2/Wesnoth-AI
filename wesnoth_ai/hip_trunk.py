@@ -22,6 +22,12 @@ for this the weights are laid out in pairs, once for each direction
 read the same piece of it at about the same time, which the compute unit's
 own cache then serves; neighbouring groups read other pieces. Nothing is
 added up between waves, so a result is the same each time.
+
+The two products whose rows have passed the ReLU (the second linear, and the
+first one's way back) leave out the hidden neurons that are off in all the
+rows of a wave (`product_on`; training/metrics/products_on_20261230/README.md).
+What they leave out is exactly 0: the results are those of the whole product,
+to the bit.
 """
 from __future__ import annotations
 
@@ -38,12 +44,14 @@ from wesnoth_ai.hip_turns import SPARE, Listed, every_row
 WIDE = 128                  # the outputs that a wave of a product computes, or of a sum over the rows: four a lane
 TILE = 20                   # the rows a wave of a product takes
 WAVES = 4                   # the waves of a product's work group
+ON_TILE = 6                 # the rows a wave takes of a product that leaves out the neurons that are off
 _GRADIENT_WAVES = 4         # and of a weight gradient's, 16 outputs a wave
 _SUM_ROWS = 16              # the rows whose loads a sum over all of them sends out together
 _NORM_ROWS = 32             # the rows a wave of a norm takes, and of a draw's measure
 _DRAWING = 256              # the threads that draw a list of rows
 SURE = 1 << 16              # a sure row's chance to be drawn; the draw's sums hold for fewer than 2^16 rows
 WIDEST = 1024               # the widest row a norm's wave holds in its registers
+_BEHIND_THE_RELU = ("fwd_3", "back_2")      # the products whose rows are mostly zero, by `product_on`
 
 _SOURCE = r'''
 #define E WIDTH_VALUE
@@ -56,13 +64,26 @@ _SOURCE = r'''
 #define LANE LANE_VALUE
 #define DRAWING DRAWING_VALUE
 #define SPARE SPARE_VALUE
+#define ON_TILE ON_ROWS_VALUE
+#define ON_WIDE ON_BLOCKS_VALUE
 #ifdef __AMDGCN__
 #define GLOBAL_SPACE __attribute__((address_space(1)))
 // The wave's place in its work group, the same for all its lanes, as the compiler has to know to load through scalars.
 __device__ __forceinline__ int this_wave() { return __builtin_amdgcn_readfirstlane((int)(threadIdx.x >> 5)); }
+// In which lanes of the wave x is true, a bit each; and what x is in one of them, for all of them.
+__device__ __forceinline__ unsigned lanes_where(bool x) { return __builtin_amdgcn_ballot_w32(x); }
+__device__ __forceinline__ int of_lane(int x, int lane) { return __builtin_amdgcn_readlane(x, lane); }
 #else
 #define GLOBAL_SPACE
 __device__ __forceinline__ int this_wave() { return (int)(threadIdx.x >> 5); }
+__device__ __forceinline__ int of_lane(int x, int lane)
+{ return __builtin_bit_cast(int, __shfl_xor(__builtin_bit_cast(float, x), (int)(threadIdx.x & 31) ^ lane, 32)); }
+__device__ __forceinline__ unsigned lanes_where(bool x)
+{
+    int m = x ? (int)(1u << (threadIdx.x & 31)) : 0;
+    for (int off = 16; off > 0; off >>= 1) m |= __builtin_bit_cast(int, __shfl_xor(__builtin_bit_cast(float, m), off, 32));
+    return (unsigned)m;
+}
 #endif
 // ---- the norms: a wave takes ROWS_A_WAVE rows one after the other, four elements a lane and step (width 128 NI) ----
 typedef float f4 __attribute__((ext_vector_type(4)));
@@ -223,6 +244,65 @@ __device__ __forceinline__ void product(const _Float16* __restrict__ x, const h2
         #pragma unroll
         for (int c = 0; c < 4; ++c) if (STORE == 1 && t[c] < 0.f) t[c] = 0.f;
         *(h4*)(y + to) = __builtin_convertvector(t, h4);
+    }
+}
+
+// The same Y, to the bit, for an X that is mostly zero, as rows are behind a ReLU: a wave takes ON_TILE rows and ON_WIDE blocks
+// of 128 outputs, and leaves out the pairs of inputs that are zero in all of its rows, which would add 0. It looks at 32 pairs at
+// a time, one a lane, and what a lane has read of a pair goes to all of them through a scalar register. STORE: 0 or 3.
+template <int IN, int OUT, int STORE>
+__device__ __forceinline__ void product_on(const _Float16* __restrict__ x, const h2* __restrict__ pairs,
+                                           const float* __restrict__ bias, const _Float16* __restrict__ other,
+                                           _Float16* __restrict__ y, int rows, const int* __restrict__ listed)
+{
+    const int tile = blockIdx.y, lane = threadIdx.x;
+    if (STORE == 3) rows = as_scalars(listed)[0];
+    if (tile * ON_TILE >= rows) return;
+    const int last = rows > ON_TILE ? rows - ON_TILE : 0;
+    const int first = tile * ON_TILE < last ? tile * ON_TILE : last, block = blockIdx.x * ON_WIDE * 128;
+    const unsigned at_lane = lane * 16, at_pair = lane * 4;
+    const global_bytes xv = (global_bytes)(const char*)(x + (long long)first * IN);
+    const global_bytes pv = (global_bytes)(const char*)(pairs + block);
+    SUMS_AT_ZERO(ON_TILE, 4 * ON_WIDE)
+    #pragma clang loop unroll(disable)
+    for (int at = 0; at < IN / 2; at += 32) {
+        int a[ON_TILE], any = 0;
+        #pragma unroll
+        for (int r = 0; r < ON_TILE; ++r) a[r] = *(const GLOBAL_SPACE int*)(xv + r * IN * 2 + at * 4 + at_pair);
+        #pragma unroll
+        for (int r = 0; r < ON_TILE; ++r) any |= a[r];
+        unsigned on = lanes_where(any != 0);
+        #pragma clang loop unroll(disable)
+        while (on) {
+            const int of = __builtin_ctz(on);
+            on &= on - 1u;
+            i4u b[ON_WIDE];
+            int s[ON_TILE];
+            #pragma unroll
+            for (int q = 0; q < ON_WIDE; ++q)
+                b[q] = *(const GLOBAL_SPACE i4u*)(pv + (long long)(at + of) * (OUT * 4) + q * 512 + at_lane);
+            #pragma unroll
+            for (int r = 0; r < ON_TILE; ++r) s[r] = of_lane(a[r], of);
+            #pragma unroll
+            for (int q = 0; q < ON_WIDE; ++q)
+                #pragma unroll
+                for (int c = 0; c < 4; ++c)
+                    #pragma unroll
+                    for (int r = 0; r < ON_TILE; ++r)
+                        acc[r][4 * q + c] = __builtin_amdgcn_fdot2(of_int(s[r]), of_int(b[q][c]), acc[r][4 * q + c], false);
+        }
+    }
+    #pragma unroll
+    for (int q = 0; q < ON_WIDE; ++q) {
+        const int m = block + q * 128 + lane * 4;
+        const f4 b = STORE == 0 ? *(const f4*)(bias + m) : f4{0.f, 0.f, 0.f, 0.f};
+        #pragma unroll
+        for (int r = 0; r < ON_TILE; ++r) {
+            const long long to = (long long)(first + r) * OUT + m;
+            f4 t = {acc[r][4 * q], acc[r][4 * q + 1], acc[r][4 * q + 2], acc[r][4 * q + 3]};
+            t += STORE == 0 ? b : wide(*(const h4*)(other + to));
+            *(h4*)(y + to) = __builtin_convertvector(t, h4);
+        }
     }
 }
 
@@ -455,8 +535,12 @@ ENTRY(32) trunk_norm_bwd(const _Float16* dout, const _Float16* x, const _Float16
 #define PRODUCT(NAME, IN, OUT, STORE) \
 ENTRY(32 * WAVES) trunk_##NAME(const _Float16* x, const h2* pairs, const float* bias, const _Float16* other, _Float16* y, int rows, const int* listed) \
 { product<IN, OUT, STORE>(x, pairs, bias, other, y, rows, listed); }
-PRODUCT(fwd_0, E, 3 * E, 0) PRODUCT(fwd_1, E, E, 0) PRODUCT(fwd_2, E, F, 1) PRODUCT(fwd_3, F, E, 0)
-PRODUCT(back_0, 3 * E, E, 3) PRODUCT(back_1, E, E, 4) PRODUCT(back_2, F, E, 3) PRODUCT(back_3, E, F, 2)
+PRODUCT(fwd_0, E, 3 * E, 0) PRODUCT(fwd_1, E, E, 0) PRODUCT(fwd_2, E, F, 1)
+PRODUCT(back_0, 3 * E, E, 3) PRODUCT(back_1, E, E, 4) PRODUCT(back_3, E, F, 2)
+#define PRODUCT_ON(NAME, STORE) \
+ENTRY(32) trunk_##NAME(const _Float16* x, const h2* pairs, const float* bias, const _Float16* other, _Float16* y, int rows, const int* listed) \
+{ product_on<F, E, STORE>(x, pairs, bias, other, y, rows, listed); }
+PRODUCT_ON(fwd_3, 0) PRODUCT_ON(back_2, 3)
 ENTRY(32 * GRADIENT_WAVES) trunk_grads(
     const _Float16* dy0, const _Float16* dy1, const _Float16* dy2, const _Float16* dy3,
     const _Float16* x0, const _Float16* x1, const _Float16* x2, const _Float16* x3,
@@ -483,11 +567,17 @@ def lane_inputs(width: int, hidden: int) -> int:
     return 8 if width % 256 == 0 and hidden % 256 == 0 else 4
 
 
+def on_blocks(width: int) -> int:
+    """The blocks of WIDE outputs that a wave of a product over the neurons that are on takes: the most, up to three, that
+    divide the width's. The more, the fewer times the rows are read and searched."""
+    return max(n for n in (1, 2, 3) if width // WIDE % n == 0)
+
+
 def _source(width: int, hidden: int) -> str:
     text = _SOURCE
     for name, value in (("WIDTH", width), ("HIDDEN", hidden), ("TILE", TILE), ("GRADIENT_GROUP", _GRADIENT_WAVES),
                         ("GROUP", WAVES), ("NORM_ROWS", _NORM_ROWS), ("SUM_ROWS", _SUM_ROWS), ("DRAWING", _DRAWING),
-                        ("SPARE", SPARE),
+                        ("SPARE", SPARE), ("ON_ROWS", ON_TILE), ("ON_BLOCKS", on_blocks(width)),
                         ("LANE", lane_inputs(width, hidden))):
         text = text.replace(name + "_VALUE", str(value))
     return scalar_source() + text
@@ -535,7 +625,8 @@ class TrunkKernels:
         if short > 0:                                       # a wave computes TILE rows, there or not
             x, other = (None if t is None else F.pad(t, (0, 0, 0, short)) for t in (x, other))
         y = self._rows(len(x), width)
-        self._launch(name, (width // WIDE, -(-len(x) // (TILE * WAVES))), WAVES,
+        rows_a_group, blocks, waves = (ON_TILE, on_blocks(width), 1) if name in _BEHIND_THE_RELU else (TILE * WAVES, 1, WAVES)
+        self._launch(name, (width // (WIDE * blocks), -(-len(x) // rows_a_group)), waves,
                      [x, pairs, bias, other, y, len(x), None if listed is None else listed.rows])
         return y[:rows]
 
@@ -680,6 +771,9 @@ def errors(kernels: TrunkKernels, rows: int, seed: int = 0) -> Dict[str, float]:
     width, eps = kernels.width, 1e-5
     every, all_rows = every_row(rows, device), torch.arange(rows, device=device)
     xs, dys = [rand(rows, i) for i in kernels.ins], [rand(rows, o, by=0.01) for o in kernels.outs]
+    on = torch.rand(rows, kernels.ins[3], generator=gen) < 0.1           # the hidden neurons: a tenth, in some rows none or all
+    on[::5], on[1::9] = False, True
+    xs[3], dys[2] = (torch.where(on.to(device), t, 0) for t in (xs[3], dys[2]))
     ws = [rand(o, i, by=i ** -0.5) for o, i in zip(kernels.outs, kernels.ins)]
     with torch.autocast(device.type, enabled=False):
         long = torch.linspace(0.0, 2.0, rows)[:, None]                  # from no gradient to twice what is always drawn
