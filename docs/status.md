@@ -102,11 +102,12 @@ where things stand.
     still agree with each other's steps, and they would not at the best length. A network
     moved by nothing but the noise of the line's own steps loses 69.5 ± 8.9 Elo at a KL of 0.51, so the
     best KL a round is about 0.012 now. From round 33 on it is 0.010 in place of 0.003,
-    worth about a quarter more Elo a round; a match after round 64 judges it.
+    worth about a quarter more Elo a round; 1,600 games of round 48's network against round 32's judge it.
+  - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`): the same lesson in rounds of
+    2,000 games that should cost some 40% less a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for twice the games.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
-    learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network, after
-    round 64, and may play 2,000 games a round.
+    learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
   - **A pass learns through a part of the rows** (0.77.0, `training/metrics/drawn_rows_20261230/README.md`). Most rows of a
     layer carry next to nothing of the gradient, so on the way back each layer goes over rows drawn by the length of theirs,
     each weighted by one over its chance: the gradient is right on average. At the length chosen 27% of the rows are kept, a pass
@@ -121,8 +122,8 @@ where things stand.
     what a unit can do to a hex or another unit, was read again over 8,000 games of the next line and
     did not pass either (19 ± 11 thousand Elo² a nat, 1.7 errors where 2.5 were asked for).
     Whether hexes, units and the rest, or the six factions, should have weights of
-    their own, and each hex of each map a vector, is read from rounds 33 to 64
-    (`docs/weights_by_kind_prereg_20261230.md`).
+    their own, and each hex of each map a vector, is read from rounds 33 to 48 and the next line's first
+    eight (`docs/weights_by_kind_prereg_20261230.md`).
   - **Games that end once they are decided.** A third of every self-play game is
     played after both players' estimates agree at 0.9 who wins, and they are
     wrong in 2.3 ± 0.2% of those games. Leaving it out keeps 96 ± 3% of the

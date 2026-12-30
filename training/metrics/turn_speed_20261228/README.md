@@ -129,3 +129,20 @@ A nat costs about 150 Elo here, so they play some 25 to 55 Elo weaker and stay t
 
 **A pass that tells the gradient's parts apart** (`docs/weights_by_kind_prereg_20261230.md`) costs more than its own time. The card stands idle for 1 to 1.5 s at each group's end (85% busy in all), and the round after it starts late: the 45 processes of the play are made one a second and none of them computes until some 43 s
 after the pass has ended, so the servers are ready after 52 to 54 s in place of 8 to 9. **Why is not shown.** The disk is all but idle meanwhile, and starting a process is slow for as long as such a pass runs (0.4 s for the plainest program), and not while an ordinary pass runs (0.01 s). It goes away with the recording.
+
+## Fewer rows a decision: not with the network as it is (read on December 30)
+
+At each decision of a turn every unit, recruit and sighting enters anew, and of the hexes those that changed or lie within 5 of a change. Over 40 game-sides of round 32 that makes 131 rows a decision: 65 hexes around the changes, 30 of the turn's first view, 16 units, 7 recruits,
+10 of the memory and 4 others. Most of these units and recruits are what they were one decision before, and only 210 of the 321 hexes in view are a legal target. So fewer could enter. Read on the processor: round 35's network under such a rule against itself under
+today's, both with a memory of their own, over 12 game-sides of round 36 (1,891 decisions).
+
+| what enters | rows | nats a decision from today's choices |
+|---|---|---|
+| units, recruits and sightings only when they may act or have changed | -11% | 0.45 ± 0.04 |
+| of the hexes around the changes only the legal targets, the others once they are one | -10% | 0.57 ± 0.03 |
+| both | -21% | 1.00 ± 0.05 |
+| the hexes within 4 of a change, not 5 | -12% | 0.07 ± 0.01 |
+| units as in the first line, and the hexes within 8 | +25% | 0.52 ± 0.04 |
+
+A nat costs about 150 Elo here. So the network reads the board as it now is off the rows of units that cannot act and of hexes that are no target, and those cannot be left out. A radius of 4 would lose some 10 Elo at once for 9% of the time, about what those 9% bring in the days that this
+network still has. **None is taken up.** A network taught anew in such a form would lose less, as the turn form's own tests showed.

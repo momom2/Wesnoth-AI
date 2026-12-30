@@ -23,6 +23,10 @@ of them is one a layer). The forward is untouched: the rows left out are read by
 the others as ever. The rows are drawn on the card, and no kernel waits for the
 host to know how many they are. training/metrics/drawn_rows_20261230/README.md
 has the noise it adds and the time it saves.
+
+**In parts** (`parts_of`). What a forward does before and after the layers is many small operations, whose time hardly
+grows with the rows, while the layers take longer for each row once a forward's rows no longer fit the card's cache. So
+a forward may hold many turns, and they go through the layers a part at a time.
 """
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ import random
 from functools import cached_property
 from typing import Callable, List, NamedTuple, Optional, Tuple, Union
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -95,6 +100,25 @@ class TrunkWeights:
 
 
 # ---------------------------------------------------------------------
+# The parts of a forward
+# ---------------------------------------------------------------------
+
+PART_ROWS = 12_000          # about how many rows go through the layers together, of a forward with a gradient that has more
+
+
+def parts_of(lives: TurnLives, size: int) -> List[Tuple[int, int, TurnLives]]:
+    """A forward's turns in as many parts as it has `size` rows, about alike in rows: each one's first row, its end, and
+    its turns' lives."""
+    cu = np.asarray(lives.cu_host)
+    n = -(-int(cu[-1]) // size)
+    if n <= 1:
+        return [(0, int(cu[-1]), lives)]
+    cuts = sorted({0, len(cu) - 1, *(int(np.abs(cu - cu[-1] * k / n).argmin()) for k in range(1, n))})
+    bounds = [(int(cu[a]), int(cu[b]), (cu[a:b + 1] - cu[a]).tolist()) for a, b in zip(cuts[:-1], cuts[1:])]
+    return [(lo, hi, TurnLives(lives.codes[lo:hi], lives.host[lo:hi], turns)) for lo, hi, turns in bounds]
+
+
+# ---------------------------------------------------------------------
 # The rows of the way back
 # ---------------------------------------------------------------------
 
@@ -119,11 +143,12 @@ class DrawnRows:
 
 
 class _WayBack:
-    """The rows that the gradient between the layers of one forward has: `listed`, None before the last layer's. Between two
+    """The rows that the gradient between the layers of a forward's part has: `listed`, None before the last layer's. Between two
     layers it is a tensor of every row's shape, as autograd wants it, that begins with those rows, in their order."""
 
-    def __init__(self, rows: int, device: torch.device, drawn: Optional[DrawnRows], layers: int):
+    def __init__(self, rows: int, device: torch.device, drawn: Optional[DrawnRows], layers: int, first: int = 0):
         self.rows, self.device, self.drawn, self.layers = rows, device, drawn, layers
+        self.first = first                                  # the part's first row in the forward
         self.listed: Optional[Listed] = None
 
     @cached_property
@@ -217,8 +242,8 @@ class _Layer:
             weights, biases, norms = k.gradients(*sums)
         else:
             layer = way.layers - 1 - self.nth
-            weights, biases, norms = told.gradients(layer, k, *sums)
-            told.at_ends(layer, dx, given)
+            weights, biases, norms = told.gradients(layer, way.first, k, *sums)
+            told.at_ends(layer, way.first, dx, given)
         way.listed = below
         return dx, dtable, [g for pair in zip(weights, biases) for g in pair] + [g for n in norms for g in n]
 
@@ -288,11 +313,15 @@ def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance:
         table = None if distance is None else distance.table
         places, _ = _term(table, None if distance is None else distance.places, x.view(rows, heads, width // heads))
         recompute = recompute_layers_from is not None and rows >= recompute_layers_from
-        way = _WayBack(rows, x.device, drawn, len(kernels))
-        for n, (k, w, layer) in enumerate(zip(kernels, weights.layers, encoder.layers)):
-            run = _Layer(k, w, heads, eps, index.life, places, table is not None, recompute, way, len(kernels) - 1 - n)
-            x = _TrunkLayer.apply(x, table, run, *_parameters(layer))
-        return x.float()
+        parts, outs = parts_of(index.life, PART_ROWS), []
+        for (lo, hi, lives), y in zip(parts, x.split([hi - lo for lo, hi, _ in parts]) if len(parts) > 1 else [x]):
+            way = _WayBack(hi - lo, x.device, drawn, len(kernels), first=lo)
+            at = None if places is None else places[lo:hi]
+            for n, (k, w, layer) in enumerate(zip(kernels, weights.layers, encoder.layers)):
+                run = _Layer(k, w, heads, eps, lives, at, table is not None, recompute, way, len(kernels) - 1 - n)
+                y = _TrunkLayer.apply(y, table, run, *_parameters(layer))
+            outs.append(y)
+        return (torch.cat(outs) if len(outs) > 1 else outs[0]).float()
     for run, w in zip(kernels, weights.layers):
         norm1, norm2 = w.norms
         q, k, v = run.linear(0, x, w.rows[0], w.biases[0]).view(rows, 3, heads, width // heads).unbind(1)
