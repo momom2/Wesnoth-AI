@@ -18,11 +18,12 @@ waiting. This line does not change what a game is meant to teach. It changes wha
 - **Games played out.** Read on stored games, where every game ends at the verdict a decision brings 1.55 times the pace squared of whole games, and 1.39 with a fifth played out
   (`../training/metrics/decided_games_20261229/README.md`): a tenth lies between, near 1.47.
 - **What stays:** the lesson (λ 0.95 over both sides' estimates, the opponent's edge in games against past selves), games ended at an estimate of 0.9, four products in the natural step, whose metric is told
-  by the pass's own groups, past selves drawn from the whole past, and matches against the reference every 16 rounds, so after as many games as every 32 before.
+  by the pass's own groups, past selves drawn from the whole past. *Matches against the reference* come after rounds 16 and 32 and then every 32 rounds (every 16 until now): each takes as long as a round and decides nothing here.
 
 **The step's length.** A step gains a·√KL − c·KL, and the best KL is (a / 2c)². With twice the games the gradient's noise halves, so a² doubles, and with it the best KL and its gain: a game teaches as much as
 before. a is told by the line before: what the gradients of its rounds 33 to 48 read of each other's steps, plus 2c·√0.010 (`../training/metrics/step_length_20261230/README.md`), times the 0.8 that games have shown of it. With
-c = 137 the KL is 2·(0.8·a / 274)²; if those readings are 0, as they are for steps of the best length, that is **0.0128, and 0.012 is taken.**
+c = 137 the KL is 2·(0.8·a / 274)²; if those readings are 0, as they are for steps of the best length, that is **0.0128, and 0.012 is taken.** Two matches at the reference's decode can make it longer, up to twice as long
+(`../training/metrics/step_length_20261230/README.md`, "Does noise cost as much at the reference's decode?").
 
 **The win estimate's rate.** The head that reads the estimate learns apart from the natural step, by one step of Adam a round at the loop's `--lr`. The same games in half as many rounds would teach it half as many steps, each from a
 gradient with 1/√2 of the noise. At √2 times the rate it learns as much from a game and wanders as much as before: 2.8e-5 in place of 2e-5.

@@ -74,3 +74,20 @@ this network,** 133 ± 16 with the dice out.
 - **What would change this:** the pairs measure the lesson by the lesson itself. If games show only a part of the slope that it promises, 0.8 of it by the first 32 rounds, the best KL is 0.008 and not
   0.012, and the pairs read about 6 there and not 0. A KL of 0.010 has 98% of the best gain in that case too.
 - **Not done:** making the line's whole path of 32 rounds longer by hand, which its short steps would allow. By the same model it brings +3 ± 3 Elo, no more than three rounds do.
+
+## Does noise cost as much at the reference's decode? (registered at 15:27 on December 30, before either match)
+
+Everything above is read with both players sampling. What the network is trained for is told at the reference's decode, where the likeliest move is played. Noise may cost less there. In a player that samples, noise in a law's
+logarithms moves some of the weight from the likely moves to the unlikely ones, on the average over the noise. At a KL of k that costs a law of 90 and 10% about 0.8 k of the likely move's weight, whichever way the noise
+points. The likeliest move stays the likeliest unless the noise turns two moves round, and those were nearly as good as each other. If the price falls by more than the lesson's gain does, the best step is longer than the one reckoned above.
+
+Two matches of 1,600 games, both sides at the reference's decode, while the processor makes the next line's files after round 48:
+
+1. the network with 0.510 nats of noise against round 32's, on the seeds of the match above (-69.5 ± 8.9 by sampling);
+2. round 48's network against the line's start. By sampling its gain is the +28.3 ± 8.7 of round 32 and what round 48 brings over it, played beforehand.
+
+The steps of the 48 rounds hold 0.256 nats, nearly all of it noise. So the lesson alone gave what a match says plus 0.256 times the price of a nat at that match's decode. With r the lesson's gain at the reference's decode over that by sampling, divided by the
+same ratio for the price, the best KL is r² times that by sampling. The matches tell ln r to about 0.33. **So ln r is drawn towards 0 as if it were known beforehand to 0.3, and the next line's KL is multiplied by the square that is left if
+that is 1.25 or more, by 2 at the most.**
+
+*My forecast:* -45 ± 20 and +40 ± 20, r about 1.2. A step too short by half costs a tenth of what a game can teach, so this can bring that much and no more.
