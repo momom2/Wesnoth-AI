@@ -92,3 +92,17 @@ holds the kernels' load, so the rate without it is the one to compare. The noise
 
 So the layers are still four fifths of the pass over drawn rows, and if the time of their way back goes with the rows that are kept, about 0.35 ms of that is their way forward and 0.25 their way back; the embedding, the heads, the loss and their own way back are at most the other fifth. The card is the bound in both,
 so nothing that the host does would speed the pass up, and torch's threads on the host make no difference: one is as fast as six (1.364 and 1.365 ms; 0.749 and 0.750), while the six spin on five cores.
+
+**Larger forwards whose turns go through the layers in parts are no faster** (`result/parts.txt`; the narrowed network, T = 0.008, 24,046 decisions). What stands around the layers is some 830 operations a forward, whatever its size, and I expected fewer forwards to save half of the other fifth:
+
+| rows a forward holds at most | rows a part through the layers | ms a decision | the card's memory, MB |
+|---|---|---|---|
+| 12,000 (as it is) | all | 0.764, 0.764 | 1,121 |
+| 24,000 | 12,000 | 0.775 | 2,017 |
+| 36,000 | 12,000 | 0.777 | 2,845 |
+| 36,000 | 6,000 | 0.800 | 2,851 |
+| 12,000 | 6,000 | 0.793 | 1,116 |
+| 36,000, twice the group | 8,000 | 0.782 | 2,917 |
+| 48,000, twice the group | 12,000 | 0.788 | 3,826 |
+
+So those operations cost the card by their rows, not by their number. (One reading, 36,000 rows with twice the group and parts of 12,000, was 1.036 ms; its neighbours were not, and it was not looked into.) The code is not in main; it stays under the tag `archive/trunk-parts`.

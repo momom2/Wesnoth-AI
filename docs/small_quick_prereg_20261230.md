@@ -24,6 +24,9 @@ waiting. This line does not change what a game is meant to teach. It changes wha
 before. a is told by the line before: what the gradients of its rounds 33 to 48 read of each other's steps, plus 2c·√0.010 (`../training/metrics/step_length_20261230/README.md`), times the 0.8 that games have shown of it. With
 c = 137 the KL is 2·(0.8·a / 274)²; if those readings are 0, as they are for steps of the best length, that is **0.0128, and 0.012 is taken.**
 
+**The win estimate's rate.** The head that reads the estimate learns apart from the natural step, by one step of Adam a round at the loop's `--lr`. The same games in half as many rounds would teach it half as many steps, each from a
+gradient with 1/√2 of the noise. At √2 times the rate it learns as much from a game and wanders as much as before: 2.8e-5 in place of 2e-5.
+
 **Start:** the network of `small_fifth` after round 48, narrowed. Folder `small_quick`; code: branch `exp/kinds-quick`, main at 0.77.0 and beside it the recorder of the gradient's parts, which changes nothing in the training;
 leg program `line_next.py`.
 
