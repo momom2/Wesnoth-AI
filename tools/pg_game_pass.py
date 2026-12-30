@@ -1036,7 +1036,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         made = GamePass(args.checkpoint, records, torch.device(args.device), config)
         if told_apart:
-            made.tell_apart(gradient_parts.GradientParts(made.device, made.model.d_model))
+            made.tell_apart(gradient_parts.GradientParts(made.device, made.model.d_model, len(made.model.encoder.layers)))
         result = made.run(partial)
     except GamePassRefused as e:
         refused = args.out.with_name(f"{args.out.stem}.refused.pt")

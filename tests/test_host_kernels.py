@@ -168,7 +168,7 @@ def a_player_and_a_pass_compute_the_rows_alike():
 
 def a_pass_tells_the_trunks_gradient_apart():
     """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, and the parts by
-    faction, kind of row and stretch of the game add up to it, as do the hexes' by map; each row is of one kind, and the side's own units are its own.
+    faction, kind of row and stretch of the game add up to it, as do the hexes' by map and the types'; each row is of one kind, and the side's own units are its own.
     The recorder has room for every hex of the pool's maps."""
     import dataclasses
     import random
@@ -176,7 +176,7 @@ def a_pass_tells_the_trunks_gradient_apart():
     from helpers import pg_games
     from test_pg_game_pass import with_results
     from tools.pg_game_pass import GamePass, GamePassConfig
-    from wesnoth_ai.gradient_parts import KINDS, PLACES, SPAN, GradientParts
+    from wesnoth_ai.gradient_parts import IDS, KINDS, PLACES, SPAN, GradientParts
     from wesnoth_ai.model_output import TokenKind
     from wesnoth_ai.rules.scenario_pool import LADDER_SCENARIO_IDS, build_scenario_gamestate, random_setup
     game = random_setup(random.Random(0))
@@ -201,7 +201,7 @@ def a_pass_tells_the_trunks_gradient_apart():
         played = pg_games.played_turn_games(1)
         records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), Path(folder) / "games")
         results = []
-        for parts in (None, Watched(CPU, 128)):
+        for parts in (None, Watched(CPU, 128, len(played.model.encoder.layers))):
             made = GamePass(played.checkpoint, records, CPU, GamePassConfig(lam=0.95, streams=8, played_memories=True))
             made.autocast = made.turns.autocast = torch.float16
             if parts is not None:
@@ -219,12 +219,19 @@ def a_pass_tells_the_trunks_gradient_apart():
     for n in names:
         added = sum(part[n].float() * summary["scales"][key][n] for key, part in summary["parts"].items() if n in part)
         assert (added / summary["game_sides"] - told[n]).norm() < 1e-3 * told[n].norm(), n
-    # The network adds a vector for a hex's column and one for its row: their gradients are the hexes' own, summed over the maps.
-    vectors, codes = summary["places"].float() * summary["place_scale"] / summary["game_sides"], summary["place_codes"]
-    assert len(codes.unique()) == len(codes) and set(summary["boards"]) == {("enclave_micro_isar", 1), ("enclave_micro_isar", 2)}
-    for axis, at in (("x", codes // 64 % 64), ("y", codes % 64)):
-        whole = told[f"encoder.pos_{axis}_embed.weight"]
-        assert (torch.zeros_like(whole).index_add_(0, at, vectors) - whole).norm() < 1e-3 * whole.norm(), axis
+    # The network adds a vector for a hex's column, one for its row and one for a unit's type: their gradients are the hexes' and the
+    # types' own, summed. The last norm's shift goes to every row, and so its gradient is that of all the types' vectors after it.
+    codes, scales = summary["place_codes"], torch.tensor(summary["place_scales"])[:, None, None]
+    vectors, a_hex = summary["places"].float() * scales / summary["game_sides"], codes >= SPAN ** 2
+    assert len(codes.unique()) == len(codes) and set(summary["boards"][1:]) == {("enclave_micro_isar", 1), ("enclave_micro_isar", 2)}
+    a_unit = (codes >= IDS) & (codes < 5 * IDS)
+    for name, at, of in (("pos_x_embed", codes // SPAN % SPAN, a_hex), ("pos_y_embed", codes % SPAN, a_hex), ("unit_type_embed", codes % IDS, a_unit)):
+        whole = told[f"encoder.{name}.weight"]
+        assert (torch.zeros_like(whole).index_add_(0, at[of], vectors[0][of]) - whole).norm() < 1e-3 * whole.norm(), name
+    whole = told[f"model.encoder.layers.{len(played.model.encoder.layers) - 1}.norm2.bias"]
+    assert (vectors[1][~a_hex].sum(0) - whole).norm() < 1e-3 * whole.norm()
+    on_a_hex = codes < 5 * IDS
+    assert all((v[a_hex].sum(0) - v[on_a_hex].sum(0)).norm() < 1e-3 * v[a_hex].sum(0).norm() for v in vectors)
 
 
 def _forward(change=lambda source: source, spoil=lambda blocks: None):

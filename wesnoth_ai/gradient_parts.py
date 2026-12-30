@@ -1,7 +1,8 @@
 """The trunk's weight gradients told apart, beside the pass that sums them: by the kind of row they come from, by the stretch of the
-game and by the side's faction; and the gradient of a vector for each hex of each map, added to the rows that stand there
-(docs/weights_by_kind_prereg_20261230.md). It asks whether rows or games of different kinds would teach weights of their own different things, and
-what a map known by heart would. Nothing is told apart unless a pass over kept memories records (`recording`), and what it sums is the same gradient.
+game and by the side's faction; and the gradient of a vector for each hex of each map, added to the rows that stand there, and for each type of
+row, before the first layer and after the last (docs/weights_by_kind_prereg_20261230.md). It asks whether rows or games of different kinds would teach
+weights of their own different things, and what a map known by heart would. Nothing is told apart unless a pass over kept memories records
+(`recording`), and what it sums is the same gradient.
 """
 from __future__ import annotations
 
@@ -13,31 +14,33 @@ import torch
 
 from wesnoth_ai.host_copy import to_device, to_host
 from wesnoth_ai.model_output import TokenKind
-from wesnoth_ai.tables import add_rows
 
 KINDS = ("hexes", "own units", "other units", "the rest")
 STRETCHES = (3, 8)                          # a side's turns 1 to 3, 4 to 8, and from the 9th on
 WEIGHTS = ("self_attn.in_proj_weight", "self_attn.out_proj.weight", "linear1.weight", "linear2.weight")
 SPAN = 64                                   # a map's width and height at most
 PLACES = 41_452                             # the hexes of the pool's 21 maps, for each of the two sides
+TYPES = ("the types of rows", 0)            # the first board: its "hexes" are what a row is, IDS to a slot (`_types`)
+IDS = 512
+PIECE = 64                                  # the rows a thread sums at most: some types have thousands in a forward
 
 ACTIVE: Optional["GradientParts"] = None    # what the trunk's backward sums into, while a pass records
 
 
 class GradientParts:
     """Sums by (stretch, kind, layer, weight), float32 on the device: of the group in hand at its loss scale, and of the groups of one
-    faction, which come one after the other. A faction's sums then go to main memory, float16 at a scale of their own. The hexes'
-    vectors are summed over all factions, by map and side (`boards`)."""
+    faction, which come one after the other. A faction's sums then go to main memory, float16 at a scale of their own. The vectors of
+    hexes and types are summed over all factions, by map and side (`boards`), before the first layer and after the last."""
 
-    def __init__(self, device: torch.device, width: int):
-        self.device = device
-        self.boards: List[Tuple[str, int]] = []               # (map, side), numbered as they come
+    def __init__(self, device: torch.device, width: int, layers: int):
+        self.device, self.layers = device, layers
+        self.boards: List[Tuple[str, int]] = [TYPES]          # (map, side), numbered as they come
         self.sides: Sequence[int] = ()                        # the game-sides of the forward in hand, by number in the group
         self.group: List[int] = []                            # the board of each game-side of the group
         self.place_of = np.zeros(0, dtype=np.int64)           # by board, x and y: 1 + the hex's vector, 0 for none
         self.codes: List[np.ndarray] = []                     # the reverse: the hexes in their vectors' order
-        self.placed = (None, None, None)                      # the rows that stand on a hex, which of the forward's hexes, their vectors
-        self.held_places, self.places = (torch.zeros(PLACES, width, device=device) for _ in range(2))
+        self.placed: Sequence[torch.Tensor] = ()              # the forward's rows in the order of their vectors, and how to sum them
+        self.held_places, self.places = (torch.zeros(2, PLACES + SPAN ** 2, width, device=device) for _ in range(2))
         self.rows: List[Optional[torch.Tensor]] = []          # by kind, the rows of the forward in hand
         self.stretch = 0
         self.held: Dict[Tuple[int, int, int, int], torch.Tensor] = {}
@@ -59,7 +62,8 @@ class GradientParts:
         self._read_places(layout, raws, np.repeat([self.group[i] for i in self.sides], [len(x.rows.raws) for x in turns]))
 
     def _read_places(self, layout, raws: Sequence, board: np.ndarray) -> None:
-        """Which rows stand on which hex: the tokens are every hex, unit, recruit and sighting of the raws, then those without a place."""
+        """Which rows stand on which hex, and which are of which type, each row once for either. The tokens are every hex, unit,
+        recruit and sighting of the raws, then those without a place."""
         some = [getattr(r, f"{what}_{axis}s") for axis in "xy" for what in ("hex", "unit", "recruit", "sight") for r in raws]
         xs, ys = some[:len(some) // 2], some[len(some) // 2:]
         n = [0 if x is None else len(x) for x in xs]
@@ -67,21 +71,32 @@ class GradientParts:
         if x.max() >= SPAN or y.max() >= SPAN:
             raise ValueError(f"a map wider or higher than {SPAN} hexes")
         code = (np.repeat(np.tile(board, 4), n) * SPAN + x) * SPAN + y
-        rows = np.flatnonzero(layout.src < len(code))
-        hexes, which = np.unique(code[layout.src[rows]], return_inverse=True)
+        some = np.flatnonzero(layout.src < len(code))
+        types = np.full(len(layout.src), 5 * IDS) + layout.kind
+        types[some] = _types(raws)[layout.src[some]]
+        rows, code = np.concatenate([some, np.arange(len(types))]), np.concatenate([code[layout.src[some]], types])
+        order = np.argsort(code, kind="stable")
+        hexes, count = np.unique(code[order], return_counts=True)
         new = hexes[self.place_of[hexes] == 0]
         if len(new):
             known = sum(map(len, self.codes))
-            if known + len(new) > PLACES:
+            if known + len(new) > self.places.shape[1]:
                 raise ValueError(f"more than {PLACES} hexes of maps")
             self.place_of[new] = np.arange(known + 1, known + 1 + len(new))
             self.codes.append(new)
-        self.placed = tuple(to_device(torch.from_numpy(a.astype(np.int64)), self.device) for a in (rows, which, self.place_of[hexes] - 1))
+        pieces = -(-count // PIECE)                                          # of each hex or type: the last may be short
+        long = np.full(pieces.sum(), PIECE)
+        long[np.cumsum(pieces) - 1] = count - (pieces - 1) * PIECE
+        self.placed = tuple(to_device(torch.from_numpy(a.astype(np.int64)), self.device) for a in (rows[order], long, pieces, self.place_of[hexes] - 1))
 
-    def at_input(self, dx: torch.Tensor) -> None:
-        """The gradient in the layers' input rows: summed by hex, it is that of the hexes' vectors."""
-        rows, which, vectors = self.placed
-        self.held_places.index_add_(0, vectors, add_rows(dx.index_select(0, rows).float(), which, len(vectors)))       # each vector once
+    def at_ends(self, layer: int, before: torch.Tensor, after: torch.Tensor) -> None:
+        """The gradients in the rows before and after `layer`. Before the first layer and after the last, their sums by hex and by
+        type are the gradients of vectors added there."""
+        rows, long, pieces, vectors = self.placed
+        for end, at, g in ((0, 0, before), (1, self.layers - 1, after)):
+            if layer == at:
+                sums = torch.segment_reduce(g.index_select(0, rows).float(), "sum", lengths=long)
+                self.held_places[end].index_add_(0, vectors, torch.segment_reduce(sums, "sum", lengths=pieces))         # each vector once
 
     def gradients(self, layer: int, kernels, dys: Sequence[torch.Tensor], xs: Sequence[torch.Tensor],
                   parts: Sequence[torch.Tensor]):
@@ -142,13 +157,28 @@ class GradientParts:
 
     def summary(self, sides: int) -> Dict:
         """What torch.save takes: `parts` times `scales` over `game_sides` add up to the pass's mean over its game-sides. The hexes'
-        vectors: `places` [hexes, width] times `place_scale`, each hex a board's number, x and y in base SPAN (`place_codes`)."""
+        and the types' vectors: `places` [before the first layer or after the last, hexes, width] times the end's `place_scales`, each
+        hex a board's number, x and y in base SPAN (`place_codes`)."""
         self.put_away()
         codes = np.concatenate([*self.codes, np.zeros(0, dtype=np.int64)])
-        vectors = self.places[:len(codes)]
-        top = float(vectors.abs().max()) if len(codes) else 0.0
+        vectors = self.places[:, :len(codes)]
+        tops = [float(v.abs().max()) if len(codes) else 0.0 for v in vectors]
         return {"kinds": KINDS, "stretches": STRETCHES, "game_sides": int(sides), "parts": self.parts, "scales": self.scales,
-                "boards": self.boards, "place_codes": torch.from_numpy(codes), "places": to_host((vectors / max(top, 1e-30)).half()), "place_scale": top}
+                "boards": self.boards, "place_codes": torch.from_numpy(codes), "place_scales": tops,
+                "places": torch.stack([to_host((v / max(top, 1e-30)).half()) for v, top in zip(vectors, tops)])}
+
+
+def _types(raws: Sequence) -> np.ndarray:
+    """What every hex, unit, recruit and sighting of the raws is, in that order: its slot times IDS and a number, of a hex its first
+    terrain and of the others the unit type. The slots: hexes, own units, other units, recruits, sightings; 5 is the rest's."""
+    def of(name: str) -> np.ndarray:
+        return np.concatenate([np.zeros(0, dtype=np.int64), *(a for a in (getattr(r, name) for r in raws) if a is not None)]).astype(np.int64)
+    terrain, units = of("hex_terrain_ids"), of("unit_type_ids")
+    numbers = (np.log2((terrain & -terrain).clip(1)).astype(np.int64), units, of("recruit_type_ids"), of("sight_type_ids"))
+    if max(int(a.max(initial=0)) for a in numbers) >= IDS:
+        raise ValueError(f"a type's number is not under {IDS}")
+    slots = (0, 1 + (of("unit_side_ids") != 0), 3, 4)
+    return np.concatenate([a + slot * IDS for a, slot in zip(numbers, slots)])
 
 
 @contextmanager
