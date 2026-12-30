@@ -165,11 +165,13 @@ def the_way_back_over_drawn_rows():
                     squares = squares.index_add(0, was, part[:len(was)].flatten(1).float().square().sum(1))
             chances.append((squares.sqrt() / under).clamp(max=1))
             return rows, scale
-        with host_kernels.on_the_host(), host_kernels.mock.patch.object(TrunkKernels, "draw", noted):
-            settings = [turn_trunk.DrawnRows(under, 7, len(hidden), CPU) for _ in range(2)]
-            got = run(lambda y: kernels(y, None, settings[0]), up)
-            of = list(times)
-            again = run(lambda y: kernels(y, 0, settings[1]), up)
+        with host_kernels.on_the_host():
+            assert all(hip_trunk.trunk_kernels(CPU, width, n) for n in hidden)      # their self-tests draw rows too
+            with host_kernels.mock.patch.object(TrunkKernels, "draw", noted):
+                settings = [turn_trunk.DrawnRows(under, 7, len(hidden), CPU) for _ in range(2)]
+                got = run(lambda y: kernels(y, None, settings[0]), up)
+                of = list(times)
+                again = run(lambda y: kernels(y, 0, settings[1]), up)
         assert all(torch.equal(a, b) for a, b in zip(got, again)) and len(of) == len(hidden)
         assert settings[0].went.tolist() == [int((by > 0).sum()) for by in of]
         for by, chance in zip(of, chances):
