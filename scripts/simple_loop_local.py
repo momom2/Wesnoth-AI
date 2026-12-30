@@ -27,8 +27,8 @@ One round is one optimizer step:
    surer than they are right.
    Under --critic, tools/critic.py then goes over the round's games with a
    critic: a network that training alone uses, which sees the whole board,
-   says at every decision who is winning, and learns from the game after it
-   has said so. It goes on from round to round, from the one that --critic
+   says before and after every decision who is winning, and learns from the
+   game after it has said so. It goes on from round to round, from the one that --critic
    names.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
@@ -38,7 +38,8 @@ One round is one optimizer step:
    counting for --lam times the one before it (generalised advantage
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
-   side's latest one, sign turned; under --critic it is the critic's alone.
+   side's latest one, sign turned; under --critic the changes are those that
+   the critic says each decision made, both sides' in the order played.
    Under --opponent-edge the estimates of
    the games against a past self know how much better than it the network
    is, by those games' results. Under --played-memories the

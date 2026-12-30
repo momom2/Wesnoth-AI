@@ -2,6 +2,7 @@
 learns from, and its teaching."""
 from __future__ import annotations
 
+import dataclasses
 import functools
 import json
 import sys
@@ -65,15 +66,45 @@ def test_an_open_view_shows_every_unit_and_the_other_faction_and_leaves_the_game
     assert hidden > 0                                       # the player did not see them all
 
 
+def test_a_turn_that_is_over_is_read_with_nothing_left_for_its_units_to_do():
+    from tools.critic import open_view
+    from tools.pg_positions import read_record, replayed
+    s = _suite()
+    types, factions = s.ck["unit_type_to_id"], s.ck["faction_to_id"]
+    rec, could = read_record(s.paths[0]), 0
+    for _, cs in replayed(rec, decisions_of(rec)):
+        side, before = cs.to_state().global_info.current_side, cs.state_key()
+        spent = cs.fork()
+        for u in spent.core.units_export():
+            if u["side"] == side:
+                could += u["current_moves"] > 0 or not u["has_attacked"]
+                spent.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
+        raw, want = open_view(cs, types, factions, 3, over=True), open_view(spent, types, factions, 3)
+        assert cs.state_key() == before
+        for field in dataclasses.fields(raw):
+            np.testing.assert_array_equal(getattr(raw, field.name), getattr(want, field.name), err_msg=field.name)
+    assert could > 0
+
+
 def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
     from tools.pg_positions import read_record
     s = _suite()
     for path, game in zip(s.paths, s.games):
         rec = read_record(path)
         decisions = decisions_of(rec)
-        assert [side for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)] == [d.side for d in decisions]
+        assert game.side_of.tolist() == [d.side for d in decisions]
+        assert sum(t.decisions for t in game.turns) == len(decisions) + len(game.turns) - 1 and len(game.turns) > 2
         assert game.z == (1.0 if rec["winner"] == 1 else -1.0)
         assert game.logged.tolist() == pytest.approx([d.v if d.side == 1 else -d.v for d in decisions])
+
+
+def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
+    """Two decisions, then one, then two of the turn that the game ends in."""
+    from tools.critic import OpenGame
+    game = OpenGame(name="g", turns=[], sides=[1, 2, 1], z=1.0, logged=np.zeros(5))
+    before, after = game.told([np.array([0.1, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7])])
+    assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
+    assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
 
 
 def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
@@ -94,16 +125,18 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
     critic.opt.zero_grad(set_to_none=True)
 
     total, ce, se = 0.0, 0.0, 0.0
-    for game, v in zip(games, estimates):
+    for game, said in zip(games, estimates):
         logits = torch.cat([critic.logits([t]) for t in game.turns])
         sign = torch.tensor([1.0 if side == 1 else -1.0 for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)])
         alone = (torch.softmax(logits, 1) * critic.atoms).sum(1) * sign
-        np.testing.assert_allclose(v, alone.detach().numpy(), atol=1e-5)
+        read = np.split(alone.detach().numpy(), np.cumsum([t.decisions for t in game.turns])[:-1])
+        np.testing.assert_allclose(said, game.told(read), atol=1e-5)
         target = torch.from_numpy(_returns(alone.detach().numpy().astype(np.float64), game.z, lam)).float()
         loss = result_cross_entropy(logits, target * sign)
         total = total + loss.sum()
-        ce, se = ce + loss.sum().item(), se + ((alone - game.z) ** 2).sum().item()
-    assert sums == {"decisions": sum(g.decisions for g in games), "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
+        ce, se = ce + loss.sum().item(), se + ((said[0] - game.z) ** 2).sum()
+    assert sums == {"decisions": sum(g.decisions for g in games), "readings": sum(t.decisions for g in games for t in g.turns),
+                    "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}
     assert want.keys() == got.keys()
@@ -139,7 +172,7 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     assert [(r["name"], r["games"], r["steps"], r["taught"]) for r in rows] == [("one", 2, 4, True)]
     with np.load(tmp_path / "one.npz") as f:
         assert list(f["names"]) == [g.name for g in s.games]
-        same = [np.allclose(f["critic"][f["game"] == i], v, atol=1e-5) for i, v in enumerate(untaught)]
+        same = [np.allclose(np.stack([f["critic"], f["after"]])[:, f["game"] == i], v, atol=1e-5) for i, v in enumerate(untaught)]
         assert sum(same) == 1                               # the first game of the first sweep; the other was read a step later
         assert (f["side"] == np.concatenate([[d.side for d in decisions_of(_record(p))] for p in s.paths])).all()
     main([*args, f"one={folder}", f"read:two={folder}"])
@@ -148,17 +181,18 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
 
 
 def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
-    """Each side's weights are the lambda-weights of the critic's estimates at
-    its decisions, side 2's with the sign turned, and in a game against another
-    network of those as they are for the better player."""
+    """A decision weighs what the critic said after it less what it said before,
+    and so for the later ones of both sides, each lam times less; side 2's with
+    the sign turned, and in a game against another network by the estimates as
+    they are for the better player."""
     from tools.critic import estimates_in, go_over
     from tools.pg_game_pass import GamePass, GamePassConfig
     from tools.pg_positions import RECORD_SUFFIX, result_path
-    from wesnoth_ai.pg_loss import lambda_weights, own_turns, with_edge
+    from wesnoth_ai.pg_loss import own_turns, with_edge
     s = _suite()
     go_over(_critic(), [s.paths[0].parent], tmp_path / "games.npz", teach=False)
     said = estimates_in(tmp_path / "games.npz")
-    assert {n: len(v) for n, v in said.items()} == {g.name: g.decisions for g in s.games}
+    assert {n: v.shape for n, v in said.items()} == {g.name: (2, g.decisions) for g in s.games}
     records = {p.name.removesuffix(RECORD_SUFFIX): p for p in s.paths}
     other = result_path(s.paths[1])
     before = other.read_text(encoding="utf-8")
@@ -171,11 +205,17 @@ def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
         other.write_text(before, encoding="utf-8")
     assert len(run.sides) == 3 and len(run.edges) == 1 and abs(next(iter(run.edges.values()))) > 0.01
     for side in run.sides:
-        rows = [SimpleNamespace(index=i, v=99.0) for i, d in enumerate(decisions_of(_record(records[side.file]))) if d.side == side.side]
-        v = [(1 if side.side == 1 else -1) * float(said[side.file][p.index]) for p in rows]
+        decisions = decisions_of(_record(records[side.file]))
+        mine = [i for i, d in enumerate(decisions) if d.side == side.side]
+        before, after = (said[side.file].astype(float) * (1 if side.side == 1 else -1)).tolist()
+        assert after[-1] == run.z[side]
         if side.file in run.edges:
-            v = with_edge(v, own_turns([p.index for p in rows]), run.edges[side.file])
-        assert run._weights(side, rows) == pytest.approx(lambda_weights(v, run.z[side], 0.6))
+            turn = dict(zip(mine, own_turns(mine)))
+            for i in range(len(decisions)):                 # the side's own turn that is on, or was the last
+                turn.setdefault(i, turn.get(i - 1, 0))
+                before[i], after[i] = with_edge([before[i], after[i]], [turn[i]] * 2, run.edges[side.file])
+        want = [sum(0.6 ** (j - i) * (after[j] - before[j]) for j in range(i, len(decisions))) for i in mine]
+        assert run._weights(side, [SimpleNamespace(index=i, v=99.0) for i in mine]) == pytest.approx(want, abs=1e-5)
 
 
 def _record(path):

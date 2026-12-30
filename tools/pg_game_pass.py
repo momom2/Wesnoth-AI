@@ -31,12 +31,18 @@ history before a_t, so at lam = 1 the first sum stays unbiased. They are
 taught on games between equals. With `opponent_edge` the estimates of a game
 against another network are those of a player as much better than it as the
 games against it here say (`with_edge`, `fitted_edge`, wesnoth_ai/pg_loss.py):
-else a favourite's fair gamble would count as costing nothing. With
-`critic_estimates` v_t is neither player's but a critic's, a network of its own
-that training alone uses, sees the whole board and learns from every decision
-(tools/critic.py, which wrote them). So is the
+else a favourite's fair gamble would count as costing nothing. So is the
 estimate that stands for the result of a game that ended as decided
 (tools/decided_games.py).
+
+With `critic_estimates` neither player's readings weigh the decisions but a
+critic's, a network of its own that training alone uses, sees the whole board
+and learns from every decision (tools/critic.py, which wrote them). It has read
+the board before and right after each decision of both sides, so a change is one
+decision's and nobody else's, the end of a turn's too, and the sum runs over
+both sides' decisions in the order they were played:
+
+    w_t = sum_{k>=0} lam^k (after_{t+k} - before_{t+k}).
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
@@ -229,7 +235,8 @@ from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
-    READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, own_turns, signed_loss, with_edge,
+    READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, later_changes, own_turns, signed_loss,
+    with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -269,7 +276,7 @@ class GamePassConfig:
     lam: float = 1.0                        # the weight's lambda (`lambda_weights`); 1: z - v_t
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
     opponent_edge: bool = False             # v_t knows how much better than its opponent the network is (`with_edge`)
-    critic_estimates: Optional[str] = None  # v_t is a critic's, from this file (tools/critic.py)
+    critic_estimates: Optional[str] = None  # the changes are a critic's, from this file (tools/critic.py)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     rows_under: float = 0.0                 # the way back goes over drawn rows, those of a gradient this long always (0: over all)
@@ -452,22 +459,29 @@ class GamePass:
         """v_t at each decision of `side` (module docstring): the critic's, or
         of the players' logged estimates, `side`'s `own` and the `other`'s."""
         if self.critic is not None:
-            v = self.critic[side.file]
+            v = self.critic[side.file][0]
             return [float(v[at]) if side.side == 1 else -float(v[at]) for at, _ in own]
         return both_sides_estimates(own, other) if self.config.both_estimates else [v for _, v in own]
 
     def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
         """The weight of each decision of one game-side, in play order
-        (`lambda_weights` over `_read`, and `with_edge` when asked)."""
-        end = self.z[side]
-        v = self._read(side, [(p.index, p.v) for p in rows], [(p.index, p.v) for p in self.loader.side(side.file, 3 - side.side)]
-                       if self.critic is None and self.config.both_estimates else [])
-        if side.file in self.edges:
-            turn = own_turns([p.index for p in rows])
-            v = with_edge(v, turn, self.edges[side.file])
-            if 0 < abs(end) < 1:                            # it ended as decided: an estimate stands for its result
-                end = with_edge([end], turn[-1:], self.edges[side.file])[0]
-        return lambda_weights(v, end, self.config.lam)
+        (`lambda_weights` over `_read`, or `later_changes` of the critic's word;
+        `with_edge` when asked)."""
+        end, edge, places = self.z[side], self.edges.get(side.file), [p.index for p in rows]
+        turn = [] if edge is None else own_turns(places)
+        if edge is not None and 0 < abs(end) < 1:           # it ended as decided: an estimate stands for its result
+            end = with_edge([end], turn[-1:], edge)[0]
+        if self.critic is None:
+            v = self._read(side, [(p.index, p.v) for p in rows],
+                           [(p.index, p.v) for p in self.loader.side(side.file, 3 - side.side)] if self.config.both_estimates else [])
+            return lambda_weights(v if edge is None else with_edge(v, turn, edge), end, self.config.lam)
+        before, after = self.critic[side.file].astype(np.float64) * (1.0 if side.side == 1 else -1.0)
+        if edge is not None:                                # at the turn of the side's own that is on, or was the last
+            on = np.asarray(turn)[np.maximum(np.searchsorted(places, np.arange(len(before)), side="right") - 1, 0)]
+            before, after = (np.asarray(with_edge(x, on, edge)) for x in (before, after))
+        after[-1] = end
+        w = later_changes(after - before, self.config.lam)
+        return [w[at] for at in places]
 
     @property
     def policy(self) -> Dict[str, torch.nn.Parameter]:
@@ -956,7 +970,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
     ap.add_argument("--critic-estimates", type=Path, default=None, metavar="FILE",
-                    help="the value estimate of a decision is a critic's, which FILE holds (tools/critic.py)")
+                    help="a decision is weighed by what a critic said before and after it, which FILE holds (tools/critic.py)")
     ap.add_argument("--opponent-edge", action="store_true",
                     help="in games against another network the value estimates know how much better than it this one "
                          "is, by the results of those games")
