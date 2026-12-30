@@ -198,9 +198,10 @@ def a_pass_tells_the_trunks_gradient_apart():
             made.autocast = made.turns.autocast = torch.float16
             made.parts = parts
             results.append(made.run())
+        torch.save(parts.summary(results[1]["game_sides"]), Path(folder) / "parts.pt")
+        summary = torch.load(Path(folder) / "parts.pt", weights_only=True)
     plain, told = (r["total"] for r in results)
     assert all(torch.allclose(told[n], g, rtol=1e-4, atol=1e-6 * float(g.abs().max())) for n, g in plain.items())
-    summary = parts.summary(results[1]["game_sides"])
     assert {kind for _, kind in summary["parts"]} == set(range(len(KINDS))) and all(a and b for a, b, *_ in seen)
     assert {turn >= 3 for *_, turn in seen} == {stretch > 0 for _, _, stretch, _ in seen}
     names = {n for part in summary["parts"].values() for n in part}

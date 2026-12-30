@@ -1030,6 +1030,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return EXIT_REFUSED
     save_grad(result, args.out)
     if made.parts is not None:
+        Path(told_apart).mkdir(parents=True, exist_ok=True)
         torch.save(made.parts.summary(result["game_sides"]), Path(told_apart) / f"parts_{args.out.parent.name}.pt")
     drop_partial(partial)
     log.info("PG_GAME_PASS_DONE %d game-sides (%d skipped), %d decisions, %d groups in %.0f s; norm %.4g; "
