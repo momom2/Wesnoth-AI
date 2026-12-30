@@ -110,9 +110,10 @@ where things stand.
     read **+1 ± 9** in 1,600 games. The win estimates promise that gain, and their head hardly learned: one step a round. Taught
     by many steps on its own later estimates (`--value-sweeps`, 0.79.0) it makes a quarter of the false promise. That is
     probably why the line stood still; it is not shown yet. **And of a loss whose size games had told, the lesson sees two fifths:** what a move costs shows
-    in the estimates too late. Two networks of their own that only say who is winning see half of it at once, where a game
-    teaches some nine times as much. But they hold the players' newer habits for mistakes, so **a judge that learns from the
-    current games is built** (`tools/critic.py`, branch `feature/value-network`) and tested along both directions first.
+    in the estimates too late. **A judge, a network of its own that only says who is winning and learns from the current games**
+    (`tools/critic.py`), sees half of it right after the move: by that measure a game teaches some twenty times as much. It reads
+    the false direction at -12 ± 4 Elo a root nat, where games say +1 ± 14 and the lesson said +60. Both of its registered tests
+    are passed; whether its lesson gains in games is read next, in the line below (its departure 2).
   - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`), with the
     win estimate taught by many steps a round (its departure 1). Its rounds of 2,000 games should cost some 40% less
     a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for

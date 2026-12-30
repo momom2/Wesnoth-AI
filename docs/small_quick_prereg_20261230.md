@@ -1,6 +1,6 @@
 # The small network's next line: the same lesson in cheaper rounds (registered 2026-12-30)
 
-**Status: started on December 30 at 19:45 and stopped at 20:08 in its first round's learning pass, by a fault of the recorder. The lesson is mended before its rounds go on (departure 1).**
+**Status: running since the evening of December 30. Round 1 is done; from round 2 on a judge weighs the moves (departure 2).**
 
 The small network goes on learning from its own games (`board_turn_prereg_20261229.md`, "The same weights in the old view") as long as a day of it brings more than the larger network's start would lose by
 waiting. This line does not change what a game is meant to teach. It changes what a round costs:
@@ -76,6 +76,20 @@ more* this line starts from round 48's network with steps as above. *Under 0* it
 - *The code* is main's from the version that has both this teaching and the products that skip neurons that are off, not `exp/kinds-quick`.
 - *Round 1's games stay.* They were played before the change, by the start network, whose estimate had been taught the old way; round 1's own lesson is therefore still the old one, and the head learns from its games for round 2.
 - *The rules stand,* counted from round 1. Rule 2 compares with the start, so with the line before only by size.
+
+**2 (written at 22:49 on December 30, before round 2 began): from round 2 on a judge weighs the moves.** Both of its registered tests are passed (`../training/metrics/lesson_truth_20261230/README.md`, "A network that judges"): it reads the false direction at -12 ± 4 Elo a root nat (25 either way were
+allowed; games say +1 ± 14, today's lesson +60) and still sees 89 ± 7 of a known loss of 196 once it has learned from that loss's own games.
+
+- *What changes:* a network of its own (`tools/critic.py`), which the player never reads, sees the whole board and says before and after every decision of both sides who is winning. A decision is weighed by what changed with it, and each later change counts half as much as the one before it (`--critic … --lam 0.5`; until
+  now 0.95 over the players' own estimates). The judge reads a game before it learns from it, and goes on from round to round. It starts from the one that has learned from `small_fifth`'s rounds 33 to 48 and from this line's round 1.
+- *What stays:* the step's length for now (a KL of 0.0108), the games, and the head's own teaching, whose estimate still ends decided games.
+- *The first test in games, after round 2:* the network that played round 2's games is moved forward and back along that round's step, by a KL of 0.10 each way, and the two play 1,600 games, both sampling. The difference over 0.63 is **a, what a step gains for a root nat,** within ± 14 Elo. The lesson until now had an a of
+  some 28 by its own gradients, and games read +1 ± 14 along what its rounds shared. *My forecast for the judge's:* +95 ± 25.
+  - *At 50 or more* the rounds from 3 on take steps of half the best KL, 0.5·(a / 274)², and of 0.05 at most (0.017 for an a of 50, 0.033 for 70, 0.05 from 87 on). That brings nine tenths of the best step's gain.
+  - *From 20 to 50* the judge stays and so does the KL of 0.0108. It is read again along the sum of rounds 2 to 5.
+  - *Under 20* the judge's lesson is no better than the old one: the line stops, and the cause is looked for before another round.
+- *The second, after round 9:* 1,600 games against round 1's network, both sampling. *My forecast* is reckoned from a before those games are played. Under half of it the judge's errors have grown along the way, as the old estimate's did, and the line stops until they are mended.
+- *Rule 2* (after round 16, against the start) stands with its bar of +9.
 
 ## Results
 

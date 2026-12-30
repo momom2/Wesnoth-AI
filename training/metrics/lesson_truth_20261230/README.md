@@ -150,7 +150,18 @@ rounds 41, 43, 45 and 47):
 | the credits' mean square | 0.0058 | 0.0073 | 0.0145 | 0.0262 | 0.0490 |
 | what a game teaches along it (at least 10 is asked) | **65** | 49 | 21 | 10.5 | 5.8 |
 
-It sees more of the loss than the judge that it started from (+103 ± 8 at λ 0), with a quarter less noise. Today's lesson (the players' estimates at λ 0.95) stands at 3.4. The false direction is read from rounds 41 to 48 next.
+It sees more of the loss than the judge that it started from (+103 ± 8 at λ 0), with a quarter less noise. Today's lesson (the players' estimates at λ 0.95) stands at 3.4.
+
+**The false direction, rounds 41 to 48** (22:39, `result/judge_false.txt`: 6,400 games; games say +1 ± 14):
+
+| credits along a side's own decisions | λ 0 | 0.5 | 0.8 | 0.9 | 0.95 |
+|---|---|---|---|---|---|
+| the judge | -21 ± 3 | **-12 ± 4** | -4 ± 6 | +2 ± 9 | +9 ± 12 |
+| `more`, which it started from (rounds 41, 43, 45, 47) | -78 ± 6 | -61 ± 6 | -44 ± 10 | | -31 ± 18 |
+| the players' estimates, today's lesson at 0.95 | +86 ± 3 | +80 ± 4 | +74 ± 7 | +67 ± 10 | +60 ± 14 |
+
+**The first test is passed.** At λ 0, where a game teaches most along the loss, the false direction reads -21 where 25 either way are allowed, and the loss is worth 65 where 10 are asked. A judge that held the players' newer habits for mistakes has unlearned three quarters of that in eight to sixteen rounds of
+their games; what is left falls as λ rises. Its squared error on rounds 41 to 48 is 0.50 to 0.53, 16 to 20% below the players' own.
 
 ### A reading once the turn is over
 
@@ -163,6 +174,9 @@ Found and written on December 30 at 22:00, while the test above ran (`turn_ends.
 
 So the judge reads the board once more when a turn is over, from the view of the side that played it, with nothing left for its units to do (branch `feature/judge-closes-turns`). A decision's credit is then what the judge says right after it less what it said before
 it, both in one view, plus λ times less at each step the same for the later ones, both sides' in the order played.
+
+*Two independent readers went over the code before it is used* (22:15 to 22:20). The places, signs, returns, the opponent's edge and the teaching step were found right. The reading at a turn's end hid which units had stayed put: such a unit rests and heals 2 at its next turn, and its whole moves are the
+only sign of it. It keeps them now, and the attack alone is gone. A judge cut off between its saving and its estimates' would have read the same games again, knowing their results; now a round's judge that was not finished begins again.
 
 *The test above stands as it is written,* with credits along a side's own decisions. The new form is read along the known loss before it goes into the loop.
 
@@ -178,3 +192,21 @@ after round 40, with the reading at the end of a turn, learns from those 1,600 g
 - *If it is sight,* it sees as much of the loss in the last 800 games, whose kind it knows by then, as in the first ones. If it is strangeness, less and less.
 - *What decides:* in the last 800 games a game teaches at least 10 along the loss, at the best λ up to 0.9. Under that the judge does not go into the loop, whatever the test above says.
 - *My forecast:* it sees +80 ± 20 of the 196 there at λ 0.5, worth some 35.
+
+**What it read** (22:48, `sight.py`, `result/sight.txt`; each decision weighed by what the judge says before and after it, both sides', with the reading at the turn's end):
+
+| the loss's games, in the order that it learned from them | squared error (the players' own) | what it sees of the 196, λ 0 | 0.5 | 0.8 |
+|---|---|---|---|---|
+| the first 400 | 0.571 (0.658) | +127 ± 11 | +112 ± 12 | +99 ± 16 |
+| the second | 0.523 (0.640) | +148 ± 11 | +149 ± 12 | +153 ± 18 |
+| the third | 0.532 (0.655) | +98 ± 9 | +87 ± 10 | +79 ± 14 |
+| the fourth | 0.500 (0.632) | +95 ± 9 | +91 ± 11 | +80 ± 16 |
+| **the last 800, which decide** | | **+96 ± 6** | **+89 ± 7** | +80 ± 11 |
+| what a game teaches there (at least 10 is asked) | | 108 | 72 | 29 |
+
+**The second test is passed: most of it is sight.** A judge that knows the kind of game sees half of the loss right after the move, where the players' estimate sees 14 of 196. A third of what it saw in the first 800 games was strangeness, and it stopped falling after them. Along a side's own decisions alone, without the reading at
+the turn's end, the last 800 games are worth 45 at λ 0 and 35 at λ 0.5.
+
+**The reading at the turn's end does what was reckoned:** the credits' mean square is 0.0022 at λ 0 and 0.0029 at λ 0.5 (0.0023 and 0.0030 by the reckoning), against 0.0050 and 0.0065 along a side's own decisions.
+
+**So the judge goes into the loop, at λ 0.5:** there it keeps two thirds of what a game teaches at λ 0, with little more than half of its prejudice (-12 in place of -21 along the false direction). Its proof is games: `docs/small_quick_prereg_20261230.md`, departure 2.
