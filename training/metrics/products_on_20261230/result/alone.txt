@@ -1,0 +1,96 @@
+The products alone on the card, December 30. Milliseconds over the eight layers of the narrowed network together, two runs in opposite orders.
+on_NAME_R_N: a wave takes R rows and N pairs a turn. dense_NAME: the trunk's product so far. fwd: the second linear over that many rows; back: over a list of 3,240
+drawn rows of 12,000. The patterns are those of round 31's network, narrowed. "as they are", "by co-use": two orders of its hidden neurons, the second with each beside the one
+it is on with most often. Every variant gave the whole product's bits. (Timed and left out: a third order, which had been made for the neurons of another network.)
+
+17:51, the first run. (Its on_back_2 and on_grad_2 are left out: the made-up gradient held -0 where a neuron was off, which the kernel takes for on.)
+  as they are|fwd 12000|on_fwd_3_12_2            2.544   2.422
+  as they are|fwd 12000|on_fwd_3_8_2             2.282   2.258
+  as they are|fwd 12000|on_fwd_3_16_1            2.774   2.750
+  as they are|fwd 12000|on_fwd_3_12_1            2.662   2.652
+  as they are|fwd 12000|on_fwd_3_8_1             2.289   2.287
+  as they are|fwd 12000|dense_fwd_3              4.821   4.772
+  as they are|back 3240|dense_back_2             1.600   1.626
+  as they are|back 3240|dense_grad_2             2.230   2.245
+  as they are|back 3240|dense_grad_3             2.311   2.274
+  as they are|back 3240|on_grad_3                3.750   3.723
+  as they are|fwd 7000|on_fwd_3_12_2             1.635   1.503
+  as they are|fwd 7000|on_fwd_3_8_2              1.423   1.375
+  as they are|fwd 7000|on_fwd_3_16_1             1.764   1.744
+  as they are|fwd 7000|on_fwd_3_12_1             1.618   1.613
+  as they are|fwd 7000|on_fwd_3_8_1              1.390   1.410
+  as they are|fwd 7000|dense_fwd_3               2.911   2.922
+  as they are|fwd 1050|on_fwd_3_12_2             0.562   0.538
+  as they are|fwd 1050|on_fwd_3_8_2              0.520   0.540
+  as they are|fwd 1050|on_fwd_3_16_1             0.709   0.714
+  as they are|fwd 1050|on_fwd_3_12_1             0.653   0.612
+  as they are|fwd 1050|on_fwd_3_8_1              0.572   0.552
+  as they are|fwd 1050|dense_fwd_3               0.782   0.788
+  by co-use|fwd 12000|on_fwd_3_12_2              2.131   2.001
+  by co-use|fwd 12000|on_fwd_3_8_2               1.912   1.942
+  by co-use|fwd 12000|on_fwd_3_16_1              2.357   2.397
+  by co-use|fwd 12000|on_fwd_3_12_1              2.244   2.228
+  by co-use|fwd 12000|on_fwd_3_8_1               1.904   2.026
+  by co-use|fwd 12000|dense_fwd_3                4.759   4.815
+  by co-use|back 3240|dense_back_2               1.589   1.623
+  by co-use|back 3240|dense_grad_2               2.240   2.212
+  by co-use|back 3240|dense_grad_3               2.271   2.248
+  by co-use|back 3240|on_grad_3                  3.464   3.489
+  by co-use|fwd 7000|on_fwd_3_12_2               1.395   1.257
+  by co-use|fwd 7000|on_fwd_3_8_2                1.154   1.157
+  by co-use|fwd 7000|on_fwd_3_16_1               1.442   1.440
+  by co-use|fwd 7000|on_fwd_3_12_1               1.350   1.325
+  by co-use|fwd 7000|on_fwd_3_8_1                1.161   1.159
+  by co-use|fwd 7000|dense_fwd_3                 2.891   2.906
+  by co-use|fwd 1050|on_fwd_3_12_2               0.594   0.480
+  by co-use|fwd 1050|on_fwd_3_8_2                0.490   0.484
+  by co-use|fwd 1050|on_fwd_3_16_1               0.641   0.615
+  by co-use|fwd 1050|on_fwd_3_12_1               0.545   0.554
+  by co-use|fwd 1050|on_fwd_3_8_1                0.508   0.485
+  by co-use|fwd 1050|dense_fwd_3                 0.825   0.805
+
+18:14, the second run.
+  as they are|fwd 12000|on_fwd_3_8_2             2.437   2.236
+  as they are|fwd 12000|on_fwd_3_6_2             2.209   2.208
+  as they are|fwd 12000|on_fwd_3_8_1             2.269   2.256
+  as they are|fwd 12000|on_fwd_3_6_1             2.160   2.205
+  as they are|fwd 12000|dense_fwd_3              4.759   4.759
+  as they are|back 3240|on_back_2_8_2            0.996   0.915
+  as they are|back 3240|on_back_2_6_2            0.849   0.838
+  as they are|back 3240|on_back_2_8_1            0.949   0.946
+  as they are|back 3240|on_back_2_6_1            0.842   0.846
+  as they are|back 3240|dense_back_2             1.529   1.574
+  as they are|back 3240|dense_grad_2             2.193   2.179
+  as they are|back 3240|on_grad_2                3.796   3.822
+  as they are|fwd 7000|on_fwd_3_8_2              1.518   1.350
+  as they are|fwd 7000|on_fwd_3_6_2              1.276   1.285
+  as they are|fwd 7000|on_fwd_3_8_1              1.357   1.363
+  as they are|fwd 7000|on_fwd_3_6_1              1.250   1.251
+  as they are|fwd 7000|dense_fwd_3               2.882   2.859
+  as they are|fwd 1050|on_fwd_3_8_2              0.551   0.509
+  as they are|fwd 1050|on_fwd_3_6_2              0.483   0.479
+  as they are|fwd 1050|on_fwd_3_8_1              0.542   0.542
+  as they are|fwd 1050|on_fwd_3_6_1              0.492   0.491
+  as they are|fwd 1050|dense_fwd_3               0.774   0.773
+  by co-use|fwd 12000|on_fwd_3_8_2               2.055   1.875
+  by co-use|fwd 12000|on_fwd_3_6_2               1.828   1.848
+  by co-use|fwd 12000|on_fwd_3_8_1               1.883   1.885
+  by co-use|fwd 12000|on_fwd_3_6_1               1.784   1.819
+  by co-use|fwd 12000|dense_fwd_3                4.701   4.744
+  by co-use|back 3240|on_back_2_8_2              0.846   0.765
+  by co-use|back 3240|on_back_2_6_2              0.725   0.708
+  by co-use|back 3240|on_back_2_8_1              0.790   0.782
+  by co-use|back 3240|on_back_2_6_1              0.723   0.712
+  by co-use|back 3240|dense_back_2               1.514   1.552
+  by co-use|back 3240|dense_grad_2               2.195   2.183
+  by co-use|back 3240|on_grad_2                  3.580   3.570
+  by co-use|fwd 7000|on_fwd_3_8_2                1.271   1.115
+  by co-use|fwd 7000|on_fwd_3_6_2                1.055   1.060
+  by co-use|fwd 7000|on_fwd_3_8_1                1.130   1.133
+  by co-use|fwd 7000|on_fwd_3_6_1                1.032   1.038
+  by co-use|fwd 7000|dense_fwd_3                 2.869   2.854
+  by co-use|fwd 1050|on_fwd_3_8_2                0.494   0.454
+  by co-use|fwd 1050|on_fwd_3_6_2                0.432   0.432
+  by co-use|fwd 1050|on_fwd_3_8_1                0.487   0.481
+  by co-use|fwd 1050|on_fwd_3_6_1                0.440   0.437
+  by co-use|fwd 1050|dense_fwd_3                 0.776   0.779

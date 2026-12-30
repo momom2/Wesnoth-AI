@@ -117,6 +117,9 @@ where things stand.
     each weighted by one over its chance: the gradient is right on average. At the length chosen 27% of the rows are kept, a pass
     takes 1.75 times as many decisions a second, 1.96 times with the narrower network, and the draw adds 1.5% to the
     gradient's noise. The next line takes it up too.
+  - **Two of the layers' products skip the hidden neurons that are off** (0.78.0, `training/metrics/products_on_20261230/README.md`). In a row 2 to 6%
+    of them are on; a wave of six rows reads only those that one of its rows needs. Alone the two take 0.46 and 0.54 of their time, with the
+    same results to the bit; the server answers 8 to 9% more decisions a second, the pass learns from 4 to 10% more.
   - **Past selves play in the turn form there** (`training/metrics/turn_speed_20261228/README.md`, "What bounds a round"). 65 of the 78
     in the pool are the simple loop's, which read every decision afresh and cost the card 45 s a round.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table

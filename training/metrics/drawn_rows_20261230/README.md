@@ -93,6 +93,8 @@ holds the kernels' load, so the rate without it is the one to compare. The noise
 So the layers are still four fifths of the pass over drawn rows, and if the time of their way back goes with the rows that are kept, about 0.35 ms of that is their way forward and 0.25 their way back; the embedding, the heads, the loss and their own way back are at most the other fifth. The card is the bound in both,
 so nothing that the host does would speed the pass up, and torch's threads on the host make no difference: one is as fast as six (1.364 and 1.365 ms; 0.749 and 0.750), while the six spin on five cores.
 
+Since 0.78.0 two of the layers' products skip the hidden neurons that are off: 4 to 10% more decisions a second (`../products_on_20261230/README.md`).
+
 **Larger forwards whose turns go through the layers in parts are no faster** (`result/parts.txt`; the narrowed network, T = 0.008, 24,046 decisions). What stands around the layers is some 830 operations a forward, whatever its size, and I expected fewer forwards to save half of the other fifth:
 
 | rows a forward holds at most | rows a part through the layers | ms a decision | the card's memory, MB |

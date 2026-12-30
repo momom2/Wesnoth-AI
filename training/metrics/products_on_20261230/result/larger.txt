@@ -1,0 +1,15 @@
+The larger network, put in the turn form but not taught in it (step 10,796's averaged weights), reading two game-sides of round 48 of `small_fifth`, December 30: the share of each layer's hidden neurons that are
+on in a row, how many never are, and the share of the pairs that a tile of 8, 12 or 16 rows needs, the neurons as they stand. The last line: the layers' mean, with the share of the sixteens a row needs.
+layer 0: 4096 hidden, on 0.102, never 8, pairs a tile of 8/12/16: 0.505/0.583/0.640
+layer 1: 4096 hidden, on 0.076, never 45, pairs a tile of 8/12/16: 0.425/0.504/0.563
+layer 2: 4096 hidden, on 0.072, never 306, pairs a tile of 8/12/16: 0.336/0.396/0.443
+layer 3: 4096 hidden, on 0.057, never 693, pairs a tile of 8/12/16: 0.263/0.311/0.349
+layer 4: 4096 hidden, on 0.066, never 680, pairs a tile of 8/12/16: 0.270/0.312/0.345
+layer 5: 4096 hidden, on 0.086, never 809, pairs a tile of 8/12/16: 0.281/0.312/0.336
+layer 6: 4096 hidden, on 0.039, never 1968, pairs a tile of 8/12/16: 0.122/0.134/0.143
+layer 7: 4096 hidden, on 0.038, never 2513, pairs a tile of 8/12/16: 0.099/0.106/0.111
+layer 8: 4096 hidden, on 0.069, never 2470, pairs a tile of 8/12/16: 0.165/0.173/0.179
+layer 9: 4096 hidden, on 0.112, never 2235, pairs a tile of 8/12/16: 0.250/0.258/0.265
+layer 10: 4096 hidden, on 0.106, never 2397, pairs a tile of 8/12/16: 0.248/0.258/0.265
+layer 11: 4096 hidden, on 0.010, never 2700, pairs a tile of 8/12/16: 0.042/0.049/0.055
+all: [0.069 0.251 0.283 0.308 0.63 ] 33642 rows
