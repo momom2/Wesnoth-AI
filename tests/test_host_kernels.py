@@ -71,8 +71,8 @@ class _Times(torch.autograd.Function):
         return (None, *(g * ctx.by[:, None] for g in gradients))
 
 
-def _trunk(width, d, hidden):
-    """A trunk with a layer for each of `hidden`, over turns shaped like the games': (its layers by the kernels, called with the
+def _trunk(width, d, hidden, turns=1):
+    """A trunk with a layer for each of `hidden`, over `turns` turns shaped like the games': (its layers by the kernels, called with the
     rows, `recompute_layers_from` and the draws; the same by float32 autograd through the reference attention, called with the
     rows and, for each draw, what each row's gradient is multiplied by; the rows and an output's gradient; a function that runs
     either on the rows and gives the output and every gradient; the encoder)."""
@@ -81,7 +81,7 @@ def _trunk(width, d, hidden):
     from wesnoth_ai.packed_trunk import packed_attention
     from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
     heads, termed = width // d, d == 64
-    t = game_turns(1, 2, d, CPU)
+    t = game_turns(turns, 2, d, CPU)
     torch.manual_seed(d)
     layers = [torch.nn.TransformerEncoderLayer(width, heads, n, dropout=0.0, batch_first=True) for n in hidden]
     encoder = torch.nn.TransformerEncoder(layers[0], len(hidden), enable_nested_tensor=False)
@@ -135,6 +135,29 @@ def the_trunks_kernels():
         assert all(torch.equal(a, b) for a, b in zip(got, again)) and torch.equal(bare, got[0])
         apart = _apart(got, right)
         assert apart[0] < 2e-3 and max(apart) < 5e-2, apart         # a ReLU's sign that the rounding turns: 2 % of a gradient
+
+
+def a_forward_in_parts():
+    """A forward whose turns go through the layers in parts gives the same outputs, and the gradients that it has in one, to
+    the rounding of their sums; also where rows are drawn, every row that has a gradient going on."""
+    for width, d, hidden in ((128, 32, (256, 128)), (128, 64, (256,))):
+        kernels, _, x, _, run, _ = _trunk(width, d, hidden, turns=2)
+        with host_kernels.on_the_host():
+            whole, sizes = run(kernels), []
+            of = turn_trunk.parts_of
+
+            def noted(lives, size):
+                parts = of(lives, size)
+                sizes.append([hi - lo for lo, hi, _ in parts])
+                assert all(hi - lo == len(turns.host) == turns.cu_host[-1] for lo, hi, turns in parts)
+                return parts
+            with host_kernels.mock.patch.multiple(turn_trunk, PART_ROWS=len(x) // 2, parts_of=noted):
+                got = run(kernels)
+                drawn = turn_trunk.DrawnRows(1e-9, 7, len(hidden), CPU)
+                all_go = run(lambda y: kernels(y, None, drawn))
+        assert all(len(s) > 1 and sum(s) == len(x) for s in sizes) and drawn.rows == len(x), sizes
+        assert torch.equal(got[0], whole[0]) and torch.equal(all_go[0], whole[0])
+        assert max(_apart(got, whole)) < 1e-5 and max(_apart(all_go, whole)) < 1e-3, (_apart(got, whole), _apart(all_go, whole))
 
 
 def the_way_back_over_drawn_rows():
@@ -379,7 +402,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
-                                   the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
+                                   a_forward_in_parts, the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
                                    the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike],
                          ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
