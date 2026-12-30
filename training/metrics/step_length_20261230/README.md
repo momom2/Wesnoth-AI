@@ -75,6 +75,16 @@ this network,** 133 ± 16 with the dice out.
   0.012, and the pairs read about 6 there and not 0. A KL of 0.010 has 98% of the best gain in that case too.
 - **Not done:** making the line's whole path of 32 rounds longer by hand, which its short steps would allow. By the same model it brings +3 ± 3 Elo, no more than three rounds do.
 
+## What the price of noise is made of (read at 16:19 on December 30)
+
+**About half of it is a flatter law, and there is little to save there.** `flatten.py` lays the noise of the match above on round 32's network once with each sign and reads every law over whole moves (30 game-sides, 5,458 decisions, on the
+processor); `priced.py` prices the mean of the two laws, less the law itself, by the lesson's own weights over the line's 44 rounds.
+
+- **The mean law is flatter, a single one is not.** At 0.56 nats the entropy is 0.655 before, 0.719 and 0.665 with the noise, and 0.906 for the mean of the two. Moves of a probability of 50 to 95% lose 15 to 26% of it on the average, those of 3 to 6% gain 80%.
+- **By the lesson that alone costs 32.8 ± 3.8 Elo** of the 69.5 ± 8.9 that the match lost (λ 0.95; 32 to 34 with any λ from 0.9 to 0.99). For small noise, at 0.04 nats, it is 64 Elo a nat of the 137.
+- **A step that keeps the mean law** (a move's probability times 1 + y, not times the exponential of y) would not pay this. But its single laws lose as much entropy as the noise has KL, a nat a nat, by settling on moves at random: 0.012 of 0.655 nats a round. By the same lesson a nat of entropy, given back
+  by a higher temperature, costs 43 Elo (a unit of inverse temperature brings 36 ± 3 and takes 0.84 nats). So 21 of the 137 could be saved at the most, for a second pass over games that brings noise of its own. *Not built.*
+
 ## Does noise cost as much at the reference's decode? (registered at 15:27 on December 30, before either match)
 
 Everything above is read with both players sampling. What the network is trained for is told at the reference's decode, where the likeliest move is played. Noise may cost less there. In a player that samples, noise in a law's
