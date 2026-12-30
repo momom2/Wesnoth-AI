@@ -26,6 +26,8 @@ Round 48's network moved forward along that direction against the same network m
 - *If the lesson is right:* +45 ± 5 Elo (less or more as the KL that is measured differs from the one reckoned; the prediction is scaled by it before the match is read).
 - *If what games have shown so far goes on:* 0 ± 10.
 - *My forecast:* +15 ± 15.
+- **Changed at 19:18, before the match:** the reading by lag has measured the direction's KL on round 41's games, 1.76 times what I had reckoned from the gradients. So the lesson's 91 ± 9 are 69 ± 7 Elo a root nat, and to keep the match as telling as registered the two networks go **0.10** each way, 0.63 root nats
+  apart. The lesson then promises **+43 ± 5**; 0.7 of that is +30, 0.35 of it +15.
 
 **What it decides,** with an error of 8.7 Elo:
 - *At 0.7 of the lesson's prediction or more:* the lesson is right here. `small_quick` starts as registered, and a long step along the direction is tried first.
