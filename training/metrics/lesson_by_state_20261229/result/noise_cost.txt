@@ -1,15 +1,15 @@
-12800 games, 4508456 decisions
-all              of the decisions 1.000  of the KL 1.000  mean squared credit 0.0463  Elo a nat   57.2 +-   8.2
-turn 1 to 2      of the decisions 0.043  of the KL 0.043  mean squared credit 0.0188  Elo a nat   93.7 +-  23.5
-turn 2 to 3      of the decisions 0.053  of the KL 0.058  mean squared credit 0.0165  Elo a nat  183.8 +-  19.4
-turn 3 to 4      of the decisions 0.068  of the KL 0.081  mean squared credit 0.0293  Elo a nat  117.3 +-  22.3
-turn 4 to 6      of the decisions 0.172  of the KL 0.181  mean squared credit 0.0494  Elo a nat   63.1 +-  19.7
-turn 6 to 9      of the decisions 0.233  of the KL 0.223  mean squared credit 0.0559  Elo a nat   69.3 +-  19.2
-turn 9 to 13     of the decisions 0.208  of the KL 0.200  mean squared credit 0.0539  Elo a nat   14.7 +-  19.9
-turn 13 to 18    of the decisions 0.131  of the KL 0.126  mean squared credit 0.0459  Elo a nat   19.2 +-  23.3
-turn 18 to 99    of the decisions 0.092  of the KL 0.088  mean squared credit 0.0419  Elo a nat    8.8 +-  25.9
-|estimate| 0 to 0.2 of the decisions 0.388  of the KL 0.411  mean squared credit 0.0498  Elo a nat   72.8 +-  13.0
-|estimate| 0.2 to 0.4 of the decisions 0.207  of the KL 0.203  mean squared credit 0.0630  Elo a nat   58.6 +-  21.0
-|estimate| 0.4 to 0.6 of the decisions 0.148  of the KL 0.141  mean squared credit 0.0568  Elo a nat   68.2 +-  24.3
-|estimate| 0.6 to 0.8 of the decisions 0.130  of the KL 0.123  mean squared credit 0.0346  Elo a nat   40.7 +-  20.3
-|estimate| 0.8 to 1.01 of the decisions 0.127  of the KL 0.121  mean squared credit 0.0080  Elo a nat    6.0 +-  10.2
+23200 games, 8272194 decisions
+all              of the decisions 1.000  of the KL 1.000  mean squared credit 0.0451  Elo a nat   60.7 +-   6.0
+turn 1 to 2      of the decisions 0.043  of the KL 0.041  mean squared credit 0.0177  Elo a nat  100.2 +-  17.0
+turn 2 to 3      of the decisions 0.052  of the KL 0.057  mean squared credit 0.0162  Elo a nat  145.1 +-  14.7
+turn 3 to 4      of the decisions 0.067  of the KL 0.080  mean squared credit 0.0286  Elo a nat  104.2 +-  16.5
+turn 4 to 6      of the decisions 0.170  of the KL 0.179  mean squared credit 0.0483  Elo a nat   69.1 +-  14.4
+turn 6 to 9      of the decisions 0.232  of the KL 0.222  mean squared credit 0.0550  Elo a nat   66.8 +-  14.0
+turn 9 to 13     of the decisions 0.208  of the KL 0.200  mean squared credit 0.0524  Elo a nat   34.8 +-  14.6
+turn 13 to 18    of the decisions 0.133  of the KL 0.129  mean squared credit 0.0447  Elo a nat   26.8 +-  16.8
+turn 18 to 99    of the decisions 0.095  of the KL 0.092  mean squared credit 0.0398  Elo a nat   25.7 +-  18.7
+|estimate| 0 to 0.2 of the decisions 0.389  of the KL 0.411  mean squared credit 0.0486  Elo a nat   75.8 +-   9.5
+|estimate| 0.2 to 0.4 of the decisions 0.206  of the KL 0.201  mean squared credit 0.0618  Elo a nat   69.4 +-  15.5
+|estimate| 0.4 to 0.6 of the decisions 0.148  of the KL 0.142  mean squared credit 0.0549  Elo a nat   58.8 +-  17.7
+|estimate| 0.6 to 0.8 of the decisions 0.130  of the KL 0.124  mean squared credit 0.0336  Elo a nat   49.5 +-  14.7
+|estimate| 0.8 to 1.01 of the decisions 0.127  of the KL 0.122  mean squared credit 0.0075  Elo a nat    9.2 +-   7.1

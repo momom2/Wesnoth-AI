@@ -22,19 +22,23 @@ costs more there in the same measure, the natural step as it is spends its lengt
 ## What noise costs, by state (2026-12-30)
 
 A step is mostly noise, and its length is counted alike at every decision. `noise_cost.py` asks what a nat of noise costs where it
-falls, by the lesson's own credits (`result/noise_cost.txt`: 12,800 games of `small_fifth`, rounds 1 to 16). It sees a decision's own
+falls, by the lesson's own credits (`result/noise_cost.txt`: 23,200 games of `small_fifth`, rounds 1 to 29). It sees a decision's own
 effect alone, all later ones being played as before.
 
 | | whole | turn 1 | 2 | 3 | 4-5 | 6-8 | 9-12 | 13-17 | 18 on |
 |---|---|---|---|---|---|---|---|---|---|
-| Elo a nat | 57 ± 8 | 94 ± 24 | 184 ± 19 | 117 ± 22 | 63 ± 20 | 69 ± 19 | 15 ± 20 | 19 ± 23 | 9 ± 26 |
+| Elo a nat | 61 ± 6 | 100 ± 17 | 145 ± 15 | 104 ± 17 | 69 ± 14 | 67 ± 14 | 35 ± 15 | 27 ± 17 | 26 ± 19 |
 | share of the KL | 1 | 0.04 | 0.06 | 0.08 | 0.18 | 0.22 | 0.20 | 0.13 | 0.09 |
 
-- **By the win estimate the cost goes with the weights' square,** as was thought: 73 ± 13 near an even game, 6 ± 10 past an estimate of 0.8.
-  **By the turn it does not:** the first five turns cost the most, though their weights are the smallest.
+- **By the win estimate the cost goes with the weights' square,** as was thought: 76 ± 10 near an even game, 9 ± 7 past an estimate of 0.8.
+  **By the turn it falls:** the first three turns cost the most, though their weights are the smallest.
+- **The first reading said more than there is.** On rounds 1 to 16 alone the turns from the ninth on read 15 ± 13. Rounds 17 to 29, read
+  after them, say 48 ± 14, and turn 2 there costs 95 ± 22 where it had read 184 ± 19.
 - **Games say 182 ± 52** for the noise of real steps (`docs/small_main_prereg_20261229.md`). Kept at 68% as above, a decision's own
-  effect makes about 84 of it. The rest, if it is real (1.9 standard errors), would be what a leaning costs that goes on from one decision to the
-  next, which no reading of single decisions sees.
-- **Nothing changes in the step.** Counting the later turns' KL for less would make a round worth 1.08 times as many games if that rest
-  is spread evenly over a game, and up to 1.8 times if there is none, both if a nat of change holds as much signal in every turn. Which
-  of the two holds takes games to tell, with the noise put into one part of the game only.
+  effect makes about 89 of it. The rest, if it is real (1.8 standard errors), would be what a leaning costs that goes on from one decision to
+  the next, which no reading of single decisions sees.
+- **Nothing changes in the step.** The first three turns' KL counted twice and that from the ninth on by half would make a round worth 0.90
+  to 1.26 times as many games by these figures, whatever is assumed of that rest and of where the lesson's signal lies; the best weights of
+  all, were everything known, 1.04 to 1.27. That takes the turns for separate parts of the network; its weights serve every turn, so there is
+  less to win. A test on the card (the line's 32 gradients solved again, and two matches with either way's noise, some 50 minutes) would
+  read it to ± 0.13. It was written and not run.
