@@ -1,0 +1,75 @@
+grad_bank_small_fifth, rounds 1 to 32, scaled by sizes: the layers' matrices have signal 34325, noise 5542988
+  model.value_head.0.weight                    (384, 384)   signal  32.99% ±  2.02 of theirs, noise  0.369%: density  89.40 ± 5.46
+  model.target_k_proj.weight                   (384, 384)   signal   8.94% ±  1.07 of theirs, noise  1.856%: density   4.81 ± 0.58
+  model.target_q_proj.weight                   (384, 384)   signal   7.19% ±  1.26 of theirs, noise  1.792%: density   4.01 ± 0.70
+  model.weapon_head.0.weight                   (384, 384)   signal   1.39% ±  1.01 of theirs, noise  0.570%: density   2.43 ± 1.78
+  model.weapon_q_proj.weight                   (192, 384)   signal   1.11% ±  0.92 of theirs, noise  0.707%: density   1.57 ± 1.30
+  encoder.unit_feat_proj.weight                (384, 109)   signal   0.79% ±  0.28 of theirs, noise  0.376%: density   2.11 ± 0.74
+  model.weapon_k_proj.weight                   (64, 384)    signal   0.61% ±  0.54 of theirs, noise  0.300%: density   2.02 ± 1.79
+  model.value_head.2.weight                    (51, 384)    signal   0.60% ±  0.04 of theirs, noise  0.008%: density  76.26 ± 4.72
+  encoder.unit_feat_proj2.weight               (384, 233)   signal   0.41% ±  0.50 of theirs, noise  0.620%: density   0.66 ± 0.80
+  encoder.pos_y_embed.weight                   (46, 384)    signal   0.34% ±  0.08 of theirs, noise  0.209%: density   1.62 ± 0.36
+  encoder.unit_type_embed.weight               (151, 384)   signal   0.29% ±  0.13 of theirs, noise  0.419%: density   0.69 ± 0.32
+  encoder.global_proj.weight                   (384, 15)    signal   0.15% ±  0.17 of theirs, noise  0.041%: density   3.58 ± 4.00
+  layers: self_attn.in_proj_bias               (1, 1152)    signal   0.14% ±  0.03 of theirs, noise  0.081%: density   1.69 ± 0.32
+  encoder.pos_x_embed.weight                   (49, 384)    signal   0.13% ±  0.08 of theirs, noise  0.240%: density   0.55 ± 0.34
+  layers: norm2.bias                           (1, 384)     signal   0.11% ±  0.02 of theirs, noise  0.049%: density   2.26 ± 0.41
+  layers: linear2.bias                         (1, 384)     signal   0.10% ±  0.02 of theirs, noise  0.049%: density   2.15 ± 0.38
+  model.value_head.0.bias                      (1, 384)     signal   0.10% ±  0.01 of theirs, noise  0.001%: density  80.62 ± 4.82
+  layers: norm2.weight                         (1, 384)     signal   0.08% ±  0.01 of theirs, noise  0.034%: density   2.43 ± 0.21
+  encoder.our_faction_embed.weight             (6, 384)     signal   0.08% ±  0.08 of theirs, noise  0.027%: density   2.85 ± 2.84
+  layers: self_attn.out_proj.bias              (1, 384)     signal   0.07% ±  0.02 of theirs, noise  0.049%: density   1.34 ± 0.36
+  layers: norm1.bias                           (1, 384)     signal   0.06% ±  0.02 of theirs, noise  0.050%: density   1.31 ± 0.32
+  layers: linear1.bias                         (1, 1536)    signal   0.05% ±  0.01 of theirs, noise  0.087%: density   0.61 ± 0.11
+  layers: norm1.weight                         (1, 384)     signal   0.05% ±  0.01 of theirs, noise  0.038%: density   1.40 ± 0.19
+  encoder.side_embed.weight                    (4, 384)     signal   0.04% ±  0.02 of theirs, noise  0.014%: density   2.78 ± 1.62
+  model.actor_head.weight                      (1, 384)     signal   0.03% ±  0.01 of theirs, noise  0.005%: density   6.82 ± 1.39
+  model.weapon_head.2.weight                   (3, 384)     signal   0.02% ±  0.02 of theirs, noise  0.006%: density   2.52 ± 2.60
+  model.token_kind_embed.weight                (7, 384)     signal   0.01% ±  0.06 of theirs, noise  0.033%: density   0.40 ± 1.74
+  encoder.sight_feat_proj.weight               (384, 2)     signal   0.01% ±  0.01 of theirs, noise  0.012%: density   0.83 ± 0.99
+  model.weapon_head.0.bias                     (1, 384)     signal   0.01% ±  0.01 of theirs, noise  0.002%: density   4.77 ± 3.95
+  encoder.sight_feat_proj.bias                 (1, 384)     signal   0.01% ±  0.01 of theirs, noise  0.006%: density   0.95 ± 0.97
+  model.weapon_q_proj.bias                     (1, 256)     signal   0.01% ±  0.01 of theirs, noise  0.002%: density   2.24 ± 2.06
+  encoder.unit_feat_proj.bias                  (1, 384)     signal   0.01% ±  0.01 of theirs, noise  0.006%: density   0.91 ± 1.83
+  model.value_head.2.bias                      (1, 51)      signal   0.00% ±  0.00 of theirs, noise  0.000%: density  85.91 ± 6.51
+  encoder.modifier_proj.weight                 (384, 3)     signal   0.00% ±  0.02 of theirs, noise  0.019%: density   0.12 ± 1.19
+  encoder.dynamic_flag_proj.weight             (384, 5)     signal   0.00% ±  0.02 of theirs, noise  0.019%: density   0.04 ± 0.91
+  model.actor_head.bias                        (1, 1)       signal   0.00% ±  0.00 of theirs, noise  0.000%: density  17.35 ± 7.09
+  model.weapon_head.2.bias                     (1, 4)       signal   0.00% ±  0.00 of theirs, noise  0.000%: density   5.14 ± 6.60
+  model.type_head.bias                         (1, 2)       signal   0.00% ±  0.00 of theirs, noise  0.000%: density   1.06 ± 7.19
+  model.type_head.weight                       (2, 384)     signal  -0.00% ±  0.03 of theirs, noise  0.010%: density  -0.46 ± 2.62
+  model.slot_memory.candidate.bias             (1, 384)     signal  -0.01% ±  0.01 of theirs, noise  0.003%: density  -1.96 ± 2.13
+  encoder.end_turn_token                       (1, 384)     signal  -0.01% ±  0.01 of theirs, noise  0.006%: density  -0.98 ± 1.43
+  encoder.global_proj.bias                     (1, 384)     signal  -0.01% ±  0.03 of theirs, noise  0.005%: density  -1.39 ± 6.14
+  model.slot_memory.gate.bias                  (1, 384)     signal  -0.01% ±  0.01 of theirs, noise  0.005%: density  -1.95 ± 1.74
+  model.turn_age_embed.weight                  (3, 384)     signal  -0.01% ±  0.04 of theirs, noise  0.010%: density  -0.98 ± 3.48
+  encoder.terrain_embed.weight                 (16, 384)    signal  -0.01% ±  0.04 of theirs, noise  0.071%: density  -0.20 ± 0.51
+  model.slot_memory.initial                    (64, 384)    signal  -0.04% ±  0.08 of theirs, noise  0.066%: density  -0.64 ± 1.24
+  model.slot_memory.slot_embed.weight          (64, 384)    signal  -0.05% ±  0.09 of theirs, noise  0.074%: density  -0.67 ± 1.26
+  encoder.their_faction_embed.weight           (6, 384)     signal  -0.05% ±  0.08 of theirs, noise  0.027%: density  -1.86 ± 2.78
+  model.slot_memory.candidate.weight           (384, 384)   signal  -1.42% ±  1.38 of theirs, noise  0.795%: density  -1.78 ± 1.74
+  model.slot_memory.gate.weight                (384, 768)   signal  -3.65% ±  4.46 of theirs, noise  2.367%: density  -1.54 ± 1.88
+grad_bank_small_fifth, rounds 1 to 32, scaled by covariance: the layers' matrices have signal 13275, noise 4333351
+  model.value_head.0.weight                    (384, 384)   signal  19.51% ±  1.02 of theirs, noise  0.248%: density  78.79 ± 4.10
+  model.target_k_proj.weight                   (384, 384)   signal   1.84% ±  0.27 of theirs, noise  1.188%: density   1.55 ± 0.23
+  model.target_q_proj.weight                   (384, 384)   signal   1.51% ±  0.23 of theirs, noise  0.932%: density   1.62 ± 0.24
+  encoder.unit_feat_proj.weight                (384, 109)   signal   1.14% ±  0.22 of theirs, noise  0.297%: density   3.83 ± 0.75
+  model.slot_memory.gate.weight                (384, 768)   signal   0.55% ±  0.29 of theirs, noise  0.530%: density   1.04 ± 0.55
+  encoder.global_proj.weight                   (384, 15)    signal   0.41% ±  0.24 of theirs, noise  0.042%: density   9.83 ± 5.64
+  encoder.unit_type_embed.weight               (151, 384)   signal   0.27% ±  0.11 of theirs, noise  0.593%: density   0.45 ± 0.19
+  model.value_head.2.weight                    (51, 384)    signal   0.26% ±  0.04 of theirs, noise  0.013%: density  20.32 ± 2.76
+  model.slot_memory.candidate.weight           (384, 384)   signal   0.22% ±  0.23 of theirs, noise  0.320%: density   0.68 ± 0.70
+  model.slot_memory.initial                    (64, 384)    signal   0.18% ±  0.19 of theirs, noise  0.305%: density   0.58 ± 0.61
+  encoder.unit_feat_proj2.weight               (384, 233)   signal   0.08% ±  0.19 of theirs, noise  0.282%: density   0.30 ± 0.67
+  model.slot_memory.slot_embed.weight          (64, 384)    signal   0.08% ±  0.20 of theirs, noise  0.307%: density   0.26 ± 0.64
+  encoder.pos_y_embed.weight                   (46, 384)    signal   0.06% ±  0.06 of theirs, noise  0.198%: density   0.31 ± 0.28
+  encoder.pos_x_embed.weight                   (49, 384)    signal   0.04% ±  0.05 of theirs, noise  0.210%: density   0.18 ± 0.23
+  encoder.sight_feat_proj.weight               (384, 2)     signal   0.02% ±  0.02 of theirs, noise  0.011%: density   1.64 ± 1.52
+  encoder.modifier_proj.weight                 (384, 3)     signal   0.01% ±  0.06 of theirs, noise  0.024%: density   0.41 ± 2.35
+  encoder.dynamic_flag_proj.weight             (384, 5)     signal   0.00% ±  0.04 of theirs, noise  0.025%: density   0.14 ± 1.72
+  model.actor_head.bias                        (1, 1)       signal   0.00% ±  0.00 of theirs, noise  0.000%: density  35.08 ± 11.98
+  model.weapon_head.2.bias                     (1, 4)       signal   0.00% ±  0.00 of theirs, noise  0.000%: density   7.28 ± 10.86
+  model.type_head.bias                         (1, 2)       signal   0.00% ±  0.00 of theirs, noise  0.000%: density   2.15 ± 15.30
+  model.weapon_k_proj.weight                   (64, 384)    signal  -0.03% ±  0.04 of theirs, noise  0.117%: density  -0.25 ± 0.33
+  model.weapon_q_proj.weight                   (192, 384)   signal  -0.08% ±  0.13 of theirs, noise  0.359%: density  -0.22 ± 0.37
+  model.weapon_head.0.weight                   (384, 384)   signal  -0.17% ±  0.23 of theirs, noise  0.717%: density  -0.24 ± 0.32

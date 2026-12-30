@@ -5,7 +5,8 @@
 
 Every weight matrix's gradient, whole or a part (by kind of row, by faction, by stretch of the game), is scaled to its own noise by its two sides over the rounds (the step's metric, damped by 0.1).
 Then the products of two different rounds are signal, a round's with itself signal and noise, and a round's step gains as signal squared
-over noise. A vector for each hex of each map, added to the layers' input, is read in the same units: it adds its signal and its noise to theirs.
+over noise. A vector for each hex of each map, or for each type of row, added before the layers or after them, is read in the same units: it adds its
+signal and its noise to theirs.
 """
 import sys
 from pathlib import Path
@@ -58,7 +59,7 @@ def reading(named, draws: int = 2000):
             x = rng.choice([-1.0, 1.0], rounds)
             turned.append(sum(signal_noise(P * np.outer(x, x), once)[0] for P in parts))
         each = " ".join("{:.0f}/{:.0f}".format(*signal_noise(P, once)) for P in parts) if len(parts) < 8 else f"{len(parts)} of them"
-        print(f"{name:34s} signal {sum(signal_noise(P, once)[0] for P in parts):9.0f} ± {np.std(turned):6.0f} | to the whole's: signal {s:5.2f}, noise {t:5.2f}, "
+        print(f"{name:62s} signal {sum(signal_noise(P, once)[0] for P in parts):9.0f} ± {np.std(turned):6.0f} | to the whole's: signal {s:5.2f}, noise {t:5.2f}, "
               f"gain a game {w:5.2f} (rounds drawn again: 5, 16, 84% {' '.join(f'{np.percentile(drawn[:, 2], q):.2f}' for q in (5, 16, 84))}) | parts {each}", flush=True)
 
 
@@ -69,19 +70,24 @@ FORMS = {"whole": lambda f, s, k: 0,                                      # the 
 OF_ONE_WEIGHT = ("whole", "by kind of row", "by faction")                # printed for each of the four weights of a layer too
 
 
-def hexes(files):
-    """{by map | by map and side: the products of each one's hexes' vectors [hexes, width]}."""
-    span, by = 64, {}
-    for r, f in enumerate(files):
-        vectors = f["places"].float() * (f["place_scale"] / f["game_sides"])
-        board, hex_ = f["place_codes"] // span ** 2, f["place_codes"] % span ** 2
-        for b, (name, side) in enumerate(f["boards"]):
-            at = board == b
-            for key in ((name,), (name, side)):
-                X = by.setdefault(key, torch.zeros(len(files), span ** 2, vectors.shape[1]))
-                X[r].index_add_(0, hex_[at], vectors[at])
-    done = {key: products(X[:, X.abs().amax((0, 2)) > 0]) for key, X in by.items()}
-    return {"by map": [P for k, P in done.items() if len(k) == 1], "by map and side": [P for k, P in done.items() if len(k) == 2]}
+def vectors(files):
+    """{form: the products of each table of vectors [hexes or types, width]}."""
+    span, done = 64, {}
+    boards = sorted({tuple(b) for f in files for b in f["boards"][1:]})                      # the first is the types of rows
+    tables = {"hexes' vectors by map": sorted({b[:1] for b in boards}), "hexes' vectors by map and side": boards,
+              "types' vectors": [tuple(files[0]["boards"][0])]}
+    for end, where in enumerate(("before the layers", "after them")):
+        kept = [f["places"][end].float() * (f["place_scales"][end] / f["game_sides"]) for f in files]
+        for form, keys in tables.items():
+            for key in keys:                                             # (map,) or (map, side)
+                X = torch.zeros(len(files), span ** 2, kept[0].shape[1])
+                for x, f, v in zip(X, files, kept):
+                    board, hex_ = f["place_codes"] // span ** 2, f["place_codes"] % span ** 2
+                    for b, of in enumerate(f["boards"]):
+                        if tuple(of)[:len(key)] == key:
+                            x.index_add_(0, hex_[board == b], v[board == b])
+                done.setdefault(f"{form} {where}", []).append(products(X[:, X.abs().amax((0, 2)) > 0]))
+    return done
 
 
 def read(folder: Path, first: int, last: int) -> None:
@@ -105,9 +111,11 @@ def read(folder: Path, first: int, last: int) -> None:
                     parts = sums.setdefault(weight, {}).setdefault(form, [0.0] * len(by))
                     parts[i] = parts[i] + P
     whole = sums[""]["whole"]
-    for of, parts in hexes(files).items():
-        sums[""][f"the hexes' vectors {of}, alone"] = parts
-        sums[""][f"shared, and hexes' vectors {of}"] = whole + parts
+    added = vectors(files)
+    for of, parts in added.items():
+        sums[""][f"{of}, alone"] = parts
+        sums[""][f"shared, and {of}"] = whole + parts
+    sums[""]["shared, and hexes' (by map) and types' vectors after the layers"] = whole + added["hexes' vectors by map after them"] + added["types' vectors after them"]
     for weight, forms in sums.items():
         print(weight or "all of the layers' weight matrices")
         reading(forms, draws=400 if weight else 2000)

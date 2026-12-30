@@ -72,5 +72,9 @@ Weights by block, learned on one line and judged on the other, are worth this ti
 Learned from a line's own other rounds, as a run would have to, they were worth 1.01 to 1.11. **Not built:** that is under the 1.15 asked of such weights above, and it would bring back
 a step size of its own for each part of the network, which the user turned down on 2026-11-12 ("Just use a single learning rate. Decomplicate things.").
 
+**The small parts, one by one** (09:55, `tables.py`, `tables.txt`; for ideas too), on all 32 rounds of `small_fifth`: the tables at the network's input that say where a row stands and what it is (column,
+row, terrain, unit type) hold between nothing and 1.6 times the average signal for their noise; what the moves are chosen with (the projections that match a unit with its target, the score of the unit that
+acts) 1.5 to 7 times. A vector for each hex of a map therefore has better chances after the last layer than before the first, and both are read.
+
 **Next in this direction:** whether hexes, units and the rest would teach weights of their own different things (`docs/weights_by_kind_prereg_20261230.md`). That gives the
 rounds more to agree on, where all of the readings on this page only share out what is there.
