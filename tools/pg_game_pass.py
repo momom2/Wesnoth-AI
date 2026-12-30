@@ -52,6 +52,12 @@ activations of such a step, for one forward more of its trunk. The two
 ways compute one gradient, and a caller that reads the device's room may
 choose between them a group at a time (`keep_layers_together`).
 
+With `rows_under` the trunk of a network that reads turns goes back over
+drawn rows only (`DrawnRows`, wesnoth_ai/turn_trunk.py): the gradient is
+right on average, a little noisier, and takes less time. The number is the
+length of a row's gradient, of the summed loss before the loss scale, from
+which the row always counts. The natural step's products go over every row.
+
 With `played_memories` a group is walked once, from each side's last
 decision to its first (`_walk_back`). The first of the two forwards above
 gives the backward nothing but the memories the decisions read, and the
@@ -214,6 +220,7 @@ from wesnoth_ai.pg_loss import (  # noqa: E402
     READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, own_turns, signed_loss, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
+from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 log = logging.getLogger("pg_game_pass")
 
@@ -250,6 +257,7 @@ class GamePassConfig:
     opponent_edge: bool = False             # v_t knows how much better than its opponent the network is (`with_edge`)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
+    rows_under: float = 0.0                 # the way back goes over drawn rows, those of a gradient this long always (0: over all)
     loss_scale: Optional[Dict] = None       # what the pass before reported of its loss scale: this one goes on from it
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
@@ -624,12 +632,23 @@ class GamePass:
         is run again at half the scale."""
         while True:
             scale = None if self.loss_scale is None else self.loss_scale.scale
+            drawn = None
+            if self.config.rows_under:                  # the same draws if the group is run again, now or by a pass taken up
+                drawn = DrawnRows(self.config.rows_under * (scale or 1.0),
+                                  f"{self.checkpoint_sha256} {group[0].file} {group[0].side}",
+                                  len(self.model.encoder.layers), self.device)
+            self.model.drawn_rows = drawn
             if self.config.played_memories and self._kept(group):
                 loss, readings = self._walk_back(group, 1.0 if scale is None else scale)
             else:
                 loss, readings = self._forward_group(group)
                 (loss if scale is None else loss * scale).backward()
+            self.model.drawn_rows = None
             readings["loss"] = float(loss.detach())
+            if drawn is not None:
+                if not drawn.rows:
+                    raise RuntimeError("no rows were drawn: the kernels of the trunk (wesnoth_ai/turn_trunk.py) did not run")
+                readings["rows"], readings["went"] = drawn.rows, to_host(drawn.went).tolist()
             grads = [(n, p) for n, p in self.named if p.grad is not None]
             finite = bool(torch.stack([torch.isfinite(p.grad).all() for _, p in grads]).all())
             if scale is not None and not finite:
@@ -648,6 +667,14 @@ class GamePass:
             readings["scale"] = scale
             readings["finite"] = finite
             return out, readings
+
+    def _drawn(self, groups: Sequence[Dict]) -> Optional[Dict]:
+        """How many of the rows the way back went over, by the groups' figures: the share of each draw of the trunk, the last
+        layer's output first, and of them all."""
+        if not self.config.rows_under:
+            return None
+        rows, went = sum(g["rows"] for g in groups), np.sum([g["went"] for g in groups], 0)
+        return {"under": self.config.rows_under, "share": float(went.mean() / rows), "by_draw": (went / rows).tolist()}
 
     def _clock(self) -> float:
         if self.device.type == "cuda":
@@ -723,7 +750,7 @@ class GamePass:
             groups.append({"game_sides": len(group), "decisions": r["decisions"], "steps": r["steps"],
                            "seconds": seconds, "scale": r["scale"], "finite": r["finite"],
                            "norm_per_side": norm / len(group),
-                           **({"memory_gap": r["memory_gap"]} if "memory_gap" in r else {})})
+                           **{k: r[k] for k in ("memory_gap", "rows", "went") if k in r}})
             s["done"] = k + 1
             log.info("group %d of %d: %d game-sides, %d decisions, %d steps, %.0f s (%.1f decisions/s)",
                      k + 1, len(self.groups), len(group), r["decisions"], r["steps"], seconds,
@@ -767,6 +794,7 @@ class GamePass:
                        **({"opponents": self.opponents} if self.opponents else {}),
                        "mean_square": squares[0] / rows,
                        "mean_square_at_1": squares[1] / rows},
+            "drawn": self._drawn(groups),
             "step": step, "natural": natural,
             "loss_scale": None if self.loss_scale is None else self.loss_scale.summary(),
             "seconds": s["seconds"] + time.time() - t0,
@@ -796,7 +824,7 @@ class GamePass:
 
 SUMMARY_KEYS = ("game_sides", "games", "decisions", "shadow", "skipped_sides", "norm", "norm_by_group", "finite",
                 "groups",
-                "replay", "value", "weight", "natural", "loss_scale", "seconds", "rate", "peak_memory_mb",
+                "replay", "value", "weight", "drawn", "natural", "loss_scale", "seconds", "rate", "peak_memory_mb",
                 "checkpoint_sha256", "config")
 
 
@@ -857,6 +885,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--turn-rows", type=int, default=ROWS,
                     help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
                          "(tools/turn_walk.py): less of the device's memory, the same gradient")
+    ap.add_argument("--rows-under", type=float, default=defaults.rows_under, metavar="LENGTH",
+                    help="the way back goes over drawn rows: one whose gradient is shorter than this with the chance of its "
+                         "length over it (0: over every row)")
     ap.add_argument("--both-estimates", action="store_true",
                     help="the value estimate of a decision is the mean of its side's own and the other side's "
                          "latest one, sign turned")
@@ -878,8 +909,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not 0.0 <= args.lam <= 1.0:
         ap.error("--lam must lie in 0..1")
-    if args.natural_kl < 0 or args.natural_products < 1 or args.natural_games < 1:
-        ap.error("--natural-kl is 0 at least, --natural-products and --natural-games 1")
+    if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
+        ap.error("--natural-kl and --rows-under are 0 at least, --natural-products and --natural-games 1")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -899,6 +930,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games,
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
+                            rows_under=args.rows_under,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
     partial = partial_of(args.out)

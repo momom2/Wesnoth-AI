@@ -22,6 +22,13 @@ scalar register.
 The sums are in float32, the operands in float16, as in the other kernels.
 Each lane adds its rows in the list's order whatever the other lanes do, so a
 result depends on its own row and its list alone.
+
+The queries of the backward are the rows of a list, in ascending order: every
+row, or those drawn for the way back (wesnoth_ai/turn_trunk.py). `listed` is
+how many they are, then their numbers, then a few zeros; `before` how many
+listed rows come before each row, and before the end. What the way back
+computes (g, delta, dq) has a row for each listed one, in that order; what the
+forward left (q, k, v, o, lse) and the keys' gradients have one for each row.
 """
 from wesnoth_ai.hip_kernels import distance_source
 
@@ -166,33 +173,41 @@ __device__ __forceinline__ void attn_fwd(
     }
 }
 
-// dQ and D of the turns, in the forward's blocks. With the term each lane bins its row's dS by the pair's entry in shared
+// dQ and D of the turns' listed rows, by the forward's groups of rows that read alike: a block takes the next 32 listed rows of
+// its group, if there are (hip_turns.query_groups). With the term each lane bins its row's dS by the pair's entry in shared
 // memory of its own, and the block writes the bins' sums over its lanes to dtab [heads, blocks, DIST_ENTRIES].
 template <int D, bool DIST>
 __device__ __forceinline__ void attn_dq(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     const _Float16* __restrict__ o, const _Float16* __restrict__ g, const float* __restrict__ lse,
     float* __restrict__ delta, _Float16* __restrict__ dq, const int* __restrict__ blocks, const int* __restrict__ rows,
-    int sq, int sk, int sv, int so, int sg, int sdq, int ls, float scale_log2, float scale,
-    const int* __restrict__ pos, const float* __restrict__ tab, float* __restrict__ dtab)
+    int sq, int sk, int sv, int so, int sg, int sdq, int ls, int lsd, float scale_log2, float scale,
+    const int* __restrict__ pos, const float* __restrict__ tab, float* __restrict__ dtab,
+    const int* __restrict__ listed, const int* __restrict__ before)
 {
     constexpr int L = D / 32;
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];
     __shared__ float Bn[DIST ? 32 : 1][DIST ? DIST_ENTRIES + 1 : 1];     // padded by one: hip_attention_grad.py says why
-    const scalars told = as_scalars(blocks) + 4 * blockIdx.y;
-    const int start = told[0], n = told[1], nk = told[3], hd = blockIdx.x, lane = threadIdx.x;
-    const scalars list = as_scalars(rows) + told[2];
+    const scalars told = as_scalars(blocks) + 5 * blockIdx.y;
+    const int start = as_scalars(before)[told[0]] + told[2], n = as_scalars(before)[told[1]] - start;
+    const int nk = told[4], hd = blockIdx.x, lane = threadIdx.x;
+    const scalars list = as_scalars(rows) + told[3];
+    float* const bins = DIST ? dtab + ((long long)hd * gridDim.y + blockIdx.y) * DIST_ENTRIES : nullptr;
+    if (n <= 0) {
+        if (DIST) for (int e = lane; e < DIST_ENTRIES; e += 32) bins[e] = 0.f;
+        return;
+    }
     if (DIST) {
         for (int i = lane; i < DIST_ENTRIES; i += 32) Tb[i] = tab[hd * DIST_ENTRIES + i] * LOG2E;
         for (int e = 0; e < DIST_ENTRIES; ++e) Bn[lane][e] = 0.f;
         __syncthreads();
     }
     const bool active = lane < n;
-    const int row = start + (active ? lane : 0);
+    const int at = start + (active ? lane : 0), row = listed[1 + at];
     const int here = DIST ? pos[row] : 0;
     h2 qr[D / 2], gr[D / 2];
     row_of<D>(qr, q + (long long)row * sq + hd * D);
-    row_of<D>(gr, g + (long long)row * sg + hd * D);
+    row_of<D>(gr, g + (long long)at * sg + hd * D);
     float dl = 0.f;
     {
         h2 os[D / 2];
@@ -201,7 +216,7 @@ __device__ __forceinline__ void attn_dq(
         for (int c = 0; c < D / 2; ++c) dl = __builtin_amdgcn_fdot2(gr[c], os[c], dl, false);
     }
     const float lr = lse[(long long)hd * ls + row];
-    if (active) delta[(long long)hd * ls + row] = dl;
+    if (active) delta[(long long)hd * lsd + at] = dl;
     float acc[D];
     #pragma unroll
     for (int d = 0; d < D; ++d) acc[d] = 0.f;
@@ -234,32 +249,34 @@ __device__ __forceinline__ void attn_dq(
         for (int p = 0; p < L; ++p)
             add_two(acc + 32 * p, line_of(k + hd * D, a, sk, p), line_of(k + hd * D, b, sk, p), w);
     }
-    if (active) row_to<D>(dq + (long long)row * sdq + hd * D, acc, scale);
+    if (active) row_to<D>(dq + (long long)at * sdq + hd * D, acc, scale);
     if (DIST) {
         __syncthreads();
         for (int e = lane; e < DIST_ENTRIES; e += 32) {
             float sum = 0.f;
             for (int u = 0; u < 32; ++u) sum += Bn[u][e];
-            dtab[((long long)hd * gridDim.y + blockIdx.y) * DIST_ENTRIES + e] = sum;
+            bins[e] = sum;
         }
     }
 }
 
-// dK and dV of the turns. A block is one wave of at most 32 key rows with like lives, and the stretch of the queries that
-// read one of them (turn_attention.read_blocks); a pair whose rows' lives do not say so counts for nothing. Reads the D
-// the dq kernel wrote.
+// dK and dV of the turns. A block is one wave of at most 32 key rows with like lives, and the stretch of rows that holds the
+// queries that read one of them (turn_attention.read_blocks), of which the listed ones are taken; a pair whose rows' lives do
+// not say so counts for nothing. Reads the D the dq kernel wrote.
 template <int D, bool DIST>
 __device__ __forceinline__ void attn_dkdv(
     const _Float16* __restrict__ q, const _Float16* __restrict__ k, const _Float16* __restrict__ v,
     const _Float16* __restrict__ g, const float* __restrict__ lse, const float* __restrict__ delta,
     _Float16* __restrict__ dk, _Float16* __restrict__ dv, const int* __restrict__ blocks, const int* __restrict__ rows,
-    int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, float scale_log2, float scale,
-    const int* __restrict__ life, const int* __restrict__ pos, const float* __restrict__ tab)
+    int sq, int sk, int sv, int sg, int sdk, int sdv, int ls, int lsd, float scale_log2, float scale,
+    const int* __restrict__ life, const int* __restrict__ pos, const float* __restrict__ tab,
+    const int* __restrict__ listed, const int* __restrict__ before)
 {
     constexpr int L = D / 32;
     __shared__ float Tb[DIST ? DIST_ENTRIES : 1];
     const scalars told = as_scalars(blocks) + 4 * blockIdx.y;
-    const int n = told[1], first = told[2], end = told[3], hd = blockIdx.x, lane = threadIdx.x;
+    const int n = told[1], first = as_scalars(before)[told[2]], end = as_scalars(before)[told[3]];
+    const int hd = blockIdx.x, lane = threadIdx.x;
     if (DIST) {
         for (int i = lane; i < DIST_ENTRIES; i += 32) Tb[i] = tab[hd * DIST_ENTRIES + i] * LOG2E;
         __syncthreads();
@@ -273,22 +290,25 @@ __device__ __forceinline__ void attn_dkdv(
     float gk[D], gv[D];
     #pragma unroll
     for (int d = 0; d < D; ++d) { gk[d] = 0.f; gv[d] = 0.f; }
-    const scalar_floats sums = as_scalars(lse) + (long long)hd * ls, means = as_scalars(delta) + (long long)hd * ls;
+    const scalar_floats sums = as_scalars(lse) + (long long)hd * ls, means = as_scalars(delta) + (long long)hd * lsd;
+    const scalars list = as_scalars(listed) + 1;
+    int ra = list[first], next = list[first + 1];                        // a turn ahead, so that no load waits for its address
     #pragma clang loop unroll(disable)
     for (int a = first; a < end; a += 2) {
         const bool two = a + 1 < end;
-        const int b = two ? a + 1 : a;
-        const int ta = as_scalars(life)[a] & 0xffff, tb = two ? as_scalars(life)[b] & 0xffff : 0x10000;   // no key lives then
+        const int b = two ? a + 1 : a, rb = two ? next : ra;
+        const int ta = as_scalars(life)[ra] & 0xffff, tb = two ? as_scalars(life)[rb] & 0xffff : 0x10000;   // no key lives then
+        const int then = list[a + 2], after = list[a + 3];
         float x0 = 0.f, x1 = 0.f, y0 = 0.f, y1 = 0.f;
         #pragma unroll
         for (int p = 0; p < L; ++p)
-            two_dots(x0, x1, line_of(q + hd * D, a, sq, p), line_of(q + hd * D, b, sq, p), kr + 16 * p);
+            two_dots(x0, x1, line_of(q + hd * D, ra, sq, p), line_of(q + hd * D, rb, sq, p), kr + 16 * p);
         #pragma unroll
         for (int p = 0; p < L; ++p)
             two_dots(y0, y1, line_of(g + hd * D, a, sg, p), line_of(g + hd * D, b, sg, p), vr + 16 * p);
         float t0 = 0.f, t1 = 0.f;
-        if (DIST) { t0 = Tb[dist_entry(as_scalars(pos)[a], here)]; t1 = Tb[dist_entry(as_scalars(pos)[b], here)]; }
-        x0 = __builtin_fmaf(x0, scale_log2, -sums[a]); x1 = __builtin_fmaf(x1, scale_log2, -sums[b]);
+        if (DIST) { t0 = Tb[dist_entry(as_scalars(pos)[ra], here)]; t1 = Tb[dist_entry(as_scalars(pos)[rb], here)]; }
+        x0 = __builtin_fmaf(x0, scale_log2, -sums[ra]); x1 = __builtin_fmaf(x1, scale_log2, -sums[rb]);
         if (DIST) { x0 += t0; x1 += t1; }
         x0 = (born <= ta && ta < gone) ? x0 : -__builtin_inff();
         x1 = (born <= tb && tb < gone) ? x1 : -__builtin_inff();
@@ -299,7 +319,8 @@ __device__ __forceinline__ void attn_dkdv(
             add_two(gv + 32 * p, line_of(g + hd * D, a, sg, p), line_of(g + hd * D, b, sg, p), wv);
         #pragma unroll
         for (int p = 0; p < L; ++p)
-            add_two(gk + 32 * p, line_of(q + hd * D, a, sq, p), line_of(q + hd * D, b, sq, p), wk);
+            add_two(gk + 32 * p, line_of(q + hd * D, ra, sq, p), line_of(q + hd * D, rb, sq, p), wk);
+        ra = then; next = after;
     }
     if (active) {
         row_to<D>(dk + (long long)row * sdk + hd * D, gk, scale);

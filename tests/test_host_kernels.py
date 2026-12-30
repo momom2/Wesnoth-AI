@@ -58,53 +58,152 @@ def the_turns_kernels():
             assert hip_turns.forward_errors(kernels, t)["decision by decision"] == 0.0
 
 
-def the_trunks_kernels():
-    """Two layers, each with a hidden width of its own, over turns shaped like
-    the games', at both networks' head sizes, against float32 autograd through
-    the reference attention; the same bits when the backward computes the
-    layers again, and without a gradient."""
+class _Times(torch.autograd.Function):
+    """Tensors of the same rows as they are; on the way back each row's gradient is multiplied by `by`."""
+
+    @staticmethod
+    def forward(ctx, by, *tensors):
+        ctx.by = by
+        return tuple(t.view_as(t) for t in tensors)
+
+    @staticmethod
+    def backward(ctx, *gradients):
+        return (None, *(g * ctx.by[:, None] for g in gradients))
+
+
+def _trunk(width, d, hidden):
+    """A trunk with a layer for each of `hidden`, over turns shaped like the games': (its layers by the kernels, called with the
+    rows, `recompute_layers_from` and the draws; the same by float32 autograd through the reference attention, called with the
+    rows and, for each draw, what each row's gradient is multiplied by; the rows and an output's gradient; a function that runs
+    either on the rows and gives the output and every gradient; the encoder)."""
     from torch.nn.functional import linear, relu
     from tools.check_turn_kernels import game_turns
     from wesnoth_ai.packed_trunk import packed_attention
     from wesnoth_ai.turn_attention import reference_turn_attention, segment_masks
+    heads, termed = width // d, d == 64
+    t = game_turns(1, 2, d, CPU)
+    torch.manual_seed(d)
+    layers = [torch.nn.TransformerEncoderLayer(width, heads, n, dropout=0.0, batch_first=True) for n in hidden]
+    encoder = torch.nn.TransformerEncoder(layers[0], len(hidden), enable_nested_tensor=False)
+    for n, layer in enumerate(layers):
+        encoder.layers[n] = layer
+    rows, index = t.cu_host[-1], SimpleNamespace(life=t.lives, kept=None, cu_host=t.cu_host)
+    table = torch.randn(heads, DISTANCE_ENTRIES).mul_(0.3).requires_grad_()
+    term = DistanceTerm(table, t.places) if termed else None
+    wanted = [*encoder.parameters(), *([table] if termed else [])]
+    x, up = torch.randn(rows, width), torch.randn(rows, width) * 0.05
+    weights = turn_trunk.TrunkWeights(encoder, CPU, 0, backward=True)
+
+    def reference(y, times=()):
+        for n, layer in enumerate(encoder.layers):
+            a = layer.self_attn
+            qkv, past = linear(y, a.in_proj_weight, a.in_proj_bias), y
+            if times and n:
+                qkv, past = _Times.apply(times[len(encoder.layers) - n], qkv, past)
+            q, k, v = qkv.view(rows, 3, heads, d).unbind(1)
+            masks = segment_masks(t.lives.codes, t.cu_host, torch.float32, term)
+            y = layer.norm1(past + a.out_proj(reference_turn_attention(q, k, v, t.cu_host, masks).reshape(rows, width)))
+            y = layer.norm2(y + layer.linear2(relu(layer.linear1(y))))
+        return _Times.apply(times[0], y)[0] if times else y
+
+    def kernels(y, recompute=None, drawn=None):
+        return turn_trunk.turn_trunk(encoder, y, index, term, weights, packed_attention, recompute, drawn)
+
+    def run(forward, up=up):
+        leaf = x.clone().requires_grad_()
+        out = forward(leaf)
+        return [out.detach(), *torch.autograd.grad(out, [leaf, *wanted], up)]
+    return kernels, reference, x, up, run, encoder
+
+
+def _apart(got, right):
+    return [float((a - b).norm() / b.norm()) for a, b in zip(got, right)]
+
+
+def the_trunks_kernels():
+    """Two layers, each with a hidden width of its own, at both networks' head
+    sizes, against float32 autograd; the same bits when the backward computes
+    the layers again, and without a gradient."""
     for width, d, hidden in ((128, 32, (256, 128)), (256, 64, (512, 384))):
-        heads, termed = width // d, d == 64
-        t = game_turns(1, 2, d, CPU)
-        torch.manual_seed(d)
-        layers = [torch.nn.TransformerEncoderLayer(width, heads, n, dropout=0.0, batch_first=True) for n in hidden]
-        encoder = torch.nn.TransformerEncoder(layers[0], 2, enable_nested_tensor=False)
-        encoder.layers[1] = layers[1]
-        rows, index = t.cu_host[-1], SimpleNamespace(life=t.lives, kept=None, cu_host=t.cu_host)
-        table = torch.randn(heads, DISTANCE_ENTRIES).mul_(0.3).requires_grad_()
-        term = DistanceTerm(table, t.places) if termed else None
-        wanted = [*encoder.parameters(), *([table] if termed else [])]
-        x, up = torch.randn(rows, width), torch.randn(rows, width) * 0.05
-        weights = turn_trunk.TrunkWeights(encoder, CPU, 0, backward=True)
-
-        def reference(y):
-            for layer in encoder.layers:
-                a = layer.self_attn
-                q, k, v = linear(y, a.in_proj_weight, a.in_proj_bias).view(rows, 3, heads, d).unbind(1)
-                masks = segment_masks(t.lives.codes, t.cu_host, torch.float32, term)
-                y = layer.norm1(y + a.out_proj(reference_turn_attention(q, k, v, t.cu_host, masks).reshape(rows, width)))
-                y = layer.norm2(y + layer.linear2(relu(layer.linear1(y))))
-            return y
-
-        def run(forward):
-            leaf = x.clone().requires_grad_()
-            out = forward(leaf)
-            return [out.detach(), *torch.autograd.grad(out, [leaf, *wanted], up)]
-
+        kernels, reference, x, _, run, encoder = _trunk(width, d, hidden)
         right = run(reference)
         with host_kernels.on_the_host():
-            assert turn_trunk.trunk_serves(encoder, CPU, termed, backward=True)
-            got, again = (run(lambda y: turn_trunk.turn_trunk(encoder, y, index, term, weights, packed_attention, layers))
-                          for layers in (None, 0))
+            assert turn_trunk.trunk_serves(encoder, CPU, d == 64, backward=True)
+            got, again = (run(lambda y: kernels(y, recompute)) for recompute in (None, 0))
             with torch.no_grad():
-                bare = turn_trunk.turn_trunk(encoder, x, index, term, weights, packed_attention)
+                bare = kernels(x)
         assert all(torch.equal(a, b) for a, b in zip(got, again)) and torch.equal(bare, got[0])
-        apart = [float((a - b).norm() / b.norm()) for a, b in zip(got, right)]
+        apart = _apart(got, right)
         assert apart[0] < 2e-3 and max(apart) < 5e-2, apart         # a ReLU's sign that the rounding turns: 2 % of a gradient
+
+
+def the_way_back_over_drawn_rows():
+    """Three layers' gradients where the way back goes over drawn rows,
+    against autograd's with each row's gradient multiplied at each draw by
+    what the kernels multiplied it by; a longer row than `under` went on as it
+    was, one without a gradient did not, and about as many went on as their
+    lengths say."""
+    from wesnoth_ai.hip_trunk import TrunkKernels
+    draw = TrunkKernels.draw
+    for width, d, hidden in ((128, 32, (256, 128, 128)), (256, 64, (512, 384, 256))):
+        kernels, reference, x, up, run, _ = _trunk(width, d, hidden)
+        gen = torch.Generator().manual_seed(1)
+        up = up * torch.rand(len(up), 1, generator=gen) ** 4 * (torch.rand(len(up), 1, generator=gen) < 0.6)
+        under, times, chances = float(up.norm(dim=1).mean()), [], []
+
+        def noted(self, dkdv, dq, past, listed, under, offset, tally):
+            rows, scale = draw(self, dkdv, dq, past, listed, under, offset, tally)
+            on, n = torch.zeros(len(x)), int(rows.rows[0])
+            went = rows.rows[1:1 + n].long()
+            assert torch.equal(rows.before[1:] - rows.before[:-1] > 0, on.index_fill(0, went, 1.0) > 0)
+            assert not rows.rows[1 + n:1 + n + 20].any()
+            times.append(on.index_copy(0, went, scale[:n]))
+            was = (listed.before[1:] > listed.before[:-1]).nonzero()[:, 0]
+            squares = torch.zeros(len(x)) if dkdv is None else dkdv.flatten(1).float().square().sum(1)
+            for part in (dq, past):
+                if part is not None:
+                    squares = squares.index_add(0, was, part[:len(was)].flatten(1).float().square().sum(1))
+            chances.append((squares.sqrt() / under).clamp(max=1))
+            return rows, scale
+        with host_kernels.on_the_host(), host_kernels.mock.patch.object(TrunkKernels, "draw", noted):
+            settings = [turn_trunk.DrawnRows(under, 7, len(hidden), CPU) for _ in range(2)]
+            got = run(lambda y: kernels(y, None, settings[0]), up)
+            of = list(times)
+            again = run(lambda y: kernels(y, 0, settings[1]), up)
+        assert all(torch.equal(a, b) for a, b in zip(got, again)) and len(of) == len(hidden)
+        assert settings[0].went.tolist() == [int((by > 0).sum()) for by in of]
+        for by, chance in zip(of, chances):
+            went = by > 0
+            assert (by[went] * chance[went] - 1).abs().max() < 2e-3 and not went[chance == 0].any() and went[chance == 1].all()
+            assert abs(float(chance.sum()) - int(went.sum())) < 1.01 and 0.1 < float(went.float().mean()) < 0.9
+        apart = _apart(got, run(lambda y: reference(y, of), up))
+        assert apart[0] < 2e-3 and max(apart) < 5e-2, apart
+        with host_kernels.on_the_host():                    # no row has a gradient: none is drawn
+            none = turn_trunk.DrawnRows(under, 7, len(hidden), CPU)
+            assert not any(g.any() for g in run(lambda y: kernels(y, None, none), 0.0 * up)[1:]) and not none.went.any()
+
+
+def a_draw_gives_each_row_its_chance():
+    """Over offsets spread evenly, a row is drawn as often as its chance
+    says, to the last one, and what it is multiplied by comes to one."""
+    from wesnoth_ai.hip_trunk import SURE, TrunkKernels, trunk_kernels
+    with host_kernels.on_the_host():
+        kernels: TrunkKernels = trunk_kernels(CPU, 128, 128)
+        for rows in (1, 300, 1111):
+            chance = torch.randint(0, 33, (rows,), generator=torch.Generator().manual_seed(rows)) * (SURE // 32)
+            chance[0] = SURE
+            went, by, tally = torch.zeros(rows), torch.zeros(rows), torch.zeros(1, dtype=torch.int32)
+            for nth in range(32):
+                listed, before = torch.empty(1 + rows + 32, dtype=torch.int32), torch.empty(rows + 1, dtype=torch.int32)
+                scale = torch.empty(rows)
+                kernels._launch("draw", (1, 1), 8, [chance.int(), listed, before, scale, tally, rows, nth * (SURE // 32) + 5])
+                n = int(listed[0])
+                at = listed[1:1 + n].long()
+                assert torch.equal(at, at.unique()) and int(before[-1]) == n
+                went[at] += 1
+                by[at] += scale[:n]
+            assert torch.equal(went * (SURE // 32), chance.float()) and int(tally) == int(went.sum())
+            assert (by[chance > 0] / 32 - 1).abs().max() < 1e-6
 
 
 def the_trunks_kernels_at_each_cut():
@@ -165,6 +264,32 @@ def a_player_and_a_pass_compute_the_rows_alike():
             form._read(encoder, whole, turns[:1], memory[:1], closing=False)
         assert torch.equal(seen.pop(), want[0]) and not whole._weight_copies
     assert all(torch.allclose(torch.cat(g), w, atol=6e-3, rtol=0) for g, w in zip(got, want))
+
+
+def a_pass_over_drawn_rows():
+    """The pass's gradient (tools/pg_game_pass.py) where its way back goes
+    over drawn rows: over all that have a gradient it is the exact one, the
+    same groups give the same bits again, and its figures say how many went
+    on."""
+    import tempfile
+    from helpers import pg_games
+    from test_pg_game_pass import with_results
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    with (host_kernels.mock.patch.dict(pg_games.TINY_ARCH, d_model=128, num_heads=4, d_ff=256, num_layers=2),
+          host_kernels.on_the_host(), tempfile.TemporaryDirectory() as folder):
+        played = pg_games.played_turn_games(1)
+        records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), Path(folder) / "games")
+
+        def run(under):
+            made = GamePass(played.checkpoint, records, CPU, GamePassConfig(streams=8, played_memories=True, rows_under=under))
+            made.autocast = made.turns.autocast = torch.float16
+            done = made.run()
+            return torch.cat([g.reshape(-1) for g in done["total"].values()]), done
+        (exact, plain), (every, told), (some, fewer), (again, _) = (run(under) for under in (0.0, 1e-9, 0.02, 0.02))
+    assert plain["drawn"] is None and "went" not in plain["groups"][0]
+    assert (every - exact).norm() < 1e-3 * exact.norm() and told["drawn"]["by_draw"][1] > 0.9 > told["drawn"]["by_draw"][0]
+    assert torch.equal(some, again) and 1e-3 < (some - exact).norm() / exact.norm() < 0.3
+    assert 0.1 < fewer["drawn"]["share"] < 0.8 and len(fewer["drawn"]["by_draw"]) == 2
 
 
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
@@ -236,6 +361,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
+                                   the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
                                    a_player_and_a_pass_compute_the_rows_alike], ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)

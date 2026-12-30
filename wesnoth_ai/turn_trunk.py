@@ -9,10 +9,26 @@ for whole turns or a player's new rows. It reads the weights from
 that packed_trunk's linears read; the gradients land in the float32
 parameters' `.grad`. Where the kernels do not serve (`trunk_serves`), the
 caller runs packed_trunk (`WesnothModel.turn_layers`).
+
+**The way back over drawn rows** (`DrawnRows`). Most of a gradient is in few of
+the rows. Where a caller allows it, the way back goes over a part of them, drawn
+anew before each layer's in-projection: a row whose gradient there is shorter
+than `under` goes on with the chance of its length over `under`, and is then
+multiplied by one over that chance; a longer one always goes on. The gradient is
+right on average, whatever the network and the loss, and what it loses in
+accuracy is the least for the number of rows that it goes over (Wang et al.,
+"Efficient Backpropagation with Variance-Controlled Adaptive Sampling",
+https://arxiv.org/abs/2402.17227, whose rows are a layer's tokens and whose share
+of them is one a layer). The forward is untouched: the rows left out are read by
+the others as ever. The rows are drawn on the card, and no kernel waits for the
+host to know how many they are. training/metrics/drawn_rows_20261230/README.md
+has the noise it adds and the time it saves.
 """
 from __future__ import annotations
 
-from typing import Callable, List, NamedTuple, Optional, Tuple
+import random
+from functools import cached_property
+from typing import Callable, List, NamedTuple, Optional, Tuple, Union
 
 import torch
 import torch.nn as nn
@@ -20,8 +36,10 @@ import torch.nn.functional as F
 from torch.autograd.function import once_differentiable
 
 from wesnoth_ai.attention_distance import DistanceTerm
-from wesnoth_ai.hip_trunk import TrunkKernels, pairs_for_gradients, pairs_for_rows, trunk_kernels
-from wesnoth_ai.hip_turns import _backward_for, _forward_for, _term, hip_turn_applies, hip_turn_backward_applies, tables_of
+from wesnoth_ai.hip_trunk import SURE, TrunkKernels, pairs_for_gradients, pairs_for_rows, trunk_kernels
+from wesnoth_ai.hip_turns import (
+    Listed, _backward_for, _forward_for, _term, every_row, hip_turn_applies, hip_turn_backward_applies, tables_of,
+)
 from wesnoth_ai.turn_attention import TurnLives
 
 
@@ -75,6 +93,49 @@ class TrunkWeights:
 
 
 # ---------------------------------------------------------------------
+# The rows of the way back
+# ---------------------------------------------------------------------
+
+class DrawnRows:
+    """Lets the way back go over drawn rows (module docstring). `under`: the length of a row's gradient, in the units of the
+    backward that is run (a loss scale times the loss's), from which it always goes on. `seed`: the draws', which are the same
+    for the same backwards in the same order. `went`: per draw of a trunk, the last layer's output first and then the
+    in-projections' from the last layer to the second, how many rows went on (int32, on the device), of `rows` each."""
+
+    def __init__(self, under: float, seed: Union[int, str], layers: int, device: torch.device):
+        if not under > 0:
+            raise ValueError(f"a length above which every row goes on, not {under}")
+        self.under, self.offsets = float(under), random.Random(seed)
+        self.went, self.rows = torch.zeros(layers, dtype=torch.int32, device=device), 0
+
+    def offset(self) -> int:
+        return self.offsets.randrange(SURE)
+
+
+class _WayBack:
+    """The rows that the gradient between the layers of one forward has: `listed`, None before the last layer's. Between two
+    layers it is a tensor of every row's shape, as autograd wants it, that begins with those rows, in their order."""
+
+    def __init__(self, rows: int, device: torch.device, drawn: Optional[DrawnRows], layers: int):
+        self.rows, self.device, self.drawn, self.layers = rows, device, drawn, layers
+        self.listed: Optional[Listed] = None
+
+    @cached_property
+    def every(self) -> Listed:                              # a forward without a gradient makes none
+        return every_row(self.rows, self.device)
+
+    def drawn_from(self, kernels: TrunkKernels, dkdv, dq, past: torch.Tensor, listed: Listed, nth: int):
+        """(rows drawn by their gradient, that of each of them): `TrunkKernels.draw` and `.take`. `nth`: the draw's number
+        from the end of the trunk; the one after the last, at the first layer's input, takes every row as it is."""
+        if nth == self.layers:
+            return self.every, kernels.take(dkdv, dq, past, listed, self.every, None)
+        if nth == 0:
+            self.drawn.rows += self.rows
+        rows, scale = kernels.draw(dkdv, dq, past, listed, self.drawn.under, self.drawn.offset(), self.drawn.went[nth:nth + 1])
+        return rows, kernels.take(dkdv, dq, past, listed, rows, scale)
+
+
+# ---------------------------------------------------------------------
 # A layer
 # ---------------------------------------------------------------------
 
@@ -90,11 +151,13 @@ class _Kept(NamedTuple):
 
 
 class _Layer:
-    """A layer over whole turns: its kernels, its weights and what its attention reads."""
+    """A layer over whole turns: its kernels, its weights and what its attention reads. `way`: its forward's way back, in
+    which its draw is the `nth` from the end of the trunk."""
 
     def __init__(self, kernels: TrunkKernels, weights: LayerWeights, heads: int, eps: float, lives: TurnLives,
-                 places: Optional[torch.Tensor], distance: bool, recompute: bool):
+                 places: Optional[torch.Tensor], distance: bool, recompute: bool, way: _WayBack, nth: int):
         self.kernels, self.weights, self.eps, self.lives, self.places = kernels, weights, eps, lives, places
+        self.way, self.nth = way, nth
         self.shape = (heads, kernels.width // heads)
         self.attend, self.attend_back = (f(kernels.device, distance) for f in (_forward_for, _backward_for))
         self.recompute = recompute
@@ -121,22 +184,30 @@ class _Layer:
 
     def backward(self, do: torch.Tensor, x: torch.Tensor, tab: Optional[torch.Tensor], kept: _Kept):
         """The gradients of the input rows, of the raw distance table (None without) and of the parameters, in
-        `_parameters`' order."""
-        k, w, rows, (heads, d) = self.kernels, self.weights.back, len(x), self.shape
-        (gain1, _), (gain2, _) = self.weights.norms
+        `_parameters`' order. `do` and the input rows' gradient are as `_WayBack` says."""
+        k, w, way, (gain1, _), (gain2, _) = self.kernels, self.weights.back, self.way, *self.weights.norms
+        rows, (heads, d), drawn = len(x), self.shape, way.drawn is not None
         qkv, ctx, lse, y1, h, f, y2 = kept
-        du2, part2 = k.norm_back(do, h, y2, gain2, self.eps)
-        df = k.back(3, du2, w[3], f)
-        dh = k.back(2, df, w[2], du2)
-        du1, part1 = k.norm_back(dh, x, y1, gain1, self.eps)
-        dctx = k.back(1, du1, w[1])
-        dqkv = torch.empty((rows, 3, heads, d), dtype=torch.float16, device=x.device)
+        listed = way.listed or way.every
+        if drawn and way.listed is None:
+            listed, (_, do) = way.drawn_from(k, None, None, do, way.every, 0)
+        du2, part2 = k.norm_back(do, h, y2, gain2, self.eps, listed)
+        df = k.back(3, du2, w[3], listed, f)
+        dh = k.back(2, df, w[2], listed, du2)
+        du1, part1 = k.norm_back(dh, x, y1, gain1, self.eps, listed)
+        dctx = k.back(1, du1, w[1], listed)
+        # The three together where every row goes on; a draw takes the queries' alone, which has a row for each listed one.
+        parts = [torch.empty((rows, n, heads, d), dtype=torch.float16, device=x.device) for n in ((1, 2) if drawn else (3,))]
         dtable = self.attend_back.launch(
             *qkv.view(rows, 3, heads, d).unbind(1), ctx.view(rows, heads, d), dctx.view(rows, heads, d), lse,
-            torch.empty_like(lse), *dqkv.unbind(1), tables_of(self.lives, d), self.lives.codes, self.places, tab)
-        dqkv = dqkv.view(rows, -1)
-        dx = k.back(0, dqkv, w[0], du1)
-        weights, biases, norms = k.gradients((dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2))
+            torch.empty_like(lse), *(g for part in parts for g in part.unbind(1)), tables_of(self.lives, d), self.lives.codes,
+            listed, self.places, tab)
+        dqkv, past, below = parts[0].view(rows, -1), du1, listed
+        if drawn:
+            below, (dqkv, past) = way.drawn_from(k, parts[1], parts[0], du1, listed, self.nth + 1)
+        dx = k.back(0, dqkv, w[0], below, past)
+        weights, biases, norms = k.gradients((dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2), listed, below)
+        way.listed = below
         return dx, dtable, [g for pair in zip(weights, biases) for g in pair] + [g for n in norms for g in n]
 
 
@@ -190,10 +261,11 @@ def wants_gradient(encoder: nn.TransformerEncoder, x: torch.Tensor, distance: Op
 
 
 def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance: Optional[DistanceTerm],
-               weights: TrunkWeights, attend: Callable, recompute_layers_from: Optional[int] = None) -> torch.Tensor:
+               weights: TrunkWeights, attend: Callable, recompute_layers_from: Optional[int] = None,
+               drawn: Optional[DrawnRows] = None) -> torch.Tensor:
     """`packed_trunk.packed_trunk` of a network in the turn form by the kernels: float32 rows [rows, width]. `attend`:
     `packed_trunk.packed_attention`, which knows a player's kept rows; `recompute_layers_from`: as `packed_trunk` takes
-    it. The caller has asked `trunk_serves`."""
+    it; `drawn`: lets the way back go over drawn rows (None: over every row). The caller has asked `trunk_serves`."""
     first = encoder.layers[0]
     heads, eps = first.self_attn.num_heads, first.norm1.eps
     rows, width = x.shape
@@ -204,9 +276,10 @@ def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance:
         table = None if distance is None else distance.table
         places, _ = _term(table, None if distance is None else distance.places, x.view(rows, heads, width // heads))
         recompute = recompute_layers_from is not None and rows >= recompute_layers_from
-        for k, w, layer in zip(kernels, weights.layers, encoder.layers):
-            x = _TrunkLayer.apply(x, table, _Layer(k, w, heads, eps, index.life, places, table is not None, recompute),
-                                  *_parameters(layer))
+        way = _WayBack(rows, x.device, drawn, len(kernels))
+        for n, (k, w, layer) in enumerate(zip(kernels, weights.layers, encoder.layers)):
+            run = _Layer(k, w, heads, eps, index.life, places, table is not None, recompute, way, len(kernels) - 1 - n)
+            x = _TrunkLayer.apply(x, table, run, *_parameters(layer))
         return x.float()
     for run, w in zip(kernels, weights.layers):
         norm1, norm2 = w.norms

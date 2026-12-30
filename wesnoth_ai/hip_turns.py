@@ -43,6 +43,7 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 from torch.autograd.function import once_differentiable
 
 from wesnoth_ai.attention_distance import DISTANCE_ENTRIES, DistanceTerm, pair_entries
@@ -80,17 +81,19 @@ _BACKWARD_INSTANCES = r'''
 extern "C" __global__ void __launch_bounds__(ROWS_VALUE) \
 turn_attn_bwd_dq_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* o, \
                           const _Float16* g, const float* lse, float* delta, _Float16* dq, const int* blocks, \
-                          const int* rows, int sq, int sk, int sv, int so, int sg, int sdq, int ls, \
-                          float scale_log2, float scale, const int* pos, const float* tab, float* dtab) \
-{ attn_dq<D, DIST_VALUE>(q, k, v, o, g, lse, delta, dq, blocks, rows, sq, sk, sv, so, sg, sdq, ls, scale_log2, scale, \
-                         pos, tab, dtab); } \
+                          const int* rows, int sq, int sk, int sv, int so, int sg, int sdq, int ls, int lsd, \
+                          float scale_log2, float scale, const int* pos, const float* tab, float* dtab, \
+                          const int* listed, const int* before) \
+{ attn_dq<D, DIST_VALUE>(q, k, v, o, g, lse, delta, dq, blocks, rows, sq, sk, sv, so, sg, sdq, ls, lsd, scale_log2, \
+                         scale, pos, tab, dtab, listed, before); } \
 extern "C" __global__ void __launch_bounds__(ROWS_VALUE) \
 turn_attn_bwd_dkdv_f16_d##D(const _Float16* q, const _Float16* k, const _Float16* v, const _Float16* g, \
                             const float* lse, const float* delta, _Float16* dk, _Float16* dv, \
                             const int* blocks, const int* rows, int sq, int sk, int sv, int sg, int sdk, int sdv, \
-                            int ls, float scale_log2, float scale, const int* life, const int* pos, const float* tab) \
-{ attn_dkdv<D, DIST_VALUE>(q, k, v, g, lse, delta, dk, dv, blocks, rows, sq, sk, sv, sg, sdk, sdv, ls, scale_log2, \
-                           scale, life, pos, tab); }
+                            int ls, int lsd, float scale_log2, float scale, const int* life, const int* pos, \
+                            const float* tab, const int* listed, const int* before) \
+{ attn_dkdv<D, DIST_VALUE>(q, k, v, g, lse, delta, dk, dv, blocks, rows, sq, sk, sv, sg, sdk, sdv, ls, lsd, \
+                           scale_log2, scale, life, pos, tab, listed, before); }
 TURN_BWD_INSTANCE(32)
 TURN_BWD_INSTANCE(64)
 '''
@@ -108,6 +111,9 @@ def _backward_source(distance: bool) -> str:
     return _with_instances(_BACKWARD_INSTANCES, distance)
 
 
+SPARE = 32                              # the zeros after a list of rows, which the kernels read on into
+
+
 class Told(NamedTuple):
     """A turn_attention.Blocks on the device."""
     table: torch.Tensor                 # int32 [blocks, 4]
@@ -117,24 +123,48 @@ class Told(NamedTuple):
 class TurnTables(NamedTuple):
     """The blocks of a batch of whole turns, for one head size."""
     forward: Told
-    dq: Told
+    dq: Told                            # its table int32 [blocks, 5] (`query_groups`)
     dkdv: Told
+
+
+class Listed(NamedTuple):
+    """Rows of a batch of whole turns, in ascending order: the queries of the backward (int32)."""
+    rows: torch.Tensor                  # [1 + n + SPARE]: how many, their numbers, then zeros
+    before: torch.Tensor                # [n + 1]: how many of them come before each row, and before the end
+
+
+def every_row(n: int, device: torch.device) -> Listed:
+    before = torch.arange(n + 1, dtype=torch.int32, device=device)
+    return Listed(F.pad(torch.cat([before[n:], before[:n]]), (0, SPARE)), before)
 
 
 def told(blocks: Sequence[Blocks], device: torch.device) -> List[Told]:
     """`blocks` on the device, in one copy."""
     parts = [x for b in blocks for x in (b.table.reshape(-1), b.rows)]
     flat = torch.split(to_device(torch.from_numpy(np.concatenate(parts)), device), [len(x) for x in parts])
-    return [Told(table.view(-1, 4), rows) for table, rows in zip(flat[::2], flat[1::2])]
+    return [Told(table.view(-1, b.table.shape[1]), rows) for b, table, rows in zip(blocks, flat[::2], flat[1::2])]
+
+
+def query_groups(table: np.ndarray) -> np.ndarray:
+    """int32 [blocks, 5]: `turn_blocks`' blocks as the backward takes them, which says which of its group's listed rows a
+    block has: the group's first row and its end, how many of its listed rows come before the block's, where the group's
+    list of keys begins and its length."""
+    start, n, at, keys = table.astype(np.int64).T
+    opens = np.diff(at, prepend=-1) != 0                                # every group's list has a row: a row reads itself
+    group, first = np.cumsum(opens) - 1, np.flatnonzero(opens)
+    ends = (start + n)[np.append(first[1:], len(at)) - 1]
+    begins = start[first][group]
+    return np.stack([begins, ends[group], start - begins, at, keys], axis=1).astype(np.int32)
 
 
 def tables_of(lives: TurnLives, d: int) -> TurnTables:
     """The kernels' blocks of `lives`' turns for heads of `d`, made when
     first asked for."""
     if d not in lives.kept:
-        queries, keys = told([turn_blocks(lives.host, lives.cu_host, ROWS), read_blocks(lives.host, lives.cu_host, ROWS)],
-                             lives.codes.device)
-        lives.kept[d] = TurnTables(queries, queries, keys)
+        blocks = turn_blocks(lives.host, lives.cu_host, ROWS)
+        groups = Blocks(query_groups(blocks.table), blocks.rows[:0])
+        queries, back, keys = told([blocks, groups, read_blocks(lives.host, lives.cu_host, ROWS)], lives.codes.device)
+        lives.kept[d] = TurnTables(queries, Told(back.table, queries.rows), keys)
     return lives.kept[d]
 
 
@@ -181,25 +211,27 @@ class TurnBackward(_Kernels):
         super().__init__(device, _backward_source(distance), "wesnoth_turn_bwd.hip",
                          {"dq": "turn_attn_bwd_dq_f16", "dkdv": "turn_attn_bwd_dkdv_f16"})
 
-    def launch(self, q, k, v, o, g, lse, delta, dq, dk, dv, tables: TurnTables, life, places=None,
+    def launch(self, q, k, v, o, g, lse, delta, dq, dk, dv, tables: TurnTables, life, queries: Listed, places=None,
                tab=None) -> Optional[torch.Tensor]:
         """dq (writing delta and the table's gradient by block), then dk and
-        dv, on torch's current stream. Returns the raw table's gradient,
-        float32 [heads, DISTANCE_ENTRIES]; None without the term."""
+        dv, on torch's current stream: what the rows of `queries` give, g, dq
+        and delta [heads, rows] with a row for each of them in their order.
+        Returns the raw table's gradient, float32 [heads, DISTANCE_ENTRIES];
+        None without the term."""
         _total, heads, d = q.shape
         scale = 1.0 / math.sqrt(d)
-        ls = lse.stride(0)
+        ls, lsd = lse.stride(0), delta.stride(0)
         blocks, rows = tables.dq
         # The dq kernel's block b of head h writes row h * blocks + b.
         dtab = None if tab is None else torch.empty((heads, blocks.shape[0], DISTANCE_ENTRIES), dtype=torch.float32,
                                                     device=q.device)
         launch(self.hip, self.functions["dq"][d], (heads, blocks.shape[0], 1), ROWS,
                [q, k, v, o, g, lse, delta, dq, blocks, rows, q.stride(0), k.stride(0), v.stride(0), o.stride(0),
-                g.stride(0), dq.stride(0), ls, _LOG2E * scale, scale, places, tab, dtab], q.device)
+                g.stride(0), dq.stride(0), ls, lsd, _LOG2E * scale, scale, places, tab, dtab, *queries], q.device)
         blocks, rows = tables.dkdv
         launch(self.hip, self.functions["dkdv"][d], (heads, blocks.shape[0], 1), ROWS,
                [q, k, v, g, lse, delta, dk, dv, blocks, rows, q.stride(0), k.stride(0), v.stride(0), g.stride(0),
-                dk.stride(0), dv.stride(0), ls, _LOG2E * scale, scale, life, places, tab], q.device)
+                dk.stride(0), dv.stride(0), ls, lsd, _LOG2E * scale, scale, life, places, tab, *queries], q.device)
         return None if dtab is None else dtab.sum(dim=1)
 
 
@@ -370,7 +402,8 @@ def backward_errors(fwd: TurnForward, bwd: TurnBackward, t: Turns) -> Dict[str, 
         tables, life = tables_of(t.lives, q.shape[-1]), t.lives.codes
         fwd.launch(q, k, v, out, tables.forward, places, tab, lse=lse)
         dq, dk, dv = (torch.empty(q.shape, dtype=torch.float16, device=device) for _ in range(3))
-        dtable = bwd.launch(q, k, v, out, t.g, lse, torch.empty_like(lse), dq, dk, dv, tables, life, places, tab)
+        dtable = bwd.launch(q, k, v, out, t.g, lse, torch.empty_like(lse), dq, dk, dv, tables, life,
+                            every_row(len(q), device), places, tab)
         want = closed_form_gradients(q, k, v, t.g, t.cu_host, life, tab, places)
         got = {"out": out, "dq": dq, "dk": dk, "dv": dv, "dtable": dtable}
         return {name: ((got[name].float() - w).abs().max() / w.abs().max()).item() for name, w in want.items()}
@@ -532,7 +565,8 @@ class _HipTurnAttention(torch.autograd.Function):
         alloc = torch.empty if ctx.lives.cu_host[-1] >= q.shape[0] else torch.zeros
         dq, dk, dv = (alloc(q.shape, dtype=torch.float16, device=q.device) for _ in range(3))
         dtable = ctx.bwd.launch(q, k, v, out, g, lse, torch.empty_like(lse), dq, dk, dv,
-                                tables_of(ctx.lives, q.shape[-1]), ctx.lives.codes, places, tab)
+                                tables_of(ctx.lives, q.shape[-1]), ctx.lives.codes,
+                                every_row(ctx.lives.cu_host[-1], q.device), places, tab)
         return dq, dk, dv, None if dtable is None else dtable.to(ctx.table_dtype), None, None, None
 
 
