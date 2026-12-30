@@ -35,6 +35,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.autograd.function import once_differentiable
 
+from wesnoth_ai import gradient_parts
 from wesnoth_ai.attention_distance import DistanceTerm
 from wesnoth_ai.hip_trunk import SURE, TrunkKernels, pairs_for_gradients, pairs_for_rows, trunk_kernels
 from wesnoth_ai.hip_turns import (
@@ -193,7 +194,7 @@ class _Layer:
         k, w, way, (gain1, _), (gain2, _) = self.kernels, self.weights.back, self.way, *self.weights.norms
         rows, (heads, d), drawn = len(x), self.shape, way.drawn is not None
         qkv, ctx, lse, y1, h, f, y2 = kept
-        listed = way.listed or way.every
+        listed, given = way.listed or way.every, do
         if drawn and way.listed is None:
             listed, (_, do) = way.drawn_from(k, None, None, do, way.every, 0)
         du2, part2 = k.norm_back(do, h, y2, gain2, self.eps, listed)
@@ -211,7 +212,13 @@ class _Layer:
         if drawn:
             below, (dqkv, past) = way.drawn_from(k, parts[1], parts[0], du1, listed, self.nth + 1)
         dx = k.back(0, dqkv, w[0], below, past)
-        weights, biases, norms = k.gradients((dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2), listed, below)
+        sums, told = ((dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2), listed, below), gradient_parts.ACTIVE
+        if told is None:
+            weights, biases, norms = k.gradients(*sums)
+        else:
+            layer = way.layers - 1 - self.nth
+            weights, biases, norms = told.gradients(layer, k, *sums)
+            told.at_ends(layer, dx, given)
         way.listed = below
         return dx, dtable, [g for pair in zip(weights, biases) for g in pair] + [g for n in norms for g in n]
 

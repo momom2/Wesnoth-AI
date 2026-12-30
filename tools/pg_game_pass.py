@@ -207,10 +207,12 @@ from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_ident
                               save_progress)
 from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E402
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
-                                disagreements, foreign_sides, logged_estimates, record_facts, start_processes)
+                                disagreements, foreign_sides, logged_estimates, record_facts, result_path,
+                                start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.policy_curvature import SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
+from wesnoth_ai import gradient_parts  # noqa: E402
 from wesnoth_ai.fisher_solve import solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
@@ -225,6 +227,7 @@ from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 log = logging.getLogger("pg_game_pass")
 
 EXIT_REFUSED = 3
+PARTS_ENV = "WESNOTH_GRADIENT_PARTS"     # a folder: the trunk's gradient told apart goes there (wesnoth_ai/gradient_parts.py)
 METRIC_GROUPS = 48          # tell the natural step's metric: with more groups than twice that, not each one
 MEMORY_GAP_LIMIT = 0.01     # a difference a tenth of the memory's own change from one decision to the next
 
@@ -372,6 +375,7 @@ class GamePass:
         self.recompute = cuda if config.recompute is None else bool(config.recompute)
         self.model.recompute_layers_from = config.recompute_layers_from if self.recompute else None
         self.loss_scale = None
+        self.parts, self.factions, self.boards = None, [], {}      # where the trunk's gradient is told apart: `tell_apart`
         if config.fp16:
             self.loss_scale = LossScale() if config.loss_scale is None else LossScale.after(config.loss_scale)
         # A network that reads a side's turn as one sequence has a walk of its own (tools/turn_walk.py).
@@ -388,6 +392,20 @@ class GamePass:
             (log.info if kept == len(self.groups) else log.warning)(
                 "the play kept the memories of %d of %d groups: the others have two forwards a decision",
                 kept, len(self.groups))
+
+    def tell_apart(self, parts: gradient_parts.GradientParts) -> None:
+        """The pass sums the trunk's gradient into `parts` too. For that each
+        group holds the game-sides of one faction, the factions one after the
+        other; the gradient is the same up to rounding."""
+        results = {g: json.loads(result_path(self.records[g]).read_text(encoding="utf-8")) for g in {g.file for g in self.lengths}}
+        of: Dict[str, Dict[GameSide, int]] = {}
+        for g, n in self.lengths.items():
+            r = results[g.file]
+            of.setdefault(r["faction_a"] if int(r["side_a"]) == g.side else r["faction_b"], {})[g] = n
+        dealt = [(f, group) for f in sorted(of) for group in deal_groups(of[f], self.config.streams, self.config.group_decisions)]
+        self.factions, self.groups = [f for f, _ in dealt], [group for _, group in dealt]
+        self.boards = {g: (results[g.file]["scenario_id"], g.side) for g in self.lengths}
+        self.parts = parts
 
     def _kept(self, group: Sequence[GameSide]) -> bool:
         """Whether the play kept the memories of every game-side of `group`."""
@@ -639,7 +657,8 @@ class GamePass:
                                   len(self.model.encoder.layers), self.device)
             self.model.drawn_rows = drawn
             if self.config.played_memories and self._kept(group):
-                loss, readings = self._walk_back(group, 1.0 if scale is None else scale)
+                with gradient_parts.recording(self.parts):
+                    loss, readings = self._walk_back(group, 1.0 if scale is None else scale)
             else:
                 loss, readings = self._forward_group(group)
                 (loss if scale is None else loss * scale).backward()
@@ -654,11 +673,15 @@ class GamePass:
             if scale is not None and not finite:
                 for _, p in grads:
                     p.grad = None
+                if self.parts is not None:
+                    self.parts.drop()
                 self.loss_scale.overflowed()
                 log.info("a group's gradient overflowed: run again at loss scale %g", self.loss_scale.scale)
                 continue
             if scale is not None:
                 self.loss_scale.finite()
+            if self.parts is not None:
+                self.parts.keep(1.0 if scale is None else scale)
             out = {}
             for n, p in grads:
                 g = -p.grad.float()                       # the ascent direction
@@ -699,6 +722,8 @@ class GamePass:
         for k in range(start, len(self.groups)):
             group, following = self.groups[k], self.groups[min(k + 1, len(self.groups) - 1)]
             self.loader.prefetch({g.file for g in group} | {g.file for g in following})
+            if self.parts is not None:
+                self.parts.next_group(self.factions[k], [self.boards[g] for g in group])
             begun = self._clock()
             grad, r = self._group_gradient(group)
             seconds = self._clock() - begun
@@ -736,6 +761,8 @@ class GamePass:
         total, groups = s["total"], s["groups"]
         sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
         saved = time.monotonic()
+        if s["done"]:
+            self.parts = None                              # a save holds the whole gradient alone
         for k, group, grad, r, seconds in self.group_gradients(s["done"]):
             norm = self._add(total, grad)
             if self.metric is not None and k % told == 0:
@@ -933,9 +960,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                             rows_under=args.rows_under,
                             played_memories=args.played_memories, loss_scale=None if args.loss_scale_from is None
                             else json.loads(args.loss_scale_from.read_text(encoding="utf-8"))["loss_scale"])
-    partial = partial_of(args.out)
+    partial, told_apart = partial_of(args.out), os.environ.get(PARTS_ENV)
     try:
-        result = GamePass(args.checkpoint, records, torch.device(args.device), config).run(partial)
+        made = GamePass(args.checkpoint, records, torch.device(args.device), config)
+        if told_apart:
+            made.tell_apart(gradient_parts.GradientParts(made.device, made.model.d_model, len(made.model.encoder.layers)))
+        result = made.run(partial)
     except GamePassRefused as e:
         refused = args.out.with_name(f"{args.out.stem}.refused.pt")
         save_grad(e.result, refused)
@@ -943,6 +973,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         log.error("PG_GAME_PASS_REFUSED %s; the sums are in %s", e, refused)
         return EXIT_REFUSED
     save_grad(result, args.out)
+    if made.parts is not None:
+        Path(told_apart).mkdir(parents=True, exist_ok=True)
+        torch.save(made.parts.summary(result["game_sides"]), Path(told_apart) / f"parts_{args.out.parent.name}.pt")
     drop_partial(partial)
     log.info("PG_GAME_PASS_DONE %d game-sides (%d skipped), %d decisions, %d groups in %.0f s; norm %.4g; "
              "replay %s; value %s; weight %s; peak %s MB",

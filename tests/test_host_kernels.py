@@ -294,6 +294,99 @@ def a_pass_over_drawn_rows():
     assert 0.1 < fewer["drawn"]["share"] < 0.8 and len(fewer["drawn"]["by_draw"]) == 2
 
 
+def a_pass_tells_the_trunks_gradient_apart():
+    """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, over every row and
+    over drawn ones, and the parts by faction, kind of row and stretch of the game add up to it, as do the hexes' by map and the
+    types'; each row is of one kind, and the side's own units are its own. The recorder has room for every hex of the pool's maps."""
+    import dataclasses
+    import random
+    import tempfile
+    from helpers import pg_games
+    from test_pg_game_pass import with_results
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from wesnoth_ai.gradient_parts import IDS, KINDS, PLACES, SPAN, GradientParts
+    from wesnoth_ai.model_output import TokenKind
+    from wesnoth_ai.rules.scenario_pool import LADDER_SCENARIO_IDS, build_scenario_gamestate, random_setup
+    game = random_setup(random.Random(0))
+    maps = [build_scenario_gamestate(dataclasses.replace(game, scenario_id=s)).map for s in LADDER_SCENARIO_IDS]
+    assert PLACES == 2 * sum(m.size_x * m.size_y for m in maps) and all(max(m.size_x, m.size_y) <= SPAN for m in maps)
+    seen, short = [], []
+
+    class Watched(GradientParts):
+        def read(self, layout, turns):
+            super().read(layout, turns)
+            raws = [r for x in turns for r in x.rows.raws]
+            hexes, own, others, rest = ((self.kind == k).nonzero()[0].tolist() for k in range(4))
+            assert all((layout.kind[r] == k).all() for r, k in ((hexes, TokenKind.HEX), (own + others, TokenKind.UNIT)))
+            assert not {int(TokenKind.HEX), int(TokenKind.UNIT)} & set(layout.kind[rest].tolist())
+            before = sum(r.hex_xs.shape[0] for r in raws)                         # the tokens: every hex, then the units
+            ours = [side == 0 for r in raws for side in r.unit_side_ids]
+            assert [ours[layout.src[r] - before] for r in own + others] == [True] * len(own) + [False] * len(others)
+            seen.append((len(own), len(others), self.stretch, self.turn))
+
+        def _by_kind(self, listed):
+            told = super()._by_kind(listed)
+            rows = listed.rows[1:1 + told.n]
+            assert sorted(torch.cat([a for _, a in told.kinds]).tolist()) == list(range(told.n))
+            for k, (some, at) in enumerate(told.kinds):
+                assert int(some.rows[0]) == len(at) and torch.equal(some.rows[1:1 + len(at)], rows[at.long()])
+                assert (self.kind[rows[at.long()].numpy()] == k).all()
+                short.append(len(at) == 0 < told.n)
+            return told
+
+    with (host_kernels.mock.patch.dict(pg_games.TINY_ARCH, d_model=128, num_heads=4, d_ff=256, num_layers=2), host_kernels.on_the_host(),
+          tempfile.TemporaryDirectory() as folder):
+        played = pg_games.played_turn_games(1)
+        records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), Path(folder) / "games")
+
+        def run(under, recorded):
+            made = GamePass(played.checkpoint, records, CPU, GamePassConfig(lam=0.95, streams=8, played_memories=True, rows_under=under))
+            made.autocast = made.turns.autocast = torch.float16
+            made.tell_apart(Watched(CPU, 128, 2))
+            parts, made.parts = made.parts, None
+            if recorded:                                                          # the same groups either way
+                made.parts = parts
+            total, told = made.run()["total"], None
+            if recorded:
+                torch.save(parts.summary(sum(len(g) for g in made.groups)), Path(folder) / "parts.pt")
+                told = torch.load(Path(folder) / "parts.pt", weights_only=True)
+            assert set(made.factions) == {"Loyalists", "Undead", "Drakes"}
+            return total, told
+
+        for under in (0.0, 0.02):
+            plain, _ = run(under, recorded=False)
+            seen.clear()
+            total, summary = run(under, recorded=True)
+            assert all((total[n] - g).norm() <= 1e-5 * g.norm() for n, g in plain.items()), under
+            assert {kind for *_, kind in summary["parts"]} == set(range(len(KINDS))) and all(a and b for a, b, *_ in seen)
+            assert {faction for faction, *_ in summary["parts"]} == {"Loyalists", "Undead", "Drakes"}
+            assert {turn >= 3 for *_, turn in seen} == {stretch > 0 for _, _, stretch, _ in seen}
+            names = {n for part in summary["parts"].values() for n in part}
+            assert len(names) == 4 * 2 and names <= set(plain)
+            for n in names:
+                added = sum(part[n].float() * summary["scales"][key][n] for key, part in summary["parts"].items() if n in part)
+                assert (added / summary["game_sides"] - total[n]).norm() < 1e-3 * total[n].norm(), n
+            # The network adds a vector for a hex's column, one for its row and one for a unit's type: their gradients are the hexes'
+            # and the types' own, summed. The last norm's shift goes to every row, and so its gradient is that of all the types'
+            # vectors after it, where every row goes on. The vectors after it are read before the draw: what has a place there has
+            # no gradient but the heads'.
+            codes, scales = summary["place_codes"], torch.tensor(summary["place_scales"])[:, None, None]
+            vectors, a_hex = summary["places"].float() * scales / summary["game_sides"], codes >= SPAN ** 2
+            assert len(codes.unique()) == len(codes) and set(summary["boards"][1:]) == {("enclave_micro_isar", 1), ("enclave_micro_isar", 2)}
+            a_unit = (codes >= IDS) & (codes < 5 * IDS)
+            for name, at, of in (("pos_x_embed", codes // SPAN % SPAN, a_hex), ("pos_y_embed", codes % SPAN, a_hex),
+                                 ("unit_type_embed", codes % IDS, a_unit)):
+                whole = total[f"encoder.{name}.weight"]
+                assert (torch.zeros_like(whole).index_add_(0, at[of], vectors[0][of]) - whole).norm() < 1e-3 * whole.norm(), name
+            on_a_hex = codes < 5 * IDS
+            if not under:
+                whole, exact = total["model.encoder.layers.1.norm2.bias"], vectors[1][a_hex | on_a_hex]
+                assert (vectors[1][~a_hex].sum(0) - whole).norm() < 1e-3 * whole.norm()
+            assert (vectors[1][a_hex | on_a_hex] - exact).norm() < 1e-3 * exact.norm()
+            assert all((v[a_hex].sum(0) - v[on_a_hex].sum(0)).norm() < 1e-3 * v[a_hex].sum(0).norm() for v in vectors)
+    assert any(short), "a kind of which no row was drawn"
+
+
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
     t = hip_turns.fixed_turns(32, CPU, seed=1)
     assert hip_turns.tables_of(t.lives, 32).forward.table[-1, 3] % 2, "the last list ends with one row of a pair"
@@ -380,7 +473,8 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
                                    the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
-                                   the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike],
+                                   the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike,
+                                   a_pass_tells_the_trunks_gradient_apart],
                          ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)
