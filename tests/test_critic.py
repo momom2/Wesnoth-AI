@@ -66,24 +66,25 @@ def test_an_open_view_shows_every_unit_and_the_other_faction_and_leaves_the_game
     assert hidden > 0                                       # the player did not see them all
 
 
-def test_a_turn_that_is_over_is_read_with_nothing_left_for_its_units_to_do():
+def test_a_turn_that_is_over_is_read_with_nothing_left_for_its_units_to_do_but_rest():
     from tools.critic import open_view
     from tools.pg_positions import read_record, replayed
     s = _suite()
     types, factions = s.ck["unit_type_to_id"], s.ck["faction_to_id"]
-    rec, could = read_record(s.paths[0]), 0
+    rec, moved, rest = read_record(s.paths[0]), 0, 0
     for _, cs in replayed(rec, decisions_of(rec)):
         side, before = cs.to_state().global_info.current_side, cs.state_key()
         spent = cs.fork()
         for u in spent.core.units_export():
             if u["side"] == side:
-                could += u["current_moves"] > 0 or not u["has_attacked"]
-                spent.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
+                rests = u["current_moves"] == u["max_moves"]        # rust/wesnoth_core/src/core_step.rs, end_turn_now
+                moved, rest = moved + (0 < u["current_moves"] < u["max_moves"]), rest + rests
+                spent.core.update_unit(u["id"], {"has_attacked": True, **({} if rests else {"current_moves": 0})})
         raw, want = open_view(cs, types, factions, 3, over=True), open_view(spent, types, factions, 3)
         assert cs.state_key() == before
         for field in dataclasses.fields(raw):
             np.testing.assert_array_equal(getattr(raw, field.name), getattr(want, field.name), err_msg=field.name)
-    assert could > 0
+    assert moved > 0 and rest > 0
 
 
 def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
@@ -178,6 +179,22 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     main([*args, f"one={folder}", f"read:two={folder}"])
     rows = [json.loads(x) for x in (tmp_path / "log.jsonl").read_text().splitlines()]
     assert [(r["name"], r["steps"], r["taught"]) for r in rows] == [("one", 4, True), ("two", 4, False)]
+
+
+def test_a_critic_whose_estimates_cannot_be_written_has_not_learned_from_the_games(tmp_path, monkeypatch):
+    from tools.critic import main
+    s = _suite()
+    args = ["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", f"one={s.paths[0].parent}"]
+
+    def full(*_a, **_k):
+        raise OSError("no room on the disk")
+    with monkeypatch.context() as m:
+        m.setattr("tools.critic.np.savez", full)
+        with pytest.raises(OSError):
+            main(args)
+    assert not list(tmp_path.glob("*.pt"))                  # so the next start reads them as if for the first time
+    main(args)
+    assert (tmp_path / "one.npz").exists() and (tmp_path / "critic.pt").exists()
 
 
 def test_a_critic_may_go_on_with_another_distance_for_the_hexes_it_reads_again(tmp_path):

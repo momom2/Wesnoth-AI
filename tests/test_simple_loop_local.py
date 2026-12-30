@@ -35,6 +35,7 @@ class FakeTools:
         self.elo = elo or (lambda step: (0.0, 10.0))
         self.norm = norm or (lambda k: 1.0)
         self.fail = dict(fail or {})
+        self.stood = None                       # what the last critic found in its folder
 
     def tools(self):
         return [cmd[0] for _, cmd in self.calls]
@@ -58,6 +59,7 @@ class FakeTools:
         if tool == "tools/critic.py":
             d = Path(arg("--out"))
             d.mkdir(parents=True, exist_ok=True)
+            self.stood = sorted(p.name for p in d.iterdir())
             for name in ("critic.pt", "state.pt", "games.npz"):
                 (d / name).write_text(f"{name} of {d.parent.name}", encoding="utf-8")
             (d / "log.jsonl").write_text(json.dumps({"name": "games", "steps": 5 * int(d.parent.name.split("_")[1])}) + "\n",
@@ -226,7 +228,8 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
 def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_path):
     """Under --critic each round's critic starts from the round before's, the
     first from the one named, and the pass weighs by what it wrote. Of the
-    critics the last round's stays, and every round's estimates."""
+    critics the last round's stays, and every round's estimates. One cut short,
+    which may have learned from the round's games, leaves nothing to go on from."""
     taught = tmp_path / "taught"
     taught.mkdir()
     for name in ("critic.pt", "state.pt"):
@@ -237,8 +240,12 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
     with pytest.raises(sl.RunFailed, match="critic"):
         loop.run()
     (loop.out / "STOP").unlink()
+    (loop.out / "round_0002" / "critic").mkdir()
+    for name in ("critic.pt", "state.pt", "games.npz"):
+        (loop.out / "round_0002" / "critic" / name).write_text("cut short", encoding="utf-8")
     again = FakeTools()
     assert _loop(tmp_path, again, "--max-rounds", "2", "--critic", str(taught)).run() == 0
+    assert again.stood == []
     assert [name for name, _ in again.calls][:3] == ["round 2 critic", "round 2 pass", "round 2 step"]
     first, second = dict(fake.calls)["round 1 critic"], dict(again.calls)["round 2 critic"]
     one, two = loop.out / "round_0001", loop.out / "round_0002"

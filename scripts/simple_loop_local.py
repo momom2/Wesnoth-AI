@@ -458,6 +458,8 @@ class Loop:
         part = f"r{k:04d}_critic"
         t_critic, critic = time.time(), d / "critic"
         if self.a.critic is not None and not self.steps.done(part):
+            for left in critic.glob("*"):       # by one cut short, which may have learned from these very games: it begins again
+                left.unlink()
             before = round_dir(self.out, k - 1) / "critic"
             cmd = (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
                     "--out", str(critic), "--lam", str(self.a.critic_lam), "--lr", str(self.a.critic_lr),
@@ -704,7 +706,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                          "the network is, by those games' results (a change is a numbered departure)")
     ap.add_argument("--critic", type=Path, default=None, metavar="DIR",
                     help="a critic's estimates weigh the pass's decisions in the players' place, and it learns from each round's "
-                         "games (tools/critic.py, which wrote DIR, the one it starts from; a change is a numbered departure)")
+                         "games: the one that tools/critic.py left in DIR, in the first round that has a critic, and after it "
+                         "always the round before's (a numbered departure)")
     ap.add_argument("--critic-lam", type=float, default=0.95, help="the lambda of the returns that the critic is taught")
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",

@@ -32,7 +32,8 @@ never comes from that game's own result. By those the learning pass weighs a
 round's decisions (tools/pg_game_pass.py --critic-estimates;
 scripts/simple_loop_local.py --critic runs both). A set marked `read:` is read and
 not taught. RUN/critic.pt and state.pt, its optimizer's, are written after each
-set, before the set's own file, and a set whose file stands is not gone over again.
+set, right before the set's own file gets its name, and a set whose file stands is
+not gone over again.
 """
 from __future__ import annotations
 
@@ -58,6 +59,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from scripts.local_machine import put_in_place  # noqa: E402
 from tools.decided_games import worth  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
@@ -111,14 +113,16 @@ class OpenGame:
 def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False):
     """The board of `cs` as the side to move would see it with the fog off,
     the other side's faction told: a RawEncoded without masks. `over`: as the
-    end of its turn leaves it, with nothing more that a unit of its could do."""
+    end of its turn leaves it, with nothing more that a unit of its could do.
+    One that has not moved keeps its moves: it will rest, and heal by that."""
     fork = cs.fork()
     at = fork.core.globals_export()
     fork.core.set_globals({**at, "fog_on": False})
     if over:
         for u in fork.core.units_export():
             if u["side"] == at["current_side"]:
-                fork.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
+                rests = u["current_moves"] == u["max_moves"]
+                fork.core.update_unit(u["id"], {"current_moves": u["max_moves"] if rests else 0, "has_attacked": True})
     raw = fork.encode_raw(type_to_id=types, faction_to_id=factions, unit_row_version=unit_row_version, **ENCODING)
     told = np.zeros_like(raw.their_faction_probs)
     told[raw.their_faction_id] = 1.0
@@ -340,7 +344,7 @@ class Critic:
                            ({"moments": moments, "steps": self.steps, "scale": dataclasses.asdict(self.scale)}, "state.pt")):
             part = out / (name + ".part")
             torch.save(what, part)
-            part.replace(out / name)
+            put_in_place(part, out / name)
 
     def take_up(self, state: Dict) -> None:
         """Goes on from a `state.pt` whose weights the critic already has."""
@@ -383,8 +387,6 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
                     log.info("%s: %d of %d games, %d decisions in %.0f s; squared error %.4f, the players' %.4f", out.stem, i + 1,
                              len(order), sum(r["decisions"] for r in rows), time.time() - begun,
                              *(sum(r[k] for r in rows[-10:]) / sum(r["decisions"] for r in rows[-10:]) for k in ("se", "own_se")))
-    if teach:
-        critic.save(out.parent)
     names = sorted(seen)
     critic_, after = np.concatenate([seen[n][0] for n in names], axis=1)
     sizes = [len(seen[n][1]) for n in names]
@@ -393,7 +395,9 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
              game=np.repeat(np.arange(len(names), dtype=np.int32), sizes),
              index=np.concatenate([np.arange(n, dtype=np.int32) for n in sizes]),
              side=np.concatenate([seen[n][1] for n in names]))
-    part.replace(out)
+    if teach:
+        critic.save(out.parent)
+    put_in_place(part, out)
     first = [r for r in rows if r["sweep"] == 0]
     n, readings = (sum(r[k] for r in first) for k in ("decisions", "readings"))
     done = {"folders": [str(d) for d in folders], "taught": teach, "games": len(names), "decisions": n, "steps": critic.steps,
