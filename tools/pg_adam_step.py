@@ -15,7 +15,8 @@ refused.
 Where the pass made the policy's natural step (`step` in grad.pt;
 tools/pg_game_pass.py, --natural-kl), the policy's parameters take that in
 Adam's place, and the value and belief heads, which learn from losses of
-their own, keep Adam at --lr.
+their own, keep Adam at --lr. Where the pass taught the value head
+(`value_step`; --value-sweeps), that head takes what the teaching moved.
 
 Refused (exit 3, nothing written): a gradient or a natural step that is
 not finite, one of another checkpoint or of other parameters, a state that
@@ -138,14 +139,19 @@ def adam_step(checkpoint: Path, grad_path: Path, state_path: Optional[Path], lr:
     if natural is not None and (set(natural) != {n for n in names if group_of(n) not in OWN_LOSS}
                                 or not all(bool(torch.isfinite(d).all()) for d in natural.values())):
         raise StepRefused("the pass's natural step is not finite, or not the policy's parameters'")
+    value = grad.get("value_step")
+    if value is not None and (set(value) != {n for n in names if group_of(n) == "value_head"}
+                              or not all(bool(torch.isfinite(d).all()) for d in value.values())):
+        raise StepRefused("what the pass taught the value head is not finite, or not that head's parameters'")
+    given = {**(natural or {}), **(value or {})}
     ck = torch.load(checkpoint, map_location="cpu", weights_only=True)
     before = {n: p.detach().clone() for n, p in named}
     for n, p in named:
         p.grad = total[n].to(p.dtype)
     optimizer.step()
     for n, p in named:
-        if natural is not None and n in natural:
-            p.data.copy_(before[n] + natural[n])
+        if n in given:
+            p.data.copy_(before[n] + given[n])
     step += 1
     update = {n: p.detach() - before[n] for n, p in named}
     total_sums, update_sums = squares(total), squares(update)

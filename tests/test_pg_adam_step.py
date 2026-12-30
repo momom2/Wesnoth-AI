@@ -152,6 +152,28 @@ def test_a_gradient_or_a_state_that_does_not_belong_is_refused_and_nothing_writt
     assert not (tmp_path / "pi2.pt").exists()
 
 
+def test_the_value_head_takes_what_the_pass_taught_it(tmp_path):
+    """`value_step` in Adam's place for the value head alone; one that is not finite, or not that head's, is refused."""
+    from tools.pg_adam_step import StepRefused, adam_step
+    pi0 = _network(tmp_path)
+    g_path, total = _grad(tmp_path, pi0, 1)
+    grad = torch.load(g_path, weights_only=True)
+    grad["value_step"] = {n: torch.randn_like(g) for n, g in total.items() if n.startswith("model.value_head")}
+    torch.save(grad, tmp_path / "taught.pt")
+    paths = tmp_path / "pi1.pt", tmp_path / "adam1.pt"
+    adam_step(pi0, tmp_path / "taught.pt", None, LR, *paths)
+    adam_step(pi0, g_path, None, LR, tmp_path / "plain.pt", tmp_path / "plain_adam.pt")
+    before, after, plain = (_parameters(p) for p in (pi0, paths[0], tmp_path / "plain.pt"))
+    for n in total:
+        want = before[n] + grad["value_step"][n] if n in grad["value_step"] else plain[n]
+        assert torch.equal(after[n], want), n
+    some = next(iter(grad["value_step"]))
+    for spoil in (lambda d: {**d, some: d[some] * float("nan")}, lambda d: {n: x for n, x in d.items() if n != some}):
+        torch.save({**grad, "value_step": spoil(grad["value_step"])}, tmp_path / "bad.pt")
+        with pytest.raises(StepRefused, match="taught the value head"):
+            adam_step(pi0, tmp_path / "bad.pt", None, LR, tmp_path / "bad_pi.pt", tmp_path / "bad_adam.pt")
+
+
 def test_a_changed_learning_rate_takes_effect_on_a_carried_state(tmp_path):
     """The step's learning rate is this step's, whatever the state was saved
     with: the same gradient at ten times the rate moves ten times as far."""

@@ -1444,13 +1444,16 @@ class WesnothModel(nn.Module):
         """This network's heads on arguments `keeping_head_inputs` kept."""
         return self._heads(**inputs)
 
+    def value_rows(self, inputs: dict) -> torch.Tensor:
+        """The rows [B, d] that the value head reads, from arguments
+        `keeping_head_inputs` kept: the trunk's global row, detached."""
+        return self._value_input(inputs["global_ctx"].detach().squeeze(1), inputs["material"])
+
     def value_logits_detached(self, inputs: dict) -> torch.Tensor:
-        """The value head's logits [B, K] on arguments `keeping_head_inputs`
-        kept, the trunk's global row detached: a loss on them trains the
-        value head (and the material projection) and nothing below it
-        (tools/pg_game_pass.py)."""
-        g = inputs["global_ctx"].detach().squeeze(1)
-        return self.value_head(self._value_input(g, inputs["material"]))
+        """The value head's logits [B, K] on `value_rows`: a loss on them
+        trains the value head (and the material projection) and nothing
+        below it (tools/pg_game_pass.py)."""
+        return self.value_head(self.value_rows(inputs))
 
     def _heads(self, actor_ctx, hex_ctx, global_ctx, actor_kind, sizes,
                unit_ctx, material: Optional[torch.Tensor] = None,

@@ -49,7 +49,10 @@ One round is one optimizer step:
    with the policy's Fisher matrix, each over as many game-sides as
    --natural-games games have, its length read on as many more, the past
    selves' sides first, from which the gradient has nothing
-   (tools/pg_game_pass.py). The value head keeps Adam. A gradient that is
+   (tools/pg_game_pass.py). The value head keeps Adam, or under
+   --value-sweeps the pass teaches it at its end, that many times over the
+   decisions of the games against itself, on their lambda-returns at
+   --value-lam (wesnoth_ai/value_teaching.py). A gradient that is
    not finite stops the run.
 
 Before the first round and after every --match-every rounds,
@@ -117,8 +120,8 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --opponent-edge, --recompute-layers-from,
---turn-rows, --rows-under and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
+other options may change, --lam, --both-estimates, --opponent-edge, --value-sweeps, --value-lam,
+--recompute-layers-from, --turn-rows, --rows-under and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
@@ -454,6 +457,8 @@ class Loop:
                     "--lam", str(self.a.lam)]
                    + (["--both-estimates"] if self.a.both_estimates else [])
                    + (["--opponent-edge"] if self.a.opponent_edge else [])
+                   + (["--value-sweeps", str(self.a.value_sweeps), "--value-lam", str(self.a.value_lam)]
+                      if self.a.value_sweeps else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
                       if self.a.recompute_layers_from is not None else [])
                    + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
@@ -504,6 +509,7 @@ class Loop:
                     **({"natural": step["natural"]} if step.get("natural") else {}),
                     "value_cross_entropy": reading["value"]["cross_entropy"],
                     "value_squared_error": reading["value"]["squared_error"],
+                    **({"value_taught": reading["value"]["taught"]} if reading["value"].get("taught") else {}),
                     "pass_decisions_per_second": reading["rate"]["decisions_per_second"],
                     "peak_memory_mb": reading["peak_memory_mb"],
                     "overflows": (reading["loss_scale"] or {}).get("overflows"),
@@ -668,6 +674,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--opponent-edge", action="store_true",
                     help="in a round's games against a past self the pass's value estimates know how much better than it "
                          "the network is, by those games' results (a change is a numbered departure)")
+    ap.add_argument("--value-sweeps", type=int, default=0, metavar="N",
+                    help="each round teaches the value head by many steps, N times over the decisions of its games against "
+                         "itself, and --lr does not move it (0: one step at --lr; a change is a numbered departure)")
+    ap.add_argument("--value-lam", type=float, default=0.95,
+                    help="with --value-sweeps: the lambda of the returns it is taught (1: the bare results; a change is a "
+                         "numbered departure)")
     ap.add_argument("--games", type=int, default=GAMES)
     ap.add_argument("--past-games", type=int, default=PAST_GAMES)
     ap.add_argument("--past-from", type=Path, default=None, metavar="POOL",
@@ -741,8 +753,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error(f"a round's games must fit its seeds ({PAST_SEED_OFFSET} and {ROUND_SEEDS - PAST_SEED_OFFSET})")
     if not args.lr > 0:
         ap.error("--lr must be positive")
-    if not 0.0 <= args.lam <= 1.0:
-        ap.error("--lam must lie in 0..1")
+    if not (0.0 <= args.lam <= 1.0 and 0.0 <= args.value_lam <= 1.0) or args.value_sweeps < 0:
+        ap.error("--lam and --value-lam must lie in 0..1, and --value-sweeps is 0 at least")
+    if args.value_sweeps and not args.both_estimates:
+        ap.error("--value-sweeps goes with --both-estimates: the returns are over the mean that the lesson reads")
     if args.past_from is not None and not all(Path(m["checkpoint"]).is_file() for m in _read_json(args.past_from, [{"checkpoint": ""}])):
         ap.error("--past-from names a file like pool.json, whose networks are all there")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
@@ -783,7 +797,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"{f' and a natural step of KL {args.natural_kl:g} for the policy' if args.natural_kl else ''}"
                   f", lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
-                  f"{' that know the opponent' if args.opponent_edge else ''}, "
+                  f"{' that know the opponent' if args.opponent_edge else ''}"
+                  f"{f' and are taught {args.value_sweeps} times a round at lambda {args.value_lam:g}' if args.value_sweeps else ''}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), "
                   + (f"ended at an estimate of {args.stop_decided:g} but for {args.play_out:g} of them, "

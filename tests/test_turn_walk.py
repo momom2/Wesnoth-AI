@@ -152,6 +152,71 @@ def test_the_walk_back_over_the_memories_the_play_kept_is_the_same_gradient(game
     assert whole["norm_by_group"]["memory_write"] > 0 and len(walked["groups"]) == 4
 
 
+def test_the_value_head_is_taught_on_what_it_read_in_the_play(games, tmp_path):
+    """Under --value-sweeps the rows that the pass keeps give the estimates that the play logged, decision by decision,
+    whichever way the group is walked; the policy's gradient stays as it was; and the step tool adds what the teaching
+    moved to the value head."""
+    import tools.pg_game_pass as pgp
+    from test_pg_game_pass import _flat
+    from tools.pg_adam_step import adam_step
+    from tools.pg_positions import positions_of, read_record
+    from wesnoth_ai.value_teaching import _expectation
+    played, records, z = games
+    alike = dict(lam=0.95, both_estimates=True, streams=2)
+    plain, held = _pass(played, records, **alike), {}
+    keep = pgp.GamePass._teach_value
+    for config in ({}, {"recompute": True, "rows": 1}, {"played_memories": True}):
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(pgp.GamePass, "_teach_value", lambda self, read: held.update(read=read, z=self.z) or keep(self, read))
+            got = _pass(played, records, value_sweeps=2, value_lam=0.95, value_lr=1e-3, **{**alike, **config})
+        names = [n for n in plain["names"] if not n.startswith("model.value_head")]
+        near = 1e-3 if "played_memories" in config else 1e-5
+        assert float((_flat(got["total"], names) - _flat(plain["total"], names)).norm()) < near * float(_flat(plain["total"], names).norm())
+        assert len(held["read"]) == 4 and held["z"] == got_z(z)
+        for game, path in records.items():
+            for side, rows in positions_of(read_record(path), *played.vocab, game=game).sides.items():
+                kept = held["read"][f"{side} {game}"]
+                assert kept["places"].tolist() == [p.index for p in rows]
+                read = _expectation(played.model.value_head(kept["rows"].float()), played.model._value_atoms)
+                assert torch.allclose(read, torch.tensor([p.v for p in rows], dtype=torch.float32), rtol=0, atol=2e-3)
+    assert set(got["value_step"]) == {n for n in got["names"] if n.startswith("model.value_head")}
+    assert got["value"]["taught"]["decisions"] == got["decisions"] and got["value"]["taught"]["moved"] > 0
+    pgp.save_grad(got, tmp_path / "grad.pt")
+    adam_step(played.checkpoint, tmp_path / "grad.pt", None, 1e-3, tmp_path / "pi.pt", tmp_path / "adam.pt")
+    old, new = (torch.load(p, map_location="cpu", weights_only=True)["model_state"] for p in (played.checkpoint, tmp_path / "pi.pt"))
+    for n, d in got["value_step"].items():
+        assert torch.allclose(new[n[len("model."):]] - old[n[len("model."):]], d, rtol=0, atol=1e-6) and float(d.abs().max()) > 0
+
+
+def got_z(z):
+    """The results by the pass's own names of the game-sides."""
+    from wesnoth_ai.sequence_streams import GameSide
+    return {GameSide(*side): result for side, result in z.items()}
+
+
+def test_a_stopped_pass_teaches_the_value_head_what_the_whole_one_does(games, tmp_path, monkeypatch):
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    played, records, _ = games
+    config = GamePassConfig(lam=0.95, both_estimates=True, value_sweeps=2, streams=1, group_decisions=1)
+    whole = GamePass(played.checkpoint, records, CPU, config).run()
+    stopped, partial = GamePass(played.checkpoint, records, CPU, config), tmp_path / "grad.partial.pt"
+    compute, taken = stopped._group_gradient, []
+
+    def stopping(group):
+        if len(taken) == 3:
+            raise InterruptedError
+        taken.append(group)
+        return compute(group)
+
+    monkeypatch.setattr(stopped, "_group_gradient", stopping)
+    with pytest.raises(InterruptedError):
+        stopped.run(partial, save_every_s=0.0)
+    stopped.loader.close()
+    again = GamePass(played.checkpoint, records, CPU, config).run(partial)
+    assert len(whole["groups"]) == 4 and torch.load(partial, weights_only=True)["done"] == 3
+    assert all(torch.equal(d, whole["value_step"][n]) for n, d in again["value_step"].items())
+
+
 def test_a_pass_that_should_draw_rows_says_so_where_the_kernels_do_not_run(games):
     played, records, _ = games
     with pytest.raises(RuntimeError, match="no row was drawn"):
