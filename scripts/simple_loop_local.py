@@ -25,6 +25,11 @@ One round is one optimizer step:
    decided, but for a share of them (tools/decided_games.py); a warning
    in warnings.log says when the games played on show those estimates to be
    surer than they are right.
+   Under --critic, tools/critic.py then goes over the round's games with a
+   critic: a network that training alone uses, which sees the whole board,
+   says at every decision who is winning, and learns from the game after it
+   has said so. It goes on from round to round, from the one that --critic
+   names.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -33,7 +38,8 @@ One round is one optimizer step:
    counting for --lam times the one before it (generalised advantage
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
-   side's latest one, sign turned. Under --opponent-edge the estimates of
+   side's latest one, sign turned; under --critic it is the critic's alone.
+   Under --opponent-edge the estimates of
    the games against a past self know how much better than it the network
    is, by those games' results. Under --played-memories the
    play keeps the memory each decision read (tools/memory_log.py), and the
@@ -120,14 +126,14 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --opponent-edge, --value-sweeps, --value-lam,
+other options may change, --lam, --both-estimates, --opponent-edge, --critic, --value-sweeps, --value-lam,
 --recompute-layers-from, --turn-rows, --rows-under and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
-games_past/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
+games_past/, critic/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
 round), warnings.log, runner.log. Kept: every pool member's checkpoint and
 the latest KEEP_LATEST rounds'; a round's grad.pt and the memories its
-play kept go when its step is done, the optimizer's state when the next
-round's is.
+play kept go when its step is done, the optimizer's state and the critic
+when the next round's is. Of a critic its estimates stay.
 
 Exit 0 at --max-rounds, 2 on a STOP file, 5 on a display-driver reset or a
 failed tool, 6 on the kill criterion.
@@ -370,15 +376,17 @@ class Loop:
             if self.driver.settle(self.driver_quiet_s, self.poll_s, self.stop_asked):
                 raise Stopped(f"STOP found while the display driver settled after {name}")
 
-    def pass_guard(self, k: int) -> GuardedTool:
-        """The runner of round k's pass under --copies-in-queue
-        (scripts/unwaited.py; module docstring, "The wait for the card").
-        The pass logs a line a group, so the round's log grows with each."""
+    def guard(self, k: int, unit: str) -> Optional[Callable[[], GuardedTool]]:
+        """What makes the runner of round k's pass, or of its critic, under
+        --copies-in-queue (scripts/unwaited.py; module docstring, "The wait
+        for the card"); None without. The tool logs a line for each `unit`
+        of its work, so the round's log grows with it."""
         path = self.out / f"round_{k:04d}.log"
-        return GuardedTool(self.waits, self.runner, self.resets, self.sure_resets,
-                           progress=lambda: path.stat().st_size if path.exists() else None, unit="group",
-                           did="finished", stall_min=self.pass_stall_min, ordinary=(0,), own_stops=(PASS_REFUSED,),
-                           driver=self.driver, settle_s=self.settle_s)
+        return None if not self.waits.flag else lambda: GuardedTool(
+            self.waits, self.runner, self.resets, self.sure_resets,
+            progress=lambda: path.stat().st_size if path.exists() else None, unit=unit,
+            did="finished", stall_min=self.pass_stall_min, ordinary=(0,), own_stops=(PASS_REFUSED,),
+            driver=self.driver, settle_s=self.settle_s)
 
     def fail(self, why: str) -> None:
         write_stop(self.out, why)
@@ -444,12 +452,27 @@ class Loop:
             self.play(k, sets)
             self.steps.mark(part)
         play_s = time.time() - t_play
+        dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
+
+        part = f"r{k:04d}_critic"
+        t_critic, critic = time.time(), d / "critic"
+        if self.a.critic is not None and not self.steps.done(part):
+            before = round_dir(self.out, k - 1) / "critic"
+            cmd = (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
+                    "--out", str(critic), "--lam", str(self.a.critic_lam), "--lr", str(self.a.critic_lr),
+                    "--rows-under", str(self.a.critic_rows_under), "--workers", str(self.a.pass_workers)]
+                   + self.waits.options() + ["games=" + ",".join(dirs)])
+            rc = self.gpu_tool(f"round {k} critic", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
+                               guard=self.guard(k, "ten steps"))
+            if rc != 0:
+                self.fail(f"round {k}'s critic ended rc={rc}")
+            self.steps.mark(part)
+        critic_s = time.time() - t_critic
 
         part = f"r{k:04d}_pass"
         grad = d / "grad.pt"
         t_pass = time.time()
         if not self.steps.done(part):
-            dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
             before = round_dir(self.out, k - 1) / "grad.json"
             cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
                     "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
@@ -457,6 +480,7 @@ class Loop:
                     "--lam", str(self.a.lam)]
                    + (["--both-estimates"] if self.a.both_estimates else [])
                    + (["--opponent-edge"] if self.a.opponent_edge else [])
+                   + (["--critic-estimates", str(critic / "games.npz")] if self.a.critic is not None else [])
                    + (["--value-sweeps", str(self.a.value_sweeps), "--value-lam", str(self.a.value_lam)]
                       if self.a.value_sweeps else [])
                    + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
@@ -469,8 +493,7 @@ class Loop:
                        "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
                    + self.waits.options())
             rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
-                               own=(0, PASS_REFUSED),
-                               guard=(lambda: self.pass_guard(k)) if self.waits.flag else None)
+                               own=(0, PASS_REFUSED), guard=self.guard(k, "group"))
             if rc != 0:
                 self.fail(f"round {k}'s pass ended rc={rc}"
                           + (": an exact check failed (round log)" if rc == PASS_REFUSED else ""))
@@ -500,6 +523,8 @@ class Loop:
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
                     **({"opponents": weight["opponents"]} if weight.get("opponents") else {}),
+                    **({"critic": json.loads((critic / "log.jsonl").read_text(encoding="utf-8").splitlines()[-1])}
+                       if weight.get("critic") else {}),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],
@@ -514,7 +539,8 @@ class Loop:
                     "peak_memory_mb": reading["peak_memory_mb"],
                     "overflows": (reading["loss_scale"] or {}).get("overflows"),
                     **({"decided": tally(d.glob("games_*/game_*.json"))} if self.a.stop_decided else {}),
-                    "play_seconds": round(play_s), "pass_seconds": round(pass_s), "warning": why}
+                    "play_seconds": round(play_s), "pass_seconds": round(pass_s), "warning": why,
+                    **({"critic_seconds": round(critic_s)} if self.a.critic is not None else {})}
             rounds = self.progress()
             if not any(p["round"] == k for p in rounds):     # a step run again writes no second line
                 _write_whole(self.out / "progress.jsonl", "".join(json.dumps(p) + "\n" for p in [*rounds, line]))
@@ -530,14 +556,15 @@ class Loop:
 
     def prune(self, done: int) -> None:
         """What a finished round no longer needs: its gradient and the
-        memories its play kept, the optimizer's state of the round before,
-        and the checkpoints `prunable` names. Windows refuses to delete a
+        memories its play kept, the optimizer's state and the critic of the
+        round before, and the checkpoints `prunable` names. Windows refuses to delete a
         file another program has open (a virus scanner, for one): it is
         left for the prune of the next rounds, which go over the same."""
         old = [round_dir(self.out, k) / "pi.pt" for k in prunable(done, [m["step"] for m in self.pool()])]
         for k in range(max(0, done - KEEP_LATEST - 1), done + 1):
             d = round_dir(self.out, k)
-            old += [d / "grad.pt", *d.glob(PLAYED_MEMORIES)] + ([d / "adam.pt"] if k < done else [])
+            old += [d / "grad.pt", *d.glob(PLAYED_MEMORIES)]
+            old += [d / "adam.pt", *(d / "critic").glob("*.pt")] if k < done else []
         refused = []
         for path in old:
             try:
@@ -674,6 +701,13 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--opponent-edge", action="store_true",
                     help="in a round's games against a past self the pass's value estimates know how much better than it "
                          "the network is, by those games' results (a change is a numbered departure)")
+    ap.add_argument("--critic", type=Path, default=None, metavar="DIR",
+                    help="a critic's estimates weigh the pass's decisions in the players' place, and it learns from each round's "
+                         "games (tools/critic.py, which wrote DIR, the one it starts from; a change is a numbered departure)")
+    ap.add_argument("--critic-lam", type=float, default=0.95, help="the lambda of the returns that the critic is taught")
+    ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
+    ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",
+                    help="the critic's way back goes over drawn rows, as the pass's with --rows-under (0: over every row)")
     ap.add_argument("--value-sweeps", type=int, default=0, metavar="N",
                     help="each round teaches the value head by many steps, N times over the decisions of its games against "
                          "itself, and --lr does not move it (0: one step at --lr; a change is a numbered departure)")
@@ -757,6 +791,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--lam and --value-lam must lie in 0..1, and --value-sweeps is 0 at least")
     if args.value_sweeps and not args.both_estimates:
         ap.error("--value-sweeps goes with --both-estimates: the returns are over the mean that the lesson reads")
+    if args.critic is not None and not (args.critic / "critic.pt").is_file():
+        ap.error("--critic names a folder that tools/critic.py wrote")
+    if not (0.0 <= args.critic_lam <= 1.0 and args.critic_lr > 0 and args.critic_rows_under >= 0):
+        ap.error("--critic-lam must lie in 0..1, --critic-lr be positive, and --critic-rows-under is 0 at least")
     if args.past_from is not None and not all(Path(m["checkpoint"]).is_file() for m in _read_json(args.past_from, [{"checkpoint": ""}])):
         ap.error("--past-from names a file like pool.json, whose networks are all there")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
@@ -798,6 +836,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f", lambda {args.lam:g}"
                   f"{' over both sides estimates' if args.both_estimates else ''}"
                   f"{' that know the opponent' if args.opponent_edge else ''}"
+                  f"{f', the lesson by the critic of {args.critic}' if args.critic is not None else ''}"
                   f"{f' and are taught {args.value_sweeps} times a round at lambda {args.value_lam:g}' if args.value_sweeps else ''}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), "
