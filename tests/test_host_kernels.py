@@ -166,6 +166,50 @@ def a_player_and_a_pass_compute_the_rows_alike():
     assert all(torch.allclose(torch.cat(g), w, atol=6e-3, rtol=0) for g, w in zip(got, want))
 
 
+def a_pass_tells_the_trunks_gradient_apart():
+    """With the parts recorded (wesnoth_ai/gradient_parts.py) the pass's gradient is the same up to rounding, and the parts by
+    kind of row and by stretch of the game add up to it; each row is of one kind, and the side's own units are its own."""
+    import tempfile
+    from helpers import pg_games
+    from test_pg_game_pass import with_results
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from wesnoth_ai.gradient_parts import KINDS, GradientParts
+    from wesnoth_ai.model_output import TokenKind
+    seen = []
+
+    class Watched(GradientParts):
+        def read(self, layout, raws, turn):
+            super().read(layout, raws, turn)
+            hexes, own, others, rest = ([] if r is None else r.tolist() for r in self.rows)
+            assert sorted(hexes + own + others + rest) == list(range(len(layout.kind)))
+            assert all((layout.kind[r] == k).all() for r, k in ((hexes, TokenKind.HEX), (own + others, TokenKind.UNIT)))
+            before = sum(r.hex_xs.shape[0] for r in raws)                         # the tokens: every hex, then the units
+            ours = [side == 0 for r in raws for side in r.unit_side_ids]
+            assert [ours[layout.src[r] - before] for r in own + others] == [True] * len(own) + [False] * len(others)
+            seen.append((len(own), len(others), self.stretch, turn))
+
+    with (host_kernels.mock.patch.dict(pg_games.TINY_ARCH, d_model=128, num_heads=4, d_ff=256), host_kernels.on_the_host(),
+          tempfile.TemporaryDirectory() as folder):
+        played = pg_games.played_turn_games(1)
+        records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), Path(folder) / "games")
+        results = []
+        for parts in (None, Watched(CPU)):
+            made = GamePass(played.checkpoint, records, CPU, GamePassConfig(lam=0.95, streams=8, played_memories=True))
+            made.autocast = made.turns.autocast = torch.float16
+            made.parts = parts
+            results.append(made.run())
+    plain, told = (r["total"] for r in results)
+    assert all(torch.allclose(told[n], g, rtol=1e-4, atol=1e-6 * float(g.abs().max())) for n, g in plain.items())
+    summary = parts.summary(results[1]["game_sides"])
+    assert {kind for _, kind in summary["parts"]} == set(range(len(KINDS))) and all(a and b for a, b, *_ in seen)
+    assert {turn >= 3 for *_, turn in seen} == {stretch > 0 for _, _, stretch, _ in seen}
+    names = {n for part in summary["parts"].values() for n in part}
+    assert len(names) == 4 * len(played.model.encoder.layers) and names <= set(plain)
+    for n in names:
+        added = sum(part[n].float() * summary["scales"][key][n] for key, part in summary["parts"].items() if n in part)
+        assert (added - plain[n]).norm() < 1e-3 * plain[n].norm(), n
+
+
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
     t = hip_turns.fixed_turns(32, CPU, seed=1)
     assert hip_turns.tables_of(t.lives, 32).forward.table[-1, 3] % 2, "the last list ends with one row of a pair"
@@ -235,7 +279,8 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
-                                   a_player_and_a_pass_compute_the_rows_alike], ids=lambda f: f.__name__)
+                                   a_player_and_a_pass_compute_the_rows_alike, a_pass_tells_the_trunks_gradient_apart],
+                         ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):
     done = _run(check, tmp_path)
     assert done.returncode == 0, f"{done.returncode}: {done.stderr[-3000:]}"

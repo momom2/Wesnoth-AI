@@ -19,6 +19,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.autograd.function import once_differentiable
 
+from wesnoth_ai import gradient_parts
 from wesnoth_ai.attention_distance import DistanceTerm
 from wesnoth_ai.hip_trunk import TrunkKernels, pairs_for_gradients, pairs_for_rows, trunk_kernels
 from wesnoth_ai.hip_turns import _backward_for, _forward_for, _term, hip_turn_applies, hip_turn_backward_applies, tables_of
@@ -93,11 +94,11 @@ class _Layer:
     """A layer over whole turns: its kernels, its weights and what its attention reads."""
 
     def __init__(self, kernels: TrunkKernels, weights: LayerWeights, heads: int, eps: float, lives: TurnLives,
-                 places: Optional[torch.Tensor], distance: bool, recompute: bool):
+                 places: Optional[torch.Tensor], distance: bool, recompute: bool, number: int = 0):
         self.kernels, self.weights, self.eps, self.lives, self.places = kernels, weights, eps, lives, places
         self.shape = (heads, kernels.width // heads)
         self.attend, self.attend_back = (f(kernels.device, distance) for f in (_forward_for, _backward_for))
-        self.recompute = recompute
+        self.recompute, self.number = recompute, number
 
     def _attention(self, qkv: torch.Tensor, tab: Optional[torch.Tensor]) -> Tuple[torch.Tensor, torch.Tensor]:
         rows, (heads, d) = len(qkv), self.shape
@@ -136,7 +137,9 @@ class _Layer:
             torch.empty_like(lse), *dqkv.unbind(1), tables_of(self.lives, d), self.lives.codes, self.places, tab)
         dqkv = dqkv.view(rows, -1)
         dx = k.back(0, dqkv, w[0], du1)
-        weights, biases, norms = k.gradients((dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2))
+        sums = (dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2)
+        parts = gradient_parts.ACTIVE
+        weights, biases, norms = k.gradients(*sums) if parts is None else parts.gradients(self.number, k, *sums)
         return dx, dtable, [g for pair in zip(weights, biases) for g in pair] + [g for n in norms for g in n]
 
 
@@ -204,8 +207,8 @@ def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance:
         table = None if distance is None else distance.table
         places, _ = _term(table, None if distance is None else distance.places, x.view(rows, heads, width // heads))
         recompute = recompute_layers_from is not None and rows >= recompute_layers_from
-        for w, layer in zip(weights.layers, encoder.layers):
-            x = _TrunkLayer.apply(x, table, _Layer(kernels, w, heads, eps, index.life, places, table is not None, recompute),
+        for i, (w, layer) in enumerate(zip(weights.layers, encoder.layers)):
+            x = _TrunkLayer.apply(x, table, _Layer(kernels, w, heads, eps, index.life, places, table is not None, recompute, i),
                                   *_parameters(layer))
         return x.float()
     for w in weights.layers:

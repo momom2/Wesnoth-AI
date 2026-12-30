@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_pass import head_shapes  # noqa: E402
+from wesnoth_ai import gradient_parts  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import ChoiceBatch, Law, choices_of, law_kl, stage_choices, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
@@ -145,7 +146,10 @@ class TurnWalk:
         """`_step`'s arguments but for the memory, on the device."""
         layout = layout_of([x.rows for x in turns], self.slots, closing=closing)
         positions = [p for x in turns for p in x.positions]
-        staged = self.encoder.stage_raws([r for x in turns for r in x.rows.raws], device=self.device)
+        raws = [r for x in turns for r in x.rows.raws]
+        if gradient_parts.ACTIVE is not None:
+            gradient_parts.ACTIVE.read(layout, raws, turns[0].place)
+        staged = self.encoder.stage_raws(raws, device=self.device)
         batch = stage_actions(range(len(positions)), [p.masks for p in positions], [p.action for p in positions],
                               layout.A_max, layout.H_max, *head_shapes(self.model), self.device)
         w = to_device(torch.tensor([a for x in turns for a in x.weights]), self.device, pin=False)
