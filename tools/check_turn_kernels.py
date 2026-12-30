@@ -212,7 +212,7 @@ def time_batch(count: int, heads: int, d: int, distance: bool, device: torch.dev
     for _ in range(ROUNDS):
         for name, attention in attentions.items():
             best[name] = tuple(min(a, b) for a, b in zip(best[name], _call_ms(attention, leaves, turns.g, REPS)))
-    pairs = pairs_of(turns, d)
+    pairs = pairs_of(turns)
     print(f"{heads} heads of {d}, {'with' if distance else 'without'} the distance term, {count} turns of "
           f"{turns.cu_host[-1] / count:.0f} rows: {pairs.counted / pairs.total:.0%} of the pairs count")
     for i, (what, flops, computed) in enumerate((("forward", 4, pairs.forward), ("backward", 10, pairs.backward))):
