@@ -44,7 +44,7 @@ from wesnoth_ai.hip_turns import SPARE, Listed, every_row
 WIDE = 128                  # the outputs that a wave of a product computes, or of a sum over the rows: four a lane
 TILE = 20                   # the rows a wave of a product takes
 WAVES = 4                   # the waves of a product's work group
-ON_TILE = 8                 # the rows a wave takes of a product that leaves out the neurons that are off
+ON_TILE = 6                 # the rows a wave takes of a product that leaves out the neurons that are off
 _GRADIENT_WAVES = 4         # and of a weight gradient's, 16 outputs a wave
 _SUM_ROWS = 16              # the rows whose loads a sum over all of them sends out together
 _NORM_ROWS = 32             # the rows a wave of a norm takes, and of a draw's measure
