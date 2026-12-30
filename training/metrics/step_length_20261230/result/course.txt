@@ -1,0 +1,24 @@
+rounds agree at 15.5 Elo a root nat with steps of KL 0.003; Elo gained in 96 rounds
+  a nat costs  30: a step begins with 18.8, 1101 Elo to gain, best KL 0.0980 | 0.003:   86  0.006:  115  0.010:  140  0.015:  161  best:  225
+  a nat costs  50: a step begins with 21.0, 738 Elo to gain, best KL 0.0440 | 0.003:   89  0.006:  115  0.010:  134  0.015:  149  best:  165
+  a nat costs  70: a step begins with 23.2, 582 Elo to gain, best KL 0.0274 | 0.003:   92  0.006:  114  0.010:  129  0.015:  137  best:  140
+  a nat costs  89: a step begins with 25.2, 499 Elo to gain, best KL 0.0201 | 0.003:   94  0.006:  114  0.010:  125  0.015:  127  best:  128
+  a nat costs 100: a step begins with 26.5, 465 Elo to gain, best KL 0.0175 | 0.003:   95  0.006:  114  0.010:  122  0.015:  122  best:  124
+  a nat costs 120: a step begins with 28.6, 420 Elo to gain, best KL 0.0142 | 0.003:   98  0.006:  113  0.010:  118  0.015:  113  best:  118
+  a nat costs 134: a step begins with 30.2, 396 Elo to gain, best KL 0.0127 | 0.003:   99  0.006:  113  0.010:  115  0.015:  107  best:  116
+  a nat costs 150: a step begins with 31.9, 374 Elo to gain, best KL 0.0113 | 0.003:  101  0.006:  112  0.010:  111  0.015:  101  best:  114
+  a nat costs 182: a step begins with 35.4, 342 Elo to gain, best KL 0.0095 | 0.003:  104  0.006:  111  0.010:  105  0.015:   90  best:  112
+  a nat costs 220: a step begins with 39.6, 316 Elo to gain, best KL 0.0081 | 0.003:  106  0.006:  110  0.010:   99  0.015:   78  best:  111
+  a nat costs 260: a step begins with 44.0, 297 Elo to gain, best KL 0.0072 | 0.003:  109  0.006:  108  0.010:   93  0.015:   68  best:  112
+rounds agree at 15.5 Elo a root nat with steps of KL 0.003; Elo gained in 32 rounds
+  a nat costs  30: a step begins with 18.8, 1101 Elo to gain, best KL 0.0980 | 0.003:   30  0.006:   40  0.010:   49  0.015:   57  best:   87
+  a nat costs  50: a step begins with 21.0, 738 Elo to gain, best KL 0.0440 | 0.003:   31  0.006:   41  0.010:   49  0.015:   55  best:   64
+  a nat costs  70: a step begins with 23.2, 582 Elo to gain, best KL 0.0274 | 0.003:   33  0.006:   42  0.010:   49  0.015:   53  best:   56
+  a nat costs  89: a step begins with 25.2, 499 Elo to gain, best KL 0.0201 | 0.003:   34  0.006:   43  0.010:   48  0.015:   51  best:   52
+  a nat costs 100: a step begins with 26.5, 465 Elo to gain, best KL 0.0175 | 0.003:   35  0.006:   43  0.010:   48  0.015:   50  best:   50
+  a nat costs 120: a step begins with 28.6, 420 Elo to gain, best KL 0.0142 | 0.003:   37  0.006:   44  0.010:   48  0.015:   48  best:   49
+  a nat costs 134: a step begins with 30.2, 396 Elo to gain, best KL 0.0127 | 0.003:   38  0.006:   45  0.010:   48  0.015:   47  best:   48
+  a nat costs 150: a step begins with 31.9, 374 Elo to gain, best KL 0.0113 | 0.003:   39  0.006:   46  0.010:   48  0.015:   45  best:   48
+  a nat costs 182: a step begins with 35.4, 342 Elo to gain, best KL 0.0095 | 0.003:   41  0.006:   47  0.010:   47  0.015:   43  best:   48
+  a nat costs 220: a step begins with 39.6, 316 Elo to gain, best KL 0.0081 | 0.003:   44  0.006:   48  0.010:   47  0.015:   39  best:   49
+  a nat costs 260: a step begins with 44.0, 297 Elo to gain, best KL 0.0072 | 0.003:   46  0.006:   50  0.010:   46  0.015:   36  best:   50

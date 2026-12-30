@@ -1,0 +1,60 @@
+# How long a round's step may be: what the rounds' agreement says
+
+*Written on 2026-12-30 at 08:35, while the noise match below was being played and before its result was read.*
+
+A step along a round's lesson gains a sqrt(KL) - c KL Elo: a is the slope that it begins with, c what a nat of it costs, since nearly all
+of a step is noise. The best KL is (a / 2c)^2.
+
+## The slope had been read too low
+
+The gradients of a line's other rounds read a round's step (`docs/design_constants.md`, "The natural step's KL"). I had taken what they read
+for a. It is less, by just what the step's length costs:
+
+- a round after the step stands on it, and finds 2c sqrt(KL) less along it than the step began with;
+- a round before it is in the network that the step was made at. That network already has the earlier step's noise in it, and the new step
+  takes a part of it back. The two readings of a pair of rounds are equal.
+
+So a pair reads **a - 2c sqrt(KL)** on either side (`simulated_line.py`, `result/simulated_line.txt`: a line of 32 steps on a known
+quadratic with as many directions of noise as ours).
+
+**It is 0 for a step of the best length.** Rounds whose steps still agree with each other take steps that are too short; rounds that
+contradict each other take steps that are too long. That needs no price of noise, and costs a few products of stored gradients.
+
+| line | rounds | KL a step | the pairs read, Elo a root nat |
+|---|---|---|---|
+| `small_fifth` | 1 to 32 | 0.0030 | 12.6 ± 3.8 |
+| **the same without round 1's step** | 2 to 32 | 0.0030 | **15.5 ± 2.5** |
+| `small_main` | 1 to 21 | 0.0020, the last four 0.011 | 16.6 ± 2.5 |
+| `small_ends` | 1 to 20 | 0.0046 | 12.1 ± 8.2 |
+
+*Round 1's step* reads -85, and its readers scatter by 180 where those of any other step scatter by 20 to 44: nearly all of it lies in the
+input weights of the first layer's attention, along which a few rounds' gradients (2, 10, 11) are many times as large as the usual noise.
+The error of its reading is 32, not the 6 of the others, so it says little, and the line is read without it.
+
+**So this line's steps are too short,** whatever c is. By how much, c tells: at 182 Elo a nat the best KL is 0.0095 now, at 89 it is 0.020.
+
+## What a nat costs at this network: a match (registered before its result)
+
+182 ± 52 was read on networks of the old loop's level. `noise_net.py` makes one from this line: the steps of its rounds 3 to 32, half of
+them turned round at random, so that what they share cancels and their noise stays; the sum made 2.36 times as long and laid on round 32's
+network. Its KL is **0.510** a decision, on 14,310 decisions of round 32's games. (The 30 steps are orthogonal to each
+other, and the KL is what the sum of their own would be at that length: the measure is still quadratic there.)
+
+**The match:** that network against round 32's, 1,600 games, both sampling, seeds from 965,000: an error of 8.7 Elo, 17 Elo a nat.
+**My forecast:** -68 Elo, 134 a nat, between -45 and -92: the older reading, drawn down by what the line gained in games, 0.88 ± 0.21 Elo a
+round, where 182 a nat and the pairs together promise 1.40.
+
+**What it decides,** with the older reading weighed in by the two errors: the KL of the line's steps from round 33 on, the one that gains
+most over 96 rounds (`course.py`, `result/course.txt`):
+
+| a nat costs | KL a round | Elo in 96 rounds, against 0.003 |
+|---|---|---|
+| under 140 | 0.010 | 114 to 140 against 86 to 100 |
+| 140 to 240 | 0.006 | 109 to 112 against 100 to 107 |
+| over 240 | 0.003, as now | |
+
+0.010 is the most that is taken: the longest steps so far, the last four of `small_main`, had 0.011 to 0.012.
+
+**What judges the longer steps:** after round 64, 1,600 games against round 32's network, both sampling. At +9 or more the line goes on with
+them; under it the KL goes back to 0.003 and the cause is looked for. Read besides: the pairs of rounds 33 to 64. They must fall by 2c times the
+difference of the roots, 12 at 134 Elo a nat from 0.003 to 0.010, and tell c a third time.
