@@ -42,7 +42,7 @@ marked `read:` is read by the critic, the moves drawn beside too, and what it sa
 before and after each decision goes to RUN/NAME.npz (`estimates_in`, `beside_in`). By
 those the learning pass weighs a round's decisions (tools/pg_game_pass.py
 --critic-estimates). Any other set is learned from, its games in a drawn order, a step
-of Adam every --step-games games; its file holds what the learning network read of a
+of SOAP (wesnoth_ai/soap_after_adam.py) every --step-games games; its file holds what the learning network read of a
 game before the step that the game is part of. scripts/simple_loop_local.py --critic
 reads each round's games first and then learns from them: so a critic's word on a game
 never comes from that game's own result. RUN/critic.pt, the critic, and state.pt, what
@@ -86,6 +86,7 @@ from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
+from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -263,7 +264,8 @@ def returns_within(sizes: Sequence[int], lam: float) -> Tuple[np.ndarray, np.nda
 @dataclass(frozen=True)
 class CriticConfig:
     lam: float = 0.95
-    lr: float = 3e-5
+    lr: float = 3e-5                    # the vectors', and the first steps'
+    turned_lr: float = 1e-4             # the matrices', along the axes of their gradients (wesnoth_ai/soap_after_adam.py)
     average: float = 0.99               # what a step leaves of the mean of the weights before it; 0: no mean
     step_games: int = 16
     rows: int = ROWS                    # a forward's, at most
@@ -284,7 +286,7 @@ class Critic:
         self.fp16 = config.fp16 and device.type == "cuda"
         self.atoms = self.model._value_atoms.float()
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
-        self.opt = torch.optim.Adam(self.params, lr=config.lr, betas=(BETA1, BETA2), eps=EPS)
+        self.opt = SoapAfterAdam(self.params, config.lr, config.turned_lr, self.model.d_model, (BETA1, BETA2), EPS)
         self.scale, self.steps = LossScale(), 0
         self.mean: Optional[List[torch.Tensor]] = None
         self.averaged = 0
@@ -368,7 +370,7 @@ class Critic:
                            "ce": ce, "se": se}
 
     def teach(self, games: Sequence[OpenGame]) -> Tuple[List[List[np.ndarray]], Dict]:
-        """`walk` with a step of Adam after it, on the mean over the readings; the estimates are those before the step."""
+        """`walk` with a step after it, on the mean over the readings; the estimates are those before the step."""
         layers = len(self.model.encoder.layers)
         while True:
             scale = self.scale.scale if self.fp16 else 1.0
@@ -458,7 +460,8 @@ class Critic:
             self._hold([to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)])
         for i, moments in state["moments"].items():
             p = self.params[int(i)]
-            self.opt.state[p] = {k: to_device(v, p.device, pin=False) if v.shape == p.shape else v for k, v in moments.items()}
+            self.opt.state[p] = {k: to_device(v, p.device, pin=False) if torch.is_tensor(v) and k != "step" else v
+                                 for k, v in moments.items()}
         self.steps, self.scale = int(state["steps"]), LossScale(**state["scale"])
 
 
@@ -546,7 +549,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--sweeps", type=int, default=1, help="how many times it goes over a set it learns from")
     ap.add_argument("--games", type=int, default=0, help="of each set only so many (0: all)")
     ap.add_argument("--lam", type=float, default=CriticConfig.lam, help="the lambda of the returns that it is taught")
-    ap.add_argument("--lr", type=float, default=CriticConfig.lr, help="Adam's rate")
+    ap.add_argument("--lr", type=float, default=CriticConfig.lr, help="the rate of the vectors, and of a matrix's first steps")
+    ap.add_argument("--turned-lr", type=float, default=CriticConfig.turned_lr,
+                    help="the matrices' rate along the axes of their gradients (wesnoth_ai/soap_after_adam.py)")
     ap.add_argument("--average", type=float, default=CriticConfig.average, metavar="DECAY",
                     help="the critic is the running mean of the weights that learn, of which a step leaves this much (0: the weights "
                          "as the last step left them)")
@@ -573,7 +578,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     if not 0.0 <= a.average < 1.0:
         ap.error("--average lies from 0 to under 1")
-    config = CriticConfig(lam=a.lam, lr=a.lr, average=a.average, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under,
+    config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under,
                           fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)

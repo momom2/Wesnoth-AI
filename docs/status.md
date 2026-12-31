@@ -162,7 +162,8 @@ where things stand.
     where its word promises far too much. A lesson on what sets the moves drawn at a decision apart is out: 2,000 games of it made the
     judge say less and tell no more (17:55), and one whole step of it, solved with its curvature, was lost in its solver's noise (18:21).
   - **SOAP's steps teach the judge more than Adam's** (2026-12-31, 21:38, there): steps that are as long in every direction in which the
-    gradients vary. After the same 16,000 games it tells 5.5 thousandths of the result of a move for 5.1 (+0.42 ± 0.12).
+    gradients vary. After the same 16,000 games it tells 5.5 thousandths of the result of a move for 5.1 (+0.42 ± 0.12). In `main`
+    since 0.86.0 (`wesnoth_ai/soap_after_adam.py`): every new teaching of a judge learns by it.
   - **What it misses on a unit's walks goes with no plain fact of the board** (2026-12-31, 18:47,
     `training/metrics/judge_sight_20261231/README.md`): not with the enemies that can strike the unit, villages, support or distances, over
     463,000 walks. So it gets no new inputs. What teaches it to tell walks apart is more games, recent ones above all: 2.9, 3.6 and 4.1

@@ -849,6 +849,8 @@ Everything else is the plain lesson, and it learns nothing that holds a game's l
    **Result (21:38 on December 31): taken.** Over the 4,900 games the mean of its weights tells 5.49 ± 0.42 thousandths of the result of a move by its completed word where the mean of Adam's tells 5.07: **+0.42 ± 0.12**. Its word as it is tells 0.36 ± 0.12 more, and which walk a unit should take 5.2 where Adam's judge has 4.8. The squared error is the same (0.5231 for 0.5222). A step costs a fifth more, all of it the new axes: 13 s on the processor after every 16 steps.
    Along the six directions of known worth its word comes only a little nearer to the truth: 101 Elo off for 110, a cosine of 0.56 for 0.55. So it tells more of single moves, and what the small network can take up of that errs as before.
    The recent games are taught by it from here on (`wesnoth_runs/long_20261231/soap`), unless the whole natural step registered below does better.
+   *In `main` since 0.86.0* (`wesnoth_ai/soap_after_adam.py`, `tools/critic.py`, whose `--turned-lr` is the matrices' rate). On the same gradients its weights are the trial program's to 1e-7. The new axes come from numpy there: 9 ms a matrix, where the ROCm build's own routine on the processor took 90 to 500, which
+   was all of the fifth that a step cost more.
 
 The trial of a falling rate is not run: the mean does what it was for.
 
