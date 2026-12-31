@@ -978,6 +978,13 @@ matches have told (a cosine of 0.79 with it, and 50 Elo a root nat off it), but 
 - *Between:* 1,600 more games of the same match decide, at +20.
 - *Forecast:* +35 ± 25.
 
+**Result (played 22:24 to 22:33): 885 to 715, +37 ± 9 Elo. Taken.** On games that no product saw the step really makes a KL of 0.059 where 0.050 was asked, so the two networks stood 0.69 root nats apart, and a root nat along this step is worth 54 ± 13 Elo, where the like moves' step is worth 90 ± 13. Of the 120 that the halves promised,
+0.45 ± 0.10 came true, about as much as of the like moves' promise (0.53 ± 0.08).
+- The two steps are nearly at right angles, so together they should gain (90² + 54²) / 90² = 1.36 times what the like moves gain alone, from 1,600 game-sides. From the 900 of a round in `small_like` it is some 1.27 times, since the returns are the noisier of the two.
+- *How much each weighs:* a step along two such directions gains most when each is as long as its worth a root nat. The returns' own solution is 10.5 times as long as the like moves', nearly all of it noise, so they enter the pass with 0.057 of their face value at 1,600 game-sides, and with 0.045 at 900.
+- *A walk's hex stays in the returns' lesson* (read at 22:45, not registered; `returns_split.py`). The like moves teach where a unit goes with far less noise, so the same reading was made with that part of each walk and recruit left out of the returns' own. It has 0.45 of the noise and 0.49 of the signal: some 88 Elo a root nat
+  promised at 1,600 game-sides in place of 120. What came after a move says as much of where the unit went as of everything else together.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also

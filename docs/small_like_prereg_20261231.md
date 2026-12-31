@@ -39,6 +39,13 @@ The judge's long teaching goes on in the pauses between the legs. A judge that h
 
 ## Departures
 
-None yet.
+1. **A second lesson: what came after each move** (written at 22:45 on December 31, before it takes effect). The move played weighs, beside the judge's word on the moves like it, 0.05 of what the judge's words change by over the decisions that follow, by λ 0.87 (`--lam 0.87 --came-after 0.05`,
+   branch `feature/what-came-after`). So fights, the ends of turns and which unit acts are taught too. A step from it alone gained +37 ± 9 Elo in a match of its own, going another way than the like moves' step (`../training/metrics/lesson_truth_20261230/README.md`, "What came after each move, as a second lesson", where the 0.05 comes from).
+   *Expected:* a step gains 1.27 times as much as by the like moves alone. The line's first rounds learn by the like moves alone, as registered; this enters at the first round after its code is checked and merged.
+2. **The judge learns by SOAP's steps in the line too** (written at 22:45, with the same change of the code): matrices at 1e-4 along the axes of their gradients, the rest at 3e-5. It had told 5.5 thousandths of a move's worth for Adam's 5.1 after the same games.
 
 ## Results
+
+**The start** (22:07 to 22:22 on December 31): `pi_0006` reads **+233 ± 11 Elo** against the reference, sampling against its own decode (1,269 of 1,600 games). So the line begins at the level at which the small network has stood since December 29 (+219 to +236).
+
+Its first round waited for a match on a second lesson (departure 1), and began at 22:45.
