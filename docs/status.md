@@ -172,8 +172,12 @@ where things stand.
     `training/metrics/advice_and_size_20261231/README.md`). From the same 800 games, moved forward against back along its step, the
     small network reads **+61 ± 9 Elo** and the wide one +42 ± 9. Half of what the judge's words promised the small one came true, where
     the afternoon's step, by an earlier judge, had kept a fifth. So the small network is not full, as I had supposed.
-  - **The next line of its games** learns by that: `docs/small_like_prereg_20261231.md` (folder `small_like`, registered 2026-12-31, 21:22). A
-    wider network can be grown from it whenever it stops.
+  - **What came after each move teaches it too, and another way** (2026-12-31, 22:33, `training/metrics/lesson_truth_20261230/README.md`,
+    "What came after each move, as a second lesson"). The like moves teach nothing of fights, of the end of a turn or of which unit acts. A step
+    from the judge's later words alone reads **+37 ± 9 Elo**. Both lessons go into one pass since 0.87.0 (`--came-after SHARE` beside
+    `--beside`), and should gain 1.27 times what the like moves gain alone.
+  - **The next line of its games** learns by these: `docs/small_like_prereg_20261231.md` (folder `small_like`, registered 2026-12-31, 21:22,
+    begun at 22:45 from +233 ± 11). A wider network can be grown from it whenever it stops.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

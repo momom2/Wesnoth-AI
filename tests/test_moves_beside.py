@@ -267,6 +267,28 @@ def test_the_pass_weighs_every_drawn_move_against_the_mean_of_them_all(judged):
     assert torch.allclose(_flat(split["total"], names), got, **near)
 
 
+def test_what_came_after_a_move_weighs_on_the_one_played_alone(judged):
+    """A share of the critic's later changes, by lambda, on every decision's own move: beside the like moves' word, and alone
+    where nothing is drawn (fights, the ends of turns, the game's last decision)."""
+    from tools.critic import estimates_in
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    s, lam, share, kinds = beside_games(), 0.6, 0.25, Counter()
+    alone, both = (GamePass(s.played.checkpoint, s.records, CPU, GamePassConfig(lam=lam, critic_estimates=str(judged), came_after=c))
+                   for c in (0.0, share))
+    for side in alone.sides:
+        before, after = (x.astype(float) * (1.0 if side.side == 1 else -1.0) for x in estimates_in(judged)[side.file])
+        after[-1] = alone.z[side]
+        rows = alone.loader.side(side.file, side.side)
+        for p, a, b in zip(rows, alone._weights(side, rows), both._weights(side, rows)):
+            came = share * sum(lam ** k * change for k, change in enumerate((after - before)[p.index:]))
+            a, b = (x if isinstance(x, list) else [x] for x in (a, b))
+            assert came and b == pytest.approx([a[0] + came, *a[1:]], abs=1e-12) and {type(x) for x in b} == {float}
+            kinds[p.action[1], len(a) > 1] += 1
+    for run in (alone, both):
+        run.loader.close()
+    assert {(KIND_MOVE, True), (KIND_RECRUIT, True), (KIND_END_TURN, False)} <= set(kinds)
+
+
 def test_a_decisions_weights_sum_to_nought_and_know_the_opponent(judged, tmp_path):
     """In the game against another network the drawn moves too are read as they are for the better player."""
     from tools.pg_game_pass import GamePass, GamePassConfig
