@@ -125,7 +125,11 @@ where things stand.
     rounds that the judge weighed gained +13 ± 9 Elo where +60 were reckoned and +20 asked. The reckoning took each step
     for a fresh one, but the steps share a way. **Going on along it loses 63 ± 9 Elo:** the network had learned to
     end its turns sooner, and the judge does not see what a turn ended early costs, most likely since it read such a
-    board as one whose units are still fresh ("What stopped the gain" there; the mend is on `fix/turn-over-view`).
+    board as one whose units are still fresh ("What stopped the gain" there; mended in 0.81.5). **That was a part of it only:** of what the judge
+    says of a move against the others drawn, it takes three quarters back before the turn is over, and the results agree
+    (`training/metrics/lesson_truth_20261230/README.md`, "The judge takes back most of what it says of a move"). It praises a
+    good move for being made now, which would have been made later in the turn. No round is weighed until a judge without
+    that fault is found; two that learn from shorter returns are being read (December 31).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

@@ -1,0 +1,16 @@
+C:/Users/momom2/wesnoth_runs/cause_20261231/judge_old_06/r6.npz
+  1600 games, 662307 decisions, 382567 with moves drawn beside; the squared error of its word against the results 0.5314; the mean word after all the draws lies 27.6 thousandths off the one before (rms)
+  all          x 22.5; told from it: the rest of the turn -0.41 ± 0.01, the pass -0.02 ± 0.01, turns 1-2 -0.03 ± 0.02, turns 3-6 -0.01 ± 0.03, the result -0.48 ± 0.06; worth +12.8 ± 0.4
+  move         x 17.8; told from it: the rest of the turn -0.71 ± 0.02, the pass -0.02 ± 0.02, turns 1-2 -0.04 ± 0.03, turns 3-6 -0.04 ± 0.04, the result -0.82 ± 0.09; worth +4.8 ± 0.4
+  attack       x 51.9; told from it: the rest of the turn -0.08 ± 0.02, the pass +0.04 ± 0.02, turns 1-2 +0.01 ± 0.04, turns 3-6 +0.05 ± 0.04, the result +0.01 ± 0.09; worth +50.1 ± 1.5
+  recruit      x 17.0; told from it: the rest of the turn -0.51 ± 0.04, the pass -0.06 ± 0.05, turns 1-2 -0.16 ± 0.08, turns 3-6 -0.18 ± 0.11, the result -0.93 ± 0.29; worth +7.3 ± 1.0
+  end of turn  x 20.8; told from it: the rest of the turn +0.00 ± 0.00, the pass -0.87 ± 0.08, turns 1-2 -0.12 ± 0.14, turns 3-6 -0.06 ± 0.18, the result -1.05 ± 0.44; worth +2.6 ± 1.6
+  a move apart  where to 8.3, whom 37.0; the rest of the turn: where to -0.30 ± 0.04, whom -0.45 ± 0.01; the result: where to -0.17 ± 0.22, whom -0.49 ± 0.05
+C:/Users/momom2/wesnoth_runs/cause_20261231/judge_new_06/r6.npz
+  1600 games, 662307 decisions, 382567 with moves drawn beside; the squared error of its word against the results 0.5311; the mean word after all the draws lies 28.1 thousandths off the one before (rms)
+  all          x 23.0; told from it: the rest of the turn -0.42 ± 0.01, the pass -0.01 ± 0.01, turns 1-2 -0.03 ± 0.02, turns 3-6 -0.02 ± 0.03, the result -0.52 ± 0.06; worth +13.0 ± 0.4
+  move         x 18.1; told from it: the rest of the turn -0.74 ± 0.02, the pass +0.01 ± 0.02, turns 1-2 -0.04 ± 0.03, turns 3-6 -0.04 ± 0.04, the result -0.82 ± 0.09; worth +4.9 ± 0.4
+  attack       x 52.7; told from it: the rest of the turn -0.08 ± 0.02, the pass +0.04 ± 0.02, turns 1-2 +0.00 ± 0.04, turns 3-6 +0.04 ± 0.04, the result -0.03 ± 0.09; worth +50.7 ± 1.5
+  recruit      x 17.2; told from it: the rest of the turn -0.50 ± 0.04, the pass -0.06 ± 0.05, turns 1-2 -0.16 ± 0.08, turns 3-6 -0.16 ± 0.10, the result -0.91 ± 0.29; worth +7.5 ± 1.0
+  end of turn  x 25.3; told from it: the rest of the turn +0.00 ± 0.00, the pass -0.80 ± 0.07, turns 1-2 -0.20 ± 0.12, turns 3-6 -0.06 ± 0.15, the result -1.39 ± 0.37; worth +5.1 ± 1.6
+  a move apart  where to 8.4, whom 37.7; the rest of the turn: where to -0.32 ± 0.04, whom -0.47 ± 0.01; the result: where to -0.19 ± 0.21, whom -0.49 ± 0.05

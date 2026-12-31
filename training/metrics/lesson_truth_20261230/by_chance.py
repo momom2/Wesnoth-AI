@@ -66,7 +66,7 @@ def main() -> None:
 
     for name, k in KINDS:
         print(name)
-        for lo, hi in zip(CHANCES, CHANCES[1:]):
+        for lo, hi in (*zip(CHANCES, CHANCES[1:]), (0.0, 0.95), (0.0, 1.01)):
             on = (kind == k) & (chance >= lo) & (chance < hi)
             if on.sum() >= 200:
                 print(f"  chance {lo:4.2f} to {min(hi, 1.0):4.2f}: {on.sum():7d}; credit {mean(credit, on)}; until the next word "

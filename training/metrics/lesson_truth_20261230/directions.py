@@ -213,7 +213,7 @@ def critics_of(folder: Path, which: str, games: Games) -> Dict[str, np.ndarray]:
         with np.load(folder / ("harm.npz" if which == "harm" else f"false_{part.number:04d}.npz")) as f:
             number = {str(n).removesuffix(".game.jsonl.gz"): i for i, n in enumerate(f["names"])}
             starts = np.searchsorted(f["game"], np.arange(len(number) + 1))
-            for critic in set(f.files) - {"names", "game", "index", "side"}:
+            for critic in {"critic", "after"} & set(f.files) or set(f.files) - {"names", "game", "index", "side"}:
                 v = f[critic]
                 held.setdefault(critic, []).extend(v[starts[number[n]]:starts[number[n] + 1]] for n in names)
     return {k: np.concatenate(v) * games.sign for k, v in held.items()}

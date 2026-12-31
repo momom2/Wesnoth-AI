@@ -180,7 +180,7 @@ So the judge reads the board once more when a turn is over, from the view of the
 it, both in one view, plus λ times less at each step the same for the later ones, both sides' in the order played.
 
 *Two independent readers went over the code before it is used* (22:15 to 22:20). The places, signs, returns, the opponent's edge and the teaching step were found right. The reading at a turn's end hid which units had stayed put: such a unit rests and heals 2 at its next turn, and its whole moves are the
-only sign of it. It keeps them now, and the attack alone is gone. A judge cut off between its saving and its estimates' would have read the same games again, knowing their results; now a round's judge that was not finished begins again.
+only sign of it. It keeps them now, and the attack alone is gone. (That was a fault: a turn ended early read as one that still goes on. Mended in 0.81.5, "What a turn ended early is worth".) A judge cut off between its saving and its estimates' would have read the same games again, knowing their results; now a round's judge that was not finished begins again.
 
 *The test above stands as it is written,* with credits along a side's own decisions. The new form is read along the known loss before it goes into the loop.
 
@@ -321,3 +321,43 @@ Found at 02:05 on December 31, after `small_quick`'s rounds 2 to 5 had gained +1
 
 (Forecast: some -7 and less than -2.) So the old view held every finished turn for better than it was, and the ones ended early most. In the new one the judge's word is right for both, before it has learned anything in it, and its two views of one board agree within 5 thousandths. *The usual ends are now credited with -17:* the word before them is still
 the old one's, and only the teaching brings that down (test 2).
+
+**2. passed, just (02:41).** Taught again over rounds 2 to 5 from where the line's own judge began, but in the new view (`result/by_chance_mended.txt`; the old judge's: `result/by_chance.txt`):
+
+| ends of turns of a chance under 0.95 (46,181) | the old view | the new one |
+|---|---|---|
+| the judge's credit | +1.6 ± 0.3 | **-8.4 ± 0.3** |
+| the other side's view of that board, less its own | -7.2 ± 1.0 | +0.7 ± 0.9 |
+| the result less its word | -17.6 ± 3.1 | **-8.9 ± 3.1** |
+
+The bar was ± 9. The squared error is the same (0.5093 for 0.5096 over the four rounds). So half of what the judge missed was the view; now both sides' views of such a board agree, and lie 9 ± 3 too high together. *Whether that matters is not told by this reading:* it may be the position as a whole that is overrated where a player is about to end its turn early, before the end as after it,
+and a lesson by λ 0 only weighs the moves of one position against each other. `within.py` reads that, on games with drawn moves.
+
+*A number put right at 02:54, before either judge was read along the way* (`moved.py`): round 5's network moved by what I had taken for a KL of 0.005 along it changes its moves on round 6's games by 0.0082 a decision. The way's length had been reckoned from the four steps' own metrics, each at the network it started from. So match 1 moved the network not by 0.10 but by
+some 0.16 nats each way, and **the way's worth at round 5's network is -78 ± 11 Elo a root nat** (not -100 ± 14). With it a nat along the way costs some 140 Elo, as a nat of noise does (137 ± 15); at round 1's network the way was worth some +116.
+
+**3. failed (03:16).** On round 6's 1,600 games the way of rounds 2 to 5, worth -78 ± 11 Elo a root nat by its match, is promised +148 ± 5 by the line's judge and **+115 ± 6 by the mended one** (`line_way.py`, at λ 0; asked: under 0). The view was a part of the fault, not all of it. No round is weighed by this judge.
+
+### The judge takes back most of what it says of a move before the turn is over
+
+Round 6 was played with eight more moves drawn at each decision, all of them read. So for the first time the judge's word on a *choice* can be held against what comes later: x = its word after the move played less its mean word after the others drawn, at 382,567 decisions. If the word is true, nothing that comes later can be told from x.
+What is told from it, as a share of x (`taken_back.py`; the mended judge; the line's own reads the same within the errors):
+
+| the choice played | size of x (rms, thousandths) | the judge's own words over the rest of the turn | at the pass of the turn | the result, all of it |
+|---|---|---|---|---|
+| a move | 18.1 | **-0.74 ± 0.02** | +0.01 ± 0.02 | **-0.82 ± 0.09** |
+| an attack | 52.7 | -0.08 ± 0.02 | +0.04 ± 0.02 | -0.03 ± 0.09 |
+| a recruit | 17.2 | -0.50 ± 0.04 | -0.06 ± 0.05 | -0.91 ± 0.29 |
+| an end of turn | 25.3 | 0 | **-0.80 ± 0.07** | -1.39 ± 0.37 |
+
+- **Of its word on a move a fifth is true.** The judge itself says so a few decisions later, and the results agree with that later word: once the turn is over nothing more is taken back (turns +1 to +6: -0.07 ± 0.05).
+- *What it is:* most of it is about whom to move now, not where to (rms 38 and 8 thousandths against the draws of other units and of the same one; taken back 47 ± 1% and 32 ± 4%). A turn's moves mostly commute. A good move raises the judge's word when it is made; but it would have been made later in the turn anyway, and the word before it did not count on that.
+- *Along the way of rounds 2 to 5* the judge says +115 ± 6 at once, -102 ± 12 over the rest of the turn, -18 ± 15 at the pass: -5 ± 18 in all.
+- It is no matter of the moves drawn: at a decision the mean word after all nine draws lies off the word before it by 28 thousandths (rms), more than the choice among them moves it. The judge learns through a turn what it could have known at its start.
+- **Earlier readings agree with this and were misread.** "The word on single moves is true on average, 1.06 ± 0.22" was read on 800 games of another line, at one decision a turn, over all kinds together, where the attacks, whose word is true, probably weigh most. The error along a pooled direction was looked for in early ends only.
+
+**The likely cause is how the judge is taught:** towards λ-returns of λ 0.95 a decision, whose spread is some 0.2 of the result, where what matters inside a turn is 0.01 to 0.04. The theory is known: differences of value between positions whose futures soon meet are learned by short returns with an error that depends on when they meet, and by long ones with that of the whole game (Cheikhi and Russo 2023, https://arxiv.org/abs/2301.13289).
+
+**4. passed by its letter, and no better for it (03:17).** Along the known loss, worth 157 ± 14 Elo a root nat, the mended judge says +125 ± 5 at once (asked: 86), takes 52 ± 11 back over the rest of the turn, and stands at **+81 ± 18 once the turn is over**: half of the loss is seen. (The line's judge: +100 ± 5 at once, 0 ± 13 over the rest.)
+
+*Next, queued at 03:12, before the reading along the way:* the same teaching over rounds 2 to 5 from the same start (`near1`) with returns of λ 0 and of λ 0.5, nothing else changed, read on 400 of round 6's games. *What is asked:* the share of a move's word that is taken back within the turn falls by half or more (from 0.74 to under 0.37), and the squared error of its word against the results stays within 0.005 of the present judge's on the same games. The one that does goes on to the way of rounds 2 to 5 and to the known loss.
