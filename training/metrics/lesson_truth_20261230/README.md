@@ -361,3 +361,21 @@ What is told from it, as a share of x (`taken_back.py`; the mended judge; the li
 **4. passed by its letter, and no better for it (03:17).** Along the known loss, worth 157 ± 14 Elo a root nat, the mended judge says +125 ± 5 at once (asked: 86), takes 52 ± 11 back over the rest of the turn, and stands at **+81 ± 18 once the turn is over**: half of the loss is seen. (The line's judge: +100 ± 5 at once, 0 ± 13 over the rest.)
 
 *Next, queued at 03:12, before the reading along the way:* the same teaching over rounds 2 to 5 from the same start (`near1`) with returns of λ 0 and of λ 0.5, nothing else changed, read on 400 of round 6's games. *What is asked:* the share of a move's word that is taken back within the turn falls by half or more (from 0.74 to under 0.37), and the squared error of its word against the results stays within 0.005 of the present judge's on the same games. The one that does goes on to the way of rounds 2 to 5 and to the known loss.
+
+**Shorter returns make it worse** (stopped after one round each, 03:24 and 03:30, by the bar on the squared error). On round 2 the squared error was 0.496 with λ 0.95, 0.515 with 0.5 and 0.545 with 0. After that round the λ 0.5 judge takes 0.89 ± 0.04 of a move's word back in the turn and 3.6 times an end's word at the pass. Two positions a move apart look nearly the same to the network: a step
+towards its own next word moves the level of both, and hardly their difference; with nothing but short returns the level has no anchor. (Probable, not shown. Something else differed too: the threshold for the rows to go back over stayed at 0.01, and with the smaller gradients of short returns only 7 to 8% of the rows were kept.)
+
+**What it takes back is not in what its value head reads** (`lstd.py` in the session's scratch, 03:41). A linear correction in the head's input and its hidden layer (769 numbers), solved exactly by least-squares temporal differences over round 5 (682,212 readings) for five traces, read on 400 games of round 6: 0.83 to 0.86 of a move's word is still taken back (0.88 before), the squared error 0.520 to 0.523 (0.522).
+
+**What it misses is what is still to be done in the turn** (03:43, 187,370 moves of round 6). The later changes of its word in the turn, told from two things at once: from its word on the move made, -0.29 ± 0.01; **from its mean word on the moves of other units that were drawn at the same decision, +0.68 ± 0.02**. The results say the same: -0.32 ± 0.07 and +0.69 ± 0.10. So the others' moves
+come later all the same, and its word on the board did not count on them. With one or two decisions left in the turn its word on the move made holds (+0.09 ± 0.09). It judges a board as it stands, as a chess program's evaluation does, which is therefore asked at quiet positions only.
+
+**A completed word** (03:46, `second.py` in the scratch): to its word on each drawn move is added what its later words in the turn and at the pass are on average, told from that word, from the mean word on the other units' draws, and a constant, by kind of move: twelve numbers fitted on the moves played of one half of round 6's games and read on the other half.
+
+| | the word as it is | the completed word |
+|---|---|---|
+| a move: size of x, share still taken back, true length (thousandths) | 18.1, -0.73 ± 0.02, 4.9 ± 0.4 | 8.1, -0.51 ± 0.06, 4.0 ± 0.5 |
+| all kinds | 23.0, -0.44 ± 0.02, 13.0 ± 0.4 | 16.4, -0.13 ± 0.03, 14.2 ± 0.4 |
+| **along the way of rounds 2 to 5** (true: -78 ± 11 Elo a root nat) | +127 ± 5 | **+42 ± 3** |
+
+Two thirds of the false promise go, and next to nothing of the true part.
