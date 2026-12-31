@@ -692,6 +692,34 @@ before the run says how long the two gradients are; if one is more than twice th
 - *Not taken* if its squared error against the results is worse by more than 0.005.
 - *Forecast:* the false parts shrink to a third of their size, and the word as it is tells some 4 thousandths.
 
+### The judge learns what becomes of every unit (registered on December 31 at 13:43, before its run)
+
+**Why.** Where a unit goes is what the judge knows best, and even there it knows only some 13% of what the walks are worth (their truth's square). A walk is good or bad by what the enemy does to the unit and what the unit does to the enemy in the next turns. The judge is told one result a game, and has to find that in it. KataGo's networks learned
+faster by a good part once they also said who would own each point of the board at the end (https://arxiv.org/abs/1902.10565): the parts of a board tell what one result cannot.
+
+**How.** One linear layer more, on each unit's own row at every reading of the game as it was played: its hitpoints as a share of the most it can have when the next side's turn begins, and 2, 4 and 8 side-turns from now, 0 if it is dead by then. In 40 games 1.6, 5, 13 and 26% of the units read were dead by then. The game itself tells this.
+Training alone uses the layer. The judge's word stays who wins, and is taught by results alone: no unit is worth anything beforehand. The lesson's weight is set once, after the first set, so that its gradient of the network is as long as that of the results.
+
+**The run.** The same 16 rounds in the same order from the same judge as the two before it, 3e-5, everything else as there; the new layer alone learns at 1e-3.
+
+**What decides,** on the same 4,900 games, against the plainly taught judge:
+- *Taken* if its completed word tells more by two standard errors of the difference (by the words two to six turns later), or if its squared error is lower by 0.005 or more and it tells no less.
+- *Forecast:* the completed word tells 4.6 in place of some 4.2 thousandths; the squared error 0.005 lower.
+
+If both this and the changes are taken, the judge learns by both from then on, over the rest of the stored games: some 90,000 more of the small network's own that it has never seen, those of the simple loop's last 576 rounds among them. They open as they are.
+
+### A step from the true parts alone (registered on December 31 at 13:43, before its pass)
+
+The completed word's second trial brought +14 ± 9 Elo. Its square lies by 0.31 on whether to end the turn, by 0.12 on which unit walks: parts of which little or nothing came true. What a network takes up of a lesson is what holds over many boards, and a leaning towards ending turns is just that. So here the lesson holds two parts only, as the
+judge says them: which walk of its unit, and which recruit (`own_words.py`). What the draws of one unit share cancels: it teaches where a unit goes, not which unit acts now.
+
+Everything else as in the second trial: `pi_0006`, the same 1,300 games, the present judge's words, a KL of 0.05 asked, 0.10 each way in the match, 1,600 games (seeds from 844,000).
+
+- *+40 or more:* the next line learns by these parts alone.
+- *Under +15:* no better than the completed word. What is true at single boards does not carry over to others in this network, and only a truer judge or more room can help.
+- *Between:* the line's lesson is chosen by what the judges' readings say.
+- *Forecast:* +28 ± 12.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
