@@ -699,7 +699,7 @@ other side's turn, or only at the end.
 
 (Elo, the sum over a game's turns; "kept" is what the judged games have more than 3,200 sides of plain games of the same network.)
 
-**What the judge says of where a unit goes adds up over a game, but for the opening.** From the fifth turn on the judged side keeps 45 ± 10 of the 61 it was promised. In the first four turns it keeps 5 ± 4 of 24: half is taken back within the same turn, the rest over the enemy's. What is wrong with them in a side's third and fourth turn is shown below ("The same board, read by both sides"). So the next line learns by this comparison, with a judge that has learned from more games, and the match without the fights is not played: every choice that it would add is one that the judge says wrongly (the table of parts, above).
+**What the judge says of where a unit goes adds up over a game, but for the opening.** From the fifth turn on the judged side keeps 45 ± 10 of the 61 it was promised. In the first four turns it keeps 5 ± 4 of 24: half is taken back within the same turn, the rest over the enemy's. Why is not known: by later words, of both sides' turns, that judge's words on walks are as true in the opening (0.44 ± 0.11 in a side's turns 1 and 2, 0.46 ± 0.09 in 3 and 4) as in turns 5 to 8 (0.49 ± 0.08). So the next line learns by this comparison, with a judge that has learned from more games, and the match without the fights is not played: every choice that it would add is one that the judge says wrongly (the table of parts, above).
 
 ### The judge goes on over 36,000 games that it has never seen (begun on December 31 at 13:10; the rule written at 13:18, when the squared errors of its first three rounds were known and nothing else)
 
@@ -784,6 +784,8 @@ ones, so its steps may well be too short rather than too noisy. The usual course
 
 ### The same board, read by both sides (read on December 31 from 15:14 to 15:26, not registered; the trial registered at 15:26, before its run)
 
+**Put right at 15:52 on the same day: what this section describes is the moment at which the judge's teaching was stopped, and nothing that it has learned. The judge before it shows none of it. The next section says why, and the lesson was stopped after 8 of its 16 rounds.** (The judged match was played with the judge before it, so its loss in the opening has another cause.)
+
 **What was read** (`swing.py`; the judge after 16,000 more games, the 4,900 games that it has not learned from). How much of its word on a move comes true, by what it says at the end of each following turn, by the side whose turn it was, and at the beginning of the next one, by the other side:
 
 | which walk of its unit | this turn ends | the other side begins | and ends | the own side begins | and ends | the other begins | and ends | the own begins | and ends |
@@ -809,6 +811,34 @@ Everything else is the plain lesson, and it learns nothing that holds a game's l
 - *Forecast:* 4.5 thousandths told in place of 3.7, the two words on the same board 0.06 apart in place of 0.11 (rms), the squared error 0.003 lower. The swing gone to less than half.
 - *If the swing goes and it tells no more:* what is wrong with its words on moves lies elsewhere, and the lesson is dropped.
 
+### The judge's teaching rings, and its last step freezes the swing (found on December 31 from 15:36 to 15:47; its two runs registered at 15:52, before either began)
+
+**What was seen.** By the judge after 16,000 more games each reader finds its own side better by 0.045 than it is, on average over all boards where a turn passes. The judge before it says the same to both on the same games (round 6's):
+
+| judge | closing word, for the side that has moved | next first word, for the same side | results | the two words apart (rms) |
+|---|---|---|---|---|
+| of 1,633 steps | -0.002 | -0.001 | -0.003 | 0.119 |
+| of 2,641 steps | **+0.045** | **-0.044** | -0.003 | **0.159** |
+
+- It is not the games: over each of the 16 rounds that it learned from, the judge read both words rightly before each step (means within 0.003 of the results). When it was finished it read five of the very last games with the same leaning, +0.030 and -0.058.
+- It is not the drawn moves: without them it says the same (four games on the processor).
+
+**Step by step** (the games' order rebuilt, 16 games a step, 1,008 steps): the leaning is nothing on average and swings around it by 0.013 to 0.025 in every round (chance would give 0.005 to 0.007), up to 0.058. From one step to the ones after it, it correlates by +0.42, -0.39, **-0.76**, -0.41, +0.28, **+0.65**: a swing of 6.5 steps, 81% of its power at periods of 5 to 8. This is how a step with momentum moves along a direction that is much stiffer than the others: what all boards have in common is moved by all weights at once, so each step overshoots, and the next ones bring it back. The noise of 16 games keeps it going.
+
+**So every judge that was read here is one moment of a swing.** The one of 1,633 steps was stopped at a calm one, the one of 2,641 near a top.
+- The to-and-fro of the word on a walk (the section above) belongs to that moment too: the earlier judge's words come true by 0.61, 0.52, 0.57, 0.62, 0.48, 0.45, ... at the ends and beginnings of the following turns, over both sides 0.52 ± 0.05 (recruits 0.63 ± 0.06).
+- Comparisons between judges hold this luck as well: that of the longer teaching, of the lesson on what a move changed, and the choice of 3e-5 over 1e-4 on December 30. (By its period the rate times this direction's stiffness is 8.3; with momentum 0.9 a swing grows without end from 38 on. At 1e-4 it would be 28, and a direction half again as stiff would be past the end.)
+
+**The remedy is old: the running mean of the weights** (Polyak and Juditsky 1992). Over 100 steps a swing of 6.5 steps vanishes. It had been tried on the earlier judge and dropped, since the mean said the same of moves (correlation 0.990): it had stopped at a calm moment. Its squared error was the smaller one even so (0.4897 for 0.4931), and its leaning gone.
+
+**Registered** (`wesnoth_runs/tools/averaged.py`: means with decays 0.99, 0.995 and 0.998 beside the plain teaching, which they do not touch):
+
+1. *The plain lesson goes on* from the judge of 2,641 steps over the next 16,384 stored games that it has not seen (rounds 465 to 592 of the simple loop, the oldest of the 136,468). It is the first part of the long teaching. The mean of decay 0.99 is read on the 4,900 games.
+   *Forecast:* the leaning under 0.01, the two words 0.115 apart, no to-and-fro (own and other eyes within 0.15 of each other), 4.6 ± 0.3 thousandths told ("1 to 6") for 3.71, the squared error 0.514 for 0.5198. **If the to-and-fro stays in the mean, this explanation is wrong.**
+2. *The units' fates beside the result*, from the same judge over the same games, with the same means. It takes the place of the trial registered at 13:43, which had not begun. *Taken* if its mean tells more than the plain lesson's by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less.
+
+The trial of a falling rate is not run: the mean does what it was for.
+
 ### A step from the true parts alone (registered on December 31 at 13:43, before its pass)
 
 The completed word's second trial brought +14 ± 9 Elo. Its square lies by 0.31 on whether to end the turn, by 0.12 on which unit walks: parts of which little or nothing came true. What a network takes up of a lesson is what holds over many boards, and a leaning towards ending turns is just that. So here the lesson holds two parts only, as the
@@ -820,6 +850,10 @@ Everything else as in the second trial: `pi_0006`, the same 1,300 games, the pre
 - *Under +15:* no better than the completed word. What is true at single boards does not carry over to others in this network, and only a truer judge or more room can help.
 - *Between:* the line's lesson is chosen by what the judges' readings say.
 - *Forecast:* +28 ± 12.
+
+**Result** (played 15:19 to 15:28): 829 to 771, **+13 ± 9 Elo**, under +15. So it is no better than the completed word's step (+14 ± 9). A root nat along it is worth 21 ± 14 Elo, where the lesson promised 238 on the games it was made from. The judged player, whose judge makes the same choices one board at a time, has some 183.
+
+**What a network takes up of a lesson is what holds over many boards, and there the judge is least true.** At single boards 0.35 to 0.6 of its word on a walk comes true, along this step a tenth. What it says wrongly in the same way on every board is just what a network learns best. Which errors these are is not known. The next step from a judge's word waits for a truer judge.
 
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
