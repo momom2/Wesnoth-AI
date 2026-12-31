@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from test_pg_adam_step import LR, _grad, _network, _parameters  # noqa: E402
 
+from tools import pg_positions  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.natural_step import DAMPING, Flat, Metric, Preconditioner, blocks_of, matrix_of  # noqa: E402
 from wesnoth_ai.param_groups import OWN_LOSS, group_of  # noqa: E402
@@ -119,7 +120,7 @@ def test_the_tool_moves_the_policy_by_the_passs_step_and_the_value_head_by_adams
 
 
 @pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
-def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(tmp_path):
+def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(tmp_path, monkeypatch):
     """On two games of a tiny network: the gradient is the plain pass's, the step's KL is read by a forward of its own on
     other game-sides, more products climb further for the same KL, and the two tools go from one round to the next."""
     from helpers.pg_games import played_turn_games
@@ -155,7 +156,12 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     assert all(torch.equal(new[n], old[n] + d) for n, d in made[6]["step"].items())
     # Stopped after two groups and begun again, the pass makes the same step: the metric is saved with what it had summed.
     config = GamePassConfig(streams=1, lam=0.95, both_estimates=True, natural_kl=1e-3, natural_products=1, natural_games=1)
-    whole = GamePass(played.checkpoint, records, torch.device("cpu"), config).run()
+    pass_, built, build = GamePass(played.checkpoint, records, torch.device("cpu"), config), [], pg_positions.positions_of
+    with monkeypatch.context() as m:
+        m.setattr(pg_positions, "positions_of", lambda *a, **k: built.append(k["game"]) or build(*a, **k))
+        whole = pass_.run()
+    # A game that the gradient has brought by waits for the natural step: it is not replayed a second time.
+    assert pass_.natural_games and all(built.count(g) == 1 for g in pass_.natural_games)
     stopped, partial = GamePass(played.checkpoint, records, torch.device("cpu"), config), tmp_path / "some.partial.pt"
     of_two = stopped.groups[:2]
     stopped._group_gradient = lambda group, compute=stopped._group_gradient: compute(group) if group in of_two else 1 / 0
