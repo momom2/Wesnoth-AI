@@ -25,17 +25,18 @@ forward and a backward a turn, as tools/turn_walk.py `walk_back` does for the
 policy.
 
 Where the play drew more moves beside the one it made (tools/decision_log.py,
-`beside`), the simulator takes the turn again with each of them in that one's
-place (tools/finished_turns.py), and the critic reads the boards on which it then
-ends, behind the one on which it did end: its word on a board does not count on
-the moves that are still to come in the turn. Of those readings it learns nothing:
-no game went on from there.
+`beside`), the simulator plays each of them on that decision's board, with dice of
+its own, and the critic reads what it leads to, right behind that board and by the
+same words as after a move that was played (`boards_beside`). Of those readings it
+learns nothing: no game went on from there. Its words on the moves drawn, the one
+played among them, are then completed by what the rest of the turn adds to them
+(tools/completed_words.py).
 
 The program goes over stored games, one named set of folders after the other and
 each set's games in a drawn order, a step of Adam every --step-games games. What
-it reads before and after each decision of a game and of the turns' ends, before the
-step that the game is part of, it writes to RUN/NAME.npz (`estimates_in`,
-`beside_in`): a critic's word on a game never comes from that game's own result. By those the learning pass weighs a
+it reads before and after each decision of a game, before the step that the game
+is part of, it writes to RUN/NAME.npz (`estimates_in`, `beside_in`): a critic's word
+on a game never comes from that game's own result. By those the learning pass weighs a
 round's decisions (tools/pg_game_pass.py --critic-estimates;
 scripts/simple_loop_local.py --critic runs both). A set marked `read:` is read and
 not taught. RUN/critic.pt and state.pt, its optimizer's, are written after each
@@ -65,8 +66,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from scripts.local_machine import put_in_place  # noqa: E402
+from tools.completed_words import Draws, completed  # noqa: E402
 from tools.decided_games import worth  # noqa: E402
-from tools.finished_turns import exchanged, finish, order_of  # noqa: E402
 from tools.early import wait_for_turn  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
@@ -78,7 +79,7 @@ from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E40
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
-from wesnoth_ai.server_priors import KIND_END_TURN  # noqa: E402
+from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -91,58 +92,58 @@ log = logging.getLogger("critic")
 class Drawn:
     """The moves that the play drew beside those it made, in the log's order, and where they are read."""
     at: np.ndarray                      # int32 [moves]: the decision that each was drawn at
-    boards: np.ndarray                  # int32 [moves]: the boards that stand for it; 0: it is the one played, and the turn ended as it did
+    boards: np.ndarray                  # int32 [moves]: the boards that stand for it; 0: it is the one played, and led to what came
     won: np.ndarray                     # float32 [moves]: side 1's results of those boards on which the game is over, added up
     read: np.ndarray                    # int32 [the others, 2]: which of the game's readings each is, and which move it is of
+    what: np.ndarray                    # int32 [moves, 3]: its actor, its kind, how often it was drawn
 
 
 @dataclass
 class OpenGame:
     """A stored game read without fog, a turn of a side after the other. A
-    turn's readings: one before each of its decisions, behind it that of the
-    same board with the turn over where its end was drawn beside the move
-    played, then the one on which the turn ended, and those on which it would
-    have ended with each other move that was drawn."""
+    turn's readings: one before each of its decisions, behind it those of the
+    moves drawn beside the one played, and, if the game goes on after the
+    turn, one once it is over."""
     name: str
     turns: List[TurnRows]
-    lines: List[np.ndarray]             # which of each turn's readings stand between the changes of the game as it was played
+    lines: List[np.ndarray]             # which of each turn's readings are of the game as it was played
     drawn: Drawn
-    stopped: int                        # the last turn's reading of the board that the game stopped on, none of its `lines`; -1: a leader died
     sides: List[int]                    # whose turn each is
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
+    won: bool                           # it ended with a leader's death, and so did its last turn
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
+    played: np.ndarray                  # int32 [decisions, 2]: the actor and the kind of the move played at each
 
     @property
     def decisions(self) -> int:
         return len(self.logged)
 
     @property
+    def turn_of(self) -> np.ndarray:
+        """Which of the game's turns each decision is part of."""
+        last = len(self.turns) - 1
+        return np.repeat(np.arange(last + 1), [len(x) - (i < last) for i, x in enumerate(self.lines)])
+
+    @property
     def side_of(self) -> np.ndarray:
         """Whose each decision is."""
-        last = len(self.turns) - 1
-        return np.repeat(self.sides, [len(x) - (i < last) for i, x in enumerate(self.lines)]).astype(np.int8)
+        return np.array(self.sides, dtype=np.int8)[self.turn_of]
 
-    def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
-        decision, where the game's result follows the last; [decisions], that of the board on which the decision's turn ended, or
-        the result where a leader died in it; [moves], that of the board on which it would have ended with each move drawn
-        beside, the mean over its boards)."""
+        decision, where the game's result follows the last; [moves], that of each move drawn beside, the mean over its boards)."""
         line, last = [r[x] for r, x in zip(read, self.lines)], len(read) - 1
-        ends = [r[-1] for r in line[:-1]] + [self.z if self.stopped < 0 else read[-1][self.stopped]]
-        ended = np.repeat(ends, [len(r) - (i < last) for i, r in enumerate(line)])
         said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
                          np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
         d = self.drawn
         total = d.won + np.bincount(d.read[:, 1], np.concatenate(read)[d.read[:, 0]], minlength=len(d.at))
-        return said.astype(np.float32), ended.astype(np.float32), \
-            np.where(d.boards > 0, total / np.maximum(d.boards, 1), ended[d.at]).astype(np.float32)
+        return said.astype(np.float32), np.where(d.boards > 0, total / np.maximum(d.boards, 1), said[1][d.at]).astype(np.float32)
 
 
 def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False):
     """The board of `cs` as the side to move would see it with the fog off,
     the other side's faction told: a RawEncoded without masks. `over`: as the
-    end of its turn leaves it, with nothing more that a unit of its could do and
-    no word of the recruits that were refused in it.
+    end of its turn leaves it, with nothing more that a unit of its could do.
     None keeps its moves, one that never moved neither, though they were the
     only sign that it will rest: with them a turn that was ended early reads
     as one that still goes on, and its board as better than it is
@@ -152,7 +153,6 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     at = fork.core.globals_export()
     fork.core.set_globals({**at, "fog_on": False})
     if over:
-        fork.core.set_recruit_rejected([])
         for u in fork.core.units_export():
             if u["side"] == at["current_side"]:
                 fork.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
@@ -160,6 +160,27 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     told = np.zeros_like(raw.their_faction_probs)
     told[raw.their_faction_id] = 1.0
     return dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
+
+
+def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict) -> Iterator[Tuple[int, object]]:
+    """(which of the moves drawn beside `decision`'s, a board that it leads to as `open_view` reads it by `how`; or side 1's
+    result, a float, where the game is over there). One for each move, and for a fight as many as it was drawn times, each with
+    dice of its own. None for the move that was played, but for a fight: its board is what came."""
+    from tools.wesnoth_sim import WesnothSim
+    actor, kind, target, weapon, often = np.array(decision.beside, dtype=np.int32).T
+    drawn = CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=often)
+    seen = cs.encode_raw(type_to_id=how["types"], faction_to_id=how["factions"], masks=False,
+                         unit_row_version=how["unit_row_version"], **ENCODING)       # as its player sees it: the indices are its own
+    sim = WesnothSim.on_core(cs.fork(), scenario_id)
+    for move, (*action, times) in enumerate(decision.beside):
+        if tuple(action) == decision.action and action[1] != KIND_ATTACK:
+            continue
+        if action[1] == KIND_END_TURN:
+            yield move, open_view(cs, over=True, **how)
+            continue
+        for throw in range(times if action[1] == KIND_ATTACK else 1):
+            core, winner = sim.led_to(compact_action(drawn, move, seen), f"{name} {move} {throw}")
+            yield move, open_view(core, **how) if winner is None else {1: 1.0, 2: -1.0}.get(winner, 0.0)
 
 
 def side_turns(decisions: Sequence[Decision]) -> List[range]:
@@ -177,49 +198,27 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
            "unit_row_version": int(checkpoint["unit_row_version"])}
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
-    ends = {t[-1] for t in turns}
+    ends = {t[-1] for t in turns[:-1]}
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
-    first, stopped = 0, -1                                                    # the turn's first reading, among the game's
+    first = 0                                                                 # the turn's first reading, among the game's
     at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(d.beside or ()) for d in decisions])
     boards, won, found = np.zeros(len(at), np.int32), np.zeros(len(at), np.float32), []
-    orders, drawn = [], []                                                    # the turn's, and its decisions with moves drawn beside
-
-    def stands_for(move: int, cs, winner: Optional[int] = None) -> None:
-        boards[move] += 1
-        if winner is not None:
-            won[move] += {1: 1.0, 2: -1.0}.get(winner, 0.0)
-        else:
-            found.append((first + len(read[-1]), move))
-            read[-1].append(open_view(cs, over=True, **how))
-
     for i, cs in replayed(rec, decisions):
-        d, begun = decisions[i], len(orders)
         lines[-1].append(len(read[-1]))
         read[-1].append(open_view(cs, **how))
-        if d.beside and d.kind != KIND_END_TURN:            # what would have followed another move than the turn's end, nobody knows
+        if decisions[i].beside:
             of = int(np.searchsorted(at, i))
-            drawn.append((of, d, begun, cs.fork(), f"{name} {i}"))
-            for move, b in enumerate(d.beside):
-                if b[1] == KIND_END_TURN:
-                    stands_for(of + move, cs)
-        if not d.refused:
-            orders.append(order_of(cs.core, rec["commands"][d.cmd], d.side))
-        if i not in ends:
-            continue
-        board = cs.fork()
-        winner = finish(board, orders[begun:], d.side, rec["scenario_id"])
-        if winner is None:
-            if i < len(decisions) - 1:
-                lines[-1].append(len(read[-1]))
-            else:
-                stopped = len(read[-1])
-            read[-1].append(open_view(board, over=True, **how))
-        for of, d, begun, board, salt in drawn:
-            for move, core, winner in exchanged(board, orders[begun:], rec["scenario_id"], d, salt, how):
-                stands_for(of + move, core, winner)
-        orders, drawn = [], []
-        if i < len(decisions) - 1:
+            for move, board in boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how):
+                boards[of + move] += 1
+                if isinstance(board, float):
+                    won[of + move] += board
+                else:
+                    found.append((first + len(read[-1]), of + move))
+                    read[-1].append(board)
+        if i in ends:
+            lines[-1].append(len(read[-1]))
+            read[-1].append(open_view(cs, over=True, **how))
             first += len(read[-1])
             read.append([])
             lines.append([])
@@ -227,8 +226,10 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
                     turns=[whole_turn(raws, int(checkpoint["turn_form"])) for raws in read],
                     lines=[np.array(x) for x in lines],
-                    drawn=Drawn(at, boards, won, np.array(found, dtype=np.int32).reshape(-1, 2)), stopped=stopped,
-                    logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], dtype=np.float32))
+                    drawn=Drawn(at, boards, won, np.array(found, dtype=np.int32).reshape(-1, 2),
+                                np.array([(b[0], b[1], b[4]) for d in decisions for b in d.beside or ()], dtype=np.int32).reshape(-1, 3)),
+                    won=rec["ended_by"] == "leader_killed", logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32),
+                    played=np.array([d.action[:2] for d in decisions], dtype=np.int32))
 
 
 def _idle() -> None:
@@ -450,15 +451,32 @@ def estimates_in(path: Path) -> Dict[str, np.ndarray]:
 
 
 def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """What it wrote of the finished turns, as side 1's chances: by game (the decision that each move beside those played was drawn
-    at, in the log's order; the critic's estimate where the turn ends with it; and for each decision that where its turn did end).
-    Nothing of a file from before it read them there."""
+    """Its completed words, as side 1's chances: by game (the decision that each move beside those played was drawn at, in the
+    log's order; the word on that move; and for each decision the word on the move played). Nothing of a file without them."""
     with np.load(path) as f:
-        if "ended" not in f.files:
+        if "beside_done" not in f.files:
             return {}
-        names, game, ended, of, at, said = (f[k] for k in ("names", "game", "ended", "beside_game", "beside_at", "beside"))
+        names, game, own, of, at, said = (f[k] for k in ("names", "game", "after_done", "beside_game", "beside_at", "beside_done"))
     starts, moves = (np.searchsorted(x, np.arange(len(names) + 1)) for x in (game, of))
-    return {str(name): (at[a:b], said[a:b], ended[i:j]) for name, a, b, i, j in zip(names, moves, moves[1:], starts, starts[1:])}
+    return {str(name): (at[a:b], said[a:b], own[i:j]) for name, a, b, i, j in zip(names, moves, moves[1:], starts, starts[1:])}
+
+
+def complete(games: Sequence[OpenGame], after: np.ndarray, beside: np.ndarray) -> Tuple[np.ndarray, np.ndarray, Dict]:
+    """(the words right `after` the decisions of `games` and on the moves drawn `beside`, completed; tools/completed_words.py's
+    figures), all as side 1's chances."""
+    sizes = [g.decisions for g in games]
+    first, turns = (np.cumsum([0, *n[:-1]]) for n in (sizes, [len(g.turns) for g in games]))
+    turn = np.concatenate([g.turn_of + a for g, a in zip(games, turns)])
+    last = np.flatnonzero(np.append(turn[1:] != turn[:-1], True))[turn]                  # the last decision of each one's turn
+    ended = np.concatenate([g.won | (g.turn_of < len(g.turns) - 1) for g in games])
+    sign = np.where(np.concatenate([g.side_of for g in games]) == 1, 1.0, -1.0)
+    at = np.concatenate([np.arange(len(after)), *(g.drawn.at + a for g, a in zip(games, first))])
+    played, drawn = np.concatenate([g.played for g in games]), np.concatenate([g.drawn.what for g in games])
+    actor, kind = np.concatenate([played, drawn[:, :2]]).T
+    said, figures = completed(Draws(at, np.concatenate([np.ones(len(after), np.int32), drawn[:, 2]]), actor, kind,
+                                    np.concatenate([after, beside]) * sign[at]), after[last] * sign, ended)
+    said = (said * sign[at]).astype(np.float32)
+    return said[:len(after)], said[len(after):], figures
 
 
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
@@ -475,22 +493,27 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
                 estimates, row = critic.teach(group) if teach else critic.walk(group)
                 rows.append({**row, "sweep": sweep, "own_se": sum(float(((g.logged - g.z) ** 2).sum()) for g in group)})
                 for g, read in zip(group, estimates):
-                    seen.setdefault(g.name, (*g.told(read), g.side_of, g.drawn.at))
+                    if g.name not in seen:
+                        seen[g.name] = (dataclasses.replace(g, turns=[None] * len(g.turns)), *g.told(read))      # without its boards
                 group = []
                 if len(rows) % 10 == 0:
                     log.info("%s: %d of %d games, %d decisions in %.0f s; squared error %.4f, the players' %.4f", out.stem, i + 1,
                              len(order), sum(r["decisions"] for r in rows), time.time() - begun,
                              *(sum(r[k] for r in rows[-10:]) / sum(r["decisions"] for r in rows[-10:]) for k in ("se", "own_se")))
     names = sorted(seen)
-    critic_, after = np.concatenate([seen[n][0] for n in names], axis=1)
-    sizes, moves = ([len(seen[n][k]) for n in names] for k in (1, 2))
+    games, said, more_said = zip(*(seen[n] for n in names))
+    (critic_, after), beside = np.concatenate(said, axis=1), np.concatenate(more_said)
+    sizes, moves = [g.decisions for g in games], [len(g.drawn.at) for g in games]
+    done_words, figures = {}, None
+    if len(beside):
+        done_words["after_done"], done_words["beside_done"], figures = complete(games, after, beside)
     part = out.with_suffix(".part.npz")
     np.savez(part, names=np.array(names), critic=critic_, after=after,
              game=np.repeat(np.arange(len(names), dtype=np.int32), sizes),
              index=np.concatenate([np.arange(n, dtype=np.int32) for n in sizes]),
-             side=np.concatenate([seen[n][3] for n in names]), ended=np.concatenate([seen[n][1] for n in names]),
-             beside=np.concatenate([seen[n][2] for n in names]), beside_at=np.concatenate([seen[n][4] for n in names]),
-             beside_game=np.repeat(np.arange(len(names), dtype=np.int32), moves))
+             side=np.concatenate([g.side_of for g in games]),
+             beside=beside, beside_at=np.concatenate([g.drawn.at for g in games]),
+             beside_game=np.repeat(np.arange(len(names), dtype=np.int32), moves), **done_words)
     if teach:
         critic.save(out.parent)
     put_in_place(part, out)
@@ -501,7 +524,7 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
             **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings))},
             "seconds": time.time() - begun,
             "rows_kept": float(np.mean([r["rows_kept"] for r in rows])) if "rows_kept" in rows[0] else None,
-            "loss_scale": critic.scale.scale, "overflows": critic.scale.overflows}
+            "loss_scale": critic.scale.scale, "overflows": critic.scale.overflows, "completed": figures}
     log.info("DONE %s: %s", out.stem, json.dumps(done))
     return done
 

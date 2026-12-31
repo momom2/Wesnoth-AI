@@ -6,7 +6,7 @@
     python followed.py read CRITIC.pt GAMES_FOLDER OUT [--workers 6] [--copies-in-queue]
 
 The lesson compares a move that was played with one that the policy drew beside it by the boards on which the turn ends with each,
-the recorded orders given after both (tools/finished_turns.py). Here the network that played decides the rest of the turn itself,
+the recorded orders given after both (tools/finished_turns.py, until 0.84.0). Here the network that played decides the rest of the turn itself,
 once after each of the two moves, with new dice: the difference of the judge's words on the two boards is, on average, what the
 choice was worth to that player. `choose` draws pairs by the size of their difference in JUDGE.npz (`--of`: how many of under
 0.01, 0.03, 0.1, 0.3 and above) and writes with each the chance that it had. `play` runs the turns on the card; GAMES_FOLDER needs
