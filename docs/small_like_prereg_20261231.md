@@ -8,7 +8,7 @@ network twice as wide gained less by the same lesson (59 ± 12) and costs 1.7 ti
 |---|---|
 | start | `pi_0006` of `small_quick`: some +224 over the reference when both sample |
 | lesson | the judge's word right after each of eight moves drawn from the like of the one played (another walk of that unit, another recruit), each against their mean; λ 0; fights and ends weigh nothing (0.84.0) |
-| judge | the mean of its weights after 32,000 stored games more than the last line's judge had seen (`wesnoth_runs/long_20261231/a`); it reads each round's games, then learns from them at 3e-5 |
+| judge | the mean of its weights after 32,000 stored games more than the last line's judge had seen, the last 16,000 by SOAP's steps (`wesnoth_runs/long_20261231/soap`, chosen at 21:41, before the line began, when it had won its trial); in the line it reads each round's games, then learns from them by Adam at 3e-5 |
 | a round | 400 games against itself, 100 against past selves (the 79 of `pools/in_turns` and the line's own); each part starts while the one before it runs |
 | step | the natural step at a KL of 0.035 a decision, ten products over 32 game-sides each (0.85.0) |
 | win estimate | eight sweeps a round at λ 0.95, Adam at 2.8e-5, as before |
