@@ -113,7 +113,7 @@ where things stand.
     in the estimates too late. **A judge, a network of its own that only says who is winning and learns from the current games**
     (`tools/critic.py`), sees some two thirds of it right after the move: by that measure a game teaches some twenty times as much. It reads
     the false direction at -12 ± 4 Elo a root nat, where games say +1 ± 14 and the lesson said +60. **And its lesson gains in
-    games:** the network moved forward against back along the first round's step that it weighed reads +67 ± 9 Elo, 106 ± 14 a
+    games:** the network moved forward against back along the first round's step that it weighed reads +67 ± 9 Elo, 83 ± 11 a
     root nat. By that the line below takes steps of a KL of 0.05 from round 3 on (its departure 3). **The judge can also weigh
     moves that were drawn and not played** (`--beside`, 0.81.0), which cuts the lesson's noise to a fifth where it was read; since round 6
     of the line below it does so on finished turns.
@@ -131,7 +131,7 @@ where things stand.
     good move for being made now, which would have been made later in the turn. **So every choice is now judged on the finished
     turn** (0.83.0, `tools/finished_turns.py`): for each move that was drawn and not played the turn is taken again with that move
     made first, and the judge reads the boards on which the turns end. **In games this lesson gains far more:** the network
-    moved forward against back along round 6's step reads **+121 ± 9 Elo**, 189 ± 14 a root nat, where the old lesson's step at the
+    moved forward against back along round 6's step reads **+121 ± 9 Elo**, where the old lesson's step at the
     same network read -8 ± 9. Since the morning of December 31 the line goes on by it, in rounds of 500 games (its departure 8).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
