@@ -127,6 +127,13 @@ scripts/unwaited.py says what writes the file and how the driver is read.
   saved groups and not their backward: remove the save as well to have
   every group summed again.
 
+**The parts start early.** While one part of a round has the card, the next
+is started already: its processes, its imports, and what it can make ready
+without the card and the files still being written. It then waits, and goes
+on at its turn (tools/early.py; `Loop.ready`). The play of a round waits so
+through the pass before it, unless a match comes between, which adds to the
+pool that its past self is drawn from.
+
 In --out: config.json (a later start with another --match-every,
 --early-match, --match-games, --seed, --streams, --group-decisions or
 start network is refused, and one on code that pins
@@ -164,8 +171,8 @@ from scripts.gpu_yield import GpuYield  # noqa: E402
 from scripts.local_machine import (  # noqa: E402
     COPIES_IN_QUEUE, DRIVER_QUIET_MIN, MATCH_SHORT, DriverRideout, Steps, Stopped, ToolStopped, WatchedRunner,
     below_normal_priority, default_tools_python, display_driver_starts_since, display_drivers,
-    display_resets_since, keep_awake, log, put_in_place, require_visible_gpu, reset_reason, run_match, run_tool,
-    write_stop,
+    display_resets_since, end_early, keep_awake, log, put_in_place, require_visible_gpu, reset_reason, run_match,
+    run_tool, start_early, write_stop,
 )
 from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E402
 from scripts.mode_driver import ModeDriver  # noqa: E402
@@ -275,7 +282,8 @@ class Loop:
     `mode_starts` stand in for display_drivers and
     display_driver_starts_since in the reading of the driver the
     copies-in-queue mode runs on; with a stand-in for the resets and none
-    for them, nothing is read."""
+    for them, nothing is read. `early` stands in for start_early; with a
+    stand-in for the runner and none for it, no tool starts early."""
 
     # Seconds between two readings of the GPU's use, or of the display
     # driver's starts while it settles.
@@ -285,10 +293,11 @@ class Loop:
     pass_stall_min = PASS_STALL_MIN
 
     def __init__(self, args, runner=None, resets=None, gpu_yield=None, driver_starts=None, drivers=None,
-                 mode_starts=None):
+                 mode_starts=None, early=None):
         self.a = args
         self.out: Path = args.out
         self.runner = runner or run_tool
+        self.early = early or (start_early if runner is None else None)
         self.resets = resets or display_resets_since
         self.steps = Steps(self.out, args.python, args.tools_python, runner=self.runner, resets=self.resets)
         self.gpu_yield = gpu_yield if gpu_yield is not None else GpuYield.from_args(args)
@@ -398,18 +407,89 @@ class Loop:
         write_stop(self.out, why)
         raise RunFailed(why)
 
-    # ---- a round ----------------------------------------------------------------
-    def play(self, k: int, sets: List[Tuple[str, str, Path, int, int]]) -> None:
+    # ---- a round's commands -------------------------------------------------------
+    def sets(self, k: int) -> List[Tuple[str, str, Path, int, int]]:
         """Round k's sets of games, each (its name, side B's label and
-        checkpoint, its games, its first seed): one after the other, or at
-        the same time under --sets-at-once."""
-        theta = checkpoint_of(self.out, k - 1)
+        checkpoint, its games, its first seed)."""
+        seeds, past_games = round_seeds(k), self.a.past_games
+        sets = [("self", f"s{k - 1:04d}b", checkpoint_of(self.out, k - 1), self.a.games - past_games, seeds["self"])]
+        if past_games:
+            past = draw_past(self.pool(), self.a.seed, k)
+            sets.append(("past", f"p{past['step']:04d}", Path(past["checkpoint"]), past_games, seeds["past"]))
+        return sets
+
+    def play_cmds(self, k: int) -> List[List[str]]:
+        """Each of round k's sets played by itself."""
         budget, limit = play_limits(self.a.play_cut_min)
-        cmds = [play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, round_dir(self.out, k) / f"games_{name}", games,
-                          seed_base, self.a.jobs, self.a.worker_games, limit, self.a.max_batch,
-                          self.a.played_memories, self.a.stop_decided, self.a.play_out, self.a.beside)
-                + ["--time-budget-min", str(budget)]
-                for name, label_b, spec_b, games, seed_base in sets]
+        return [play_argv(f"s{k - 1:04d}", checkpoint_of(self.out, k - 1), label_b, spec_b,
+                          round_dir(self.out, k) / f"games_{name}", games, seed_base, self.a.jobs, self.a.worker_games,
+                          limit, self.a.max_batch, self.a.played_memories, self.a.stop_decided, self.a.play_out,
+                          self.a.beside, checkpoint_of(self.out, max(0, k - 2)))
+                + ["--time-budget-min", str(budget)] for name, label_b, spec_b, games, seed_base in self.sets(k)]
+
+    def play_dirs(self, k: int) -> List[str]:
+        return [str(round_dir(self.out, k) / f"games_{name}") for name, *_ in self.sets(k)]
+
+    def critic_cmd(self, k: int) -> List[str]:
+        before = round_dir(self.out, k - 1) / "critic"
+        return (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
+                 "--out", str(round_dir(self.out, k) / "critic"), "--lam", str(self.a.critic_lam),
+                 "--lr", str(self.a.critic_lr), "--rows-under", str(self.a.critic_rows_under),
+                 "--workers", str(self.a.pass_workers)]
+                + self.waits.options() + ["games=" + ",".join(self.play_dirs(k))])
+
+    def pass_cmd(self, k: int) -> List[str]:
+        """Asked for once round k's games are played."""
+        d, before = round_dir(self.out, k), round_dir(self.out, k - 1) / "grad.json"
+        return (["tools/pg_game_pass.py", "--checkpoint", str(checkpoint_of(self.out, k - 1)),
+                 "--games", *self.play_dirs(k), "--out", str(d / "grad.pt"),
+                 "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
+                 "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
+                 "--lam", str(self.a.lam)]
+                + (["--both-estimates"] if self.a.both_estimates else [])
+                + (["--opponent-edge"] if self.a.opponent_edge else [])
+                + (["--critic-estimates", str(d / "critic" / "games.npz")] if self.a.critic is not None else [])
+                + (["--value-sweeps", str(self.a.value_sweeps), "--value-lam", str(self.a.value_lam)]
+                   if self.a.value_sweeps else [])
+                + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
+                   if self.a.recompute_layers_from is not None else [])
+                + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
+                + (["--rows-under", str(self.a.rows_under)] if self.a.rows_under else [])
+                + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
+                + (["--loss-scale-from", str(before)] if before.exists() else [])
+                + (["--natural-kl", str(self.a.natural_kl), "--natural-products", str(self.a.natural_products),
+                    "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
+                + self.waits.options())
+
+    def step_cmd(self, k: int) -> List[str]:
+        d = round_dir(self.out, k)
+        return (["tools/pg_adam_step.py", "--checkpoint", str(checkpoint_of(self.out, k - 1)), "--grad", str(d / "grad.pt"),
+                 "--lr", str(self.a.lr), "--out", str(d / "pi.pt"), "--state-out", str(d / "adam.pt")]
+                + (["--state", str(round_dir(self.out, k - 1) / "adam.pt")] if k > 1 else []))
+
+    def ready(self, k: int, part: str) -> None:
+        """Starts a part of round k before its turn (module docstring). It is
+        run_tool's to take over, and what goes wrong with it here is no
+        reason to stop the part that has the card."""
+        if self.early is None:
+            return
+        if part == "games":
+            sets, cmds = self.sets(k), self.play_cmds(k)
+            together = self.a.sets_at_once and len(sets) > 1
+            part, cmd = ("games", at_once(cmds)) if together else (f"games ({sets[0][0]})", cmds[0])
+        else:
+            cmd = {"critic": self.critic_cmd, "pass": self.pass_cmd, "step": self.step_cmd}[part](k)
+        python = self.a.tools_python if part == "step" else self.a.python
+        try:
+            self.early(self.out, f"round {k} {part}", cmd, f"round_{k:04d}.log", python)
+        except OSError as e:
+            log(self.out, f"round {k} {part}: not started early ({e})")
+
+    # ---- a round ----------------------------------------------------------------
+    def play(self, k: int) -> None:
+        """Round k's sets of games: one after the other, or at the same time
+        under --sets-at-once."""
+        sets, cmds = self.sets(k), self.play_cmds(k)
         rc = None
         if self.a.sets_at_once and len(sets) > 1:
             rc = self.gpu_tool(f"round {k} games", at_once(cmds), f"round_{k:04d}.log", self.a.play_cut_min,
@@ -444,33 +524,24 @@ class Loop:
     def round(self, k: int) -> None:
         d = round_dir(self.out, k)
         d.mkdir(parents=True, exist_ok=True)
-        theta = checkpoint_of(self.out, k - 1)
-        seeds = round_seeds(k)
-        past_games = self.a.past_games
         part = f"r{k:04d}_play"
         t_play = time.time()
         if not self.steps.done(part):
-            sets = [("self", f"s{k - 1:04d}b", theta, self.a.games - past_games, seeds["self"])]
-            if past_games:
-                past = draw_past(self.pool(), self.a.seed, k)
-                _write_json(d / "past.json", past)
-                sets.append(("past", f"p{past['step']:04d}", Path(past["checkpoint"]), past_games, seeds["past"]))
-            self.play(k, sets)
+            if self.a.past_games:
+                _write_json(d / "past.json", draw_past(self.pool(), self.a.seed, k))
+            if self.a.critic is not None:
+                self.ready(k, "critic")
+            self.play(k)
             self.steps.mark(part)
         play_s = time.time() - t_play
-        dirs = [str(d / "games_self")] + ([str(d / "games_past")] if past_games else [])
 
         part = f"r{k:04d}_critic"
         t_critic, critic = time.time(), d / "critic"
         if self.a.critic is not None and not self.steps.done(part):
             for left in critic.glob("*"):       # by one cut short, which may have learned from these very games: it begins again
                 left.unlink()
-            before = round_dir(self.out, k - 1) / "critic"
-            cmd = (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
-                    "--out", str(critic), "--lam", str(self.a.critic_lam), "--lr", str(self.a.critic_lr),
-                    "--rows-under", str(self.a.critic_rows_under), "--workers", str(self.a.pass_workers)]
-                   + self.waits.options() + ["games=" + ",".join(dirs)])
-            rc = self.gpu_tool(f"round {k} critic", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
+            self.ready(k, "pass")
+            rc = self.gpu_tool(f"round {k} critic", self.critic_cmd(k), f"round_{k:04d}.log", self.a.pass_cut_min,
                                guard=self.guard(k, "ten steps"))
             if rc != 0:
                 self.fail(f"round {k}'s critic ended rc={rc}")
@@ -481,26 +552,10 @@ class Loop:
         grad = d / "grad.pt"
         t_pass = time.time()
         if not self.steps.done(part):
-            before = round_dir(self.out, k - 1) / "grad.json"
-            cmd = (["tools/pg_game_pass.py", "--checkpoint", str(theta), "--games", *dirs, "--out", str(grad),
-                    "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
-                    "--streams", str(self.a.streams), "--group-decisions", str(self.a.group_decisions),
-                    "--lam", str(self.a.lam)]
-                   + (["--both-estimates"] if self.a.both_estimates else [])
-                   + (["--opponent-edge"] if self.a.opponent_edge else [])
-                   + (["--critic-estimates", str(critic / "games.npz")] if self.a.critic is not None else [])
-                   + (["--value-sweeps", str(self.a.value_sweeps), "--value-lam", str(self.a.value_lam)]
-                      if self.a.value_sweeps else [])
-                   + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
-                      if self.a.recompute_layers_from is not None else [])
-                   + (["--turn-rows", str(self.a.turn_rows)] if self.a.turn_rows else [])
-                   + (["--rows-under", str(self.a.rows_under)] if self.a.rows_under else [])
-                   + (["--played-memories"] if any(d.glob(PLAYED_MEMORIES)) else [])
-                   + (["--loss-scale-from", str(before)] if before.exists() else [])
-                   + (["--natural-kl", str(self.a.natural_kl), "--natural-products", str(self.a.natural_products),
-                       "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
-                   + self.waits.options())
-            rc = self.gpu_tool(f"round {k} pass", cmd, f"round_{k:04d}.log", self.a.pass_cut_min,
+            self.ready(k, "step")
+            if not self.match_after(k) and (self.a.max_rounds <= 0 or k < self.a.max_rounds):
+                self.ready(k + 1, "games")
+            rc = self.gpu_tool(f"round {k} pass", self.pass_cmd(k), f"round_{k:04d}.log", self.a.pass_cut_min,
                                own=(0, PASS_REFUSED), guard=self.guard(k, "group"))
             if rc != 0:
                 self.fail(f"round {k}'s pass ended rc={rc}"
@@ -517,11 +572,8 @@ class Loop:
             if any(g["scale"] is not None and g["scale"] < 1.0 for g in reading["groups"]):
                 self.warn(f"round {k}: a group's gradient ran at a loss scale under 1 "
                           f"({min(g['scale'] for g in reading['groups']):g}): fp16's range is short")
-            cmd = (["tools/pg_adam_step.py", "--checkpoint", str(theta), "--grad", str(grad), "--lr", str(self.a.lr),
-                    "--out", str(d / "pi.pt"), "--state-out", str(d / "adam.pt")]
-                   + (["--state", str(round_dir(self.out, k - 1) / "adam.pt")] if k > 1 else []))
             self.steps.check_stop(f"round {k} step")
-            rc = self.runner(self.out, f"round {k} step", cmd, f"round_{k:04d}.log", 30, self.a.tools_python)
+            rc = self.runner(self.out, f"round {k} step", self.step_cmd(k), f"round_{k:04d}.log", 30, self.a.tools_python)
             if rc != 0:
                 self.fail(f"round {k}'s step ended rc={rc}"
                           + (": the step was refused (round log)" if rc == PASS_REFUSED else ""))
@@ -644,18 +696,27 @@ class Loop:
                         + [{**m, "step": EARLIER + i} for i, m in enumerate(earlier)])
             self.steps.mark("r0000_step")
 
+    def match_after(self, k: int) -> bool:
+        return k % self.a.match_every == 0 or k == self.a.early_match
+
     def run(self) -> int:
+        try:
+            return self.rounds()
+        finally:
+            end_early(self.out)
+
+    def rounds(self) -> int:
         self.waits.close_open()
         self.start()
         self.match(0)
         k = self.last_done()
-        if k and (k % self.a.match_every == 0 or k == self.a.early_match):
+        if k and self.match_after(k):
             self.match(k)                         # a run stopped between a round and its match
         while self.a.max_rounds <= 0 or k < self.a.max_rounds:
             self.steps.check_stop(f"round {k + 1}")
             k += 1
             self.round(k)
-            if k % self.a.match_every == 0 or k == self.a.early_match:
+            if self.match_after(k):
                 self.match(k)
         log(self.out, f"the run reached its {self.a.max_rounds} rounds")
         return 0

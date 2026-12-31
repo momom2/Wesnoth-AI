@@ -4,7 +4,11 @@ drives them through the Popen-like handle."""
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -256,6 +260,47 @@ def test_a_worker_plays_its_games_at_once_as_it_plays_them_alone(tmp_path):
     assert server_t["batches"] == server_t["requests"] == server_a["requests"]
     stages = json.loads(workers_t[0].read_text(encoding="utf-8"))
     assert stages["decisions"] == sum(g[2] + g[3] for g in together.values())
+
+
+@pytest.mark.slow
+def test_a_play_started_before_its_networks_are_written_plays_the_same_games(tmp_path):
+    """Two sets at the same time, as the loop's next play starts while the pass still runs: the servers and the workers
+    are up before there is a network, and the games are those of a play started afterwards."""
+    from scripts.simple_loop_play import AT_ONCE, PLAY_ENDS, REPO
+    from tools.early import EARLY
+    from tools.game_record import read_records
+    written, spec = _tiny_memory_checkpoint(tmp_path / "written.pt"), tmp_path / "later" / "pi.pt"
+    spec.parent.mkdir()
+
+    def argv(out: Path, seed: int) -> list:
+        return ["--label-a", "A", "--spec-a", str(spec), "--label-b", "B", "--spec-b", str(spec), "--spec-like", written,
+                "--outdir", str(out), "--games", "1", "--mcts-sims", "0", "--raw-temperature-a", "0", "--raw-temperature-b", "0",
+                "--raw-end-turn-offset-a", "-6", "--raw-end-turn-offset-b", "-6", "--memory-a", "8", "--memory-b", "8",
+                "--max-turns", "3", "--device", "cpu", "--jobs", "1", "--worker-games", "1", "--persistent-workers",
+                "--shared-inference", "--inference-max-batch", "1", "--max-extra-games", "0", "--time-budget-min", "5",
+                "--min-free-mb", "0", "--seed-base", str(seed)]
+
+    def games(name: str, early: bool) -> list:
+        sets = [tmp_path / f"{name}_{i}" for i in (0, 1)]
+        cmd = [sys.executable, AT_ONCE, *argv(sets[0], 5), "--and", *argv(sets[1], 6)]
+        with open(tmp_path / f"{name}.log", "w", encoding="utf-8") as log:
+            p = subprocess.Popen(cmd, cwd=REPO, stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT,
+                                 env={**os.environ, **({EARLY: "1"} if early else {})})
+            if early:
+                until = time.monotonic() + 120
+                while not all((d / ".inference_server_0.log").exists() and (d / ".worker_1.log").exists() for d in sets):
+                    assert p.poll() is None and time.monotonic() < until, (tmp_path / f"{name}.log").read_text(encoding="utf-8")
+                    time.sleep(0.1)
+                shutil.copyfile(written, spec)
+                p.stdin.write(b"\n")
+                p.stdin.flush()
+            assert p.wait(timeout=300) in PLAY_ENDS, (tmp_path / f"{name}.log").read_text(encoding="utf-8")
+        records = [next(read_records(f)) for d in sets for f in d.glob("*.game.jsonl.gz")]
+        return [(rec["commands"], rec["final_digest"]) for rec in records]
+
+    early = games("early", True)
+    assert len(early) == 2 and all(len(commands) > 10 for commands, _ in early)
+    assert games("after", False) == early
 
 
 # The speed switches each arm of scripts/generation_speed_box.sh plays.

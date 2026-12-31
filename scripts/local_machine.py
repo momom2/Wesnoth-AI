@@ -18,6 +18,8 @@ scripts/match_local.py import it.
   started, and no way out of run_tool leaves it running. Its kernels run
   serialized except a match driver's (`tool_env`),
   and its log line names the commit it runs (`code_version`);
+- `start_early`: a tool started before its turn, which waits for run_tool
+  to give it the word (tools/early.py); `end_early` ends those left;
 - `run_match`: run_tool for a tool that resumes when run again (a match,
   the teaching): it waits for the GPU while the user's own programs have
   it (scripts/gpu_yield.py), steps aside when they take it, and resumes
@@ -43,9 +45,14 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from scripts.windows_api import open_appending  # noqa: E402
+from tools.early import EARLY  # noqa: E402
 
 
 def log(out: Path, msg: str, name: str = "runner.log") -> None:
@@ -472,6 +479,53 @@ def write_stop(out: Path, why: str) -> None:
         f.write(f"{before}{why}\n")
 
 
+# The tools started before their turn, by run and name: what each was asked to do, and its process.
+_early: Dict[Tuple[str, str], Tuple[tuple, subprocess.Popen]] = {}
+
+
+def start_early(out: Path, name: str, cmd: List[str], log_name: str, python: str, *, cwd: Path = REPO,
+                serialize: Optional[bool] = None) -> None:
+    """Starts the tool that run_tool will be asked for under `name`, while
+    the one before it still runs. It makes ready what needs neither the card
+    nor what that one is going to write, and waits (tools/early.py: only for
+    a tool that calls `wait_for_turn`; any other would just run). run_tool
+    gives it the word; asked for anything else under that name, or finding
+    it ended, it starts the tool as ever."""
+    full = [python, "-u"] + cmd
+    with open_appending(out / log_name) as f:
+        f.write(f"\n---- {time.strftime('%Y-%m-%d %H:%M:%S')} started early: {' '.join(full)}\n")
+        f.flush()
+        p = subprocess.Popen(full, cwd=cwd, stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT,
+                             env={**tool_env(cmd, serialize), EARLY: "1"})
+    left = _early.pop((str(out), name), None)
+    _early[str(out), name] = ((full, cwd, serialize), p)
+    if left is not None:
+        kill_tree(left[1])
+
+
+def _given_the_word(out: Path, name: str, asked: tuple) -> Optional[subprocess.Popen]:
+    """The tool that waits under `name` for just what is `asked`, on its way
+    now; None without one, and one asked for something else is ended."""
+    of, p = _early.pop((str(out), name), (None, None))
+    if p is None:
+        return None
+    if of == asked and p.poll() is None:
+        try:
+            p.stdin.write(b"\n")
+            p.stdin.close()
+            return p
+        except OSError:
+            pass                                   # it ended just now
+    kill_tree(p)
+    return None
+
+
+def end_early(out: Path) -> None:
+    """Ends the tools of the run in `out` that still wait for their turn."""
+    for key in [k for k in _early if k[0] == str(out)]:
+        kill_tree(_early.pop(key)[1])
+
+
 def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: float, python: str, *,
              poll: Optional[Callable[[], Optional[str]]] = None, poll_s: float = 60.0,
              cwd: Path = REPO, serialize: Optional[bool] = None) -> int:
@@ -487,17 +541,19 @@ def run_tool(out: Path, name: str, cmd: List[str], log_name: str, timeout_min: f
     of the poll's, an interruption): no tool is left running unwatched,
     for a restart to start a second beside it. The tool's environment is
     `tool_env(cmd, serialize)`; the step's log line names the commit it runs
-    and what it waits for (`tool_waits`)."""
+    and what it waits for (`tool_waits`). One that waits for this turn
+    (`start_early`) is given the word in place of a new start."""
     full = [python, "-u"] + cmd
     env = tool_env(cmd, serialize)
-    log(out, f"{name}: {' '.join(cmd[:2])} ... (cut at {timeout_min:.0f} min, {log_name}; "
-             f"code {code_version(cwd)}, {tool_waits(env)})")
-    with open(out / log_name, "a", encoding="utf-8") as f:
+    with open_appending(out / log_name) as f:
         f.write(f"\n==== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(full)}\n")
         f.flush()
-        p = subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
+        early = _given_the_word(out, name, (full, cwd, serialize))
+        p = early or subprocess.Popen(full, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, env=env)
         deadline = awake_clock() + timeout_min * 60
         try:
+            log(out, f"{name}: {' '.join(cmd[:2])} ... (cut at {timeout_min:.0f} min, {log_name}; "
+                     f"code {code_version(cwd)}, {tool_waits(env)}{', started early' if early else ''})")
             while True:
                 left = deadline - awake_clock()
                 if left <= 0:

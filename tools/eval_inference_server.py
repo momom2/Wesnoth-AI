@@ -92,6 +92,7 @@ _THIS = Path(__file__).resolve()
 sys.path.insert(0, str(_THIS.parent.parent))
 sys.path.insert(0, str(_THIS.parent))
 
+from tools.early import EARLY, started_early, wait_for_turn  # noqa: E402
 from tools.serve_loop import (HELLO_MESSAGE, KIND_INFER, RELEASE_MESSAGE,  # noqa: E402
                               REPLY_HEAD_BYTES, REQUEST_HEAD_BYTES, STATUS_OK, InferenceService,
                               error_text, reply_head)
@@ -260,7 +261,9 @@ class InferenceServerHandle:
     reports, and a clean shutdown that returns the stats it wrote."""
 
     def __init__(self, proc, address: str, info: Dict, errf, stats_path: Path,
-                 spec: str, log_path: Path):
+                 spec: str, log_path: Path, lines: "Optional[queue.Queue[Optional[str]]]" = None, early: bool = False):
+        self.lines = lines                      # what the process says on its stdout; None at its end
+        self.early = early
         self.proc = proc
         self.address = address
         self.info = info
@@ -284,6 +287,37 @@ class InferenceServerHandle:
                 return f.read().decode("utf-8", "replace")
         except OSError:
             return ""
+
+    def begin(self, timeout_s: float = 600.0) -> "InferenceServerHandle":
+        """Waits until the server serves, its address and its info known. One
+        that was started early gets the word for it first."""
+        def failed(what: str) -> RuntimeError:
+            self.shutdown(timeout=5.0)          # the child has flushed its stderr after this
+            tail = self.err_tail()[-800:].strip() or "(stderr empty)"
+            return RuntimeError(f"inference server for {self.spec} {what} (rc={self.proc.returncode}); "
+                                f"its stderr tail (full log: {self.log_path}):\n{tail}")
+
+        if self.early:
+            try:
+                self.proc.stdin.write("\n")
+                self.proc.stdin.flush()
+            except OSError:
+                raise failed("ended before its turn") from None
+        deadline = time.monotonic() + timeout_s
+        address = info = None
+        while address is None or info is None:
+            try:
+                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                raise failed(f"gave no address in {timeout_s:.0f}s")
+            if line is None:
+                raise failed("exited before serving")
+            if line.startswith(ADDR_PREFIX):
+                address = line[len(ADDR_PREFIX):].rstrip("\r\n")
+            elif line.startswith(INFO_PREFIX):
+                info = json.loads(line[len(INFO_PREFIX):])
+        self.address, self.info = address, info
+        return self
 
     def end(self) -> None:
         """Asks the server to end; `shutdown` waits for it."""
@@ -326,9 +360,11 @@ def launch_inference_server(spec: str, outdir: Path, tag: str, *, device: str,
                             bf16_residual: bool = False, fused_relu: bool = False,
                             fp8: bool = False, timeline_s: float = 0.0,
                             fp16: bool = False, pipelined: bool = False,
-                            copies_in_queue: bool = False) -> InferenceServerHandle:
+                            copies_in_queue: bool = False, early: bool = False) -> InferenceServerHandle:
     """Popen one server for `spec` and wait for its address and info
-    lines. Stderr goes to `outdir/.inference_server_<tag>.log`, stats
+    lines; one that is `early` is returned at once, and waits for its
+    handle's `begin` before it reads `spec` or touches the device
+    (tools/early.py). Stderr goes to `outdir/.inference_server_<tag>.log`, stats
     to `.inference_server_<tag>.json` (dot-prefixed: the result globs
     never see them), and with `timeline_s` its counters every that many
     seconds to `.inference_server_<tag>.timeline.jsonl`. `pipelined`: the
@@ -370,7 +406,8 @@ def launch_inference_server(spec: str, outdir: Path, tag: str, *, device: str,
     errf = open(log_path, "w+b")
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=errf, text=True, bufsize=1,
-                            env={**RUNTIME_KEEPS, **(COPIES_IN_QUEUE if copies_in_queue else {}), **os.environ})
+                            env={**RUNTIME_KEEPS, **(COPIES_IN_QUEUE if copies_in_queue else {}), **os.environ,
+                                 **({EARLY: "1"} if early else {})})
     lines: "queue.Queue[Optional[str]]" = queue.Queue()
 
     def _pump():
@@ -381,30 +418,8 @@ def launch_inference_server(spec: str, outdir: Path, tag: str, *, device: str,
             lines.put(None)
 
     threading.Thread(target=_pump, daemon=True).start()
-    handle = InferenceServerHandle(proc, "", {}, errf, stats_path, spec, log_path)
-
-    def _startup_failure(what: str) -> RuntimeError:
-        handle.shutdown(timeout=5.0)            # the child has flushed its stderr after this
-        tail = handle.err_tail()[-800:].strip() or "(stderr empty)"
-        return RuntimeError(f"inference server for {spec} {what} (rc={proc.returncode}); "
-                            f"its stderr tail (full log: {log_path}):\n{tail}")
-
-    deadline = time.monotonic() + startup_timeout_s
-    address = info = None
-    while address is None or info is None:
-        try:
-            line = lines.get(timeout=max(0.0, deadline - time.monotonic()))
-        except queue.Empty:
-            raise _startup_failure(f"gave no address in {startup_timeout_s:.0f}s")
-        if line is None:
-            raise _startup_failure("exited before serving")
-        if line.startswith(ADDR_PREFIX):
-            address = line[len(ADDR_PREFIX):].rstrip("\r\n")
-        elif line.startswith(INFO_PREFIX):
-            info = json.loads(line[len(INFO_PREFIX):])
-    handle.address = address
-    handle.info = info
-    return handle
+    handle = InferenceServerHandle(proc, "", {}, errf, stats_path, spec, log_path, lines, early)
+    return handle if early else handle.begin(startup_timeout_s)
 
 
 # ---------------------------------------------------------------------
@@ -716,7 +731,7 @@ def main(argv: List[str]) -> int:
     logging.basicConfig(level=getattr(logging, args.log_level),
                         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
     spec = Path(args.spec)
-    if not spec.exists():
+    if not started_early() and not spec.exists():
         raise SystemExit(f"--spec {spec} does not exist (a missing path would serve a "
                          f"random-init net under a checkpoint's label)")
 
@@ -727,6 +742,10 @@ def main(argv: List[str]) -> int:
     from wesnoth_ai.host_copy import copies_wait, let_copies_run
     from wesnoth_ai.model import autocast_dtype
     from wesnoth_ai.packed_trunk import check_packed_trunk_supported, varlen_attention_applies
+    from wesnoth_ai import hip_trunk, hip_turns  # noqa: F401  (a server started early imports them before its turn)
+    wait_for_turn()
+    if not spec.exists():
+        raise SystemExit(f"--spec {spec} does not exist: the part before this one has not written it")
     torch.set_num_threads(max(1, args.torch_threads))
     device = _resolve_device(args.device)
     cuda = device.type == "cuda"

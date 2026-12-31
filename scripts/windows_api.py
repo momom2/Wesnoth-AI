@@ -1,4 +1,4 @@
-"""Two of Windows' readings made in this process, through the APIs that
+"""Two of Windows' readings, and a file opened, in this process, through the APIs that
 PowerShell's cmdlets call, where a cmdlet took a process of its own each
 time: the card's memory, which every runner's yield check reads
 (scripts/gpu_yield.py, `gpu_memory`) and the teaching reads before every
@@ -14,7 +14,9 @@ teaching's guard counts after every step's gradient (scripts/teach_local.py).
 - `event_count`: how many events of a log a query matches, through the
   event log's API (Get-WinEvent's). Get-WinEvent took 0.15 s a reading.
 
-Each runs on a thread of its own and is given up after `timeout_s`, as the
+`open_appending` opens a file that several processes write to its end.
+
+Each reading runs on a thread of its own and is given up after `timeout_s`, as the
 cmdlet's process was (`answer_within`). A call into Windows that does not
 return cannot be interrupted, so its thread is left to end by itself and
 does not hold the process at its end. Where a killed cmdlet took its hung
@@ -30,10 +32,12 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import sys
 import threading
 from ctypes import wintypes
-from typing import Callable, Dict, Iterable, List, Optional, TypeVar
+from pathlib import Path
+from typing import IO, Callable, Dict, Iterable, List, Optional, TypeVar
 
 T = TypeVar("T")
 
@@ -48,6 +52,8 @@ _SIZINGS = 8                                      # times a counter's array is s
 _EVT_QUERY_CHANNEL_PATH, _EVT_QUERY_FORWARD_DIRECTION = 0x1, 0x100
 _ERROR_NO_MORE_ITEMS = 259
 _INFINITE = 0xFFFFFFFF
+# winnt.h and fileapi.h
+_FILE_APPEND_DATA, _FILE_SHARE_ALL, _OPEN_ALWAYS, _FILE_ATTRIBUTE_NORMAL = 0x4, 0x7, 4, 0x80
 _BATCH = 64                                       # events asked for at a time
 
 # Calls of one kind left running past their time before the next is refused: a second hang of a reading,
@@ -74,6 +80,24 @@ class _FmtCounterValueItem(ctypes.Structure):      # PDH_FMT_COUNTERVALUE_ITEM_W
 
 
 _DLLS: dict = {}
+
+
+def open_appending(path: Path) -> IO[str]:
+    """`path`, opened for text that always goes to its end, also what a
+    child process writes that was handed this file, whoever else writes it.
+    Elsewhere the mode "a" does it; Windows keeps that mode to the process
+    that opened the file, so its handle here may do nothing but append."""
+    if sys.platform != "win32":
+        return open(path, "a", encoding="utf-8")
+    import msvcrt
+    create = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD,
+                       wintypes.HANDLE]
+    create.restype = wintypes.HANDLE
+    handle = create(str(path), _FILE_APPEND_DATA, _FILE_SHARE_ALL, None, _OPEN_ALWAYS, _FILE_ATTRIBUTE_NORMAL, None)
+    if handle == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_APPEND), "a", encoding="utf-8")
 
 
 def _pdh():
