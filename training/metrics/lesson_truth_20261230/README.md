@@ -625,3 +625,23 @@ its words agree with those the pass learned from to 0.004 to 0.007 on a stored g
 - *Between:* neither alone; the judge first where the gain is under a third of the promise.
 
 *Forecast:* +70 ± 30, at a promise of +100 to +130 (on the 800 stored games such a choice promises +102 at 0.01 and +153 at 0.003, at a KL of 0.05 and 0.18 a decision; on the pairs 0.71 to 0.78 of the word was true).
+
+## Does the judge learn more from a game if it also learns what the players did? (December 31)
+
+**Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
+learn such targets need fewer games (KataGo, https://arxiv.org/abs/1902.10565). So the judge as it stood before round 2 (1,133 steps) went over the games of rounds 2 to 5 once more, with every setting as before, and its own policy
+heads learned each move on the same trunk: -log p of a move weighs 0.2 beside a reading's cross-entropy (`tools/critic.py --moves`, branch `feature/judge-knows-moves`, 17ed91d4). At that weight the two gradients in the trunk are about
+equally long. *This was not registered beforehand.* The rule was set after the squared errors were known and before the words on moves were read: it is taken only if those tell more by two standard errors.
+
+| the judge | squared error on 1,600 games that none learned from | true part of its word on a move, 12,000 pairs played on | the truth told, all draws (thousandths) | among draws that are no fights |
+|---|---|---|---|---|
+| before round 2 | 0.537 | 0.24 ± 0.05 | 9.98 | 3.46 |
+| after rounds 2 to 5, the result alone | **0.518** | **0.30 ± 0.05** | **10.70** | **3.76** |
+| after rounds 2 to 5, with the moves | 0.527 | 0.27 ± 0.06 | 9.67 | 3.40 |
+
+(The last two columns are means over the closing words of all three judges as the truth; each has an error of some ± 0.5 and ± 0.4, most of it shared.)
+
+**Not taken.** With the moves it is worse at the result over each round's games before it learned from them, by 0.010, 0.009, 0.008 and 0.015 ± 0.002, its words on moves tell no more, and a round takes 1.5 times as long. The moves were
+still being learned at the end (-log p 1.36 in round 2's games, then 1.18, 1.13 and 1.04; the players' own is 0.66), so a much longer teaching might still gain by them; 8,000 games do not. The branch stays unmerged.
+
+**What the first two lines say:** 8,000 more games made the judge's words tell some 7% more. It still learns, slowly.
