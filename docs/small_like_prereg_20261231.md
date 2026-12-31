@@ -1,0 +1,44 @@
+# The small network's next line: like moves held against each other by the better judge (registered on December 31, 2026, at 21:22)
+
+**Why.** One step of the small network by this lesson gains 90 ± 13 Elo a root nat: moved forward and back along it, it won 940 of 1,600 games against itself, +61 ± 9 Elo
+(`../training/metrics/advice_and_size_20261231/README.md`). The lines before had no such lesson: `small_quick` ended +5 ± 9 Elo from where it began after eleven rounds, some of whose lessons were false. The
+network twice as wide gained less by the same lesson (59 ± 12) and costs 1.7 times as much a round, so the small one plays. A wider one can be grown from it whenever it stops.
+
+| | |
+|---|---|
+| start | `pi_0006` of `small_quick`: some +224 over the reference when both sample |
+| lesson | the judge's word right after each of eight moves drawn from the like of the one played (another walk of that unit, another recruit), each against their mean; λ 0; fights and ends weigh nothing (0.84.0) |
+| judge | the mean of its weights after 32,000 stored games more than the last line's judge had seen (`wesnoth_runs/long_20261231/a`); it reads each round's games, then learns from them at 3e-5 |
+| a round | 400 games against itself, 100 against past selves (the 79 of `pools/in_turns` and the line's own); each part starts while the one before it runs |
+| step | the natural step at a KL of 0.035 a decision, ten products over 32 game-sides each (0.85.0) |
+| win estimate | eight sweeps a round at λ 0.95, Adam at 2.8e-5, as before |
+
+Folder `wesnoth_runs/small_like`, code at a11c21dd (its checks are green).
+
+**The step's length.** A step gains a·√KL − c·KL with c = 137 Elo a nat, at best at a KL of (a / 274)². The test's step learned from 1,600 game-sides, a round has 900: by what the test's halves promised each
+other its a is 0.86 times that, 77, and the best KL 0.079. But steps of successive rounds share a way, which is used up as it is walked; for an a of 55 the best is 0.040. Steps come out some 1.2 times as long as asked, so
+**0.035 is asked**: at an a of 77 it gains +10 Elo a round, at 55 +5.5, and it loses only below 28.
+
+## What decides
+
+1. **Round 1, before I leave the line alone:** the replay's KL is under its limit of 1e-4, 15 to 40% of the rows go on, the natural step reads its KL within a tenth, the judge's part ends well. If not, the line stops until
+   the cause is found.
+2. **After round 8:** its network against the start, 1,600 games, both sampling. *Forecast:* +35 ± 20. (My forecasts for the last line were +70 and read -15 and +14.) At +20 or more the line goes on. Under that it
+   stops, and the cause is looked for along its own way first, as before.
+3. **After every eighth round from then on:** the new network against the one eight rounds before, in the same way. When two such matches in a row read under +5 the line ends.
+4. **After rounds 16 and 32:** 1,600 games against the reference, sampling against its own decode, as in the lines before. At least half of what the direct matches add up to should show there, two errors allowed. If not, the line
+   gains against itself only, and the past selves' share is looked at first.
+
+## What is read besides
+
+- The time of a round, by part. *Forecast:* 11 minutes.
+- What each round's step promises on the next round's games, and what share of it the matches keep.
+- What twice the game-sides in the products would bring, on the line's own gradients, at a pause.
+
+The judge's long teaching goes on in the pauses between the legs. A judge that has learned more takes its place in the line by a numbered departure.
+
+## Departures
+
+None yet.
+
+## Results

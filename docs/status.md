@@ -152,7 +152,7 @@ where things stand.
     go and what to recruit, half as well as it says; which unit should walk now it does not know, and more than half of its word says so.
     Left to choose only where a unit goes and what is recruited, it beats the same network by **+51 ± 9 Elo** of +84 (15:26).
     So the loop's lesson is that comparison alone since 0.84.0: the moves drawn beside a walk are the same unit's walks, beside a
-    recruit other recruits, and the judge's word right after each weighs them. No line has used it yet.
+    recruit other recruits, and the judge's word right after each weighs them. The line `small_like` is the first to use it.
   - **The judge is the running mean of the network that learns** (0.84.0, `tools/critic.py --average`; 2026-12-31, "The judge's teaching
     rings" there). A step moves what all boards have in common too far and the next ones bring it back, a swing of 6.5 steps, and a
     judge taken after its last step is one moment of it. The mean has no swing. After 32,000 more stored games it tells 4.4
@@ -166,9 +166,12 @@ where things stand.
     `training/metrics/judge_sight_20261231/README.md`): not with the enemies that can strike the unit, villages, support or distances, over
     463,000 walks. So it gets no new inputs. What teaches it to tell walks apart is more games, recent ones above all: 2.9, 3.6 and 4.1
     thousandths after each 16,000 more.
-  - **Does a larger network take up the part of its advice that is true?** (`training/metrics/advice_and_size_20261231/README.md`,
-    registered 2026-12-31, 18:55.) Followed board by board the advice on walks and recruits is 0.6 true, along what the small network can
-    take up only 0.2. A network twice as wide takes one step by the same words, and a match tells.
+  - **One step by this lesson and the better judge gains, and the small network gains more by it than one twice as wide** (2026-12-31, 21:19,
+    `training/metrics/advice_and_size_20261231/README.md`). From the same 800 games, moved forward against back along its step, the
+    small network reads **+61 ± 9 Elo** and the wide one +42 ± 9. Half of what the judge's words promised the small one came true, where
+    the afternoon's step, by an earlier judge, had kept a fifth. So the small network is not full, as I had supposed.
+  - **The next line of its games** learns by that: `docs/small_like_prereg_20261231.md` (folder `small_like`, registered 2026-12-31, 21:22). A
+    wider network can be grown from it whenever it stops.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
