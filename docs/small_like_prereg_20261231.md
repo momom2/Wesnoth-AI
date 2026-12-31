@@ -70,3 +70,16 @@ Its first round waited for a match on a second lesson (departure 1), and began a
 | 4 | 900, 172,478 | 126, 173, 342 | 1.2e-5 | 0.345 | 0.0350 | 0.275 |
 
 The steps of two rounds have a cosine of 0.09 to 0.18. One round's gradient along another's step promises 66 to 140 Elo a root nat, 103 on average; that is the judge's own word, of which a half came true at the like moves' step.
+
+**Rounds 5 to 8** (643 to 778 s each). The conditions held again:
+
+| round | game-sides, decisions | play, judge, pass (s) | replay KL | rows going on | the step's KL, read on other games | first-order gain claimed at that length |
+|---|---|---|---|---|---|---|
+| 5 | 900, 183,804 | 136, 181, 387 | under 1e-5 | 0.355 | 0.0349 | 0.221 |
+| 6 | 900, 181,150 | 132, 179, 349 | under 1e-5 | 0.347 | 0.0324 | 0.178 |
+| 7 | 900, 185,295 | 139, 184, 453 | 2.2e-5 | 0.360 | 0.0350 | 0.269 |
+| 8 | 900, 199,513 | 145, 192, 389 | under 1e-5 | 0.362 | 0.0348 | 0.265 |
+
+In round 7 a reading of mine on the processor ran beside the pass and cost it 90 s.
+
+**The match after round 8** (00:33 to 00:42 on January 1): its network wins 893 of 1,600 games against the start, **+41 ± 9 Elo**. That is over the +20 asked for, and near the forecast of +35 ± 20: **the line goes on**. It is the first line of the small network to gain in games since December 30. Eight rounds took 91 minutes of the card.

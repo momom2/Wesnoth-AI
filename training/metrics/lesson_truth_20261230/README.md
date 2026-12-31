@@ -857,6 +857,7 @@ Everything else is the plain lesson, and it learns nothing that holds a game's l
    (`long_20261231/more`) and at 3e-4 (`long_20261231/more3`, `--turned-lr 3e-4`).
    *Read* on 4,800 games of today's network with eight like moves drawn at each decision, which neither has learned from (`like_06` and rounds 1 to 8 of `small_like`): what each tells of which walk and which recruit, held against the mean of both judges' later words (λ 0.95).
    *Taken* if it tells more of the walks by two standard errors of the difference, and no less of the recruits. *Forecast:* +0.3 ± 0.3 thousandths.
+   *A cheap look first* (registered on January 1 at 00:45, before it ran). What SOAP's stretch of 16,384 games changed in the judge is carried on by itself: start + 2 and start + 3 times the change, no game learned from. If the steps are too short, the farther judges tell more. Beside them the mean over 500 steps in place of 100 (`avg_0.998.pt`). All four read 2,300 games that none has learned from (`like_06`, rounds 1 to 3 of `small_like`; `judge_further_20270101/read`), told against the mean of the four judges' later words, λ 0.95. *What decides:* a judge that tells more of a unit's walks than today's by two standard errors, and no less of the recruits, enters the line; and if it is one of the farther ones, the trial above goes to 3e-4 against 1e-3 in place of 1e-4 against 3e-4. *Expected:* +0.3 ± 0.3 thousandths for twice the change.
 
 The trial of a falling rate is not run: the mean does what it was for.
 
