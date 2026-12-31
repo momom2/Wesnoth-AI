@@ -382,7 +382,7 @@ def _release_served_memories() -> None:
 def _remote_player(address: str, raw_temperature: float, raw_seed,
                    relevant_set: bool, infer_bf16: bool, infer_packed_trunk: bool,
                    raw_end_turn_offset: float = 0.0, memory: Optional[int] = None,
-                   log_decisions: bool = False, log_memories: bool = False):
+                   log_decisions: bool = False, log_memories: bool = False, log_beside: int = 0):
     """The raw player over a shared inference server: a RemoteEncoder
     on the server's vocab with server-side priors, a RemoteModel
     behind the forward-counting proxy (its `fwd_secs` is the round
@@ -422,7 +422,7 @@ def _remote_player(address: str, raw_temperature: float, raw_seed,
         player, form = TurnPlayer, {"near": int(h["turn_form"]), "server": str(address)}
     return player(base, raw_temperature, seed=raw_seed,
                   end_turn_offset=raw_end_turn_offset, memory_slots=memory,
-                  log_decisions=log_decisions, log_memories=log_memories, **form), counter
+                  log_decisions=log_decisions, log_memories=log_memories, log_beside=log_beside, **form), counter
 
 
 _MEMORY_CACHE: dict = {}
@@ -507,7 +507,7 @@ def _build_player(spec: str, label: str, sims: int, device,
                   infer_packed_trunk: bool = False,
                   raw_end_turn_offset: float = 0.0,
                   memory: Optional[int] = None,
-                  log_decisions: bool = False, log_memories: bool = False):
+                  log_decisions: bool = False, log_memories: bool = False, log_beside: int = 0):
     """`raw_temperature`: sims == 0 only -- the joint-temperature raw
     player (tools/raw_player.py; 0 = argmax). None = the legacy
     factored sampler, the pre-2026-09-04 'raw' procedure.
@@ -523,7 +523,7 @@ def _build_player(spec: str, label: str, sims: int, device,
     and the turn search carry it from one decision to the next.
     `log_decisions`: the raw player logs its decisions
     (tools/decision_log.py); `log_memories`: and the memory each read
-    (tools/memory_log.py)."""
+    (tools/memory_log.py); `log_beside`: and that many more draws at each."""
     if memory is not None and (plan_tournament or (sims == 0 and raw_temperature is None)):
         raise SystemExit(f"{spec} has a memory, which the legacy sampler and the plan tournament "
                          f"do not carry: play it raw with a temperature, with MCTS or with the turn search")
@@ -539,7 +539,7 @@ def _build_player(spec: str, label: str, sims: int, device,
     if inference_address is not None:
         return _remote_player(inference_address, raw_temperature, raw_seed,
                               relevant_set, infer_bf16, infer_packed_trunk,
-                              raw_end_turn_offset, memory, log_decisions, log_memories)
+                              raw_end_turn_offset, memory, log_decisions, log_memories, log_beside)
     if memory is not None and infer_compile:
         raise SystemExit(f"{spec} has a memory, which a player keeps from one call to the next, and a "
                          f"compiled model may overwrite its outputs at its next call: play it with "
@@ -584,7 +584,7 @@ def _build_player(spec: str, label: str, sims: int, device,
         from tools.raw_player import RawPolicyPlayer
         return RawPolicyPlayer(policy, raw_temperature, seed=raw_seed,
                                end_turn_offset=raw_end_turn_offset, memory_slots=memory,
-                               log_decisions=log_decisions, log_memories=log_memories), counter
+                               log_decisions=log_decisions, log_memories=log_memories, log_beside=log_beside), counter
     return policy, counter
 
 
@@ -688,6 +688,9 @@ def main(argv) -> int:
                     help="With --log-decisions: the memory each decision read is kept too, in "
                          "files beside the game record (tools/memory_log.py). It changes no "
                          "choice.")
+    ap.add_argument("--log-beside", type=int, default=0, metavar="M",
+                    help="With --log-decisions: at each decision of A's network M more actions are drawn from its law "
+                         "and logged beside the one played (tools/decision_log.py). It changes no choice.")
     ap.add_argument("--stop-decided", type=float, default=0.0, metavar="T",
                     help="With --log-decisions, for training games: the game ends once the mean of both "
                          "players' win estimates passes T, and that estimate is its result "
@@ -868,6 +871,8 @@ def main(argv) -> int:
             raise SystemExit(_why)
     if args.log_memories and not args.log_decisions:
         raise SystemExit("--log-memories keeps the memory of each logged decision: it needs --log-decisions")
+    if args.log_beside < 0 or (args.log_beside and not args.log_decisions):
+        raise SystemExit("--log-beside draws at each logged decision: it needs --log-decisions")
     if args.log_decisions:
         _why = decision_log_refusal((("a", args.spec_a, sims_a, args.raw_temperature_a),
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
@@ -1150,7 +1155,7 @@ def main(argv) -> int:
         inference_address=args.inference_address_a,
         infer_packed_trunk=inf_packed,
         raw_end_turn_offset=args.raw_end_turn_offset_a,
-        memory=memory_a, log_decisions=args.log_decisions, log_memories=args.log_memories)
+        memory=memory_a, log_decisions=args.log_decisions, log_memories=args.log_memories, log_beside=args.log_beside)
     pb, cnt_b = _build_player(
         args.spec_b, args.label_b, sims_b, device,
         turn_search=not (args.no_turn_search or args.no_turn_search_b),
@@ -1163,7 +1168,8 @@ def main(argv) -> int:
         inference_address=args.inference_address_b,
         infer_packed_trunk=inf_packed,
         raw_end_turn_offset=args.raw_end_turn_offset_b,
-        memory=memory_b, log_decisions=args.log_decisions, log_memories=args.log_memories)
+        memory=memory_b, log_decisions=args.log_decisions, log_memories=args.log_memories,
+        log_beside=args.log_beside if ckpt_b == ckpt_a else 0)
 
     rng = random.Random(args.seed)
     setup = random_setup(rng, forced_faction=forced_faction)

@@ -44,6 +44,13 @@ both sides' decisions in the order they were played:
 
     w_t = sum_{k>=0} lam^k (after_{t+k} - before_{t+k}).
 
+Where the play drew more moves beside the one it made (tools/decision_log.py),
+the critic has read what each of them leads to as well, and all of them are
+weighed, each against the mean of them all (`weights_beside`,
+wesnoth_ai/pg_loss.py). The move played is then worth what the critic says right
+after it, and the later changes with it. Where every draw was that move, the
+decision teaches nothing.
+
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
 with every later decision of its side. Each time step's forward is
@@ -209,7 +216,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import torch
@@ -218,7 +225,7 @@ from torch.utils.checkpoint import checkpoint
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from tools.critic import estimates_in  # noqa: E402
+from tools.critic import beside_in, estimates_in  # noqa: E402
 from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
@@ -236,7 +243,7 @@ from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
     READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, later_changes, own_turns, signed_loss,
-    with_edge,
+    weights_beside, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -380,7 +387,8 @@ class GamePass:
         self.others = {g: int(f["decisions"]) for g, f in ((GameSide(name, s), f) for name, of in facts.items() for s, f in of.items())
                        if g not in self.sides}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
-        self.critic = None if config.critic_estimates is None else estimates_in(Path(config.critic_estimates))
+        self.critic, self.beside = ((None, {}) if config.critic_estimates is None else
+                                    (read(Path(config.critic_estimates)) for read in (estimates_in, beside_in)))
         self.edges: Dict[str, float] = {}                   # by game against another network: how much better this one is
         self.opponents: Dict[str, Dict] = {}                # the same by opponent, with the games it was read on
         if config.opponent_edge:
@@ -463,10 +471,11 @@ class GamePass:
             return [float(v[at]) if side.side == 1 else -float(v[at]) for at, _ in own]
         return both_sides_estimates(own, other) if self.config.both_estimates else [v for _, v in own]
 
-    def _weights(self, side: GameSide, rows: Sequence) -> List[float]:
+    def _weights(self, side: GameSide, rows: Sequence) -> List[Union[float, List[float]]]:
         """The weight of each decision of one game-side, in play order
         (`lambda_weights` over `_read`, or `later_changes` of the critic's word;
-        `with_edge` when asked)."""
+        `with_edge` when asked); where moves were drawn beside the one played, a
+        list, its own first (`weights_beside`)."""
         end, edge, places = self.z[side], self.edges.get(side.file), [p.index for p in rows]
         turn = [] if edge is None else own_turns(places)
         if edge is not None and 0 < abs(end) < 1:           # it ended as decided: an estimate stands for its result
@@ -480,8 +489,22 @@ class GamePass:
             on = np.asarray(turn)[np.maximum(np.searchsorted(places, np.arange(len(before)), side="right") - 1, 0)]
             before, after = (np.asarray(with_edge(x, on, edge)) for x in (before, after))
         after[-1] = end
-        w = later_changes(after - before, self.config.lam)
-        return [float(w[at]) for at in places]              # plain: grad.pt holds their mean square, and its readers load nothing else
+        w = [float(x) for x in later_changes(after - before, self.config.lam)]      # plain: grad.pt's readers load nothing else
+        out: List[Union[float, List[float]]] = [w[at] for at in places]
+        drawn_at, said = self.beside.get(side.file, (np.zeros(0), np.zeros(0)))
+        for i, (at, p) in enumerate(zip(places, rows)):
+            if p.beside is None:
+                continue
+            if self.turns is None:
+                raise ValueError("the moves drawn beside are weighed for a network that reads turns only")
+            sign, own = 1.0 if side.side == 1 else -1.0, slice(*np.searchsorted(drawn_at, (at, at + 1)))
+            others = [sign * float(x) for x in said[own]]
+            if len(others) != len(p.beside):
+                raise ValueError(f"{side.file}: the critic read {len(others)} of the {len(p.beside)} moves drawn beside decision {at}'s")
+            if edge is not None:
+                others = with_edge(others, [on[at]] * len(others), edge)
+            out[i] = weights_beside(float(before[at]) + w[at], others, [b[4] for b in p.beside]) if others else 0.0
+        return out
 
     @property
     def policy(self) -> Dict[str, torch.nn.Parameter]:
@@ -589,7 +612,7 @@ class GamePass:
         # A refused decision is in its side's chain like any other: its
         # estimate was logged, and the side decided again at once.
         weights = [self._weights(g, r) for g, r in zip(group, rows)]
-        squares = (sum(a * a for ws in weights for a in ws),
+        squares = (sum(a * a for ws in weights for w in ws for a in (w if isinstance(w, list) else (w,))),
                    sum((self.z[g] - p.v) ** 2 for g, r in zip(group, rows) for p in r))
         return rows, weights, squares
 

@@ -106,6 +106,7 @@ class PGPosition:
     #                                            its side's frame
     turn: int = 0                   # the game's turn it was decided in (its side's turn: only the side to move decides)
     step: Optional[TurnStep] = None    # with `near`: what it adds to that turn
+    beside: Optional[Tuple[Tuple[int, ...], ...]] = None    # the moves drawn beside its own (pg_records.Decision)
 
 
 @dataclass
@@ -283,6 +284,9 @@ def _position(cs, d: Decision, i: int, type_to_id, faction_to_id, counts: Counte
                    f"attack on an enemy its unit was not next to, which the legality mask no longer offers)")
         raise PositionError(f"{game}: decision {i}'s action {d.action} is not legal at its replayed "
                             f"position{why}")
+    if not all(action_is_legal(masks, b[:4]) for b in d.beside or ()):
+        raise PositionError(f"{game}: one of the moves {d.beside} drawn beside decision {i}'s is not legal at its "
+                            f"replayed position")
     if _legal_capacity(masks, MAX_ATTACKS) != d.n:
         counts["legal_count_mismatch"] += 1
     # What the trainer stages, as the sequence records store it
@@ -290,7 +294,7 @@ def _position(cs, d: Decision, i: int, type_to_id, faction_to_id, counts: Counte
     # and the true enemy faction stay out.
     raw = dataclasses.replace(raw, observation=None, their_faction_id=0, core_masks=None)
     return PGPosition(raw=raw, masks=masks, action=d.action, shadow=d.refused, index=i, logp=d.logp,
-                      v=finite_v(d.v, counts), turn=int(cs.core.turn_number))
+                      v=finite_v(d.v, counts), turn=int(cs.core.turn_number), beside=d.beside)
 
 
 def finite_v(v, counts: Counter) -> float:

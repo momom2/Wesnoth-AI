@@ -702,6 +702,9 @@ def main(argv: List[str]) -> int:
                     help="With --log-decisions: the memory each decision read is kept in files "
                          "beside the game records (tools/memory_log.py). The memory states then "
                          "cross the wire (--no-server-memory).")
+    ap.add_argument("--log-beside", type=int, default=0, metavar="M",
+                    help="With --log-decisions: at each decision of A's network M more actions are drawn from its law "
+                         "and logged beside the one played (elo_eval_game --log-beside).")
     ap.add_argument("--stop-decided", type=float, default=0.0, metavar="T",
                     help="With --log-decisions, for training games: a game ends once the mean of both "
                          "players' win estimates passes T (tools/decided_games.py; 0: never).")
@@ -806,6 +809,8 @@ def main(argv: List[str]) -> int:
         if not args.log_decisions:
             ap.error("--log-memories keeps the memory of each logged decision: it needs --log-decisions")
         args.server_memory = False
+    if args.log_beside < 0 or (args.log_beside and not args.log_decisions):
+        ap.error("--log-beside draws at each logged decision: it needs --log-decisions")
     if args.stop_decided and not (args.log_decisions and 0 < args.stop_decided < 1 and 0 < args.play_out <= 1):
         ap.error("--stop-decided takes an estimate between 0 and 1, reads it from the players' decision logs "
                  "(--log-decisions), and leaves a share of the games to be played out (--play-out)")
@@ -1289,6 +1294,8 @@ def main(argv: List[str]) -> int:
             cmd.append("--log-decisions")
         if args.log_memories:
             cmd.append("--log-memories")
+        if args.log_beside:
+            cmd += ["--log-beside", str(args.log_beside)]
         if args.stop_decided:
             cmd += ["--stop-decided", str(args.stop_decided)]
             if i < played_out(args.games, args.play_out):

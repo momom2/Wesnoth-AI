@@ -25,7 +25,9 @@ the temperature and the offset) and the value head's reading;
 records them. Logging reads the law only: the choices and the random
 draws are the same with it on or off. With `log_memories` too, the
 memory each logged decision read is kept beside its entry
-(`pop_memory_log`, tools/memory_log.py).
+(`pop_memory_log`, tools/memory_log.py). With `log_beside`, that many
+more actions are drawn from the raw law at each logged decision, with a
+generator of their own, and stand in its entry: none of them is played.
 
 Result provenance: `tools/eval_procedure.procedure_of` tags this
 player "raw:t<temperature>"; the legacy sampler stays "raw".
@@ -37,7 +39,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import torch
 
-from tools.decision_log import compact_columns, decision_entry, finish_log, value_of
+from tools.decision_log import compact_columns, decision_entry, drawn_beside, finish_log, value_of
 from tools.memory_log import memory_row
 from wesnoth_ai.action_sampler import enumerate_legal_actions_with_priors
 from wesnoth_ai.memory import MemoryState
@@ -103,7 +105,7 @@ class RawPolicyPlayer:
                  seed: Optional[int] = None, forbid_end_turn: bool = False,
                  compact_selection: bool = True,
                  end_turn_offset: float = 0.0, memory_slots: Optional[int] = None,
-                 log_decisions: bool = False, log_memories: bool = False):
+                 log_decisions: bool = False, log_memories: bool = False, log_beside: int = 0):
         if temperature < 0.0:
             raise ValueError("temperature must be >= 0 (0 = argmax)")
         self._base = base
@@ -146,6 +148,10 @@ class RawPolicyPlayer:
             raise ValueError("log_memories keeps the memory of each logged decision: it needs log_decisions "
                              "and a player with a memory")
         self._memory_logs: Dict[str, Dict[int, List[np.ndarray]]] = {}
+        self.log_beside = int(log_beside)
+        if self.log_beside and not self.log_decisions:
+            raise ValueError("log_beside draws at each logged decision: it needs log_decisions")
+        self._beside_rng = np.random.default_rng(None if seed is None else [int(seed), 1])
 
     def _select_compact(self, compact, encoded) -> Tuple[Dict, Optional[int]]:
         """(the choice on the compact arrays, its index in them; None when
@@ -212,6 +218,9 @@ class RawPolicyPlayer:
                                at=len(sim.command_history), actor=arrays["actor"],
                                kind=arrays["kind"], target=arrays["target"], weapon=arrays["weapon"],
                                prior=arrays["prior"], pick=pick, value=value_of(output))
+        if self.log_beside:
+            entry["beside"] = drawn_beside(pick=pick, times=self.log_beside, rng=self._beside_rng, **{
+                k: arrays[k] for k in ("actor", "kind", "target", "weapon", "prior")})
         self._decision_logs.setdefault(game_label, []).append(entry)
         if self.log_memories:
             self._log_memory(game_label, output)

@@ -26,15 +26,18 @@ CPU = torch.device("cpu")
 
 @functools.lru_cache(maxsize=None)
 def _suite():
-    """Two games of a turn-form network with a winner each, the network's checkpoint, and both as a critic reads them."""
+    """Two games of a turn-form network with a winner each, the network's checkpoint, and both as a critic reads them; and one
+    whose play drew more moves beside those it made."""
     from helpers.pg_games import played_turn_games
+    from test_moves_beside import beside_games
     from test_pg_game_pass import with_results
     from tools.critic import open_game
     played = played_turn_games()
     records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), played.root / "with_winners")
     ck = torch.load(played.checkpoint, map_location="cpu", weights_only=True)
     paths = sorted(records.values())
-    return SimpleNamespace(played=played, ck=ck, paths=paths, games=[open_game(p, ck) for p in paths])
+    return SimpleNamespace(played=played, ck=ck, paths=paths, games=[open_game(p, ck) for p in paths],
+                           beside=open_game(min(beside_games().records.values()), ck))
 
 
 def _critic(**config):
@@ -100,12 +103,19 @@ def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
 
 
 def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
-    """Two decisions, then one, then two of the turn that the game ends in."""
-    from tools.critic import OpenGame
-    game = OpenGame(name="g", turns=[], sides=[1, 2, 1], z=1.0, logged=np.zeros(5))
-    before, after = game.told([np.array([0.1, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7])])
+    """Two decisions, then one, then two of the turn that the game ends in; and
+    of four moves drawn beside: at the first decision a fight, twice, one of
+    them the game's end, and a move; at the third the one played; at the last
+    another that ends the game."""
+    from tools.critic import Drawn, OpenGame
+    drawn = Drawn(at=np.array([0, 0, 2, 4]), boards=np.array([2, 1, 0, 1]), won=np.array([-1.0, 0.0, 0.0, 1.0]),
+                  read=np.array([[1, 0], [2, 1]]))
+    game = OpenGame(name="g", turns=[], lines=[np.array([0, 3, 4]), np.arange(2), np.arange(2)], drawn=drawn, sides=[1, 2, 1],
+                    z=1.0, logged=np.zeros(5))
+    (before, after), beside = game.told([np.array([0.1, -0.4, 0.8, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7])])
     assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
     assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
+    assert beside.tolist() == pytest.approx([(-1.0 - 0.4) / 2, 0.8, 0.5, 1.0])
 
 
 def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
@@ -119,25 +129,28 @@ def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
 
 @pytest.mark.parametrize("lam", [0.0, 0.7, 1.0])
 def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam):
-    critic, games = _critic(lam=lam, rows=6000), _suite().games
+    critic, games = _critic(lam=lam, rows=6000), [*_suite().games, _suite().beside]
     estimates, sums = critic.walk(games, teach=True)
     got = {n: p.grad.clone() for n, p in critic.model.named_parameters() if p.grad is not None}
     assert "value_head.0.weight" in got and any(n.startswith("turn_age_embed") for n in got)
     critic.opt.zero_grad(set_to_none=True)
 
-    total, ce, se = 0.0, 0.0, 0.0
+    total, ce, se, readings, beside = 0.0, 0.0, 0.0, 0, 0
     for game, said in zip(games, estimates):
         logits = torch.cat([critic.logits([t]) for t in game.turns])
         sign = torch.tensor([1.0 if side == 1 else -1.0 for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)])
         alone = (torch.softmax(logits, 1) * critic.atoms).sum(1) * sign
-        read = np.split(alone.detach().numpy(), np.cumsum([t.decisions for t in game.turns])[:-1])
-        np.testing.assert_allclose(said, game.told(read), atol=1e-5)
-        target = torch.from_numpy(_returns(alone.detach().numpy().astype(np.float64), game.z, lam)).float()
-        loss = result_cross_entropy(logits, target * sign)
+        starts = np.cumsum([0, *(t.decisions for t in game.turns)])
+        np.testing.assert_allclose(np.concatenate(said), alone.detach().numpy(), atol=1e-5)
+        on = torch.from_numpy(np.concatenate([a + x for a, x in zip(starts, game.lines)]))     # the moves drawn beside teach nothing
+        target = torch.from_numpy(_returns(alone[on].detach().numpy().astype(np.float64), game.z, lam)).float()
+        loss = result_cross_entropy(logits[on], target * sign[on])
         total = total + loss.sum()
-        ce, se = ce + loss.sum().item(), se + ((said[0] - game.z) ** 2).sum()
-    assert sums == {"decisions": sum(g.decisions for g in games), "readings": sum(t.decisions for g in games for t in g.turns),
+        ce, se = ce + loss.sum().item(), se + ((game.told(said)[0][0] - game.z) ** 2).sum()
+        readings, beside = readings + len(on), beside + len(alone) - len(on)
+    assert sums == {"decisions": sum(g.decisions for g in games), "readings": readings, "beside": beside,
                     "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
+    assert beside > 0
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}
     assert want.keys() == got.keys()
@@ -157,7 +170,7 @@ def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(tmp_path):
     again = Critic(torch.load(tmp_path / "critic.pt", weights_only=True), CPU, whole.config)
     again.take_up(torch.load(tmp_path / "state.pt", weights_only=True))
     here, row = again.teach(games)
-    assert all((a == b).all() for a, b in zip(here, second)) and row == after
+    assert all((a == b).all() for g, h in zip(here, second) for a, b in zip(g, h)) and row == after
     assert all(torch.equal(a, b) for a, b in zip(again.params, whole.params))
 
 
@@ -173,7 +186,8 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     assert [(r["name"], r["games"], r["steps"], r["taught"]) for r in rows] == [("one", 2, 4, True)]
     with np.load(tmp_path / "one.npz") as f:
         assert list(f["names"]) == [g.name for g in s.games]
-        same = [np.allclose(np.stack([f["critic"], f["after"]])[:, f["game"] == i], v, atol=1e-5) for i, v in enumerate(untaught)]
+        same = [np.allclose(np.stack([f["critic"], f["after"]])[:, f["game"] == i], g.told(v)[0], atol=1e-5)
+                for i, (g, v) in enumerate(zip(s.games, untaught))]
         assert sum(same) == 1                               # the first game of the first sweep; the other was read a step later
         assert (f["side"] == np.concatenate([[d.side for d in decisions_of(_record(p))] for p in s.paths])).all()
     main([*args, f"one={folder}", f"read:two={folder}"])
@@ -244,7 +258,7 @@ def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
                 turn.setdefault(i, turn.get(i - 1, 0))
                 before[i], after[i] = with_edge([before[i], after[i]], [turn[i]] * 2, run.edges[side.file])
         want = [sum(0.6 ** (j - i) * (after[j] - before[j]) for j in range(i, len(decisions))) for i in mine]
-        weights = run._weights(side, [SimpleNamespace(index=i, v=99.0) for i in mine])
+        weights = run._weights(side, [SimpleNamespace(index=i, v=99.0, beside=None) for i in mine])
         assert weights == pytest.approx(want, abs=1e-5)
         assert {type(w) for w in weights} == {float}        # the step loads grad.pt with weights_only, which no numpy number passes
 

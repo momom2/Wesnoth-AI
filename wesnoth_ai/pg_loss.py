@@ -8,9 +8,11 @@ masked joint law (`own_loss.legal_log_probs`), and the pass's loss is
 
     pg_loss = - sum_rows w * log pi(a | h)
 
-with w the row's signed weight R. The weight is applied here, outside
-`own_loss.own_policy_loss`, whose `prob > 0` filter would drop every
-negative weight and turn the update into imitation of the winners. The
+with w the row's signed weight R. A row may hold more actions, drawn beside
+the one played, each with a weight of its own (`weights_beside`). The weight
+is applied here, outside `own_loss.own_policy_loss`, whose `prob > 0` filter
+would drop every negative weight and turn the update into imitation of the
+winners. The
 whole-game pass (tools/pg_game_pass.py) takes w from `lambda_weights` and
 adds the value head's loss, `value_cross_entropy`.
 
@@ -60,13 +62,17 @@ HEAD_PARAMETERS: Dict[str, Tuple[str, ...]] = {
 
 
 def stage_actions(rows: Sequence[int], packs: Sequence, actions: Sequence[Tuple[int, int, int, int]],
-                  A_max: int, H_max: int, n_types: int, n_weapons: int, device: torch.device) -> OwnBatch:
-    """The rows' sampled actions under their masks, one action a row
-    (column 0 of the batch, probability 1)."""
-    targets = [OwnTarget(actor=np.array([a], dtype=np.int32), kind=np.array([k], dtype=np.int8),
-                         target=np.array([t], dtype=np.int32), weapon=np.array([w], dtype=np.int8),
-                         prior=np.ones(1), end_prior=float(k == KIND_END_TURN))
-               for a, k, t, w in actions]
+                  A_max: int, H_max: int, n_types: int, n_weapons: int, device: torch.device,
+                  beside: Optional[Sequence[Sequence[Tuple[int, ...]]]] = None) -> OwnBatch:
+    """The rows' sampled actions under their masks (column 0 of the batch),
+    and behind each those drawn `beside` it, whose first four numbers name
+    them. A row's actions share a probability of 1, which says only which
+    columns are its own."""
+    targets = []
+    for i, action in enumerate(actions):
+        a, k, t, w = np.array([action, *(b[:4] for b in beside[i])] if beside and beside[i] else [action], dtype=np.int32).T
+        targets.append(OwnTarget(actor=a, kind=k.astype(np.int8), target=t, weapon=w.astype(np.int8), prior=np.ones(len(a)),
+                                 end_prior=float((k == KIND_END_TURN).sum())))
     return stage_own_batch(rows, packs, targets, A_max, H_max, n_types, n_weapons, device)
 
 
@@ -128,9 +134,15 @@ def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: t
     against `z`, the squared error of its expectation). The loss is minus
     each weight times the log probability of the action, plus the
     cross-entropies of `value_logits` ([n, K], from the trunk's detached rows)
-    where given. `out`: the forward's outputs in float32."""
-    lp = action_log_probs(out, batch)
-    loss = -(w * lp).sum()
+    where given. `out`: the forward's outputs in float32. `w`: [n], or
+    [n, actions] where the batch holds more than one a decision."""
+    if w.ndim == 1:
+        lp = action_log_probs(out, batch)
+        loss = -(w * lp).sum()
+    else:
+        every = legal_log_probs(out, batch)
+        loss = -(w * torch.where(batch.prob > 0, every, torch.zeros_like(every))).sum()       # past a row's actions stands -inf
+        lp = every.detach()[:, 0]
     ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
     if value_logits is not None:
         rows = result_cross_entropy(value_logits.float(), z)
@@ -238,6 +250,23 @@ def later_changes(changes: Sequence[float], lam: float) -> List[float]:
     for t in range(len(changes) - 1, -1, -1):
         out[t] = later = changes[t] + lam * later
     return out
+
+
+def weights_beside(played: float, others: Sequence[float], times: Sequence[int]) -> List[float]:
+    """The weights of a decision's moves where the same law gave more of them
+    beside the one played: the played one's, then the others'. `played` and
+    `others` say how good each is, `times` how often each other was drawn.
+    Each of the 1 + M draws is held against the mean of them all,
+
+        (Q_j - mean Q) / M  a draw,
+
+    the policy gradient over several draws with the others of each for its
+    baseline (Kool et al. 2020, https://arxiv.org/abs/2002.06043): on average
+    that of one draw, with less noise. The weights sum to nought: that a move
+    was drawn pushes it nowhere."""
+    m = sum(times)
+    mean = (played + sum(n * q for n, q in zip(times, others))) / (1 + m)
+    return [(played - mean) / m, *(n * (q - mean) / m for n, q in zip(times, others))]
 
 
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:

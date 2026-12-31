@@ -62,10 +62,10 @@ class _Turn:
     """One turn of a game-side: its rows, its decisions and their weights."""
     rows: TurnRows
     positions: List                         # tools/pg_positions.PGPosition
-    weights: Sequence[float]
+    weights: Sequence                       # a number each, or a list: its own move's, then those of the moves drawn beside it
 
 
-def turns_of(positions: Sequence, weights: Sequence[float]) -> List[_Turn]:
+def turns_of(positions: Sequence, weights: Sequence) -> List[_Turn]:
     """A game-side's turns, from its positions in play order, each with its `step`."""
     out, at = [], 0
     for _, group in itertools.groupby(positions, key=lambda p: p.turn):
@@ -177,16 +177,24 @@ class TurnWalk:
         layout = layout_of([x.rows for x in turns], self.slots, closing=closing)
         positions = [p for x in turns for p in x.positions]
         staged = self.encoder.stage_raws([r for x in turns for r in x.rows.raws], device=self.device)
+        weights = [a for x in turns for a in x.weights]
+        several = any(isinstance(a, list) for a in weights)             # moves drawn beside weigh too (`pg_loss.weights_beside`)
         batch = stage_actions(range(len(positions)), [p.masks for p in positions], [p.action for p in positions],
-                              layout.A_max, layout.H_max, *head_shapes(self.model), self.device)
-        w = to_device(torch.tensor([a for x in turns for a in x.weights]), self.device, pin=False)
+                              layout.A_max, layout.H_max, *head_shapes(self.model), self.device,
+                              [p.beside if isinstance(a, list) else () for p, a in zip(positions, weights)] if several else None)
+        if several:
+            padded = np.zeros(batch.actor.shape, dtype=np.float32)
+            for row, a in zip(padded, weights):
+                row[:len(a) if isinstance(a, list) else 1] = a
+            weights = padded
+        w = to_device(torch.as_tensor(weights, dtype=torch.float32), self.device, pin=False)
         z = to_device(torch.tensor([results[j] for j in layout.turn_of]), self.device, pin=False)
         logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device, pin=False)
         choices = None if self.teacher is None else stage_choices(
             [choices_of(p.masks) for p in positions], layout.A_max, layout.H_max, self.device)
         return staged, turn_index(layout, self.device), batch, choices, w, z, logged
 
-    def forward(self, positions: Sequence[Sequence], weights: Sequence[Sequence[float]],
+    def forward(self, positions: Sequence[Sequence], weights: Sequence[Sequence],
                 z: Sequence[float]) -> Tuple[torch.Tensor, Dict]:
         """(a group's summed loss, its readings): per game-side its positions
         in play order, the weight of each and the game-side's result."""

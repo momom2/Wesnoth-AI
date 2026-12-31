@@ -110,6 +110,7 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - *The test:* round 6's games go through the pass twice, with the drawn moves (this is the step that the line takes) and, as until now, without them at λ 0.5. The network that played them is moved forward and back along each of the two steps by a KL of 0.10 each way, and each pair plays 1,600 games, both sampling:
   a within ± 14 Elo a root nat for each. *My forecast:* 100 ± 25 for the lesson until now, 165 ± 35 for the new one ("Noise, agreement and truth" there).
 - *The rule:* the new lesson stays if its a is the higher of the two. If not, the line goes back to the old one and the cause is looked for before another round.
+- *The trial went through* (01:11 to 01:15: 40 games, a match, the judge, the pass and the step, from the branch's code with green checks). At a threshold of 0.0018 it keeps 22% of the rows, and a third should go on at **`--rows-under 0.0007`**.
 - *Amended at 01:07 on December 31, before round 6 began, to save the card 25 minutes:* the new lesson's match comes first. At an a of 135 or more it stays, and the old lesson's pass and match are not made: that one read 106 ± 14 after round 2. Under 135 both are made as written above. Round 6's games are kept
   without the drawn moves for it.
 - *The step's length after it* follows from the a of the lesson that stays, by departure 2's rule: 0.5·(a / 274)². Its cap rises to 0.10, once the match after round 5 has shown that such steps add up (at +20 or more).
@@ -128,3 +129,5 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - **Round 3 keeps rule 1** (23:53 to 00:19): the replay's KL is 3.1e-5 of the 1e-4 allowed, 27% of the rows went on, the step reads a KL of 0.0512 for the 0.05 asked, no gradient overflowed. 484 s of play, 341 s of the judge (492 before departure 4; its squared error 0.506 against the players' 0.597), 693 s of
   pass: 25 minutes.
 - **Rounds 2 and 3 agree:** each one's gradient reads +188 and +215 Elo a root nat along the other's step, a quarter of what it reads along its own (`../training/metrics/lesson_truth_20261230/README.md`, "Noise, agreement and truth").
+- **Rounds 4 and 5 keep rule 1** (00:19 to 00:45 and to 01:11): the replay's KL is 2.1e-5 and 2.3e-5, 27 and 28% of the rows went on, the steps read a KL of 0.0500 and 0.0504, no gradient overflowed. 478 and 456 s of play, 342 and 352 s of the judge (its squared error 0.510 and 0.525, the players' 0.597 and
+  0.614), 732 and 753 s of pass: 26 minutes each. Round 4's natural step took 103 s in place of 52, since a test of mine used the processor at the time.

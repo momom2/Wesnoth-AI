@@ -367,7 +367,8 @@ The user's, with dates. Ask before acting against one.
     `decided_games.py`), `critic.py` (the judge: a network of its own that
     training alone uses, sees the whole board, says who is winning before and
     after every decision, and so weighs the pass's decisions; the loop's
-    `--critic`), `pg_adam_step.py`, and
+    `--critic`; with `--beside` also where the moves lead that the policy drew
+    there and did not play), `pg_adam_step.py`, and
     `pg_teach.py` (the larger network's teaching from stored games, from the
     moves played or from the whole laws of a teacher read beside it; the
     averages of its weights, one of which plays the legs' matches, in

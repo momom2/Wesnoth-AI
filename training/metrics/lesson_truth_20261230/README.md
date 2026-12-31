@@ -247,7 +247,8 @@ least doubles against the played move alone.
 **It passes by far.** The noise falls to a third with four moves and to a fifth with eight, and the reading stays what the judge says on average (the rise from +64 is within the error of the first line). Few boards are needed: where all draws are the same move, at 40 to 48% of the
 decisions, there is nothing to weigh, and the dice of a fight that is chosen anyway fall out of the lesson altogether (two thirds of the spread stood at fights).
 
-**What follows:** it is built into the loop (the play writes the drawn moves, the judge reads their boards, the pass weighs them all) and then tried by a match forward against back along a round's step, as the judge's lesson was.
+**It is built into the loop** (`--beside`, 0.81.0): the play writes the drawn moves, the judge reads their boards right behind the decision's own and learns nothing from them, the pass weighs all the draws of a decision against their mean. A match forward against back along a round's step then tries it, as it did
+the judge's lesson (`../../../docs/small_quick_prereg_20261230.md`, departure 5).
 
 **Which moves to take** (simulated on the read laws). Weighing each distinct drawn move by its exact chance is no better than counting how often it was drawn. Taking every move likelier than 1/k for certain, and drawing only among the rarer ones, saves some 10% of the boards for the same
 noise. So plain draws from the law it is: the player logs them, nothing else has to be known, and the weights of a decision sum to nought by themselves.
@@ -259,14 +260,25 @@ The boards are the same: 5,294 of 5,294 over twelve games with random legal move
 
 ### Noise, agreement and truth
 
-(`shared.py`, 00:34 on December 31.) Along its own step a round's gradient reads its whole length, noise and all. Along another round's step it reads only what the two rounds share. And the match forward against back says what is true. In Elo a root nat of KL:
+(`shared.py`, first at 00:34 on December 31, over rounds 2 to 5 at 01:12.) Along its own step a round's gradient reads its whole length, noise and all. Along another round's step it reads only what the two rounds share. And the match forward against back says what is true. In Elo a root nat of KL:
 
 | lesson | along its own step | along another round's step | the shared part's length | the noise's square, in the shared part's |
 |---|---|---|---|---|
 | the players' estimates at λ 0.95 (`small_fifth`, rounds 41 to 44, 1,000 games each) | 7,097 | +24 | 414 | 293 times |
-| the judge's at λ 0.5 (`small_quick`, rounds 2 and 3, 2,000 games each) | 714 | +201 | 379 | 2.5 times |
+| the judge's at λ 0.5 (`small_quick`, rounds 2 to 5, 2,000 games each) | 689 | +195 | 367 | 2.5 times |
 
 - **The judge's rounds agree.** For the same games its noise is some sixty times smaller. (That the old rounds agreed on something false is what the match at the top of this page showed.)
-- **Half of what they agree on is true.** Games gave 106 ± 14 along round 2's step, which is the shared part's direction only to 379 / 714. So the shared part alone would gain about 200 where it promises 379. The rest is what the judge gets wrong the same way each time.
+- **Half of what they agree on is true.** Games gave 106 ± 14 along round 2's step, which is the shared part's direction only to 367 / 689. So the shared part alone would gain about 200 where it promises 367. The rest is what the judge gets wrong the same way each time.
 - **What the drawn moves can still bring:** with a sixth of the noise a round's step would gain about 170 in place of 106. After that the noise is no longer the limit, but what the judge sees and how often it is right.
 - **Rounds could then be smaller.** By the same numbers 500 games a round would gain most an hour.
+
+### Is the judge's word on a single move true?
+
+(00:58 on December 31; `true_share.py` does the same for a round of the loop.) Given the board, the move played is one draw from the player's law like those drawn beside it. So the games' results tell, without any other network, how the true worth of a move goes with what the judge says of it: the result less
+the judge's word before the move, times its word on the move played less its mean word on the others. Held against the spread of its own words this is the slope of the truth on them: 1 where a move is worth what the judge says.
+
+- **On the known loss's games it is 1.06 ± 0.22** (800 games, one decision of each turn, eight moves beside; 0.84 ± 0.22 without the word before). The judge neither exaggerates nor understates what a single move does, on average.
+- *That does not make its lesson right.* A network moves along what many decisions have in common, and there half of the judge's word is true for the loop's own step (above), while of the known loss it saw half. What a step picks is where the judge errs the same way many times.
+- **It compares judges:** on a round of 2,000 games with moves drawn at every decision the slope is known within some 4%, and between two judges of the same games closer still.
+
+**Looked at and dropped:** the pass over whole turns drawn by their credits (noise times time gains 6% at best); throwing the dice of the drawn fights more often (63% of the credits' squares, but 5% of the noise along the known loss, since fights are chosen where the player is nearly sure).

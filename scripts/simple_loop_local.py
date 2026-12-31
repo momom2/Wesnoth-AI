@@ -29,7 +29,9 @@ One round is one optimizer step:
    critic: a network that training alone uses, which sees the whole board,
    says before and after every decision who is winning, and learns from the
    game after it has said so. It goes on from round to round, from the one that --critic
-   names.
+   names. Under --beside the play draws that many more moves at each of the
+   network's decisions, without playing them, and the critic says what each of
+   them leads to as well.
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -39,7 +41,9 @@ One round is one optimizer step:
    estimation, the pass's `lambda_weights`). Under --both-estimates the
    estimate of a decision is the mean of its side's own and the other
    side's latest one, sign turned; under --critic the changes are those that
-   the critic says each decision made, both sides' in the order played.
+   the critic says each decision made, both sides' in the order played, and
+   under --beside every move that was drawn is weighed, against the mean of
+   those of its decision.
    Under --opponent-edge the estimates of
    the games against a past self know how much better than it the network
    is, by those games' results. Under --played-memories the
@@ -127,7 +131,7 @@ In --out: config.json (a later start with other --games, --past-games,
 --match-every, --early-match, --match-games, --seed, --streams,
 --group-decisions or start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --opponent-edge, --critic, --value-sweeps, --value-lam,
+other options may change, --lam, --both-estimates, --opponent-edge, --critic, --beside, --value-sweeps, --value-lam,
 --recompute-layers-from, --turn-rows, --rows-under and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, critic/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
@@ -402,7 +406,7 @@ class Loop:
         budget, limit = play_limits(self.a.play_cut_min)
         cmds = [play_argv(f"s{k - 1:04d}", theta, label_b, spec_b, round_dir(self.out, k) / f"games_{name}", games,
                           seed_base, self.a.jobs, self.a.worker_games, limit, self.a.max_batch,
-                          self.a.played_memories, self.a.stop_decided, self.a.play_out)
+                          self.a.played_memories, self.a.stop_decided, self.a.play_out, self.a.beside)
                 + ["--time-budget-min", str(budget)]
                 for name, label_b, spec_b, games, seed_base in sets]
         rc = None
@@ -708,6 +712,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                     help="a critic's estimates weigh the pass's decisions in the players' place, and it learns from each round's "
                          "games: the one that tools/critic.py left in DIR, in the first round that has a critic, and after it "
                          "always the round before's (a numbered departure)")
+    ap.add_argument("--beside", type=int, default=0, metavar="M",
+                    help="M more moves are drawn at each decision and not played; the critic says what each leads to, and the "
+                         "pass weighs them all (a numbered departure)")
     ap.add_argument("--critic-lam", type=float, default=0.95, help="the lambda of the returns that the critic is taught")
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",
@@ -797,6 +804,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--value-sweeps goes with --both-estimates: the returns are over the mean that the lesson reads")
     if args.critic is not None and not (args.critic / "critic.pt").is_file():
         ap.error("--critic names a folder that tools/critic.py wrote")
+    if args.beside < 0 or (args.beside and args.critic is None):
+        ap.error("--beside is 0 at least, and goes with --critic: it says what the moves not played lead to")
     if not (0.0 <= args.critic_lam <= 1.0 and args.critic_lr > 0 and args.critic_rows_under >= 0):
         ap.error("--critic-lam must lie in 0..1, --critic-lr be positive, and --critic-rows-under is 0 at least")
     if args.past_from is not None and not all(Path(m["checkpoint"]).is_file() for m in _read_json(args.past_from, [{"checkpoint": ""}])):
@@ -841,6 +850,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"{' over both sides estimates' if args.both_estimates else ''}"
                   f"{' that know the opponent' if args.opponent_edge else ''}"
                   f"{f', the lesson by the critic of {args.critic}' if args.critic is not None else ''}"
+                  f"{f' with {args.beside} more moves drawn at each decision' if args.beside else ''}"
                   f"{f' and are taught {args.value_sweeps} times a round at lambda {args.value_lam:g}' if args.value_sweeps else ''}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), "
