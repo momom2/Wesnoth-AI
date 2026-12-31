@@ -7,9 +7,9 @@ Earlier status logs: `docs/archive/claude_md_20261109.md` (CLAUDE.md's
 "Current status", 2026-10-08 to 2026-10-21) and the files listed in
 `docs/archive/README.md`.
 
-Last updated 2026-12-30.
+Last updated 2026-12-31.
 
-## Now (2026-12-30)
+## Now (2026-12-31)
 
 The sections below are the record, oldest first within each. This is
 where things stand.
@@ -138,7 +138,13 @@ where things stand.
     recorded fits the move that was made:* where the network itself plays on after either move, a twentieth of what the exchanged
     turn says of a pair is true. *And the judge's word on the turn's end* is some 50 Elo a root nat too high along that way.
     What a choice is worth, 25 to 30 thousandths of the result, is known now, and an instrument reads it (`coupled.py` there).
-    **The judge is being taught again,** so that its word right after a move counts on the moves still to come.
+    **All in all the line gained nothing: round 6's network against its start reads +5 ± 9 Elo** (2026-12-31, 10:33). The +121 was a
+    repair: rounds 2 to 5 had taught the network to end its turns too early, and round 6 took that back ("Where round 6's gain
+    came from" there). Three lessons in a row left the small network at one level, some +220 against the reference when both sample.
+    Two teachings of the judge and a word completed by what the rest of the turn adds were tried and are not taken (+103 ± 9 in
+    the last one's first trial, the same repair, and +14 ± 9 in its second). What the judge cannot tell is which of two units to move.
+  - **On trial now: a network twice as wide** (`training/metrics/growth_20261229/README.md`, its last section). It is grown from
+    the small one, plays the same, and takes one step from the same games.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

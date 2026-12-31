@@ -1,6 +1,6 @@
 # Growing the network: a wider one that plays exactly as it does
 
-Written on 2026-12-29. **Built and checked; no run uses it yet.**
+Written on 2026-12-29. **Built and checked; its first trial is registered at the end.**
 
 **Why.** The larger network starts from random weights and copies the small one's stored games. After 10,500 steps, eleven days of
 the card, it is 0.57 nats a decision from its teacher and plays some 85 Elo under it. A network can instead be widened in place:
@@ -45,3 +45,18 @@ small one's own signal has faded.
 So the small network's line goes on. **The wider one is looked at when the products between the line's gradients, which are its
 signal, have fallen to a third of what they are now,** or when its matches stand still. Then both networks' gradients are taken
 over the same games: that reading gives e, and says by its blocks whether wider hidden layers alone would do.
+
+## Does a wider network learn more from the same games? (registered on 2026-12-31 at 10:46, before its games)
+
+**Why now.** The small network stands still by three lessons: the players' own estimates (`small_fifth`, level from its round 16 on), the judge's words and the finished turns (`small_quick`, whose round 6 stands at +5 ± 9 Elo against its start). Three lessons and one level speak for the network's size.
+
+**The trial.** Round 6's network of `small_quick` is grown twice as wide: 768 wide, 47.8 million parameters (what the narrowing took out stays out), and it plays the same. It takes one natural step from the same 1,300 games by the same completed words as the small one did
+(`../lesson_truth_20261230/README.md`, "A word completed by what the rest of the turn adds", trial 2: **+14 ± 9 Elo**). The network moved forward plays the network moved back, 1,600 games, a KL of 0.10 each way as the pass measures it, seeds from 840,000.
+
+- *+50 or more:* it was the width that the lesson lacked. The wide network goes on as the line.
+- *0 to 50:* one step from so few games cannot tell, since a wider network's step holds more noise too. The wide line starts all the same, under a registration of its own, and is judged by its games.
+- *Under 0:* neither network goes on by this lesson before the judge is a better one.
+
+**Read beside it, for both networks:** the games are dealt in two halves, each with its own natural step. What one half's gradient promises along the other's step is the lesson's signal, free of its noise. So e (above) is read as it was meant to be.
+
+*Forecast:* +30 ± 25; the signal, squared, 1.5 to 2 times the small one's.

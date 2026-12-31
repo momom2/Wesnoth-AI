@@ -554,9 +554,59 @@ second trial decides.
 
 *Forecasts:* +110 ± 30 and +70 ± 30.
 
+**Read: rejected.** *Trial 1* (09:37): 1,030 to 570, **+103 ± 9**, two short of what would have settled it, so the second decides. *Trial 2* (10:14): 833 to 767, **+14 ± 9**, where +50 was asked. The words of both trials were made by `completed.py`. The branch that puts them into the loop (`feature/completed-words`, 336996a5, its CI green) is not merged; the finished turns stay in `main`, and no line
+learns by them either.
+
+- *It is mostly the word made smaller.* Along the four directions it says 0.21, 0.32, 0.34 and 0.22 of what the word says. That alone brings the sum of the misses down, and a step of a set length does not feel it. What such a step feels is the direction: the cosine between what is promised and what is true, over the four, is 0.51 for the word, 0.49 for the finished
+  turn and 0.60 for the completed word. The sum of the misses was the wrong yardstick.
+- *The two steps' gradients agree with each other* (`cross.py`): each promises +97 and +98 Elo a root nat along the other's step, where it promises 192 and 208 along its own. So half of what a step promises itself is its own noise at 3,600 and 2,500 game-sides; at the 900 of a round of 500 games it was seven eighths.
+
 ### Did the first of the five rounds still gain? (registered on December 31, 09:12, before its games)
 
 Rounds 7 to 11 together are worth 24 ± 5 Elo a root nat, round 6's step alone some 144. Two matches take round 7's own step and round 11's, each at the network it was made for, forward against back at KL 0.10 each way (1,600 games each, ± 9 Elo, some ± 11 a root nat).
 - *Round 7's at 60 a root nat or more and round 11's under 30:* the first steps gained and the later ones walked past the best point. Then steps must be shorter, or be checked by games as they are taken.
 - *Round 7's at 30 or less:* the lesson was false at round 6's network already, and what round 6's step gained was there to be had once.
 - *Both at 60 or more:* each step gains at its own place and they do not add up; then what a step costs is looked at first.
+
+**Read (09:47): the second case.** Round 7's own step: 789 to 811, **-5 ± 9 Elo**. Round 11's is not played: whatever it read, the case stands.
+
+### Where round 6's gain came from (read on December 31, 10:20 to 10:33; not registered)
+
+**It was a repair.** The move played is one of the nine drawn at a decision, at random. So what an end of the turn is truly worth against a walk drawn at the same decision can be read off what came after (`kinds_worth.py`), in thousandths of the result:
+
+| told by | the network after round 5 | after round 6 |
+|---|---|---|
+| the judge's first word | -12.5 ± 0.7 | -20.4 ± 0.9 |
+| its word on the turn's end | **-7.0 ± 0.6** | -1.1 ± 0.7 |
+| the next side's first word | **-11.9 ± 1.8** | -3.4 ± 2.0 |
+| its word a turn later | -11.4 ± 2.7 | -3.3 ± 3.0 |
+| two turns later | -6.4 ± 3.5 | -3.2 ± 3.9 |
+
+After round 5 the network ended its turns too early; after round 6 it does not, and fights and recruits are worth about as much as walks. The matches at round 5's network show the same: the side that won made more moves a turn (turns 1 to 6, 7 to 12, later). At round 6's network it no longer does.
+
+| match | at the network after | forward | back | Elo |
+|---|---|---|---|---|
+| way of rounds 2 to 5 | round 5 | 7.1, 8.3, 8.1 | 8.2, 9.7, 9.2 | -63 ± 9 |
+| round 6's step by the finished turns | round 5 | 7.6, 9.2, 8.8 | 7.5, 8.3, 7.4 | +121 ± 9 |
+| the same games' step by the completed word | round 5 | 8.3, 9.9, 9.4 | 6.9, 8.0, 7.1 | +103 ± 9 |
+| the completed word's second trial | round 6 | 7.8, 9.4, 9.0 | 7.6, 9.0, 8.6 | +14 ± 9 |
+| round 7's own step | round 6 | 7.4, 8.7, 8.5 | 7.8, 9.6, 9.3 | -5 ± 9 |
+| way of rounds 7 to 11 | round 6 | 7.4, 8.6, 8.6 | 8.3, 10.3, 9.7 | +45 ± 9 |
+
+So the likely course: until round 6 the judge read a turn that was ended early as one that still went on, and praised its board ("The mend", above). Rounds 2 to 5 learned to end turns by that, and round 6, the first by the mended view, took it back. Both trials at round 5's network measured this repair, and it could be had once.
+
+**The line as a whole has gained nothing: round 6's network against its start 812 to 788, +5 ± 9 Elo** (10:25 to 10:33, seeds from 838,000).
+
+### What else was read of the judge (December 31, 09:00 to 10:40; not registered)
+
+- **What it cannot tell is which of two units to move.** On the 12,000 pairs, by the next side's first words (a better witness than the closing ones): two walks of two units are 43% of the weight and differ by 32 thousandths (rms), and the word tells 3% of the square; of a unit's own two walks it tells 21%, of two recruits 35%. Among the moves that are no fights a word tells 3.5
+  ± 0.4 thousandths of the truth and a completed one 4.2 ± 0.3, where the truth is some 20.
+- *Its word on a turn's end is its weakest.* The next side's first word, on the same board, differs from it by 0.11 (rms) and tells the result better (squared error 0.594 for 0.605 on round 7's games, and so on all four sets). The nine numbers told by that word come out the same.
+- *A board read afresh in mid-turn is judged no better* than one that it has followed move by move (0.649 for 0.645).
+- *What its value head reads tells no more than the word does:* a linear reading of the 384 numbers, about the decision's mean, on games left out, 11 to 12.6 thousandths where the nine numbers alone have 12.7.
+- *The nine numbers hold to the end of the game:* of a walk's word 0.55 is taken back by the turn's end, 0.65 ± 0.07 six turns on, 0.62 ± 0.11 by the result.
+- *More draws a decision do not pay:* only 0.15 to 0.23 of the lesson's variance comes from which moves were drawn. The rest is which positions the games held.
+- *Taught by the differences themselves* (the word on the move played less the mean over the draws, against what the turn's end lies above that mean; direct advantage estimation, https://arxiv.org/abs/2109.06093), 800 games at 1e-4: its words shrink from 15 to 7 thousandths and tell less, 1.4 to 2.3 for 3.2. Such differences are a fifth of the target's noise, so this wants
+  far more games. Dropped.
+- *The mean of its weights over the last hundred steps* says the same as the weights themselves (correlation 0.990).
+- *Every KL here is a decision's,* and a side has some 215 of them in a game.

@@ -163,6 +163,8 @@ turn").
   - *And the way is far longer than the pass measured it.* On the round after's games each step has a KL of 0.072, 0.071, 0.077 and 0.078 where 0.05 was asked and read (400 games each), and the five together 0.94 forward and 0.78 back (400 new games of round 6's network) where the pass's own measure adds up to 0.37: what the steps share is what the measure does not see. So a root nat gained 24 ± 5 Elo, a nat cost 41 ± 10, and the best length of such a way would have been some 0.09 nats, for 4 Elo.
   - *What the way is:* round 11's network attacks less, 0.93 times a turn for 1.21 in the first six turns and 3.24 for 3.75 in the next six, and moves less from the seventh turn on (8.8 for 9.7).
   - Where the promise goes wrong is being read (`../training/metrics/lesson_truth_20261230/README.md`, "What an exchange is worth when the turn goes on by itself").
+- **The line is at its end: round 6's network, its best, against its start 812 to 788, +5 ± 9 Elo** (10:25 to 10:33, 1,600 games, both sampling, seeds from 838,000). Round 6's +121 was the repair of what rounds 2 to 5 had spoiled, turns ended too early, and round 7's own step reads -5 ± 9
+  (`../training/metrics/lesson_truth_20261230/README.md`, "Where round 6's gain came from"). By the sense of rule 3 the small network's training stops here. Whether a wider network learns what this one cannot is on trial (`../training/metrics/growth_20261229/README.md`, its last section).
 
 ### What stopped the gain: three matches (registered at 01:47 on December 31, before the first began)
 
