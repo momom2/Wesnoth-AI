@@ -684,7 +684,7 @@ promise some 0.003 a choice, and 130 choices a game: about +140 Elo.
 - *Between:* the log decides (below).
 - *Forecast:* +65 ± 25.
 
-**The log.** Both this match and the one without the fights keep the judge's word before every choice of the player that follows it. In plain games these words rise and fall by nothing on average. If the promised gain is real, they rise by it over a game and stay up; if not, they fall back, and the log says where: later in the same turn, over the
+**The log** (read by `kept_gain.py`). Both this match and the one without the fights keep the judge's word before every choice of the player that follows it. In plain games these words rise and fall by nothing on average. If the promised gain is real, they rise by it over a game and stay up; if not, they fall back, and the log says where: later in the same turn, over the
 other side's turn, or only at the end.
 
 ### The judge goes on over 36,000 games that it has never seen (begun on December 31 at 13:10; the rule written at 13:18, when the squared errors of its first three rounds were known and nothing else)
@@ -694,6 +694,20 @@ It has learned from some 26,000 games of these lines. The first 32 rounds of `sm
 *Read* on the 4,900 games above, which neither has learned from: the squared error against the results, and what the completed word tells by the words two to six turns later (3.9 ± 0.4 thousandths now), both as differences on the same games.
 - *Taken as the judge* if it tells more by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less.
 - *Forecast:* 0.02 ± 0.01 lower in squared error (0.518 on the fixed set now), 0.5 ± 0.4 more told.
+
+**Result** (read at 14:22, the judge after the first 16 rounds, `truer.py`): **taken.**
+
+| on 4,900 games that neither learned from | the present judge | after 16,000 more games | difference |
+|---|---|---|---|
+| squared error against the results | 0.5216 | 0.5198 | -0.0017 ± 0.0024 |
+| its completed word tells, thousandths | 3.60 ± 0.41 | 4.28 ± 0.42 | **+0.68 ± 0.18** |
+| its word as it is | 2.87 ± 0.43 | 3.16 ± 0.43 | +0.28 ± 0.19 |
+| which walk of its unit | 3.4, 0.47 ± 0.06 of it true | 4.0, 0.53 ± 0.06 | |
+| which recruit | 2.0, 0.51 ± 0.08 | 2.5, 0.56 ± 0.07 | |
+| which unit walks; recruit or not; end or not | 0.6, 0.5, 0.8 | 0.3, 0.4, 1.1 | |
+
+What came later is the mean of the two judges' words here, so some of the gain may be the new judge agreeing with itself; by the games' ends it is +0.69 ± 0.44. A step's promise goes by the square of what is told: some 1.4 times as much. My forecast of the squared error was far off. It fell by 0.008 on the games of earlier networks, whose like the judge had now seen
+more of, and not at all on today's network's own (+0.001 ± 0.003 on 3,300 games). So the squared error says little about how well a judge tells moves apart.
 
 ### The judge learns what each move changed (registered on December 31 at 13:24, before its run)
 
@@ -711,6 +725,20 @@ before the run says how long the two gradients are; if one is more than twice th
 - *Not taken* if its squared error against the results is worse by more than 0.005.
 - *Forecast:* the false parts shrink to a third of their size, and the word as it is tells some 4 thousandths.
 
+**The weight stayed 16** (14:24): on 192 games the gradient of the results' lesson was 0.131 long, that of the changes at this weight 0.183.
+
+**It broke the judge** (stopped at 14:36, after five of the 16 rounds). In the first 320 games its squared error went from 0.56 to 0.66, then to 1.02, and it stayed at 0.89 with a word near 0 on every board: the players' own estimates stand at 0.65 there, the plainly taught judge at 0.57. There is nothing to read of it.
+
+*Probably the lesson itself is at fault, in how it was built.* The difference (G - v) - (w' - w) is the miss of the board *after* the decision, G - v'. The lesson moves the later board's estimate towards G, and the earlier one's by as much *away* from it. A board in the middle of a turn is the later one of one decision and the
+earlier one of the next, so on average the two pushes cancel. The first board of a turn is only ever an earlier one: whatever the judge has wrong about it, it learns more of. Whatever weighs more at a turn's start than at its end (all that hangs on the moves the units have left) then grows by itself, unless the results' lesson holds it
+down, whose pull on a board is some 24 times weaker at this weight. So the level of a position does *not* drop out, as I had written.
+
+*The mend* takes the changes from one side's turn to the other's as well: a turn's first board is pulled by its own miss, and the board that closed the turn before is held against it. Then no direction grows by itself, whatever the network shares between boards (the sum of the pushes along any direction f is half of the first f squared, the last
+squared and all the squared steps between them: never less than nothing). But the push on a board is then its next change alone, less a tenth of what comes later: nearly the lesson of the shortest returns, which had made the judge worse (above, "Shorter returns make it worse"), though there without the results' lesson beside it.
+
+*To show the cause* (`CHANGES_CHAIN`, registered at 14:48): the mended lesson over the first two of the 16 rounds. If the squared error on the second round, read before it is learned from, stays within 0.01 of the plainly taught judge's on the same games (0.547), the missing pull was the cause. The mended lesson goes on over all 16 rounds only
+if on that round what came of a move, told from its own change, comes nearer to one for one than with the plain lesson by more than two standard errors.
+
 ### The judge learns what becomes of every unit (registered on December 31 at 13:43, before its run)
 
 **Why.** Where a unit goes is what the judge knows best, and even there it knows only some 13% of what the walks are worth (their truth's square). A walk is good or bad by what the enemy does to the unit and what the unit does to the enemy in the next turns. The judge is told one result a game, and has to find that in it. KataGo's networks learned
@@ -726,6 +754,17 @@ Training alone uses the layer. The judge's word stays who wins, and is taught by
 - *Forecast:* the completed word tells 4.6 in place of some 4.2 thousandths; the squared error 0.005 lower.
 
 If both this and the changes are taken, the judge learns by both from then on, over the rest of the stored games: 118,000 more of the small network's own that it has never seen, 74,000 of them the simple loop's last 576 rounds. They open as they are.
+
+### The judge learns at a rate that falls (registered on December 31 at 14:48, before its run)
+
+**Why.** The rate of 3e-5 was chosen by the squared error after 1,000 games, where 1e-4 stood 0.006 worse after a rough start without a warm-up. Since then two things were learned: the squared error says little about how well a judge tells moves apart, and the average of the judge's weights over 100 steps reads no better than the last
+ones, so its steps may well be too short rather than too noisy. The usual course of a rate rises quickly, and falls to nearly nothing so that the last steps average the noise out. The judge has 136,000 games before it, so what its rate is worth counts.
+
+**The run.** The plain lesson over the same 16 rounds in the same order from the same judge; only the rate differs: from 2e-6 up to 1e-4 over 50 steps, then down half a cosine to 5e-6 at step 1,008, the last one (`rate.py`, RATE=1e-4,50,1008,0.05,1633).
+
+**What decides,** on the same 4,900 games, against the plainly taught judge at 3e-5:
+- *Taken* if its completed word tells more by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less. Then the long teaching follows such a course over its whole length.
+- *Forecast:* +0.3 ± 0.4 thousandths told, the squared error 0.003 lower.
 
 ### A step from the true parts alone (registered on December 31 at 13:43, before its pass)
 
