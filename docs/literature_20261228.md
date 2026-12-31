@@ -152,10 +152,32 @@ start or a tuned temperature. Gains here will be slow whatever the method.
   the number of weights in Connect Four and Pentago. In Oware and Checkers it
   falls again past some size: the largest networks learn the many late positions
   and forget the few early ones. **Shown**, each network trained for long.
-  *Here:* so a wider network is worth a trial, and its games' openings are worth
-  a look when it stops gaining.
+  *Here:* so a wider network was worth a trial. It had it that evening, with the
+  small one as its control: by one step of the better judge's lesson the network
+  twice as wide gained +42 ± 9 Elo and the small one +61 ± 9
+  (`training/metrics/advice_and_size_20261231/README.md`). So size was not what
+  held the small one back. A wider one can be grown from it when it stops.
 - **Learning parts of the result** (KataGo, https://arxiv.org/abs/1902.10565):
   the value network also learns who will own each point and the score, and needs
   fewer games. *Here:* learning the players' moves beside the result did not pay
   over 8,000 games. Who will hold each village and which units will live has not
   been tried.
+- **SOAP** (Vyas and others, https://arxiv.org/abs/2409.11321): Adam's rule along
+  the axes in which each matrix's gradients vary, in place of its rows and
+  columns. **Shown** by its authors for language and image networks: fewer steps
+  to the same loss than Adam and than Shampoo.
+  *Here:* the judge learned more from the same 16,000 games by it, 5.5 thousandths
+  of a move's worth told for 5.1 by Adam. For the players' own step the natural
+  step is better still (`training/metrics/lesson_truth_20261230/README.md`, `training/metrics/natural_step_20261229/README.md`).
+- **Advantages learned directly** (Pan and others, https://arxiv.org/abs/2109.06093,
+  and with a term for the world's own luck https://arxiv.org/abs/2402.12874): fit
+  each action's worth over the policy's mean to the return, no value beside it.
+  *Here:* tried twice on the judge's word on drawn moves, by small steps and by one
+  whole step. It mostly learned to say less, and told no more.
+- **How hard an estimate should be held to the next one** (Ueno and others 2011,
+  https://jmlr.org/papers/v12/ueno11a.html): the harder, the less happens between
+  the two. *Here:* the joint lesson for the turn's end came from it. What it was
+  to mend was a frozen swing of the teaching and no fault, so it was dropped.
+- **The mean of a network's weights** (Polyak and Juditsky 1992, from memory): the
+  mean over the last steps has no swing. *Here:* the judge is that mean since
+  0.84.0, and this told more than any change of its lesson.
