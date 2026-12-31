@@ -128,6 +128,13 @@ turn").
 - *The test:* the network that played round 6's games moved forward and back along that round's own step by a KL of 0.10 each way (the way really moved is read), 1,600 games between the two, both sampling, seeds from 824,000: a, the gain a root nat, within ± 14. The old lesson's step read -13 ± 14 there. *My forecast:* 100 ± 60.
 - *The rule:* at an a of 45 or more, three errors above nothing, the lesson stays and the line goes on from round 6's network, in rounds of 500 games of which 100 against past selves, each part started while the one before runs; the KL a round by departure 2's rule from a, at most 0.05. Its next match is registered then. Under 45 the lesson is rejected as it stands, the line waits, and
   the judge is worked on.
+- **Read (05:46 to 05:55): 1,067 to 533, +121 ± 9 Elo, 189 ± 14 a root nat.** The old lesson's step at the same network read -8 ± 9. The lesson stays.
+
+**8 (written at 05:58 on December 31, before round 7 began): the line goes on by the finished turns, in rounds of 500 games.** Rounds 7 to 11: 400 games against itself and 100 against a past self (`--games 500 --past-games 100`), each part started while the one before runs, everything else as in departure 7. The step stays at a KL of 0.05, the cap: departure 2's rule would allow more.
+
+- *Why smaller rounds:* with eight moves drawn beside each one played, most of a lesson's noise is gone, so games are worth less and steps more. Reckoned from a = 189 with 2,000 games, a round of 500 has an a of some 137 and gains 24 Elo in some 11 minutes, one of 2,000 gains 35 in 34.
+- *The match after round 11:* its network against round 6's, 1,600 games, both sampling, seeds from 826,000. If every step were fresh, five of them would bring +120; but steps of successive rounds share a way, which is used up as it is walked. *My forecast:* +70 ± 30. *The rule:* at +35 or more the line goes on to round 16, where rule 2's match and the one against the reference stand. Under +35 it
+  stops, and the cause is looked for along its own way first, as after round 5.
 
 ## Results
 
