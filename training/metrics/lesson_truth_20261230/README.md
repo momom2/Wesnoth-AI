@@ -504,6 +504,20 @@ looked at first.
 
 *Tried before:* a first run took its steps inside a game, over some 2,000 readings each. The walk goes from the last turn to the first, so each step learned from one stage of the games alone, and the squared error rose from 0.53 to 0.90 within 500 games. It was ended; steps are over whole games again.
 
+**Result: the old teaching stays.** On the pairs of known worth, after the same 2,500 games:
+
+| | the judge as it was | the old teaching | the new one |
+|---|---|---|---|
+| true of its word | 0.298 ± 0.052 | 0.236 ± 0.050 | 0.240 ± 0.044 |
+| told of the truth's square | 0.146 | 0.103 | 0.096 |
+| squared error on the 800 games | 0.4931 | 0.5082 | 0.5091 |
+| true, one unit's moves | 0.51 ± 0.10 | 0.51 ± 0.10 | 0.49 ± 0.10 |
+| true, two units' moves | 0.22 ± 0.05 | 0.16 ± 0.04 | 0.16 ± 0.04 |
+
+- The two taught judges' words correlate 0.96: 160 steps by the end of the turn say nothing that 160 steps by the returns do not.
+- What the judge misses of its turn's later moves (0.73 ± 0.03 of the other draws' sum) shrank under both, to 0.57 ± 0.02 and 0.60 ± 0.02.
+- Both judges read these games worse than the one they started from. That one had learned from the rounds next to them; rounds 7 to 11 were played further on.
+
 ### A word completed by what the rest of the turn adds (registered on December 31, 09:07, before any game of its trials)
 
 **The idea.** The judge need not learn to look ahead, for the turns that were played show what follows. Nine moves are drawn at a decision and one of them is played: one of the nine at random. So which one it was is an experiment, and what the judge's word still changes by before the turn is over tells how much of its first word on a move stays. Least squares over all moves
@@ -540,3 +554,9 @@ second trial decides.
 
 *Forecasts:* +110 ± 30 and +70 ± 30.
 
+### Did the first of the five rounds still gain? (registered on December 31, 09:12, before its games)
+
+Rounds 7 to 11 together are worth 24 ± 5 Elo a root nat, round 6's step alone some 144. Two matches take round 7's own step and round 11's, each at the network it was made for, forward against back at KL 0.10 each way (1,600 games each, ± 9 Elo, some ± 11 a root nat).
+- *Round 7's at 60 a root nat or more and round 11's under 30:* the first steps gained and the later ones walked past the best point. Then steps must be shorter, or be checked by games as they are taken.
+- *Round 7's at 30 or less:* the lesson was false at round 6's network already, and what round 6's step gained was there to be had once.
+- *Both at 60 or more:* each step gains at its own place and they do not add up; then what a step costs is looked at first.
