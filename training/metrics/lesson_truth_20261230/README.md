@@ -69,6 +69,9 @@ One direction is not enough to judge an estimate by: one that says nothing of an
 - **The known loss.** Round 32's network with 0.51 nats of the steps' own noise had lost 70 ± 9 Elo to round 32's (`../step_length_20261230/README.md`; 137 ± 15 Elo a nat over all such matches). So for the noised network a small step back is worth 2·137·√0.51 = **+196 ± 21 Elo a root nat**. It played itself 1,600 games
   (seeds from 804,000), and every decision's probability a tenth of the way back was read as above.
 
+  *That worth is reckoned, not measured:* it takes a loss that grows evenly with the KL, and only the 70 Elo at 0.51 nats were ever played. Were the first little noise the dearest, the slope there would be flatter: 98 for a loss that grows with the root. **A match tells** (registered on December 31 at 01:02, before it is played):
+  the noised network moved by a KL of 0.10 back towards round 32's against the same moved as far on, 1,600 games, both sampling, seeds from 816,000. An even loss gives +124 ± 9 Elo, one that grows with the root +62. It says whether a judge that reads +96 to +120 sees half of the loss or nearly all of it, and what a nat costs a short step.
+
 An estimate is then taught on one half of the games and read on the other, both ways round. All heads read what the served one reads, the trunk's global row, brought to mean 0 and spread 1 (`result/heads_false.txt`, `heads_harm.txt`):
 
 | win estimate | squared error | the credits' mean square | false direction at λ 0.95 (games: +1 ± 14) | known loss at λ 0.95 (games: +196 ± 21) | false, at once | loss, at once |

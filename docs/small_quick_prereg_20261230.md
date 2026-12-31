@@ -110,6 +110,8 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - *The test:* round 6's games go through the pass twice, with the drawn moves (this is the step that the line takes) and, as until now, without them at λ 0.5. The network that played them is moved forward and back along each of the two steps by a KL of 0.10 each way, and each pair plays 1,600 games, both sampling:
   a within ± 14 Elo a root nat for each. *My forecast:* 100 ± 25 for the lesson until now, 165 ± 35 for the new one ("Noise, agreement and truth" there).
 - *The rule:* the new lesson stays if its a is the higher of the two. If not, the line goes back to the old one and the cause is looked for before another round.
+- *Amended at 01:07 on December 31, before round 6 began, to save the card 25 minutes:* the new lesson's match comes first. At an a of 135 or more it stays, and the old lesson's pass and match are not made: that one read 106 ± 14 after round 2. Under 135 both are made as written above. Round 6's games are kept
+  without the drawn moves for it.
 - *The step's length after it* follows from the a of the lesson that stays, by departure 2's rule: 0.5·(a / 274)². Its cap rises to 0.10, once the match after round 5 has shown that such steps add up (at +20 or more).
 - *The match after round 9* is no longer against round 1's network but against round 5's, so that it reads the new lesson alone. Its forecast is reckoned from a before it is played; under half of the reckoning the line stops.
 
