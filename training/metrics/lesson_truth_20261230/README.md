@@ -925,6 +925,13 @@ Up to six products the halves agree on four fifths or more of what they promise 
 - *What decides,* on the 4,900 games, against the judge that it begins from (SOAP's, if that is taken): what its completed word tells by the ends of the next one to six turns. At +0.4 thousandths or more (two errors) the judge learns the rest of the recent games by such steps. From +0.2 to +0.4 a second step on 4,000 other games decides. Under that the small steps stay. The squared error may be higher by 0.005 at most.
 - *Forecast:* +0.3 ± 0.3.
 
+*Result (21:54): out, far too long.* The halves' solutions promised each other more with every product up to the fourteenth, and that solution was taken, at 0.94 of its own length, for a promise of 0.0088 nats a reading. On 96 games kept aside the cross-entropy rises by 0.052 ± 0.009 at that length, and the
+squared error from 0.440 to 0.486, where the rule allows 0.005. At half the length the cross-entropy rises by 0.004 ± 0.002 and the squared error stands at 0.438. So the 4,900 games were not read.
+- *Why:* the length was taken from the products, and a solution leans to where the products' noise reads the curvature too low. By the three lengths read on the games kept aside the true curvature along the solution is some five to nine times what the products said, and the best length about a sixth, for some 0.0015 nats. The
+players' natural step does not have this fault: its pass reads the KL that its step really makes, on games of its own, and brings it to the length asked.
+- *A second trial* (`solve_judge2.py`, registered at 22:13, before its run): the same games, eight products over 128 games each in place of sixteen over 64; for each solution the KL that it really makes is read on 64 new games, which gives its best length, and the solution whose promise is best at that length is taken. 256 games
+are kept aside. *What decides:* the same as above. *Forecast:* +0.1 ± 0.2.
+
 *The order of the long teaching* was changed at 19:01 on December 31, before any of it: the 62,740 recent games come first (`small_quick` 8 to 11, `small_fifth` 17 to 32, `small_ends` and others), since recent games had taught it more than old ones.
 
 *Leaving out turns does not pay* (16:16 to 16:21): the lessons of two halves of one game's turns, as Adam's steps see them, are alike by 0.21 ± 0.12 only (seven games), so half of a game's turns teach 0.6 of what all of them do.
@@ -946,6 +953,28 @@ Everything else as in the second trial: `pi_0006`, the same 1,300 games, the pre
 *Of the promise, half was fitted noise* (put right on December 31 at 17:18; at first the 238 stood here against the 21). On the games that the step was made from the two parts promise 238 a root nat. On 400 games of round 6 that it was not made from they promise 115 ± 5 along it, the judge's whole word 150 ± 6, and the returns that the judge is taught by 19 ± 30. So 0.18 ± 0.12 of what the judge truly says along this step came true. The completed word's second step alike: 208 on its own games, 76 ± 4 on others, truly 22 ± 14.
 
 **What a network takes up of a lesson is what holds over many boards, and there the judge is least true.** At single boards 0.35 to 0.6 of its word on a walk comes true, along this step a fifth. What it says wrongly in the same way on every board is just what a network learns best. Which errors these are is not known. The next step from a judge's word waits for a truer judge.
+
+### What came after each move, as a second lesson (read on December 31 at 22:07; its match registered at 22:13, before its games)
+
+**Why.** The like moves teach where a unit goes and what is recruited, and nothing else: a fight, the end of a turn and which unit moves next weigh nothing in that lesson. What the judge says some eight decisions later (its returns at λ 0.87) says something on every decision. It is nearly true, by the six ways whose worth
+matches have told (a cosine of 0.79 with it, and 50 Elo a root nat off it), but noisy: it holds all the dice in between.
+
+**What was read.** The 800 games of `pi_0006` with like draws, in two halves, a natural step from each half by each lesson (`wesnoth_runs/tools/halves_pass.py`, `returns_pass.py`), and what one half's games promise along the other half's step, in Elo a root nat:
+
+| | along the like moves' step | along the returns' step |
+|---|---|---|
+| the like moves say | 154, 151 | 30, 33 |
+| the returns say | 134, 114 | 81, 90 |
+
+- The two steps go different ways. Along the like moves' step the returns say about what its match said (90 ± 13).
+- A half has 800 game-sides. The returns' noise is so large that twice the games promise 1.4 times as much: some 120 along the step of all 1,600.
+- *What this does not show:* the halves have the same judge, and what it misses in the same way in both looks like signal here. Only games tell.
+
+**The test.** The step of all 1,600 game-sides by the returns alone (the sum of its halves', λ 0.87, every decision), the network moved forward and back along it by a KL of 0.10 each, 1,600 games between the two (seeds from 850,000), as the like moves' step was tested (+61 ± 9 Elo).
+- *+30 or more:* the line `small_like` learns by both lessons from its first round on, each weighed by what its step is truly worth. Its first round waits for this (paused at 22:10, before any game of it).
+- *Under +10:* the returns stay out, and the line starts as it is registered.
+- *Between:* 1,600 more games of the same match decide, at +20.
+- *Forecast:* +35 ± 25.
 
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
