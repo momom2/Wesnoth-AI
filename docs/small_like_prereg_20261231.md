@@ -44,6 +44,16 @@ The judge's long teaching goes on in the pauses between the legs. A judge that h
    *Expected:* a step gains 1.27 times as much as by the like moves alone. The line's first rounds learn by the like moves alone, as registered; this enters at the first round after its code is checked and merged.
 2. **The judge learns by SOAP's steps in the line too** (written at 22:45, with the same change of the code): matrices at 1e-4 along the axes of their gradients, the rest at 3e-5. It had told 5.5 thousandths of a move's worth for Adam's 5.1 after the same games.
 
+## A test of the steps' length (registered at 00:25 on January 1, before round 8's end)
+
+*What was seen.* After seven rounds each round's gradient promises as much along the steps already taken (81 Elo a root nat by the judge's word, mean of 21 pairs of rounds) as along the steps still to come (82). One round apart it is 94 and 101, six rounds apart 54 and 61. A step that has the length that suits it leaves little to be had along it. By the 137 Elo that a nat of noise has cost here, a step of 0.035 nats, about three quarters of it noise, should take some 40 off. So either the steps are far too short, or the lesson does not see what they cost. The judge's word cannot tell the two apart. Games can.
+
+*What is run.* The network twice as far along the line's way, `pi_0006` + 2 × (round 8's network − `pi_0006`) in the policy's tensors, against round 8's network: 1,600 games, both sampling, right after the match of round 8 against the start.
+
+*What decides.* X is what round 8's network gains over the start, Y what the farther one gains over round 8's. A parabola through the two has its top at the length f = (3X − Y) / (2 (X − Y)) of the way walked. The KL asked of a round is then multiplied by f², by at least a half and at most four, as a numbered departure. At Y of +17 or more the line goes on from the farther network, and three times the way is tried as well.
+
+*Expected.* By the known cost of noise Y = −22 ± 20 and f about 1.1, so nothing changes. If the steps are far too short, Y is above 0.
+
 ## Results
 
 **The start** (22:07 to 22:22 on December 31): `pi_0006` reads **+233 ± 11 Elo** against the reference, sampling against its own decode (1,269 of 1,600 games). So the line begins at the level at which the small network has stood since December 29 (+219 to +236).
