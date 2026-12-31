@@ -438,3 +438,27 @@ of the old lesson, taken at the same network's round 5, read -8 ± 9 Elo. Of wha
 that the step was learned from, where a step looks longer than it is (1.7 times, read on December 29: `docs/small_main_prereg_20261229.md`, departure 6). So round 6's gain a root nat lies between 144 and the 189 that I first wrote; 400 new games of the same network will tell. The new lesson's word on round 2's step, +95 ± 6, is so much the nearer to it, and the old one's, +243, the further. The matches stand, and so does what was decided by them.
 
 *What round 6's step does:* 28% of its KL is in the turn's end, which is 7% of the moves: where the network ended its turn it did so with a chance of 0.905, and does with 0.749 after the way forward. It undoes the habit of rounds 2 to 5. Whose decisions the step should be measured on is tested in `../natural_step_20261229/README.md`.
+
+### What an exchange is worth when the turn goes on by itself (registered at 06:45 on December 31, before any of it was read)
+
+**Few pairs hold most of the lesson's weight.** On round 6's games, 1% of the decisions hold 58% of the square of all weights, and the pairs whose two boards differ by more than 0.3 of the result, 0.8% of them, hold 44%. Every exchanged turn was replayed beside the turn as it was played, and what became of its later orders was counted (800 games of each set; along a direction in Elo a root nat, all pairs together +24 ± 5, +69 ± 5 and +95 ± 6):
+
+| pairs in which | of the pairs | of the weights' square | difference, mean and rms, thousandths | the way of rounds 2 to 5 (-78) | the known loss (157) | round 2's step (83) |
+|---|---|---|---|---|---|---|
+| **a later fight of another unit cannot take place any more** | 6 to 7% | **32 to 41%** | -78 to -94, 148 to 167 | -4.0 ± 1.8 | -0.3 ± 2.3 | +0.4 ± 1.9 |
+| one takes place with another outcome | 3 to 4% | 8 to 10% | -45 to -56, 104 to 119 | +1.8 ± 1.0 | +4.1 ± 1.4 | +4.8 ± 1.1 |
+| only other walks or recruits are lost or cut short | 8 to 9% | 13 to 14% | -29 to -35, 82 to 95 | +3.0 ± 1.4 | +18.8 ± 2.1 | +7.3 ± 1.8 |
+| nothing of the other units' is broken | 80% | 30 to 42% | -6 to -9, 39 to 50 | +44.2 ± 2.7 | +39.7 ± 3.2 | +69.6 ± 3.4 |
+| the turn's end was drawn | 1 to 2% | 3 to 5% | -1 to -8, 36 to 53 | -20.8 ± 2.9 | +7.2 ± 1.3 | +12.9 ± 3.3 |
+
+A drawn move that spoils a later attack of the turn as it was played is blamed for a plan that was never its own. On average the pair the other way round makes up for it, but each one is a large number that says next to nothing. How much of a difference is true cannot be told from these tables.
+
+**The test.** 12,000 pairs of the 800 games of round 2's step (more of the large differences, each with the chance that it had to be drawn): the network that played them decides the rest of the turn itself, once after each of the two moves, with new dice, and the judge reads the boards on which it ends (`followed.py`). The difference of its two words is on average what the choice was worth to that player, whatever the recorded turn went on to do.
+
+*What is read:* for a way φ of weighing the pairs in the place of the difference D, its signal against its noise, (Σ c²φθ)² / Σ c²φ², over the same for D, where θ is the difference read after the turns played on and c the pair's part in its decision. That is how much φ gains on a gradient whose noise is that of single pairs.
+
+*The ways, fixed before looking:* 1. no pair that loses a later fight of another unit; 2. large differences shrunk, D/(1 + |D|/d), d fitted on one half of the games and read on the other; 3. both; 4. a mixture with the judge's word right after the move, (1 - λ)W + λD, λ fitted and read in the same way, alone and with 2.
+
+*What decides:* the simplest way within a tenth of the best is taken if it reads 1.3 or more on the halves it was not fitted on, and if its three misses along the known directions add up to no more than 215 (now 202, with 83 for the third). It then goes into the line by a departure, whose match has the last word. *My forecast:* 1.3, 1.8, 1.9, and 2.0 for 4 with 2.
+
+*Tried before it was queued* (14 pairs, on the processor): the network gives the moves that were played the chances that the record has, to 0.005 in the logarithm, and the judge says of the turns as they were played what it said before.
