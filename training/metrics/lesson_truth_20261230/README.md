@@ -687,6 +687,21 @@ promise some 0.003 a choice, and 130 choices a game: about +140 Elo.
 **The log** (read by `kept_gain.py`). Both this match and the one without the fights keep the judge's word before every choice of the player that follows it. In plain games these words rise and fall by nothing on average. If the promised gain is real, they rise by it over a game and stay up; if not, they fall back, and the log says where: later in the same turn, over the
 other side's turn, or only at the end.
 
+**Result** (played 14:36 to 14:59): 917 to 683, **+51 ± 9 Elo** of +84 promised (moves +70, recruits +15): 0.61 ± 0.11 of it. On the same seeds that is 19 ± 10 more than with every choice left to the judge. The judge chose 138 times a game, at a KL of 0.078 a decision. It lies between the two bars, so the log decides:
+
+| the judged side's turns | promised | the judge's words over its turns: judged games, plain games | over the other side's turns: judged, plain | kept |
+|---|---|---|---|---|
+| 1 to 4 | +24 | +25 ± 2, +12 ± 1 | -9 ± 3, 0 ± 2 | **+5 ± 4** |
+| 5 to 8 | +27 | +16 ± 3, -9 ± 2 | -1 ± 4, +3 ± 3 | **+21 ± 5** |
+| 9 to 12 | +15 | +6 ± 2, 0 ± 2 | +1 ± 3, +2 ± 3 | +6 ± 5 |
+| 13 to 18 | +11 | +5 ± 2, -3 ± 2 | +2 ± 3, +1 ± 3 | +9 ± 5 |
+| later | +8 | +5 ± 2, -5 ± 3 | +3 ± 3, +4 ± 4 | +9 ± 5 |
+
+(Elo, the sum over a game's turns; "kept" is what the judged games have more than 3,200 sides of plain games of the same network.)
+
+**What the judge says of where a unit goes adds up over a game, but for the opening.** From the fifth turn on the judged side keeps 45 ± 10 of the 61 it was promised. In the first four turns it keeps 5 ± 4 of 24: half is taken back within the same turn, the rest over the enemy's. The words there are the least taught: what a placing in the opening is worth
+shows ten turns later, and the players hardly vary it. So the next line learns by this comparison, with a judge that has learned from more games, and the match without the fights is not played: every choice that it would add is one that the judge says wrongly (the table of parts, above).
+
 ### The judge goes on over 36,000 games that it has never seen (begun on December 31 at 13:10; the rule written at 13:18, when the squared errors of its first three rounds were known and nothing else)
 
 It has learned from some 26,000 games of these lines. The first 32 rounds of `small_fifth` (1,000 games each) it has never seen, nor the rounds 8 to 11 of `small_quick` (500 each). It goes over them in this order, every setting as before (3e-5, λ 0.95, a step every 16 games). The judge as it stands after 16 rounds is kept.
@@ -738,6 +753,9 @@ squared and all the squared steps between them: never less than nothing). But th
 
 *To show the cause* (`CHANGES_CHAIN`, registered at 14:48): the mended lesson over the first two of the 16 rounds. If the squared error on the second round, read before it is learned from, stays within 0.01 of the plainly taught judge's on the same games (0.547), the missing pull was the cause. The mended lesson goes on over all 16 rounds only
 if on that round what came of a move, told from its own change, comes nearer to one for one than with the plain lesson by more than two standard errors.
+
+**The mend did not help, so the cause is another one, or not this one alone** (14:59 to 15:04). The mended lesson broke the judge in the same place: squared error 0.82 after 160 games, 1.14 after 320, then 0.89 to the end of the first round and through the second. The gradient overflowed at a loss scale eight times lower than the plain lesson's, so the
+steps may simply have been far too long for what Adam expected from its earlier ones (not shown). It is not looked into further: put right, this lesson is nearly that of the shortest returns. **Not taken.**
 
 ### The judge learns what becomes of every unit (registered on December 31 at 13:43, before its run)
 
