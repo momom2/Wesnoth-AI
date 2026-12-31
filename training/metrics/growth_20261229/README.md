@@ -60,3 +60,8 @@ over the same games: that reading gives e, and says by its blocks whether wider 
 **Read beside it, for both networks:** the games are dealt in two halves, each with its own natural step. What one half's gradient promises along the other's step is the lesson's signal, free of its noise. So e (above) is read as it was meant to be.
 
 *Forecast:* +30 ± 25; the signal, squared, 1.5 to 2 times the small one's.
+
+**Amended at 11:46, before any of its games: the step is solved with twice the products.** The pass's own solution for the whole gradient promises 158 Elo a root nat of its own gain, and each half's solution promises more for its half,
+213 and 299, though the halves agree well (one's gradient promises 124 and 140 along the other's step). Solved exactly, the whole would promise some 225 by these numbers. So ten products over 16 game-sides each are too few for this network:
+their own noise bounds the step (`../natural_step_20261229/README.md`, "What counts is how many game-sides the products see in all"), and it has more directions than the small one, whose step promised 208 as it was played. The solution of a
+sum is the sum of the solutions, so the step that is played is the sum of the two halves' own, brought to the same KL by the pass's own reading. Everything else stays as registered.
