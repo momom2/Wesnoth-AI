@@ -123,8 +123,9 @@ where things stand.
     twice the games. Its steps had a KL of 0.0108, half of what the last rounds' gradients told, by the rule for a
     match under 0, and of 0.05 from round 3 on. **It stopped after round 5** (2026-12-31, 01:44) by its own rule: the four
     rounds that the judge weighed gained +13 ± 9 Elo where +60 were reckoned and +20 asked. The reckoning took each step
-    for a fresh one, but the steps share a way, and a shared way is used up. Three matches look for how far
-    ("What stopped the gain" there).
+    for a fresh one, but the steps share a way. **Going on along it loses 63 ± 9 Elo:** the network had learned to
+    end its turns sooner, and the judge does not see what a turn ended early costs, most likely since it read such a
+    board as one whose units are still fresh ("What stopped the gain" there; the mend is on `fix/turn-over-view`).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

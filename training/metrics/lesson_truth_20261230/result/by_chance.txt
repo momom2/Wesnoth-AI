@@ -1,0 +1,37 @@
+6400 games, 2515886 decisions
+end of turn
+  chance 0.00 to 0.05:     793; credit    +0.8 ±  1.4; until the next word   -14.0 ±  4.5; the result less the word after it   -19.5 ± 22.7
+  chance 0.05 to 0.10:     832; credit    -1.8 ±  1.4; until the next word   -18.5 ±  4.2; the result less the word after it   -21.3 ± 22.8
+  chance 0.10 to 0.20:    1811; credit    +2.5 ±  1.0; until the next word   -11.2 ±  2.9; the result less the word after it   -36.3 ± 16.7
+  chance 0.20 to 0.40:    4538; credit    +1.5 ±  0.6; until the next word    -5.9 ±  2.0; the result less the word after it   -11.9 ± 10.5
+  chance 0.40 to 0.60:    6232; credit    +1.9 ±  0.6; until the next word    -9.4 ±  1.7; the result less the word after it   -19.5 ±  9.1
+  chance 0.60 to 0.80:   11024; credit    +1.6 ±  0.5; until the next word    -9.2 ±  1.4; the result less the word after it   -18.8 ±  6.8
+  chance 0.80 to 0.95:   20951; credit    +1.7 ±  0.4; until the next word    -4.7 ±  1.1; the result less the word after it   -15.7 ±  4.8
+  chance 0.95 to 1.00:  130487; credit    +1.9 ±  0.2; until the next word    -2.7 ±  0.7; the result less the word after it    -0.7 ±  1.2
+move
+  chance 0.00 to 0.05:   82890; credit    -6.2 ±  0.1; until the next word    +0.0 ±  0.0; the result less the word after it    -0.4 ±  2.6
+  chance 0.05 to 0.10:   64880; credit    -4.2 ±  0.1; until the next word    +0.0 ±  0.0; the result less the word after it    -2.1 ±  2.9
+  chance 0.10 to 0.20:  118560; credit    -3.3 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    -1.9 ±  2.2
+  chance 0.20 to 0.40:  223325; credit    -2.3 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    -3.9 ±  1.7
+  chance 0.40 to 0.60:  232442; credit    -1.1 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    -0.2 ±  1.6
+  chance 0.60 to 0.80:  270354; credit    -0.4 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    +0.1 ±  1.5
+  chance 0.80 to 0.95:  293569; credit    +0.8 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    -2.4 ±  1.4
+  chance 0.95 to 1.00:  305965; credit    +5.6 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    -0.4 ±  1.4
+attack
+  chance 0.00 to 0.05:    4692; credit   -10.7 ±  0.8; until the next word    -0.0 ±  0.0; the result less the word after it   +11.0 ±  9.8
+  chance 0.05 to 0.10:    4056; credit    -6.6 ±  0.9; until the next word    +0.0 ±  0.0; the result less the word after it    -2.3 ± 10.2
+  chance 0.10 to 0.20:    7694; credit    -5.7 ±  0.7; until the next word    +0.0 ±  0.0; the result less the word after it    +8.9 ±  7.7
+  chance 0.20 to 0.40:   15994; credit    -6.0 ±  0.5; until the next word    -0.0 ±  0.0; the result less the word after it    +3.2 ±  5.5
+  chance 0.40 to 0.60:   18963; credit    -4.9 ±  0.4; until the next word    -0.0 ±  0.0; the result less the word after it    +5.0 ±  5.1
+  chance 0.60 to 0.80:   26822; credit    -4.4 ±  0.4; until the next word    +0.0 ±  0.0; the result less the word after it    +4.7 ±  4.5
+  chance 0.80 to 0.95:   43612; credit    -2.3 ±  0.3; until the next word    +0.0 ±  0.0; the result less the word after it    +6.2 ±  4.0
+  chance 0.95 to 1.00:  374744; credit    +1.2 ±  0.1; until the next word    -0.0 ±  0.0; the result less the word after it    +6.5 ±  1.8
+recruit
+  chance 0.00 to 0.05:    7294; credit    -1.8 ±  0.5; until the next word    +0.0 ±  0.0; the result less the word after it    -4.5 ±  9.1
+  chance 0.05 to 0.10:    5582; credit    +0.7 ±  0.6; until the next word    -0.0 ±  0.0; the result less the word after it    -0.2 ± 10.1
+  chance 0.10 to 0.20:   10140; credit    +1.0 ±  0.4; until the next word    -0.0 ±  0.0; the result less the word after it    +2.8 ±  7.6
+  chance 0.20 to 0.40:   21385; credit    +2.1 ±  0.3; until the next word    +0.0 ±  0.0; the result less the word after it    -3.8 ±  5.4
+  chance 0.40 to 0.60:   25528; credit    +4.8 ±  0.3; until the next word    +0.0 ±  0.0; the result less the word after it    +7.1 ±  4.6
+  chance 0.60 to 0.80:   33546; credit    +3.1 ±  0.2; until the next word    +0.0 ±  0.0; the result less the word after it    +1.5 ±  4.1
+  chance 0.80 to 0.95:   52173; credit    +3.2 ±  0.2; until the next word    +0.0 ±  0.0; the result less the word after it   -11.9 ±  3.3
+  chance 0.95 to 1.00:   95008; credit    +5.4 ±  0.2; until the next word    +0.0 ±  0.0; the result less the word after it    -7.6 ±  2.8

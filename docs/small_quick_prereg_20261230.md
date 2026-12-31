@@ -149,3 +149,11 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - *Match 1 at -20 or under:* the way is used up and the lesson still says "on": it repeats what its judge has wrong. Then the judge is what to mend, and a judge is held against this way too before the line goes on.
 - *Match 1 at +20 or more:* the way still gains, so the steps' noise costs more than I took, and match 3 says how much. Then the lesson with less noise (departure 5) comes next, with the step's length by the cost found.
 - *In between:* both count, and the numbers say how much each.
+
+**Results (01:54 to 02:12):**
+1. *The way itself:* 657 to 943, **-63 ± 9 Elo for going on, -100 ± 14 a root nat** (forecast -25 ± 25). With the +13 ± 9 of the four rounds together, a cost of some 220 Elo a nat along it, and its best point some 40% of the way back, about +10 Elo above round 5's network.
+2. *Round 5's own step:* 781 to 819, **-8 ± 9 Elo, -13 ± 14 a root nat** (forecast +40 ± 20), where round 2's had +106 ± 14.
+3. *What a step costs* is put off: the first two decide.
+
+**So it is the judge** (match 1 is far under -20): its lesson was right at round 2 and is not at round 5, and it says "on" along a way that loses. **What the way is:** round 5's network makes 8 to 9% fewer moves a turn than round 1's (7.6 for 8.3 in the first six turns, 8.8 for 9.6 in the next six), with as many attacks,
+and the network moved on by another 0.10 nats 14% fewer than the one moved back. It ends its turns sooner. **And the judge does not see what that costs:** `../training/metrics/lesson_truth_20261230/README.md`, "What a turn ended early is worth". The mend and its tests stand there.

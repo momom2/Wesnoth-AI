@@ -436,3 +436,14 @@ memory that its player had there (the play keeps it, `--played-memories`), and i
 
 **What decides:** the loop takes stretches in place of whole game-sides if their best reading squared over a round's time at 500 games is 1.10 times or more that of ten products over 16 game-sides, as the mean of the two rounds, each product priced at the time it took in its own test. *My forecast:* at ten products they read 1.08 times
 what whole game-sides do, in half the time.
+
+**Result (01:43 to 01:53 on December 31; `result/products_stretches.txt`): no, whole game-sides stay.** What the other rounds' gradients read of the step, in Elo a root nat:
+
+| ten products over | round 4 | round 5 | seconds a product |
+|---|---|---|---|
+| 16 whole game-sides | 242 | 221 | 8 |
+| 160 stretches of two turns | 225 | 191 | 8.7 |
+| 80 stretches of four turns | not read | 209 | 8.9 |
+
+- *They read less.* Two turns read four fifths (0.81) of whole game-sides' reading squared, four turns 0.89 in the one round read: the longer the stretch, the better. So what a change carries over from turn to turn by the memory is part of the curvature that the step needs.
+- *And they save nothing.* A product saw 4,000 decisions in some 37 forwards, about 110 at a time: still small ones.

@@ -1,0 +1,27 @@
+round 5: the metric of 24 groups, 46867 decisions, 66 s
+  256 game-sides walked for their memories, 3691 turns, 22 s
+  12x160x2 products  2: KL 0.0524 (at 1.00 of the length told), own 529, across 2: +176, 3: +185, 4: +169; 16 s, 7866 decisions
+  12x160x2 products  4: KL 0.0500 (at 0.74 of the length told), own 663, across 2: +191, 3: +192, 4: +182; 34 s, 16139 decisions
+  12x160x2 products  6: KL 0.0500 (at 0.73 of the length told), own 739, across 2: +197, 3: +198, 4: +190; 51 s, 24118 decisions
+  12x160x2 products  8: KL 0.0502 (at 0.67 of the length told), own 787, across 2: +194, 3: +199, 4: +188; 69 s, 32046 decisions
+  12x160x2 products 10: KL 0.0505 (at 0.64 of the length told), own 840, across 2: +190, 3: +194, 4: +188; 87 s, 40257 decisions
+  12x160x2 products 12: KL 0.0503 (at 0.66 of the length told), own 818, across 2: +193, 3: +198, 4: +188; 104 s, 48462 decisions
+    36 groups a product; seconds a product: direction 0.2, laws 1.8, product 6.6; card's peak 1959 MB
+  12x80x4 products  2: KL 0.0523 (at 1.00 of the length told), own 517, across 2: +174, 3: +180, 4: +171; 17 s, 6649 decisions
+  12x80x4 products  4: KL 0.0506 (at 0.82 of the length told), own 660, across 2: +196, 3: +202, 4: +193; 35 s, 13850 decisions
+  12x80x4 products  6: KL 0.0506 (at 0.80 of the length told), own 750, across 2: +205, 3: +210, 4: +200; 55 s, 21199 decisions
+  12x80x4 products  8: KL 0.0506 (at 0.79 of the length told), own 856, across 2: +208, 3: +210, 4: +206; 73 s, 28323 decisions
+  12x80x4 products 10: KL 0.0507 (at 0.78 of the length told), own 921, across 2: +210, 3: +210, 4: +207; 89 s, 35107 decisions
+  12x80x4 products 12: KL 0.0508 (at 0.71 of the length told), own 933, across 2: +215, 3: +213, 4: +210; 107 s, 42038 decisions
+    35 groups a product; seconds a product: direction 0.2, laws 2.0, product 6.7; card's peak 1959 MB
+round 5: 389 s
+round 4: the metric of 24 groups, 45987 decisions, 64 s
+  256 game-sides walked for their memories, 3469 turns, 21 s
+  12x160x2 products  2: KL 0.0507 (at 0.80 of the length told), own 498, across 2: +199, 3: +239, 5: +172; 16 s, 7762 decisions
+  12x160x2 products  4: KL 0.0511 (at 0.77 of the length told), own 587, across 2: +216, 3: +238, 5: +183; 33 s, 15832 decisions
+  12x160x2 products  6: KL 0.0518 (at 0.68 of the length told), own 620, across 2: +217, 3: +238, 5: +187; 51 s, 24144 decisions
+  12x160x2 products  8: KL 0.0513 (at 0.73 of the length told), own 616, across 2: +221, 3: +247, 5: +187; 67 s, 31945 decisions
+  12x160x2 products 10: KL 0.0502 (at 0.68 of the length told), own 715, across 2: +228, 3: +253, 5: +195; 85 s, 40064 decisions
+  12x160x2 products 12: KL 0.0507 (at 0.68 of the length told), own 664, across 2: +225, 3: +253, 5: +190; 103 s, 48374 decisions
+    38 groups a product; seconds a product: direction 0.2, laws 1.8, product 6.6; card's peak 1959 MB
+round 4: 254 s

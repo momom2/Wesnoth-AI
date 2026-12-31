@@ -283,3 +283,31 @@ the judge's word before the move, times its word on the move played less its mea
 - **It compares judges:** on a round of 2,000 games with moves drawn at every decision the slope is known within some 4%, and between two judges of the same games closer still.
 
 **Looked at and dropped:** the pass over whole turns drawn by their credits (noise times time gains 6% at best); throwing the dice of the drawn fights more often (63% of the credits' squares, but 5% of the noise along the known loss, since fights are chosen where the player is nearly sure).
+
+### What a turn ended early is worth
+
+Found at 02:05 on December 31, after `small_quick`'s rounds 2 to 5 had gained +13 ± 9 Elo in place of +60, and going on along their way had lost 63 ± 9 (`docs/small_quick_prereg_20261230.md`, "What stopped the gain"). That way is one habit above all: fewer moves a turn, 8 to 9% after four rounds.
+
+**A test of a judge's word that needs no direction and no card** (`by_chance.py`, `result/by_chance.txt`): the game's result less the judge's word right after an action is 0 on average for a true judge, whatever was played. Over the 2.5 million decisions of rounds 2 to 5, in thousandths of the result, from the side that acts:
+
+| the turn was ended where the player gave that a chance of | how often a game | the judge's credit | the other side's view of that board, less its own | the result less its word |
+|---|---|---|---|---|
+| under 0.2 | 0.5 | +1 | -11 to -19 | -20 ± 23, -21 ± 23, -36 ± 17 |
+| 0.2 to 0.6 | 1.7 | +2 | -6 to -9 | -12 ± 11, -20 ± 9 |
+| 0.6 to 0.8 | 1.7 | +2 | -9 | -19 ± 7 |
+| 0.8 to 0.95 | 3.3 | +2 | -5 | -16 ± 5 |
+| over 0.95 | 20.4 | +2 | -3 | -1 ± 1 |
+
+- **A turn that is ended early costs some 16 thousandths of the result, and the judge calls it slightly good.** One skipped move after the other adds up: the way's 12 fewer moves a game and side are worth its 63 Elo at 15 thousandths each.
+- *Moves are judged right* at every chance (-4 to 0, ± 1 to 3). *Attacks* are rated some 6 too low and *recruits* some 5 to 10 too high, much the same at every chance: that moves no choice among attacks or among recruits.
+- **The likely cause is how I had the judge read a turn that is over:** a unit that had stayed put kept its whole moves there, as the only sign that it will rest. Where a turn is ended early many have, so the board looks like one of a turn that still goes on, with fresh units, and is rated so. The other side's view of the same board
+  sees some two fifths of the loss at once.
+
+**The mend** (branch `fix/turn-over-view`): on a board whose turn is over no unit of that side has moves left. That some of them will rest is then not told: 2 hit points, for those that nobody attacks.
+
+**Its tests, registered at 02:13, before their readings:**
+1. *The same judge* (as it stood after round 4) reads round 5's games with either view. In the old one the other side's view lies 5 to 18 lower after early ends. *My forecast:* in the new one the word after an early end falls by some 7, the usual ends' by less than 2.
+2. *It learns again from rounds 2 to 5 in the new view.* Taken if the result less its word after ends of a chance under 0.95, all together, comes from -18 ± 4 to within ± 9, and the squared error is no more than 0.003 higher.
+3. **Along the way of rounds 2 to 5** (a third direction of known worth, -100 ± 14 Elo a root nat at round 5's network): on round 6's games, still to be played, the old judge should promise some +200, *and the mended one must read under 0* before it weighs a round. If it does not, the view was not the whole cause, and what else the
+   judge misses there comes first.
+4. *The known loss* must still read at least +86, nine tenths of what the old one sees.
