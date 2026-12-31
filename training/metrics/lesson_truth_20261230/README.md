@@ -626,6 +626,56 @@ its words agree with those the pass learned from to 0.004 to 0.007 on a stored g
 
 *Forecast:* +70 ± 30, at a promise of +100 to +130 (on the 800 stored games such a choice promises +102 at 0.01 and +153 at 0.003, at a KL of 0.05 and 0.18 a decision; on the pairs 0.71 to 0.78 of the word was true).
 
+**Result** (12:49, 1,600 games in 30 min): 873 to 727, **+32 ± 9 Elo at a promise of +110** (fights +22, moves +52, recruits +21, ends +15). It tilted 162 choices a game, at a KL of 0.145 each. So 0.29 ± 0.08 of the promise came true, and by the rule the judge comes first. The forecast was too high.
+
+### How true each part of a word is, by what came of it in the games (read on December 31, 12:50 to 13:16; not registered)
+
+**The reading** (`by_truth.py`, no card needed). The move that was played is one of the nine drawn, at random. So its word less the mean word of the draws, times what came later less the word before the move, is on average the word times what the move was worth: the judge's error about the position drops out. The share that is true is that
+product over the word's square. Read on 4,900 games that this judge never learned from, at the 924,712 moves where no fight was among the draws (a stored fight's word holds the dice it was thrown with). "Told" is the share times the word's size, in thousandths of the result; what choices are worth is some 20 to 25.
+
+| part of the first word | rms, thousandths | of its squares | true by this turn's end | 1 turn later | 2 to 6 turns | 6 to 12 turns | the game's end | told by 2 to 6 turns |
+|---|---|---|---|---|---|---|---|---|
+| the word | 16.0 | 1.00 | 0.30 ± 0.01 | 0.30 ± 0.02 | 0.19 ± 0.03 | 0.16 ± 0.04 | 0.18 ± 0.06 | 3.1 ± 0.4 |
+| **which walk of its unit** | 7.1 | 0.20 | 0.61 ± 0.02 | 0.57 ± 0.04 | **0.49 ± 0.06** | 0.53 ± 0.08 | 0.57 ± 0.12 | 3.5 ± 0.4 |
+| **which recruit** | 4.0 | 0.06 | 0.69 ± 0.03 | 0.66 ± 0.06 | **0.61 ± 0.08** | 0.52 ± 0.12 | 0.63 ± 0.23 | 2.4 ± 0.3 |
+| which unit walks | 11.7 | 0.54 | 0.16 ± 0.02 | 0.18 ± 0.03 | **0.05 ± 0.04** | 0.02 ± 0.05 | 0.03 ± 0.08 | 0.6 ± 0.4 |
+| recruit or not | 4.6 | 0.08 | 0.20 ± 0.03 | 0.15 ± 0.06 | 0.12 ± 0.08 | 0.15 ± 0.11 | 0.23 ± 0.20 | 0.5 ± 0.4 |
+| end the turn or not | 5.3 | 0.11 | 0.31 ± 0.02 | 0.27 ± 0.05 | 0.16 ± 0.07 | 0.02 ± 0.11 | -0.03 ± 0.17 | 0.9 ± 0.4 |
+
+| the completed word | 5.5 | 1.00 | 0.90 ± 0.03 | 0.89 ± 0.05 | **0.70 ± 0.07** | 0.58 ± 0.10 | 0.66 ± 0.16 | 3.9 ± 0.4 |
+|---|---|---|---|---|---|---|---|---|
+| which walk of its unit | 3.1 | 0.32 | 1.41 ± 0.05 | 1.27 ± 0.10 | 1.13 ± 0.13 | 1.19 ± 0.18 | 1.33 ± 0.28 | 3.5 ± 0.4 |
+| which recruit | 2.5 | 0.20 | 1.11 ± 0.05 | 1.05 ± 0.09 | 0.96 ± 0.13 | 0.84 ± 0.19 | 1.06 ± 0.37 | 2.4 ± 0.3 |
+| which unit walks | 1.9 | 0.12 | 0.85 ± 0.12 | 0.85 ± 0.18 | 0.32 ± 0.25 | 0.09 ± 0.32 | 0.03 ± 0.48 | 0.6 ± 0.5 |
+| recruit or not | 1.1 | 0.04 | 0.80 ± 0.13 | 0.59 ± 0.24 | 0.53 ± 0.34 | 0.75 ± 0.48 | 1.76 ± 0.82 | 0.6 ± 0.4 |
+| end the turn or not | 3.1 | 0.31 | 0.29 ± 0.03 | 0.46 ± 0.08 | 0.28 ± 0.13 | -0.04 ± 0.18 | -0.19 ± 0.29 | 0.9 ± 0.4 |
+
+- **The judge knows where a unit should go and what to recruit, about half as well as it says, and that holds to the end of the game.** Which unit should walk now it does not know: more than half of the word's square says so, and nothing comes of it. That is as it should be, for the other units can still move after this one; only the judge does not know it. When to stop
+  recruiting or to end the turn it hardly knows either.
+- *It was not the turn's own end that misled.* For the two parts that are true, the word at this turn's end says the same as those six or twelve turns later. For the others it says more than ever comes.
+- *The luck of the later choices is no part of the noise:* taking each later choice's own word out of what came changes its size by 1 to 2%.
+
+**What the match should have brought.** Each stored move also tells what taking one of its nine draws by the tilt would gain there: nine times its chance, less one, times what came. At the decisions without a fight that is **+67 ± 10 Elo** by the words two to six turns later, +68 ± 14 six to twelve turns later and +102 ± 24 by the results, at a promise of +84.
+The match brought +32 ± 9 with everything. So either the choices with a fight among them cost what the others gained, or choices that are right one at a time do not add up when all are taken.
+
+### Do the choices with a fight among them undo the rest? (registered on December 31 at 13:18, before any of its games)
+
+The same match on the same 1,600 seeds, but a fight keeps its share at every decision: only the other moves are chosen among by the judge's word (`tilted.py` without `--fights`).
+
+- *+50 or more:* what a fight is worth is what the judge gets wrong. Its lesson leaves the choice of fights alone until a judge knows better.
+- *+40 or less:* right choices do not add up. Where a player follows the judge at every step it comes to boards that the judge has not seen played, and the judge must learn from games of such a player.
+- *Between:* both are looked at.
+
+*Forecast:* +55 ± 15.
+
+### The judge goes on over 36,000 games that it has never seen (begun on December 31 at 13:10; the rule written at 13:18, when the squared errors of its first three rounds were known and nothing else)
+
+It has learned from some 26,000 games of these lines. The first 32 rounds of `small_fifth` (1,000 games each) it has never seen, nor the rounds 8 to 11 of `small_quick` (500 each). It goes over them in this order, every setting as before (3e-5, λ 0.95, a step every 16 games). The judge as it stands after 16 rounds is kept.
+
+*Read* on the 4,900 games above, which neither has learned from: the squared error against the results, and what the completed word tells by the words two to six turns later (3.9 ± 0.4 thousandths now), both as differences on the same games.
+- *Taken as the judge* if it tells more by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less.
+- *Forecast:* 0.02 ± 0.01 lower in squared error (0.518 on the fixed set now), 0.5 ± 0.4 more told.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also

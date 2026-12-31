@@ -143,8 +143,15 @@ where things stand.
     came from" there). Three lessons in a row left the small network at one level, some +220 against the reference when both sample.
     Two teachings of the judge and a word completed by what the rest of the turn adds were tried and are not taken (+103 ± 9 in
     the last one's first trial, the same repair, and +14 ± 9 in its second). What the judge cannot tell is which of two units to move.
-  - **On trial now: a network twice as wide** (`training/metrics/growth_20261229/README.md`, its last section). It is grown from
-    the small one, plays the same, and takes one step from the same games.
+  - **A network twice as wide gains nothing by the same lesson either** (2026-12-31, 13:10, `training/metrics/growth_20261229/README.md`,
+    its last section). Grown from the small one, it plays the same; moved forward against back along the step that it took from the
+    same games it reads +1 ± 9 Elo.
+  - **So the judge comes first.** A player that chooses among its own nine drawn moves by the judge's word on each beats the same
+    network by +32 ± 9 Elo where the words promised +110 (2026-12-31, 12:49, `training/metrics/lesson_truth_20261230/README.md`, "Does
+    the judge's word on a single move hold in games?"). Read against what came of 925,000 moves, the judge knows where a unit should
+    go and what to recruit, half as well as it says; which unit should walk now it does not know, and more than half of its word says so.
+    Running now: the judge goes on over 36,000 stored games that it had never seen, and a match asks whether the choices with a fight
+    among them undo the rest (both registered there).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

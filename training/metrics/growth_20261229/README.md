@@ -65,3 +65,9 @@ over the same games: that reading gives e, and says by its blocks whether wider 
 213 and 299, though the halves agree well (one's gradient promises 124 and 140 along the other's step). Solved exactly, the whole would promise some 225 by these numbers. So ten products over 16 game-sides each are too few for this network:
 their own noise bounds the step (`../natural_step_20261229/README.md`, "What counts is how many game-sides the products see in all"), and it has more directions than the small one, whose step promised 208 as it was played. The solution of a
 sum is the sum of the solutions, so the step that is played is the sum of the two halves' own, brought to the same KL by the pass's own reading. Everything else stays as registered.
+
+**Result** (13:10, 1,600 games in 19 min): 803 to 797, **+1 ± 9 Elo**, where the step promised 154 Elo a root nat on its own decisions in new games, some +95 for this match. My forecast was +30.
+
+- *By the rule* (0 to 50) one step cannot tell, and the wide line starts under a registration of its own. It waits for a better judge: the same day's match with the judge's word itself (`../lesson_truth_20261230/README.md`, "Does the judge's word on a single move hold in games?") brought 0.29 of what it promised, and says that the judge comes first.
+- **Width was not what the lesson lacked.** The two halves of the games agree on more in the wide network: the lesson's signal, squared, is some 34,000 (Elo a root nat, squared) where the small one's is some 19,500. But what they agree on did not hold in games, in either network.
+- *How it was made:* `halves_pass.py` (the pass over two halves of the games, each with its natural step), `sum_step.py` (the sum of the two solutions, brought to one KL), `read_halves.py`. The pass took 2,770 s for 2,500 game-sides, 535,000 decisions, against 919 s for the small network, and 4.2 GB of the card.

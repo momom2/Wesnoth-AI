@@ -132,3 +132,30 @@ What came of the first: `../training/metrics/products_on_20261230/README.md`.
 Self-play policy gradients from an already strong chess network, without search,
 gained 10 to 17 Elo, each with an error of 8, and only with a pull towards the
 start or a tuned temperature. Gains here will be slow whatever the method.
+
+## Read on 2026-12-31: a better judge, a wider network
+
+- **Values learned from the next position alone** (Boige, Boumaza, Scherrer,
+  September 2026, https://arxiv.org/abs/2609.09094). In Connect Four, Hex 7x7
+  and made-up games, held against exact solutions: self-play whose value network
+  learns only "the best that one move leads to" ends with more accurate values
+  than AlphaZero's, which learns whole results, and is stable over 20 seeds.
+  The player that looks one move ahead with it keeps up with a searching one at
+  much less cost. The authors guess, and say so, that taking turns makes errors
+  cancel. **Shown** for small boards without dice or hidden facts.
+  *Here:* returns that lean on the next estimates alone (λ = 0 and 0.5) made the
+  judge worse over 2,000 games (squared error 0.545 and 0.515 against 0.496).
+  The player that looks one move ahead is what the match with the judge's word
+  tries (`training/metrics/lesson_truth_20261230/README.md`).
+- **Strength and size** (Neumann and Gros, https://arxiv.org/abs/2210.00849 and
+  https://arxiv.org/abs/2412.11979). AlphaZero's Elo grows with the logarithm of
+  the number of weights in Connect Four and Pentago. In Oware and Checkers it
+  falls again past some size: the largest networks learn the many late positions
+  and forget the few early ones. **Shown**, each network trained for long.
+  *Here:* so a wider network is worth a trial, and its games' openings are worth
+  a look when it stops gaining.
+- **Learning parts of the result** (KataGo, https://arxiv.org/abs/1902.10565):
+  the value network also learns who will own each point and the score, and needs
+  fewer games. *Here:* learning the players' moves beside the result did not pay
+  over 8,000 games. Who will hold each village and which units will live has not
+  been tried.
