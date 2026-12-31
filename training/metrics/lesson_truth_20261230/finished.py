@@ -4,13 +4,13 @@
     python finished.py GAMES_FOLDER JUDGE.npz [SLOPES.npz]
 
 GAMES_FOLDER holds games whose decisions log the moves drawn beside the one played (the loop's --beside), and JUDGE.npz what a
-critic reads of them (tools/critic.py since 0.83.0: `ended` and `beside`, its words on the boards that a turn leaves). x is the
+critic reads of them (tools/critic.py from 0.83.0 until 0.84.0: `ended` and `beside`, its words on the boards that a turn leaves). x is the
 word on the turn as it was played less the mean word on it with the other moves drawn. By kind of the move played: x's size (rms),
 and what can be told from x, as shares of it with errors over games, of what comes after: its word on the board that the same side
 leaves a turn later, and the result. Were its words true of the choice, nothing could be told from x.
 
-SLOPES.npz (moved_beside.py) says how each move's log probability changes along a direction. The pass's own weights
-(`pg_loss.weights_beside`) times those slopes are what the lesson promises there, in Elo a root nat: in all, and by what differs
+SLOPES.npz (moved_beside.py) says how each move's log probability changes along a direction. The weights that the pass gave
+them in those versions (`weights_of`) times those slopes are what the lesson promises there, in Elo a root nat: in all, and by what differs
 between the move played and the one drawn.
 """
 from __future__ import annotations
@@ -28,10 +28,17 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
 from taken_back import KINDS, SUFFIX, told  # noqa: E402
-from wesnoth_ai.pg_loss import weights_beside  # noqa: E402  (the repository's root first)
 
 ELO = 800 / np.log(10)                  # of the result (-1..1), for one player's step
 ATTACK, MOVE, RECRUIT, END = (dict(KINDS)[k] for k in ("attack", "move", "recruit", "end of turn"))
+
+
+def weights_of(played, others, times, ends) -> List[float]:
+    """The move played's weight, then the others': each drawn one against the one played, half their difference a draw; a drawn end
+    of the turn counts twice."""
+    m = sum(times)
+    w = [n * (q - played) * (1.0 if end else 0.5) / m for q, n, end in zip(others, times, ends)]
+    return [-sum(w), *w]
 
 
 def choices(path: Path) -> Tuple[np.ndarray, np.ndarray]:
@@ -109,7 +116,7 @@ def along(r: Finished, path: Path) -> None:
     promise, end = np.zeros(len(r.drawn)), r.drawn[:, 2] == END
     for i in np.flatnonzero(r.on & have):
         s = slice(begin[i], begin[i + 1])
-        weights = weights_beside(r.ended[i], r.beside[s], r.drawn[s, 5], end[s])
+        weights = weights_of(r.ended[i], r.beside[s], r.drawn[s, 5], end[s])
         promise[s] = np.asarray(weights[1:]) * (other[s] - own[i])                      # the move played has the rest of the weight
     of, kinds = r.drawn[:, 0], (r.played[r.drawn[:, 0], 1], r.drawn[:, 2])
     def one(k): return (kinds[0] == k) | (kinds[1] == k)

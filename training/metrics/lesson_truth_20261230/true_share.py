@@ -3,7 +3,7 @@
     python true_share.py ROUND_FOLDER [JUDGE_FILE.npz ...]
 
 ROUND_FOLDER is a round that was played with moves drawn beside those made (`--beside`), and a JUDGE_FILE a critic's word on its
-games (tools/critic.py; by default the round's own, critic/games.npz), its words on the board that the turn ends on with each move.
+games (tools/critic.py; by default the round's own, critic/games.npz), its words right after the moves.
 
 Given the board, the move played is one draw from the player's law like those beside it. So on average (the game's result, less what
 the judge said before the move) times (its word on the move played, less its mean word on the others) is how the moves' true worth and
