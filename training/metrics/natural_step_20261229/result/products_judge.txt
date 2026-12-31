@@ -1,0 +1,33 @@
+round 5: the metric of 24 groups, 46867 decisions, 66 s
+  metric products  0: KL 0.0481, own 287, across 2: +102, 3: +105, 4: +106; 0 s
+  12x16 products  1: KL 0.0499, own 287, across 2: +102, 3: +105, 4: +106; 9 s
+  12x16 products  2: KL 0.0501, own 492, across 2: +161, 3: +169, 4: +163; 15 s
+  12x16 products  3: KL 0.0503, own 613, across 2: +182, 3: +195, 4: +187; 23 s
+  12x16 products  4: KL 0.0503, own 655, across 2: +186, 3: +197, 4: +193; 29 s
+  12x16 products  5: KL 0.0502, own 697, across 2: +194, 3: +201, 4: +199; 39 s
+  12x16 products  6: KL 0.0502, own 751, across 2: +204, 3: +203, 4: +206; 47 s
+  12x16 products  8: KL 0.0501, own 704, across 2: +197, 3: +200, 4: +200; 65 s
+  12x16 products 10: KL 0.0504, own 876, across 2: +220, 3: +218, 4: +223; 81 s
+  12x16 products 12: KL 0.0508, own 1037, across 2: +212, 3: +216, 4: +217; 97 s
+  12x8 products  1: KL 0.0499, own 287, across 2: +102, 3: +105, 4: +106; 6 s
+  12x8 products  2: KL 0.0498, own 361, across 2: +125, 3: +129, 4: +127; 13 s
+  12x8 products  3: KL 0.0499, own 408, across 2: +139, 3: +143, 4: +139; 19 s
+  12x8 products  4: KL 0.0502, own 498, across 2: +162, 3: +167, 4: +161; 23 s
+  12x8 products  5: KL 0.0502, own 488, across 2: +161, 3: +164, 4: +158; 28 s
+  12x8 products  6: KL 0.0501, own 454, across 2: +152, 3: +155, 4: +150; 32 s
+  12x8 products  8: KL 0.0500, own 677, across 2: +166, 3: +188, 4: +178; 41 s
+  12x8 products 10: KL 0.0505, own 729, across 2: +181, 3: +201, 4: +190; 52 s
+  12x8 products 12: KL 0.0504, own 785, across 2: +202, 3: +218, 4: +209; 62 s
+round 5: 351 s
+round 4: the metric of 24 groups, 45987 decisions, 63 s
+  metric products  0: KL 0.0501, own 335, across 2: +151, 3: +173, 5: +142; 0 s
+  12x16 products  1: KL 0.0500, own 335, across 2: +151, 3: +173, 5: +142; 10 s
+  12x16 products  2: KL 0.0504, own 471, across 2: +202, 3: +230, 5: +173; 17 s
+  12x16 products  3: KL 0.0508, own 566, across 2: +217, 3: +249, 5: +187; 25 s
+  12x16 products  4: KL 0.0506, own 644, across 2: +225, 3: +255, 5: +198; 33 s
+  12x16 products  5: KL 0.0502, own 697, across 2: +235, 3: +264, 5: +208; 43 s
+  12x16 products  6: KL 0.0503, own 671, across 2: +230, 3: +258, 5: +205; 54 s
+  12x16 products  8: KL 0.0506, own 651, across 2: +229, 3: +258, 5: +202; 68 s
+  12x16 products 10: KL 0.0502, own 705, across 2: +241, 3: +271, 5: +215; 83 s
+  12x16 products 12: KL 0.0500, own 845, across 2: +252, 3: +274, 5: +232; 97 s
+round 4: 242 s

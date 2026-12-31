@@ -410,3 +410,29 @@ Other rounds' noise is worth some ±5 in it.
 
 **What decides:** a round's gain goes as that reading squared, and a product costs 12 s, of some 1,520 s in a round of 2,000 games and some 500 in one of 500. The number of products with the largest reading squared over the round's time is taken from the next departure on,
 if it is worth 1.05 of four products or more. *My forecast:* eight products read 1.10 times what four do.
+
+**Result** (01:15 to 01:25, `result/products_judge.txt`). What the other rounds read of a round's step, the mean of three, in Elo a root nat:
+
+| products | round 4, 16 game-sides each | round 5, 16 | round 5, 8 | squared, against four over 16 | that over a round's time, 2,000 games | 500 games |
+|---|---|---|---|---|---|---|
+| 1 | 156 | 104 | 104 | 0.38 | 0.39 | 0.41 |
+| 2 | 201 | 165 | 127 | 0.76 | 0.78 | 0.80 |
+| 4 | 226 | 192 | 163 | 1 | 1 | 1 |
+| 6 | 231 | 204 | 152 | 1.09 | 1.07 | 1.04 |
+| 8 | 230 | 199 | 177 | 1.05 | 1.02 | 0.96 |
+| 10 | 242 | 221 | 191 | 1.24 | 1.18 | 1.08 |
+| 12 | 253 | 215 | 210 | 1.25 | 1.18 | 1.05 |
+
+- **By the rule ten products are taken from the next departure on.** The gain comes slower than I forecast: eight products read 1.02 times what four do, not 1.10.
+- **What counts is how many game-sides the products see in all,** not how many products there are: 4 products over 16 and 8 over 8 read 192 and 177, 6 over 16 and 12 over 8 read 204 and 210. So the curvature's own noise bounds the step.
+- A product took 8 s here, not 12, and half of that is there however few game-sides it sees: it walks whole games turn by turn, up to a hundred small forwards in a row.
+
+### Products over stretches of many games (registered at 01:27 on December 31, before its reading)
+
+A game-side's decisions share its map, its factions and most of its board, so sixteen of them say less of the curvature than their 3,000 decisions could. **The other way:** each product goes over 160 stretches of two turns, or 80 of four, drawn from 256 game-sides. A stretch begins with the
+memory that its player had there (the play keeps it, `--played-memories`), and its later turns read what its first ones write. So the products see many more games, and go over them in large forwards, a few in a row. What it leaves out is how a change of the weights carries over from turns before the stretch.
+
+**The test,** some 8 minutes of the card: rounds 5 and 4 again, twelve products, everything else as above, also the 24 whole game-sides that bring each solution to its KL.
+
+**What decides:** the loop takes stretches in place of whole game-sides if their best reading squared over a round's time at 500 games is 1.10 times or more that of ten products over 16 game-sides, as the mean of the two rounds, each product priced at the time it took in its own test. *My forecast:* at ten products they read 1.08 times
+what whole game-sides do, in half the time.
