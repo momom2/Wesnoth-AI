@@ -125,15 +125,17 @@ def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
     return out
 
 
-@pytest.mark.parametrize("lam", [0.0, 0.7, 1.0])
-def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam):
-    critic, games = _critic(lam=lam, rows=6000), [*_suite().games, _suite().beside]
+@pytest.mark.parametrize("lam, joint", [(0.0, 0.0), (0.7, 0.0), (0.7, 1.5), (1.0, 0.0)])
+def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, joint):
+    """With `joint` the word on the board that a turn ends on learns the next turn's first word, `joint` times as much as each of
+    the turn's decisions together."""
+    critic, games = _critic(lam=lam, joint=joint, rows=6000), [*_suite().games, _suite().beside]
     estimates, sums = critic.walk(games, teach=True)
     got = {n: p.grad.clone() for n, p in critic.model.named_parameters() if p.grad is not None}
     assert "value_head.0.weight" in got and any(n.startswith("turn_age_embed") for n in got)
     critic.opt.zero_grad(set_to_none=True)
 
-    total, ce, se, readings, beside = 0.0, 0.0, 0.0, 0, 0
+    total, ce, se, readings, beside, joints, apart = 0.0, 0.0, 0.0, 0, 0, 0, 0.0
     for game, said in zip(games, estimates):
         logits = torch.cat([critic.logits([t]) for t in game.turns])
         sign = torch.tensor([1.0 if side == 1 else -1.0 for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)])
@@ -142,12 +144,18 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
         np.testing.assert_allclose(np.concatenate(said), alone.detach().numpy(), atol=1e-5)
         on = torch.from_numpy(np.concatenate([a + x for a, x in zip(starts, game.lines)]))     # the moves drawn beside teach nothing
         target = torch.from_numpy(_returns(alone[on].detach().numpy().astype(np.float64), game.z, lam)).float()
-        loss = result_cross_entropy(logits[on], target * sign[on])
+        counts, ends = torch.ones(len(on)), np.cumsum([len(x) for x in game.lines])[:-1] - 1
+        opening = alone[on][ends + 1].detach()
+        joints, apart = joints + len(ends), apart + float(((alone[on][ends] - opening) ** 2).sum())
+        if joint:
+            target[ends], counts[ends] = opening, torch.tensor([joint * (len(x) - 1) for x in game.lines[:-1]])
+        loss = result_cross_entropy(logits[on], target * sign[on]) * counts
         total = total + loss.sum()
         ce, se = ce + loss.sum().item(), se + ((game.told(said)[0][0] - game.z) ** 2).sum()
         readings, beside = readings + len(on), beside + len(alone) - len(on)
     assert sums == {"decisions": sum(g.decisions for g in games), "readings": readings, "beside": beside,
-                    "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
+                    "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5), "joints": joints,
+                    "joint_se": pytest.approx(apart, rel=1e-4)}
     assert beside > 0
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}

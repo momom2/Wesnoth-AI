@@ -256,6 +256,7 @@ class CriticConfig:
     lam: float = 0.95
     lr: float = 3e-5
     step_games: int = 16
+    joint: float = 0.0                  # how much the word on a turn's end counts, in its turn's decisions, taught the next turn's first
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
@@ -308,8 +309,8 @@ class Critic:
         float16 a mean's would round to nothing."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # the estimate and the return after the turn read
-        sums = torch.zeros(2, dtype=torch.float64, device=self.device)
-        read, places, played = [], [], 0
+        sums = torch.zeros(3, dtype=torch.float64, device=self.device)
+        read, places, played, joints = [], [], 0, 0
         with torch.set_grad_enabled(teach):
             for back in range(max(len(g.turns) for g in games)):
                 live = [i for i, g in enumerate(games) if back < len(g.turns)]
@@ -330,6 +331,15 @@ class Critic:
                         goal, counts = torch.zeros_like(every), torch.zeros_like(every)      # a move not played teaches nothing
                         goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
                         counts.index_fill_(0, on, 1.0)
+                        apart = v.new_zeros(())
+                        if back:                                      # each of these turns ends on the board that the next begins on
+                            ends = to_device(torch.from_numpy(np.cumsum(sizes) - 1), self.device, pin=False)
+                            opening = after[of][ends]
+                            apart, joints = ((v[ends] - opening) ** 2).sum(), joints + len(sizes)
+                            if self.config.joint:
+                                goal.index_copy_(0, on[ends], opening * sign[on[ends]])
+                                counts.index_copy_(0, on[ends], to_device(torch.tensor(
+                                    [self.config.joint * (n - 1) for n in sizes], dtype=torch.float32), self.device, pin=False))
                     ce = result_cross_entropy(logits, goal) * counts
                     if teach:
                         (ce.sum() * scale).backward()
@@ -339,9 +349,8 @@ class Critic:
                         onward.index_copy_(0, at, g[first])
                         miss = (v - z[of]) ** 2
                         if back:                                      # these turns' last readings stand at no decision
-                            ends = to_device(torch.from_numpy(np.cumsum(sizes) - 1), self.device, pin=False)
                             miss.index_fill_(0, ends, 0.0)
-                        sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
+                        sums += torch.stack([ce.detach().sum(), miss.sum(), apart]).double()
                     read.append(every)
                     places += [(i, back, int(n)) for i, n in zip(part, np.diff(starts))]
                     played += len(v)
@@ -350,9 +359,9 @@ class Critic:
         for (i, back, size), x in zip(places, np.split(all_v, np.cumsum([p[2] for p in places])[:-1])):
             by_turn[i, back] = x
         estimates = [[by_turn[i, back] for back in reversed(range(len(g.turns)))] for i, g in enumerate(games)]
-        ce, se = (float(x) for x in to_host(sums))
+        ce, se, apart = (float(x) for x in to_host(sums))
         return estimates, {"decisions": sum(g.decisions for g in games), "readings": played, "beside": len(all_v) - played,
-                           "ce": ce, "se": se}
+                           "ce": ce, "se": se, "joints": joints, "joint_se": apart}
 
     def teach(self, games: Sequence[OpenGame]) -> Tuple[List[List[np.ndarray]], Dict]:
         """`walk` with a step of Adam after it, on the mean over the readings; the estimates are those before the step."""
@@ -471,6 +480,7 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
     done = {"folders": [str(d) for d in folders], "taught": teach, "games": len(names), "decisions": n, "steps": critic.steps,
             "moves_beside": sum(moves), "boards_beside": more,
             **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings))},
+            "joint_se": sum(r["joint_se"] for r in first) / max(sum(r["joints"] for r in first), 1),
             "seconds": time.time() - begun,
             "rows_kept": float(np.mean([r["rows_kept"] for r in rows])) if "rows_kept" in rows[0] else None,
             "loss_scale": critic.scale.scale, "overflows": critic.scale.overflows}
@@ -488,6 +498,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--lam", type=float, default=CriticConfig.lam, help="the lambda of the returns that it is taught")
     ap.add_argument("--lr", type=float, default=CriticConfig.lr, help="Adam's rate")
     ap.add_argument("--step-games", type=int, default=CriticConfig.step_games, help="games that a step is taken on")
+    ap.add_argument("--joint", type=float, default=CriticConfig.joint, metavar="J",
+                    help="the word on the board that a turn ends on is taught the next turn's first word, on the same board, and "
+                         "counts as J times that turn's decisions; 0: as any other reading, by its return")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
@@ -508,7 +521,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     pool = start_processes(a.workers, _idle)            # they load while this process does
     wait_for_turn()
     a.out.mkdir(parents=True, exist_ok=True)
-    config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+    config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, joint=a.joint, rows=a.rows, rows_under=a.rows_under,
+                          fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
