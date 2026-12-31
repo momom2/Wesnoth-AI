@@ -45,6 +45,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
+from tools.early import wait_for_turn  # noqa: E402
 from tools.pg_pass import load_network  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 
@@ -189,6 +190,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--log-level", default="INFO")
     args = ap.parse_args(argv)
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    wait_for_turn()
     try:
         r = adam_step(args.checkpoint, args.grad, args.state, args.lr, args.out, args.state_out,
                       args.beta1, args.beta2, args.eps)

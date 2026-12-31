@@ -226,6 +226,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.critic import beside_in, estimates_in  # noqa: E402
+from tools.early import started_early, wait_for_turn  # noqa: E402
 from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
@@ -379,20 +380,13 @@ class GamePass:
         pool = start_processes(config.workers)             # they load while this process does
         self.config, self.device, self.records = config, device, records
         self.checkpoint_sha256 = None if network is not None else file_sha256(checkpoint_path)
-        self.encoder, self.model = network if network is not None else load_network(checkpoint_path, device)
-        self.named = named_model_parameters(self.model, self.encoder)
+        self.encoder, self.model = network if network is not None else load_network(checkpoint_path, torch.device("cpu"))
         facts = record_facts(dict(records), pool=pool)
         self.sides, self.skipped = self._sides(facts)
         self.lengths = {g: int(f["decisions"]) for g, f in self.sides.items()}
         self.others = {g: int(f["decisions"]) for g, f in ((GameSide(name, s), f) for name, of in facts.items() for s, f in of.items())
                        if g not in self.sides}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
-        self.critic, self.beside = ((None, {}) if config.critic_estimates is None else
-                                    (read(Path(config.critic_estimates)) for read in (estimates_in, beside_in)))
-        self.edges: Dict[str, float] = {}                   # by game against another network: how much better this one is
-        self.opponents: Dict[str, Dict] = {}                # the same by opponent, with the games it was read on
-        if config.opponent_edge:
-            self._fit_edges(facts, pool)
         self.groups = deal_groups(self.lengths, config.streams, config.group_decisions)
         if not self.groups:
             raise ValueError("the checkpoint played no decision of these games")
@@ -401,6 +395,18 @@ class GamePass:
                                      dict(self.encoder.faction_to_id), verify=config.verify,
                                      unit_row_version=self.encoder.unit_row_version, near=self.model.turn_form,
                                      pool=pool)
+        if started_early():
+            self.loader.prefetch(sorted({g.file for group in self.groups[:2] for g in group}))
+        wait_for_turn()                                     # the rest needs the card, or the critic's file
+        if network is None:
+            self.encoder.to(device), self.model.to(device)
+        self.named = named_model_parameters(self.model, self.encoder)
+        self.critic, self.beside = ((None, {}) if config.critic_estimates is None else
+                                    (read(Path(config.critic_estimates)) for read in (estimates_in, beside_in)))
+        self.edges: Dict[str, float] = {}                   # by game against another network: how much better this one is
+        self.opponents: Dict[str, Dict] = {}                # the same by opponent, with the games it was read on
+        if config.opponent_edge:
+            self._fit_edges(facts, pool)
         cuda = device.type == "cuda"
         self.autocast = torch.float16 if cuda and config.fp16 else None
         self.recompute = cuda if config.recompute is None else bool(config.recompute)

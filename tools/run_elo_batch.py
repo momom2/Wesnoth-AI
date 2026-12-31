@@ -53,7 +53,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 _THIS = Path(__file__).resolve()
 sys.path.insert(0, str(_THIS.parent.parent))
@@ -63,6 +63,7 @@ from wesnoth_ai.constants import OBSERVATION_EPOCH  # noqa: E402
 from wesnoth_ai.paths import TOOLS_DIR  # noqa: E402
 from tools.checkpoint_settings import checkpoint_settings  # noqa: E402
 from tools.decided_games import played_out  # noqa: E402
+from tools.early import started_early, wait_for_turn  # noqa: E402
 from tools.eval_provenance import (  # noqa: E402
     _pt_config, basis_refusal, checkpoint_refusal, effective_memory,
     faction_refusal, forced_faction_tag, memory_refusal, spec_sha256, stop_refusal, terrain_refusal,
@@ -184,6 +185,47 @@ def match_status(outdir: Path, label_a: str, label_b: str, games: int, seed_base
 
 
 _FLAGS_MEMO: dict = {}
+
+
+def _check_specs(args) -> None:
+    for name, spec in (("--spec-a", args.spec_a), ("--spec-b", args.spec_b)):
+        if spec not in ("dummy", "random") and not Path(spec).exists():
+            raise SystemExit(f"{name}={spec!r} does not exist -- every child would play a RANDOM-INIT net under this label "
+                             f"(round-24 C8). Pass the literal 'random' for a deliberate random-init player.")
+
+
+def _worker_pool(args, jobs: int):
+    """The match's worker processes, none started yet."""
+    from tools.eval_workers import WorkerPool
+    per_worker = max(1, int(args.worker_games))
+    n = -(-jobs // per_worker)
+    log.info("persistent workers: up to %d elo_eval_game --worker processes of %d game(s) each, policies cached across games",
+             n, per_worker)
+    return WorkerPool([sys.executable, "-u", str(GAME_SCRIPT), "--worker"], n, args.outdir, slots=per_worker)
+
+
+def _server_places(args, key_of: Dict[str, Tuple[str, bool]]) -> List[Tuple[int, int]]:
+    """Each inference server of the match: (which of the networks served, which of its servers)."""
+    return [(k, j) for k in range(len(set(key_of.values()))) for j in range(max(1, int(args.inference_servers)))]
+
+
+def _open_server(args, jobs: int, place: Tuple[int, int], key_of: Dict[str, Tuple[str, bool]], early: bool = False):
+    """One inference server of the match, up and serving; `early`: started, and waiting for its handle's `begin`."""
+    from tools.eval_inference_server import launch_inference_server
+    k, j = place
+    spec, fp8 = list(dict.fromkeys(key_of.values()))[k]
+    like = args.spec_like if early and not Path(spec).exists() else spec
+    return launch_inference_server(
+        spec, args.outdir, tag=f"{k}_{j}" if max(1, int(args.inference_servers)) > 1 else str(k),
+        device=args.device, infer_bf16=args.infer_bf16, window_ms=args.inference_window_ms,
+        max_batch=args.inference_max_batch or jobs, packed_embed=bool(args.packed_embed),
+        compile_packed=bool(args.compile_packed), graphed=bool(args.graphed_serve), rust_stage=bool(args.rust_stage),
+        server_memory=bool(args.server_memory), priors_only=bool(args.priors_only),
+        bf16_residual=bool(args.bf16_residual), fused_relu=bool(args.fused_relu), fp8=fp8, fp16=bool(args.infer_fp16),
+        pipelined=bool(args.inference_pipelined),
+        copies_in_queue=bool(args.inference_pipelined and like is not None and _checkpoint_flags(str(like))[3]),
+        timeline_s=float(args.inference_timeline_s), profile_batches=int(args.inference_profile_batches),
+        profile_after=int(args.inference_profile_after), **({"early": True} if early else {}))
 
 
 def _checkpoint_flags(spec: str) -> Tuple[str, str, int, int]:
@@ -518,6 +560,9 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--spec-a", required=True)
     ap.add_argument("--label-b", required=True)
     ap.add_argument("--spec-b", required=True)
+    ap.add_argument("--spec-like", default=None,
+                    help="A checkpoint of the form that a --spec not written yet will have: read by a match that is "
+                         "started before its turn (tools/early.py), and by no other.")
     ap.add_argument("--outdir", type=Path, required=True)
     ap.add_argument("--games", type=int, default=400,
                     help="Decisive RESULTS wanted in outdir (not per "
@@ -914,18 +959,10 @@ def main(argv: List[str]) -> int:
         level=getattr(logging, args.log_level),
         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
 
-    for _n, _spec in (("--spec-a", args.spec_a),
-                      ("--spec-b", args.spec_b)):
-        if _spec not in ("dummy", "random") \
-                and not Path(_spec).exists():
-            raise SystemExit(
-                f"{_n}={_spec!r} does not exist -- every child "
-                f"would play a RANDOM-INIT net under this label "
-                f"(round-24 C8). Pass the literal 'random' for a "
-                f"deliberate random-init player.")
-
+    early = started_early()
+    if not early:
+        _check_specs(args)
     args.outdir.mkdir(parents=True, exist_ok=True)
-    deadline = time.perf_counter() + args.time_budget_min * 60.0
     # The concurrency decision is always logged WITH its derivation
     # (user 2026-08-28): retro-judging a box's throughput needs the
     # inputs of the choice, not just the number. Peak-RSS lines at
@@ -957,6 +994,26 @@ def main(argv: List[str]) -> int:
     if min_free is None:
         min_free = (SHARED_INFERENCE_MIN_FREE_MB if args.shared_inference
                     else DEFAULT_MIN_FREE_MB)
+    # Started before its turn (tools/early.py), the match has its workers and its servers get going now; they
+    # wait for the networks as it does.
+    worker_pool, opened = None, {}
+    server_key_of = server_keys(args)
+    if early:
+        if args.persistent_workers:
+            worker_pool = _worker_pool(args, jobs)
+            worker_pool.start(min(jobs, args.games))
+        if args.shared_inference:
+            opened = {place: _open_server(args, jobs, place, server_key_of, early=True)
+                      for place in _server_places(args, server_key_of)}
+        try:
+            wait_for_turn()
+            _check_specs(args)
+        except BaseException:
+            _shutdown_servers({place: [h] for place, h in opened.items()})
+            if worker_pool is not None:
+                worker_pool.shutdown()
+            raise
+    deadline = time.perf_counter() + args.time_budget_min * 60.0
     _peak_rss: dict = {}   # pid -> max sampled RSS (MB), best effort
     # failed: games that ended without a result file (each leaves a
     # failure record); timed_out: games killed on the per-game timeout
@@ -1133,17 +1190,9 @@ def main(argv: List[str]) -> int:
              n_results, n_nores, extra, max_extra, len(pending),
              jobs, args.device)
 
-    worker_pool, workers_up = None, False
-    if args.persistent_workers:
-        from tools.eval_workers import WorkerPool
-        per_worker = max(1, int(args.worker_games))
-        n_workers = -(-jobs // per_worker)
-        worker_pool = WorkerPool(
-            [sys.executable, "-u", str(GAME_SCRIPT),
-             "--worker"], n_workers, args.outdir, slots=per_worker)
-        log.info("persistent workers: up to %d elo_eval_game --worker "
-                 "processes of %d game(s) each, policies cached across games",
-                 n_workers, per_worker)
+    workers_up = worker_pool is not None
+    if args.persistent_workers and worker_pool is None:
+        worker_pool = _worker_pool(args, jobs)
         # They start while the servers do, where the memory for every game at once is there; else the loop below
         # says what is missing.
         at_once = min(jobs, len(pending))
@@ -1158,38 +1207,15 @@ def main(argv: List[str]) -> int:
     # files must agree with it.
     servers: dict = {}
     shared_bf16 = shared_packed = False
-    server_key_of = server_keys(args)
     if args.shared_inference:
-        from tools.eval_inference_server import launch_inference_server
-        max_batch = args.inference_max_batch or jobs
-        n_per_spec = max(1, int(args.inference_servers))
         keys = list(dict.fromkeys(server_key_of.values()))
-
-        def start_server(k: int, j: int):
-            spec, fp8 = keys[k]
-            return launch_inference_server(
-                spec, args.outdir, tag=f"{k}_{j}" if n_per_spec > 1 else str(k),
-                device=args.device,
-                infer_bf16=args.infer_bf16,
-                window_ms=args.inference_window_ms, max_batch=max_batch,
-                packed_embed=bool(args.packed_embed),
-                compile_packed=bool(args.compile_packed),
-                graphed=bool(args.graphed_serve), rust_stage=bool(args.rust_stage),
-                server_memory=bool(args.server_memory), priors_only=bool(args.priors_only),
-                bf16_residual=bool(args.bf16_residual), fused_relu=bool(args.fused_relu),
-                fp8=fp8, fp16=bool(args.infer_fp16),
-                pipelined=bool(args.inference_pipelined),
-                copies_in_queue=bool(args.inference_pipelined and _checkpoint_flags(spec)[3]),
-                timeline_s=float(args.inference_timeline_s),
-                profile_batches=int(args.inference_profile_batches),
-                profile_after=int(args.inference_profile_after))
-
+        places = _server_places(args, server_key_of)
         try:
             # Together: each takes seconds to load. Those that came up are held in `servers`, to be shut down,
             # before the failure of another is raised.
-            with ThreadPoolExecutor(len(keys) * n_per_spec) as starting:
-                starts = {(k, j): starting.submit(start_server, k, j)
-                          for k in range(len(keys)) for j in range(n_per_spec)}
+            with ThreadPoolExecutor(len(places)) as starting:
+                starts = {place: starting.submit(opened[place].begin) if place in opened
+                          else starting.submit(_open_server, args, jobs, place, server_key_of) for place in places}
             for (k, j), start in starts.items():
                 if start.exception() is None:
                     handle = start.result()

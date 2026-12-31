@@ -24,6 +24,7 @@ sys.path.insert(0, str(REPO))
 
 from scripts.local_machine import kill_tree  # noqa: E402
 from scripts.match_local import POOL  # noqa: E402
+from tools.early import started_early, wait_for_turn  # noqa: E402
 
 PLAYER = "tools/run_elo_batch.py"
 AT_ONCE = "scripts/simple_loop_play.py"     # this program, in a runner's command
@@ -74,7 +75,8 @@ def play_limits(cut_min: float) -> Tuple[float, float]:
 
 def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
               jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0,
-              log_memories: bool = False, stop_decided: float = 0.0, play_out: float = 1.0, beside: int = 0) -> List[str]:
+              log_memories: bool = False, stop_decided: float = 0.0, play_out: float = 1.0, beside: int = 0,
+              like: Optional[Path] = None) -> List[str]:
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
@@ -85,7 +87,9 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
     (tools/memory_log.py). `stop_decided`: the estimate past which a game
     ends as decided, but for the share `play_out` of them
     (tools/decided_games.py; 0: none does). `beside`: that many more moves
-    are drawn at each decision and logged, not played (tools/decision_log.py)."""
+    are drawn at each decision and logged, not played (tools/decision_log.py).
+    `like`: a network of the form of these two, which a play started before
+    they are written reads in their place (tools/early.py)."""
     return ([PLAYER, "--label-a", label_a, "--spec-a", str(spec_a), "--memory-a", str(SLOTS),
              "--label-b", label_b, "--spec-b", str(spec_b), "--memory-b", str(SLOTS),
              "--mcts-sims", "0", "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions",
@@ -95,6 +99,7 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
             + (["--inference-max-batch", str(max_batch)] if max_batch > 0 else [])
             + (["--log-memories"] if log_memories else [])
             + (["--log-beside", str(beside)] if beside else [])
+            + (["--spec-like", str(like)] if like is not None else [])
             + (["--stop-decided", str(stop_decided), "--play-out", str(play_out)] if stop_decided else []))
 
 
@@ -144,8 +149,14 @@ def forget_killed(d: Path) -> Tuple[int, int]:
 def main(argv: List[str]) -> int:
     ends = [i for i, a in enumerate(argv) if a == AND] + [len(argv)]
     sets = [argv[i:j] for i, j in zip([0] + [i + 1 for i in ends], ends)]
-    playing = [subprocess.Popen([sys.executable, "-u", PLAYER, *one], cwd=REPO) for one in sets]
+    early = started_early()             # then each set is too, and gets the word from here
+    playing = [subprocess.Popen([sys.executable, "-u", PLAYER, *one], cwd=REPO, stdin=subprocess.PIPE if early else None)
+               for one in sets]
     try:
+        wait_for_turn()
+        for p in playing if early else []:
+            p.stdin.write(b"\n")
+            p.stdin.close()
         got = [p.wait() for p in playing]
     finally:
         for p in playing:

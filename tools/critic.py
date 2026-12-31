@@ -48,7 +48,6 @@ import dataclasses
 import json
 import logging
 import math
-import multiprocessing as mp
 import random
 import sys
 import time
@@ -66,9 +65,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from scripts.local_machine import put_in_place  # noqa: E402
 from tools.decided_games import worth  # noqa: E402
+from tools.early import wait_for_turn  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
-from tools.pg_positions import RECORD_SUFFIX, read_record, replayed  # noqa: E402
+from tools.pg_positions import RECORD_SUFFIX, read_record, replayed, start_processes  # noqa: E402
 from tools.preencode_sequences import ENCODING  # noqa: E402
 from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from tools.turn_walk import ROWS  # noqa: E402
@@ -520,6 +520,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     hold_the_mode(a)
     if a.copies_in_queue:
         let_copies_run()
+    pool = start_processes(a.workers, _idle)            # they load while this process does
+    wait_for_turn()
     a.out.mkdir(parents=True, exist_ok=True)
     config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
@@ -531,9 +533,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     critic = Critic(checkpoint, torch.device(a.device), config)
     if start.is_dir():
         critic.take_up(torch.load(start / "state.pt", map_location="cpu", weights_only=True))
-    pool = None
-    if a.workers:
-        pool = ProcessPoolExecutor(a.workers, mp_context=mp.get_context("spawn"), initializer=_idle)
     for what in a.sets:
         name, _, folders = what.removeprefix("read:").partition("=")
         out, teach = a.out / f"{name}.npz", not what.startswith("read:")

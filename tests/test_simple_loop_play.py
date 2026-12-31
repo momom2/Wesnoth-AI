@@ -47,6 +47,30 @@ def test_the_two_sets_at_once_are_one_tool_and_a_short_set_plays_again_alone(tmp
     assert [slp.PLAYER, *cmd[at + 1:]] == want["round 1 games (past)"] == played[1][1]
 
 
+def test_each_part_of_a_round_is_started_while_the_one_before_it_runs(tmp_path):
+    """The critic with the play, the pass with the critic, the step and the
+    next play with the pass; the play after a match, whose pool grows, and a
+    round that is not played, are not. What starts early is what is then
+    asked for."""
+    fake, started = AtOnce(short=None), []
+    for name in ("critic.pt", "state.pt"):
+        (tmp_path / name).write_text("taught", encoding="utf-8")
+    loop = _loop(tmp_path, fake, "--max-rounds", "3", "--critic", str(tmp_path), "--sets-at-once")
+    loop.early = lambda out, name, cmd, log_name, python: started.append((len(fake.calls), name, cmd, log_name, python))
+    assert loop.run() == 0
+    names, asked = [name for name, _ in fake.calls], dict(fake.calls)
+    while_ran = {name: names[at] for at, name, *_ in started}
+    assert while_ran == {
+        **{f"round {k} critic": f"round {k} games" for k in (1, 2, 3)}, **{f"round {k} pass": f"round {k} critic" for k in (1, 2, 3)},
+        **{f"round {k} step": f"round {k} pass" for k in (1, 2, 3)}, "round 2 games": "round 1 pass"}
+    assert len(started) == 10
+    for _, name, cmd, log_name, python in started:
+        assert cmd == asked[name] and log_name == f"round_000{name.split()[1]}.log"
+        assert python == ("cpu-python" if name.endswith("step") else "gpu-python")
+    like = _flag(asked["round 2 games"], "--spec-like")
+    assert like == str(sl.checkpoint_of(loop.out, 0)) and _flag(asked["round 2 games"], "--spec-a") != like
+
+
 def test_a_rounds_games_end_as_decided_and_the_loop_says_what_the_others_show(tmp_path):
     """--stop-decided reaches both sets of a round and no match, and the
     games played out are counted a round and held against the estimates."""

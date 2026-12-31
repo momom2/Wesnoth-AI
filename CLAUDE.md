@@ -368,8 +368,9 @@ The user's, with dates. Ask before acting against one.
     training alone uses, sees the whole board, says who is winning before and
     after every decision, and so weighs the pass's decisions; the loop's
     `--critic`; with `--beside` also where the moves lead that the policy drew
-    there and did not play), `pg_adam_step.py`, and
-    `pg_teach.py` (the larger network's teaching from stored games, from the
+    there and did not play), `pg_adam_step.py`, `early.py` (each part of a
+    round is started while the one before it runs, and waits there for its
+    turn), and `pg_teach.py` (the larger network's teaching from stored games, from the
     moves played or from the whole laws of a teacher read beside it; the
     averages of its weights, one of which plays the legs' matches, in
     `pg_ema.py`);
