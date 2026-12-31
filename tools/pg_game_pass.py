@@ -45,11 +45,10 @@ both sides' decisions in the order they were played:
     w_t = sum_{k>=0} lam^k (after_{t+k} - before_{t+k}).
 
 Where the play drew more moves beside the one it made (tools/decision_log.py),
-the critic has read the board that the turn left and those that it would have
-left with each of them (tools/finished_turns.py), and they are weighed by what it
-says there, each against the move played (`weights_beside`,
-wesnoth_ai/pg_loss.py); lam then has no part in it. Where every draw was that
-move, the decision teaches nothing.
+the critic has read the board that the turn ended on and those on which it would
+have ended with each of them, and they are weighed by what it says there, each
+against the move played (`weights_beside`, wesnoth_ai/pg_loss.py); lam then has
+no part in it. Where every draw was that move, the decision teaches nothing.
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited

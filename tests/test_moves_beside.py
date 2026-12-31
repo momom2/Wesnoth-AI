@@ -162,12 +162,11 @@ def _same_rows(a, b):
         np.testing.assert_array_equal(getattr(a, field.name), getattr(b, field.name), err_msg=field.name)
 
 
-def test_the_critic_reads_the_board_that_the_turn_leaves_with_each_drawn_move(monkeypatch):
-    """As the other side finds it, behind the one that it did find; one board a move, a fight one for each time it was drawn but
-    where it has the dice of an order of the turn's; none for the move played, nor where the end of the turn was. The game's own
-    readings are those of the game without draws."""
+def test_the_critic_reads_where_the_turn_ends_with_each_drawn_move(monkeypatch):
+    """One board a move, a fight one for each time it was drawn but where it has the dice of an order of the turn's; none for the
+    move played, nor where the end of the turn was; the game's own readings are those of the game without draws."""
     from tools.critic import open_game, open_view, side_turns
-    from tools.finished_turns import exchanged, handed_on, order_of
+    from tools.finished_turns import exchanged, order_of
     from tools.pg_positions import replayed
     s, kinds = beside_games(), Counter()
     monkeypatch.setattr("tools.critic.whole_turn", lambda raws, near: SimpleNamespace(raws=raws, decisions=len(raws)))
@@ -178,40 +177,40 @@ def test_the_critic_reads_the_board_that_the_turn_leaves_with_each_drawn_move(mo
         assert game.decisions == plain.decisions and game.side_of.tolist() == plain.side_of.tolist()
         assert [len(x) for x in game.lines] == [t.decisions - (i == len(plain.turns) - 1) for i, t in enumerate(plain.turns)]
         for turn, line, alone in zip(game.turns, game.lines, plain.turns):
-            assert line[0] == 0
             for a, b in zip(line, alone.raws):
                 _same_rows(turn.raws[a], b)
         _same_rows(game.turns[-1].raws[game.stopped], plain.turns[-1].raws[-1])
-        starts, found = np.cumsum([0, *(t.decisions for t in game.turns)]), {}
+        raws, found = [r for t in game.turns for r in t.raws], {}
         for at, move in game.drawn.read.tolist():
-            turn = int(np.searchsorted(starts, at, side="right")) - 1
-            found.setdefault(move, []).append((turn, game.turns[turn].raws[at - starts[turn]]))
+            found.setdefault(move, []).append(raws[at])
         first = np.cumsum([0, *(len(d.beside) for d in decisions)])
         assert game.drawn.at.tolist() == [i for i, d in enumerate(decisions) for _ in d.beside] and not game.drawn.won.any()
         assert game.drawn.boards.tolist() == [len(found.get(m, ())) for m in range(first[-1])]
-        last, orders, held, turn = {t[-1] for t in side_turns(decisions)}, [], [], 0
+        last, orders, held = {t[-1] for t in side_turns(decisions)}, [], []
         for i, cs in replayed(rec, decisions):
-            d = decisions[i]
+            d, here = decisions[i], first[i]
             held.append((i, len(orders), cs.fork()))
             if not d.refused:
                 orders.append(order_of(cs.core, rec["commands"][d.cmd], d.side))
             for m, b in enumerate(d.beside):
                 kinds[b[1], b[:4] == d.action] += 1
-                assert (first[i] + m in found) == (d.kind != KIND_END_TURN and b[:4] != d.action)
+                if d.kind == KIND_END_TURN or b[:4] == d.action:
+                    assert here + m not in found
+                elif b[1] == KIND_END_TURN:
+                    board, = found[here + m]
+                    _same_rows(board, open_view(cs, over=True, **s.how))
             if i not in last:
                 continue
-            ends = turn == len(game.turns) - 1
             for j, begun, board in held:
                 want = {}
                 if decisions[j].beside and decisions[j].kind != KIND_END_TURN:
                     for m, core, _ in exchanged(board, orders[begun:], rec["scenario_id"], decisions[j], f"{name} {j}", s.how):
-                        view = open_view(core, over=True, **s.how) if ends else open_view(handed_on(core, d.side), **s.how)
-                        want.setdefault(first[j] + m, []).append(view)
+                        want.setdefault(first[j] + m, []).append(open_view(core, over=True, **s.how))
                 for m, boards in want.items():
-                    assert [t for t, _ in found[m]] == [turn + (not ends)] * len(boards)
-                    for (_, x), y in zip(found[m], boards):
+                    assert len(boards) == len(found[m])
+                    for x, y in zip(found[m], boards):
                         _same_rows(x, y)
-            orders, held, turn = [], [], turn + 1
+            orders, held = [], []
     assert {(KIND_ATTACK, False), (KIND_MOVE, False), (KIND_MOVE, True), (KIND_RECRUIT, False), (KIND_END_TURN, False)} <= set(kinds)
 
 

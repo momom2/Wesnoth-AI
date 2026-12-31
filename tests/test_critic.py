@@ -119,8 +119,8 @@ def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
         (before, after), ended, beside = game.told([np.array([0.1, -0.4, 0.8, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7, 0.9])])
         assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
         assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
-        assert ended.tolist() == pytest.approx([0.4, 0.4, 0.6, end, end])       # by the side that finds the board
-        assert beside.tolist() == pytest.approx([(-1.0 - 0.4) / 2, 0.8, 0.6, 1.0])
+        assert ended.tolist() == pytest.approx([0.3, 0.3, 0.5, end, end])
+        assert beside.tolist() == pytest.approx([(-1.0 - 0.4) / 2, 0.8, 0.5, 1.0])
 
 
 def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:

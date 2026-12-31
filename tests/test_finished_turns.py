@@ -72,8 +72,8 @@ def test_a_unit_that_was_drawn_goes_there_and_the_others_do_as_they_did():
     played = _row(cs, KIND_MOVE, (3, 3), (3, 4))
     got = _ends(cs, orders, _row(cs, KIND_MOVE, (6, 3), (6, 2)), _row(cs, KIND_MOVE, (3, 3), (3, 2)), played,
                 (0, KIND_END_TURN, -1, -1, 1), played=played[:4])
-    assert [move for move, *_ in got] == [0, 1, 3]          # the move played is given no board
-    assert [set(board) for _, board, *_ in got] == [{(3, 4), (6, 2), (15, 3)}, {(3, 2), (6, 5), (15, 3)}, {(3, 3), (6, 3), (15, 3)}]
+    assert [move for move, *_ in got] == [0, 1]             # neither the move played nor the turn's end is given a board
+    assert [set(board) for _, board, *_ in got] == [{(3, 4), (6, 2), (15, 3)}, {(3, 2), (6, 5), (15, 3)}]
     assert all(winner is None for *_, winner, _ in got)
 
 
@@ -122,25 +122,20 @@ def test_a_recruit_that_was_drawn_takes_the_place_of_the_next_one():
     assert traits[0][(3, 2)] == traits[1][(4, 3)]           # the one played, on another hex
 
 
-def test_the_orders_of_a_turn_lead_from_each_of_its_decisions_to_the_board_that_it_left():
+def test_the_orders_of_a_turn_lead_from_each_of_its_decisions_to_its_end():
     """And a board of an exchanged turn has nobody twice nor two on a hex."""
     from test_moves_beside import _read, beside_games
     from tools.critic import side_turns
-    from tools.finished_turns import exchanged, finish, handed_on, order_of
+    from tools.finished_turns import exchanged, finish, order_of
     from tools.pg_positions import replayed
     from wesnoth_ai.pg_records import decisions_of
     s, kinds = beside_games(), Counter()
     for name, path in s.records.items():
         rec = _read(path)
         decisions = decisions_of(rec)
-        last, orders, held, before, at = {t[-1] for t in side_turns(decisions)}, [], [], None, 0
-        fights = [k for k, c in enumerate(rec["commands"]) if c[0] == "init_side" and c[1] == 3]        # the tiny map's third side's turns
+        last, orders, held = {t[-1] for t in side_turns(decisions)}, [], []
         for i, cs in replayed(rec, decisions):
             d = decisions[i]
-            if before is not None and not any(at < k < d.cmd for k in fights):
-                assert before == cs.state_key()
-                kinds["handed on"] += 1
-            before = None
             held.append((d, len(orders), cs.fork()))
             if not d.refused:
                 orders.append(order_of(cs.core, rec["commands"][d.cmd], d.side))
@@ -158,7 +153,6 @@ def test_the_orders_of_a_turn_lead_from_each_of_its_decisions_to_the_board_that_
                     for x in (board, ended):                # a recruit that was refused in the turn is no order, but the core knows of it
                         x.core.set_recruit_rejected([])
                     assert board.state_key() == ended.state_key()
-                    before, at = handed_on(ended, d.side).state_key(), decisions[i].cmd         # what the other side begins its turn on
                     kinds["whole"] += 1
             orders, held = [], []
-    assert min(kinds[k] for k in (KIND_ATTACK, KIND_MOVE, KIND_RECRUIT, "whole", "handed on")) > 0
+    assert min(kinds[k] for k in (KIND_ATTACK, KIND_MOVE, KIND_RECRUIT, "whole")) > 0
