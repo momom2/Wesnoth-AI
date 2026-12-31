@@ -162,3 +162,36 @@ A round is a play, the judge's reading, the learning pass and the step, one prog
 Some 5 s of each are the guard's wait for a display reset to reach the log. What a play's own start costs now (54 s before) is not told by this trial, where a match came before each. The program that was to sample the memory in use ended after 90 s by a fault of its own; until then a waiting server held some 200 MB of the card. The line's first round is to be sampled again.
 
 *Seen beside it:* ten products for the natural step take 121 s of the pass whatever the number of games: more than the 16 groups of such a small round, which took 82. (Since 0.85.0 a product costs half as much: `../natural_step_20261229/README.md`, "Cheaper products".)
+
+## Where a round still waits (January 1, 2027)
+
+A round of the line `small_like` (500 games, eight like draws, the judge, both lessons, ten products for the natural step) takes 640 to 720 s: the play 110 to 135, the judge some 180, the learning pass some 380. Read with the processes' times, thread by thread, and with a profile of the products (rounds 3 to 6). What it showed, and what was done about it:
+
+**1. The natural step waited for games that the pass had just let go.** Its products are taken over 352 game-sides, 72% of them among those the gradient is made from. The pass now draws them when it begins and keeps their games as its groups bring them by. The step is the same. Some 20 s a round by reckoning.
+
+**2. Games in few pieces.** The judge's workers sent each game to its main process as some 25,000 small arrays, 54 MB, 97 ms of that process's one thread to take apart. `wesnoth_ai/columns.py` lays the pieces of one kind end to end and sends each kind as one array. The same for the pass's games. Four games of the small network, number for number the same after the way:
+
+| a game's way between two processes | before | in few pieces |
+|---|---|---|
+| for the judge: packed, unpacked | 52, 34 ms | 26, 9 ms |
+| for the pass: packed, unpacked | 60, 15 ms | 20, 6 ms |
+
+On the card, 128 games with their drawn boards (57,852 decisions):
+
+| | before | in few pieces |
+|---|---|---|
+| the ten workers alone, no network | 11.9 s | 10.5 s |
+| the judge reads them, games already there | 17.4 s | |
+| both together, as in a round | 24.1 s | 21.9 s |
+| the judge learns from them, both together | 27.6 s | 26.7 s |
+
+So the card's own time is most of it, and the sending was a smaller brake than the profile of the main process alone had suggested. 8 to 10 s a round.
+
+**3. Sums that waited for the card.** `torch.segment_reduce` checks the counts it is given by reading two numbers back, so the program stood still at each sum of a table's rows (`wesnoth_ai/tables.py`) until the card had done all before it: 5.6 to 7.5 s of a product's 8 to 10. With `offsets=` and `unsafe=True` there is no such check. A product takes 7.05, 9.03 and 7.59 s in place of 7.78, 10.25 and 8.33; a group of the gradient 1% less, with the same bits.
+*Found beside it:* what a program launches does not reach the card at once. Forty products of matrices had not begun 0.7 s after they were launched; Windows' runtime gathers launches until something asks for a result. `torch.cuda.current_stream().query()` sends them off without waiting (8 ms for the forty). The sums do that, so that the card gets its work in the same short stretches as before, when the check's reading sent it.
+
+**4. A part started early was in the way of the one just begun.** The next part's program starts at the same moment as the part before it gets the card, and the imports of its ten worker processes filled all twelve threads for eight seconds, in which the judge waited 12 to 14 s for its first games. A tool started early now gives way for 25 s before it starts processes of its own (`give_way` in `tools/early.py`).
+
+**No gain in:** the threads of the main process that spin while they wait (`KMP_BLOCKTIME=0`: the products' times the same to a hundredth, the judge's reading 2,738 decisions a second where the rounds before had 2,498 to 2,681). The gradient's own groups are bound by the card (0.4 s of a group's 7.4 are the host's), and so are the laws of the natural step.
+
+*Left:* the guard waits 5 s after the judge and after the pass, so that a display reset caused by their last launch is in the log when it is read. The first groups of a pass follow each other as quickly as the later ones.
