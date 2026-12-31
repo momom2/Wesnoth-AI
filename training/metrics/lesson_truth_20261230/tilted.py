@@ -1,12 +1,14 @@
 """tilted.py: a network that picks among its own drawn moves by a judge's word, against the same network as it plays.
 
     python tilted.py check JUDGE.pt GAME.game.jsonl.gz WORDS.npz [--decisions N]
-    python tilted.py play POLICY.pt JUDGE.pt OUT.jsonl --games N --seed-base B [--tau 0.005] [--word completed|first] [--fights] [--throws 12] [--moves 9] [--at-once 48] [--copies-in-queue]
+    python tilted.py play POLICY.pt JUDGE.pt OUT.jsonl --games N --seed-base B [--tau 0.005] [--word completed|first] [--fights] [--throws 12] [--choose any|like] [--moves 9] [--at-once 48] [--copies-in-queue]
     python tilted.py match POLICY.pt JUDGE.pt FOLDER --games N --seed-base B [--processes 3] [the same options]
     python tilted.py read FOLDER
 
 At each decision of side A nine moves are drawn from the network's law, as the play for the lesson draws them. The judge reads the board after each (without fog; it is a component of the training, no player's), the words are completed as in completed.py, and one
-of the nine is taken with a chance of its share of the draws times exp(word / tau). Without --fights a fight keeps its share. Side B plays the network's law. Run from a tree whose tools/critic.py has `boards_beside` (wt/over)."""
+of the nine is taken with a chance of its share of the draws times exp(word / tau). Without --fights a fight keeps its share. Side B plays the network's law.
+With --choose like the player draws its own move, and the judge may only put another walk of the same unit in its place, or another recruit in the place of a recruit: of the --moves that the law holds likeliest, each with a chance of its share of the law times exp(--share of the word / tau).
+Each game's line has a `log`, one row for every decision of side A: the game's turn, the kind of the move taken, the judge's word before it; and where there was a choice, how much the word on the move taken is above the mean under the law, the same of the word that the choice went by, the gain promised, the KL. Run from a tree whose tools/critic.py has `boards_beside` (wt/over)."""
 
 from __future__ import annotations
 
@@ -54,7 +56,29 @@ def chances(n, words, kind, unit, a):
     if free.sum() > 1:
         w = p[free] * np.exp((q[free] - q[free].max()) / a.tau)
         out[free] = p[free].sum() * w / w.sum()
-    return out, float((out * np.log(np.maximum(out, 1e-30) / p)).sum()), np.bincount(kind, (out - p) * other, 4)
+    return out, float((out * np.log(np.maximum(out, 1e-30) / p)).sum()), np.bincount(kind, (out - p) * other, 4), p, q
+
+
+def among_its_like(c, p, rng, a):
+    """the policy's own draw from its law p over the legal list c, and the moves that the judge may put in its place: the walks of the same unit, or the recruits, those that the law holds likely, `--moves` of them at most. (their indices, their shares of the law)"""
+    own = int(rng.choice(len(p), p=p))
+    kind, actor = np.asarray(c.kind).astype(int), np.asarray(c.actor).astype(int)
+    if kind[own] not in (WALK, RECRUIT):
+        return np.array([own]), np.ones(1)
+    like = (kind == kind[own]) & ((actor == actor[own]) | (kind == RECRUIT))
+    law = np.where(like, p, 0.0) / p[like].sum()
+    best = np.argsort(-law, kind="stable")[: a.moves]
+    drawn = np.unique(np.append(best[law[best] >= a.least], own))
+    return drawn, law[drawn]
+
+
+def leaning(n, word, kind, a):
+    """as `chances`, for moves of one like: the word counts for `--share` of its size, the share of it that the judge's later words bear out"""
+    p = n / n.sum()
+    q = a.share * (word - p @ word)
+    out = p * np.exp((q - q.max()) / a.tau)
+    out /= out.sum()
+    return out, float((out * np.log(np.maximum(out, 1e-30) / p)).sum()), np.bincount(kind, (out - p) * q, 4), p, q
 
 
 class Judge:
@@ -294,6 +318,7 @@ def play(a):
             kl=0.0,
             promised=np.zeros(4),
             tilted=0,
+            log=[],
             moved=0,
             made=[0, 0],
             refused=0,
@@ -354,7 +379,10 @@ def play(a):
                 if not g.mine:
                     g.pick = int(g.rng.choice(len(p), p=p))
                     continue
-                g.drawn, g.n = np.unique(g.rng.choice(len(p), size=a.moves, p=p), return_counts=True)
+                if a.choose == "like":
+                    g.drawn, g.n = among_its_like(c, p, g.rng, a)
+                else:
+                    g.drawn, g.n = np.unique(g.rng.choice(len(p), size=a.moves, p=p), return_counts=True)
                 mine.append(g)
                 g.few = CompactActions(
                     actor=c.actor[g.drawn],
@@ -371,7 +399,7 @@ def play(a):
                         )
                     )
             t3 = time.time()
-            judge.words([g.turn for g in mine], [g.seen.add(open_view(g.sim.core, **judge.how)) for g in mine])
+            before = judge.words([g.turn for g in mine], [g.seen.add(open_view(g.sim.core, **judge.how)) for g in mine])
             peeks = [(g, j, throw, b) for g in mine for j, throw, b in g.boards if not isinstance(b, float)]
             said = judge.peek([(g.turn, g.seen, b) for g, _, _, b in peeks])
             peeked += len(peeks)
@@ -382,22 +410,26 @@ def play(a):
                 g.sum, g.times = np.zeros((2, len(g.drawn))), np.zeros((2, len(g.drawn)))
             for (g, j, throw, _), w in zip(peeks, said):
                 hear(g, j, throw, w)
-            for g in mine:
+            for g, v in zip(mine, before):
+                line = [int(g.sim.gs.global_info.turn_number), 0, round(float(v), 4)]
+                g.log.append(line)
                 for j, throw, b in g.boards:
                     if isinstance(b, float):
                         hear(g, j, throw, b)
                 if len(g.drawn) == 1:
                     g.pick = int(g.drawn[0])
+                    line[1] = int(g.law.kind[g.pick])
                     continue
                 kind = np.asarray(g.few.kind).astype(int)
-                w, kl, promised = chances(
-                    g.n.astype(float),
-                    g.sum / g.times,
-                    kind,
-                    np.where(kind < RECRUIT, np.asarray(g.few.actor).astype(int), 4000 + kind),
-                    a,
-                )
-                g.pick = int(g.drawn[g.rng.choice(len(w), p=w / w.sum())])
+                words = g.sum / g.times
+                if a.choose == "like":
+                    w, kl, promised, p, x = leaning(g.n, words[0], kind, a)
+                else:
+                    unit = np.where(kind < RECRUIT, np.asarray(g.few.actor).astype(int), 4000 + kind)
+                    w, kl, promised, p, x = chances(g.n.astype(float), words, kind, unit, a)
+                j = int(g.rng.choice(len(w), p=w / w.sum()))
+                g.pick, line[1] = int(g.drawn[j]), int(kind[j])
+                line += [round(float(y), 5) for y in (words.mean(0)[j] - p @ words.mean(0), x[j] - p @ x, promised.sum(), kl)]
                 g.kl += kl
                 g.promised += promised
                 g.tilted += 1
@@ -441,6 +473,7 @@ def play(a):
                             "refused": int(g.refused),
                             "kinds": g.kinds.tolist(),
                             "own_turns": g.turns.tolist(),
+                            "log": g.log,
                         }
                     )
                     + "\n"
@@ -493,6 +526,12 @@ def match(a):
             a.throws,
             "--moves",
             a.moves,
+            "--least",
+            a.least,
+            "--share",
+            a.share,
+            "--choose",
+            a.choose,
             "--at-once",
             a.at_once,
             "--step",
@@ -565,6 +604,8 @@ def main():
             ("tau", float, 0.005),
             ("throws", int, 12),
             ("moves", int, 9),
+            ("least", float, 0.002),
+            ("share", float, 0.5),
             ("at-once", int, 48),
             ("first", int, 0),
             ("step", int, 1),
@@ -573,6 +614,7 @@ def main():
         ):
             p.add_argument("--" + name, type=kind, default=standard)
         p.add_argument("--word", choices=("completed", "first"), default="completed")
+        p.add_argument("--choose", choices=("any", "like"), default="any")
         p.add_argument("--fights", action="store_true")
         p.add_argument("--copies-in-queue", action="store_true")
     p = sub.add_parser("read")

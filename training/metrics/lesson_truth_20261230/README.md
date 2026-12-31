@@ -668,6 +668,25 @@ The same match on the same 1,600 seeds, but a fight keeps its share at every dec
 
 *Forecast:* +55 ± 15.
 
+### Is the judge good enough to say only where a unit goes? (registered on December 31 at 14:02, before any of its games)
+
+**Why.** The judge knows where a unit should go, and which recruit to take, about half rightly; which unit should act now, hardly at all (the table above). That second question also matters less: another unit can still act later in the turn. So here the player draws its own move from its law, which settles the unit, and the judge may only put
+another walk of that unit in its place, or another recruit in the place of a recruit. Fights and ends of the turn stay as drawn.
+
+**The other moves drawn for the same unit** (13:51, 800 new games of `pi_0006`, `drawn_beside` on the branch `feature/like-moves`): 0.45 of the walks have another walk of their unit beside them, against 0.39 when the eight draws are free, and the judge's word on where the walk goes is 8.3 thousandths in size against 6.7, as true as before (0.44 ± 0.13
+and 0.46 ± 0.13 by the words two to six turns later).
+
+**The match** (`tilted.py --choose like --moves 8`): the same 1,600 seeds as the two tilt matches, from 842,000. The judge reads the boards after the eight likeliest walks of the unit (or recruits) and after the drawn one; each is taken with a chance of its share of the law times exp(half its word / 0.005): the half is the true share. Short tries
+promise some 0.003 a choice, and 130 choices a game: about +140 Elo.
+
+- *+60 or more:* what the judge knows adds up over a game. The next line learns by this comparison alone, from moves drawn for the same unit.
+- *Under +30:* it does not add up even here. Then the judge has to learn from games of a player that follows it, since what it says of boards that the present player hardly reaches is not true enough.
+- *Between:* the log decides (below).
+- *Forecast:* +65 ± 25.
+
+**The log.** Both this match and the one without the fights keep the judge's word before every choice of the player that follows it. In plain games these words rise and fall by nothing on average. If the promised gain is real, they rise by it over a game and stay up; if not, they fall back, and the log says where: later in the same turn, over the
+other side's turn, or only at the end.
+
 ### The judge goes on over 36,000 games that it has never seen (begun on December 31 at 13:10; the rule written at 13:18, when the squared errors of its first three rounds were known and nothing else)
 
 It has learned from some 26,000 games of these lines. The first 32 rounds of `small_fifth` (1,000 games each) it has never seen, nor the rounds 8 to 11 of `small_quick` (500 each). It goes over them in this order, every setting as before (3e-5, λ 0.95, a step every 16 games). The judge as it stands after 16 rounds is kept.
@@ -706,7 +725,7 @@ Training alone uses the layer. The judge's word stays who wins, and is taught by
 - *Taken* if its completed word tells more by two standard errors of the difference (by the words two to six turns later), or if its squared error is lower by 0.005 or more and it tells no less.
 - *Forecast:* the completed word tells 4.6 in place of some 4.2 thousandths; the squared error 0.005 lower.
 
-If both this and the changes are taken, the judge learns by both from then on, over the rest of the stored games: some 90,000 more of the small network's own that it has never seen, those of the simple loop's last 576 rounds among them. They open as they are.
+If both this and the changes are taken, the judge learns by both from then on, over the rest of the stored games: 118,000 more of the small network's own that it has never seen, 74,000 of them the simple loop's last 576 rounds. They open as they are.
 
 ### A step from the true parts alone (registered on December 31 at 13:43, before its pass)
 

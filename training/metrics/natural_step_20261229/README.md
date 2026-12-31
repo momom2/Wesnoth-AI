@@ -448,6 +448,24 @@ what whole game-sides do, in half the time.
 - *They read less.* Two turns read four fifths (0.81) of whole game-sides' reading squared, four turns 0.89 in the one round read: the longer the stretch, the better. So what a change carries over from turn to turn by the memory is part of the curvature that the step needs.
 - *And they save nothing.* A product saw 4,000 decisions in some 37 forwards, about 110 at a time: still small ones.
 
+### What bounds the solver (read on December 31, 12:29 to 12:37; not registered)
+
+**The question.** The gain that the solution promises should only grow with each of the ten products. On stored solutions of the small network it jumps about: 0.31, 0.47, 1.16, 1.19, 6.01, 1.45, 1.16, 1.85 and 0.72 of its last value after the first nine. And the steps come out longer than asked: 0.087 and 0.093 nats a decision on new games where 0.05 was asked.
+
+**The cause is the noise of a product,** which is read on 16 game-sides. Its first product holds 0.5 to 2.7 times as much noise as signal, in the preconditioner's norm (four solutions). A product read on other games than the direction it is held against was made from is right on average; one held against a later direction, which was made from it,
+is not: it reads too little. The solver takes the mean of both, so it holds its own solution for shorter than it is. By the unbiased readings alone a step's true length squared is 1.5 to 1.8 times the claimed one, which is why the steps are longer than asked.
+
+**No better algebra was found.** On a made-up curvature with as much noise (`solver_noise.py`; the promise in units of the first direction's, 16 worlds each):
+
+| samples a product | ten products, as now | by the unbiased readings alone | ten steps along what is left | ten products without noise |
+|---|---|---|---|---|
+| 12 | 1.95 ± 0.14 | 2.02 ± 0.10 | 1.78 ± 0.21 | 6.24 ± 0.31 |
+| 48 | 3.38 ± 0.22 | 3.25 ± 0.18 | 1.89 ± 0.24 | 7.05 ± 0.40 |
+| 192 | 5.02 ± 0.28 | 4.75 ± 0.23 | 2.04 ± 0.20 | 7.10 ± 0.34 |
+
+A ridge in the table brought nothing either. What helps is more whole games in all: the promise grows about as the cube root of their number. (Products over stretches of many games read less than over whole ones: above.) So the solver stays, and a wide network, whose steps have more directions to tell apart, should get more game-sides a product
+(`--natural-games`). How long a step really is has to be read on games that gave no product; the solver's own claim is too short.
+
 ## Whose decisions the step is measured on (registered 2026-12-31, 06:03, amended at 06:07, before the test's first pass)
 
 The step is the one that gains most by the round's gradient for a given KL, and that KL is a mean over decisions: whose? The pass
