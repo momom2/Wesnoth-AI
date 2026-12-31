@@ -541,15 +541,16 @@ class GamePass:
         sets = [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + c.natural_products)]
         apart = sum(g in self.others for of in sets for g in of) / sum(map(len, sets))
         self.loader.prefetch({g.file for of in sets for g in of})
-        reader, per_square, rows, went = self._curvature(sets.pop(0)), 0.0, 0, 0
+        reader, per_square, rows, went, tried = self._curvature(sets.pop(0)), 0.0, 0, 0, 0
         b = reader.flat.vector(total)
 
         def product(d: torch.Tensor) -> torch.Tensor:
-            nonlocal per_square, rows, went
+            nonlocal per_square, rows, went, tried
             curvature = self._curvature(sets.pop(0))
-            curvature.per_square = per_square
+            # The first direction is the metric's own solution, d'F d by it d'b: that tells where to look for its length.
+            curvature.per_square = per_square or max(float(torch.dot(d, b) / torch.dot(d, d)) / 2, 0.0)
             w, per_square = curvature.product(d), curvature.per_square
-            rows, went = rows + curvature.rows, went + curvature.went
+            rows, went, tried = rows + curvature.rows, went + curvature.went, tried + curvature.tried
             return w
 
         got = solve(b, Preconditioner(self.metric, self.device), product, c.natural_products)
@@ -562,7 +563,7 @@ class GamePass:
             length *= (c.natural_kl / read) ** 0.5
         figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
                    "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart,
-                   "share": went / rows if rows else None, "seconds": time.time() - begun}
+                   "share": went / rows if rows else None, "tried": tried, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
         return reader.flat.tensors(length * got.x), figures
 

@@ -31,10 +31,12 @@ from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 # The KL a decision at which a product is taken: enough for float16's rounding, little enough for the first order.
 AT = 0.0015
-NEAR = 3.0                          # the factor by which the first group's may miss it: the length is guessed from the product before
+NEAR = 2.0                          # the factor by which the first group's may miss it: the length is guessed from the product before
 TRIES = 4                           # lengths tried at most; the last is taken as it is
-# The length of a row's gradient, of the summed KL at `AT`, from which it always goes on in a product's way back.
-ROWS_UNDER = 0.002
+# The length of a row's gradient, of the summed KL at `AT`, from which it always goes on in a product's way back. A fifth of the rows
+# go on, and the draw adds 0.1 to 0.4% of a product's square where other game-sides move it by 10 to 20%
+# (training/metrics/natural_step_20261229/README.md, "Cheaper products").
+ROWS_UNDER = 0.008
 SCALE = 2.0 ** 12                   # its loss scale under float16 to begin with: from 2^19 the card came down to it (2026-12-29)
 
 
@@ -93,7 +95,8 @@ class PolicyCurvature:
         self.start = self.flat.vector({n: to_host(p.detach()) for n, p in self.params.items()})
         self.held = [walk.laws(g) for g in self.groups]
         self.decisions = sum(len(side) for g in self.groups for side in g)
-        self.per_square = 0.0                       # the last product's KL over the square of the change's norm
+        self.per_square = 0.0                       # the last product's KL over the square of the change's norm; 0: not known
+        self.tried = 0                              # the lengths tried for the products so far
 
     @torch.no_grad()
     def _move(self, d: Optional[torch.Tensor] = None, scale: float = 1.0) -> None:
@@ -134,6 +137,7 @@ class PolicyCurvature:
         try:
             for left in reversed(range(TRIES)):
                 self._move(d, s)
+                self.tried += 1
                 kl, grad = self._gradient(NEAR if left else float("inf"))
                 if grad is not None:
                     break
