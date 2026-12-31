@@ -466,6 +466,28 @@ is not: it reads too little. The solver takes the mean of both, so it holds its 
 A ridge in the table brought nothing either. What helps is more whole games in all: the promise grows about as the cube root of their number. (Products over stretches of many games read less than over whole ones: above.) So the solver stays, and a wide network, whose steps have more directions to tell apart, should get more game-sides a product
 (`--natural-games`). How long a step really is has to be read on games that gave no product; the solver's own claim is too short.
 
+### Cheaper products (read on December 31, 20:35 to 20:54)
+
+A product with the policy's curvature moves the weights a little along a direction and takes the KL's gradient there. Until now it took three forwards (the laws as
+they stand, one to find how far to move, one for the gradient) and a whole way back, some 28 s for 16 game-sides of the network twice as wide.
+
+**What is changed** (`tools/policy_curvature.py`). The length that the product before found tells where to look first, and the first forward there is already the one that the gradient
+needs: it is taken again only if its KL misses 0.0015 by more than a factor of 2. And the way back goes over drawn rows, as the pass's does.
+
+**What it costs and how far off it is,** on 16 game-sides of `pi_0006` (4,463 decisions), along a natural step and along the gradient; the error is squared, over the product's square:
+
+| | small network | twice as wide | error |
+|---|---|---|---|
+| as it was | 12.1 s | 28.9 s | 0.2 to 0.5%: the KL's next order, read one way only |
+| two forwards | 8.7 s | 23.8 s | the same |
+| and a quarter of the rows (0.004) | 6.0 s | 16.1 s | 0.03 to 0.15% more |
+| a fifth of the rows (0.008) | 5.5 s | 15.0 s | 0.08 to 0.4% more |
+| three times the KL | | | 0.5% along the step, 2.3 to 2.6% along the gradient |
+| **other game-sides** | | | **10 to 22%** |
+
+So a fifth of the rows is taken. The products cost half of what they did, and their errors stay some thirty times under what the choice of the 16 game-sides makes. Moving half of the
+game-sides the other way, which would take the next order out, is not worth its code.
+
 ## Whose decisions the step is measured on (registered 2026-12-31, 06:03, amended at 06:07, before the test's first pass)
 
 The step is the one that gains most by the round's gradient for a given KL, and that KL is a mean over decisions: whose? The pass

@@ -161,4 +161,4 @@ A round is a play, the judge's reading, the learning pass and the step, one prog
 
 Some 5 s of each are the guard's wait for a display reset to reach the log. What a play's own start costs now (54 s before) is not told by this trial, where a match came before each. The program that was to sample the memory in use ended after 90 s by a fault of its own; until then a waiting server held some 200 MB of the card. The line's first round is to be sampled again.
 
-*Seen beside it:* ten products for the natural step take 121 s of the pass whatever the number of games: more than the 16 groups of such a small round, which took 82.
+*Seen beside it:* ten products for the natural step take 121 s of the pass whatever the number of games: more than the 16 groups of such a small round, which took 82. (Since 0.85.0 a product costs half as much: `../natural_step_20261229/README.md`, "Cheaper products".)

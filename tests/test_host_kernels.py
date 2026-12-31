@@ -315,6 +315,29 @@ def a_pass_over_drawn_rows():
     assert 0.1 < fewer["drawn"]["share"] < 0.8 and len(fewer["drawn"]["by_draw"]) == 2
 
 
+def a_product_over_drawn_rows():
+    """The same for a product with the policy's curvature (tools/policy_curvature.py)."""
+    import tempfile
+    from helpers import pg_games
+    from test_pg_game_pass import with_results
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    with (host_kernels.mock.patch.dict(pg_games.TINY_ARCH, d_model=128, num_heads=4, d_ff=256, num_layers=2),
+          host_kernels.on_the_host(), tempfile.TemporaryDirectory() as folder):
+        played = pg_games.played_turn_games(1)
+        records, _ = with_results(played.records, dict(zip(sorted(played.records), ("win", "loss"))), Path(folder) / "games")
+        made = GamePass(played.checkpoint, records, CPU, GamePassConfig(streams=8))
+        made.autocast = made.turns.autocast = torch.float16
+
+        def product(under):
+            curvature = made._curvature(sorted(made.lengths))
+            curvature.rows_under = under
+            d = curvature.start.std() * torch.randn(curvature.flat.size, generator=torch.Generator().manual_seed(1))
+            return curvature.product(d), curvature.went / max(curvature.rows, 1)
+        (exact, none), (every, most), (some, fewer) = (product(under) for under in (0.0, 1e-9, 0.003))
+    assert none == 0 and (every - exact).norm() < 1e-3 * exact.norm() and 0 < fewer < 0.9 * most
+    assert 1e-3 < (some - exact).norm() / exact.norm() < 0.3
+
+
 def _forward(change=lambda source: source, spoil=lambda blocks: None):
     t = hip_turns.fixed_turns(32, CPU, seed=1)
     assert hip_turns.tables_of(t.lives, 32).forward.table[-1, 3] % 2, "the last list ends with one row of a pair"
@@ -402,6 +425,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
                                    a_row_behind_the_relu_does_not_depend_on_its_neighbours,
                                    the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
+                                   a_product_over_drawn_rows,
                                    the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike],
                          ids=lambda f: f.__name__)
 def test_the_kernels_are_right_on_the_processor(check, tmp_path):

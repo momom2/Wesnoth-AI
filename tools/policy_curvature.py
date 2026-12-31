@@ -3,8 +3,9 @@
 For a network that reads a side's turn as one sequence. F, a decision's, is the curvature of the KL between the policy as it
 stands and the policy moved: F d is the gradient, at the network moved by d, of the KL a decision from the laws it has now to
 the moved network's, to first order in d. The laws are whole (wesnoth_ai/law_loss.py), so nothing is sampled, and the memory
-that a game-side carries from turn to turn is moved with the rest. A product costs two forwards and a backward over the
-game-sides. wesnoth_ai/fisher_solve.py solves with it.
+that a game-side carries from turn to turn is moved with the rest. A product costs two forwards over the game-sides, one for
+the laws as they stand and one for the moved network's, and a backward, which goes over drawn rows where the pass's own does
+(`rows_under`; wesnoth_ai/turn_trunk.py, `DrawnRows`). wesnoth_ai/fisher_solve.py solves with it.
 
 A direction is a flat float32 vector over the policy's parameters in main memory (wesnoth_ai/natural_step.py, `Flat`).
 """
@@ -26,10 +27,16 @@ from wesnoth_ai.law_loss import ChoiceBatch, choices_of, law_kl, stage_choices, 
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Flat  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
+from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 # The KL a decision at which a product is taken: enough for float16's rounding, little enough for the first order.
 AT = 0.0015
-TRIES = 4                           # forwards that look for the length of that KL at most
+NEAR = 2.0                          # the factor by which the first group's may miss it: the length is guessed from the product before
+TRIES = 4                           # lengths tried at most; the last is taken as it is
+# The length of a row's gradient, of the summed KL at `AT`, from which it always goes on in a product's way back. A fifth of the rows
+# go on, and the draw adds 0.1 to 0.4% of a product's square where other game-sides move it by 10 to 20%
+# (training/metrics/natural_step_20261229/README.md, "Cheaper products").
+ROWS_UNDER = 0.008
 SCALE = 2.0 ** 12                   # its loss scale under float16 to begin with: from 2^19 the card came down to it (2026-12-29)
 
 
@@ -80,13 +87,16 @@ class PolicyCurvature:
     device holds what a pass holds and the laws: the start and the sums, each as large as the network, are in main memory."""
 
     def __init__(self, walk: PolicyWalk, params: Mapping[str, torch.nn.Parameter], groups: Sequence[Sequence[Sequence]],
-                 loss_scale: Optional[LossScale] = None):
+                 loss_scale: Optional[LossScale] = None, rows_under: float = 0.0, seed: str = ""):
         self.walk, self.params, self.groups, self.loss_scale = walk, dict(params), list(groups), loss_scale
+        self.rows_under, self.seed = rows_under, seed       # 0: the way back over every row; the seed of the draws
+        self.rows, self.went = 0, 0                         # of the ways back so far: the rows of all layers, those that went on
         self.flat = Flat({n: p.shape for n, p in self.params.items()})
         self.start = self.flat.vector({n: to_host(p.detach()) for n, p in self.params.items()})
         self.held = [walk.laws(g) for g in self.groups]
         self.decisions = sum(len(side) for g in self.groups for side in g)
-        self.per_square = 0.0                       # the last product's KL over the square of the change's norm
+        self.per_square = 0.0                       # the last product's KL over the square of the change's norm; 0: not known
+        self.tried = 0                              # the lengths tried for the products so far
 
     @torch.no_grad()
     def _move(self, d: Optional[torch.Tensor] = None, scale: float = 1.0) -> None:
@@ -125,27 +135,36 @@ class PolicyCurvature:
         square = float(torch.dot(d, d))
         s = (AT / (self.per_square * square)) ** 0.5 if self.per_square else 0.1 / square ** 0.5
         try:
-            for _ in range(TRIES):
+            for left in reversed(range(TRIES)):
                 self._move(d, s)
-                seen = self._kl([len(self.groups) - 1])
-                if AT / 1.5 < seen < AT * 1.5:
+                self.tried += 1
+                kl, grad = self._gradient(NEAR if left else float("inf"))
+                if grad is not None:
                     break
-                s *= (AT / max(seen, AT / 100)) ** 0.5
-            kl, grad = self._gradient()
+                s *= (AT / max(kl, AT / 100)) ** 0.5
         finally:
             self._move()
+            self.walk.model.drawn_rows = None
         self.per_square = kl / (s * s * square)
         return grad.div_(s)
 
-    def _gradient(self) -> Tuple[float, torch.Tensor]:
-        """The KL a decision of the network as it is moved, and its gradient."""
+    def _gradient(self, near: float) -> Tuple[float, Optional[torch.Tensor]]:
+        """The KL a decision of the network as it is moved, and its gradient; no gradient, and the first group's KL alone, if
+        that one misses `AT` by more than the factor `near`."""
         total = torch.zeros(self.flat.size)
         parts = self.flat.tensors(total)
         kl, k = 0.0, 0
         while k < len(self.groups):
             scale = 1.0 if self.loss_scale is None else self.loss_scale.scale
-            loss, _ = self._forward(k)
+            drawn = None if not self.rows_under else DrawnRows(self.rows_under * scale, f"{self.seed} {k}",
+                                                               len(self.walk.model.encoder.layers), self.walk.device)
+            self.walk.model.drawn_rows = drawn
+            loss, n = self._forward(k)
+            if k == 0 and not AT / near < float(loss.detach()) / n < AT * near:
+                return float(loss.detach()) / n, None
             (loss * scale).backward()
+            if drawn is not None:
+                self.rows, self.went = self.rows + drawn.rows * len(drawn.went), self.went + sum(drawn.counts())
             grads = {n: p.grad for n, p in self.params.items() if p.grad is not None}
             for p in (*self.walk.model.parameters(), *self.walk.encoder.parameters()):
                 p.grad = None

@@ -59,7 +59,7 @@ where things stand.
 - **What the small network's games try next** (2026-12-29). Each piece was read
   on stored games first; games decide. **What of it proved itself is in `main`
   since 0.73.0** (`scripts/simple_loop_local.py`): the natural step (its metric is told
-  by the pass's own groups since 0.74.0, by no earlier round), games that end
+  by the pass's own groups since 0.74.0, by no earlier round, and its products cost half as much since 0.85.0), games that end
   once they are decided, win estimates that know the opponent, and earlier networks
   as past selves from the first round on (`--past-from`). The rest is out: the
   critic in the lesson, the draw of the turns, the board seen from one end; its code

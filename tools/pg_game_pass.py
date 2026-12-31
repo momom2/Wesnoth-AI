@@ -236,7 +236,7 @@ from tools.pg_pass import REPLAY_KL_LIMIT, load_network, stage_step  # noqa: E40
 from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameError, PositionLoader,  # noqa: E402
                                 disagreements, foreign_sides, logged_estimates, record_facts, start_processes)
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
-from tools.policy_curvature import SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
+from tools.policy_curvature import ROWS_UNDER, SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
 from wesnoth_ai.fisher_solve import solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
@@ -526,7 +526,8 @@ class GamePass:
                           recompute=self.recompute, value_loss=False, rows=c.turn_rows)
         groups = deal_groups({g: lengths[g] for g in sides}, c.streams, c.group_decisions)
         return PolicyCurvature(walk, self.policy, [[self.loader.side(g.file, g.side) for g in group] for group in groups],
-                               None if self.loss_scale is None else LossScale(scale=SCALE))
+                               None if self.loss_scale is None else LossScale(scale=SCALE),
+                               rows_under=ROWS_UNDER if c.rows_under else 0.0, seed=f"{self.checkpoint_sha256} {sides[0]}")
 
     def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """(the policy's natural step along the pass's gradient, its figures): module docstring."""
@@ -540,14 +541,16 @@ class GamePass:
         sets = [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + c.natural_products)]
         apart = sum(g in self.others for of in sets for g in of) / sum(map(len, sets))
         self.loader.prefetch({g.file for of in sets for g in of})
-        reader, per_square = self._curvature(sets.pop(0)), 0.0
+        reader, per_square, rows, went, tried = self._curvature(sets.pop(0)), 0.0, 0, 0, 0
         b = reader.flat.vector(total)
 
         def product(d: torch.Tensor) -> torch.Tensor:
-            nonlocal per_square
+            nonlocal per_square, rows, went, tried
             curvature = self._curvature(sets.pop(0))
-            curvature.per_square = per_square
+            # The first direction is the metric's own solution, d'F d by it d'b: that tells where to look for its length.
+            curvature.per_square = per_square or max(float(torch.dot(d, b) / torch.dot(d, d)) / 2, 0.0)
             w, per_square = curvature.product(d), curvature.per_square
+            rows, went, tried = rows + curvature.rows, went + curvature.went, tried + curvature.tried
             return w
 
         got = solve(b, Preconditioner(self.metric, self.device), product, c.natural_products)
@@ -559,7 +562,8 @@ class GamePass:
                 break
             length *= (c.natural_kl / read) ** 0.5
         figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
-                   "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart, "seconds": time.time() - begun}
+                   "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart,
+                   "share": went / rows if rows else None, "tried": tried, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
         return reader.flat.tensors(length * got.x), figures
 
