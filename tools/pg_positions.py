@@ -62,6 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.decided_games import worth  # noqa: E402
+from wesnoth_ai.columns import packed, unpacked  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of, side_counts  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, KIND_RECRUIT, PackedMasks  # noqa: E402
@@ -504,8 +505,8 @@ def refuse_foreign(facts: Dict[str, Dict[int, dict]], checkpoint_sha256: str, sl
                                f"{slots} slots under {procedure}: {shown}")
 
 
-def _build(game: str, path: str, settings: Dict) -> GamePositions:
-    return positions_of(read_record(Path(path)), game=game, **settings)
+def _build(game: str, path: str, settings: Dict) -> object:
+    return packed(positions_of(read_record(Path(path)), game=game, **settings))
 
 
 class PositionLoader:
@@ -544,7 +545,7 @@ class PositionLoader:
                 got = self._games[game] = positions_of(read_record(self.paths[game]), game=game, **self.settings)
         if not isinstance(got, GamePositions):
             t0 = time.perf_counter()
-            got = self._games[game] = got.result()
+            got = self._games[game] = unpacked(got.result())
             self.wait_seconds += time.perf_counter() - t0
         if game not in self._counted:
             self._counted.add(game)

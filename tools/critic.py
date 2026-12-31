@@ -81,6 +81,7 @@ from tools.pg_positions import RECORD_SUFFIX, read_record, replayed, start_proce
 from tools.preencode_sequences import ENCODING  # noqa: E402
 from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from tools.turn_walk import ROWS  # noqa: E402
+from wesnoth_ai.columns import packed, unpacked  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
@@ -221,6 +222,10 @@ def _idle() -> None:
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
 
 
+def _sent(path: Path, checkpoint: Dict, beside: bool) -> object:
+    return packed(open_game(path, checkpoint, beside))
+
+
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
@@ -233,10 +238,10 @@ def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[Proce
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(open_game, path, what, beside))
+                waiting.append(pool.submit(_sent, path, what, beside))
             if not waiting:
                 return
-            yield waiting.popleft().result()
+            yield unpacked(waiting.popleft().result())
     finally:
         for f in waiting:
             f.cancel()
