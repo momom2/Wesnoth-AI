@@ -699,8 +699,7 @@ other side's turn, or only at the end.
 
 (Elo, the sum over a game's turns; "kept" is what the judged games have more than 3,200 sides of plain games of the same network.)
 
-**What the judge says of where a unit goes adds up over a game, but for the opening.** From the fifth turn on the judged side keeps 45 ± 10 of the 61 it was promised. In the first four turns it keeps 5 ± 4 of 24: half is taken back within the same turn, the rest over the enemy's. The words there are the least taught: what a placing in the opening is worth
-shows ten turns later, and the players hardly vary it. So the next line learns by this comparison, with a judge that has learned from more games, and the match without the fights is not played: every choice that it would add is one that the judge says wrongly (the table of parts, above).
+**What the judge says of where a unit goes adds up over a game, but for the opening.** From the fifth turn on the judged side keeps 45 ± 10 of the 61 it was promised. In the first four turns it keeps 5 ± 4 of 24: half is taken back within the same turn, the rest over the enemy's. What is wrong with them in a side's third and fourth turn is shown below ("The same board, read by both sides"). So the next line learns by this comparison, with a judge that has learned from more games, and the match without the fights is not played: every choice that it would add is one that the judge says wrongly (the table of parts, above).
 
 ### The judge goes on over 36,000 games that it has never seen (begun on December 31 at 13:10; the rule written at 13:18, when the squared errors of its first three rounds were known and nothing else)
 
@@ -754,8 +753,7 @@ squared and all the squared steps between them: never less than nothing). But th
 *To show the cause* (`CHANGES_CHAIN`, registered at 14:48): the mended lesson over the first two of the 16 rounds. If the squared error on the second round, read before it is learned from, stays within 0.01 of the plainly taught judge's on the same games (0.547), the missing pull was the cause. The mended lesson goes on over all 16 rounds only
 if on that round what came of a move, told from its own change, comes nearer to one for one than with the plain lesson by more than two standard errors.
 
-**The mend did not help, so the cause is another one, or not this one alone** (14:59 to 15:04). The mended lesson broke the judge in the same place: squared error 0.82 after 160 games, 1.14 after 320, then 0.89 to the end of the first round and through the second. The gradient overflowed at a loss scale eight times lower than the plain lesson's, so the
-steps may simply have been far too long for what Adam expected from its earlier ones (not shown). It is not looked into further: put right, this lesson is nearly that of the shortest returns. **Not taken.**
+**The mend did not help, so the cause is another one, or not this one alone** (14:59 to 15:04). The mended lesson broke the judge in the same place: squared error 0.82 after 160 games, 1.14 after 320, then 0.89 to the end of the first round and through the second. The gradient overflowed at a loss scale eight times lower than the plain lesson's, so the steps may simply have been far too long for what Adam expected from its earlier ones (not shown). It is not looked into further: put right, this lesson is nearly that of the shortest returns. **Not taken.**
 
 ### The judge learns what becomes of every unit (registered on December 31 at 13:43, before its run)
 
@@ -783,6 +781,33 @@ ones, so its steps may well be too short rather than too noisy. The usual course
 **What decides,** on the same 4,900 games, against the plainly taught judge at 3e-5:
 - *Taken* if its completed word tells more by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less. Then the long teaching follows such a course over its whole length.
 - *Forecast:* +0.3 ± 0.4 thousandths told, the squared error 0.003 lower.
+
+### The same board, read by both sides (read on December 31 from 15:14 to 15:26, not registered; the trial registered at 15:26, before its run)
+
+**What was read** (`swing.py`; the judge after 16,000 more games, the 4,900 games that it has not learned from). How much of its word on a move comes true, by what it says at the end of each following turn, by the side whose turn it was, and at the beginning of the next one, by the other side:
+
+| which walk of its unit | this turn ends | the other side begins | and ends | the own side begins | and ends | the other begins | and ends | the own begins | and ends |
+|---|---|---|---|---|---|---|---|---|---|
+| all turns | **0.68** ± 0.02 | **0.23** ± 0.04 | 0.21 ± 0.05 | **0.61** ± 0.05 | 0.53 ± 0.05 | **0.18** ± 0.06 | 0.19 ± 0.06 | **0.54** ± 0.06 | 0.55 ± 0.06 |
+| a side's turns 3 and 4 | **0.54** ± 0.04 | **-0.38** ± 0.07 | -0.44 ± 0.09 | **0.54** ± 0.07 | 0.45 ± 0.09 | **-0.35** ± 0.11 | -0.31 ± 0.13 | **0.55** ± 0.13 | 0.65 ± 0.14 |
+
+It goes on like that for as long as was read, and for recruits and for which unit moves as well. **What a move was worth cannot swing with the side that reads the board.** The jumps lie where a turn passes: the board on which one side ends its turn is the one on which the other begins, but for healing and income, and no die is thrown between the two. Within a turn the words hold.
+So the judge likes the walks of the side by whose eyes it reads, or thinks too little of the other side's. This is a fault of its own and no luck. Some 37% of all that its word changes by along a game, in squares, happens at these passings, where nothing happens.
+
+- The truth lies between: by as many words of the one side as of the other 0.35 ± 0.05 of the word on a unit's walk comes true, by the game's end 0.39 ± 0.12. In a side's turns 3 and 4 it is 0.05 ± 0.10, in the others 0.37 to 0.47. That is where the judged match lost what it was promised.
+- "2 to 6 turns later" in the tables above are ends of the own side's turns only, so they flatter every word a little. `by_truth.py` and `truer.py` now also hold a word against the ends of the next six turns, three of each side ("1 to 6"). By that the judge after 16,000 more games tells 3.71 thousandths where the one before told 2.88 (+0.83 ± 0.17), more than by the old measure (+0.68 ± 0.18).
+- **The rules of the two trials that wait (the units' fates, the falling rate) are read by "1 to 6" too.** This is written before either has begun.
+
+**Why the plain lesson leaves it.** A turn's last reading is one of some fourteen, and it is taught its return, which holds the next side's first word to a twentieth and else the luck of the turns that follow. An estimate should be held to the next one the harder, the less happens between them (Ueno and others 2011, "Generalized TD learning", https://jmlr.org/papers/v12/ueno11a.html, derive the weights with the least error). At the passing of a turn nothing happens.
+
+**The lesson** (`tools/critic.py --joint 1`, branch `feature/joint-lesson`): the word on the board on which a turn ends is taught the next turn's first word, by the same cross-entropy, and counts as much as all decisions of its turn together. The first word is the teacher since it is the better one: on round 6's games the results lay 0.81 ± 0.04 of the way towards it.
+Everything else is the plain lesson, and it learns nothing that holds a game's luck.
+
+**The trial:** as the others, from the judge of 1,633 steps over the same 16 rounds in the same order, λ 0.95 and 3e-5; read on the same 4,900 games against the plainly taught judge.
+
+- *Taken* if its completed word tells more by two standard errors of the difference ("1 to 6"), or if its squared error is lower by 0.005 or more and it tells no less. Then the long teaching goes on with it, together with the other lessons that are taken.
+- *Forecast:* 4.5 thousandths told in place of 3.7, the two words on the same board 0.06 apart in place of 0.11 (rms), the squared error 0.003 lower. The swing gone to less than half.
+- *If the swing goes and it tells no more:* what is wrong with its words on moves lies elsewhere, and the lesson is dropped.
 
 ### A step from the true parts alone (registered on December 31 at 13:43, before its pass)
 

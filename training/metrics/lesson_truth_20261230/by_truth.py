@@ -5,8 +5,10 @@
 The move that was played is one of the nine drawn from the player's own law, at random. So its word less the mean word of
 the draws, x, times what came later less the word before the move, y, is on average x times what the move was worth: the
 judge's error about the position does not enter. True share = sum(x y) / sum(x x): 1 if the word is wholly true, 0 if it
-says nothing. What came later: the judge's words when this turn is over, 1 turn later, 2 to 6 and 6 to 12 turns later (the
-mean of three words), and the game's end; a game ended as decided counts as the estimate it was ended with.
+says nothing. What came later: the judge's words when this turn is over, 1 turn later, 2 to 6 turns later (the mean of three
+words, all when a turn of the side that decided is over), 1 to 6 (of six, as many when the other side's is over), 6 to 12, and
+the game's end; a game ended as decided counts as the estimate it was ended with. The judge likes a move more in the words of
+the side that made it, for as long as it stands on the board: only "1 to 6" and the game's end are fair to both.
 
 A word is taken apart, at the decisions where no fight was drawn (a fight's word carries the dice it was read with):
 which walk of its unit, which recruit, which unit walks, recruit or not, end the turn or not. Each part sums to nothing
@@ -21,7 +23,7 @@ import completed  # noqa: E402
 
 FIGHT, WALK, RECRUIT, END = 0, 1, 2, 3
 PARTS = ("which walk of its unit", "which recruit", "which unit walks", "recruit or not", "end the turn or not")
-AHEAD = {"this turn's end": (0,), "1 turn": (1,), "2 to 6": (2, 4, 6), "6 to 12": (6, 8, 12)}
+AHEAD = {"this turn's end": (0,), "1 turn": (1,), "2 to 6": (2, 4, 6), "1 to 6": (1, 2, 3, 4, 5, 6), "6 to 12": (6, 8, 12)}
 
 
 def parts_of(cell, times, word, action, count):
