@@ -45,10 +45,11 @@ both sides' decisions in the order they were played:
     w_t = sum_{k>=0} lam^k (after_{t+k} - before_{t+k}).
 
 Where the play drew more moves beside the one it made (tools/decision_log.py),
-the critic has read the board that the turn ended on and those on which it would
-have ended with each of them, and they are weighed by what it says there, each
-against the move played (`weights_beside`, wesnoth_ai/pg_loss.py); lam then has
-no part in it. Where every draw was that move, the decision teaches nothing.
+the critic has read what each of them leads to as well, and all of them are
+weighed, each against the mean of them all (`weights_beside`,
+wesnoth_ai/pg_loss.py), by its words completed with what the rest of the turn
+adds (tools/completed_words.py); lam then has no part in it. Where every draw
+was the move played, the decision teaches nothing.
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
@@ -246,7 +247,6 @@ from wesnoth_ai.pg_loss import (  # noqa: E402
     weights_beside, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
-from wesnoth_ai.server_priors import KIND_END_TURN  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 from wesnoth_ai.value_teaching import ReadSide, taught  # noqa: E402
 
@@ -497,7 +497,7 @@ class GamePass:
         after[-1] = end
         w = [float(x) for x in later_changes(after - before, self.config.lam)]      # plain: grad.pt's readers load nothing else
         out: List[Union[float, List[float]]] = [w[at] for at in places]
-        drawn_at, said, ended = self.beside.get(side.file, (np.zeros(0), np.zeros(0), np.zeros(len(before))))
+        drawn_at, said, played = self.beside.get(side.file, (np.zeros(0), np.zeros(0), np.zeros(len(before))))
         for i, (at, p) in enumerate(zip(places, rows)):
             if p.beside is None:
                 continue
@@ -506,11 +506,10 @@ class GamePass:
             own = said[slice(*np.searchsorted(drawn_at, (at, at + 1)))]
             if len(own) != len(p.beside):
                 raise ValueError(f"{side.file}: the critic read {len(own)} of the {len(p.beside)} moves drawn beside decision {at}'s")
-            good = [float(x) if side.side == 1 else -float(x) for x in (ended[at], *own)]
+            good = [float(x) if side.side == 1 else -float(x) for x in (played[at], *own)]
             if edge is not None:
                 good = with_edge(good, [on[at]] * len(good), edge)
-            times, ends = [b[4] for b in p.beside], [b[1] == KIND_END_TURN for b in p.beside]
-            out[i] = weights_beside(good[0], good[1:], times, ends) if times else 0.0
+            out[i] = weights_beside(good[0], good[1:], [b[4] for b in p.beside]) if p.beside else 0.0
         return out
 
     @property
