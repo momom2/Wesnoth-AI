@@ -59,9 +59,9 @@ One round is one optimizer step:
    its end: from the metric that its own groups' gradients tell
    (wesnoth_ai/natural_step.py), corrected by --natural-products products
    with the policy's Fisher matrix, each over as many game-sides as
-   --natural-games games have, its length read on as many more, the past
-   selves' sides first, from which the gradient has nothing
-   (tools/pg_game_pass.py). The value head keeps Adam, or under
+   --natural-games games have, its length read on as many more: sides of
+   the round before's games against itself, from which this round's
+   gradient has nothing (tools/pg_game_pass.py). The value head keeps Adam, or under
    --value-sweeps the pass teaches it at its end, that many times over the
    decisions of the games against itself, on their lambda-returns at
    --value-lam (wesnoth_ai/value_teaching.py). A gradient that is
@@ -442,6 +442,7 @@ class Loop:
     def pass_cmd(self, k: int) -> List[str]:
         """Asked for once round k's games are played."""
         d, before = round_dir(self.out, k), round_dir(self.out, k - 1) / "grad.json"
+        games = round_dir(self.out, k - 1) / "games_self"       # what the step is measured on: this round's gradient has nothing from it
         return (["tools/pg_game_pass.py", "--checkpoint", str(checkpoint_of(self.out, k - 1)),
                  "--games", *self.play_dirs(k), "--out", str(d / "grad.pt"),
                  "--device", "cuda", "--fp16", "--packed-trunk", "--workers", str(self.a.pass_workers),
@@ -460,6 +461,7 @@ class Loop:
                 + (["--loss-scale-from", str(before)] if before.exists() else [])
                 + (["--natural-kl", str(self.a.natural_kl), "--natural-products", str(self.a.natural_products),
                     "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
+                + (["--natural-from", str(games)] if self.a.natural_kl and games.exists() else [])
                 + self.waits.options())
 
     def step_cmd(self, k: int) -> List[str]:

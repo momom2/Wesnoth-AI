@@ -300,6 +300,9 @@ def test_the_pass_makes_the_natural_step_and_the_tool_takes_it(tmp_path):
     for k in (1, 2):
         made = by_name[f"round {k} pass"]
         assert (_flag(made, "--natural-kl"), _flag(made, "--natural-products"), _flag(made, "--natural-games")) == ("0.001", "3", "24")
+    # The step is measured on the round before's games, of which this round's gradient has nothing.
+    assert "--natural-from" not in by_name["round 1 pass"]
+    assert _flag(by_name["round 2 pass"], "--natural-from") == str(tmp_path / "run" / "round_0001" / "games_self")
     assert "--state" not in by_name["round 1 step"]
     assert _flag(by_name["round 2 step"], "--state") == str(tmp_path / "run" / "round_0001" / "adam.pt")
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2

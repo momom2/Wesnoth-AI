@@ -177,3 +177,15 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     left_out = sum(g["decisions"] for g in made[1]["groups"]) - sum(lengths)
     assert got["skipped_sides"] == 1 and got["natural"]["apart"] == 0.25 and made[1]["natural"]["apart"] == 0
     assert got["natural"]["decisions"] - left_out in lengths and left_out > 0
+    # Other games of the network's own come before both: none of the pass's game-sides is asked then.
+    before = tmp_path / "before"
+    before.mkdir()
+    for p in played.games.iterdir():
+        if p.is_file():
+            (before / f"before_{p.name}").write_bytes(p.read_bytes())
+    assert main([*common, "--out", str(tmp_path / "before.pt"), "--natural-kl", "1e-3", "--natural-products", "1", "--natural-games", "1",
+                 "--natural-from", str(before)]) == 0
+    other = torch.load(tmp_path / "before.pt", weights_only=True)
+    assert other["natural"]["apart"] == 1.0 and other["natural"]["read"] == pytest.approx(1e-3, rel=0.35)
+    assert all(torch.equal(t, got["total"][n]) for n, t in other["total"].items())      # and the gradient has nothing from them
+    assert any(not torch.equal(t, got["step"][n]) for n, t in other["step"].items())

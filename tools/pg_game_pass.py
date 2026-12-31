@@ -98,9 +98,12 @@ METRIC_GROUPS of them at least where there are as many, gives a first solution o
 game-sides as `natural_games` games have, drawn by the checkpoint's digest.
 No two see the same ones: a direction that some games happen to find flat
 would be followed too far. As many others read the KL that the step makes,
-and its length goes by that. Those that another network played (a past self's)
-come first, since the gradient has nothing from them: a step leans towards
-what its own games happened to show, so on them it looks longer than it is.
+and its length goes by that. The gradient has nothing from them where it can
+be so, since a step leans towards what its own games happened to show and
+looks longer on them than it is: `natural_from` holds other games of the
+network's own, in the loop the round before's; without it, or where they are
+too few, those that another network played come next (a past self's), and then
+the pass's own.
 
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
@@ -292,6 +295,7 @@ class GamePassConfig:
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
     natural_games: int = 8                  # games' worth of game-sides each of them is taken over, and as many that read the step's KL
+    natural_from: Optional[str] = None      # a directory of the network's own games to take them from (module docstring)
     value_sweeps: int = 0                   # times the value head is taught the round's decisions (0: one gradient of `value_loss`)
     value_lam: float = 0.95                 # what it is taught at each: the lambda-return at this lambda (value_teaching.py)
     value_lr: float = 5e-4                  # Adam's rate at the teaching's first step
@@ -386,12 +390,14 @@ class GamePass:
         self.lengths = {g: int(f["decisions"]) for g, f in self.sides.items()}
         self.others = {g: int(f["decisions"]) for g, f in ((GameSide(name, s), f) for name, of in facts.items() for s, f in of.items())
                        if g not in self.sides}
+        before = {} if config.natural_from is None or not config.natural_kl else game_records([Path(config.natural_from)])
+        self.before = {GameSide(name, s): int(f["decisions"]) for name, of in record_facts(before, pool=pool).items() for s, f in of.items()}
         self.z = {g: float(f["z"]) for g, f in self.sides.items()}
         self.groups = deal_groups(self.lengths, config.streams, config.group_decisions)
         if not self.groups:
             raise ValueError("the checkpoint played no decision of these games")
         games = {g.file for group in self.groups for g in group}
-        self.loader = PositionLoader({g: records[g] for g in games}, dict(self.encoder.unit_type_to_id),
+        self.loader = PositionLoader({**before, **{g: records[g] for g in games}}, dict(self.encoder.unit_type_to_id),
                                      dict(self.encoder.faction_to_id), verify=config.verify,
                                      unit_row_version=self.encoder.unit_row_version, near=self.model.turn_form,
                                      pool=pool)
@@ -519,8 +525,8 @@ class GamePass:
         return {n: p for n, p in self.named if group_of(n) not in OWN_LOSS}
 
     def _curvature(self, sides: Sequence[GameSide]) -> PolicyCurvature:
-        """The policy's Fisher matrix over `sides`, of the pass's own or of others'."""
-        c, lengths = self.config, {**self.others, **self.lengths}
+        """The policy's Fisher matrix over `sides`, of the pass's own, of others' or of the games before."""
+        c, lengths = self.config, {**self.before, **self.others, **self.lengths}
         walk = PolicyWalk(self.encoder, self.model, self.device, autocast=self.autocast, slots=c.slots,
                           recompute=self.recompute, value_loss=False, rows=c.turn_rows)
         groups = deal_groups({g: lengths[g] for g in sides}, c.streams, c.group_decisions)
@@ -531,13 +537,13 @@ class GamePass:
         """(the policy's natural step along the pass's gradient, its figures): module docstring."""
         begun, c = time.time(), self.config
         drawn, pool = random.Random(self.checkpoint_sha256), []
-        for some in (self.others, self.lengths):                # first those that the gradient has nothing from
+        for some in (self.before, self.others, self.lengths):   # the gradient has nothing from the first two
             some = sorted(g for g, k in some.items() if k > 0)
             drawn.shuffle(some)
             pool += some
         n = min(2 * c.natural_games, len(pool))                 # few in all are used again
         sets = [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + c.natural_products)]
-        apart = sum(g in self.others for of in sets for g in of) / sum(map(len, sets))
+        apart = sum(g not in self.lengths for of in sets for g in of) / sum(map(len, sets))
         self.loader.prefetch({g.file for of in sets for g in of})
         reader, per_square = self._curvature(sets.pop(0)), 0.0
         b = reader.flat.vector(total)
@@ -1010,6 +1016,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="products with the policy's Fisher matrix that the step is solved with")
     ap.add_argument("--natural-games", type=int, default=defaults.natural_games, metavar="N",
                     help="games each of them is taken over, and as many others that read the step's KL")
+    ap.add_argument("--natural-from", type=Path, default=None, metavar="DIR",
+                    help="take them from the network's own games in this directory first, which the gradient has nothing from")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -1041,7 +1049,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             opponent_edge=args.opponent_edge,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
-                            natural_games=args.natural_games,
+                            natural_games=args.natural_games, natural_from=None if args.natural_from is None else str(args.natural_from),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             rows_under=args.rows_under,
                             value_sweeps=args.value_sweeps, value_lam=args.value_lam, value_lr=args.value_lr,
