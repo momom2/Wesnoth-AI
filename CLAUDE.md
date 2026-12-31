@@ -369,7 +369,8 @@ The user's, with dates. Ask before acting against one.
     after every decision, and so weighs the pass's decisions; the loop's
     `--critic`; with `--beside` it compares the walk or recruit played with
     others that the policy drew for the same unit, each by the board right
-    after it), `pg_adam_step.py`, `early.py` (each part of a
+    after it. It is the running mean of the network that learns: the last
+    step's weights hold a swing of that moment), `pg_adam_step.py`, `early.py` (each part of a
     round is started while the one before it runs, and waits there for its
     turn), and `pg_teach.py` (the larger network's teaching from stored games, from the
     moves played or from the whole laws of a teacher read beside it; the

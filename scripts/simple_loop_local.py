@@ -27,8 +27,8 @@ One round is one optimizer step:
    surer than they are right.
    Under --critic, tools/critic.py then goes over the round's games with a
    critic: a network that training alone uses, which sees the whole board,
-   says before and after every decision who is winning, and learns from the
-   game after it has said so. It goes on from round to round, from the one that --critic
+   says before and after every decision who is winning, and then learns from
+   the same games. It goes on from round to round, from the one that --critic
    names. Under --beside the play draws that many more moves at each of the
    network's decisions that walks a unit or recruits, for the same unit or of
    the other recruits, without playing them, and the critic says what each of
@@ -438,7 +438,7 @@ class Loop:
                  "--out", str(round_dir(self.out, k) / "critic"), "--lam", str(self.a.critic_lam),
                  "--lr", str(self.a.critic_lr), "--rows-under", str(self.a.critic_rows_under),
                  "--workers", str(self.a.pass_workers)]
-                + self.waits.options() + ["games=" + ",".join(self.play_dirs(k))])
+                + self.waits.options() + [f"{name}=" + ",".join(self.play_dirs(k)) for name in ("read:games", "taught")])
 
     def pass_cmd(self, k: int) -> List[str]:
         """Asked for once round k's games are played."""
@@ -585,8 +585,8 @@ class Loop:
             line = {"round": k, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "lr": self.a.lr,
                     "lam": weight.get("lam", 1.0), "both_estimates": weight.get("both_estimates", False),
                     **({"opponents": weight["opponents"]} if weight.get("opponents") else {}),
-                    **({"critic": json.loads((critic / "log.jsonl").read_text(encoding="utf-8").splitlines()[-1])}
-                       if weight.get("critic") else {}),
+                    **({"critic": {r["name"]: r for r in map(json.loads, (critic / "log.jsonl").read_text(
+                        encoding="utf-8").splitlines())}} if weight.get("critic") else {}),
                     "weight_mean_square": weight.get("mean_square"),
                     "weight_mean_square_at_1": weight.get("mean_square_at_1"),
                     "game_sides": reading["game_sides"], "skipped_sides": reading["skipped_sides"],

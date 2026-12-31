@@ -169,7 +169,34 @@ def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(tmp_path):
     again.take_up(torch.load(tmp_path / "state.pt", weights_only=True))
     here, row = again.teach(games)
     assert all((a == b).all() for g, h in zip(here, second) for a, b in zip(g, h)) and row == after
-    assert all(torch.equal(a, b) for a, b in zip(again.params, whole.params))
+    assert all(torch.equal(a, b) for a, b in zip([*again.params, *again.mean], [*whole.params, *whole.mean]))
+
+
+def test_a_critic_is_the_mean_of_the_weights_that_learn(tmp_path):
+    """The plain mean of the first steps, then one that each step leaves `average` of. It is what is read and what is saved, and
+    the network learns on from its own weights."""
+    games = _suite().games
+    critic = _critic(lr=1e-3, average=0.6)
+    stood, last = [], {}
+    for _ in range(4):
+        critic.teach(games)
+        stood.append([p.detach().clone() for p in critic.params])
+        last = {id(p): p.detach().clone() for p in critic.params}
+    for i, mean in enumerate(critic.mean):
+        a, b, c, d = (w[i] for w in stood)
+        torch.testing.assert_close(mean, 0.6 * (0.6 * (a + b) / 2 + 0.4 * c) + 0.4 * d, atol=1e-6, rtol=1e-5)
+    critic.save(tmp_path)
+    assert all(torch.equal(p, last[id(p)]) for p in critic.params)
+    with critic.as_its_mean():
+        within, _ = critic.walk(games)
+    from tools.critic import Critic
+    of_file, _ = Critic(torch.load(tmp_path / "critic.pt", weights_only=True), CPU, critic.config).walk(games)
+    own, _ = critic.walk(games)
+    assert all((a == b).all() for g, h in zip(within, of_file) for a, b in zip(g, h))
+    assert max(float(np.abs(a - b).max()) for g, h in zip(within, own) for a, b in zip(g, h)) > 1e-4
+    plain = _critic(lr=1e-3, average=0.0)
+    plain.teach(games)
+    assert plain.mean is None and all(torch.equal(a, b) for a, b in zip(plain.params, stood[0]))
 
 
 def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(tmp_path):
@@ -191,6 +218,11 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     main([*args, f"one={folder}", f"read:two={folder}"])
     rows = [json.loads(x) for x in (tmp_path / "log.jsonl").read_text().splitlines()]
     assert [(r["name"], r["steps"], r["taught"]) for r in rows] == [("one", 4, True), ("two", 4, False)]
+    from tools.critic import Critic
+    of_file, _ = Critic(torch.load(tmp_path / "critic.pt", weights_only=True), CPU, _critic().config).walk(s.games)
+    with np.load(tmp_path / "two.npz") as f:                # what is read is read by the critic that stands in the folder
+        for i, (g, v) in enumerate(zip(s.games, of_file)):
+            np.testing.assert_allclose(np.stack([f["critic"], f["after"]])[:, f["game"] == i], g.told(v)[0], atol=1e-5)
 
 
 def test_a_critic_whose_estimates_cannot_be_written_has_not_learned_from_the_games(tmp_path, monkeypatch):

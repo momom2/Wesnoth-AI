@@ -62,8 +62,9 @@ class FakeTools:
             self.stood = sorted(p.name for p in d.iterdir())
             for name in ("critic.pt", "state.pt", "games.npz"):
                 (d / name).write_text(f"{name} of {d.parent.name}", encoding="utf-8")
-            (d / "log.jsonl").write_text(json.dumps({"name": "games", "steps": 5 * int(d.parent.name.split("_")[1])}) + "\n",
-                                         encoding="utf-8")
+            steps = 5 * int(d.parent.name.split("_")[1])
+            (d / "log.jsonl").write_text("".join(json.dumps({"name": name, "steps": at}) + "\n" for name, at in (
+                ("games", steps - 5), ("taught", steps))), encoding="utf-8")
             return 0
         if tool == "tools/pg_game_pass.py":
             grad = Path(arg("--out"))
@@ -227,7 +228,8 @@ def test_the_weights_settings_reach_the_pass_and_a_round_records_those_its_pass_
 
 def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_path):
     """Under --critic each round's critic starts from the round before's, the
-    first from the one named, and the pass weighs by what it wrote. Of the
+    first from the one named; it reads the games and then learns from them, and
+    the pass weighs by what it wrote. Of the
     critics the last round's stays, and every round's estimates. One cut short,
     which may have learned from the round's games, leaves nothing to go on from."""
     taught = tmp_path / "taught"
@@ -251,11 +253,12 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
     one, two = loop.out / "round_0001", loop.out / "round_0002"
     assert [_flag(first, f) for f in ("--start", "--out", "--lam", "--lr", "--rows-under")] == [
         str(taught), str(one / "critic"), "0.9", "0.0001", "0.05"]
-    assert _flag(second, "--start") == str(one / "critic") and first[-1] == f"games={one / 'games_self'},{one / 'games_past'}"
+    games = f"{one / 'games_self'},{one / 'games_past'}"
+    assert _flag(second, "--start") == str(one / "critic") and first[-2:] == [f"read:games={games}", f"taught={games}"]
     assert _flag(dict(again.calls)["round 2 pass"], "--critic-estimates") == str(two / "critic" / "games.npz")
     plays = {name: cmd for name, cmd in fake.calls if "games (" in name}
     assert len(plays) == 4 and all(_flag(cmd, "--log-beside") == "4" for cmd in plays.values())
-    assert [p["critic"]["steps"] for p in loop.progress()] == [5, 10]
+    assert [[p["critic"][name]["steps"] for name in ("games", "taught")] for p in loop.progress()] == [[0, 5], [5, 10]]
     assert sorted(p.name for p in (one / "critic").iterdir()) == ["games.npz", "log.jsonl"]
     assert (two / "critic" / "critic.pt").exists() and (two / "critic" / "state.pt").exists()
     with pytest.raises(SystemExit):

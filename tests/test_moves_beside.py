@@ -317,7 +317,10 @@ def test_the_three_programs_hand_the_drawn_moves_on(tmp_path):
     from tools.pg_game_pass import main as learn
     s = beside_games()
     folder, net, grad = next(iter(s.records.values())).parent, str(s.played.checkpoint), tmp_path / "grad.pt"
-    assert critic(["--start", net, "--out", str(tmp_path / "critic"), "--device", "cpu", "--workers", "0", f"games={folder}"]) == 0
+    assert critic(["--start", net, "--out", str(tmp_path / "critic"), "--device", "cpu", "--workers", "0",
+                   f"read:games={folder}", f"taught={folder}"]) == 0
+    with np.load(tmp_path / "critic" / "games.npz") as read, np.load(tmp_path / "critic" / "taught.npz") as taught:
+        assert len(read["beside"]) > len(taught["beside"]) == 0             # what was not played teaches nothing, so it is not read
     said = ["--critic-estimates", str(tmp_path / "critic" / "games.npz"), "--lam", "0", "--natural-kl", "0.01"]
     assert learn(["--checkpoint", net, "--games", str(folder), "--out", str(grad), "--device", "cpu", *said]) == 0
     told = json.loads(grad.with_suffix(".json").read_text(encoding="utf-8"))

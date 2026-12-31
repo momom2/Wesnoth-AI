@@ -24,22 +24,30 @@ estimates that a turn learns from have just been read, by the same weights: a
 forward and a backward a turn, as tools/turn_walk.py `walk_back` does for the
 policy.
 
+**The critic is the running mean of the network that learns** (`Critic.mean`,
+--average; Polyak and Juditsky 1992). What all boards have in common is moved by all
+weights at once, so each step overshoots there and the next ones bring it back: how
+much better every reader finds its own side swings with a period of some six steps,
+and a network that is stopped keeps the swing of that moment
+(training/metrics/lesson_truth_20261230/README.md, "The judge's teaching rings").
+
 Where the play drew more moves beside the one it made (tools/decision_log.py,
 `beside`), the simulator plays each of them on that decision's board and the critic
 reads what it leads to, right behind that board and by the same words as after a
-move that was played (`boards_beside`). Of those readings it learns nothing: no
+move that was played (`boards_beside`). It learns nothing from those boards: no
 game went on from there.
 
-The program goes over stored games, one named set of folders after the other and
-each set's games in a drawn order, a step of Adam every --step-games games. What
-it reads before and after each decision of a game, before the step that the game
-is part of, it writes to RUN/NAME.npz (`estimates_in`, `beside_in`): a critic's word
-on a game never comes from that game's own result. By those the learning pass weighs a
-round's decisions (tools/pg_game_pass.py --critic-estimates;
-scripts/simple_loop_local.py --critic runs both). A set marked `read:` is read and
-not taught. RUN/critic.pt and state.pt, its optimizer's, are written after each
-set, right before the set's own file gets its name, and a set whose file stands is
-not gone over again.
+The program goes over stored games, one named set of folders after the other. A set
+marked `read:` is read by the critic, the moves drawn beside too, and what it says
+before and after each decision goes to RUN/NAME.npz (`estimates_in`, `beside_in`). By
+those the learning pass weighs a round's decisions (tools/pg_game_pass.py
+--critic-estimates). Any other set is learned from, its games in a drawn order, a step
+of Adam every --step-games games; its file holds what the learning network read of a
+game before the step that the game is part of. scripts/simple_loop_local.py --critic
+reads each round's games first and then learns from them: so a critic's word on a game
+never comes from that game's own result. RUN/critic.pt, the critic, and state.pt, what
+its learning goes on from, are written after each set learned from, right before the
+set's own file gets its name, and a set whose file stands is not gone over again.
 """
 from __future__ import annotations
 
@@ -53,6 +61,7 @@ import sys
 import time
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Deque, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
@@ -172,8 +181,8 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
-def open_game(path: Path, checkpoint: Dict) -> OpenGame:
-    """The game record at `path` as the network of `checkpoint` reads it."""
+def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
+    """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`."""
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
@@ -183,12 +192,12 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
     first = 0                                                                 # the turn's first reading, among the game's
-    at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(d.beside or ()) for d in decisions])
+    at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(beside and d.beside or ()) for d in decisions])
     led = np.full(len(at), -1, np.int32)
     for i, cs in replayed(rec, decisions):
         lines[-1].append(len(read[-1]))
         read[-1].append(open_view(cs, **how))
-        if decisions[i].beside:
+        if beside and decisions[i].beside:
             of = int(np.searchsorted(at, i))
             for move, board in boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how):
                 led[of + move] = first + len(read[-1])
@@ -211,19 +220,19 @@ def _idle() -> None:
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
 
 
-def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor],
+def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64) -> Iterator[OpenGame]:
-    """The games of `paths` in their order, built by `pool` (None: here) at most `ahead` before they are asked for."""
+    """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint[k] for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form")}
     if pool is None:
-        yield from (open_game(path, what) for path in paths)
+        yield from (open_game(path, what, beside) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(open_game, path, what))
+                waiting.append(pool.submit(open_game, path, what, beside))
             if not waiting:
                 return
             yield waiting.popleft().result()
@@ -255,6 +264,7 @@ def returns_within(sizes: Sequence[int], lam: float) -> Tuple[np.ndarray, np.nda
 class CriticConfig:
     lam: float = 0.95
     lr: float = 3e-5
+    average: float = 0.99               # what a step leaves of the mean of the weights before it; 0: no mean
     step_games: int = 16
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
@@ -262,7 +272,8 @@ class CriticConfig:
 
 
 class Critic:
-    """The network, its estimates and its teaching."""
+    """The network, its estimates and its teaching. `mean`: the running mean of its weights over the `averaged` steps taken so
+    far, which is the critic; None before the first, or without one: then the weights as they stand are."""
 
     def __init__(self, checkpoint: Dict, device: torch.device, config: CriticConfig):
         from tools.pg_pass import network_of
@@ -275,6 +286,8 @@ class Critic:
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
         self.opt = torch.optim.Adam(self.params, lr=config.lr, betas=(BETA1, BETA2), eps=EPS)
         self.scale, self.steps = LossScale(), 0
+        self.mean: Optional[List[torch.Tensor]] = None
+        self.averaged = 0
 
     def logits(self, turns: Sequence[TurnRows]) -> torch.Tensor:
         """The value head's logits [readings, atoms], turn after turn."""
@@ -381,30 +394,68 @@ class Critic:
         self.opt.zero_grad(set_to_none=True)
         self.model.weights_changed()
         self.steps += 1
+        self._average()
         if drawn is not None:
             if not drawn.rows:
                 raise RuntimeError("no row was drawn: the kernels of the trunk (wesnoth_ai/turn_trunk.py) did not run")
             sums["rows_kept"] = float(np.mean(drawn.counts())) / drawn.rows
         return estimates, {**sums, "grad_norm": norm, "step": self.steps}
 
+    @torch.no_grad()
+    def _average(self) -> None:
+        """Takes the weights as they stand into their mean: the plain one of the first steps, until each step weighs less in it
+        than 1 - `average`."""
+        if not self.config.average:
+            return
+        self.averaged += 1
+        if self.mean is None:
+            self.mean = [p.detach().clone() for p in self.params]
+        else:
+            torch._foreach_lerp_(self.mean, [p.detach() for p in self.params], max(1.0 - self.config.average, 1.0 / self.averaged))
+
+    @contextmanager
+    def as_its_mean(self) -> Iterator[None]:
+        """The network holds the mean of its weights inside, and its own again after."""
+        if self.mean is None:
+            yield
+            return
+        own = [p.detach().clone() for p in self.params]
+        self._hold(self.mean)
+        try:
+            yield
+        finally:
+            self._hold(own)
+
+    @torch.no_grad()
+    def _hold(self, weights: Sequence[torch.Tensor]) -> None:
+        torch._foreach_copy_(self.params, list(weights))
+        self.model.weights_changed()
+
     # ---- the files -----------------------------------------------------------
     def checkpoint(self) -> Dict:
         def state(module):
             return {k: to_host(v.detach()).clone() for k, v in module.state_dict().items()}
-        return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
-                "critic": {"steps": self.steps, **dataclasses.asdict(self.config)}}
+        with self.as_its_mean():
+            return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
+                    "critic": {"steps": self.steps, **dataclasses.asdict(self.config)}}
 
     def save(self, out: Path) -> None:
+        own = {} if self.mean is None else {"averaged": self.averaged, "weights": [to_host(p.detach()).clone() for p in self.params]}
         moments = {i: {k: to_host(v).clone() if torch.is_tensor(v) else v for k, v in s.items()}
                    for i, s in self.opt.state_dict()["state"].items()}
         for what, name in ((self.checkpoint(), "critic.pt"),
-                           ({"moments": moments, "steps": self.steps, "scale": dataclasses.asdict(self.scale)}, "state.pt")):
+                           ({"moments": moments, "steps": self.steps, "scale": dataclasses.asdict(self.scale), **own}, "state.pt")):
             part = out / (name + ".part")
             torch.save(what, part)
             put_in_place(part, out / name)
 
     def take_up(self, state: Dict) -> None:
-        """Goes on from a `state.pt` whose weights the critic already has."""
+        """Goes on from the `state.pt` beside the `critic.pt` that this critic was made of. One without weights of its own is of a
+        critic that was no mean: a mean of it begins with the next step."""
+        if "weights" in state:
+            if self.config.average:
+                self.mean, self.averaged = [p.detach().clone() for p in self.params], int(state["averaged"])
+            self._hold([to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)])
         for i, moments in state["moments"].items():
             p = self.params[int(i)]
             self.opt.state[p] = {k: to_device(v, p.device, pin=False) if v.shape == p.shape else v for k, v in moments.items()}
@@ -435,12 +486,21 @@ def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
 
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
             pool: Optional[ProcessPoolExecutor] = None, limit: int = 0) -> Dict:
-    """Reads the games of `folders` and, with `teach`, learns from them; what it read of them first goes to `out`."""
+    """The critic reads the games of `folders`, or its network learns from them (`teach`); what was read of them first goes to
+    `out`."""
+    if not teach:
+        with critic.as_its_mean():
+            return _go_over(critic, folders, out, False, 1, pool, limit)
+    return _go_over(critic, folders, out, True, sweeps, pool, limit)
+
+
+def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int, pool: Optional[ProcessPoolExecutor],
+             limit: int) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
-    for sweep in range(sweeps if teach else 1):
+    for sweep in range(sweeps):
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
-        source, group = games_in_order(order, critic.ck, pool), []
+        source, group = games_in_order(order, critic.ck, pool, beside=not teach), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -487,6 +547,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--games", type=int, default=0, help="of each set only so many (0: all)")
     ap.add_argument("--lam", type=float, default=CriticConfig.lam, help="the lambda of the returns that it is taught")
     ap.add_argument("--lr", type=float, default=CriticConfig.lr, help="Adam's rate")
+    ap.add_argument("--average", type=float, default=CriticConfig.average, metavar="DECAY",
+                    help="the critic is the running mean of the weights that learn, of which a step leaves this much (0: the weights "
+                         "as the last step left them)")
     ap.add_argument("--step-games", type=int, default=CriticConfig.step_games, help="games that a step is taken on")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
@@ -508,7 +571,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     pool = start_processes(a.workers, _idle)            # they load while this process does
     wait_for_turn()
     a.out.mkdir(parents=True, exist_ok=True)
-    config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+    if not 0.0 <= a.average < 1.0:
+        ap.error("--average lies from 0 to under 1")
+    config = CriticConfig(lam=a.lam, lr=a.lr, average=a.average, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under,
+                          fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
