@@ -10,9 +10,12 @@ words on those games (r6, harm, step2, way2 .npz). Of each direction it is told
 - what the words on all the moves drawn promise, whole and by the parts of a word (`by_truth.py`; "fights" is what is left where
   fights were among the draws);
 - what the word on the board right after the move that was played promises, and in its place the return that the judge is taught
-  there, which does not hold that word. Where the two differ, the judge's own lesson says that it is wrong.
+  there, which does not hold that word. Where the two differ, the judge's own lesson says that it is wrong. Returns of other
+  lambdas beside it: at 0 the judge's word one decision later, at 1 the game's result.
 
-All in Elo a root nat, with errors over games; from the second FOLDER on also how far each lies above the first one's."""
+All in Elo a root nat, with errors over games; from the second FOLDER on also how far each lies above the first one's. At the end,
+over the directions: how far the promises are off, and the cosine between promises and truths, which a word's size does not
+touch. A policy's step of a set length does not feel that size either."""
 import sys
 from pathlib import Path
 
@@ -22,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import by_truth  # noqa: E402
 import completed  # noqa: E402
 
+TAUGHT, LAMBDAS = 0.95, (0.0, 0.5, 0.8, 0.87, 0.92, 0.95, 0.97, 0.99, 1.0)
 ELO = 1600 / np.log(10) / 2                                     # Elo for one of a game's result, near even
 ROUND_6 = "small_quick/round_0006/games_self,small_quick/round_0006/games_past"
 # its name, its worth and the error, the games it is read on, the judges' file of them, its slopes
@@ -95,9 +99,9 @@ def promises(runs, games, words, way):
         return by_game((y - f["critic"]) * sign * (along[:count] - mean) * total)
 
     told["the word on the moves played"] = own = on_played(f["after"])
-    for name, lam in (("the returns it is taught (0.95)", 0.95), ("returns of 0.99", 0.99), ("the results", 1.0)):
-        told[name] = on_played(returns(f, stop, lam))
-        told[f"  {name}, less the word"] = told[name] - own
+    for lam in LAMBDAS:
+        told[f"returns, lambda {lam:g}"] = on_played(returns(f, stop, lam))
+    told[f"  those of {TAUGHT}, which it is taught, less the word"] = told[f"returns, lambda {TAUGHT:g}"] - own
     return told
 
 
@@ -107,7 +111,8 @@ def say(v):
 
 def main():
     runs, folders = Path(sys.argv[1]), [Path(a) for a in sys.argv[2:]]
-    misses = {str(folder): [] for folder in folders}
+    told = {str(folder): {} for folder in folders}              # of each folder: {what: its promise along each direction}
+    truths = []
     for name, truth, error, games, file, way in WAYS:
         if not (runs / way).exists():
             continue
@@ -117,11 +122,20 @@ def main():
         print(f"\n{name}: truly {truth:+d} ± {error}, over {len(next(iter(got[0].values())))} games")
         for what in got[0]:
             print(f"  {what}: " + "; ".join(say(g[what]) + ("" if g is got[0] else f" ({say(g[what] - got[0][what])})") for g in got))
+        truths.append(truth)
         for folder, g in zip(folders, got):
-            misses[str(folder)].append(g["the word on the moves drawn"].mean() - truth)
-    print("\nhow far the promise on the moves drawn is off, the root of the mean square over the directions:")
-    for folder, miss in misses.items():
-        print(f"  {folder}: {np.sqrt(np.mean(np.square(miss))):.0f} (" + ", ".join(f"{m:+.0f}" for m in miss) + ")")
+            for what in g:
+                told[str(folder)].setdefault(what, []).append(g[what].mean())
+    truths = np.array(truths, float)
+    print("\nover the directions: how far a promise is off (the root of the mean square), its cosine with the truth, each miss")
+    for folder, by_what in told.items():
+        print(f"  {folder}")
+        for what, promise in by_what.items():
+            if what.startswith(" "):
+                continue
+            promise = np.array(promise)
+            miss, cosine = promise - truths, promise @ truths / np.linalg.norm(promise) / np.linalg.norm(truths)
+            print(f"    {what}: {np.sqrt(np.mean(miss ** 2)):.0f}, {cosine:.2f} (" + ", ".join(f"{m:+.0f}" for m in miss) + ")")
 
 
 if __name__ == "__main__":

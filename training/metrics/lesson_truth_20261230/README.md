@@ -874,6 +874,31 @@ board against the one before it.
 
 (After the registration, on one game on the processor: the plain lesson's gradient is 138 times as long as the part that sets the moves apart. The trial's first start was ended after two minutes, before it had learned from a set: its weight had been measured through drawn rows, whose threshold is made for the plain lesson, so that their noise was measured, and came out at 13. Measured over every row it is some 70. The trial began again at 17:16, in `moves_20261231/b`. As Adam's scales see them, its steps are some three times as long as the plain lesson's.)
 
+*Result (17:55): out, by a hair on each count.* Over the five directions the promises lie 90 off the truth for 112: 19% less, where a fifth was asked. The squared error is 0.5255 for 0.5222 (+0.0033 ± 0.0023, 0.003 allowed), nearly all of it on the games of round 2's step (+0.0125) and of the known loss (+0.0070). The word tells 0.2 ± 0.2 thousandths more ("1 to 6"), as it is and completed.
+
+*What it learned is mostly to say less* (`set_apart.py`, 17:51 to 18:00). It sets the moves of a decision 17.5 thousandths apart for 21.7, every part smaller by about a fifth. By the old judge's returns on these games 73% of that is true for 58%, but it points at the better move no better than before: told +0.10 ± 0.08 of 12.7 thousandths, and of which walk a unit takes -0.22 ± 0.08. A policy's step of a set length does not feel the size of the words. So the registered measure was ill chosen, since a word that is only smaller misses less. The cosine between promises and truths over the five directions does not see the size: 0.55 before, 0.57 after. `known_ways.py` tells it from now on, and it is what later trials are read by.
+
+*How far ahead must a return look to see what the word does not?* (18:00, not registered) The same reader, the mean judge's words, the six directions, returns of other lambdas after the moves that were played:
+
+| after the move played | off the truth (root mean square) | of it the games' noise | cosine with the truth |
+|---|---|---|---|
+| the word itself | 110 | 9 | 0.53 |
+| returns, λ 0: the word one decision later | 94 | 12 | 0.50 |
+| λ 0.5 | 74 | 13 | 0.63 |
+| λ 0.8 | 56 | 17 | 0.76 |
+| λ 0.87 | 50 | 20 | 0.79 |
+| λ 0.92 | 47 | 24 | 0.81 |
+| λ 0.95 | 48 | 29 | 0.81 |
+| λ 0.97 | 53 | 36 | 0.77 |
+| λ 0.99 | 72 | 60 | 0.66 |
+| λ 1: the game's result | 162 | 152 | 0.68 |
+
+What the judge does not see on the board right after a move shows in its own words some five to twenty decisions later. All four judges' returns read alike from λ 0.8 on. The one direction that stays far off is the way of rounds 2 to 5 (+90 at λ 0.95).
+
+*One whole step in place of 125 small ones* (registered on December 31 at 17:50, before its run; four of the five sets of the trial above were read by then: there the small steps set moves apart better, by 32.2 ± 2.4 millionths of a squared result a decision as the old judge's returns tell it, and their squared errors were worse on three of the four). The judge stands still while the same lesson's gradient is summed over the same 2,000 games, but for 96 that are kept aside. Then one step is solved from it by 20 products with the lesson's own curvature plus that of the judge's words, as the policy's natural step is (`wesnoth_runs/tools/solve_moves.py`): so a change that sets moves apart as the returns ask is charged for whatever else it does to the words. The games are dealt into two halves, each with a solution of its own; what one half's promises on the other half's games is true of new games, and it sets the step's length.
+- *What decides:* the share of its promise that is true. Under 0.1, 2,000 games hold too little for this network, and more games are the remedy, not another way of stepping. Otherwise the judge that the step makes is read on the 4,900 games. *Taken* in the small steps' place if it gains as much on moves there, with a squared error no worse than 0.003 above the judge it began from.
+- *Forecast:* 0.3 of the promise is true; it gains half of what the small steps gained; the squared error does not move by more than 0.001.
+
 *Leaving out turns does not pay* (16:16 to 16:21): the lessons of two halves of one game's turns, as Adam's steps see them, are alike by 0.21 ± 0.12 only (seven games), so half of a game's turns teach 0.6 of what all of them do.
 
 ### A step from the true parts alone (registered on December 31 at 13:43, before its pass)
