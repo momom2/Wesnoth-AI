@@ -157,7 +157,13 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
         np.testing.assert_allclose(got[name].numpy(), g.numpy(), atol=2e-5 * largest, err_msg=name)
 
 
-def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(tmp_path):
+@pytest.mark.parametrize("axes", (False, True))
+def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, tmp_path, monkeypatch):
+    """In its first steps, which are Adam's, and once its matrices learn along axes of their own."""
+    from wesnoth_ai import soap_after_adam
+    if axes:
+        for name in ("FIRST", "WARM", "EVERY"):
+            monkeypatch.setattr(soap_after_adam, name, 1)
     games = _suite().games
     whole = _critic(lr=1e-3)
     first, before = whole.teach(games)
@@ -170,6 +176,7 @@ def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(tmp_path):
     here, row = again.teach(games)
     assert all((a == b).all() for g, h in zip(here, second) for a, b in zip(g, h)) and row == after
     assert all(torch.equal(a, b) for a, b in zip([*again.params, *again.mean], [*whole.params, *whole.mean]))
+    assert any("left_axes" in s for s in again.opt.state.values()) == axes
 
 
 def test_a_critic_is_the_mean_of_the_weights_that_learn(tmp_path):
