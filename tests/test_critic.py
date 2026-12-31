@@ -114,13 +114,80 @@ def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
     drawn = Drawn(at=np.array([0, 0, 2, 4]), boards=np.array([2, 1, 0, 1]), won=np.array([-1.0, 0.0, 0.0, 1.0]),
                   read=np.array([[1, 0], [2, 1]]))
     for stopped, end in ((-1, 1.0), (2, 0.9)):
-        game = OpenGame(name="g", turns=[], lines=[np.array([0, 3, 4]), np.arange(2), np.arange(2)], drawn=drawn, stopped=stopped,
+        game = OpenGame(name="g", turns=[], lines=[np.array([0, 3, 4]), np.arange(2), np.arange(2)], made=[], drawn=drawn, stopped=stopped,
                         sides=[1, 2, 1], z=1.0, logged=np.zeros(5))
         (before, after), ended, beside = game.told([np.array([0.1, -0.4, 0.8, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7, 0.9])])
         assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
         assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
         assert ended.tolist() == pytest.approx([0.3, 0.3, 0.5, end, end])
         assert beside.tolist() == pytest.approx([(-1.0 - 0.4) / 2, 0.8, 0.5, 1.0])
+
+
+def test_a_players_moves_are_the_same_ones_in_the_open_view():
+    """The same unit, type, hex and weapon, though the numbers may differ; and nothing stands at the readings of the turns' ends."""
+    from tools.critic import open_game, open_view
+    from tools.pg_positions import action_is_legal, read_record, replayed
+    from tools.preencode_sequences import ENCODING
+    from wesnoth_ai.server_priors import CompactActions, compact_action
+    s, renumbered, kinds = _suite(), 0, set()
+
+    def meant(action, view):
+        return compact_action(CompactActions(*(np.array([x]) for x in action), prior=np.ones(1)), 0, view)
+
+    how = {"type_to_id": s.ck["unit_type_to_id"], "faction_to_id": s.ck["faction_to_id"], "unit_row_version": 3}
+    for path, plain in zip(s.paths, s.games):
+        rec, game = read_record(path), open_game(path, s.ck, moves=True)
+        decisions = decisions_of(rec)
+        assert [len(m) for m in game.made] == [len(x) for x in game.lines] and not any(m for turn in plain.made for m in turn)
+        assert all(turn[-1] is None for turn in game.made[:-1]) and all(r.core_masks is None for t in game.turns for r in t.raws)
+        made = [m for turn in game.made for m in turn[:len(turn) - (turn is not game.made[-1])]]
+        assert len(made) == len(decisions)
+        for i, cs in replayed(rec, decisions):
+            masks, action = made[i]
+            view = open_view(cs, how["type_to_id"], how["faction_to_id"], 3)
+            assert action_is_legal(masks, action)
+            assert meant(action, view) == meant(decisions[i].action, cs.encode_raw(**how, **ENCODING))
+            renumbered, kinds = renumbered + (action != decisions[i].action), kinds | {action[1]}
+    assert renumbered > 0 and kinds == {0, 1, 2, 3}
+
+
+def test_a_critic_that_learns_the_players_moves_reads_and_weighs_them_where_they_were_made():
+    """The value's part is as without them; the moves' is the sum of each one's -log p, read by itself in its turn; it learns both."""
+    from tools.critic import open_game
+    s, weight = _suite(), 0.3
+    games = [open_game(p, s.ck, moves=True) for p in s.paths]
+    plain, critic = _critic(rows=6000), _critic(rows=6000, moves=weight)
+
+    def grads(of):
+        out = {n: p.grad.clone() for m in (of.model, of.encoder) for n, p in m.named_parameters() if p.grad is not None}
+        of.opt.zero_grad(set_to_none=True)
+        return out
+
+    said, alone = plain.walk(games, teach=True)
+    value = grads(plain)
+    estimates, sums = critic.walk(games, teach=True)
+    both = grads(critic)
+    assert all(np.allclose(a, b, atol=1e-5) for x, y in zip(said, estimates) for a, b in zip(x, y))
+    assert sums["ce"] == pytest.approx(alone["ce"], rel=1e-5) and (alone["moves"], alone["moves_ce"]) == (0, 0.0)
+    assert sums["moves"] == sum(g.decisions for g in games)
+    missed = 0.0
+    for game in games:
+        for turn, line, made in zip(game.turns, game.lines, game.made):
+            for at, m in zip(line, made):
+                if m is not None:
+                    missed = missed + critic.logits([turn], [m if i == at else None for i in range(turn.decisions)])[1]
+    assert sums["moves_ce"] == pytest.approx(missed.item(), rel=1e-5)
+    (missed * weight).backward()
+    moves = grads(critic)
+    largest = max(float(g.abs().max()) for g in both.values())
+    for name, g in both.items():
+        want = sum(x[name] for x in (value, moves) if name in x)
+        np.testing.assert_allclose(g.numpy(), want.numpy(), atol=2e-5 * largest, err_msg=name)
+    assert any(n.startswith("target_q_proj") and float(g.abs().max()) > 0 for n, g in both.items())
+    assert plain.walk(games)[1]["moves"] == critic.walk(games)[1]["moves"] == 0                   # only what is taught is foretold
+    learner = _critic(lr=1e-3, moves=weight)
+    first, second = (learner.teach(games)[1] for _ in range(2))
+    assert second["moves_ce"] < first["moves_ce"] and second["ce"] < first["ce"]
 
 
 def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
@@ -142,7 +209,7 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
 
     total, ce, se, readings, beside = 0.0, 0.0, 0.0, 0, 0
     for game, said in zip(games, estimates):
-        logits = torch.cat([critic.logits([t]) for t in game.turns])
+        logits = torch.cat([critic.logits([t])[0] for t in game.turns])
         sign = torch.tensor([1.0 if side == 1 else -1.0 for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)])
         alone = (torch.softmax(logits, 1) * critic.atoms).sum(1) * sign
         starts = np.cumsum([0, *(t.decisions for t in game.turns)])
@@ -154,7 +221,7 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
         ce, se = ce + loss.sum().item(), se + ((game.told(said)[0][0] - game.z) ** 2).sum()
         readings, beside = readings + len(on), beside + len(alone) - len(on)
     assert sums == {"decisions": sum(g.decisions for g in games), "readings": readings, "beside": beside,
-                    "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
+                    "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5), "moves": 0, "moves_ce": 0.0}
     assert beside > 0
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}
@@ -198,6 +265,10 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     main([*args, f"one={folder}", f"read:two={folder}"])
     rows = [json.loads(x) for x in (tmp_path / "log.jsonl").read_text().splitlines()]
     assert [(r["name"], r["steps"], r["taught"]) for r in rows] == [("one", 4, True), ("two", 4, False)]
+    main([*args, "--moves", "0.5", f"one={folder}", f"three={folder}"])                          # and the players' moves from here on
+    last = json.loads((tmp_path / "log.jsonl").read_text().splitlines()[-1])
+    assert last["steps"] == 8 and 0 < last["moves_ce"] < 20 and not any("moves_ce" in r for r in rows)
+    assert torch.load(tmp_path / "critic.pt", weights_only=True)["critic"]["moves"] == 0.5
 
 
 def test_a_critic_whose_estimates_cannot_be_written_has_not_learned_from_the_games(tmp_path, monkeypatch):

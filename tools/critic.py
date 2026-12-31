@@ -31,6 +31,10 @@ ends, behind the one on which it did end: its word on a board does not count on
 the moves that are still to come in the turn. Of those readings it learns nothing:
 no game went on from there.
 
+With `CriticConfig.moves` it learns to foretell the players' moves too, by its own policy heads on the same trunk: what a board is
+worth hangs on what the network that plays will do on it, and every decision of a game tells that, where its result tells one
+thing of them all.
+
 The program goes over stored games, one named set of folders after the other and
 each set's games in a drawn order, a step of Adam every --step-games games. What
 it reads before and after each decision of a game and of the turns' ends, before the
@@ -70,15 +74,15 @@ from tools.finished_turns import exchanged, finish, order_of  # noqa: E402
 from tools.early import wait_for_turn  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
-from tools.pg_positions import RECORD_SUFFIX, read_record, replayed, start_processes  # noqa: E402
+from tools.pg_positions import RECORD_SUFFIX, action_is_legal, read_record, replayed, start_processes  # noqa: E402
 from tools.preencode_sequences import ENCODING  # noqa: E402
 from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from tools.turn_walk import ROWS  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
-from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
-from wesnoth_ai.server_priors import KIND_END_TURN  # noqa: E402
+from wesnoth_ai.pg_loss import action_log_probs, result_cross_entropy, stage_actions  # noqa: E402
+from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of  # noqa: E402
+from wesnoth_ai.server_priors import KIND_END_TURN, KIND_RECRUIT, PackedMasks, core_packed_masks  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -106,6 +110,7 @@ class OpenGame:
     name: str
     turns: List[TurnRows]
     lines: List[np.ndarray]             # which of each turn's readings stand between the changes of the game as it was played
+    made: List[List[Optional[Made]]]    # what the player did at each of those (None: nothing, or no legal move of this view)
     drawn: Drawn
     stopped: int                        # the last turn's reading of the board that the game stopped on, none of its `lines`; -1: a leader died
     sides: List[int]                    # whose turn each is
@@ -138,9 +143,10 @@ class OpenGame:
             np.where(d.boards > 0, total / np.maximum(d.boards, 1), ended[d.at]).astype(np.float32)
 
 
-def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False):
+def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False, masks: bool = False):
     """The board of `cs` as the side to move would see it with the fog off,
-    the other side's faction told: a RawEncoded without masks. `over`: as the
+    the other side's faction told: a RawEncoded, with `masks` the legal moves of
+    that view in it. `over`: as the
     end of its turn leaves it, with nothing more that a unit of its could do and
     no word of the recruits that were refused in it.
     None keeps its moves, one that never moved neither, though they were the
@@ -156,10 +162,35 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
         for u in fork.core.units_export():
             if u["side"] == at["current_side"]:
                 fork.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
-    raw = fork.encode_raw(type_to_id=types, faction_to_id=factions, unit_row_version=unit_row_version, **ENCODING)
+    raw = fork.encode_raw(type_to_id=types, faction_to_id=factions, unit_row_version=unit_row_version, masks=masks, **ENCODING)
     told = np.zeros_like(raw.their_faction_probs)
     told[raw.their_faction_id] = 1.0
-    return dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
+    return dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0,
+                               core_masks=raw.core_masks if masks else None)
+
+
+Made = Tuple[PackedMasks, ActionKey]                    # the legal moves of a view and one of them, in the view's own numbers
+
+
+def made_there(cs, decision: Decision, view, how: Dict) -> Optional[Made]:
+    """What `decision` chose on the board of `cs`, in the numbers of `view`, that board without fog and with its masks. None where
+    it is no legal move there: a unit that the player did not see stands in its way."""
+    masks = core_packed_masks(view)
+    actor, kind, target, weapon = decision.action
+    if kind == KIND_END_TURN:
+        action = (masks.n_units + masks.n_recruits, kind, target, weapon)
+        return (masks, action) if action_is_legal(masks, action) else None
+    seen = cs.encode_raw(type_to_id=how["types"], faction_to_id=how["factions"], masks=False,
+                         unit_row_version=how["unit_row_version"], **ENCODING)       # as its player saw it: the choice's numbers are its own
+
+    def place(xs, ys, x, y) -> int:
+        return next(iter(np.flatnonzero((xs == x) & (ys == y)).tolist()), -1)
+
+    units = len(seen.unit_xs)
+    actor = (masks.n_units + actor - units if kind == KIND_RECRUIT
+             else place(view.unit_xs, view.unit_ys, seen.unit_xs[actor], seen.unit_ys[actor]))
+    action = (actor, kind, place(view.hex_xs, view.hex_ys, seen.hex_xs[target], seen.hex_ys[target]), weapon)
+    return (masks, action) if action_is_legal(masks, action) else None
 
 
 def side_turns(decisions: Sequence[Decision]) -> List[range]:
@@ -170,8 +201,8 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
-def open_game(path: Path, checkpoint: Dict) -> OpenGame:
-    """The game record at `path` as the network of `checkpoint` reads it."""
+def open_game(path: Path, checkpoint: Dict, moves: bool = False) -> OpenGame:
+    """The game record at `path` as the network of `checkpoint` reads it, with `moves` also what the players did."""
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
@@ -180,6 +211,7 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     ends = {t[-1] for t in turns}
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
+    made: List[List[Optional[Made]]] = [[]]
     first, stopped = 0, -1                                                    # the turn's first reading, among the game's
     at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(d.beside or ()) for d in decisions])
     boards, won, found = np.zeros(len(at), np.int32), np.zeros(len(at), np.float32), []
@@ -196,7 +228,9 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     for i, cs in replayed(rec, decisions):
         d, begun = decisions[i], len(orders)
         lines[-1].append(len(read[-1]))
-        read[-1].append(open_view(cs, **how))
+        view = open_view(cs, masks=moves, **how)
+        made[-1].append(made_there(cs, d, view, how) if moves else None)
+        read[-1].append(dataclasses.replace(view, core_masks=None) if moves else view)
         if d.beside and d.kind != KIND_END_TURN:            # what would have followed another move than the turn's end, nobody knows
             of = int(np.searchsorted(at, i))
             drawn.append((of, d, begun, cs.fork(), f"{name} {i}"))
@@ -212,6 +246,7 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
         if winner is None:
             if i < len(decisions) - 1:
                 lines[-1].append(len(read[-1]))
+                made[-1].append(None)
             else:
                 stopped = len(read[-1])
             read[-1].append(open_view(board, over=True, **how))
@@ -223,10 +258,11 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
             first += len(read[-1])
             read.append([])
             lines.append([])
+            made.append([])
     z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
                     turns=[whole_turn(raws, int(checkpoint["turn_form"])) for raws in read],
-                    lines=[np.array(x) for x in lines],
+                    lines=[np.array(x) for x in lines], made=made,
                     drawn=Drawn(at, boards, won, np.array(found, dtype=np.int32).reshape(-1, 2)), stopped=stopped,
                     logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], dtype=np.float32))
 
@@ -237,18 +273,18 @@ def _idle() -> None:
 
 
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor],
-                   ahead: int = 64) -> Iterator[OpenGame]:
+                   ahead: int = 64, moves: bool = False) -> Iterator[OpenGame]:
     """The games of `paths` in their order, built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint[k] for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form")}
     if pool is None:
-        yield from (open_game(path, what) for path in paths)
+        yield from (open_game(path, what, moves) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(open_game, path, what))
+                waiting.append(pool.submit(open_game, path, what, moves))
             if not waiting:
                 return
             yield waiting.popleft().result()
@@ -284,33 +320,40 @@ class CriticConfig:
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
+    moves: float = 0.0                  # what -log p of a move that a player made weighs beside a reading's cross-entropy
 
 
 class Critic:
     """The network, its estimates and its teaching."""
 
     def __init__(self, checkpoint: Dict, device: torch.device, config: CriticConfig):
-        from tools.pg_pass import network_of
+        from tools.pg_pass import head_shapes, network_of
         if not checkpoint.get("turn_form"):
             raise SystemExit("a critic reads a side's turn as one sequence: this network reads each decision alone")
         self.ck, self.config, self.device = checkpoint, config, device
         self.encoder, self.model = network_of(checkpoint, device)
         self.fp16 = config.fp16 and device.type == "cuda"
-        self.atoms = self.model._value_atoms.float()
+        self.atoms, self.shapes = self.model._value_atoms.float(), head_shapes(self.model)
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
         self.opt = torch.optim.Adam(self.params, lr=config.lr, betas=(BETA1, BETA2), eps=EPS)
         self.scale, self.steps = LossScale(), 0
 
-    def logits(self, turns: Sequence[TurnRows]) -> torch.Tensor:
-        """The value head's logits [readings, atoms], turn after turn."""
+    def logits(self, turns: Sequence[TurnRows], made: Sequence[Optional[Made]] = ()) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """(The value head's logits [readings, atoms], turn after turn; with `made`, the move made at each reading or None, the sum
+        of -log p of those moves by the policy heads.)"""
         slots = self.model.memory_slots
         layout = layout_of(turns, slots, closing=False)
         memory = self.model.initial_memory(slots).to(self.device)[None].expand(len(turns), -1, -1)
         staged = self.encoder.stage_raws([r for t in turns for r in t.raws], device=self.device)
         index = turn_index(layout, self.device)
         with self.model.autocast_with_copy(self.device.type, torch.float16 if self.fp16 else None, self.fp16):
-            held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
-            return self.model.turn_values(self.encoder.embed_staged(staged), index, held).float()
+            held, streams = MemoryBatch(padded=memory, counts=[slots] * len(turns)), self.encoder.embed_staged(staged)
+            if not any(made):
+                return self.model.turn_values(streams, index, held).float(), None
+            out, _ = self.model.forward_turns(streams, index, held)
+        out, rows = out.float32(), [i for i, m in enumerate(made) if m is not None]
+        batch = stage_actions(rows, *zip(*(made[i] for i in rows)), layout.A_max, layout.H_max, *self.shapes, self.device)
+        return out.value_logits, -action_log_probs(out, batch).sum()
 
     def _parts(self, games: Sequence[OpenGame], live: Sequence[int], back: int) -> List[List[int]]:
         """The `back`th turns from the end of the games `live`, in forwards of at most `rows` rows."""
@@ -329,19 +372,25 @@ class Critic:
         chances; the sums of the cross-entropy against the lambda-returns, over
         the readings of the games as they were played, and of the squared error
         against the results, over their decisions). With `teach` the gradient of
-        `scale` times the cross-entropy's sum is added to the parameters': in
-        float16 a mean's would round to nothing."""
+        `scale` times the cross-entropy's sum, and `config.moves` times that of
+        the players' moves, is added to the parameters': in float16 a mean's
+        would round to nothing."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # the estimate and the return after the turn read
-        sums = torch.zeros(2, dtype=torch.float64, device=self.device)
-        read, places, played = [], [], 0
+        sums = torch.zeros(3, dtype=torch.float64, device=self.device)
+        read, places, played, told = [], [], 0, 0
         with torch.set_grad_enabled(teach):
             for back in range(max(len(g.turns) for g in games)):
                 live = [i for i, g in enumerate(games) if back < len(g.turns)]
                 for part in self._parts(games, live, back):
                     turns, lines = ([getattr(games[i], what)[-1 - back] for i in part] for what in ("turns", "lines"))
                     starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), [len(x) for x in lines]
-                    logits = self.logits(turns)
+                    made: List[Optional[Made]] = [None] * int(starts[-1])
+                    if teach and self.config.moves:
+                        for i, a, line in zip(part, starts, lines):
+                            for at, m in zip(line, games[i].made[-1 - back]):
+                                made[a + at] = m
+                    logits, missed = self.logits(turns, made)
                     with torch.no_grad():
                         of, sign, on, first = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
                             np.repeat(part, sizes), np.repeat([1.0 if games[i].sides[-1 - back] == 1 else -1.0 for i in part],
@@ -357,7 +406,8 @@ class Critic:
                         counts.index_fill_(0, on, 1.0)
                     ce = result_cross_entropy(logits, goal) * counts
                     if teach:
-                        (ce.sum() * scale).backward()
+                        loss = ce.sum() if missed is None else ce.sum() + self.config.moves * missed
+                        (loss * scale).backward()
                     with torch.no_grad():
                         at = to_device(torch.tensor(part), self.device, pin=False)
                         after.index_copy_(0, at, v[first])
@@ -366,18 +416,19 @@ class Critic:
                         if back:                                      # these turns' last readings stand at no decision
                             ends = to_device(torch.from_numpy(np.cumsum(sizes) - 1), self.device, pin=False)
                             miss.index_fill_(0, ends, 0.0)
-                        sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
+                        sums += torch.stack([ce.detach().sum(), miss.sum(), miss.new_zeros(()) if missed is None else missed]).double()
                     read.append(every)
                     places += [(i, back, int(n)) for i, n in zip(part, np.diff(starts))]
                     played += len(v)
+                    told += sum(m is not None for m in made)
         by_turn: Dict[Tuple[int, int], np.ndarray] = {}
         all_v = to_host(torch.cat(read)).numpy()
         for (i, back, size), x in zip(places, np.split(all_v, np.cumsum([p[2] for p in places])[:-1])):
             by_turn[i, back] = x
         estimates = [[by_turn[i, back] for back in reversed(range(len(g.turns)))] for i, g in enumerate(games)]
-        ce, se = (float(x) for x in to_host(sums))
+        ce, se, missed = (float(x) for x in to_host(sums))
         return estimates, {"decisions": sum(g.decisions for g in games), "readings": played, "beside": len(all_v) - played,
-                           "ce": ce, "se": se}
+                           "ce": ce, "se": se, "moves": told, "moves_ce": missed}
 
     def teach(self, games: Sequence[OpenGame]) -> Tuple[List[List[np.ndarray]], Dict]:
         """`walk` with a step of Adam after it, on the mean over the readings; the estimates are those before the step."""
@@ -468,7 +519,7 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
     for sweep in range(sweeps if teach else 1):
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
-        source, group = games_in_order(order, critic.ck, pool), []
+        source, group = games_in_order(order, critic.ck, pool, moves=teach and critic.config.moves > 0), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -499,6 +550,7 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
     done = {"folders": [str(d) for d in folders], "taught": teach, "games": len(names), "decisions": n, "steps": critic.steps,
             "moves_beside": sum(moves), "boards_beside": more,
             **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings))},
+            **({"moves_ce": sum(r["moves_ce"] for r in first) / told} if (told := sum(r["moves"] for r in first)) else {}),
             "seconds": time.time() - begun,
             "rows_kept": float(np.mean([r["rows_kept"] for r in rows])) if "rows_kept" in rows[0] else None,
             "loss_scale": critic.scale.scale, "overflows": critic.scale.overflows}
@@ -520,6 +572,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
                          "the chance of its length over it (0: over every row)")
+    ap.add_argument("--moves", type=float, default=CriticConfig.moves, metavar="WEIGHT",
+                    help="it learns to foretell the players' moves too: each -log p weighs this beside a reading's cross-entropy")
     ap.add_argument("--near", type=int, default=None, metavar="RADIUS",
                     help="how far from a change the hexes are read again (wesnoth_ai/turn_rows.py), 1 at least; its network goes on so "
                          "(default: as it is)")
@@ -536,7 +590,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     pool = start_processes(a.workers, _idle)            # they load while this process does
     wait_for_turn()
     a.out.mkdir(parents=True, exist_ok=True)
-    config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+    config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32,
+                          moves=a.moves)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
