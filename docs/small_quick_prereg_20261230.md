@@ -119,6 +119,16 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 **6 (written at 02:16 on December 31, before round 6 begins): round 6's games are played, and nothing is learned from them yet.** They are the test bed of the mended judge (`../training/metrics/lesson_truth_20261230/README.md`, "What a turn ended early is worth", test 3): the line's newest network plays them as in the rounds before, with departure 5's
 eight more moves drawn at each decision, and the line stops again before its own judge reads them. With which judge, which lesson and which step round 6 goes on, and from which network, is departure 7's, once the tests are read.
 
+**7 (written at 05:17 on December 31, before round 6's judge, pass and step): round 6 learns by the finished turns, as a test in games.** The judge does not count on the moves still to come in a turn, so each choice is now judged on the board that the turn ends on, every drawn move against the one played (`../training/metrics/lesson_truth_20261230/README.md`, "Every choice judged on the finished
+turn").
+
+- *Its own tests do not all allow it, by their letter.* Along the known loss and round 2's step it reads +71 and +95 Elo a root nat where 60 and 40 were asked. Along the way of rounds 2 to 5, which loses 78, it says +24 ± 5 (the old lesson +136) where at most 20 was asked, and the results tell a little more of a move than its word. It is tried all the same, for one round, since no reading of a
+  judge says whether what it misses outweighs what it sees, and games do.
+- *What changes:* the code of `feature/finished-turns` (9257770c, its checks green); `--lam 0 --beside 8 --rows-under 0.0008 --natural-products 10`; the judge goes on from the one that was taught in the mended view over rounds 2 to 5, in the place of round 5's. The network is round 5's, the games are the ones played already, the step a KL of 0.05 as before.
+- *The test:* the network that played round 6's games moved forward and back along that round's own step by a KL of 0.10 each way (the way really moved is read), 1,600 games between the two, both sampling, seeds from 824,000: a, the gain a root nat, within ± 14. The old lesson's step read -13 ± 14 there. *My forecast:* 100 ± 60.
+- *The rule:* at an a of 45 or more, three errors above nothing, the lesson stays and the line goes on from round 6's network, in rounds of 500 games of which 100 against past selves, each part started while the one before runs; the KL a round by departure 2's rule from a, at most 0.05. Its next match is registered then. Under 45 the lesson is rejected as it stands, the line waits, and
+  the judge is worked on.
+
 ## Results
 
 - **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.
