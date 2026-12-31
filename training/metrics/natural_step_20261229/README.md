@@ -448,18 +448,23 @@ what whole game-sides do, in half the time.
 - *They read less.* Two turns read four fifths (0.81) of whole game-sides' reading squared, four turns 0.89 in the one round read: the longer the stretch, the better. So what a change carries over from turn to turn by the memory is part of the curvature that the step needs.
 - *And they save nothing.* A product saw 4,000 decisions in some 37 forwards, about 110 at a time: still small ones.
 
-## Whose decisions the step is measured on (registered 2026-12-31, 06:03, before the test's first pass)
+## Whose decisions the step is measured on (registered 2026-12-31, 06:03, amended at 06:07, before the test's first pass)
 
-The step is the one that gains most by the round's gradient for a given KL, and that KL is a mean over decisions: whose? The pass has
-taken the products with F, and the KL that sets the length, over game-sides from which the gradient has nothing, first of all. In a round
-these are the past selves' sides of the games against them. **The network's own decisions are others, and there the steps come out
-longer:** a KL of 0.0177 where 0.0108 was asked (round 2 of `small_quick`), 0.177 at a length meant for 0.10 (round 6).
+The step is the one that gains most by the round's gradient for a given KL, and that KL is a mean over decisions: whose? The pass
+takes the products with F, and the KL that sets the length, over game-sides from which the gradient has nothing, first of all. In a round
+these are the past selves' sides of the games against them. That was tried on December 29 against the network's own sides in the round's games, and took 3 to 6% more
+of the gradient for its length (`docs/small_main_prereg_20261229.md`, departure 6): a step leans towards what the games it is learned from
+happened to show, and a product over the same games says that again.
+
+**But the past selves' decisions are not the network's.** On 800 new games of its own the step of `small_quick`'s round 2 had a KL of 0.0177 where 0.0108 was asked.
 A direction that moves the network much where it plays itself and little where its past selves play is undercharged, and the solution
-leans on it. The natural gradient of a policy is defined by its own states (Kakade 2002), so its own decisions are the principled choice.
+leans on it. The natural gradient of a policy is defined by its own states (Kakade 2001). Both faults go away with **the network's own decisions in games that the gradient has nothing from.** In the loop
+the games of the round before are such: one step older, already on the disk, at no cost.
 
 *The test* (`own_states.py`): round 6's 2,000 games in four parts of 500, as the line's rounds are now. Each part goes through the pass
-by itself, and the step is solved twice from its gradient: as until now (100 past selves' sides first, then own ones) and over the network's own
-sides alone, ten products each. Both steps are brought to a KL of 0.05 on 96 own game-sides that no product used, and read by the
-gradients of the other parts. *What decides:* own over others, the slope's ratio. Two parts first: at a mean of 1.05 or more
-with both over 1 the network's own decisions are taken, at a mean under 1 the way until now stays; between, the other two parts are run
-and the mean of four decides at 1.03. *My forecast:* 1.08 ± 0.06. If they are taken, a KL asked is one on own decisions from then on.
+by itself, and the step is solved twice from its gradient, ten products each: as until now (100 past selves' sides, then own ones of the part), and over the network's
+own sides in the part after the next. Both steps are brought to a KL of 0.05 on 96 own sides of yet another part, which neither the gradient nor a product has
+seen, and read by the gradients of the other parts. *What decides:* fresh over others, the slopes' ratio. Two parts first: at a mean of 1.05 or more
+with both over 1 the round before's games are taken, at a mean under 1 the way until now stays; between, the other two parts are run
+and the mean of four decides at 1.03. *My forecast:* 1.05 ± 0.05. If they are taken, a KL asked is one on own decisions from then on.
+(*As first written* the second solution took own sides of the same part, forgetting what December 29 had read.)
