@@ -50,7 +50,10 @@ as well, and all of them are weighed by its word right after them, each against
 the mean of them all (`weights_beside`, wesnoth_ai/pg_loss.py); lam then has no
 part in it. So such a decision teaches where the unit goes or what is recruited,
 not that this unit acts now. Where every draw was the move played, or there is
-none like it, the decision teaches nothing.
+none like it, the decision teaches nothing. With `came_after` the move played
+weighs that share of w_t more, at every decision: what came after it says
+something of fights, of ends and of which unit acts too, but with all the dice in
+between, so a small share is right (docs/small_like_prereg_20261231.md).
 
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
@@ -286,6 +289,7 @@ class GamePassConfig:
     both_estimates: bool = False            # v_t averages both sides' readings (`both_sides_estimates`)
     opponent_edge: bool = False             # v_t knows how much better than its opponent the network is (`with_edge`)
     critic_estimates: Optional[str] = None  # the changes are a critic's, from this file (tools/critic.py)
+    came_after: float = 0.0                 # where moves were drawn beside: the share of w_t that the one played weighs besides
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     rows_under: float = 0.0                 # the way back goes over drawn rows, those of a gradient this long always (0: over all)
@@ -510,8 +514,10 @@ class GamePass:
             others = [float(x) if side.side == 1 else -float(x) for x in own]
             if edge is not None:
                 others = with_edge(others, [on[at]] * len(others), edge)
-            known = p.beside and at < len(before) - 1       # after the last one stands the result, no word of the critic's
-            out[i] = weights_beside(float(after[at]), others, [b[4] for b in p.beside]) if known else 0.0
+            out[i] = came = self.config.came_after * w[at]
+            if p.beside and at < len(before) - 1:           # after the last one stands the result, no word of the critic's
+                played, *rest = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
+                out[i] = [played + came, *rest]
         return out
 
     @property
@@ -897,6 +903,7 @@ class GamePass:
             "value": {"cross_entropy": float(sums[4]) / rows, "squared_error": float(sums[5]) / rows,
                       **({"taught": value_taught} if value_taught else {})},
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
+                       **({"came_after": float(self.config.came_after)} if self.config.came_after else {}),
                        **({"critic": True} if self.critic is not None else {}),
                        **({"opponents": self.opponents} if self.opponents else {}),
                        "mean_square": squares[0] / rows,
@@ -989,6 +996,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--lam", type=float, default=defaults.lam,
                     help="the weight's lambda: each later change of the value estimate counts for this much of "
                          "the one before it (1: the result less the estimate)")
+    ap.add_argument("--came-after", type=float, default=defaults.came_after, metavar="SHARE",
+                    help="where the play drew moves beside the one it made, the critic's word on them weighs whatever --lam is; "
+                         "with this the move played weighs SHARE of what came after it besides, by --lam, and so do fights and ends")
     ap.add_argument("--turn-rows", type=int, default=ROWS,
                     help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
                          "(tools/turn_walk.py): less of the device's memory, the same gradient")
@@ -1024,6 +1034,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not (0.0 <= args.lam <= 1.0 and 0.0 <= args.value_lam <= 1.0):
         ap.error("--lam and --value-lam must lie in 0..1")
+    if args.came_after < 0 or (args.came_after and args.critic_estimates is None):
+        ap.error("--came-after is 0 at least, and goes with --critic-estimates")
     if args.value_sweeps < 0 or not args.value_lr > 0:
         ap.error("--value-sweeps is 0 at least, and --value-lr positive")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
@@ -1045,6 +1057,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             opponent_edge=args.opponent_edge,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
+                            came_after=args.came_after,
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games,
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
