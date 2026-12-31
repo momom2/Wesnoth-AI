@@ -27,9 +27,10 @@ policy.
 Where the play drew more moves beside the one it made (tools/decision_log.py,
 `beside`), the simulator takes the turn again with each of them in that one's
 place (tools/finished_turns.py), and the critic reads the boards on which it then
-ends, behind the one on which it did end: its word on a board does not count on
-the moves that are still to come in the turn. Of those readings it learns nothing:
-no game went on from there.
+ends as the other side finds them, behind the one that it did find: its word on a
+board does not count on the moves that are still to come in the turn, and the side
+that has just ended its turn judges the board worse than the one that begins. Of
+those readings it learns nothing: no game went on from there.
 
 The program goes over stored games, one named set of folders after the other and
 each set's games in a drawn order, a step of Adam every --step-games games. What
@@ -66,7 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from scripts.local_machine import put_in_place  # noqa: E402
 from tools.decided_games import worth  # noqa: E402
-from tools.finished_turns import exchanged, finish, order_of  # noqa: E402
+from tools.finished_turns import exchanged, finish, handed_on, order_of  # noqa: E402
 from tools.early import wait_for_turn  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
@@ -99,10 +100,10 @@ class Drawn:
 @dataclass
 class OpenGame:
     """A stored game read without fog, a turn of a side after the other. A
-    turn's readings: one before each of its decisions, behind it that of the
-    same board with the turn over where its end was drawn beside the move
-    played, then the one on which the turn ended, and those on which it would
-    have ended with each other move that was drawn."""
+    turn's readings: one before each of its decisions, behind the first those
+    of the boards that its side would have found had the turn before held
+    another of the moves drawn there; and one once the turn is over. Behind
+    that of the game's last turn stand its own drawn moves' boards, read alike."""
     name: str
     turns: List[TurnRows]
     lines: List[np.ndarray]             # which of each turn's readings stand between the changes of the game as it was played
@@ -124,11 +125,11 @@ class OpenGame:
 
     def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
-        decision, where the game's result follows the last; [decisions], that of the board on which the decision's turn ended, or
-        the result where a leader died in it; [moves], that of the board on which it would have ended with each move drawn
-        beside, the mean over its boards)."""
+        decision, where the game's result follows the last; [decisions], that of the board that the decision's turn left, or the
+        result where a leader died in it; [moves], that of the board that it would have left with each move drawn beside, the
+        mean over its boards)."""
         line, last = [r[x] for r, x in zip(read, self.lines)], len(read) - 1
-        ends = [r[-1] for r in line[:-1]] + [self.z if self.stopped < 0 else read[-1][self.stopped]]
+        ends = [r[0] for r in line[1:]] + [self.z if self.stopped < 0 else read[-1][self.stopped]]
         ended = np.repeat(ends, [len(r) - (i < last) for i, r in enumerate(line)])
         said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
                          np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
@@ -184,42 +185,43 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(d.beside or ()) for d in decisions])
     boards, won, found = np.zeros(len(at), np.int32), np.zeros(len(at), np.float32), []
     orders, drawn = [], []                                                    # the turn's, and its decisions with moves drawn beside
+    left: List[Tuple[int, object]] = []                                       # (a move of the turn before, a board that it would have left)
 
-    def stands_for(move: int, cs, winner: Optional[int] = None) -> None:
-        boards[move] += 1
-        if winner is not None:
-            won[move] += {1: 1.0, 2: -1.0}.get(winner, 0.0)
-        else:
-            found.append((first + len(read[-1]), move))
-            read[-1].append(open_view(cs, over=True, **how))
+    def stands_for(move: int, cs, over: bool = False) -> None:
+        found.append((first + len(read[-1]), move))
+        read[-1].append(open_view(cs, over=over, **how))
 
     for i, cs in replayed(rec, decisions):
         d, begun = decisions[i], len(orders)
         lines[-1].append(len(read[-1]))
         read[-1].append(open_view(cs, **how))
+        for move, board in left:
+            stands_for(move, board)
+        left = []
         if d.beside and d.kind != KIND_END_TURN:            # what would have followed another move than the turn's end, nobody knows
-            of = int(np.searchsorted(at, i))
-            drawn.append((of, d, begun, cs.fork(), f"{name} {i}"))
-            for move, b in enumerate(d.beside):
-                if b[1] == KIND_END_TURN:
-                    stands_for(of + move, cs)
+            drawn.append((int(np.searchsorted(at, i)), d, begun, cs.fork(), f"{name} {i}"))
         if not d.refused:
             orders.append(order_of(cs.core, rec["commands"][d.cmd], d.side))
         if i not in ends:
             continue
-        board = cs.fork()
-        winner = finish(board, orders[begun:], d.side, rec["scenario_id"])
-        if winner is None:
-            if i < len(decisions) - 1:
+        goes_on, board = i < len(decisions) - 1, cs.fork()
+        if finish(board, orders[begun:], d.side, rec["scenario_id"]) is None:
+            if goes_on:
                 lines[-1].append(len(read[-1]))
             else:
                 stopped = len(read[-1])
             read[-1].append(open_view(board, over=True, **how))
         for of, d, begun, board, salt in drawn:
             for move, core, winner in exchanged(board, orders[begun:], rec["scenario_id"], d, salt, how):
-                stands_for(of + move, core, winner)
+                boards[of + move] += 1
+                if winner is not None:
+                    won[of + move] += {1: 1.0, 2: -1.0}.get(winner, 0.0)
+                elif goes_on:
+                    left.append((of + move, handed_on(core, d.side)))
+                else:
+                    stands_for(of + move, core, over=True)
         orders, drawn = [], []
-        if i < len(decisions) - 1:
+        if goes_on:
             first += len(read[-1])
             read.append([])
             lines.append([])
@@ -451,8 +453,8 @@ def estimates_in(path: Path) -> Dict[str, np.ndarray]:
 
 def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """What it wrote of the finished turns, as side 1's chances: by game (the decision that each move beside those played was drawn
-    at, in the log's order; the critic's estimate where the turn ends with it; and for each decision that where its turn did end).
-    Nothing of a file from before it read them there."""
+    at, in the log's order; the critic's estimate of the board that the turn leaves with it; and for each decision that of the
+    board that its turn did leave). Nothing of a file from before it read them."""
     with np.load(path) as f:
         if "ended" not in f.files:
             return {}

@@ -4,8 +4,8 @@ finished turn").
 
 A critic's word on a board holds once the turn on it is over. Within the turn it
 does not count on the moves that are still to come, and so praises a good move
-for being made now. The choices of a decision are therefore compared where the
-turn ends. For a move that the play drew beside the one it made
+for being made now. The choices of a decision are therefore compared by the boards
+that the turn leaves with them. For a move that the play drew beside the one it made
 (tools/decision_log.py, `beside`), the turn is taken again from that decision on:
 the drawn move first, then the orders that were given, in their order, each as
 far as it is still possible (`finish`):
@@ -87,6 +87,14 @@ def finish(cs, orders: Sequence[Order], side: int, scenario_id: str, recruited: 
     return _won(core)
 
 
+def handed_on(cs, side: int):
+    """The board of `cs` as the other side finds it once `side` has ended its turn: `cs` itself. Where a third side takes turns
+    (on no map of the ladder's), its fights are left out."""
+    cs.apply_command(["end_turn"])
+    cs.apply_command(["init_side", 3 - side])
+    return cs
+
+
 def _dice(orders: Sequence[Order]) -> Dict:
     """The dice of the first of each fight among `orders`, by attacker, enemy and weapon, and of each type's first recruit."""
     out: Dict = {}
@@ -101,9 +109,9 @@ def _dice(orders: Sequence[Order]) -> Dict:
 def exchanged(cs, orders: Sequence[Order], scenario_id: str, decision: Decision, salt: str,
               how: Dict) -> Iterator[Tuple[int, object, Optional[int]]]:
     """(which of the moves drawn beside `decision`'s, the board on which the turn then ends, who has won by it or None), for each
-    but the one that was played and the ends of the turn; for a fight as many as it was drawn times, each with dice of its own,
-    but one where it has those of an order of the turn's. `cs`: the board as the decision found it; `orders`: the turn's own from
-    there on; `how` names the types and factions of the player's own view."""
+    but the one that was played; for a fight as many as it was drawn times, each with dice of its own, but one where it has those of
+    an order of the turn's. `cs`: the board as the decision found it; `orders`: the turn's own from there on; `how` names the types
+    and factions of the player's own view."""
     from tools.wesnoth_sim import WesnothSim
     actor, kind, target, weapon, often = np.array(decision.beside, dtype=np.int32).T
     drawn = CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=often)
@@ -112,7 +120,10 @@ def exchanged(cs, orders: Sequence[Order], scenario_id: str, decision: Decision,
     sim = WesnothSim.on_core(cs.fork(), scenario_id)
     theirs, chooses = _dice(orders), cs.core.advance_options(decision.side) is not None        # what a unit becomes, asked for as a recruit
     for move, (*action, times) in enumerate(decision.beside):
-        if action[1] == KIND_END_TURN or tuple(action) == decision.action:
+        if tuple(action) == decision.action:
+            continue
+        if action[1] == KIND_END_TURN:
+            yield move, cs.fork(), None
             continue
         order, dice = compact_action(drawn, move, seen), None
         recruit = order["type"] == "recruit" and not chooses
@@ -128,4 +139,4 @@ def exchanged(cs, orders: Sequence[Order], scenario_id: str, decision: Decision,
             yield move, core, winner
 
 
-__all__: List[str] = ["Order", "exchanged", "finish", "order_of"]
+__all__: List[str] = ["Order", "exchanged", "finish", "handed_on", "order_of"]

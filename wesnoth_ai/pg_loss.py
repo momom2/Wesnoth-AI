@@ -255,7 +255,7 @@ def later_changes(changes: Sequence[float], lam: float) -> List[float]:
 def weights_beside(played: float, others: Sequence[float], times: Sequence[int], ends: Sequence[bool]) -> List[float]:
     """The weights of a decision's moves where the same law gave more of them
     beside the one played: the played one's, then the others'. `played` and
-    `others` say how good the board is that the turn ends on with each
+    `others` say how good the board is that the turn leaves with each
     (tools/finished_turns.py), `times` how often each other was drawn, `ends`
     which of them end the turn. The mean over the M draws of the policy
     gradient by two, the move played and that one, each the other's baseline
