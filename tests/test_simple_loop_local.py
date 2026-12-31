@@ -587,7 +587,7 @@ def test_a_set_of_games_played_again_counts_its_ends_at_the_driver_as_one_part(t
     assert "(the last: round 1 games (self) again ended rc=1" in stop
 
 
-def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_change(tmp_path, monkeypatch):
+def test_another_configuration_is_refused_and_the_rate_lambda_and_games_may_change(tmp_path, monkeypatch):
     monkeypatch.setenv("HIP_VISIBLE_DEVICES", "1")
     monkeypatch.setattr(sl, "below_normal_priority", lambda: None)
     monkeypatch.setattr(sl, "Loop", lambda args: type("L", (), {"run": lambda self: 0})())
@@ -596,9 +596,9 @@ def test_another_configuration_is_refused_and_the_learning_rate_and_lambda_may_c
     base = ["--out", str(tmp_path / "run"), "--start", str(start)]
     assert sl.main(base + ["--lr", "1e-5"]) == 0
     assert sl.main(base + ["--lr", "3e-5", "--max-rounds", "10"]) == 0
-    assert sl.main(base + ["--lr", "1e-5", "--lam", "0.99"]) == 0
-    with pytest.raises(SystemExit, match="CONFIG_DIFFERS.*past_games"):
-        sl.main(base + ["--lr", "1e-5", "--past-games", "0"])
+    assert sl.main(base + ["--lr", "1e-5", "--lam", "0.99", "--games", "500", "--past-games", "0"]) == 0
+    with pytest.raises(SystemExit, match="CONFIG_DIFFERS.*match_every"):
+        sl.main(base + ["--lr", "1e-5", "--match-every", "7"])
     # The matches of a run are against one player. A folder from before the entry gets it, and one that newer code
     # gave an entry is not refused by this one: the run can come back from that code.
     path = tmp_path / "run" / "config.json"

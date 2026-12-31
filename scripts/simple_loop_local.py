@@ -127,11 +127,12 @@ scripts/unwaited.py says what writes the file and how the driver is read.
   saved groups and not their backward: remove the save as well to have
   every group summed again.
 
-In --out: config.json (a later start with other --games, --past-games,
---match-every, --early-match, --match-games, --seed, --streams,
---group-decisions or start network is refused, and one on code that pins
+In --out: config.json (a later start with another --match-every,
+--early-match, --match-games, --seed, --streams, --group-decisions or
+start network is refused, and one on code that pins
 another reference player: the kill criterion compares the matches. The
-other options may change, --lam, --both-estimates, --opponent-edge, --critic, --beside, --value-sweeps, --value-lam,
+other options may change, --games and --past-games among them for the rounds
+not yet played, and --lam, --both-estimates, --opponent-edge, --critic, --beside, --value-sweeps, --value-lam,
 --recompute-layers-from, --turn-rows, --rows-under and --pass-workers not under a pass's partial save), round_0007/ (games_self/,
 games_past/, critic/, grad.json, pi.pt, pi.step.json), matches/step_0024/ (the
 match's own records), pool.json, matches.json, progress.jsonl (one line a
@@ -835,7 +836,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         raise SystemExit(f"--start {args.start}: no such file")
     require_visible_gpu()
     check_config(args.out, {"start_sha256": file_sha256(args.start) if args.start.is_file() else None,
-                            "games": args.games, "past_games": args.past_games, "match_every": args.match_every,
+                            "match_every": args.match_every,
                             "early_match": args.early_match,
                             "match_games": args.match_games, "seed": args.seed, "slots": SLOTS,
                             "seed_base": SEED_BASE, "round_seeds": ROUND_SEEDS, "streams": args.streams,
