@@ -103,6 +103,20 @@ def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
         assert game.logged.tolist() == pytest.approx([d.v if d.side == 1 else -d.v for d in decisions])
 
 
+def test_a_game_comes_from_another_process_as_it_was():
+    from test_columns import same
+    from test_moves_beside import beside_games
+    from tools.critic import games_in_order
+    from tools.pg_positions import start_processes
+    s, pool = _suite(), start_processes(1)
+    try:
+        got = list(games_in_order([*s.paths, min(beside_games().records.values())], s.ck, pool))
+    finally:
+        pool.shutdown()
+    assert [g.name for g in got] == [g.name for g in (*s.games, s.beside)]
+    assert all(same(a, b) for a, b in zip(got, (*s.games, s.beside)))
+
+
 def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
     """Two decisions, then one, then two of the turn that the game ends in; and
     of three moves drawn beside: at the first decision the one played and
