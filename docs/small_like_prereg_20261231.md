@@ -49,3 +49,14 @@ The judge's long teaching goes on in the pauses between the legs. A judge that h
 **The start** (22:07 to 22:22 on December 31): `pi_0006` reads **+233 ± 11 Elo** against the reference, sampling against its own decode (1,269 of 1,600 games). So the line begins at the level at which the small network has stood since December 29 (+219 to +236).
 
 Its first round waited for a match on a second lesson (departure 1), and began at 22:45.
+
+**Rounds 1 to 4** (22:45 to 23:32, 644 to 722 s each; from round 3 on with both lessons and SOAP's steps for the judge, departures 1 and 2). Every condition on a round's step held:
+
+| round | game-sides, decisions | play, judge, pass (s) | replay KL | rows going on | the step's KL, read on other games | first-order gain claimed at that length |
+|---|---|---|---|---|---|---|
+| 1 | 900, 185,511 | 156, 193, 369 | 2.3e-5 | 0.255 | 0.0348 | 0.198 |
+| 2 | 900, 186,951 | 141, 190, 369 | 2.1e-5 | 0.256 | 0.0350 | 0.198 |
+| 3 | 900, 191,261 | 152, 190, 364 | under 1e-5 | 0.350 | 0.0339 | 0.251 |
+| 4 | 900, 172,478 | 126, 173, 342 | 1.2e-5 | 0.345 | 0.0350 | 0.275 |
+
+The steps of two rounds have a cosine of 0.09 to 0.18. One round's gradient along another's step promises 66 to 140 Elo a root nat, 103 on average; that is the judge's own word, of which a half came true at the like moves' step.

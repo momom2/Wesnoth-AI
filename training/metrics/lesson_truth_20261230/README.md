@@ -852,6 +852,12 @@ Everything else is the plain lesson, and it learns nothing that holds a game's l
    *In `main` since 0.86.0* (`wesnoth_ai/soap_after_adam.py`, `tools/critic.py`, whose `--turned-lr` is the matrices' rate). On the same gradients its weights are the trial program's to 1e-7. The new axes come from numpy there: 9 ms a matrix, where the ROCm build's own routine on the processor took 90 to 500, which
    was all of the fifth that a step cost more.
 
+4. *Steps three times as long* (registered on December 31 at 23:13, before its run). What a judge can learn is not used up: on 60 million stored boards a difference of a hundredth between sibling boards stands far above the noise of the results, yet the words tell a fifth of what choices are worth. So what bounds it is how fast it learns, not how much
+   there is to learn from (as I take it; not shown). Where Adam rang at a higher rate, SOAP's steps are of one length along every axis and the mean takes out the swings that are left. So the first part of the long teaching, 21,000 recent games (`small_ends` 20 to 22, `small_fifth` 17 to 32, `small_quick` 8 to 11), is learned twice from the same judge: at 1e-4 for the matrices
+   (`long_20261231/more`) and at 3e-4 (`long_20261231/more3`, `--turned-lr 3e-4`).
+   *Read* on 4,800 games of today's network with eight like moves drawn at each decision, which neither has learned from (`like_06` and rounds 1 to 8 of `small_like`): what each tells of which walk and which recruit, held against the mean of both judges' later words (λ 0.95).
+   *Taken* if it tells more of the walks by two standard errors of the difference, and no less of the recruits. *Forecast:* +0.3 ± 0.3 thousandths.
+
 The trial of a falling rate is not run: the mean does what it was for.
 
 ### The judge's own lesson knows its errors, and it hardly learns them (read on December 31 from 16:19 to 16:23, not registered; a trial registered at 16:28, before its run)
@@ -984,6 +990,7 @@ matches have told (a cosine of 0.79 with it, and 50 Elo a root nat off it), but 
 - *How much each weighs:* a step along two such directions gains most when each is as long as its worth a root nat. The returns' own solution is 10.5 times as long as the like moves', nearly all of it noise, so they enter the pass with 0.057 of their face value at 1,600 game-sides, and with 0.045 at 900.
 - *A walk's hex stays in the returns' lesson* (read at 22:45, not registered; `returns_split.py`). The like moves teach where a unit goes with far less noise, so the same reading was made with that part of each walk and recruit left out of the returns' own. It has 0.45 of the noise and 0.49 of the signal: some 88 Elo a root nat
   promised at 1,600 game-sides in place of 120. What came after a move says as much of where the unit went as of everything else together.
+- *The dice of the later fights stay in it* (23:02, `shares.py` in the session's scratch). Fights hold half of the squared changes of the judge's word, and later fights 0.45 of the credits' squares at λ 0.87. Taken out by reading several throws of every fight they would leave some 0.6 of the noise, and a round would gain a tenth more for a tenth more time.
 
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
