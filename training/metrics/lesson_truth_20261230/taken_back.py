@@ -3,7 +3,8 @@ most of what it says of a move before the turn is over").
 
     python taken_back.py ROUND_FOLDER JUDGE.npz [JUDGE.npz ...]
 
-For games whose decisions log more moves drawn beside the one played (the loop's --beside), all of them read by the judge. x is
+For games whose decisions log more moves drawn beside the one played (the loop's --beside), all of them read by a judge that says
+what it thinks right after each, as it did in 0.81 and 0.82 (since 0.83.0 it reads finished turns: finished.py). x is
 its word after the move played less its mean word after the others drawn. If its word is true, nothing that comes later can be
 told from x. Told from it, as shares of x with errors over games: the changes of its word over the rest of the turn, where the
 mean over all the draws stands for each later move (the same on average as the one played, with less noise); at the pass of the
@@ -75,6 +76,8 @@ class Read:
 def read(folder: Path, judge: Path) -> Read:
     """The games of `folder` that the judge's file holds."""
     with np.load(judge) as f:
+        if "ended" in f.files:
+            raise SystemExit(f"{judge}: its words on the moves drawn are those on finished turns (finished.py reads them)")
         j = {k: f[k] for k in ("names", "game", "side", "critic", "after", "beside", "beside_game")}
     names = [str(x).removesuffix(SUFFIX) for x in j["names"]]
     keep = [i for i, x in enumerate(names) if (folder / (x + SUFFIX)).exists()]
