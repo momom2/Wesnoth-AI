@@ -379,3 +379,20 @@ come later all the same, and its word on the board did not count on them. With o
 | **along the way of rounds 2 to 5** (true: -78 ± 11 Elo a root nat) | +127 ± 5 | **+42 ± 3** |
 
 Two thirds of the false promise go, and next to nothing of the true part.
+
+### Every choice judged on the finished turn (registered at 04:03 on December 31, before any of it was read)
+
+The judge's word holds once a turn is over. So the choices of a decision are compared there: for each move drawn and not played, the turn as it was played is taken again with that move made first. The recorded orders follow it as far as they are still possible: a unit goes on if it still stands where it stood, as far on its way as the rules let it; a fight is fought by the same two units
+with the same dice, as is a drawn fight that comes later in the turn as it was played; a drawn recruit takes the place of the turn's next one. The judge reads the board on which the turn then ends, as over. A drawn end of the turn is the board as it stands, over. The move played has the word on the turn as it was. All these boards differ from each other by the one exchange,
+and are read behind the finished turn's own. Put through this unchanged, a turn ends on its own board (4,445 of 4,451 orders of six games; six fights after which a unit chose what it becomes).
+
+*What this leaves out:* what the policy would have done otherwise after the exchanged move. The move played has a turn that was made to go with it, the others do not; which of the draws is the one played is itself a draw, so this adds noise, and favours no move but by how much its own follow-up matters.
+
+*Asked of the mended judge* (`judge_new`, before it learned from round 6), with all the moves of a decision weighed against each other as the pass does:
+
+1. along the way of rounds 2 to 5, worth -78 ± 11 Elo a root nat: at most +20 (its word right after the moves: +115 ± 6; by the moves played once the turn is over: -5 ± 18);
+2. along the known loss, 157 ± 14, on 800 new games with drawn moves: at least +60;
+3. along round 2's own step, +106 ± 14 at round 1's network, on 800 new games: at least +40;
+4. for moves, what the results tell from its word: nothing beyond two errors.
+
+If all four hold, round 6 learns from it by departure 7 of the line.
