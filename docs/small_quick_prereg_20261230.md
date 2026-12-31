@@ -1,6 +1,6 @@
 # The small network's next line: the same lesson in cheaper rounds (registered 2026-12-30)
 
-**Status: running since the evening of December 30. Round 1 is done; from round 2 on a judge weighs the moves (departure 2).**
+**Status: standing after round 11 since 06:52 on December 31. Five rounds by the finished turns gained nothing (-15 ± 9 Elo): a seventh of what the lesson promised was true. The lesson is being worked on before any further round.**
 
 The small network goes on learning from its own games (`board_turn_prereg_20261229.md`, "The same weights in the old view") as long as a day of it brings more than the larger network's start would lose by
 waiting. This line does not change what a game is meant to teach. It changes what a round costs:
@@ -155,6 +155,14 @@ turn").
   - *What the reckoning left out:* it took every round's step for a fresh one. But the steps share a way (their cosines are 0.21 to 0.40), so the four of them went 0.288 nats, where their own lengths add up to 0.161. Along a shared way a gain is used up as it is made, and the cost grows with the square of its length.
     With a cost of 137 Elo a nat, +13 means a slope of 98 Elo a root nat at the way's start, close to the 106 that games read after round 2.
   - *What stays odd:* the lessons do not notice. Along the other rounds' steps each round's gradient still says +277, +305, +255 and +231 Elo a root nat.
+- **Rounds 7 to 11 keep rule 1** (05:56 to 06:53): the steps read a KL of 0.0503, 0.0496, 0.0518, 0.0495 and one within a tenth of 0.05 again, 26 to 27% of the rows went on, the replay's KL is at most 3.6e-5, no gradient overflowed. A round of 500 games takes 11.4 minutes (2.4 of play, 2.7 of the judge, 5.8 of the pass with its natural step), each part started while the
+  one before runs; the card held 4.5 GB of ours at most.
+- **The match after round 11 (06:53 to 07:01): 766 to 834, -15 ± 9 Elo** for round 11's network over round 6's. The forecast was +70 ± 30, the bar +35. **By departure 8's rule the line stops here** (`STOP` stands since 06:52).
+- **Along its own way (07:11 to 07:19):** round 6's network moved by the sum of the five steps, which is round 11's, against the same moved back by as much: 903 to 697, **+45 ± 9 Elo.** So the way is right in its sign and gains 23 ± 5, and its length costs 38 ± 10.
+  - *What was wrong is the promise.* Along these five steps the other rounds' gradients promise 27, 31, 30, 32 and 27 Elo, 147 in all, and a seventh of it is true (0.15 ± 0.03).
+  - *And the way is far longer than the pass measured it.* On the round after's games each step has a KL of 0.072, 0.071, 0.077 and 0.078 where 0.05 was asked and read (400 games each), and the five together 0.94 forward and 0.78 back (400 new games of round 6's network) where the pass's own measure adds up to 0.37: what the steps share is what the measure does not see. So a root nat gained 24 ± 5 Elo, a nat cost 41 ± 10, and the best length of such a way would have been some 0.09 nats, for 4 Elo.
+  - *What the way is:* round 11's network attacks less, 0.93 times a turn for 1.21 in the first six turns and 3.24 for 3.75 in the next six, and moves less from the seventh turn on (8.8 for 9.7).
+  - Where the promise goes wrong is being read (`../training/metrics/lesson_truth_20261230/README.md`, "What an exchange is worth when the turn goes on by itself").
 
 ### What stopped the gain: three matches (registered at 01:47 on December 31, before the first began)
 

@@ -439,7 +439,7 @@ that the step was learned from, where a step looks longer than it is (1.7 times,
 
 *What round 6's step does:* 28% of its KL is in the turn's end, which is 7% of the moves: where the network ended its turn it did so with a chance of 0.905, and does with 0.749 after the way forward. It undoes the habit of rounds 2 to 5. Whose decisions the step should be measured on is tested in `../natural_step_20261229/README.md`.
 
-### What an exchange is worth when the turn goes on by itself (registered at 06:45 on December 31, before any of it was read)
+### What an exchange is worth when the turn goes on by itself (registered at 06:43 on December 31, before any of it was read)
 
 **Few pairs hold most of the lesson's weight.** On round 6's games, 1% of the decisions hold 58% of the square of all weights, and the pairs whose two boards differ by more than 0.3 of the result, 0.8% of them, hold 44%. Every exchanged turn was replayed beside the turn as it was played, and what became of its later orders was counted (800 games of each set; along a direction in Elo a root nat, all pairs together +24 ± 5, +69 ± 5 and +95 ± 6):
 
@@ -462,3 +462,29 @@ A drawn move that spoils a later attack of the turn as it was played is blamed f
 *What decides:* the simplest way within a tenth of the best is taken if it reads 1.3 or more on the halves it was not fitted on, and if its three misses along the known directions add up to no more than 215 (now 202, with 83 for the third). It then goes into the line by a departure, whose match has the last word. *My forecast:* 1.3, 1.8, 1.9, and 2.0 for 4 with 2.
 
 *Tried before it was queued* (14 pairs, on the processor): the network gives the moves that were played the chances that the record has, to 0.005 in the logarithm, and the judge says of the turns as they were played what it said before.
+
+**The network goes on by itself (read at 07:20): next to nothing of an exchanged turn's difference is true.** 24,000 turns were played on (396,765 decisions, 8 minutes) and read. Of the difference D that the lesson works with, **0.053 ± 0.025** proves true, and of the judge's word right after the move, W, which the lesson before it took, 0.30 ± 0.11.
+
+| pairs | share of D's square | of D is true | of W |
+|---|---|---|---|
+| D over 0.3 of the result | 0.42 | +0.04 ± 0.03 | +0.98 ± 0.29 |
+| 0.1 to 0.3 | 0.40 | +0.04 ± 0.04 | +0.42 ± 0.10 |
+| 0.03 to 0.1 | 0.15 | +0.05 ± 0.08 | +0.17 ± 0.15 |
+| under 0.03 | 0.03 | +0.36 ± 0.21 | +0.27 ± 0.16 |
+| a later fight of another unit is lost | 0.42 | 0.00 ± 0.03 | |
+| the moved unit's own later order is lost | 0.24 | -0.02 ± 0.06 | |
+| nothing is broken | 0.09 | **+0.34 ± 0.07** | |
+
+- **The recorded turn fits the move that was made.** Against the network's own way on, the turn after a drawn move reads 14.3 ± 0.6 thousandths too low, and 72 ± 10 where an attack was played and a walk of the same unit drawn. The pair the other way round takes that out of the mean, but leaves a large number on each pair, and halves what a move owes to its own follow-up: a walk up to an enemy is
+  credited half of the attack that comes after it nine times in ten. So the lesson teaches to attack less, and rounds 7 to 11 did (`docs/small_quick_prereg_20261230.md`).
+- **The registered comparison decides nothing.** Its yardstick, D's own signal, turned out two errors large, so every ratio to it is open (1.2 to 10, with errors of the same size). No weighing is taken from it. The forecasts of 1.3 to 2.0 were of a D that is mostly true.
+
+**With the same luck (07:37 to 08:25).** Played on twice independently, the two ends differ by 98 thousandths (rms, weighed as in the lesson), nearly all of it luck. `coupled.py` lets the recorded turn be one of the two and plays the other with its luck: every unit has a clock that goes at the rate of its chance to act and keeps what is left on it, and does what it did there unless
+its law has changed; fights and recruits that both have get the same dice. Each order is still a draw from the network's own law. The difference comes down to 54 thousandths, on average -0.2 ± 0.7 (D: -14.1 ± 0.6): no fit to the recorded turn is left. The two ways of playing on are independent readings of one truth, so their product tells its size:
+
+- **A choice between two of the network's own draws is worth 25 to 30 thousandths of the result** (rms; its square 600 ± 175 and 900 ± 315), 24 for a unit's own two moves, 29 for two recruits.
+- Of the word right after a move, 0.28 ± 0.05 is true: **0.44 ± 0.06 where one unit's two moves are compared, 0.10 ± 0.07 where two units' are.** What another unit would do anyway is credited to whoever does it first.
+
+**The way of rounds 7 to 11 is a fourth direction of known worth: 24 ± 5 Elo a root nat** (903 to 697 forward against back; 0.94 and 0.78 nats on 400 new games). On 800 new games of round 6's network the finished turns promise +188 ± 7 there, the moves played alone, which need no exchange, +78 ± 20, and the results +303 ± 126. So two faults stand one behind the other: **the exchange adds some
+110, and the judge's word on the turn's end itself some 54 ± 21** (along the other three: +107 ± 21, -68 ± 22, +46 ± 21).
+

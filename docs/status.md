@@ -132,7 +132,13 @@ where things stand.
     turn** (0.83.0, `tools/finished_turns.py`): for each move that was drawn and not played the turn is taken again with that move
     made first, and the judge reads the boards on which the turns end. **In games this lesson gains far more:** the network
     moved forward against back along round 6's step reads **+121 ± 9 Elo**, where the old lesson's step at the
-    same network read -8 ± 9. Since the morning of December 31 the line goes on by it, in rounds of 500 games (its departure 8).
+    same network read -8 ± 9. **But the five rounds after it, of 500 games each, gained nothing: -15 ± 9 Elo** (2026-12-31, 07:01),
+    and the line stands again, by its own rule. Their way is right in its sign, +45 ± 9 forward against back, but a seventh of what the
+    lesson promised along it is true, and it was far longer than the pass measured. Two faults are read. *The turn that was
+    recorded fits the move that was made:* where the network itself plays on after either move, a twentieth of what the exchanged
+    turn says of a pair is true. *And the judge's word on the turn's end* is some 50 Elo a root nat too high along that way.
+    What a choice is worth, 25 to 30 thousandths of the result, is known now, and an instrument reads it (`coupled.py` there).
+    **The judge is being taught again,** so that its word right after a move counts on the moves still to come.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
@@ -145,7 +151,7 @@ where things stand.
     of them are on; a wave of six rows reads only those that one of its rows needs. Alone the two take 0.46 and 0.54 of their time, with the
     same results to the bit; the server answers 8 to 9% more decisions a second, the pass learns from 4 to 10% more.
   - **Each part of a round starts while the one before it runs** (0.82.0, `training/metrics/turn_speed_20261228/README.md`): 8 to 10 s
-    between two parts in place of 11 to 27. No line has used it yet but a trial of three rounds.
+    between two parts in place of 11 to 27. Rounds of 500 games took 11.4 minutes by it, and the card held 4.5 GB of ours at most.
   - **Past selves play in the turn form there** (`training/metrics/turn_speed_20261228/README.md`, "What bounds a round"). 65 of the 78
     in the pool are the simple loop's, which read every decision afresh and cost the card 45 s a round.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table

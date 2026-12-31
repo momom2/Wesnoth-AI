@@ -472,3 +472,11 @@ and the mean of four decides at 1.03. *My forecast:* 1.05 ± 0.05. If they are t
 *Seen in round 7,* the first of 500 games: what the products tell of the solution should only grow with each, and it went 0.56, 1.68, 3.73, 4.45, 4.67, then 3.01, 3.64, 3.46, 3.66, 5.29. The fall comes with the sixth product, the first over the network's own sides in the round's games: 100 past selves' sides are enough for five.
 
 *Read besides, without deciding anything:* each solution as it was after two, four and seven products, since a round of 500 games may need fewer than ten; they cost a sixth of its time.
+
+**Two parts read (08:17 on December 31): 1.11 and 1.00, in the mean 1.05 ± 0.06.** That is the case between, since one is not over 1: the other two parts are run, and the mean of four decides at 1.03.
+
+*What does not wait for them is the length.* On 64 of the network's own game-sides in new games, the step measured on past selves has a KL of **0.087 and 0.093 where 0.05 was asked** and read; the one measured on the network's own sides in other games has 0.045 and 0.056. So the line's steps of rounds 3 to 11 were some 1.5 to 1.8 times as long as their documents say
+(its rounds 7 to 10 on the next round's games: 0.072, 0.071, 0.077, 0.078).
+
+*Fewer products:* after two of the ten a solution gains 0.82 to 0.92 of what it gains after ten, after four 0.94 to 1.05, after seven 0.98 to 1.05.
+
