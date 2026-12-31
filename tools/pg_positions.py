@@ -424,12 +424,12 @@ def servings(facts: Dict[str, Dict[int, dict]]) -> List[Optional[str]]:
     return [next(iter(sides.values()))["serving"] for sides in facts.values() if sides]
 
 
-def start_processes(workers: int) -> Optional[ProcessPoolExecutor]:
+def start_processes(workers: int, initializer: Optional[Callable[[], None]] = None) -> Optional[ProcessPoolExecutor]:
     """`workers` processes for `record_facts` and `PositionLoader`, all
     started now: each takes seconds to import torch. None for 0."""
     if workers <= 0:
         return None
-    pool = ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"))
+    pool = ProcessPoolExecutor(workers, mp_context=mp.get_context("spawn"), initializer=initializer)
     for _ in range(workers):
         pool.submit(int)                   # a pool starts a process when a call finds none idle
     return pool

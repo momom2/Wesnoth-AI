@@ -146,3 +146,19 @@ today's, both with a memory of their own, over 12 game-sides of round 36 (1,891 
 
 A nat costs about 150 Elo here. So the network reads the board as it now is off the rows of units that cannot act and of hexes that are no target, and those cannot be left out. A radius of 4 would lose some 10 Elo at once for 9% of the time, about what those 9% bring in the days that this
 network still has. **None is taken up.** A network taught anew in such a form would lose less, as the turn form's own tests showed.
+
+## Each part of a round starts while the one before it runs (0.82.0, December 31)
+
+A round is a play, the judge's reading, the learning pass and the step, one program after the other, and each took its time to load before it asked anything of the card. The loop now starts the next part's program while the one before it still runs (`tools/early.py`): it loads its modules, its settings and its worker processes and waits for the word.
+
+*The trial:* three rounds of 240 games with the judge, eight drawn moves and a match before each play (`exp/line-six`, 034f429e). All of it came through. The card stands idle between two parts for
+
+| | one after the other | started early |
+|---|---|---|
+| from the play's end to the judge's first games | 27 s | 8 s |
+| from the judge's end to the pass's first group | 15 to 22 s | 10 s |
+| from the pass's end to the end of the step | 11 to 16 s | 8 s |
+
+Some 5 s of each are the guard's wait for a display reset to reach the log. What a play's own start costs now (54 s before) is not told by this trial, where a match came before each. The program that was to sample the memory in use ended after 90 s by a fault of its own; until then a waiting server held some 200 MB of the card. The line's first round is to be sampled again.
+
+*Seen beside it:* ten products for the natural step take 121 s of the pass whatever the number of games: more than the 16 groups of such a small round, which took 82.

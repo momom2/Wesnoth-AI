@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import json
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -261,6 +262,34 @@ def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
         weights = run._weights(side, [SimpleNamespace(index=i, v=99.0, beside=None) for i in mine])
         assert weights == pytest.approx(want, abs=1e-5)
         assert {type(w) for w in weights} == {float}        # the step loads grad.pt with weights_only, which no numpy number passes
+
+
+def test_a_pass_started_early_does_what_any_does(tmp_path, monkeypatch):
+    """It has dealt its groups and asked for the first ones' games when it comes to wait for its turn; the critic's
+    file is there after that."""
+    from tools import pg_game_pass
+    from tools.critic import go_over
+    from tools.early import EARLY
+    from tools.pg_positions import RECORD_SUFFIX, PositionLoader
+    s, file, asked, waited = _suite(), tmp_path / "games.npz", [], []
+    records = {p.name.removesuffix(RECORD_SUFFIX): p for p in s.paths}
+    config = pg_game_pass.GamePassConfig(lam=0.6, streams=1, critic_estimates=str(file))
+
+    def the_critic_ends():
+        if EARLY in os.environ:
+            waited.append(list(asked))
+            go_over(_critic(), [s.paths[0].parent], file, teach=False)
+            monkeypatch.delenv(EARLY)
+
+    monkeypatch.setattr(pg_game_pass, "wait_for_turn", the_critic_ends)
+    prefetch = PositionLoader.prefetch
+    monkeypatch.setattr(PositionLoader, "prefetch", lambda self, games: (asked.extend(games := list(games)), prefetch(self, games)))
+    monkeypatch.setenv(EARLY, "1")
+    early = pg_game_pass.GamePass(s.played.checkpoint, records, CPU, config)
+    assert waited == [sorted({g.file for group in early.groups[:2] for g in group})]
+    results = [run.run() for run in (early, pg_game_pass.GamePass(s.played.checkpoint, records, CPU, config))]
+    assert len(waited) == 1 and results[0]["weight"]["critic"]
+    assert all(torch.equal(results[0]["total"][n], results[1]["total"][n]) for n in results[0]["total"])
 
 
 def _record(path):
