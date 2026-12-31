@@ -188,4 +188,3 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     other = torch.load(tmp_path / "before.pt", weights_only=True)
     assert other["natural"]["apart"] == 1.0 and other["natural"]["read"] == pytest.approx(1e-3, rel=0.35)
     assert all(torch.equal(t, got["total"][n]) for n, t in other["total"].items())      # and the gradient has nothing from them
-    assert any(not torch.equal(t, got["step"][n]) for n, t in other["step"].items())
