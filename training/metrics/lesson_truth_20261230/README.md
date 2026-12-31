@@ -610,3 +610,18 @@ So the likely course: until round 6 the judge read a turn that was ended early a
   far more games. Dropped.
 - *The mean of its weights over the last hundred steps* says the same as the weights themselves (correlation 0.990).
 - *Every KL here is a decision's,* and a side has some 215 of them in a game.
+
+### Does the judge's word on a single move hold in games? (registered on December 31, 11:15, before any of its games)
+
+How true a word on one move is was read so far by the judge's own later words, on pairs of moves, and by games only along whole directions of the network. A match can ask it of single positions. Side A is round 6's network with a choice: at each decision it draws nine moves from its law, as the play for the lesson does; the judge reads the board after each; the
+words are completed by the nine numbers of `completed.py`; and one of the nine is taken with a chance of its share of the draws times exp(word / 0.005). A fight's board is read after twelve throws of dice of their own, six to choose by and six to promise by. Side B is the same network as it plays. Both sample. 1,600 games, ± 9 Elo, seeds from 842,000 (`tilted.py`;
+its words agree with those the pass learned from to 0.004 to 0.007 on a stored game).
+
+*It is an instrument and no player.* The judge sees through the fog, so a part of what it gains may be sight that a side does not have.
+
+*What it decides.* The program adds up what its choices promise, so gain by promise is the word's truth at single positions.
+- *+50 or more:* the word is good enough there. What is missing is a network that can take it up: a wider one, taught longer on many judged draws.
+- *Under +20:* the word fails in games, whatever the pairs said. Then the judge comes first: it must learn more from a game than its result.
+- *Between:* neither alone; the judge first where the gain is under a third of the promise.
+
+*Forecast:* +70 ± 30, at a promise of +100 to +130 (on the 800 stored games such a choice promises +102 at 0.01 and +153 at 0.003, at a KL of 0.05 and 0.18 a decision; on the pairs 0.71 to 0.78 of the word was true).
