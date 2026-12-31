@@ -320,6 +320,8 @@ The user's, with dates. Ask before acting against one.
     RX 6600's kernels.
   - `host_copy.py`: the passes' copies of host data to the device, and
     their reads back (`to_host`).
+  - `columns.py`: lists of small objects sent between processes as few large
+    arrays (the judge's and the pass's games).
   - `fp16_weights.py`: the packed trunk's linears read their float16
     weights from the model's frozen copy under the passes' float16
     autocast, with autocast's gradient (`WesnothModel.autocast_with_copy`).

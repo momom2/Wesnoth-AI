@@ -191,6 +191,10 @@ where things stand.
     same results to the bit; the server answers 8 to 9% more decisions a second, the pass learns from 4 to 10% more.
   - **Each part of a round starts while the one before it runs** (0.82.0, `training/metrics/turn_speed_20261228/README.md`): 8 to 10 s
     between two parts in place of 11 to 27. Rounds of 500 games took 11.4 minutes by it, and the card held 4.5 GB of ours at most.
+  - **Four waits less inside a round** (0.88.0, 2027-01-01, the same README, "Where a round still waits"). The natural step uses the
+    games that the pass has at hand (some 20 s a round); games come between the processes in few pieces (8 to 10 s); the sums of a
+    table's rows no longer wait for the card (a tenth of each product); a tool started early leaves the processor to the part that
+    begins (some 6 s). Together a twentieth to a fifteenth of a round.
   - **Past selves play in the turn form there** (`training/metrics/turn_speed_20261228/README.md`, "What bounds a round"). 65 of the 78
     in the pool are the simple loop's, which read every decision afresh and cost the card 45 s a round.
   - **No new part for the network yet** (`docs/new_parts_prereg_20261229.md`). What a table

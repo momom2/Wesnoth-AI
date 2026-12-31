@@ -219,8 +219,9 @@ import random
 import sys
 import time
 from dataclasses import asdict, dataclass
+from functools import cached_property
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple, Union
+from typing import Dict, List, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 import torch
@@ -230,7 +231,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.critic import beside_in, estimates_in  # noqa: E402
-from tools.early import started_early, wait_for_turn  # noqa: E402
+from tools.early import give_way, started_early, wait_for_turn  # noqa: E402
 from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
@@ -382,6 +383,7 @@ class GamePass:
     def __init__(self, checkpoint_path: Optional[Path], records: Dict[str, Path], device: torch.device,
                  config: GamePassConfig = GamePassConfig(), network=None):
         from tools.eval_provenance import file_sha256
+        give_way()
         pool = start_processes(config.workers)             # they load while this process does
         self.config, self.device, self.records = config, device, records
         self.checkpoint_sha256 = None if network is not None else file_sha256(checkpoint_path)
@@ -535,18 +537,29 @@ class GamePass:
                                None if self.loss_scale is None else LossScale(scale=SCALE),
                                rows_under=ROWS_UNDER if c.rows_under else 0.0, seed=f"{self.checkpoint_sha256} {sides[0]}")
 
-    def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
-        """(the policy's natural step along the pass's gradient, its figures): module docstring."""
-        begun, c = time.time(), self.config
+    @cached_property
+    def natural_sets(self) -> List[List[GameSide]]:
+        """The game-sides that read the natural step's KL, then those of each product: drawn, first those that the gradient
+        has nothing from; few in all are used again. None where no natural step is made."""
+        if self.metric is None:
+            return []
         drawn, pool = random.Random(self.checkpoint_sha256), []
-        for some in (self.others, self.lengths):                # first those that the gradient has nothing from
+        for some in (self.others, self.lengths):
             some = sorted(g for g, k in some.items() if k > 0)
             drawn.shuffle(some)
             pool += some
-        n = min(2 * c.natural_games, len(pool))                 # few in all are used again
-        sets = [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + c.natural_products)]
+        n = min(2 * self.config.natural_games, len(pool))
+        return [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + self.config.natural_products)]
+
+    @cached_property
+    def natural_games(self) -> Set[str]:
+        return {g.file for of in self.natural_sets for g in of}
+
+    def _natural(self, total: Dict[str, torch.Tensor]) -> Tuple[Dict[str, torch.Tensor], Dict]:
+        """(the policy's natural step along the pass's gradient, its figures): module docstring."""
+        begun, c, sets = time.time(), self.config, list(self.natural_sets)
         apart = sum(g in self.others for of in sets for g in of) / sum(map(len, sets))
-        self.loader.prefetch({g.file for of in sets for g in of})
+        self.loader.prefetch(self.natural_games)                # those that no group has brought by
         reader, per_square, rows, went, tried = self._curvature(sets.pop(0)), 0.0, 0, 0, 0
         b = reader.flat.vector(total)
 
@@ -800,8 +813,9 @@ class GamePass:
     def group_gradients(self, start: int = 0):
         """Each group from `start` on, in the groups' order: (its index, the
         group, its ascent direction, its readings, its seconds). The games
-        of the group and of the next are replayed ahead, and the games no
-        later group needs dropped. The caller closes the loader."""
+        of the group and of the next are replayed ahead, and the games that
+        neither a later group nor the natural step needs dropped. The caller
+        closes the loader."""
         for _, p in self.named:
             p.grad = None
         for k in range(start, len(self.groups)):
@@ -812,7 +826,7 @@ class GamePass:
             seconds = self._clock() - begun
             yield k, group, grad, r, seconds
             del grad, r                                   # the caller's to keep: the next group has the room
-            self.loader.keep_only({g.file for g in following})
+            self.loader.keep_only({g.file for g in following} | self.natural_games)
 
     # ---- the pass ----------------------------------------------------------
     def _add(self, total: Dict[str, torch.Tensor], grad: Dict[str, torch.Tensor]) -> float:
