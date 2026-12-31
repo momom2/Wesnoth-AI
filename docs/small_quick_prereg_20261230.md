@@ -131,3 +131,21 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - **Rounds 2 and 3 agree:** each one's gradient reads +188 and +215 Elo a root nat along the other's step, a quarter of what it reads along its own (`../training/metrics/lesson_truth_20261230/README.md`, "Noise, agreement and truth").
 - **Rounds 4 and 5 keep rule 1** (00:19 to 00:45 and to 01:11): the replay's KL is 2.1e-5 and 2.3e-5, 27 and 28% of the rows went on, the steps read a KL of 0.0500 and 0.0504, no gradient overflowed. 478 and 456 s of play, 342 and 352 s of the judge (its squared error 0.510 and 0.525, the players' 0.597 and
   0.614), 732 and 753 s of pass: 26 minutes each. Round 4's natural step took 103 s in place of 52, since a test of mine used the processor at the time.
+- **The early reading after round 5 (01:34 to 01:43): +13 ± 9 Elo** for round 5's network over round 1's (830 of 1,600 games). Reckoned were +60, forecast +45 ± 20, asked +20. **By departure 3's rule the line stops here** (`STOP` written at 01:44); round 6 and departure 5 wait.
+  - *What the reckoning left out:* it took every round's step for a fresh one. But the steps share a way (their cosines are 0.21 to 0.40), so the four of them went 0.288 nats, where their own lengths add up to 0.161. Along a shared way a gain is used up as it is made, and the cost grows with the square of its length.
+    With a cost of 137 Elo a nat, +13 means a slope of 98 Elo a root nat at the way's start, close to the 106 that games read after round 2.
+  - *What stays odd:* the lessons do not notice. Along the other rounds' steps each round's gradient still says +277, +305, +255 and +231 Elo a root nat.
+
+### What stopped the gain: three matches (registered at 01:47 on December 31, before the first began)
+
+1,600 games each, both sampling, networks and seeds as named.
+
+1. **The way itself** (seeds from 818,000): round 5's network moved on by a KL of 0.10 along the sum of rounds 2 to 5's steps, against the same moved back. If the way is used up, a cost of 137 Elo a nat leaves -49 Elo a root nat there, which is -31 Elo in this match, and a cost of 240 leaves -105, which is -66.
+   *My forecast:* -25 ± 25.
+2. **Round 5's own step** (from 820,000): the network that played its games moved forward and back along it by a KL of 0.10 each way, as after round 2 (+67 ± 9). With the shared part used up at 137 a nat, 65 of the 106 Elo a root nat are left: +41. *My forecast:* +40 ± 20.
+3. **What a step costs** (from 822,000): the network of match 2 that was moved forward against the one it was moved from. Half of match 2 less this is what 0.10 nats cost: 14 Elo at 137 a nat. *My forecast:* 20 ± 12.
+
+**What follows:**
+- *Match 1 at -20 or under:* the way is used up and the lesson still says "on": it repeats what its judge has wrong. Then the judge is what to mend, and a judge is held against this way too before the line goes on.
+- *Match 1 at +20 or more:* the way still gains, so the steps' noise costs more than I took, and match 3 says how much. Then the lesson with less noise (departure 5) comes next, with the step's length by the cost found.
+- *In between:* both count, and the numbers say how much each.

@@ -71,6 +71,7 @@ One direction is not enough to judge an estimate by: one that says nothing of an
 
   *That worth is reckoned, not measured:* it takes a loss that grows evenly with the KL, and only the 70 Elo at 0.51 nats were ever played. Were the first little noise the dearest, the slope there would be flatter: 98 for a loss that grows with the root. **A match tells** (registered on December 31 at 01:02, before it is played):
   the noised network moved by a KL of 0.10 back towards round 32's against the same moved as far on, 1,600 games, both sampling, seeds from 816,000. An even loss gives +124 ± 9 Elo, one that grows with the root +62. It says whether a judge that reads +96 to +120 sees half of the loss or nearly all of it, and what a nat costs a short step.
+  *Result (01:26 to 01:34):* 1,023 to 577, **+99 ± 9 Elo, 157 ± 14 a root nat:** in between, as a loss that grows with the KL to the power 0.8 ± 0.1. So a judge that reads +96 without drawn moves, and +95 to +105 with them, sees some two thirds of the loss, not half.
 
 An estimate is then taught on one half of the games and read on the other, both ways round. All heads read what the served one reads, the trunk's global row, brought to mean 0 and spread 1 (`result/heads_false.txt`, `heads_harm.txt`):
 

@@ -111,17 +111,20 @@ where things stand.
     by many steps on its own later estimates (`--value-sweeps`, 0.79.0) it makes a quarter of the false promise. That is
     probably why the line stood still; it is not shown yet. **And of a loss whose size games had told, the lesson sees two fifths:** what a move costs shows
     in the estimates too late. **A judge, a network of its own that only says who is winning and learns from the current games**
-    (`tools/critic.py`), sees half of it right after the move: by that measure a game teaches some twenty times as much. It reads
+    (`tools/critic.py`), sees some two thirds of it right after the move: by that measure a game teaches some twenty times as much. It reads
     the false direction at -12 ± 4 Elo a root nat, where games say +1 ± 14 and the lesson said +60. **And its lesson gains in
     games:** the network moved forward against back along the first round's step that it weighed reads +67 ± 9 Elo, 106 ± 14 a
     root nat. By that the line below takes steps of a KL of 0.05 from round 3 on (its departure 3). **The judge can also weigh
-    moves that were drawn and not played** (`--beside`, 0.81.0), which cuts the lesson's noise to a fifth where it was read. Round 6 is the first
-    that learns so, and a match along its step says whether it gains more than the 106.
+    moves that were drawn and not played** (`--beside`, 0.81.0), which cuts the lesson's noise to a fifth where it was read. No round has
+    learned so yet.
   - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`), with the
     win estimate taught by many steps a round (its departure 1). Its rounds of 2,000 games should cost some 40% less
     a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for
-    twice the games. Its steps have a KL of 0.0108, half of what the last rounds' gradients told, by the rule for a
-    match under 0.
+    twice the games. Its steps had a KL of 0.0108, half of what the last rounds' gradients told, by the rule for a
+    match under 0, and of 0.05 from round 3 on. **It stopped after round 5** (2026-12-31, 01:44) by its own rule: the four
+    rounds that the judge weighed gained +13 ± 9 Elo where +60 were reckoned and +20 asked. The reckoning took each step
+    for a fresh one, but the steps share a way, and a shared way is used up. Three matches look for how far
+    ("What stopped the gain" there).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
