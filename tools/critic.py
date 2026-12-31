@@ -133,15 +133,18 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     """The board of `cs` as the side to move would see it with the fog off,
     the other side's faction told: a RawEncoded without masks. `over`: as the
     end of its turn leaves it, with nothing more that a unit of its could do.
-    One that has not moved keeps its moves: it will rest, and heal by that."""
+    None keeps its moves, one that never moved neither, though they were the
+    only sign that it will rest: with them a turn that was ended early reads
+    as one that still goes on, and its board as better than it is
+    (training/metrics/lesson_truth_20261230/README.md, "What a turn ended
+    early is worth")."""
     fork = cs.fork()
     at = fork.core.globals_export()
     fork.core.set_globals({**at, "fog_on": False})
     if over:
         for u in fork.core.units_export():
             if u["side"] == at["current_side"]:
-                rests = u["current_moves"] == u["max_moves"]
-                fork.core.update_unit(u["id"], {"current_moves": u["max_moves"] if rests else 0, "has_attacked": True})
+                fork.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
     raw = fork.encode_raw(type_to_id=types, faction_to_id=factions, unit_row_version=unit_row_version, **ENCODING)
     told = np.zeros_like(raw.their_faction_probs)
     told[raw.their_faction_id] = 1.0

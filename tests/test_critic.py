@@ -69,25 +69,25 @@ def test_an_open_view_shows_every_unit_and_the_other_faction_and_leaves_the_game
     assert hidden > 0                                       # the player did not see them all
 
 
-def test_a_turn_that_is_over_is_read_with_nothing_left_for_its_units_to_do_but_rest():
+def test_a_turn_that_is_over_is_read_with_nothing_left_for_its_units_to_do():
     from tools.critic import open_view
     from tools.pg_positions import read_record, replayed
     s = _suite()
     types, factions = s.ck["unit_type_to_id"], s.ck["faction_to_id"]
-    rec, moved, rest = read_record(s.paths[0]), 0, 0
+    rec, moved, stayed = read_record(s.paths[0]), 0, 0
     for _, cs in replayed(rec, decisions_of(rec)):
         side, before = cs.to_state().global_info.current_side, cs.state_key()
         spent = cs.fork()
         for u in spent.core.units_export():
             if u["side"] == side:
-                rests = u["current_moves"] == u["max_moves"]        # rust/wesnoth_core/src/core_step.rs, end_turn_now
-                moved, rest = moved + (0 < u["current_moves"] < u["max_moves"]), rest + rests
-                spent.core.update_unit(u["id"], {"has_attacked": True, **({} if rests else {"current_moves": 0})})
+                stays = u["current_moves"] == u["max_moves"]
+                moved, stayed = moved + (0 < u["current_moves"] < u["max_moves"]), stayed + stays
+                spent.core.update_unit(u["id"], {"has_attacked": True, "current_moves": 0})
         raw, want = open_view(cs, types, factions, 3, over=True), open_view(spent, types, factions, 3)
         assert cs.state_key() == before
         for field in dataclasses.fields(raw):
             np.testing.assert_array_equal(getattr(raw, field.name), getattr(want, field.name), err_msg=field.name)
-    assert moved > 0 and rest > 0
+    assert moved > 0 and stayed > 0
 
 
 def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
