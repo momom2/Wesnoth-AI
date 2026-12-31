@@ -406,3 +406,18 @@ the drawn move's turn lacks all that would have followed it. So of these two ord
 *Test 4 failed by its letter:* the results tell +0.19 ± 0.07 more of a move than its word (asked: within two errors). It says less than it was to say: its x holds the gain above.
 
 **So tests 1 to 3 are read with both weighings, and the pairs' one decides** (written at 04:17).
+
+**Read (04:21 to 04:47):** Elo a root nat along the three directions of known worth, 800 games each. The word right after each move is what rounds 2 to 5 learned from, asked of the same judge on the same games.
+
+| direction, and its worth by games | right after the move, pairs | at the turn's end, all draws | at the turn's end, **pairs** | asked |
+|---|---|---|---|---|
+| 1. the way of rounds 2 to 5 (-78 ± 11) | +136 ± 6 | +35 ± 4 | **+24 ± 5** | at most +20 |
+| 2. the known loss (157 ± 14) | +131 ± 6 | +78 ± 5 | **+71 ± 5** | at least +60 |
+| 3. round 2's own step (+106 ± 14) | +243 ± 8 | +105 ± 4 | **+95 ± 6** | at least +40 |
+
+Tests 2 and 3 are passed, 1 is failed by less than its error. Of the 214 that the way was promised too much, 112 stood in moves that are made later anyway: whom to move +83 falls to +5, with an attack +16 to -3, with a recruit +45 to +24, where to go +27 to +19.
+Its word on a move is not taken back any more (0.00 ± 0.02 until the turn has passed on round 6's games, where it was -0.74; -0.21 ± 0.02 and -0.10 ± 0.02 on the other two sets). Some 100 Elo a root nat of the way's harm and some 85 of the known loss's stay unseen: words that say too little of what they see, or things that this judge does not see at all.
+
+**A second way to read the finished turn (registered at 04:58, before it was read).** At the 47,651 passes of the turn in round 6's games, the judge's word by the side that has just ended its turn and its word by the side that begins differ by 114 thousandths (rms), on one and the same board but for healing and income. The results take the side of the one that begins: told from the difference, they
+lie 0.81 ± 0.04 of the way to it (0.82 ± 0.05 and 0.81 ± 0.06 on the other two sets), and its squared error is 0.538, not 0.546. So the exchanged turns are handed on, and read as the other side finds them, behind the board that it did find. *What decides:* how far the pairs' readings lie from the three worths, added up: 102 + 86 + 11 = 199 as read above. The second way is taken if its sum is
+smaller. *My forecast:* 170 ± 40.
