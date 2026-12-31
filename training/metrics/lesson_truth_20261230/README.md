@@ -757,6 +757,9 @@ if on that round what came of a move, told from its own change, comes nearer to 
 
 ### The judge learns what becomes of every unit (registered on December 31 at 13:43, before its run)
 
+*Put off at 18:52 on December 31, before its run:* what the judge misses on a unit's walks does not go with the strikes on it or the hitpoints they would take
+(`../judge_sight_20261231/README.md`), so a lesson on hitpoints is not where I now expect its word on moves to gain. The card goes to a test of size and to the long teaching first.
+
 **Why.** Where a unit goes is what the judge knows best, and even there it knows only some 13% of what the walks are worth (their truth's square). A walk is good or bad by what the enemy does to the unit and what the unit does to the enemy in the next turns. The judge is told one result a game, and has to find that in it. KataGo's networks learned
 faster by a good part once they also said who would own each point of the board at the end (https://arxiv.org/abs/1902.10565): the parts of a board tell what one result cannot.
 
@@ -898,6 +901,22 @@ What the judge does not see on the board right after a move shows in its own wor
 *One whole step in place of 125 small ones* (registered on December 31 at 17:50, before its run; four of the five sets of the trial above were read by then: there the small steps set moves apart better, by 32.2 ± 2.4 millionths of a squared result a decision as the old judge's returns tell it, and their squared errors were worse on three of the four). The judge stands still while the same lesson's gradient is summed over the same 2,000 games, but for 96 that are kept aside. Then one step is solved from it by 20 products with the lesson's own curvature plus that of the judge's words, as the policy's natural step is (`wesnoth_runs/tools/solve_moves.py`): so a change that sets moves apart as the returns ask is charged for whatever else it does to the words. The games are dealt into two halves, each with a solution of its own; what one half's promises on the other half's games is true of new games, and it sets the step's length.
 - *What decides:* the share of its promise that is true. Under 0.1, 2,000 games hold too little for this network, and more games are the remedy, not another way of stepping. Otherwise the judge that the step makes is read on the 4,900 games. *Taken* in the small steps' place if it gains as much on moves there, with a squared error no worse than 0.003 above the judge it began from.
 - *Forecast:* 0.3 of the promise is true; it gains half of what the small steps gained; the squared error does not move by more than 0.001.
+
+*Result (18:21): out by the rule, and the run does not show why.* After 20 products a half's step promises 0.178 and 0.091 on its own games and -0.049 on the other half's: nothing of it is taken, and the judge stands where it stood. On the way there:
+
+| products | a half's step promises on its own games | on the other half's |
+|---|---|---|
+| 2 | 0.021 and 0.003 | 0.007 |
+| 4 | 0.045 and 0.008 | 0.018 |
+| 6 | 0.063 and 0.016 | 0.026 |
+| 8 | 0.080 and 0.045 | 0.005 |
+| 10 | 0.092 and 0.041 | 0.023 |
+| 14 | 0.230 and 0.069 | -0.053 |
+| 20 | 0.178 and 0.091 | -0.049 |
+
+Up to six products the halves agree on four fifths or more of what they promise (0.026 against 0.032, the root of the two own promises' product). From the eighth on the solution fits the noise of its products, 16 games each, and the agreement is lost. So the rule's reading, that 2,000 games hold too little, is not shown by this run: its solver was too noisy for 20 products, as the policy's was (natural_step_20261229). What the first products found was not looked at. Most likely it is again that every word on a move is too large, since 0.57 of the words that set moves apart came true. *Not run again:* the gradient was not kept, and another run would first have to tell a smaller word from a truer one.
+
+*A note on SOAP's run, made before its result:* its start was mended at 16:47. The scales of its new axes begin with Adam's own squares turned into them, with the weight of eight steps. Before that the first steps in the input tables were up to a thousand times too long, as a look at the sizes on real gradients showed. The units' lesson measures its weight over every row since 18:08, not over drawn ones. Neither had run on the card before its change.
 
 *Leaving out turns does not pay* (16:16 to 16:21): the lessons of two halves of one game's turns, as Adam's steps see them, are alike by 0.21 ± 0.12 only (seven games), so half of a game's turns teach 0.6 of what all of them do.
 

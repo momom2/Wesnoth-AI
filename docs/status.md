@@ -159,8 +159,16 @@ where things stand.
     thousandths of the result of a move for the 3.1 of the first judge, of some 25 that a choice is worth.
   - **Its own lesson knows its errors and it hardly learns them** (2026-12-31, "The judge's own lesson knows its errors" there). Along
     six directions in the small network's weights whose worth matches have told, the returns that teach the judge come near the truth
-    where its word promises far too much. On trial: a lesson on what sets the moves drawn at a decision apart, a step that is as long
-    in every direction, and the units' fates beside the result.
+    where its word promises far too much. A lesson on what sets the moves drawn at a decision apart is out: 2,000 games of it made the
+    judge say less and tell no more (17:55), and one whole step of it, solved with its curvature, was lost in its solver's noise (18:21). On
+    trial: a step that is as long in every direction.
+  - **What it misses on a unit's walks goes with no plain fact of the board** (2026-12-31, 18:47,
+    `training/metrics/judge_sight_20261231/README.md`): not with the enemies that can strike the unit, villages, support or distances, over
+    463,000 walks. So it gets no new inputs. What teaches it to tell walks apart is more games, recent ones above all: 2.9, 3.6 and 4.1
+    thousandths after each 16,000 more.
+  - **Does a larger network take up the part of its advice that is true?** (`training/metrics/advice_and_size_20261231/README.md`,
+    registered 2026-12-31, 18:55.) Followed board by board the advice on walks and recruits is 0.6 true, along what the small network can
+    take up only 0.2. A network twice as wide takes one step by the same words, and a match tells.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
