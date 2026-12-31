@@ -835,6 +835,9 @@ Everything else is the plain lesson, and it learns nothing that holds a game's l
 
 1. *The plain lesson goes on* from the judge of 2,641 steps over the next 16,384 stored games that it has not seen (rounds 465 to 592 of the simple loop, the oldest of the 136,468). It is the first part of the long teaching. The mean of decay 0.99 is read on the 4,900 games.
    *Forecast:* the leaning under 0.01, the two words 0.115 apart, no to-and-fro (own and other eyes within 0.15 of each other), 4.6 ± 0.3 thousandths told ("1 to 6") for 3.71, the squared error 0.514 for 0.5198. **If the to-and-fro stays in the mean, this explanation is wrong.**
+   *Result (17:12): the swing is gone from the mean, so the explanation holds.* Its words on which walk come true by 0.73, 0.66, 0.64, 0.62, 0.60, 0.64, 0.64, 0.60, 0.65, 0.69, 0.65 and 0.62 at the ends and beginnings of the next six turns: no more to-and-fro between the two sides' eyes. The leaning is +0.010 to +0.017 at the next side's first word (0.045 before), nothing at the closing word; the two words lie 0.111 apart.
+   It tells **4.30 thousandths for 3.63** ("1 to 6", completed; +0.67 ± 0.16), as it is 3.38 for 2.59 (+0.79 ± 0.17), and its promises along the known directions lie 112 off the truth for 130 (`known_ways.py`). *But its squared error did not fall:* 0.5222 for 0.5198 (+0.0023 ± 0.0022): lower on the games of matches and of new plays, higher on rounds 6 and 7 of `small_quick`. The 16,384 games are the oldest of all, played by much earlier networks, and a judge that learns at a fixed rate leans towards what it read last (as I take it; not shown). So the long teaching must end on the games of today's network.
+   **Taken:** a judge is the running mean (0.99) of the weights that learn, in the teaching and in the loop (0.84.0).
 2. *The units' fates beside the result*, from the same judge over the same games, with the same means. It takes the place of the trial registered at 13:43, which had not begun. *Taken* if its mean tells more than the plain lesson's by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less.
 
 3. *A step that is as long in every direction* (registered at 16:17, before its run; `wesnoth_runs/tools/soap.py`): SOAP in Adam's place (https://arxiv.org/abs/2409.11321), from the same judge over the same games, with the same means. Adam divides each weight's gradient by its own size, and in every weight that size comes from the one direction that all boards share (the first axis holds 0.65 of a matrix's squares), so what tells boards apart is learned by small steps, and the rate cannot rise because of the swing. SOAP does the same along the axes in which each matrix's gradients vary. Its first 64 steps are Adam's; then the matrices learn at 1e-4, the rest at 3e-5 as before.
@@ -857,6 +860,7 @@ Matches have told what five directions in the small network's weights are worth.
 
 - **The returns come near the truth where the word is far off:** on the same moves they differ from the word by -98 ± 25, -5 ± 22, -108 ± 26, -72 ± 26 and -171 ± 28. In 400 to 1,600 games. So what is wrong stands plainly in the judge's lesson.
 - **It learns next to nothing of it.** After 16,000 more games the same differences are -87, +3, -82, -31 and -163. By all the draws, the promise of "which unit walks now" went from 90 to 89, 56 to 44, 90 to 81, 16 to -4 and 47 to 43, though hardly any of it is true.
+- `known_ways.py` reads all of this. By the words on all the moves drawn the judge's promise lies 139 off the truth (the root of the mean square over the five), after 16,000 more games 130.
 - *Why, as I see it (not shown):* two boards that differ by one move are nearly the same board. What sets them apart is a small part of what the judge reads, and its slope is drowned in what all boards share. So a plain lesson, which only ever sees the board after the move that was played, learns it last. More games of it are a slow way: at this pace some 100,000 to take away two thirds.
 
 So the judge is to be taught the difference itself. **The trial** (`wesnoth_runs/tools/moves_lesson.py`): beside the plain lesson, whatever a return teaches the board after the move that was played, the boards of all moves drawn at that decision are pushed the other way, each by its share. The level that they have in common drops out, and what is left is the regression of what
@@ -868,7 +872,7 @@ board against the one before it.
 - *It is out* if the squared error against the results is worse by more than 0.003.
 - *Forecast:* the misses fall by a quarter; the word as it is tells 0.3 thousandths more.
 
-(After the registration, on one game on the processor: the plain lesson's gradient is 138 times as long as the part that sets the moves apart.)
+(After the registration, on one game on the processor: the plain lesson's gradient is 138 times as long as the part that sets the moves apart. The trial's first start was ended after two minutes, before it had learned from a set: its weight had been measured through drawn rows, whose threshold is made for the plain lesson, so that their noise was measured, and came out at 13. Measured over every row it is some 70. The trial began again at 17:16, in `moves_20261231/b`. As Adam's scales see them, its steps are some three times as long as the plain lesson's.)
 
 *Leaving out turns does not pay* (16:16 to 16:21): the lessons of two halves of one game's turns, as Adam's steps see them, are alike by 0.21 ± 0.12 only (seven games), so half of a game's turns teach 0.6 of what all of them do.
 
@@ -884,9 +888,11 @@ Everything else as in the second trial: `pi_0006`, the same 1,300 games, the pre
 - *Between:* the line's lesson is chosen by what the judges' readings say.
 - *Forecast:* +28 ± 12.
 
-**Result** (played 15:19 to 15:28): 829 to 771, **+13 ± 9 Elo**, under +15. So it is no better than the completed word's step (+14 ± 9). A root nat along it is worth 21 ± 14 Elo, where the lesson promised 238 on the games it was made from. The judged player, whose judge makes the same choices one board at a time, has some 183.
+**Result** (played 15:19 to 15:28): 829 to 771, **+13 ± 9 Elo**, under +15. So it is no better than the completed word's step (+14 ± 9). A root nat along it is worth 21 ± 14 Elo. The judged player, whose judge makes the same choices one board at a time, has some 183.
 
-**What a network takes up of a lesson is what holds over many boards, and there the judge is least true.** At single boards 0.35 to 0.6 of its word on a walk comes true, along this step a tenth. What it says wrongly in the same way on every board is just what a network learns best. Which errors these are is not known. The next step from a judge's word waits for a truer judge.
+*Of the promise, half was fitted noise* (put right on December 31 at 17:18; at first the 238 stood here against the 21). On the games that the step was made from the two parts promise 238 a root nat. On 400 games of round 6 that it was not made from they promise 115 ± 5 along it, the judge's whole word 150 ± 6, and the returns that the judge is taught by 19 ± 30. So 0.18 ± 0.12 of what the judge truly says along this step came true. The completed word's second step alike: 208 on its own games, 76 ± 4 on others, truly 22 ± 14.
+
+**What a network takes up of a lesson is what holds over many boards, and there the judge is least true.** At single boards 0.35 to 0.6 of its word on a walk comes true, along this step a fifth. What it says wrongly in the same way on every board is just what a network learns best. Which errors these are is not known. The next step from a judge's word waits for a truer judge.
 
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
