@@ -231,7 +231,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.critic import beside_in, estimates_in  # noqa: E402
-from tools.early import started_early, wait_for_turn  # noqa: E402
+from tools.early import give_way, started_early, wait_for_turn  # noqa: E402
 from tools.memory_log import memory_path, read_memories  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_partial import (SAVE_MINUTES, drop_partial, partial_of, pass_identity, pass_state, peak_mb,  # noqa: E402
@@ -383,6 +383,7 @@ class GamePass:
     def __init__(self, checkpoint_path: Optional[Path], records: Dict[str, Path], device: torch.device,
                  config: GamePassConfig = GamePassConfig(), network=None):
         from tools.eval_provenance import file_sha256
+        give_way()
         pool = start_processes(config.workers)             # they load while this process does
         self.config, self.device, self.records = config, device, records
         self.checkpoint_sha256 = None if network is not None else file_sha256(checkpoint_path)

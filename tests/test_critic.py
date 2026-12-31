@@ -334,7 +334,7 @@ def test_a_pass_started_early_does_what_any_does(tmp_path, monkeypatch):
     monkeypatch.setattr(pg_game_pass, "wait_for_turn", the_critic_ends)
     prefetch = PositionLoader.prefetch
     monkeypatch.setattr(PositionLoader, "prefetch", lambda self, games: (asked.extend(games := list(games)), prefetch(self, games)))
-    monkeypatch.setenv(EARLY, "1")
+    monkeypatch.setenv(EARLY, "0")
     early = pg_game_pass.GamePass(s.played.checkpoint, records, CPU, config)
     assert waited == [sorted({g.file for group in early.groups[:2] for g in group})]
     results = [run.run() for run in (early, pg_game_pass.GamePass(s.played.checkpoint, records, CPU, config))]

@@ -41,8 +41,15 @@ def _summed(values: torch.Tensor, index: torch.Tensor, rows: int) -> torch.Tenso
     """[rows, ...]: the sum of the rows of `values` by their number in `index`,
     in order, in float32."""
     times = torch.zeros(rows, dtype=torch.int64, device=index.device).index_add_(0, index, torch.ones_like(index))
-    in_order = values.index_select(0, torch.argsort(index, stable=True))
-    return torch.segment_reduce(in_order.float(), "sum", lengths=times)
+    ends = torch.cat([times.new_zeros(1), times.cumsum(0)])
+    in_order = values.index_select(0, torch.argsort(index, stable=True)).float()
+    # `unsafe` leaves out the checks of the counts, each a number read back from the card: this thread stood still for them
+    # through most of a pass, and the card then while the thread made the next forward ready. The question asked of the
+    # stream sends the card what is queued, which it would take up at the next wait (Windows' runtime gathers launches).
+    summed = torch.segment_reduce(in_order, "sum", offsets=ends, unsafe=True)
+    if summed.is_cuda:
+        torch.cuda.current_stream(summed.device).query()
+    return summed
 
 
 class _Take(torch.autograd.Function):

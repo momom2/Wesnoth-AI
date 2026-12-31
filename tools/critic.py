@@ -74,7 +74,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from scripts.local_machine import put_in_place  # noqa: E402
 from tools.decided_games import worth  # noqa: E402
-from tools.early import wait_for_turn  # noqa: E402
+from tools.early import give_way, wait_for_turn  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
 from tools.pg_positions import RECORD_SUFFIX, read_record, replayed, start_processes  # noqa: E402
@@ -578,6 +578,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     hold_the_mode(a)
     if a.copies_in_queue:
         let_copies_run()
+    give_way()
     pool = start_processes(a.workers, _idle)            # they load while this process does
     wait_for_turn()
     a.out.mkdir(parents=True, exist_ok=True)

@@ -481,6 +481,7 @@ def write_stop(out: Path, why: str) -> None:
 
 # The tools started before their turn, by run and name: what each was asked to do, and its process.
 _early: Dict[Tuple[str, str], Tuple[tuple, subprocess.Popen]] = {}
+GIVE_WAY = 25       # s: a tool started early starts its own processes only then (tools/early.py); a part takes two minutes at least
 
 
 def start_early(out: Path, name: str, cmd: List[str], log_name: str, python: str, *, cwd: Path = REPO,
@@ -496,7 +497,7 @@ def start_early(out: Path, name: str, cmd: List[str], log_name: str, python: str
         f.write(f"\n---- {time.strftime('%Y-%m-%d %H:%M:%S')} started early: {' '.join(full)}\n")
         f.flush()
         p = subprocess.Popen(full, cwd=cwd, stdin=subprocess.PIPE, stdout=f, stderr=subprocess.STDOUT,
-                             env={**tool_env(cmd, serialize), EARLY: "1"})
+                             env={**tool_env(cmd, serialize), EARLY: str(GIVE_WAY)})
     left = _early.pop((str(out), name), None)
     _early[str(out), name] = ((full, cwd, serialize), p)
     if left is not None:

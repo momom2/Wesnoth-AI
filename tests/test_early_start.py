@@ -67,6 +67,17 @@ def test_a_tool_asked_for_otherwise_or_ended_starts_as_ever(tmp_path, tool):
     assert "started early" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
 
 
+def test_a_tool_started_early_gives_way_before_it_starts_processes(monkeypatch):
+    from tools import early
+    waits = []
+    monkeypatch.setattr(early.time, "sleep", waits.append)
+    monkeypatch.setenv(early.EARLY, str(lm.GIVE_WAY))
+    early.give_way()
+    monkeypatch.delenv(early.EARLY)
+    early.give_way()
+    assert waits == [lm.GIVE_WAY, 0]
+
+
 def test_a_tool_whose_turn_never_comes_ends(tmp_path, tool):
     """The runner ends those that wait; and one whose runner is gone, its input closed, ends by itself."""
     ended = _waiting(tmp_path, tool, "a")
