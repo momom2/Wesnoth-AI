@@ -676,6 +676,22 @@ It has learned from some 26,000 games of these lines. The first 32 rounds of `sm
 - *Taken as the judge* if it tells more by two standard errors of the difference, or if its squared error is lower by 0.005 or more and it tells no less.
 - *Forecast:* 0.02 ± 0.01 lower in squared error (0.518 on the fixed set now), 0.5 ± 0.4 more told.
 
+### The judge learns what each move changed (registered on December 31 at 13:24, before its run)
+
+**Why.** Which unit walks now, whether to recruit and whether to end the turn make up 73% of the square of the judge's word on a move, and hardly any of it comes true (the table above). The judge is taught who is winning on each board. Its error there is ten times what a move is worth, and it is much the same before a move and after it, as is the luck of
+the game that follows. So the judge also learns the *change*: its estimate on the board after a decision less that on the board before it, against what came later less its estimate before. The level of the position drops out. For choosing a move only the order of the boards counts, and learning their levels alone can spoil it (Weaver and Baxter,
+https://arxiv.org/abs/2512.08855, who set it beside Bertsekas's differential training). It needs no drawn moves, so every stored game can teach it, and nothing is fitted beside the network.
+
+**How.** For each decision whose turn goes on or is read as over: ((G - v) - (w' - w))², where w and w' are the estimates before and after, v is w held still and G the λ-return from the board after, at λ 0.9. Their sum has the weight 16 beside the cross-entropy's sum: one over twice the square of what such changes scatter by, about 0.18. A reading of 512 games
+before the run says how long the two gradients are; if one is more than twice the other the weight is set to make them alike.
+
+**The run.** The same 16 rounds of `small_fifth` in the same order, from the same judge, as the plain lesson above.
+
+**What decides,** on games that neither has learned from, by the words two to six turns later, at the decisions with no fight among the draws:
+- *Taken* if its word as it is tells at least what the plainly taught judge's completed word tells, less one standard error of the difference: then the nine numbers of `completed.py` fall away. Or if its completed word tells more by two standard errors.
+- *Not taken* if its squared error against the results is worse by more than 0.005.
+- *Forecast:* the false parts shrink to a third of their size, and the word as it is tells some 4 thousandths.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
