@@ -1,8 +1,8 @@
 """Moves drawn beside the one played, and weighed with it: the play logs them
 (tools/decision_log.py), the simulator says where each leads
-(`WesnothSim.led_to`), the critic reads those boards (tools/critic.py), and the
-pass weighs every move of a decision against the mean of them all
-(`pg_loss.weights_beside`)."""
+(`WesnothSim.led_to`) and on which board the turn then ends
+(tools/finished_turns.py), the critic reads those boards (tools/critic.py), and
+the pass weighs each move against the one played (`pg_loss.weights_beside`)."""
 from __future__ import annotations
 
 import dataclasses
@@ -162,63 +162,56 @@ def _same_rows(a, b):
         np.testing.assert_array_equal(getattr(a, field.name), getattr(b, field.name), err_msg=field.name)
 
 
-def test_the_critic_reads_what_each_drawn_move_leads_to_right_behind_its_decision(monkeypatch):
-    """One board a move, a fight one for each time it was drawn, no two of them with the same dice, and none for the move played
-    but a fight; the game's own readings are those of the game without draws."""
-    from tools.critic import boards_beside, open_game, open_view
+def test_the_critic_reads_where_the_turn_ends_with_each_drawn_move(monkeypatch):
+    """One board a move, a fight one for each time it was drawn but where it has the dice of an order of the turn's; none for the
+    move played, nor where the end of the turn was; the game's own readings are those of the game without draws."""
+    from tools.critic import open_game, open_view, side_turns
+    from tools.finished_turns import exchanged, order_of
     from tools.pg_positions import replayed
-    s, kinds, unlike = beside_games(), Counter(), 0
+    s, kinds = beside_games(), Counter()
     monkeypatch.setattr("tools.critic.whole_turn", lambda raws, near: SimpleNamespace(raws=raws, decisions=len(raws)))
     for name, path in s.records.items():
         rec = _read(path)
         decisions, game = decisions_of(rec), open_game(path, s.ck)
         plain = open_game(s.played.records[name], s.ck)
         assert game.decisions == plain.decisions and game.side_of.tolist() == plain.side_of.tolist()
-        assert [len(x) for x in game.lines] == [t.decisions for t in plain.turns]
+        assert [len(x) for x in game.lines] == [t.decisions - (i == len(plain.turns) - 1) for i, t in enumerate(plain.turns)]
         for turn, line, alone in zip(game.turns, game.lines, plain.turns):
             for a, b in zip(line, alone.raws):
                 _same_rows(turn.raws[a], b)
-        raws, places = [r for t in game.turns for r in t.raws], dict(game.drawn.read.tolist())
-        own = np.concatenate([a + x for a, x in zip(np.cumsum([0, *(t.decisions for t in game.turns)]), game.lines)])
-        own = own[np.cumsum([1] * game.decisions) - 1 + np.repeat(np.arange(len(game.turns)), [
-            len(x) - (i < len(game.turns) - 1) for i, x in enumerate(game.lines)])]              # each decision's own reading
-        move = 0
+        _same_rows(game.turns[-1].raws[game.stopped], plain.turns[-1].raws[-1])
+        raws, found = [r for t in game.turns for r in t.raws], {}
+        for at, move in game.drawn.read.tolist():
+            found.setdefault(move, []).append(raws[at])
+        first = np.cumsum([0, *(len(d.beside) for d in decisions)])
+        assert game.drawn.at.tolist() == [i for i, d in enumerate(decisions) for _ in d.beside] and not game.drawn.won.any()
+        assert game.drawn.boards.tolist() == [len(found.get(m, ())) for m in range(first[-1])]
+        last, orders, held = {t[-1] for t in side_turns(decisions)}, [], []
         for i, cs in replayed(rec, decisions):
-            before, boards = cs.state_key(), list(boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", s.how)
-                                                  if decisions[i].beside else ())
-            assert cs.state_key() == before
-            behind = [k for k in range(own[i] + 1, own[i] + 1 + len(boards))]
-            assert [places[k] - move for k in behind] == [m for m, _ in boards]
-            for k, (_, board) in zip(behind, boards):
-                _same_rows(raws[k], board)
-            count = Counter(m for m, _ in boards)
-            for m, b in enumerate(decisions[i].beside):
-                here = b[:4] == decisions[i].action
-                assert game.drawn.at[move + m] == i
-                assert game.drawn.boards[move + m] == count[m] == (b[4] if b[1] == KIND_ATTACK else int(not here))
-                kinds[b[1], here] += 1
-                if b[1] == KIND_END_TURN and not here:
-                    _same_rows(next(x for at, x in boards if at == m), open_view(cs, over=True, **s.how))
-                if b[1] == KIND_ATTACK and b[4] > 1:
-                    unlike += len({x.unit_feats.tobytes() for at, x in boards if at == m}) > 1
-            move += len(decisions[i].beside)
-        assert move == len(game.drawn.at) and not game.drawn.won.any()
+            d, here = decisions[i], first[i]
+            held.append((i, len(orders), cs.fork()))
+            if not d.refused:
+                orders.append(order_of(cs.core, rec["commands"][d.cmd], d.side))
+            for m, b in enumerate(d.beside):
+                kinds[b[1], b[:4] == d.action] += 1
+                if d.kind == KIND_END_TURN or b[:4] == d.action:
+                    assert here + m not in found
+                elif b[1] == KIND_END_TURN:
+                    board, = found[here + m]
+                    _same_rows(board, open_view(cs, over=True, **s.how))
+            if i not in last:
+                continue
+            for j, begun, board in held:
+                want = {}
+                if decisions[j].beside and decisions[j].kind != KIND_END_TURN:
+                    for m, core, _ in exchanged(board, orders[begun:], rec["scenario_id"], decisions[j], f"{name} {j}", s.how):
+                        want.setdefault(first[j] + m, []).append(open_view(core, over=True, **s.how))
+                for m, boards in want.items():
+                    assert len(boards) == len(found[m])
+                    for x, y in zip(found[m], boards):
+                        _same_rows(x, y)
+            orders, held = [], []
     assert {(KIND_ATTACK, False), (KIND_MOVE, False), (KIND_MOVE, True), (KIND_RECRUIT, False), (KIND_END_TURN, False)} <= set(kinds)
-    assert unlike > 0
-
-
-def test_a_drawn_fight_that_ends_the_game_counts_as_its_result():
-    from helpers.parity_games import FACTION_IDS, vocab_of
-    from tools.critic import boards_beside
-    from tools.preencode_sequences import ENCODING
-    cs, _ = _duel(hp=(1, 1))
-    how = {"types": vocab_of(["Spearman"]), "factions": FACTION_IDS, "unit_row_version": 3}
-    seen = cs.encode_raw(type_to_id=how["types"], faction_to_id=FACTION_IDS, unit_row_version=3, **ENCODING)
-    actor, target = ([(p.x, p.y) for p in at].index(xy) for at, xy in ((seen.unit_positions, (3, 3)), (seen.hex_positions, (3, 4))))
-    fight = (actor, KIND_ATTACK, target, 0)
-    boards = list(boards_beside(cs, "", SimpleNamespace(action=fight, beside=((*fight, 40),)), "g", how))
-    said = Counter(b for _, b in boards if isinstance(b, float))
-    assert [m for m, _ in boards] == [0] * 40 and set(said) == {1.0, -1.0} and said[1.0] > said[-1.0]
 
 
 # ---- the pass ----------------------------------------------------------------------------------------------------
@@ -232,44 +225,43 @@ def judged(tmp_path_factory):
     return out
 
 
-def _weights(judged, records, z, lam, edges):
-    """For the turn walk's own reference: each decision's moves with their weights, straight from the definition: every one of
-    the 1 + M draws against the mean of them all, over M."""
-    from tools.critic import beside_in, estimates_in
+def _weights(judged, records, edges):
+    """For the turn walk's own reference: each decision's moves with their weights, straight from the definition: the policy
+    gradient by two draws, the move played and another, by the boards that the turn ends on, the mean over the others drawn. Of the
+    pairs that hold the turn's end only those where it was the one drawn count, twice."""
+    from tools.critic import beside_in
     from wesnoth_ai.pg_loss import own_turns, with_edge
-    said, beside = estimates_in(judged), beside_in(judged)
+    beside = beside_in(judged)
 
     def weigh(game, side, rows):
         sign, decisions = (1.0 if side == 1 else -1.0), decisions_of(_read(records[game]))
-        (before, after), (at, others) = said[game].astype(float) * sign, beside[game]
-        others = others.astype(float) * sign
+        at, others, ended = beside[game]
+        others, ended = others.astype(float) * sign, ended.astype(float) * sign
         if game in edges:
             mine = [i for i, d in enumerate(decisions) if d.side == side]
             turn = np.array(own_turns(mine))[np.maximum(np.searchsorted(mine, np.arange(len(decisions)), side="right") - 1, 0)]
-            before, after = (np.array(with_edge(x, turn, edges[game])) for x in (before, after))
-            others = np.array(with_edge(others, turn[at], edges[game]))
-        after[-1] = z[(game, side)]
+            ended, others = np.array(with_edge(ended, turn, edges[game])), np.array(with_edge(others, turn[at], edges[game]))
         out = []
         for p in rows:
-            i = p.index
-            played = before[i] + sum(lam ** (j - i) * (after[j] - before[j]) for j in range(i, len(decisions)))
-            draws = [(p.action, played)] + [(b[:4], q) for b, q in zip(decisions[i].beside, others[at == i]) for _ in range(b[4])]
-            mean = sum(q for _, q in draws) / len(draws)
-            out.append([(a, (q - mean) / max(len(draws) - 1, 1)) for a, q in draws])
+            i, by = p.index, []
+            draws = [(b[:4], q) for b, q in zip(decisions[i].beside, others[at == i]) for _ in range(b[4])]
+            for a, q in draws:
+                count = 1.0 if KIND_END_TURN not in (p.action[1], a[1]) else 0.0 if p.action[1] == KIND_END_TURN else 2.0
+                half = count * (ended[i] - q) / 2 / len(draws)
+                by += [(p.action, half), (a, -half)]
+            out.append(by or [(p.action, 0.0)])
         return out
     return weigh
 
 
-@pytest.mark.parametrize("lam", [0.0, 0.6])
-def test_the_pass_weighs_every_drawn_move_against_the_mean_of_them_all(judged, lam):
+def test_the_pass_weighs_each_drawn_move_against_the_one_played(judged):
     from test_pg_game_pass import _flat
     from test_turn_walk import _pass, _reference
     s = beside_games()
-    settings = dict(lam=lam, critic_estimates=str(judged))
+    settings = dict(lam=0.6, critic_estimates=str(judged))
     whole = _pass(s.played, s.records, streams=8, group_decisions=10 ** 6, **settings)
     names = whole["names"]
-    weigh = _weights(judged, s.records, s.z, lam, {})
-    want = _flat(_reference(s.played, s.records, s.z, weigh), names)
+    want = _flat(_reference(s.played, s.records, s.z, _weights(judged, s.records, {})), names)
     got = _flat(whole["total"], names)
     near = dict(rtol=2e-4, atol=2e-6 * float(want.abs().max()))
     assert want.norm() > 0 and torch.allclose(got, want, **near)
@@ -277,6 +269,21 @@ def test_the_pass_weighs_every_drawn_move_against_the_mean_of_them_all(judged, l
     # Every turn in a forward of its own: some hold several moves a decision, some do not.
     split = _pass(s.played, s.records, rows=1, streams=8, recompute=True, **settings)
     assert torch.allclose(_flat(split["total"], names), got, **near)
+
+
+def test_the_gain_of_the_turn_as_it_was_played_falls_out():
+    """Pairs of a law's draws, one played and one drawn, where the turn as it was played reads better than any other by a gain of
+    its own: what they tell on average is the policy gradient, nothing for moves that are equally good."""
+    from wesnoth_ai.pg_loss import weights_beside
+    law, gain = np.array([0.6, 0.3, 0.1]), 0.07
+    for good in (np.zeros(3), np.array([0.0, 0.2, -0.1])):
+        told = np.zeros(3)
+        for played in range(3):
+            for other in range(3):
+                own = good[played] + gain
+                w = weights_beside(own, [own if other == played else good[other]], [1], [False])
+                np.add.at(told, [played, other], law[played] * law[other] * np.array(w))
+        np.testing.assert_allclose(told, law * (good - law @ good), atol=1e-12)
 
 
 def test_a_decisions_weights_sum_to_nought_and_know_the_opponent(judged, tmp_path):
@@ -294,7 +301,7 @@ def test_a_decisions_weights_sum_to_nought_and_know_the_opponent(judged, tmp_pat
     result.write_text(json.dumps({**json.loads(result.read_text(encoding="utf-8")), "checkpoint_sha256_b": "0" * 64}), encoding="utf-8")
     run = GamePass(s.played.checkpoint, records, CPU, GamePassConfig(lam=0.6, opponent_edge=True, critic_estimates=str(judged)))
     assert list(run.edges) == [game] and abs(run.edges[game]) > 0.01
-    weigh, several = _weights(judged, records, {(g.file, g.side): x for g, x in run.z.items()}, 0.6, run.edges), 0
+    weigh, several = _weights(judged, records, run.edges), 0
     for side in run.sides:
         rows = run.loader.side(side.file, side.side)
         for p, w, by_hand in zip(rows, run._weights(side, rows), weigh(side.file, side.side, rows)):
