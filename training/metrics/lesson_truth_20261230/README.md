@@ -488,3 +488,19 @@ its law has changed; fights and recruits that both have get the same dice. Each 
 **The way of rounds 7 to 11 is a fourth direction of known worth: 24 ± 5 Elo a root nat** (903 to 697 forward against back; 0.94 and 0.78 nats on 400 new games). On 800 new games of round 6's network the finished turns promise +188 ± 7 there, the moves played alone, which need no exchange, +78 ± 20, and the results +303 ± 126. So two faults stand one behind the other: **the exchange adds some
 110, and the judge's word on the turn's end itself some 54 ± 21** (along the other three: +107 ± 21, -68 ± 22, +46 ± 21).
 
+### Is the judge's first word truer when a turn is taught by its own end? (registered on December 31, 08:42, before its reading)
+
+**Why.** The word right after a move would be the best lesson: eight drawn moves can be weighed at every decision, and none of them carries the luck of the turn's rest. But it credits a move in full that would mostly have been made later in the turn anyway. To learn that, the judge has to tell differences of 25 thousandths, and what it is taught by, the
+returns over whole turns, swings by several hundred. On the board on which the same turn ends its own word swings by some 60.
+
+**The new teaching.** Every reading of a turn is taught the judge's own word on the board on which that turn ended. That word counts as much as all of its turn's decisions together, and it is taught the return over the turns that follow (the opening word of the next turn, and a share of 0.88 of what the return says from there on). A game's last turn is
+taught the result. The old teaching is `tools/critic.py`'s with λ 0.95 a decision.
+
+**The comparison.** Both teachings start from the judge that all of these readings used, and go once over the same 2,500 games (rounds 7 to 11 of `small_quick`), with the same rate and 16 games a step. Then each reads the boards right after the moves of round 2's step, and its word on the 12,000 pairs is held against the three playings on together.
+Of the present judge's word 0.298 ± 0.052 is true there (one unit's moves 0.51 ± 0.10, two units' 0.22 ± 0.05), and it tells 0.15 ± 0.05 of the truth's square.
+
+*What decides:* the new teaching is taken if its word tells at least 1.3 times as much of the truth's square as the old teaching's, and its squared error on the 800 games is at most 0.01 higher. *Forecast:* two units' share from 0.22 to 0.4, and 1.5 times as much of the truth. *If it does not:* the old teaching stays, and the word at the turn's end is
+looked at first.
+
+*Tried before:* a first run took its steps inside a game, over some 2,000 readings each. The walk goes from the last turn to the first, so each step learned from one stage of the games alone, and the squared error rose from 0.53 to 0.90 within 500 games. It was ended; steps are over whole games again.
+
