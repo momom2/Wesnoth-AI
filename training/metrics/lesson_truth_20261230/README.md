@@ -396,3 +396,13 @@ and are read behind the finished turn's own. Put through this unchanged, a turn 
 4. for moves, what the results tell from its word: nothing beyond two errors.
 
 If all four hold, round 6 learns from it by departure 7 of the line.
+
+*A flaw found at 04:16, before any of the directions was read* (`bonus` in the session's scratch). The turn as it was played reads better than the same turn with a drawn move exchanged by **12.9 ± 0.3 thousandths** on average (against a drawn move of the same unit 17.4 ± 0.4, of another unit 14.3 ± 0.3; against the same fight with other dice 3.0 ± 0.4), where moves drawn from one law should
+read the same on average. It is the fit of the later moves to the one that was made. The registration's "adds noise, and favours no move" is wrong where a drawn move is the one played: it shares the gain of the turn that fits it, the more often the likelier it is. All the draws weighed against each other would so push every law to be sharper.
+
+*What cancels it:* only the pairs of the move played with each drawn one. That one is played and the other drawn is as likely as the reverse, so on average the gain falls out but for half the difference of the two moves' own; the drawn moves are not weighed against each other. Where the end of the turn was drawn, its board is exact, and so is that of the move played; where the end was played,
+the drawn move's turn lacks all that would have followed it. So of these two orders only the first counts, twice. The weights: a drawn move (S_j - S_0) / 2M, the move played the rest, so that they sum to nought.
+
+*Test 4 failed by its letter:* the results tell +0.19 ± 0.07 more of a move than its word (asked: within two errors). It says less than it was to say: its x holds the gain above.
+
+**So tests 1 to 3 are read with both weighings, and the pairs' one decides** (written at 04:17).
