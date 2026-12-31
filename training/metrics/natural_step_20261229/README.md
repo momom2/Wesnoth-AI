@@ -463,8 +463,12 @@ the games of the round before are such: one step older, already on the disk, at 
 
 *The test* (`own_states.py`): round 6's 2,000 games in four parts of 500, as the line's rounds are now. Each part goes through the pass
 by itself, and the step is solved twice from its gradient, ten products each: as until now (100 past selves' sides, then own ones of the part), and over the network's
-own sides in the part after the next. Both steps are brought to a KL of 0.05 on 96 own sides of yet another part, which neither the gradient nor a product has
+own sides in the part after the next. Both steps are brought to a KL of 0.05 on 64 own sides of yet another part, which neither the gradient nor a product has
 seen, and read by the gradients of the other parts. *What decides:* fresh over others, the slopes' ratio. Two parts first: at a mean of 1.05 or more
 with both over 1 the round before's games are taken, at a mean under 1 the way until now stays; between, the other two parts are run
 and the mean of four decides at 1.03. *My forecast:* 1.05 ± 0.05. If they are taken, a KL asked is one on own decisions from then on.
 (*As first written* the second solution took own sides of the same part, forgetting what December 29 had read.)
+
+*Seen in round 7,* the first of 500 games: what the products tell of the solution should only grow with each, and it went 0.56, 1.68, 3.73, 4.45, 4.67, then 3.01, 3.64, 3.46, 3.66, 5.29. The fall comes with the sixth product, the first over the network's own sides in the round's games: 100 past selves' sides are enough for five.
+
+*Read besides, without deciding anything:* each solution as it was after two, four and seven products, since a round of 500 games may need fewer than ten; they cost a sixth of its time.
