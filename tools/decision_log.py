@@ -29,9 +29,11 @@ merged log as its `decisions` field (tools/game_record.py). An entry:
                  the legal list's order
     v            the value head's expectation, in the deciding side's frame
     beside       only of a player asked for it (`log_beside`): more draws
-                 from that law, [actor, kind, target, weapon, how often] of
-                 each action drawn; empty where every one was the action
-                 played (`drawn_beside`)
+                 from that law among the actions like the one played, the
+                 same unit's walks or the recruits, [actor, kind, target,
+                 weapon, how often] of each action drawn; empty where every
+                 one was the action played, and for a fight or an end of the
+                 turn (`drawn_beside`)
 
 While a game runs, each entry also carries `_at`, the length of the
 command list when the decision was made: the decision emitted nothing
@@ -101,12 +103,20 @@ def decision_entry(*, side: int, at: int, actor: np.ndarray, kind: np.ndarray, t
 
 def drawn_beside(actor: np.ndarray, kind: np.ndarray, target: np.ndarray, weapon: np.ndarray, prior: np.ndarray,
                  pick: int, times: int, rng: np.random.Generator) -> List[List[int]]:
-    """`times` more draws from the law of a legal list (compact arrays), none
-    of them played: [actor, kind, target, weapon, how often] of each action
-    drawn, in the list's order. Empty where every one is the action played,
-    at index `pick`: such a decision has nothing to weigh it against."""
-    q = np.cumsum(np.asarray(prior, dtype=np.float64))
-    at = np.minimum(np.searchsorted(q, rng.random(times) * q[-1], side="right"), len(q) - 1)
+    """`times` more draws from the law of a legal list (compact arrays) among
+    the actions like the one played, at index `pick`, none of them played:
+    beside a walk the walks of its unit, beside a recruit the recruits. So
+    they say where a unit goes and what is recruited, never which unit acts
+    now: another one can still act later in the turn. [actor, kind, target,
+    weapon, how often] of each action drawn, in the list's order. Empty
+    where every one is the action played, and beside a fight or an end of the
+    turn: such a decision has nothing to weigh it against."""
+    if kind[pick] not in (KIND_MOVE, KIND_RECRUIT):
+        return []
+    like = (kind == kind[pick]) & ((actor == actor[pick]) | (kind == KIND_RECRUIT))
+    q = np.cumsum(np.where(like, np.asarray(prior, dtype=np.float64), 0.0))
+    at = np.searchsorted(q, rng.random(times) * q[-1], side="right")
+    at = np.minimum(at, np.flatnonzero(like)[-1])
     drawn, often = np.unique(at, return_counts=True)
     if len(drawn) == 1 and drawn[0] == pick:
         return []

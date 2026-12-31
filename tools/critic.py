@@ -24,23 +24,30 @@ estimates that a turn learns from have just been read, by the same weights: a
 forward and a backward a turn, as tools/turn_walk.py `walk_back` does for the
 policy.
 
-Where the play drew more moves beside the one it made (tools/decision_log.py,
-`beside`), the simulator takes the turn again with each of them in that one's
-place (tools/finished_turns.py), and the critic reads the boards on which it then
-ends, behind the one on which it did end: its word on a board does not count on
-the moves that are still to come in the turn. Of those readings it learns nothing:
-no game went on from there.
+**The critic is the running mean of the network that learns** (`Critic.mean`,
+--average; Polyak and Juditsky 1992). What all boards have in common is moved by all
+weights at once, so each step overshoots there and the next ones bring it back: how
+much better every reader finds its own side swings with a period of some six steps,
+and a network that is stopped keeps the swing of that moment
+(training/metrics/lesson_truth_20261230/README.md, "The judge's teaching rings").
 
-The program goes over stored games, one named set of folders after the other and
-each set's games in a drawn order, a step of Adam every --step-games games. What
-it reads before and after each decision of a game and of the turns' ends, before the
-step that the game is part of, it writes to RUN/NAME.npz (`estimates_in`,
-`beside_in`): a critic's word on a game never comes from that game's own result. By those the learning pass weighs a
-round's decisions (tools/pg_game_pass.py --critic-estimates;
-scripts/simple_loop_local.py --critic runs both). A set marked `read:` is read and
-not taught. RUN/critic.pt and state.pt, its optimizer's, are written after each
-set, right before the set's own file gets its name, and a set whose file stands is
-not gone over again.
+Where the play drew more moves beside the one it made (tools/decision_log.py,
+`beside`), the simulator plays each of them on that decision's board and the critic
+reads what it leads to, right behind that board and by the same words as after a
+move that was played (`boards_beside`). It learns nothing from those boards: no
+game went on from there.
+
+The program goes over stored games, one named set of folders after the other. A set
+marked `read:` is read by the critic, the moves drawn beside too, and what it says
+before and after each decision goes to RUN/NAME.npz (`estimates_in`, `beside_in`). By
+those the learning pass weighs a round's decisions (tools/pg_game_pass.py
+--critic-estimates). Any other set is learned from, its games in a drawn order, a step
+of Adam every --step-games games; its file holds what the learning network read of a
+game before the step that the game is part of. scripts/simple_loop_local.py --critic
+reads each round's games first and then learns from them: so a critic's word on a game
+never comes from that game's own result. RUN/critic.pt, the critic, and state.pt, what
+its learning goes on from, are written after each set learned from, right before the
+set's own file gets its name, and a set whose file stands is not gone over again.
 """
 from __future__ import annotations
 
@@ -54,6 +61,7 @@ import sys
 import time
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Deque, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
@@ -66,7 +74,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from scripts.local_machine import put_in_place  # noqa: E402
 from tools.decided_games import worth  # noqa: E402
-from tools.finished_turns import exchanged, finish, order_of  # noqa: E402
 from tools.early import wait_for_turn  # noqa: E402
 from tools.pg_adam_step import BETA1, BETA2, EPS  # noqa: E402
 from tools.pg_loss_scale import LossScale  # noqa: E402
@@ -78,7 +85,7 @@ from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E40
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
-from wesnoth_ai.server_priors import KIND_END_TURN  # noqa: E402
+from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
@@ -91,23 +98,19 @@ log = logging.getLogger("critic")
 class Drawn:
     """The moves that the play drew beside those it made, in the log's order, and where they are read."""
     at: np.ndarray                      # int32 [moves]: the decision that each was drawn at
-    boards: np.ndarray                  # int32 [moves]: the boards that stand for it; 0: it is the one played, and the turn ended as it did
-    won: np.ndarray                     # float32 [moves]: side 1's results of those boards on which the game is over, added up
-    read: np.ndarray                    # int32 [the others, 2]: which of the game's readings each is, and which move it is of
+    read: np.ndarray                    # int32 [moves]: which of the game's readings is of the board it leads to; -1: it is the one played
 
 
 @dataclass
 class OpenGame:
     """A stored game read without fog, a turn of a side after the other. A
-    turn's readings: one before each of its decisions, behind it that of the
-    same board with the turn over where its end was drawn beside the move
-    played, then the one on which the turn ended, and those on which it would
-    have ended with each other move that was drawn."""
+    turn's readings: one before each of its decisions, behind it those of the
+    moves drawn beside the one played, and, if the game goes on after the
+    turn, one once it is over."""
     name: str
     turns: List[TurnRows]
-    lines: List[np.ndarray]             # which of each turn's readings stand between the changes of the game as it was played
+    lines: List[np.ndarray]             # which of each turn's readings are of the game as it was played
     drawn: Drawn
-    stopped: int                        # the last turn's reading of the board that the game stopped on, none of its `lines`; -1: a leader died
     sides: List[int]                    # whose turn each is
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
@@ -122,27 +125,19 @@ class OpenGame:
         last = len(self.turns) - 1
         return np.repeat(self.sides, [len(x) - (i < last) for i, x in enumerate(self.lines)]).astype(np.int8)
 
-    def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
-        decision, where the game's result follows the last; [decisions], that of the board on which the decision's turn ended, or
-        the result where a leader died in it; [moves], that of the board on which it would have ended with each move drawn
-        beside, the mean over its boards)."""
-        line, last = [r[x] for r, x in zip(read, self.lines)], len(read) - 1
-        ends = [r[-1] for r in line[:-1]] + [self.z if self.stopped < 0 else read[-1][self.stopped]]
-        ended = np.repeat(ends, [len(r) - (i < last) for i, r in enumerate(line)])
+        decision, where the game's result follows the last; [moves], that right after each move drawn beside)."""
+        line, last, d = [r[x] for r, x in zip(read, self.lines)], len(read) - 1, self.drawn
         said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
                          np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
-        d = self.drawn
-        total = d.won + np.bincount(d.read[:, 1], np.concatenate(read)[d.read[:, 0]], minlength=len(d.at))
-        return said.astype(np.float32), ended.astype(np.float32), \
-            np.where(d.boards > 0, total / np.maximum(d.boards, 1), ended[d.at]).astype(np.float32)
+        return said.astype(np.float32), np.where(d.read >= 0, np.concatenate(read)[d.read], said[1][d.at]).astype(np.float32)
 
 
 def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False):
     """The board of `cs` as the side to move would see it with the fog off,
     the other side's faction told: a RawEncoded without masks. `over`: as the
-    end of its turn leaves it, with nothing more that a unit of its could do and
-    no word of the recruits that were refused in it.
+    end of its turn leaves it, with nothing more that a unit of its could do.
     None keeps its moves, one that never moved neither, though they were the
     only sign that it will rest: with them a turn that was ended early reads
     as one that still goes on, and its board as better than it is
@@ -152,7 +147,6 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     at = fork.core.globals_export()
     fork.core.set_globals({**at, "fog_on": False})
     if over:
-        fork.core.set_recruit_rejected([])
         for u in fork.core.units_export():
             if u["side"] == at["current_side"]:
                 fork.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
@@ -160,6 +154,23 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     told = np.zeros_like(raw.their_faction_probs)
     told[raw.their_faction_id] = 1.0
     return dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
+
+
+def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict) -> Iterator[Tuple[int, object]]:
+    """(which of the moves drawn beside `decision`'s, the board that it leads to as `open_view` reads it by `how`), but for the
+    move that was played: its board is what came. A recruit's traits are drawn anew. Only walks and recruits are drawn beside
+    (tools/decision_log.py), and neither ends a game."""
+    from tools.wesnoth_sim import WesnothSim
+    actor, kind, target, weapon, often = np.array(decision.beside, dtype=np.int32).T
+    if not np.isin(kind, (KIND_MOVE, KIND_RECRUIT)).all():
+        raise ValueError(f"{name}: a fight or an end of the turn was drawn beside: a record from before version 0.84")
+    drawn = CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=often)
+    seen = cs.encode_raw(type_to_id=how["types"], faction_to_id=how["factions"], masks=False,
+                         unit_row_version=how["unit_row_version"], **ENCODING)       # as its player sees it: the indices are its own
+    sim = WesnothSim.on_core(cs.fork(), scenario_id)
+    for move, (*action, _) in enumerate(decision.beside):
+        if tuple(action) != decision.action:
+            yield move, open_view(sim.led_to(compact_action(drawn, move, seen), f"{name} {move}")[0], **how)
 
 
 def side_turns(decisions: Sequence[Decision]) -> List[range]:
@@ -170,56 +181,30 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
-def open_game(path: Path, checkpoint: Dict) -> OpenGame:
-    """The game record at `path` as the network of `checkpoint` reads it."""
+def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
+    """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`."""
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
            "unit_row_version": int(checkpoint["unit_row_version"])}
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
-    ends = {t[-1] for t in turns}
+    ends = {t[-1] for t in turns[:-1]}
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
-    first, stopped = 0, -1                                                    # the turn's first reading, among the game's
-    at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(d.beside or ()) for d in decisions])
-    boards, won, found = np.zeros(len(at), np.int32), np.zeros(len(at), np.float32), []
-    orders, drawn = [], []                                                    # the turn's, and its decisions with moves drawn beside
-
-    def stands_for(move: int, cs, winner: Optional[int] = None) -> None:
-        boards[move] += 1
-        if winner is not None:
-            won[move] += {1: 1.0, 2: -1.0}.get(winner, 0.0)
-        else:
-            found.append((first + len(read[-1]), move))
-            read[-1].append(open_view(cs, over=True, **how))
-
+    first = 0                                                                 # the turn's first reading, among the game's
+    at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(beside and d.beside or ()) for d in decisions])
+    led = np.full(len(at), -1, np.int32)
     for i, cs in replayed(rec, decisions):
-        d, begun = decisions[i], len(orders)
         lines[-1].append(len(read[-1]))
         read[-1].append(open_view(cs, **how))
-        if d.beside and d.kind != KIND_END_TURN:            # what would have followed another move than the turn's end, nobody knows
+        if beside and decisions[i].beside:
             of = int(np.searchsorted(at, i))
-            drawn.append((of, d, begun, cs.fork(), f"{name} {i}"))
-            for move, b in enumerate(d.beside):
-                if b[1] == KIND_END_TURN:
-                    stands_for(of + move, cs)
-        if not d.refused:
-            orders.append(order_of(cs.core, rec["commands"][d.cmd], d.side))
-        if i not in ends:
-            continue
-        board = cs.fork()
-        winner = finish(board, orders[begun:], d.side, rec["scenario_id"])
-        if winner is None:
-            if i < len(decisions) - 1:
-                lines[-1].append(len(read[-1]))
-            else:
-                stopped = len(read[-1])
-            read[-1].append(open_view(board, over=True, **how))
-        for of, d, begun, board, salt in drawn:
-            for move, core, winner in exchanged(board, orders[begun:], rec["scenario_id"], d, salt, how):
-                stands_for(of + move, core, winner)
-        orders, drawn = [], []
-        if i < len(decisions) - 1:
+            for move, board in boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how):
+                led[of + move] = first + len(read[-1])
+                read[-1].append(board)
+        if i in ends:
+            lines[-1].append(len(read[-1]))
+            read[-1].append(open_view(cs, over=True, **how))
             first += len(read[-1])
             read.append([])
             lines.append([])
@@ -227,8 +212,7 @@ def open_game(path: Path, checkpoint: Dict) -> OpenGame:
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
                     turns=[whole_turn(raws, int(checkpoint["turn_form"])) for raws in read],
                     lines=[np.array(x) for x in lines],
-                    drawn=Drawn(at, boards, won, np.array(found, dtype=np.int32).reshape(-1, 2)), stopped=stopped,
-                    logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], dtype=np.float32))
+                    drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
 
 
 def _idle() -> None:
@@ -236,19 +220,19 @@ def _idle() -> None:
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
 
 
-def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor],
+def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64) -> Iterator[OpenGame]:
-    """The games of `paths` in their order, built by `pool` (None: here) at most `ahead` before they are asked for."""
+    """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint[k] for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form")}
     if pool is None:
-        yield from (open_game(path, what) for path in paths)
+        yield from (open_game(path, what, beside) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(open_game, path, what))
+                waiting.append(pool.submit(open_game, path, what, beside))
             if not waiting:
                 return
             yield waiting.popleft().result()
@@ -280,6 +264,7 @@ def returns_within(sizes: Sequence[int], lam: float) -> Tuple[np.ndarray, np.nda
 class CriticConfig:
     lam: float = 0.95
     lr: float = 3e-5
+    average: float = 0.99               # what a step leaves of the mean of the weights before it; 0: no mean
     step_games: int = 16
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
@@ -287,7 +272,8 @@ class CriticConfig:
 
 
 class Critic:
-    """The network, its estimates and its teaching."""
+    """The network, its estimates and its teaching. `mean`: the running mean of its weights over the `averaged` steps taken so
+    far, which is the critic; None before the first, or without one: then the weights as they stand are."""
 
     def __init__(self, checkpoint: Dict, device: torch.device, config: CriticConfig):
         from tools.pg_pass import network_of
@@ -300,6 +286,8 @@ class Critic:
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
         self.opt = torch.optim.Adam(self.params, lr=config.lr, betas=(BETA1, BETA2), eps=EPS)
         self.scale, self.steps = LossScale(), 0
+        self.mean: Optional[List[torch.Tensor]] = None
+        self.averaged = 0
 
     def logits(self, turns: Sequence[TurnRows]) -> torch.Tensor:
         """The value head's logits [readings, atoms], turn after turn."""
@@ -406,30 +394,68 @@ class Critic:
         self.opt.zero_grad(set_to_none=True)
         self.model.weights_changed()
         self.steps += 1
+        self._average()
         if drawn is not None:
             if not drawn.rows:
                 raise RuntimeError("no row was drawn: the kernels of the trunk (wesnoth_ai/turn_trunk.py) did not run")
             sums["rows_kept"] = float(np.mean(drawn.counts())) / drawn.rows
         return estimates, {**sums, "grad_norm": norm, "step": self.steps}
 
+    @torch.no_grad()
+    def _average(self) -> None:
+        """Takes the weights as they stand into their mean: the plain one of the first steps, until each step weighs less in it
+        than 1 - `average`."""
+        if not self.config.average:
+            return
+        self.averaged += 1
+        if self.mean is None:
+            self.mean = [p.detach().clone() for p in self.params]
+        else:
+            torch._foreach_lerp_(self.mean, [p.detach() for p in self.params], max(1.0 - self.config.average, 1.0 / self.averaged))
+
+    @contextmanager
+    def as_its_mean(self) -> Iterator[None]:
+        """The network holds the mean of its weights inside, and its own again after."""
+        if self.mean is None:
+            yield
+            return
+        own = [p.detach().clone() for p in self.params]
+        self._hold(self.mean)
+        try:
+            yield
+        finally:
+            self._hold(own)
+
+    @torch.no_grad()
+    def _hold(self, weights: Sequence[torch.Tensor]) -> None:
+        torch._foreach_copy_(self.params, list(weights))
+        self.model.weights_changed()
+
     # ---- the files -----------------------------------------------------------
     def checkpoint(self) -> Dict:
         def state(module):
             return {k: to_host(v.detach()).clone() for k, v in module.state_dict().items()}
-        return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
-                "critic": {"steps": self.steps, **dataclasses.asdict(self.config)}}
+        with self.as_its_mean():
+            return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
+                    "critic": {"steps": self.steps, **dataclasses.asdict(self.config)}}
 
     def save(self, out: Path) -> None:
+        own = {} if self.mean is None else {"averaged": self.averaged, "weights": [to_host(p.detach()).clone() for p in self.params]}
         moments = {i: {k: to_host(v).clone() if torch.is_tensor(v) else v for k, v in s.items()}
                    for i, s in self.opt.state_dict()["state"].items()}
         for what, name in ((self.checkpoint(), "critic.pt"),
-                           ({"moments": moments, "steps": self.steps, "scale": dataclasses.asdict(self.scale)}, "state.pt")):
+                           ({"moments": moments, "steps": self.steps, "scale": dataclasses.asdict(self.scale), **own}, "state.pt")):
             part = out / (name + ".part")
             torch.save(what, part)
             put_in_place(part, out / name)
 
     def take_up(self, state: Dict) -> None:
-        """Goes on from a `state.pt` whose weights the critic already has."""
+        """Goes on from the `state.pt` beside the `critic.pt` that this critic was made of. One without weights of its own is of a
+        critic that was no mean: a mean of it begins with the next step."""
+        if "weights" in state:
+            if self.config.average:
+                self.mean, self.averaged = [p.detach().clone() for p in self.params], int(state["averaged"])
+            self._hold([to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)])
         for i, moments in state["moments"].items():
             p = self.params[int(i)]
             self.opt.state[p] = {k: to_device(v, p.device, pin=False) if v.shape == p.shape else v for k, v in moments.items()}
@@ -449,26 +475,32 @@ def estimates_in(path: Path) -> Dict[str, np.ndarray]:
         return {str(name): said[:, a:b] for name, a, b in zip(f["names"], starts, starts[1:])}
 
 
-def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray]]:
-    """What it wrote of the finished turns, as side 1's chances: by game (the decision that each move beside those played was drawn
-    at, in the log's order; the critic's estimate where the turn ends with it; and for each decision that where its turn did end).
-    Nothing of a file from before it read them there."""
+def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+    """What it wrote of the moves drawn beside those that were played: by game (the decision that each was drawn at, in the log's
+    order; the critic's estimate right after it, as side 1's chances)."""
     with np.load(path) as f:
-        if "ended" not in f.files:
-            return {}
-        names, game, ended, of, at, said = (f[k] for k in ("names", "game", "ended", "beside_game", "beside_at", "beside"))
-    starts, moves = (np.searchsorted(x, np.arange(len(names) + 1)) for x in (game, of))
-    return {str(name): (at[a:b], said[a:b], ended[i:j]) for name, a, b, i, j in zip(names, moves, moves[1:], starts, starts[1:])}
+        names, of, at, said = (f[k] for k in ("names", "beside_game", "beside_at", "beside"))
+    starts = np.searchsorted(of, np.arange(len(names) + 1))
+    return {str(name): (at[a:b], said[a:b]) for name, a, b in zip(names, starts, starts[1:])}
 
 
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
             pool: Optional[ProcessPoolExecutor] = None, limit: int = 0) -> Dict:
-    """Reads the games of `folders` and, with `teach`, learns from them; what it read of them first goes to `out`."""
+    """The critic reads the games of `folders`, or its network learns from them (`teach`); what was read of them first goes to
+    `out`."""
+    if not teach:
+        with critic.as_its_mean():
+            return _go_over(critic, folders, out, False, 1, pool, limit)
+    return _go_over(critic, folders, out, True, sweeps, pool, limit)
+
+
+def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int, pool: Optional[ProcessPoolExecutor],
+             limit: int) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
-    for sweep in range(sweeps if teach else 1):
+    for sweep in range(sweeps):
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
-        source, group = games_in_order(order, critic.ck, pool), []
+        source, group = games_in_order(order, critic.ck, pool, beside=not teach), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -483,13 +515,13 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
                              *(sum(r[k] for r in rows[-10:]) / sum(r["decisions"] for r in rows[-10:]) for k in ("se", "own_se")))
     names = sorted(seen)
     critic_, after = np.concatenate([seen[n][0] for n in names], axis=1)
-    sizes, moves = ([len(seen[n][k]) for n in names] for k in (1, 2))
+    sizes, moves = ([len(seen[n][k]) for n in names] for k in (2, 3))
     part = out.with_suffix(".part.npz")
     np.savez(part, names=np.array(names), critic=critic_, after=after,
              game=np.repeat(np.arange(len(names), dtype=np.int32), sizes),
              index=np.concatenate([np.arange(n, dtype=np.int32) for n in sizes]),
-             side=np.concatenate([seen[n][3] for n in names]), ended=np.concatenate([seen[n][1] for n in names]),
-             beside=np.concatenate([seen[n][2] for n in names]), beside_at=np.concatenate([seen[n][4] for n in names]),
+             side=np.concatenate([seen[n][2] for n in names]),
+             beside=np.concatenate([seen[n][1] for n in names]), beside_at=np.concatenate([seen[n][3] for n in names]),
              beside_game=np.repeat(np.arange(len(names), dtype=np.int32), moves))
     if teach:
         critic.save(out.parent)
@@ -515,6 +547,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--games", type=int, default=0, help="of each set only so many (0: all)")
     ap.add_argument("--lam", type=float, default=CriticConfig.lam, help="the lambda of the returns that it is taught")
     ap.add_argument("--lr", type=float, default=CriticConfig.lr, help="Adam's rate")
+    ap.add_argument("--average", type=float, default=CriticConfig.average, metavar="DECAY",
+                    help="the critic is the running mean of the weights that learn, of which a step leaves this much (0: the weights "
+                         "as the last step left them)")
     ap.add_argument("--step-games", type=int, default=CriticConfig.step_games, help="games that a step is taken on")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
@@ -536,7 +571,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     pool = start_processes(a.workers, _idle)            # they load while this process does
     wait_for_turn()
     a.out.mkdir(parents=True, exist_ok=True)
-    config = CriticConfig(lam=a.lam, lr=a.lr, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+    if not 0.0 <= a.average < 1.0:
+        ap.error("--average lies from 0 to under 1")
+    config = CriticConfig(lam=a.lam, lr=a.lr, average=a.average, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under,
+                          fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:

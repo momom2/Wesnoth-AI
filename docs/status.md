@@ -129,7 +129,7 @@ where things stand.
     says of a move against the others drawn, it takes three quarters back before the turn is over, and the results agree
     (`training/metrics/lesson_truth_20261230/README.md`, "The judge takes back most of what it says of a move"). It praises a
     good move for being made now, which would have been made later in the turn. **So every choice is now judged on the finished
-    turn** (0.83.0, `tools/finished_turns.py`): for each move that was drawn and not played the turn is taken again with that move
+    turn** (0.83.0; out again since 0.84.0): for each move that was drawn and not played the turn is taken again with that move
     made first, and the judge reads the boards on which the turns end. **In games this lesson gains far more:** the network
     moved forward against back along round 6's step reads **+121 ± 9 Elo**, where the old lesson's step at the
     same network read -8 ± 9. **But the five rounds after it, of 500 games each, gained nothing: -15 ± 9 Elo** (2026-12-31, 07:01),
@@ -150,8 +150,17 @@ where things stand.
     network by +32 ± 9 Elo where the words promised +110 (2026-12-31, 12:49, `training/metrics/lesson_truth_20261230/README.md`, "Does
     the judge's word on a single move hold in games?"). Read against what came of 925,000 moves, the judge knows where a unit should
     go and what to recruit, half as well as it says; which unit should walk now it does not know, and more than half of its word says so.
-    Running now: the judge goes on over 36,000 stored games that it had never seen, and a match asks whether the choices with a fight
-    among them undo the rest (both registered there).
+    Left to choose only where a unit goes and what is recruited, it beats the same network by **+51 ± 9 Elo** of +84 (15:26).
+    So the loop's lesson is that comparison alone since 0.84.0: the moves drawn beside a walk are the same unit's walks, beside a
+    recruit other recruits, and the judge's word right after each weighs them. No line has used it yet.
+  - **The judge is the running mean of the network that learns** (0.84.0, `tools/critic.py --average`; 2026-12-31, "The judge's teaching
+    rings" there). A step moves what all boards have in common too far and the next ones bring it back, a swing of 6.5 steps, and a
+    judge taken after its last step is one moment of it. The mean has no swing. After 32,000 more stored games it tells 4.4
+    thousandths of the result of a move for the 3.1 of the first judge, of some 25 that a choice is worth.
+  - **Its own lesson knows its errors and it hardly learns them** (2026-12-31, "The judge's own lesson knows its errors" there). Along
+    six directions in the small network's weights whose worth matches have told, the returns that teach the judge come near the truth
+    where its word promises far too much. On trial: a lesson on what sets the moves drawn at a decision apart, a step that is as long
+    in every direction, and the units' fates beside the result.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
