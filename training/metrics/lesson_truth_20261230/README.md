@@ -504,3 +504,39 @@ looked at first.
 
 *Tried before:* a first run took its steps inside a game, over some 2,000 readings each. The walk goes from the last turn to the first, so each step learned from one stage of the games alone, and the squared error rose from 0.53 to 0.90 within 500 games. It was ended; steps are over whole games again.
 
+### A word completed by what the rest of the turn adds (registered on December 31, 09:07, before any game of its trials)
+
+**The idea.** The judge need not learn to look ahead, for the turns that were played show what follows. Nine moves are drawn at a decision and one of them is played: one of the nine at random. So which one it was is an experiment, and what the judge's word still changes by before the turn is over tells how much of its first word on a move stays. Least squares over all moves
+played, on nine numbers, each taken less its mean over the decision's nine draws (which leaves everything out that lies in the position):
+
+| what is told, per unit of | step2's games | the known loss' | round 6's | round 6's network, new games |
+|---|---|---|---|---|
+| a walk's word above the decision's mean | -0.56 ± 0.04 | -0.50 ± 0.05 | -0.54 ± 0.03 | -0.64 ± 0.04 |
+| the same summed over its unit's draws, sign turned | +1.00 ± 0.13 | +1.10 ± 0.15 | +0.96 ± 0.11 | +0.84 ± 0.15 |
+| a recruit's word | -0.39 ± 0.06 | -0.43 ± 0.05 | -0.39 ± 0.05 | -0.34 ± 0.08 |
+| all recruits' sum, sign turned | +1.21 ± 0.35 | +0.59 ± 0.32 | +1.03 ± 0.26 | +1.55 ± 0.38 |
+| a fight's word | +0.06 ± 0.04 | +0.02 ± 0.04 | -0.05 ± 0.04 | +0.03 ± 0.03 |
+| its unit's sum, sign turned | +1.44 ± 0.33 | +1.75 ± 0.35 | +1.11 ± 0.25 | +1.77 ± 0.31 |
+
+(And how much more or less follows on a fight, a recruit and an end than on a walk: 0.010 of the result at most.) So half of what a walk promises is taken back, what a unit can do anyway is taken off all of its moves, and a fight's outcome stays. The word of every draw is completed by these numbers.
+
+**What is known of it already.**
+- *On the pairs of known worth* its differences are half as large (16 thousandths rms for 34) and **0.71 ± 0.12 of them is true, where 0.30 ± 0.05 of the word's was**: 0.94 ± 0.13 for a unit's own two walks, 0.96 ± 0.16 for two recruits, 0.63 ± 0.17 where a fight is among them. It tells 0.19 of the truth's square, the word 0.15.
+- *Along the directions of known worth* (Elo a root nat):
+
+| direction | true | the word | the finished turn | **the completed word** |
+|---|---|---|---|---|
+| way of rounds 2 to 5 | -78 ± 11 | +140 ± 6 | +24 ± 5 | +30 ± 2 |
+| known loss | 157 ± 14 | +131 ± 6 | +70 ± 5 | +42 ± 2 |
+| round 2's step | 83 ± 11 | +241 ± 7 | +95 ± 6 | +83 ± 3 |
+| **way of rounds 7 to 11** | **24 ± 5** | +81 ± 5 | **+188 ± 7** | **+18 ± 2** |
+
+Its misses add up to 229, the finished turn's to 365, the word's to 459. What it cannot mend is the judge's word on the turn's end.
+
+**Two trials in games.** Each takes one step by it and plays the network moved forward against the network moved back, 1,600 games, KL 0.10 each way as the pass measures it.
+1. *Round 5's network, round 6's games* (seeds from 834,000): the same games and the same place as the finished turns' trial, which read +121 ± 9, and the old word's, which read -8 ± 9. The completed word takes the finished turns' place if it reads **+105 or more** (the difference has an error of 12, and it needs no exchange of orders). Under +60 it is rejected; between, the
+second trial decides.
+2. *Round 6's network, 1,300 of its games* (rounds 7's and the 800 played since; seeds from 836,000), where five rounds of finished turns gained nothing. If it reads **+50 or more**, the line goes on from round 6's network by it.
+
+*Forecasts:* +110 ± 30 and +70 ± 30.
+
