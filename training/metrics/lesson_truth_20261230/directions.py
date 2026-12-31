@@ -35,7 +35,7 @@ sys.path[:0] = [str(REPO), str(REPO / "tools")]
 LAMS = (0.0, 0.5, 0.8, 0.9, 0.95, 0.97, 0.99, 1.0)
 LAGS = ((0, 1), (1, 4), (4, 10), (10, 40), (40, 10 ** 6))
 ELO = 347.0                             # Elo a unit of the mean result, near an even score
-WORTH = {"false": (1, 14), "harm": (196, 21)}    # by games, Elo a root nat
+WORTH = {"false": (1, 14), "harm": (157, 14)}    # by matches of 1,600 games, Elo a root nat
 
 
 def result_of(path: Path) -> float:

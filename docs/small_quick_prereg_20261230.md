@@ -116,6 +116,9 @@ where 0.005 were allowed, and it sees +96 ± 5 of the known loss where +92 were 
 - *The step's length after it* follows from the a of the lesson that stays, by departure 2's rule: 0.5·(a / 274)². Its cap rises to 0.10, once the match after round 5 has shown that such steps add up (at +20 or more).
 - *The match after round 9* is no longer against round 1's network but against round 5's, so that it reads the new lesson alone. Its forecast is reckoned from a before it is played; under half of the reckoning the line stops.
 
+**6 (written at 02:16 on December 31, before round 6 begins): round 6's games are played, and nothing is learned from them yet.** They are the test bed of the mended judge (`../training/metrics/lesson_truth_20261230/README.md`, "What a turn ended early is worth", test 3): the line's newest network plays them as in the rounds before, with departure 5's
+eight more moves drawn at each decision, and the line stops again before its own judge reads them. With which judge, which lesson and which step round 6 goes on, and from which network, is departure 7's, once the tests are read.
+
 ## Results
 
 - **The start network reads +219 ± 11 against the reference** (1,247 of 1,600 games, 19:59 on December 30), narrowed and put in the new order; before that it read +224 ± 11.

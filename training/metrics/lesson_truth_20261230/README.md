@@ -311,3 +311,13 @@ Found at 02:05 on December 31, after `small_quick`'s rounds 2 to 5 had gained +1
 3. **Along the way of rounds 2 to 5** (a third direction of known worth, -100 ± 14 Elo a root nat at round 5's network): on round 6's games, still to be played, the old judge should promise some +200, *and the mended one must read under 0* before it weighs a round. If it does not, the view was not the whole cause, and what else the
    judge misses there comes first.
 4. *The known loss* must still read at least +86, nine tenths of what the old one sees.
+
+**Read (02:18): 1. passed, and by far more than I expected.** The same judge on the 45,407 ends of turns of round 5's games, in thousandths of the result:
+
+| the end's chance | the word after it, new view less old | the other side's view less it: old, new | the result less it: old, new |
+|---|---|---|---|
+| under 0.95 (11,733) | **-22.7 ± 0.6** | -28 ± 2, **-5 ± 2** | -17 ± 6, **+6 ± 6** |
+| over 0.95 (33,674) | -14.2 ± 0.4 | -17 ± 1, -2 ± 1 | -12 ± 2, +2 ± 2 |
+
+(Forecast: some -7 and less than -2.) So the old view held every finished turn for better than it was, and the ones ended early most. In the new one the judge's word is right for both, before it has learned anything in it, and its two views of one board agree within 5 thousandths. *The usual ends are now credited with -17:* the word before them is still
+the old one's, and only the teaching brings that down (test 2).
