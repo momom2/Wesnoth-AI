@@ -30,8 +30,9 @@ One round is one optimizer step:
    says before and after every decision who is winning, and learns from the
    game after it has said so. It goes on from round to round, from the one that --critic
    names. Under --beside the play draws that many more moves at each of the
-   network's decisions, without playing them, and the critic says what each of
-   them leads to as well.
+   network's decisions, without playing them, and the critic says as well how
+   good the turn's end is with each of them in place of the move played
+   (tools/finished_turns.py).
 2. **Pass.** tools/pg_game_pass.py: the whole-game gradient over the
    current network's game-sides, with the value head trained on the
    result. At --lam 1 each decision is weighted by its side's result less
@@ -42,8 +43,8 @@ One round is one optimizer step:
    estimate of a decision is the mean of its side's own and the other
    side's latest one, sign turned; under --critic the changes are those that
    the critic says each decision made, both sides' in the order played, and
-   under --beside every move that was drawn is weighed, against the mean of
-   those of its decision.
+   under --beside every move that was drawn is weighed against the one played,
+   by where the turn ends with each: --lam has no part in it.
    Under --opponent-edge the estimates of
    the games against a past self know how much better than it the network
    is, by those games' results. Under --played-memories the
@@ -775,8 +776,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                          "games: the one that tools/critic.py left in DIR, in the first round that has a critic, and after it "
                          "always the round before's (a numbered departure)")
     ap.add_argument("--beside", type=int, default=0, metavar="M",
-                    help="M more moves are drawn at each decision and not played; the critic says what each leads to, and the "
-                         "pass weighs them all (a numbered departure)")
+                    help="M more moves are drawn at each decision and not played; the critic says how good the turn's end is with "
+                         "each, and the pass weighs them all, --lam aside (a numbered departure)")
     ap.add_argument("--critic-lam", type=float, default=0.95, help="the lambda of the returns that the critic is taught")
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",

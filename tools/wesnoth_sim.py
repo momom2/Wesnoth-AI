@@ -774,10 +774,16 @@ class WesnothSim:
         out._pending_counter_tables = None
         return out
 
-    def led_to(self, action: dict, salt: str) -> Tuple[CoreState, Optional[int]]:
+    def command_of(self, action: dict) -> Optional[list]:
+        """The command that an order becomes on this board; None where it is refused."""
+        cmd, _ = self._action_to_command(action)
+        return None if cmd is None or cmd[0].startswith("__") else cmd
+
+    def led_to(self, action: dict, salt: str, dice: Optional[str] = None) -> Tuple[CoreState, Optional[int]]:
         """Where an order other than the turn's end leads from here: (the
         board after it, a core of its own; who has won by it, None while both
-        leaders live). Its dice are those of `salt`, and this simulator stays
+        leaders live). Its dice are those of `salt`, or for a fight or a
+        recruit the seed `dice` where one is given, and this simulator stays
         as it is. The board is the one `step` would leave, without the views,
         the records and the checks that a game keeps up: a sixth of the time."""
         core, held = self.core.fork(), len(self.recruit_rejections)
@@ -791,7 +797,7 @@ class WesnothSim:
             self._gs = self._view_cache = None
             del self.recruit_rejections[held:]
         if not cmd[0].startswith("__"):                 # else refused: the side decides again on the same board
-            core.apply_command(cmd)
+            core.apply_command(cmd if dice is None else [*cmd[:-1], dice])
         alive = [side for side in PLAYER_SIDES if side in core.core.leader_sides()]
         return core, None if len(alive) == 2 else sum(alive)
 

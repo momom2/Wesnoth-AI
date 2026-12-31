@@ -115,8 +115,8 @@ where things stand.
     the false direction at -12 ± 4 Elo a root nat, where games say +1 ± 14 and the lesson said +60. **And its lesson gains in
     games:** the network moved forward against back along the first round's step that it weighed reads +67 ± 9 Elo, 106 ± 14 a
     root nat. By that the line below takes steps of a KL of 0.05 from round 3 on (its departure 3). **The judge can also weigh
-    moves that were drawn and not played** (`--beside`, 0.81.0), which cuts the lesson's noise to a fifth where it was read. No round has
-    learned so yet.
+    moves that were drawn and not played** (`--beside`, 0.81.0), which cuts the lesson's noise to a fifth where it was read; since round 6
+    of the line below it does so on finished turns.
   - **The next line, `small_quick`, starts from round 48's network** (`docs/small_quick_prereg_20261230.md`), with the
     win estimate taught by many steps a round (its departure 1). Its rounds of 2,000 games should cost some 40% less
     a game, by the three savings below, a tenth of the games played out in place of a fifth, and one start-up for
@@ -128,8 +128,11 @@ where things stand.
     board as one whose units are still fresh ("What stopped the gain" there; mended in 0.81.5). **That was a part of it only:** of what the judge
     says of a move against the others drawn, it takes three quarters back before the turn is over, and the results agree
     (`training/metrics/lesson_truth_20261230/README.md`, "The judge takes back most of what it says of a move"). It praises a
-    good move for being made now, which would have been made later in the turn. No round is weighed until a judge without
-    that fault is found; two that learn from shorter returns are being read (December 31).
+    good move for being made now, which would have been made later in the turn. **So every choice is now judged on the finished
+    turn** (0.83.0, `tools/finished_turns.py`): for each move that was drawn and not played the turn is taken again with that move
+    made first, and the judge reads the boards on which the turns end. **In games this lesson gains far more:** the network
+    moved forward against back along round 6's step reads **+121 ± 9 Elo**, 189 ± 14 a root nat, where the old lesson's step at the
+    same network read -8 ± 9. Since the morning of December 31 the line goes on by it, in rounds of 500 games (its departure 8).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

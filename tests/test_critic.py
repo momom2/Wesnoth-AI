@@ -98,25 +98,29 @@ def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
         rec = read_record(path)
         decisions = decisions_of(rec)
         assert game.side_of.tolist() == [d.side for d in decisions]
-        assert sum(t.decisions for t in game.turns) == len(decisions) + len(game.turns) - 1 and len(game.turns) > 2
+        assert sum(len(x) for x in game.lines) == len(decisions) + len(game.turns) - 1 and len(game.turns) > 2
+        assert [t.decisions - len(x) for t, x in zip(game.turns, game.lines)] == [0] * (len(game.turns) - 1) + [1]
+        assert game.stopped == game.turns[-1].decisions - 1                     # and the board that it stopped on
         assert game.z == (1.0 if rec["winner"] == 1 else -1.0)
         assert game.logged.tolist() == pytest.approx([d.v if d.side == 1 else -d.v for d in decisions])
 
 
 def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
-    """Two decisions, then one, then two of the turn that the game ends in; and
-    of four moves drawn beside: at the first decision a fight, twice, one of
-    them the game's end, and a move; at the third the one played; at the last
-    another that ends the game."""
+    """Two decisions, then one, then two of the turn that the game ends in, by a
+    leader's death or not; and of four moves drawn beside: at the first decision
+    a fight, twice, one of them the game's end, and a move; at the third the one
+    played; at the last another that ends the game."""
     from tools.critic import Drawn, OpenGame
     drawn = Drawn(at=np.array([0, 0, 2, 4]), boards=np.array([2, 1, 0, 1]), won=np.array([-1.0, 0.0, 0.0, 1.0]),
                   read=np.array([[1, 0], [2, 1]]))
-    game = OpenGame(name="g", turns=[], lines=[np.array([0, 3, 4]), np.arange(2), np.arange(2)], drawn=drawn, sides=[1, 2, 1],
-                    z=1.0, logged=np.zeros(5))
-    (before, after), beside = game.told([np.array([0.1, -0.4, 0.8, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7])])
-    assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
-    assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
-    assert beside.tolist() == pytest.approx([(-1.0 - 0.4) / 2, 0.8, 0.5, 1.0])
+    for stopped, end in ((-1, 1.0), (2, 0.9)):
+        game = OpenGame(name="g", turns=[], lines=[np.array([0, 3, 4]), np.arange(2), np.arange(2)], drawn=drawn, stopped=stopped,
+                        sides=[1, 2, 1], z=1.0, logged=np.zeros(5))
+        (before, after), ended, beside = game.told([np.array([0.1, -0.4, 0.8, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7, 0.9])])
+        assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
+        assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
+        assert ended.tolist() == pytest.approx([0.3, 0.3, 0.5, end, end])
+        assert beside.tolist() == pytest.approx([(-1.0 - 0.4) / 2, 0.8, 0.5, 1.0])
 
 
 def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:

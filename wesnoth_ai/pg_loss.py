@@ -252,21 +252,29 @@ def later_changes(changes: Sequence[float], lam: float) -> List[float]:
     return out
 
 
-def weights_beside(played: float, others: Sequence[float], times: Sequence[int]) -> List[float]:
+def weights_beside(played: float, others: Sequence[float], times: Sequence[int], ends: Sequence[bool]) -> List[float]:
     """The weights of a decision's moves where the same law gave more of them
     beside the one played: the played one's, then the others'. `played` and
-    `others` say how good each is, `times` how often each other was drawn.
-    Each of the 1 + M draws is held against the mean of them all,
+    `others` say how good the board is that the turn ends on with each
+    (tools/finished_turns.py), `times` how often each other was drawn, `ends`
+    which of them end the turn. The mean over the M draws of the policy
+    gradient by two, the move played and that one, each the other's baseline
+    (Kool et al. 2020, https://arxiv.org/abs/2002.06043):
 
-        (Q_j - mean Q) / M  a draw,
+        (Q_j - Q_0) / 2M  a draw, the move played the rest.
 
-    the policy gradient over several draws with the others of each for its
-    baseline (Kool et al. 2020, https://arxiv.org/abs/2002.06043): on average
-    that of one draw, with less noise. The weights sum to nought: that a move
-    was drawn pushes it nowhere."""
+    The drawn ones are not held against each other. The turn as it was played
+    has a gain of its own, the rest of it was meant for the move it holds; that
+    one of two moves is played and the other drawn is as likely as the reverse,
+    so between those two the gain falls out. Where one of the two ends the turn
+    there is no such gain, but where the end was played nobody knows what would
+    have followed the other move. So those decisions have no weight
+    (`others` are as good as `played` there) and the reverse counts twice.
+
+    The weights sum to nought: that a move was drawn pushes it nowhere."""
     m = sum(times)
-    mean = (played + sum(n * q for n, q in zip(times, others))) / (1 + m)
-    return [(played - mean) / m, *(n * (q - mean) / m for n, q in zip(times, others))]
+    w = [n * (q - played) * (1.0 if end else 0.5) / m for q, n, end in zip(others, times, ends)]
+    return [-sum(w), *w]
 
 
 def lambda_weights(v: Sequence[float], z: float, lam: float) -> List[float]:
