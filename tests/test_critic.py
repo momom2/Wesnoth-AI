@@ -402,15 +402,15 @@ def test_a_second_sweep_teaches_from_the_boards_other_ends(tmp_path, monkeypatch
     assert asked == [(True, True), (False, False), (False, True), (False, False)]
 
 
-@pytest.mark.parametrize("axes", (False, True))
-def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, tmp_path, monkeypatch):
+@pytest.mark.parametrize(("axes", "units"), ((False, False), (True, False), (True, True)))
+def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, units, tmp_path, monkeypatch):
     """In its first steps, which are Adam's, and once its matrices learn along axes of their own."""
     from wesnoth_ai import soap_after_adam
     if axes:
         for name in ("FIRST", "WARM", "EVERY"):
             monkeypatch.setattr(soap_after_adam, name, 1)
     games = _suite().games
-    whole = _critic(lr=1e-3)
+    whole = _critic({**_suite().ck, "units_say": units}, lr=1e-3)
     first, before = whole.teach(games)
     whole.save(tmp_path)
     second, after = whole.teach(games)
@@ -529,6 +529,45 @@ def test_a_critic_whose_estimates_cannot_be_written_has_not_learned_from_the_gam
     assert not list(tmp_path.glob("*.pt"))                  # so the next start reads them as if for the first time
     main(args)
     assert (tmp_path / "one.npz").exists() and (tmp_path / "critic.pt").exists()
+
+
+def test_a_critics_word_may_take_in_what_the_row_of_each_unit_says(monkeypatch):
+    """Of the board of its reading, and of no other row. At first that is nothing."""
+    s = _suite()
+    plain, critic = _critic(), _critic({**s.ck, "units_say": True})
+    turns = s.games[0].turns[:3]
+    with torch.no_grad():
+        assert torch.equal(critic.logits(turns), plain.logits(turns))
+        for c in (plain, critic):
+            trunk = c.model._turn_trunk
+            monkeypatch.setattr(c.model, "_turn_trunk", lambda *a, trunk=trunk: trunk(*a).index_fill(1, torch.tensor([0]), 1.0))
+        critic.units.weight[7, 0] = 1.0                                 # one for each row it is asked about
+        more = critic.logits(turns)[0] - plain.logits(turns)[0]
+    units = [len(raw.unit_feats) for t in turns for raw in t.raws]
+    assert len(set(units)) > 1
+    torch.testing.assert_close(more[:, 7], torch.tensor(units, dtype=torch.float32), atol=1e-5, rtol=1e-5)
+    assert (more[:, [a for a in range(more.shape[1]) if a != 7]] == 0).all()
+
+
+def test_a_critic_may_go_on_with_a_word_that_takes_in_the_units(tmp_path):
+    """Its other weights and their moments go on, and it keeps the new ones without being told again."""
+    from tools.critic import main
+    s = _suite()
+
+    def go_on(start, name, *more):
+        main(["--start", str(start), "--out", str(tmp_path / name), "--device", "cpu", "--workers", "0", "--games", "1", *more,
+              f"one={s.paths[0].parent}"])
+        return (torch.load(tmp_path / name / file, weights_only=True) for file in ("critic.pt", "state.pt"))
+
+    ck, state = go_on(s.played.checkpoint, "plain")
+    assert "units" not in ck
+    ck, after = go_on(tmp_path / "plain", "units", "--units-say")
+    assert (after["steps"], len(after["weights"])) == (2, len(state["weights"]) + 1)
+    first = ck["units"]["weight"].clone()
+    assert first.abs().max() > 0 and int(after["moments"][len(state["weights"])]["step"]) == 1
+    assert {int(m["step"]) for i, m in after["moments"].items() if i < len(state["weights"])} == {2}
+    ck, after = go_on(tmp_path / "units", "on")
+    assert (ck["units_say"], after["steps"]) == (True, 3) and not torch.equal(ck["units"]["weight"], first)
 
 
 def test_a_critic_may_go_on_with_another_distance_for_the_hexes_it_reads_again(tmp_path):

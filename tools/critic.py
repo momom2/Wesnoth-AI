@@ -105,13 +105,14 @@ from wesnoth_ai.board_turn import BoardTurn, board_turn, laid  # noqa: E402
 from wesnoth_ai.columns import packed, unpacked  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
+from wesnoth_ai.model_output import TokenKind  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import (  # noqa: E402
     KIND_ATTACK, KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action)
 from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import TurnRows, with_hexes_near, with_recruits_kept  # noqa: E402
+from wesnoth_ai.turn_rows import TurnLayout, TurnRows, with_hexes_near, with_recruits_kept  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 log = logging.getLogger("critic")
@@ -455,6 +456,11 @@ class Critic:
         self.fp16 = config.fp16 and device.type == "cuda"
         self.atoms = self.model._value_atoms.float()
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
+        self.units: Optional[torch.nn.Linear] = None
+        if checkpoint.get("units_say"):
+            self.units = torch.nn.Linear(self.model.d_model, len(self.atoms), bias=False).to(device)
+            self.units.load_state_dict(checkpoint.get("units") or {"weight": torch.zeros_like(self.units.weight)})
+            self.params += self.units.parameters()          # the last one: a state from before it goes on for the others
         self.opt = SoapAfterAdam(self.params, config.lr, config.turned_lr, self.model.d_model, (BETA1, BETA2), EPS)
         self.scale, self.steps = LossScale(), 0
         self.mean: Optional[List[torch.Tensor]] = None
@@ -471,9 +477,19 @@ class Critic:
         if None not in boards:
             ends.append(laid(staged, [b for t, b in zip(turns, boards) for _ in t.raws]))
         index = turn_index(layout, self.device)
+        units = None if self.units is None else (self.units, *self._units_on(layout, turns))
         with self.model.autocast_with_copy(self.device.type, torch.float16 if self.fp16 else None, self.fp16):
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
-            return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held).float() for end in ends])
+            return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held, units).float() for end in ends])
+
+    def _units_on(self, layout: TurnLayout, turns: Sequence[TurnRows]) -> Tuple[torch.Tensor, torch.Tensor]:
+        """The rows of the units, each reading's own, and which reading's each one is."""
+        rows = np.flatnonzero(layout.kind == TokenKind.UNIT)
+        first = np.cumsum([0, *(t.decisions for t in turns[:-1])])
+        of = first[np.searchsorted(layout.cu_seqlens, rows, side="right") - 1] + (layout.life[rows].astype(np.int64) & 0xFFFF)
+        if not np.array_equal(np.bincount(of, minlength=layout.decisions), [u for u, _, _ in layout.sizes]):
+            raise ValueError("a reading's units are not those of its board")
+        return tuple(to_device(torch.from_numpy(a), self.device, pin=False) for a in (rows, of))
 
     def _luck(self, games: Sequence[OpenGame], part: Dict[int, range], starts: np.ndarray,
               at: Sequence[np.ndarray]) -> Tuple[torch.Tensor, ...]:
@@ -639,6 +655,7 @@ class Critic:
             return {k: to_host(v.detach()).clone() for k, v in module.state_dict().items()}
         with self.as_its_mean():
             return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
+                    **({} if self.units is None else {"units": state(self.units)}),
                     "critic": {"steps": self.steps, **dataclasses.asdict(self.config)}}
 
     def save(self, out: Path) -> None:
@@ -657,7 +674,8 @@ class Critic:
         if "weights" in state:
             if self.config.average:
                 self.mean, self.averaged = [p.detach().clone() for p in self.params], int(state["averaged"])
-            self._hold([to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)])
+            own = [to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)]
+            self._hold([*own, *(p.detach().clone() for p in self.params[len(own):])])
         for i, moments in state["moments"].items():
             p = self.params[int(i)]
             self.opt.state[p] = {k: to_device(v, p.device, pin=False) if torch.is_tensor(v) and k != "step" else v
@@ -774,6 +792,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--hexes-near", type=int, default=None, metavar="RADIUS",
                     help="of the map it reads the villages, the keeps, the castles and the hexes this near to a unit; its network goes on so "
                          "(default: as it is, and without the option ever given: every hex)")
+    ap.add_argument("--units-say", action="store_true",
+                    help="its word takes in, beside what the global row tells, what each unit's own row does, added up over the units; its "
+                         "network goes on so, and begins with nothing of it")
     ap.add_argument("--both-ends", action="store_true",
                     help="a set that is read is read from both ends of its boards, and a word is the mean of the two; one that it learns "
                          "from is gone over from their other ends in every second sweep (--sweeps)")
@@ -809,6 +830,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if a.hexes_near < 0:
             ap.error("--hexes-near is 0 at least")
         checkpoint["hexes_near"] = a.hexes_near
+    if a.units_say:
+        checkpoint["units_say"] = True
     critic = Critic(checkpoint, torch.device(a.device), config)
     if a.both_ends and critic.model.attention_distance:
         ap.error("--both-ends lays boards where a distance term would read other distances (wesnoth_ai/board_turn.py)")

@@ -69,7 +69,7 @@ from wesnoth_ai.padded_streams import (ExtraStreams, PaddedIndex, check_sighting
                                        extra_streams, material_batch, memory_batch, pad_encoded_places,
                                        pad_encoded_streams, pad_sighting_streams, padded_index,
                                        padded_trunk_index, random_padded_streams, stream_widths)
-from wesnoth_ai.tables import Table, look_up
+from wesnoth_ai.tables import Table, add_rows, look_up
 from wesnoth_ai.trunk_modes import CompiledBlock, TrunkMode, check_trunk_mode_supported, run_trunk
 from wesnoth_ai.turn_trunk import DrawnRows, TrunkWeights, linears_of, trunk_serves, turn_trunk, wants_gradient
 from wesnoth_ai.turn_form import TurnHeadIndex, TurnIndex, turn_tokens
@@ -1101,12 +1101,20 @@ class WesnothModel(nn.Module):
         with region("heads"):
             return self.turn_heads(x, index.heads), written
 
-    def turn_values(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
+    def turn_values(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch,
+                    units: Optional[Tuple[nn.Module, torch.Tensor, torch.Tensor]] = None) -> torch.Tensor:
         """The value head's logits [decisions, atoms] over whole turns, and
-        nothing else of `forward_turns`: a critic's forward (tools/critic.py)."""
+        nothing else of `forward_turns`: a critic's forward (tools/critic.py).
+        `units`: a layer from a row to the atoms, rows, and whose decision's
+        each one is; what the layer makes of them is added up into theirs."""
         x = self._turn_trunk(streams, index, memory)
         with region("heads"):
-            return self.value_head(self._value_input(x.index_select(0, index.heads.glob), None))
+            word = self.value_head(self._value_input(x.index_select(0, index.heads.glob), None))
+            if units is None:
+                return word
+            layer, rows, of = units
+            with torch.autocast(x.device.type, enabled=False):
+                return word.float() + add_rows(layer(x.index_select(0, rows).float()), of, len(word))
 
     def _turn_trunk(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
         """The trunk's outputs of the turns' rows, in the turns' order."""
