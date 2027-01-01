@@ -38,7 +38,8 @@ from torch.autograd.function import once_differentiable
 from wesnoth_ai.attention_distance import DistanceTerm
 from wesnoth_ai.hip_trunk import SURE, TrunkKernels, pairs_for_gradients, pairs_for_rows, trunk_kernels
 from wesnoth_ai.hip_turns import (
-    Listed, _backward_for, _forward_for, _term, every_row, hip_turn_applies, hip_turn_backward_applies, tables_of,
+    Listed, _backward_for, _forward_for, _term, blocks_of, every_row, hip_turn_applies, hip_turn_attention,
+    hip_turn_backward_applies, tables_of, these_rows,
 )
 from wesnoth_ai.host_copy import to_host
 from wesnoth_ai.turn_attention import TurnLives
@@ -157,12 +158,14 @@ class _Kept(NamedTuple):
 
 class _Layer:
     """A layer over whole turns: its kernels, its weights and what its attention reads. `way`: its forward's way back, in
-    which its draw is the `nth` from the end of the trunk."""
+    which its draw is the `nth` from the end of the trunk. `read`: the rows, in ascending order, that a last layer gives and
+    whose gradient it takes (None: all): past the keys and the values it computes no other."""
 
     def __init__(self, kernels: TrunkKernels, weights: LayerWeights, heads: int, eps: float, lives: TurnLives,
-                 places: Optional[torch.Tensor], distance: bool, recompute: bool, way: _WayBack, nth: int):
+                 places: Optional[torch.Tensor], distance: bool, recompute: bool, way: _WayBack, nth: int,
+                 read: Optional[torch.Tensor] = None):
         self.kernels, self.weights, self.eps, self.lives, self.places = kernels, weights, eps, lives, places
-        self.way, self.nth = way, nth
+        self.way, self.nth, self.read = way, nth, read
         self.shape = (heads, kernels.width // heads)
         self.attend, self.attend_back = (f(kernels.device, distance) for f in (_forward_for, _backward_for))
         self.recompute = recompute
@@ -172,8 +175,15 @@ class _Layer:
         q, k, v = qkv.view(rows, 3, heads, d).unbind(1)
         ctx = torch.empty((rows, heads, d), dtype=torch.float16, device=qkv.device)
         lse = torch.empty((heads, rows), dtype=torch.float32, device=qkv.device)
-        self.attend.launch(q, k, v, ctx, tables_of(self.lives, d).forward, self.places, tab, lse=lse)
+        blocks = tables_of(self.lives, d).forward
+        self.attend.launch(q, k, v, ctx, blocks if self.read is None else blocks_of(blocks, self.read), self.places, tab, lse=lse)
         return ctx.view(rows, -1), lse
+
+    def _at_their_places(self, x: torch.Tensor) -> torch.Tensor:
+        """`x`, which has the rows of `read` alone, among as many rows as the turns have; the others hold nothing."""
+        if self.read is None:
+            return x
+        return torch.empty((self.way.rows, x.shape[1]), dtype=x.dtype, device=x.device).index_copy_(0, self.read, x)
 
     def forward(self, x: torch.Tensor, tab: Optional[torch.Tensor], output: bool = True
                 ) -> Tuple[_Kept, Optional[torch.Tensor]]:
@@ -181,28 +191,31 @@ class _Layer:
         k, w, b, (norm1, norm2) = self.kernels, self.weights.rows, self.weights.biases, self.weights.norms
         qkv = k.linear(0, x, w[0], b[0])
         ctx, lse = self._attention(qkv, tab)
-        y1 = k.linear(1, ctx, w[1], b[1])
-        h = k.norm(x, y1, *norm1, self.eps)
+        past, attended = (x, ctx) if self.read is None else (t.index_select(0, self.read) for t in (x, ctx))
+        y1 = k.linear(1, attended, w[1], b[1])
+        h = k.norm(past, y1, *norm1, self.eps)
         f = k.linear(2, h, w[2], b[2])
         y2 = k.linear(3, f, w[3], b[3])
-        return _Kept(qkv, ctx, lse, y1, h, f, y2), k.norm(h, y2, *norm2, self.eps) if output else None
+        out = k.norm(h, y2, *norm2, self.eps) if output else None
+        return _Kept(qkv, ctx, lse, *map(self._at_their_places, (y1, h, f, y2))), out
 
     def backward(self, do: torch.Tensor, x: torch.Tensor, tab: Optional[torch.Tensor], kept: _Kept):
         """The gradients of the input rows, of the raw distance table (None without) and of the parameters, in
         `_parameters`' order. `do` and the input rows' gradient are as `_WayBack` says."""
         k, w, way, (gain1, _), (gain2, _) = self.kernels, self.weights.back, self.way, *self.weights.norms
         rows, (heads, d), drawn = len(x), self.shape, way.drawn is not None
+        some = drawn or self.read is not None
         qkv, ctx, lse, y1, h, f, y2 = kept
-        listed = way.listed or way.every
+        listed = way.listed or (way.every if self.read is None else these_rows(self.read, rows))
         if drawn and way.listed is None:
-            listed, (_, do) = way.drawn_from(k, None, None, do, way.every, 0)
+            listed, (_, do) = way.drawn_from(k, None, None, do, listed, 0)
         du2, part2 = k.norm_back(do, h, y2, gain2, self.eps, listed)
         df = k.back(3, du2, w[3], listed, f)
         dh = k.back(2, df, w[2], listed, du2)
         du1, part1 = k.norm_back(dh, x, y1, gain1, self.eps, listed)
         dctx = k.back(1, du1, w[1], listed)
-        # The three together where every row goes on; a draw takes the queries' alone, which has a row for each listed one.
-        parts = [torch.empty((rows, n, heads, d), dtype=torch.float16, device=x.device) for n in ((1, 2) if drawn else (3,))]
+        # The three together where every row goes on; where some do, the queries' is alone and has a row for each of them.
+        parts = [torch.empty((rows, n, heads, d), dtype=torch.float16, device=x.device) for n in ((1, 2) if some else (3,))]
         dtable = self.attend_back.launch(
             *qkv.view(rows, 3, heads, d).unbind(1), ctx.view(rows, heads, d), dctx.view(rows, heads, d), lse,
             torch.empty_like(lse), *(g for part in parts for g in part.unbind(1)), tables_of(self.lives, d), self.lives.codes,
@@ -210,6 +223,8 @@ class _Layer:
         dqkv, past, below = parts[0].view(rows, -1), du1, listed
         if drawn:
             below, (dqkv, past) = way.drawn_from(k, parts[1], parts[0], du1, listed, self.nth + 1)
+        elif some:
+            below, (dqkv, past) = way.every, k.take(parts[1], parts[0], du1, listed, way.every, None)
         dx = k.back(0, dqkv, w[0], below, past)
         weights, biases, norms = k.gradients((dqkv, du1, df, du2), (x, ctx, h, f), (part1, part2), listed, below)
         way.listed = below
@@ -267,10 +282,11 @@ def wants_gradient(encoder: nn.TransformerEncoder, x: torch.Tensor, distance: Op
 
 def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance: Optional[DistanceTerm],
                weights: TrunkWeights, attend: Callable, recompute_layers_from: Optional[int] = None,
-               drawn: Optional[DrawnRows] = None) -> torch.Tensor:
+               drawn: Optional[DrawnRows] = None, read: Optional[torch.Tensor] = None) -> torch.Tensor:
     """`packed_trunk.packed_trunk` of a network in the turn form by the kernels: float32 rows [rows, width]. `attend`:
     `packed_trunk.packed_attention`, which knows a player's kept rows; `recompute_layers_from`: as `packed_trunk` takes
-    it; `drawn`: lets the way back go over drawn rows (None: over every row). The caller has asked `trunk_serves`."""
+    it; `drawn`: lets the way back go over drawn rows (None: over every row); `read`: the rows of whole turns, in ascending
+    order, whose outputs are asked for (None: all), which are the same as among all. The caller has asked `trunk_serves`."""
     first = encoder.layers[0]
     heads, eps = first.self_attn.num_heads, first.norm1.eps
     rows, width = x.shape
@@ -283,13 +299,18 @@ def turn_trunk(encoder: nn.TransformerEncoder, x: torch.Tensor, index, distance:
         recompute = recompute_layers_from is not None and rows >= recompute_layers_from
         way = _WayBack(rows, x.device, drawn, len(kernels))
         for n, (k, w, layer) in enumerate(zip(kernels, weights.layers, encoder.layers)):
-            run = _Layer(k, w, heads, eps, index.life, places, table is not None, recompute, way, len(kernels) - 1 - n)
+            left = len(kernels) - 1 - n
+            run = _Layer(k, w, heads, eps, index.life, places, table is not None, recompute, way, left, None if left else read)
             x = _TrunkLayer.apply(x, table, run, *_parameters(layer))
         return x.float()
     for run, w in zip(kernels, weights.layers):
         norm1, norm2 = w.norms
         q, k, v = run.linear(0, x, w.rows[0], w.biases[0]).view(rows, 3, heads, width // heads).unbind(1)
-        y = run.linear(1, attend(q, k, v, index, distance).reshape(rows, width), w.rows[1], w.biases[1])
+        if read is None or w is not weights.layers[-1]:
+            ctx = attend(q, k, v, index, distance)
+        else:
+            ctx, x = (t.index_select(0, read) for t in (hip_turn_attention(q, k, v, index.life, distance, read), x))
+        y = run.linear(1, ctx.reshape(len(x), width), w.rows[1], w.biases[1])
         h = run.norm(x, y, *norm1, eps)
         x = run.norm(h, run.linear(3, run.linear(2, h, w.rows[2], w.biases[2]), w.rows[3], w.biases[3]), *norm2, eps)
     return x.float()

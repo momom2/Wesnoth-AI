@@ -245,9 +245,18 @@ The first is taken. On the same 96 games as above, and with the judge that lacks
 | **recruits once, no end row** | 2.09 | **115.1** | **81.2** |
 | and 65% of the hidden neurons | 2.09 | 103.2 | 71.4 |
 
-**Its optimizer stops the card for less** (0.96.0, 14:08 on January 1). In a teaching from a third of the readings the card is at work 88.6% of the time. Every 16 steps the optimizer (`wesnoth_ai/soap_after_adam.py`) looks for the axes of 60 matrices of 384 by 384 on the processor, and the card waits for them: 1.47 s beside the ten workers, four times in a set of 1,000 games that takes some 54 s. numpy's library spreads each matrix over twelve threads, which hinder each other: with one thread a matrix takes half as long (12.4 ms for 24.5). Four matrices at a time, one thread each, take **0.20 s** for all 60. The weights after 18 steps are the same to the bit. What a set gains is to be read in the long teaching.
+**Its optimizer stops the card for less** (0.96.0, 14:08 on January 1). In a teaching from a third of the readings the card is at work 88.6% of the time. Every 16 steps the optimizer (`wesnoth_ai/soap_after_adam.py`) looks for the axes of 60 matrices of 384 by 384 on the processor, and the card waits for them: 1.47 s beside the ten workers, four times in a set of 1,000 games that takes some 54 s. numpy's library spreads each matrix over twelve threads, which hinder each other: with one thread a matrix takes half as long (12.4 ms for 24.5). Four matrices at a time, one thread each, take **0.20 s** for all 60. The weights after 18 steps are the same to the bit. In the long teaching the card is at work 91 to 92% of the time.
 
 Two such searches at a time end the process when the library uses threads of its own. So they run side by side only where the program was started with `OPENBLAS_NUM_THREADS=1`, which the runners give the judge (`scripts/local_machine.py`, `ONE_THREAD_TOOLS`).
+
+**Its last layer computes the rows that are read and no others** (0.99.0, 17:38 on January 1). The judge's word comes from one row of each reading, the global one, and no later layer reads the last one's rows. So that layer's queries, its attention, its products and its norms are worked out for those rows alone, and the way back begins with them (`wesnoth_ai/turn_trunk.py`, `turn_trunk(..., read=)`). On 240 games of `small_like`'s eighth round, milliseconds a game, each the middle of three that lie within 0.3 of each other:
+
+| | learning from a third of the readings | from all | reading with drawn moves, from both ends |
+|---|---|---|---|
+| every row of the last layer | 57.9 | 125.4 | 136.5 |
+| **the rows that are read** | **55.4** | **120.2** | **127.0** |
+
+Its words and the weights that it learned are the same to the bit.
 
 **Fewer memory rows cost the judge a little of its sight** (read at 13:58 and 14:03 on January 1, without teaching it the leaner form). On 3,200 games, told of both walks and recruits at λ = 0.99 in thousandths: 64 memory rows 5.15 ± 0.51, 16 memory rows -0.16 ± 0.13, and 16 with no hex read again around a changed unit -1.28 ± 0.34. So the hexes stay. The memory rows are some 16% of the learning's time by the count of rows.
 

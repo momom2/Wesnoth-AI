@@ -219,7 +219,8 @@ where things stand.
     for 1.63 times the time. So the line's own rounds take it, where a game costs much more than its lesson, and the long teaching
     on stored games does not.
   - **The judge's optimizer no longer holds the card up** (2027-01-01, 0.96.0, `training/metrics/turn_speed_20261228/README.md`). It
-    looks for the axes of its matrices four at a time: 0.20 s in place of 1.47 s, every 16 steps.
+    looks for the axes of its matrices four at a time: 0.20 s in place of 1.47 s, every 16 steps. And its last layer computes only the
+    rows that its word comes from (0.99.0): 4% less time in learning and 7% less in reading, with the same bits.
   - **Each sweep of the judge over a game reads other moments of it** (2027-01-01, 0.97.0, `tools/critic.py --sweeps N --readings SHARE`).
     Until then a third sweep would have read the very moments of the first. `--sweeps-before N` goes on with an earlier run's. The judge now
     learns from 199,200 stored games, a third of each (`training/metrics/lesson_truth_20261230/README.md`, "A word that takes in the units").

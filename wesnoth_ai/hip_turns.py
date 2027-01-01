@@ -138,6 +138,12 @@ def every_row(n: int, device: torch.device) -> Listed:
     return Listed(F.pad(torch.cat([before[n:], before[:n]]), (0, SPARE)), before)
 
 
+def these_rows(rows: torch.Tensor, n: int) -> Listed:
+    """`rows` (int64, in ascending order) of a batch of n."""
+    before = torch.searchsorted(rows, torch.arange(n + 1, device=rows.device), out_int32=True)
+    return Listed(F.pad(torch.cat([before[n:], rows.to(torch.int32)]), (0, SPARE)), before)
+
+
 def told(blocks: Sequence[Blocks], device: torch.device) -> List[Told]:
     """`blocks` on the device, in one copy."""
     parts = [x for b in blocks for x in (b.table.reshape(-1), b.rows)]
@@ -166,6 +172,14 @@ def tables_of(lives: TurnLives, d: int) -> TurnTables:
         queries, back, keys = told([blocks, groups, read_blocks(lives.host, lives.cu_host, ROWS)], lives.codes.device)
         lives.kept[d] = TurnTables(queries, Told(back.table, queries.rows), keys)
     return lives.kept[d]
+
+
+def blocks_of(blocks: Told, rows: torch.Tensor) -> Told:
+    """`blocks` of whole turns cut down to the queries `rows` (in ascending order), a block for each: for a layer of
+    which no other row is read."""
+    rows = rows.to(torch.int32)
+    of = blocks.table.index_select(0, torch.searchsorted(blocks.table[:, 0].contiguous(), rows, right=True) - 1)
+    return Told(torch.stack([rows, torch.ones_like(rows), of[:, 2], of[:, 3]], dim=1), blocks.rows)
 
 
 def kept_blocks(cu_q: Sequence[int], lists: Sequence[np.ndarray], d: int) -> Blocks:
@@ -504,19 +518,21 @@ def _no_backward(what: str, *tensors: Optional[torch.Tensor]) -> None:
 
 
 def hip_turn_attention(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, lives: TurnLives,
-                       distance: Optional[DistanceTerm] = None) -> torch.Tensor:
+                       distance: Optional[DistanceTerm] = None, queries: Optional[torch.Tensor] = None) -> torch.Tensor:
     """The attention of whole turns, whose rows' `lives` say which row reads
     which: fp16 q, k, v [rows, heads, head_dim] as
     `hip_kernels.hip_varlen_attention` takes them, with the distance term if
     one is given. The output's rows past the last turn's end are left
-    unwritten. No backward. The caller has checked `hip_turn_applies`."""
+    unwritten, and with `queries` (`blocks_of`) every row but these. No
+    backward. The caller has checked `hip_turn_applies`."""
     table, places = (None, None) if distance is None else (distance.table, distance.places)
     _no_backward("hip_turn_attention", q, k, v, table)
     _check_whole(q, k, v, lives)
     places, tab = _term(table, places, q)
     q, k, v = (_kernel_view(t) for t in (q, k, v))
-    out = torch.empty(q.shape, dtype=q.dtype, device=q.device)
-    _forward_for(q.device, tab is not None).launch(q, k, v, out, tables_of(lives, q.shape[-1]).forward, places, tab)
+    out, blocks = torch.empty(q.shape, dtype=q.dtype, device=q.device), tables_of(lives, q.shape[-1]).forward
+    _forward_for(q.device, tab is not None).launch(q, k, v, out, blocks if queries is None else blocks_of(blocks, queries),
+                                                   places, tab)
     return out
 
 
