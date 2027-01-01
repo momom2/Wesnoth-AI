@@ -1327,6 +1327,42 @@ Besides, not deciding: whether its words on decided boards drift away from the r
 - **Its words on decided boards do drift.** Where it had been surer than 0.5 it is now less sure, by 0.054 on average and by 0.068 between 0.7 and 0.87. Its squared error against the results is the same there (-0.0003 ± 0.0007), because it had been surer than they bear out by 0.035. One such sweep does no harm; several in a row would. So after one a judge goes over all the turns again, or a reading shows first that the drift has stopped.
 - The loop's judge has the same setting (`--critic-sure`); no line uses it yet.
 
+### Longer steps along weak directions (read on January 1 from 18:33 to 18:57, not registered)
+
+A second sweep over the same games teaches the judge almost as much as new games would. So it may be its steps that hold it back, not its games. SOAP divides a direction's gradient by the root of its variance, where a full natural step would divide by the variance: along directions in which the gradients are weak it goes too slowly for that. Whether longer steps there would pay was asked of the judges kept along the teachings.
+
+*The signal is there.* Along the optimizer's own axes, the moves of sets that lie six or more apart point the same way more than chance allows. Per step that signal, squared and in units of the gradients' variance, is 1 to 2 in ten thousand over `more_third`, about the same for directions whose gradients differ in size by a factor of a hundred. If the directions were independent of each other, a step that is longer along the weak ones would then gain several times as much.
+
+*They are not.* `more_turned` was moved on by once and three times its own move from `soap_on`, and back by once, along the directions of one size of gradient at a time. Its cross-entropy against its own returns on 600 games of `small_like` that it has not learned from, in 1e-5 nats (`wesnoth_runs/tools/judge_bins.py`):
+
+| root of the gradients' variance | directions | the move taken back | made twice | made four times | best, in units of the move |
+|---|---|---|---|---|---|
+| under 1e-6 | 7.6M | -6 ± 6 | +8 ± 7 | +24 ± 15 | taken back |
+| 1e-6 to 3e-6 | 2.8M | +2 ± 9 | +24 ± 15 | +187 ± 37 | -0.4 |
+| 3e-6 to 1e-5 | 2.5M | +89 ± 8 | +87 ± 10 | +1,052 ± 47 | 0.0 |
+| 1e-5 to 3e-5 | 1.2M | +140 ± 11 | +77 ± 11 | +1,038 ± 48 | +0.1 |
+| 3e-5 to 1e-4 | 0.5M | +206 ± 16 | +158 ± 17 | +1,846 ± 75 | +0.1 |
+| over 1e-4 | 0.15M | +770 ± 36 | +675 ± 34 | +6,510 ± 227 | 0.0 |
+| all together | | +2,444 ± 90 | +3,170 ± 118 | +29,277 ± 816 | -0.1 |
+
+- **Longer steps along the weak directions would do harm,** so the exponent of the optimizer stays. Along the weakest ones the judge has gone too far already, at hardly any cost. What it has learned lies along the strong ones. The squared errors against the results say the same.
+- The moves along different groups add to each other's cost: taken back together they cost twice what they cost one by one.
+- The returns hold the judge's own later words, which favours where it stands; the results alone are too noisy to place the best point.
+- *So the second natural step of the judge (registered above at 22:13 on December 31) is not run.* The first found some 0.0015 nats a reading in 4,000 games at its best length. The two sweeps of small steps brought 0.024 over 42,000, which is 0.0023 for 4,000.
+
+*Nor does it learn its games by heart.* In the second sweep its squared error, read before it learns from a game again, is lower than in the first by 0.0074 ± 0.0013 on games that it has seen once; on the test games it fell by about as much (by 0.002 to 0.010 on five sets).
+
+### A game gone over a third time (registered on January 1 at 18:59, before its run)
+
+After the second sweep over the stored games the judge can go over them again, or learn from new games. A further sweep costs 0.06 s a game, a new game of the present player 0.31, one of a light player some 0.14 (`docs/light_player_prereg_20270101.md`). `more_turned` goes on over the same 21,000 games, from the ends of the first sweep but at other moments, over all turns, with the same settings. It is read on the same 7,200 games.
+
+*What decides:* what it tells at λ = 0.99 beside `more_turned`'s 5.07.
+- *+0.25 or more* (some half of what as many new games would bring): the stored games get a third whole sweep before the judge learns from new games played for it alone.
+- *+0.10 to +0.25:* by turns.
+- *Under +0.10:* new games come first.
+
+*Expected:* +0.30 ± 0.15, since it does not learn them by heart. The exam's error is some 0.14.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:

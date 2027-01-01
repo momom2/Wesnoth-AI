@@ -41,4 +41,6 @@ A new game of the present player costs 0.25 s of play and 0.06 of learning, one 
 
 *Expected:* 0.8 ± 0.25. The exam's own error on r is about 0.2, so a share near 0.6 stays open and is then read again with the next 21,000 games.
 
+**Departure 1 (January 1, 18:59), before any game of it: the light network is three of the small network's own layers.** Fresh weights learn the laws too slowly: after 530 steps in nine minutes the 128-wide network stood 3.0 nats a decision from its teacher, where it had begun at 4.5, and would have needed hours. A network of the small one's first, fifth and last layer is taught in its place (Adam at 3e-4, 1,000 steps or 18 minutes). On this card it answers 4,460 to 4,587 decisions a second, 1.9 times as many as the small network. That is hardly less than the 128-wide one could have given: the play's processor side binds at some 5,000 to 6,000. A game should then cost some 0.13 s of play, and the light player pays from a share of about 0.6 on, **so the bar for taking it rises from 0.6 to 0.7**.
+
 ## Result
