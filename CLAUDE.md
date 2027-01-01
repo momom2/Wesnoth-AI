@@ -377,7 +377,7 @@ The user's, with dates. Ask before acting against one.
     `--critic`; with `--beside` it compares the walk or recruit played with
     others that the policy drew for the same unit, each by the board right
     after it. With `--hexes-near` it reads of the map what lies near a unit,
-    and the villages and castles. It is the running mean of the network that
+    and the villages and castles; a side's recruits it reads once. It is the running mean of the network that
     learns: the last step's weights hold a swing of that moment),
     `pg_adam_step.py`, `early.py` (each part of a
     round is started while the one before it runs, and waits there for its

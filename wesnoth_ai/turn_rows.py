@@ -68,6 +68,7 @@ class TurnRows:
     raws: List                          # per decision a RawEncoded whose hex fields hold the new hex rows alone
     hex_rows: List[np.ndarray]          # per decision int32 [H]: the turn's hex row in force for each hex, in its order
     hex_death: np.ndarray               # int64 [hex rows]: the decision at which the row stops counting, NEVER
+    recruit_death: Optional[np.ndarray] = None      # the same of the recruits' rows, if they are kept (`with_recruits_kept`)
 
     @property
     def decisions(self) -> int:
@@ -153,6 +154,7 @@ def _same_rows(before, after, fields: Sequence[str], i: np.ndarray, j: np.ndarra
 
 _HEX_FIELDS = ("hex_terrain_ids", "hex_modifier_flags", "hex_dynamic_flags")
 _UNIT_FIELDS = ("unit_type_ids", "unit_side_ids", "unit_feats")
+_RECRUIT_FIELDS = ("recruit_type_ids", "recruit_side_ids", "recruit_xs", "recruit_ys", "recruit_feats")
 
 
 def _changed_places(before, after) -> np.ndarray:
@@ -205,6 +207,22 @@ def with_hexes_near(raw, radius: int):
     return _with_hexes(raw, near | np.asarray(raw.hex_modifier_flags).any(axis=1))
 
 
+def with_recruits_kept(turn: TurnRows) -> TurnRows:
+    """`turn` without the recruits' rows of a decision at which they stand as at the one before: these count on. For a reader of
+    the global rows alone (tools/critic.py): a player's heads read the rows that entered with their decision."""
+    raws, death, last = [], [], None
+    for d, raw in enumerate(turn.raws):
+        if last is not None and all(np.array_equal(getattr(last, f), getattr(raw, f)) for f in _RECRUIT_FIELDS):
+            raws.append(dataclasses.replace(raw, **{f: getattr(raw, f)[:0] for f in _RECRUIT_FIELDS}))
+            continue
+        for kept in death[-1:]:
+            kept[:] = d
+        death.append(np.full(len(raw.recruit_type_ids), NEVER, dtype=np.int64))
+        raws.append(raw)
+        last = raw
+    return dataclasses.replace(turn, raws=raws, recruit_death=np.concatenate(death))
+
+
 # ---------------------------------------------------------------------------
 # Several turns in one packed layout
 # ---------------------------------------------------------------------------
@@ -241,10 +259,11 @@ class TurnLayout:
 
 
 def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
-                closing: bool = True, last_only: bool = False) -> TurnLayout:
+                closing: bool = True, last_only: bool = False, ends: bool = True) -> TurnLayout:
     """The layout of `turns`, whose decisions' raws the caller stages in the
     same order, turn after turn. `slots`: the memory's rows, the same for
-    every turn; `closing`: whether the turns' memories are written;
+    every turn; `closing`: whether the turns' memories are written; `ends`:
+    whether a decision has its end_turn row, which a player's heads read;
     `last_only`: the heads read each turn's last decision alone (a player
     that decides there), so the layout's decisions are the turns."""
     n_of = np.array([t.decisions for t in turns], dtype=np.int64)
@@ -266,7 +285,7 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     counts[:, _RECRUIT] = [r.recruit_type_ids.shape[0] for r in raws]
     counts[:, _SIGHTING] = [0 if r.sight_type_ids is None else r.sight_type_ids.shape[0] for r in raws]
     counts[:, _MEMORY] = np.where(first, k, 0)
-    counts[:, _GLOBAL] = counts[:, _END] = 1
+    counts[:, _GLOBAL], counts[:, _END] = 1, ends
     counts[:, _CLOSING] = np.where(last, k if closing else 0, 0)
 
     # Where each block's rows lie among the tokens: every decision's hexes, then the units, the recruits, the
@@ -303,6 +322,9 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     if len(hex_death) != len(hex_at):
         raise ValueError(f"{len(hex_death)} deaths for {len(hex_at)} hex rows")
     death[hex_at] = hex_death
+    if turns[0].recruit_death is not None:
+        R = counts[:, _RECRUIT]
+        death[np.repeat(at[:, _RECRUIT], R) + _ragged_arange(R)] = np.concatenate([t.recruit_death for t in turns])
     life = life_codes(np.repeat(births.reshape(-1), flat), death)
 
     lengths = np.bincount(turn_of, weights=counts.sum(axis=1), minlength=len(turns)).astype(np.int64)

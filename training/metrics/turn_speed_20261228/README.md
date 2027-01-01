@@ -227,3 +227,20 @@ It learns from a game in 132.7 ms when nothing is waited for, so the card is bus
 | filled, 24,000 rows (2.6 GB of the card) | | 151.2 | 96.4 |
 
 Its words are the same to the bit at 99.7% of 64,844 readings and at most 0.0012 apart at the others; estimates, returns and gradient are the same by the tests. So a forward with its way back costs some 3.3 ms of its own. I had hoped for 10 to 15% from a launch's fixed cost of 50 to 75 µs; that figure came from times taken with a wait at each launch, and without the waits it is some 24 µs.
+
+**It reads fewer rows** (0.93.0, 08:48 on January 1). Its word comes from the global row alone, so two kinds of rows serve it less than they serve a player. A player's heads read each decision's own recruits and its row for the end of the turn; the judge reads a side's recruits again only when one of them changes (the gold for it, a hex that refused one), and has no row for the end. That is 14% of its rows. Three forms were tried on a judge that had learned the whole form, without teaching it (`like_06`, 800 games; what its words tell of the drawn walks and recruits by the whole form's own later words, in thousandths, of 6.31):
+
+| what it reads | rows, million | told |
+|---|---|---|
+| **recruits once, no end row** | **25.9** | **+0.05 ± 0.08** |
+| a hex again only where a unit changed, not beside it | 26.9 | -1.39 ± 0.43 |
+| 16 memory rows a turn for 64 | 28.8 | -0.27 ± 0.19 |
+| all three | 21.7 | -1.62 ± 0.46 |
+
+The first is taken. On the same 96 games as above, and with the judge that lacks the hidden neurons it never uses (`tools/narrow_network.py`'s way, 65% of them left):
+
+| | forwards a game | learning | reading with drawn moves |
+|---|---|---|---|
+| as before | 2.38 | 127.9 ms a game | 94.1 |
+| **recruits once, no end row** | 2.09 | **115.1** | **81.2** |
+| and 65% of the hidden neurons | 2.09 | 103.2 | 71.4 |

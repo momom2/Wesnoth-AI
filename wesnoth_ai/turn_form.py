@@ -79,9 +79,10 @@ def turn_index(layout: TurnLayout, device: torch.device) -> TurnIndex:
                      closing=close if layout.closing is not None else None, heads=heads, back=back)
 
 
-def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False) -> TurnLayout:
+def layout_of(turns: Sequence[TurnRows], slots: int, closing: bool = True, last_only: bool = False,
+              ends: bool = True) -> TurnLayout:
     """`turn_rows.turn_layout` with the model's tables of kinds."""
-    return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing, last_only=last_only)
+    return turn_layout(turns, slots, TokenKind, ActorKind, closing=closing, last_only=last_only, ends=ends)
 
 
 def turn_form_of(ck: Dict, near: int = NEAR) -> Dict:
@@ -130,6 +131,8 @@ def turn_tokens(model, streams: EmbeddedStreams, index: TurnIndex,
         held = model.slot_memory.tokens(memory).reshape(-1, model.d_model).to(others.dtype)
         parts[1:1] = [held] if index.closing is None else [held, held]
     tokens = torch.cat(parts)
+    if index.back is not None:
+        tokens = tokens[:len(index.back)]               # the end_turn rows stand last, and a layout may be without them
     x = tokens.index_select(0, index.src) if index.back is None else take_each(tokens, index.src, index.back)
     x = x + model.token_kind_embed(index.kind) + model.turn_age_embed(index.age)
     if not model.attention_distance:
