@@ -42,3 +42,17 @@ It takes a little over an hour of the card. It is a reading of how fast the copy
   as wide may want the lower rate: by the usual scaling (a hidden matrix's rate goes as one over the width) its counterpart of
   3e-4 is 1.1e-4.
 - Muon is dropped.
+
+## SOAP (registered on January 1, 2027, at 09:32, before it ran)
+
+**Why.** The judge learned more from the same games by SOAP than by Adam, 5.5 thousandths of a move's worth told for 5.1 (`../lesson_truth_20261230/README.md`, "The judge's teaching rings", item 3). There most of a step is noise. In copying
+whole laws little of it is, and what slows the copy is that some directions are steep and others flat, which is what SOAP mends. The larger network's teaching by whole laws takes six to seven hours of the card, so an optimizer that
+needs half the steps saves three of them or ends nearer to its teacher.
+
+**What runs.** Two arms more, `soap-1e-4` and `soap-3e-4`: the same start, games, order, steps and falling rate. SOAP turns the matrices with a side 384 long; the vectors and the embeddings' tables that have none learn by Adam at the same rate. Its
+first 16 steps are Adam's, its axes come after 8 and are made anew every 8 (in the judge's teaching 64, 32 and 16).
+
+**What decides.** As before, the distance on the 16 held-out game-sides after step 300. At 0.95 of Adam's 0.755 or less, 0.717, the better arm is built for the larger network and tried there in the first 150 steps in the place of Adam at 1e-4,
+beside Adam at 3e-4. Over that the copying stays with Adam.
+
+**What to expect.** 0.70 ± 0.06 for the better arm.

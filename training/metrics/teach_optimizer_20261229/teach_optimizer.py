@@ -21,11 +21,14 @@ import run_test  # noqa: E402
 import turn_teach  # noqa: E402
 from tools.pg_game_pass import game_records  # noqa: E402
 
+from wesnoth_ai import soap_after_adam  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run  # noqa: E402
 
 LAWS = Path("C:/Users/momom2/wesnoth_runs/turn_test_20261228/laws")
 NEW_LAYERS = (4, 5, 6, 7)
-ARMS = {"adam-1e-4": ("adam", 1e-4), "muon-1e-4": ("muon", 1e-4), "adam-3e-4": ("adam", 3e-4), "muon-3e-4": ("muon", 3e-4)}
+ARMS = {"adam-1e-4": ("adam", 1e-4), "muon-1e-4": ("muon", 1e-4), "adam-3e-4": ("adam", 3e-4), "muon-3e-4": ("muon", 3e-4),
+        "soap-1e-4": ("soap", 1e-4), "soap-3e-4": ("soap", 3e-4)}
+SOAP = {"FIRST": 8, "WARM": 16, "EVERY": 8}         # its first axes sooner, and new ones oftener, than in the judge's long teaching
 
 
 def orthogonal(x: torch.Tensor, steps: int = 5) -> torch.Tensor:
@@ -82,6 +85,14 @@ class Muon(torch.optim.Optimizer):
             torch._foreach_addcdiv_([p.data for p in params], first, root, -g["lr"] / (1 - b1 ** self.steps))
 
 
+class Soap(soap_after_adam.SoapAfterAdam):
+    """The judge's optimizer, whose two rates follow the teaching's one."""
+
+    def step(self, closure=None) -> None:
+        self.turned_lr = self.param_groups[0]["lr"]
+        super().step(closure)
+
+
 def start_of(out: Path) -> Path:
     """The teacher with its upper half made new."""
     path = out / "start.pt"
@@ -118,6 +129,10 @@ def run(args) -> None:
             named = [*teaching.model.named_parameters(), *teaching.encoder.named_parameters()]
             teaching.opt = Muon([(n, p) for n, p in named if p.requires_grad], lr, (turn_teach.BETA1, turn_teach.BETA2), turn_teach.EPS)
             print(name, *(f"{sum(p.numel() for p in g['params']):,} numbers {'by Muon' if g['muon'] else 'by Adam'};" for g in teaching.opt.param_groups))
+        if kind == "soap":
+            for what, n in SOAP.items():
+                setattr(soap_after_adam, what, n)
+            teaching.opt = Soap(teaching.params, lr, lr, teaching.model.d_model, (turn_teach.BETA1, turn_teach.BETA2), turn_teach.EPS)
         t0 = time.time()
         teaching.run(probe_every=args.probe_every, save_minutes=1e9, minutes=0.0)
         (out / "done").write_text(f"{time.time() - t0:.0f} s\n", encoding="utf-8")
