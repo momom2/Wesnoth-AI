@@ -1058,17 +1058,20 @@ class WesnothModel(nn.Module):
         by_row = None if reads is not None else (x.index_select(0, index.hex_at), index.hex_row.view(n, index.H_max))
         return self._heads(actor_ctx, None, global_ctx, index.actor_kind, index.sizes, None, reads=reads, by_row=by_row)
 
-    def turn_layers(self, x: torch.Tensor, index, distance: Optional[DistanceTerm]) -> torch.Tensor:
+    def turn_layers(self, x: torch.Tensor, index, distance: Optional[DistanceTerm],
+                    read: Optional[torch.Tensor] = None) -> torch.Tensor:
         """The trunk's layers on the rows of turns, or on a player's new
         rows: under the float16 autocast by the trunk's own kernels where
         they serve (wesnoth_ai/turn_trunk.py), packed_trunk everywhere
-        else."""
+        else. `read`: the rows of whole turns whose outputs are asked for
+        (None: all)."""
         kind, backward = x.device.type, wants_gradient(self.encoder, x, distance)
         if (torch.is_autocast_enabled(kind) and torch.get_autocast_dtype(kind) == torch.float16
                 and trunk_serves(self.encoder, x.device, distance is not None, backward)):
             return turn_trunk(self.encoder, x, index, distance, self._kernels_weights(x.device, backward), packed_attention,
-                              self.recompute_layers_from, self.drawn_rows)
-        return packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
+                              self.recompute_layers_from, self.drawn_rows, read)
+        x = packed_trunk(self.encoder, x, index, distance, **self._trunk_options())
+        return x if read is None else x.index_select(0, read)
 
     def _kernels_weights(self, device: torch.device, backward: bool) -> TrunkWeights:
         """The trunk's weights laid out for its kernels, made again where the
@@ -1104,12 +1107,14 @@ class WesnothModel(nn.Module):
     def turn_values(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
         """The value head's logits [decisions, atoms] over whole turns, and
         nothing else of `forward_turns`: a critic's forward (tools/critic.py)."""
-        x = self._turn_trunk(streams, index, memory)
+        x = self._turn_trunk(streams, index, memory, index.heads.glob)
         with region("heads"):
-            return self.value_head(self._value_input(x.index_select(0, index.heads.glob), None))
+            return self.value_head(self._value_input(x, None))
 
-    def _turn_trunk(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
-        """The trunk's outputs of the turns' rows, in the turns' order."""
+    def _turn_trunk(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch,
+                    read: Optional[torch.Tensor] = None) -> torch.Tensor:
+        """The trunk's outputs of the turns' rows, in the turns' order, or
+        of the rows `read` alone."""
         if not self.turn_form:
             raise ValueError("this network reads each decision alone: forward_embedded")
         if not getattr(self, "_packed_trunk_checked", False):
@@ -1118,7 +1123,7 @@ class WesnothModel(nn.Module):
         with region("order"):
             x, distance = turn_tokens(self, streams, index, memory)
         with region("trunk"):
-            return self.turn_layers(x, index, distance)
+            return self.turn_layers(x, index, distance, read)
 
     # ------------------------------------------------------------------
     # Compiled packed trunk (design note section 13)

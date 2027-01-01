@@ -106,8 +106,8 @@ def _trunk(width, d, hidden):
             y = layer.norm2(y + layer.linear2(relu(layer.linear1(y))))
         return _Times.apply(times[0], y)[0] if times else y
 
-    def kernels(y, recompute=None, drawn=None):
-        return turn_trunk.turn_trunk(encoder, y, index, term, weights, packed_attention, recompute, drawn)
+    def kernels(y, recompute=None, drawn=None, read=None):
+        return turn_trunk.turn_trunk(encoder, y, index, term, weights, packed_attention, recompute, drawn, read)
 
     def run(forward, up=up):
         leaf = x.clone().requires_grad_()
@@ -135,6 +135,28 @@ def the_trunks_kernels():
         assert all(torch.equal(a, b) for a, b in zip(got, again)) and torch.equal(bare, got[0])
         apart = _apart(got, right)
         assert apart[0] < 2e-3 and max(apart) < 5e-2, apart         # a ReLU's sign that the rounding turns: 2 % of a gradient
+
+
+def a_last_layer_of_the_rows_that_are_read():
+    """Where a few rows of the last layer are read, it computes these alone: the same bits as among all, and the same
+    gradients, whether the way back draws its rows, goes over all that have a gradient (whose sums are then added up in
+    another order) or computes the layers again."""
+    for width, d, hidden in ((128, 32, (256, 128, 128)), (256, 64, (512, 384))):
+        kernels, _, x, up, run, _ = _trunk(width, d, hidden)
+        read = torch.arange(3, len(x), 29)
+        among = torch.zeros_like(up).index_copy_(0, read, up[read])
+        under = 2.0 * float(up[read].norm(dim=1).mean())
+        with host_kernels.on_the_host():
+            for recompute, draws in ((None, False), (0, False), (None, True), (0, True)):
+                of = [turn_trunk.DrawnRows(under, 7, len(hidden), CPU) if draws else None for _ in range(2)]
+                want = run(lambda y: kernels(y, recompute, of[0]), among)
+                got = run(lambda y: kernels(y, recompute, of[1], read), up[read])
+                assert torch.equal(got[0], want[0][read])
+                assert max(_apart(got[1:], want[1:])) < 5e-4
+                assert not draws or all(torch.equal(a, b) for a, b in zip(got[1:], want[1:]))
+                assert not draws or (torch.equal(of[0].went, of[1].went) and 0 < of[1].went[0] < len(read))
+            with torch.no_grad():
+                assert torch.equal(kernels(x, read=read), want[0][read])
 
 
 def the_way_back_over_drawn_rows():
@@ -424,6 +446,7 @@ def _run(check, folder: Path) -> subprocess.CompletedProcess:
 @pytest.mark.slow                                            # 10 to 12 s each on CI; a new kernel runs them by hand
 @pytest.mark.parametrize("check", [the_kernels_in_use, the_turns_kernels, the_trunks_kernels, the_trunks_kernels_at_each_cut,
                                    a_row_behind_the_relu_does_not_depend_on_its_neighbours,
+                                   a_last_layer_of_the_rows_that_are_read,
                                    the_way_back_over_drawn_rows, a_draw_gives_each_row_its_chance, a_pass_over_drawn_rows,
                                    a_product_over_drawn_rows,
                                    the_self_tests_see_a_fault_in_drawn_rows, a_player_and_a_pass_compute_the_rows_alike],
