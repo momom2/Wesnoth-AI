@@ -1038,6 +1038,10 @@ Within a turn the judge reads every unit and every recruit again at every decisi
 
 **Registered at 04:16, before its teaching:** the same teaching as the control's (21,000 games, start, order and rate) in this form (`tools/critic.py --units-near 2`, branch `feature/judge-keeps-units`), then the 4,800 games read by both. *What decides:* a third less time is half as many games more in the same hours, and told squared grows as the games to the power 0.71, so the form is worth 15% of what is told. It is taken if, held against the mean of both judges' later words and also against the control's alone, it tells of the walks no more than 0.5 thousandths less than the control and of the recruits no more than 0.9 less. *Forecast:* -0.1 ± 0.3 on the walks, -0.2 ± 0.5 on the recruits, and a set of 1,000 games in 110 to 120 s where the control took 160.
 
+**Result** (06:04): out. On 498,140 walks the control tells 5.38 thousandths, the judge that keeps its units 0.58 ± 0.13 less; on 71,533 recruits 7.98, and 0.72 ± 0.31 less. By the control's later words alone it is 0.68 ± 0.13 and 0.91 ± 0.31 less. The forecast of the sight was wrong, that of the time right (117 s a set). In a round the loss outweighs the time: what is told squared falls by a fifth, and a round is a tenth shorter. Probably a row that is not read again knows the board only as it was when it was read, and the global row alone has to put the change together (not shown). The branch stays unmerged.
+
+*What the 21,000 recent games gave the control* (`like_06` and rounds 1 to 3, by the mean of all three judges' later words): 5.95 thousandths of the walks for 4.93 before them (+1.02 ± 0.24), 8.55 of the recruits for 7.33 (+1.22 ± 0.60). Told squared grew by 1.46, where the games to the power 0.71 say 1.3 to 1.4. So more teaching still pays, and the matches' games come next.
+
 ### The map near units alone
 
 With its units kept the judge reads some 23,100 rows in a game without drawn moves (twelve games of `like_06`), and 17,300 of them are hexes: 335 on each turn's first board, of which 160 lie within 2 hexes of a unit, and 5,600 read again later. Most of the map tells nothing about a move. So of the hexes it may read the villages, the keeps, the castles and those near a unit, and no others. The judge just taught with its units kept (`long_20261231/more_kept`), untaught in this, on sixteen games (on the processor, without drawn moves):
@@ -1050,9 +1054,11 @@ With its units kept the judge reads some 23,100 rows in a game without drawn mov
 | 2 | 23,300 | 0.479 | 0.064 |
 | 1 | 19,000 | 0.479 | 0.081 |
 
-Leaving out the few farthest costs as much as leaving out all but the nearest, so what is lost is not what those hexes say. A network may use rows that say little to keep things of its own (reported of vision transformers, [arXiv 2309.16588](https://arxiv.org/abs/2309.16588); here it is a guess), and a teaching would give that back. Without the constant memory rows (64 a turn) the words are off by 0.096: not tried further.
+Leaving out the few farthest costs as much as leaving out all but the nearest, so what is lost is not what those hexes say. A network may use rows that say little to keep things of its own (reported of vision transformers, [arXiv 2309.16588](https://arxiv.org/abs/2309.16588); high-norm tokens over background patches; here it is a guess), and a teaching would give that back. Without the constant memory rows (64 a turn) the words are off by 0.096: not tried further.
 
 **Registered at 05:57, before its teaching:** the control's teaching once more, with units kept within 2 and the hexes within 1 (`tools/critic.py --units-near 2 --hexes-near 1`, branch `feature/hexes-near`), then the same 4,800 games. *What decides:* the rule for the kept units, against the control that reads everything: no more than 0.5 thousandths less of the walks and 0.9 of the recruits, by the mean of both judges' later words and by the control's alone. *Forecast:* -0.2 ± 0.3 and -0.3 ± 0.5, and a set of 1,000 games in 70 to 85 s.
+
+**Changed at 06:04, in its first sets:** the kept units are out, so a judge in both forms would fall with them. That teaching is stopped, and the map is tried alone: every unit at every decision, the hexes within 1, by the same rule. *Forecast:* as before for the sight; a set in 100 to 125 s.
 
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
