@@ -311,14 +311,16 @@ class Critic:
         self.mean: Optional[List[torch.Tensor]] = None
         self.averaged = 0
 
-    def logits(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]] = (None,)) -> torch.Tensor:
+    def logits(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]] = (None,), lying: bool = True) -> torch.Tensor:
         """The value head's logits [1, readings, atoms], turn after turn; if each turn has its board's turn in `boards`,
-        [2, readings, atoms]: as the boards lie, and from their other ends."""
+        [2, readings, atoms]: as the boards lie, and from their other ends. Without `lying` from these ends alone."""
         slots = self.model.memory_slots
         layout = layout_of(turns, slots, closing=False)
         memory = self.model.initial_memory(slots).to(self.device)[None].expand(len(turns), -1, -1)
         staged = self.encoder.stage_raws([r for t in turns for r in t.raws], device=self.device)
-        ends = [staged] if None in boards else [staged, laid(staged, [b for t, b in zip(turns, boards) for _ in t.raws])]
+        ends = [staged] if lying or None in boards else []
+        if None not in boards:
+            ends.append(laid(staged, [b for t, b in zip(turns, boards) for _ in t.raws]))
         index = turn_index(layout, self.device)
         with self.model.autocast_with_copy(self.device.type, torch.float16 if self.fp16 else None, self.fp16):
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
@@ -347,7 +349,8 @@ class Critic:
         the readings of the games as they were played, and of the squared error
         against the results, over their decisions). With `teach` the gradient of
         `scale` times the cross-entropy's sum is added to the parameters': in
-        float16 a mean's would round to nothing."""
+        float16 a mean's would round to nothing. A game that comes with its
+        board's turn is read from both ends, and learned from at the other alone."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # each game's estimate and return after the turns read next
         sums = torch.zeros(2, dtype=torch.float64, device=self.device)
@@ -359,7 +362,7 @@ class Critic:
                 starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), np.array([len(x) for x in lines])
                 stretches = np.add.reduceat(sizes, np.cumsum([0, *(len(ts) for ts in part.values())])[:-1])     # a game's readings
                 closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) for g, t in which]]           # they stand at no decision
-                logits = self.logits(turns, [g.board for g, _ in which])
+                logits = self.logits(turns, [g.board for g, _ in which], lying=not teach)
                 with torch.no_grad():
                     of, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
                         np.repeat(list(part), stretches),
@@ -513,21 +516,22 @@ def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
 
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
             pool: Optional[ProcessPoolExecutor] = None, limit: int = 0, both_ends: bool = False) -> Dict:
-    """The critic reads the games of `folders`, from both ends of their boards if `both_ends`, or its network learns from them
-    (`teach`), as the boards lie; what was read of them first goes to `out`."""
+    """The critic reads the games of `folders`, or its network learns from them (`teach`) in so many `sweeps`; what was read of
+    them first goes to `out`. With `both_ends` it reads them from both ends of their boards, and learns in every second sweep from
+    the other ones."""
     if not teach:
         with critic.as_its_mean():
             return _go_over(critic, folders, out, False, 1, pool, limit, both_ends)
-    return _go_over(critic, folders, out, True, sweeps, pool, limit)
+    return _go_over(critic, folders, out, True, sweeps, pool, limit, both_ends)
 
 
 def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int, pool: Optional[ProcessPoolExecutor],
-             limit: int, both_ends: bool = False) -> Dict:
+             limit: int, both_ends: bool) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
     for sweep in range(sweeps):
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
-        source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends), []
+        source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends and sweep % 2 == int(teach)), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -591,7 +595,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="of the map it reads the villages, the keeps, the castles and the hexes this near to a unit; its network goes on so "
                          "(default: as it is, and without the option ever given: every hex)")
     ap.add_argument("--both-ends", action="store_true",
-                    help="a set that is read is read from both ends of its boards, and a word is the mean of the two")
+                    help="a set that is read is read from both ends of its boards, and a word is the mean of the two; one that it learns "
+                         "from is gone over from their other ends in every second sweep (--sweeps)")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--fp32", action="store_true")
