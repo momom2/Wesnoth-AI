@@ -54,6 +54,9 @@ what it says right after a fight, to those who weigh its decision. This is the v
 reduction of backgammon's rollouts and of AIVAT (Burch and others 2018,
 https://arxiv.org/abs/1612.06915), by the critic's own words and the simulator's own odds.
 
+With --doubt a reading teaches the more the less its return strays as a rule, which a linear
+layer over the critic's own rows learns to tell (wesnoth_ai/doubt.py).
+
 With --both-ends a set that is read is read from both ends of its boards, where a
 board lies on itself when it is turned or mirrored (wesnoth_ai/board_turn.py), and
 the critic's word is the mean of the two.
@@ -104,6 +107,7 @@ from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from tools.turn_walk import ROWS  # noqa: E402
 from wesnoth_ai.board_turn import BoardTurn, board_turn, laid  # noqa: E402
 from wesnoth_ai.columns import packed, unpacked  # noqa: E402
+from wesnoth_ai.doubt import Doubt  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
@@ -444,6 +448,7 @@ class CriticConfig:
     step_games: int = 16
     readings: float = 1.0               # of a game that it learns from, the share of the readings that are made, drawn at random
     throws: int = 0                     # how many times more the dice of each fight are thrown
+    doubt: bool = False                 # a reading's lesson weighs by how far its return strays as a rule (wesnoth_ai/doubt.py)
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
@@ -464,12 +469,17 @@ class Critic:
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
         self.opt = SoapAfterAdam(self.params, config.lr, config.turned_lr, self.model.d_model, (BETA1, BETA2), EPS)
         self.scale, self.steps = LossScale(), 0
+        self.doubt = Doubt(self.model.d_model, device) if config.doubt else None
         self.mean: Optional[List[torch.Tensor]] = None
         self.averaged = 0
 
     def logits(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]] = (None,), lying: bool = True) -> torch.Tensor:
         """The value head's logits [1, readings, atoms], turn after turn; if each turn has its board's turn in `boards`,
         [2, readings, atoms]: as the boards lie, and from their other ends. Without `lying` from these ends alone."""
+        return self._read(turns, boards, lying)[0]
+
+    def _read(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]], lying: bool) -> Tuple[torch.Tensor, torch.Tensor]:
+        """`logits`, and the rows that the value head reads for them, [1 or 2, readings, d]."""
         slots = self.model.memory_slots
         layout = layout_of(turns, slots, closing=False, ends=False)
         memory = self.model.initial_memory(slots).to(self.device)[None].expand(len(turns), -1, -1)
@@ -480,7 +490,8 @@ class Critic:
         index = turn_index(layout, self.device)
         with self.model.autocast_with_copy(self.device.type, torch.float16 if self.fp16 else None, self.fp16):
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
-            return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held).float() for end in ends])
+            logits, rows = zip(*(self.model.turn_values(self.encoder.embed_staged(end), index, held) for end in ends))
+            return torch.stack(logits).float(), torch.stack(rows)
 
     def _luck(self, games: Sequence[OpenGame], part: Dict[int, range], starts: np.ndarray,
               at: Sequence[np.ndarray]) -> Tuple[torch.Tensor, ...]:
@@ -536,7 +547,7 @@ class Critic:
                 stretches = np.array([len(at) for at, _ in moments])                                 # a game's readings
                 closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) and g.places[t][-1] == g.spans[t] - 1
                                                   for g, t in which]]                                # they stand at no decision
-                logits = self.logits(turns, [g.board for g, _ in which], lying=not teach)
+                logits, rows = self._read(turns, [g.board for g, _ in which], lying=not teach)
                 with torch.no_grad():
                     of, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
                         np.repeat(list(part), stretches),
@@ -559,7 +570,8 @@ class Critic:
                     counts.index_fill_(0, on, 1.0)
                 ce = result_cross_entropy(logits[0], goal) * counts
                 if teach:
-                    (ce.sum() * scale).backward()
+                    weighs = ce if self.doubt is None else ce * self.doubt.weigh(rows[0], every * sign, goal, counts)
+                    (weighs.sum() * scale).backward()
                 with torch.no_grad():
                     after.index_copy_(0, at, v[first])
                     onward.index_copy_(0, at, g[first])
@@ -590,17 +602,21 @@ class Critic:
             finally:
                 self.model.drawn_rows = None
             grads = [p.grad for p in self.params if p.grad is not None]
-            torch._foreach_div_(grads, scale * sums["readings"])
+            torch._foreach_div_(grads, scale * (sums["readings"] if self.doubt is None else self.doubt.weighed()))
             norm = float(to_host(torch.linalg.vector_norm(torch.stack(torch._foreach_norm(grads)))))
             if math.isfinite(norm):
                 break
             self.opt.zero_grad(set_to_none=True)
+            if self.doubt is not None:
+                self.doubt.forget()
             self.scale.overflowed()
             log.info("a step's gradient overflowed: again at loss scale %g", self.scale.scale)
         if self.fp16:
             self.scale.finite()
         self.opt.step()
         self.opt.zero_grad(set_to_none=True)
+        if self.doubt is not None:
+            sums["worth"] = self.doubt.step()
         self.model.weights_changed()
         self.steps += 1
         self._average()
@@ -650,6 +666,8 @@ class Critic:
 
     def save(self, out: Path) -> None:
         own = {} if self.mean is None else {"averaged": self.averaged, "weights": [to_host(p.detach()).clone() for p in self.params]}
+        if self.doubt is not None:
+            own["doubt"] = self.doubt.state()
         moments = {i: {k: to_host(v).clone() if torch.is_tensor(v) else v for k, v in s.items()}
                    for i, s in self.opt.state_dict()["state"].items()}
         for what, name in ((self.checkpoint(), "critic.pt"),
@@ -670,6 +688,8 @@ class Critic:
             self.opt.state[p] = {k: to_device(v, p.device, pin=False) if torch.is_tensor(v) and k != "step" else v
                                  for k, v in moments.items()}
         self.steps, self.scale = int(state["steps"]), LossScale(**state["scale"])
+        if self.doubt is not None and "doubt" in state:
+            self.doubt.take_up(state["doubt"])
 
 
 # ---- the program -------------------------------------------------------------------------------------------------
@@ -745,6 +765,7 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
             **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings))},
             "seconds": time.time() - begun,
             "rows_kept": float(np.mean([r["rows_kept"] for r in rows])) if "rows_kept" in rows[0] else None,
+            "worth": float(np.mean([r["worth"] for r in rows])) if "worth" in rows[0] else None,
             "loss_scale": critic.scale.scale, "overflows": critic.scale.overflows}
     log.info("DONE %s: %s", out.stem, json.dumps(done))
     return done
@@ -774,6 +795,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--throws", type=int, default=CriticConfig.throws, metavar="N",
                     help="throw each fight's dice so many times more and leave their luck out of what it is taught, and out of its word "
                          "right after a fight (0: as they fell)")
+    ap.add_argument("--doubt", action="store_true",
+                    help="a reading's lesson weighs by how far its return strays as a rule, which the critic learns to tell beside it")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
@@ -808,7 +831,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.throws < 0:
         ap.error("--throws is 0 at least")
     config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, readings=a.readings,
-                          throws=a.throws, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+                          throws=a.throws, doubt=a.doubt, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:

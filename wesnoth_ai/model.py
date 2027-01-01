@@ -1101,12 +1101,14 @@ class WesnothModel(nn.Module):
         with region("heads"):
             return self.turn_heads(x, index.heads), written
 
-    def turn_values(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
-        """The value head's logits [decisions, atoms] over whole turns, and
-        nothing else of `forward_turns`: a critic's forward (tools/critic.py)."""
+    def turn_values(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> Tuple[torch.Tensor, torch.Tensor]:
+        """(the value head's logits [decisions, atoms] over whole turns, the
+        rows [decisions, d] that it reads), and nothing else of
+        `forward_turns`: a critic's forward (tools/critic.py)."""
         x = self._turn_trunk(streams, index, memory)
         with region("heads"):
-            return self.value_head(self._value_input(x.index_select(0, index.heads.glob), None))
+            rows = self._value_input(x.index_select(0, index.heads.glob), None)
+            return self.value_head(rows), rows
 
     def _turn_trunk(self, streams: EmbeddedStreams, index: TurnIndex, memory: MemoryBatch) -> torch.Tensor:
         """The trunk's outputs of the turns' rows, in the turns' order."""

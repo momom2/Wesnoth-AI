@@ -445,6 +445,60 @@ def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, tmp_path, monk
     assert any("left_axes" in s for s in again.opt.state.values()) == axes
 
 
+def test_a_reading_may_weigh_by_how_far_its_return_strays_as_a_rule(monkeypatch):
+    """The network's gradient is that of the cross-entropies, each times its weight, and the layer that tells the weights learns
+    from the strays alone."""
+    from tools import critic as C
+    from wesnoth_ai.doubt import Doubt
+    games = [C.open_game(p, _suite().ck, beside=False, throws=2) for p in _suite().paths[:2]]
+    critic, given = _critic(doubt=True), []
+
+    def weigh(self, rows, words, later, learned):
+        given.append((words.clone(), later.clone(), learned.clone()))
+        assert rows.shape == (len(words), critic.model.d_model) and not rows.detach().requires_grad
+        return torch.linspace(0.2, 2.5, len(words)) * learned
+    monkeypatch.setattr(Doubt, "weigh", weigh)
+    critic.walk(games, teach=True)
+    got = [p.grad.clone() for p in critic.params if p.grad is not None]
+    critic.opt.zero_grad(set_to_none=True)
+    critic.doubt = None
+    monkeypatch.setattr(C, "result_cross_entropy",
+                        lambda logits, goal: result_cross_entropy(logits, goal) * torch.linspace(0.2, 2.5, len(goal)))
+    critic.walk(games, teach=True)
+    for a, b in zip(got, [p.grad for p in critic.params if p.grad is not None], strict=True):
+        torch.testing.assert_close(a, b, atol=1e-6, rtol=1e-4)
+    estimates, _ = critic.walk(games)
+    words = np.concatenate([x for said in estimates for x in said])
+    signs = np.concatenate([np.full(t.decisions, 1 if s == 1 else -1) for g in games for s, t in zip(g.sides, g.turns)])
+    assert any((learned == 0).any() for *_, learned in given) and sum(len(w) for w, *_ in given) == len(words)
+    np.testing.assert_allclose(np.sort(np.concatenate([w.numpy() for w, *_ in given])), np.sort(words * signs), atol=1e-5)
+    assert all(later.abs().max() <= 1.0 for _, later, _ in given)
+
+
+def test_a_critic_that_weighs_by_doubt_goes_on_as_if_it_had_not_stopped(tmp_path):
+    from tools.critic import Critic
+    games = _suite().games
+    whole = _critic(doubt=True, lr=1e-3)
+    whole.teach(games)
+    whole.save(tmp_path)
+    _, after = whole.teach(games)
+    assert np.isfinite(after["worth"]) and after["worth"] > 0.0
+    again = Critic(torch.load(tmp_path / "critic.pt", weights_only=True), CPU, whole.config)
+    again.take_up(torch.load(tmp_path / "state.pt", weights_only=True))
+    _, row = again.teach(games)
+    assert row == after and again.doubt.usual == whole.doubt.usual
+    assert all(torch.equal(a, b) for a, b in zip([*again.params, *again.doubt.layer.parameters()],
+                                                 [*whole.params, *whole.doubt.layer.parameters()]))
+    plain = _critic()
+    plain.teach(games)
+    plain.save(tmp_path)                                       # a state from before the doubt: it begins then
+    later = Critic(torch.load(tmp_path / "critic.pt", weights_only=True), CPU, whole.config)
+    later.take_up(torch.load(tmp_path / "state.pt", weights_only=True))
+    assert later.doubt.usual is None and later.steps == 1
+    later.teach(games)
+    assert later.doubt.usual > 0.0
+
+
 def test_a_critic_is_the_mean_of_the_weights_that_learn(tmp_path):
     """The plain mean of the first steps, then one that each step leaves `average` of. It is what is read and what is saved, and
     the network learns on from its own weights."""
