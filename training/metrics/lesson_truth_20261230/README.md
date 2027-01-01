@@ -1235,6 +1235,32 @@ Three thoughts that this gave, measured on the same words and not built:
 2. *The jumps in the policy's second lesson.* It leaves them out already. Half of each in its place is no better along the six directions of known worth (a cosine of 0.76 for 0.75, with the same noise).
 3. *A weight for each kind of move and stage of the game.* Of its word on walks 0.25 ± 0.11 is true in a side's first two turns and 0.51 to 0.56 later; on recruits 0.51 ± 0.09, then 1.0 to 1.3. The best eight weights would raise what it tells from 5.53 to 5.76 thousandths (λ = 0.98): a table beside the network for 4%.
 
+### The truth runs out along a line, and its own games bring it back no faster than older ones (read at 13:20 on January 1)
+
+**What one judge tells of the players along their lines.** `more_turned` has learned none of these games. Told thousandths of walks and recruits at λ = 0.99, the share of its words that came true, and the same by the games' results alone:
+
+| the games of | told | true | by the results |
+|---|---|---|---|
+| `small_like`, its start and rounds 1 and 2 | 6.56 ± 0.70 | 0.66 | 6.30 ± 1.59 |
+| rounds 3 to 5 | 4.86 ± 0.79 | 0.49 | 2.60 ± 1.71 |
+| rounds 6 to 8 | 3.67 ± 0.76 | 0.40 | 2.90 ± 1.76 |
+| `small_judged`, round 1 (from 0.8 of that way) | 4.77 ± 0.60 | 0.51 | 2.25 ± 1.32 |
+| its round 2, after one step | 3.57 ± 0.53 | 0.42 | 1.53 ± 1.23 |
+
+Its words stay as large (told over true goes from 9.9 to 8.5) and less of them comes true. The player follows the judge's advice: what was right in it becomes its habit and is no more news, and what was wrong stays in the words. One step, by 2,400 games, used up a quarter of what was told.
+
+**Do the present network's own games teach the judge what it lacks?** The second round's 2,400 games, which none of these judges has learned, at λ = 0.95, 0.98 and 0.99:
+
+| the judge | λ = 0.95 | 0.98 | 0.99 |
+|---|---|---|---|
+| `soap_on`, from which the next began | 3.79 ± 0.29 | 3.35 | 2.99 ± 0.55 |
+| `more_turned`: 21,000 games of December 28 to 31 besides, two sweeps | 5.12 (+1.32 ± 0.20) | 4.29 (+0.94 ± 0.30) | 3.57 (+0.58 ± 0.41) |
+| the line's own after round 1: that round's 2,400 games besides, two sweeps | 5.06 (-0.05 ± 0.10 over `more_turned`) | 4.38 (+0.09 ± 0.15) | 3.74 (+0.18 ± 0.21) |
+
+No. A thousand of the older games taught 0.063 ± 0.010 thousandths at λ = 0.95, a thousand of the line's own -0.02 ± 0.04; at 0.99 it is 0.03 ± 0.02 against 0.07 ± 0.09. A game of the present network, which takes 0.25 s to play, is worth no more to the judge than an older one from the disk. So the stored games come first, and no games are played for the judge alone while there are stored ones that it has not read.
+
+**Taking the followed advice off the new does not help either.** If what the line's own judge said of a move has been followed, the rest of a better judge's word might be the truer part. The best mixture of the two words, its coefficients from the other half of the games, tells +0.06 ± 0.12 more than the better word alone over rounds 1 to 3, -0.70 ± 0.69 over rounds 4 to 6 and +0.07 ± 0.36 over rounds 7 and 8, and it does not subtract the older word (+0.13, -0.07 and +0.12 of it). Not built.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
