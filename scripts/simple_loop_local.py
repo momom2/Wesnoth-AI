@@ -62,7 +62,8 @@ One round is one optimizer step:
    with the policy's Fisher matrix, each over as many game-sides as
    --natural-games games have, its length read on as many more, the past
    selves' sides first, from which the gradient has nothing
-   (tools/pg_game_pass.py). The value head keeps Adam, or under
+   (tools/pg_game_pass.py); --natural-lean makes it go further along the
+   axes in which gradients vary most. The value head keeps Adam, or under
    --value-sweeps the pass teaches it at its end, that many times over the
    decisions of the games against itself, on their lambda-returns at
    --value-lam (wesnoth_ai/value_teaching.py). A gradient that is
@@ -465,6 +466,7 @@ class Loop:
                 + (["--loss-scale-from", str(before)] if before.exists() else [])
                 + (["--natural-kl", str(self.a.natural_kl), "--natural-products", str(self.a.natural_products),
                     "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
+                + (["--natural-lean", str(self.a.natural_lean)] if self.a.natural_lean else [])
                 + (["--settled", *map(str, self.a.settled)] if self.a.settled else [])
                 + self.waits.options())
 
@@ -768,6 +770,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                     help="with --natural-kl: products with the policy's Fisher matrix that a step is solved with")
     ap.add_argument("--natural-games", type=int, default=8, metavar="N",
                     help="with --natural-kl: games each product is taken over, and as many more that read the step's KL")
+    ap.add_argument("--natural-lean", type=float, default=0.0, metavar="POWER",
+                    help="with --natural-kl: the step leans by this power to the axes in which a matrix's gradients vary most")
     ap.add_argument("--settled", type=Path, nargs="+", default=[], metavar="WAY.pt",
                     help="with --natural-kl: directions that the step leaves out, along which matches have told how far to go")
     ap.add_argument("--lam", type=float, default=1.0,
@@ -907,6 +911,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--past-from names a file like pool.json, whose networks are all there")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
         ap.error("--natural-kl and --rows-under are 0 at least, --natural-products and --natural-games 1")
+    if not 0 <= args.natural_lean < 1 or args.natural_lean and not args.natural_kl:
+        ap.error("--natural-lean is 0 at least and under 1, and goes with --natural-kl")
     if args.settled and not (args.natural_kl and all(p.is_file() for p in args.settled)):
         ap.error("--settled names files that are there, and goes with --natural-kl")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):

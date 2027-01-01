@@ -314,7 +314,8 @@ def test_a_run_can_begin_with_the_past_of_earlier_ones(tmp_path):
 
 
 def test_the_pass_makes_the_natural_step_and_the_tool_takes_it(tmp_path):
-    for refused in (["--natural-kl", "-1"], ["--natural-products", "0"]):
+    for refused in (["--natural-kl", "-1"], ["--natural-products", "0"], ["--natural-lean", "0.2"],
+                    ["--natural-kl", "1e-3", "--natural-lean", "1"]):
         with pytest.raises(SystemExit):
             _args(tmp_path, *refused)
     fake = FakeTools()
@@ -324,9 +325,12 @@ def test_the_pass_makes_the_natural_step_and_the_tool_takes_it(tmp_path):
     for k in (1, 2):
         made = by_name[f"round {k} pass"]
         assert (_flag(made, "--natural-kl"), _flag(made, "--natural-products"), _flag(made, "--natural-games")) == ("0.001", "3", "24")
+        assert "--natural-lean" not in made
     assert "--state" not in by_name["round 1 step"]
     assert _flag(by_name["round 2 step"], "--state") == str(tmp_path / "run" / "round_0001" / "adam.pt")
     assert [p["natural"] for p in loop.progress()] == [{"kl": 0.001}] * 2
+    assert _loop(tmp_path, leaning := FakeTools(), "--max-rounds", "3", "--natural-kl", "1e-3", "--natural-lean", "0.2").run() == 0
+    assert _flag(dict(leaning.calls)["round 3 pass"], "--natural-lean") == "0.2"
 
 
 def test_a_failed_pass_stops_the_run_and_the_same_command_resumes_after_it(tmp_path):

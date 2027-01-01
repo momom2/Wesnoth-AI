@@ -23,6 +23,14 @@ groups of one pass are plenty, and nothing is carried from round to round.
 P is F's shape at best: it knows nothing of what the matrices do together. So it is where the step begins. A few products
 with F itself, each over other games of the round, correct it (wesnoth_ai/fisher_solve.py; tools/policy_curvature.py), and
 yet others read the KL that the step makes, before it is taken.
+
+F^-1 g takes every direction for as likely to hold the true gradient as any other. It is not so: of two rounds' gradients the
+share that both confirm is several times as large along the axes of a matrix in which gradients vary most as along those in
+which they vary least. `Lean` puts that into g before F is solved for: each matrix's part times
+
+    (L / l + LEAN_FLOOR I)^p  on the left,  (R / r + LEAN_FLOOR I)^p  on the right
+
+(the steps between the natural one, p = 0, and the gradient itself: Amari et al. 2020, https://arxiv.org/abs/2006.10732).
 """
 from __future__ import annotations
 
@@ -36,6 +44,7 @@ from wesnoth_ai.host_copy import to_device, to_host
 
 DAMPING = 0.1                       # 0.01 to 0.3 read alike on the old loop's rounds
 SMALL = 17
+LEAN_FLOOR = 0.1                    # of a side's mean eigenvalue: 0 to 0.1 read alike, 0.3 a little worse
 
 Tensors = Mapping[str, torch.Tensor]
 
@@ -146,4 +155,37 @@ class Preconditioner:
                 to[block[1]].copy_(d[:, -1])
                 d = d[:, :-1]
             to[block[0]].copy_(d.reshape(to[block[0]].shape))
+        return out
+
+
+class Lean:
+    """The best guess of the true gradient from a round's, on flat vectors like `Preconditioner`: each matrix's part more along the
+    axes in which the round's gradients vary most, by the power `power` (module docstring). A tensor without two sides is left as
+    it is, and so is one that no gradient has told of."""
+
+    def __init__(self, metric: Metric, power: float, device: torch.device = torch.device("cpu")):
+        self.flat, self.blocks, self.device, self.sides = Flat(metric.shapes), metric.blocks, device, []
+        for block in metric.blocks:
+            sums = [s.double().numpy() for s in metric.sums.get(block[0], ())]
+            if len(sums) < 2 or not np.trace(sums[0]) > 0:
+                self.sides.append([])
+                continue
+            of = []
+            for s in sums:
+                values, axes = np.linalg.eigh(s)
+                of.append(torch.from_numpy((axes * (np.maximum(values / values.mean(), 0) + LEAN_FLOOR) ** power) @ axes.T).float())
+            self.sides.append(of)
+
+    @torch.no_grad()
+    def __call__(self, g: torch.Tensor) -> torch.Tensor:
+        parts, out = self.flat.tensors(g), g.clone()
+        to = self.flat.tensors(out)
+        for block, sides in zip(self.blocks, self.sides):
+            if sides:
+                m, left, right = (to_device(x, self.device, pin=False) for x in (matrix_of(block, parts), *sides))
+                m = to_host(left @ m @ right)
+                if len(block) == 2:
+                    to[block[1]].copy_(m[:, -1])
+                    m = m[:, :-1]
+                to[block[0]].copy_(m.reshape(to[block[0]].shape))
         return out

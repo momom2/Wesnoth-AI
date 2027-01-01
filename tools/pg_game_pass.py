@@ -106,6 +106,9 @@ would be followed too far. As many others read the KL that the step makes,
 and its length goes by that. Those that another network played (a past self's)
 come first, since the gradient has nothing from them: a step leans towards
 what its own games happened to show, so on them it looks longer than it is.
+Under `natural_lean` the gradient first has each matrix's part multiplied by
+that power of its two sides' covariances (`natural_step.Lean`), as more of
+what rounds confirm of each other lies where gradients vary most.
 `settled` names directions, a file each, along which matches have told how far
 to go: what of the step lies along them in the metric F is taken out of it
 (`fisher_solve.conjugate_to`), so the lesson moves the network only where
@@ -250,7 +253,7 @@ from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
 from wesnoth_ai.fisher_solve import conjugate_to, solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
+from wesnoth_ai.natural_step import Lean, Metric, Preconditioner  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
     READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, later_changes, own_turns, signed_loss,
@@ -303,6 +306,7 @@ class GamePassConfig:
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
     natural_games: int = 8                  # games' worth of game-sides each of them is taken over, and as many that read the step's KL
+    natural_lean: float = 0.0               # the power by which the step leans to the axes in which the gradients vary most (0: not at all)
     settled: Tuple[str, ...] = ()           # files of directions that the natural step leaves out: games have told how far to go there
     value_sweeps: int = 0                   # times the value head is taught the round's decisions (0: one gradient of `value_loss`)
     value_lam: float = 0.95                 # what it is taught at each: the lambda-return at this lambda (value_teaching.py)
@@ -573,7 +577,9 @@ class GamePass:
         apart = sum(g in self.others for of in sets for g in of) / sum(map(len, sets))
         self.loader.prefetch(self.natural_games)                # those that no group has brought by
         reader, per_square, rows, went, tried = self._curvature(sets.pop(0)), 0.0, 0, 0, 0
-        b = reader.flat.vector(total)
+        told = b = reader.flat.vector(total)
+        if c.natural_lean:
+            b = Lean(self.metric, c.natural_lean, self.device)(told)
 
         def product(d: torch.Tensor) -> torch.Tensor:
             nonlocal per_square, rows, went, tried
@@ -591,15 +597,15 @@ class GamePass:
             x, out = conjugate_to(got.x, got.image, [reader.flat.vector(w) for w in self.settled], few.product)
             settled = out / float(torch.dot(b, got.x))
             rows, went, tried = rows + few.rows, went + few.went, tried + few.tried
-        slope = float(torch.dot(b, x))                          # x'F x by the products
-        length = told = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
+        square = float(torch.dot(b, x))                         # x'F x by the products
+        length = first = (2 * c.natural_kl / square) ** 0.5 if square > 0 else float("nan")
         for again in (True, True, False):
             read = reader.kl(length * x)
             if not again or abs(read / c.natural_kl - 1) < 0.1:
                 break
             length *= (c.natural_kl / read) ** 0.5
-        figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
-                   "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart,
+        figures = {"kl": c.natural_kl, "read": read, "slope": length * float(torch.dot(told, x)), "gains": got.gains,
+                   "stretch": read / c.natural_kl * (first / length) ** 2, "decisions": reader.decisions, "apart": apart,
                    "share": went / rows if rows else None, "tried": tried, "settled": settled, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
         return reader.flat.tensors(length * x), figures
@@ -1057,6 +1063,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="products with the policy's Fisher matrix that the step is solved with")
     ap.add_argument("--natural-games", type=int, default=defaults.natural_games, metavar="N",
                     help="games each of them is taken over, and as many others that read the step's KL")
+    ap.add_argument("--natural-lean", type=float, default=defaults.natural_lean, metavar="POWER",
+                    help="the step leans by this power to the axes in which a matrix's gradients vary most (0: not at all)")
     ap.add_argument("--settled", nargs="+", default=[], metavar="WAY.pt",
                     help="directions that the natural step leaves out: matches have told how far to go along each")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
@@ -1076,6 +1084,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--value-sweeps is 0 at least, and --value-lr positive")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
         ap.error("--natural-kl and --rows-under are 0 at least, --natural-products and --natural-games 1")
+    if not 0 <= args.natural_lean < 1 or args.natural_lean and not args.natural_kl:
+        ap.error("--natural-lean is 0 at least and under 1, and goes with --natural-kl")
     logging.basicConfig(level=getattr(logging, args.log_level), format="%(asctime)s %(name)s %(levelname)s %(message)s")
     if args.copies_in_queue:
         from scripts.local_machine import copies_in_queue_refusal
@@ -1095,7 +1105,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             came_after=args.came_after,
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
-                            natural_games=args.natural_games, settled=tuple(args.settled),
+                            natural_games=args.natural_games, natural_lean=args.natural_lean,
+                            settled=tuple(args.settled),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             rows_under=args.rows_under,
                             value_sweeps=args.value_sweeps, value_lam=args.value_lam, value_lr=args.value_lr,

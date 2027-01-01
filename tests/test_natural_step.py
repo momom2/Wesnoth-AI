@@ -16,7 +16,7 @@ from test_pg_adam_step import LR, _grad, _network, _parameters  # noqa: E402
 
 from tools import pg_positions  # noqa: E402
 from wesnoth_ai import game_core as gc  # noqa: E402
-from wesnoth_ai.natural_step import DAMPING, Flat, Metric, Preconditioner, blocks_of, matrix_of  # noqa: E402
+from wesnoth_ai.natural_step import DAMPING, LEAN_FLOOR, Flat, Lean, Metric, Preconditioner, blocks_of, matrix_of  # noqa: E402
 from wesnoth_ai.param_groups import OWN_LOSS, group_of  # noqa: E402
 
 SHAPES = {"a.weight": (18, 20), "a.bias": (18,), "bare.weight": (19, 23), "norm.weight": (24,), "norm.bias": (24,), "table.weight": (5, 30)}
@@ -96,6 +96,24 @@ def test_a_tensor_no_gradient_moved_stays():
     assert all(bool(torch.isfinite(d).all()) for d in step.values())
 
 
+def test_a_gradient_leans_by_a_power_of_its_two_sides_covariances():
+    """Half the power twice is the covariances themselves. What has no two sides stays, and a matrix that no gradient told of."""
+    rounds = _rounds(6)
+    told = [{n: t for n, t in g.items() if n != "bare.weight"} for g in rounds[:-1]]
+    for known in (rounds[:-1], told):
+        metric = _after(known)
+        half, flat = Lean(metric, 0.5), Flat(SHAPES)
+        twice = flat.tensors(half(half(flat.vector(rounds[-1]))))
+        for block in metric.blocks:
+            got, due = matrix_of(block, twice).double(), matrix_of(block, rounds[-1]).double()
+            if min(due.shape) >= 17 and block[0] in known[0]:
+                L, R = (s.double() / s.double().trace() * len(s) + LEAN_FLOOR * torch.eye(len(s), dtype=torch.float64)
+                        for s in metric.sums[block[0]])
+                assert not torch.allclose(L @ due @ R, due, rtol=0.1)
+                due = L @ due @ R
+            assert torch.allclose(got, due, rtol=1e-3, atol=1e-4 * float(due.abs().max())), block
+
+
 def test_the_tool_moves_the_policy_by_the_passs_step_and_the_value_head_by_adams(tmp_path):
     from tools.pg_adam_step import EXIT_REFUSED, main
     pi0 = _network(tmp_path)
@@ -161,12 +179,25 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
                  "--natural-games", "1", "--settled", str(way)]) == 0
     less = torch.load(tmp_path / "less.pt", weights_only=True)
     whole, along, left = (torch.cat([d[n].reshape(-1) for n in sorted(d)]).double() for d in (made[6]["step"], made[1]["step"], less["step"]))
-    both = torch.stack([whole, along], dim=1)
+    both, whole_step = torch.stack([whole, along], dim=1), whole
     fitted = torch.linalg.lstsq(both, left[:, None]).solution
     assert float((both @ fitted - left[:, None]).norm()) < 1e-3 * float(left.norm()) and float(fitted[0]) > 0 > float(fitted[1])
     assert 0 < less["natural"]["settled"] < 1 and less["natural"]["read"] == pytest.approx(1e-3, rel=0.35) and six["settled"] is None
     with pytest.raises(SystemExit):
         main([*common, "--out", str(tmp_path / "less.pt"), "--settled", str(way)])
+    # A step that leans is another one of the KL asked for; its slope is what the gradient itself says, less than the plain step's.
+    assert main([*common, "--out", str(tmp_path / "lean.pt"), "--natural-kl", "1e-3", "--natural-products", "6",
+                 "--natural-games", "1", "--natural-lean", "0.3"]) == 0
+    lean = torch.load(tmp_path / "lean.pt", weights_only=True)
+    leant = torch.cat([lean["step"][n].reshape(-1) for n in sorted(lean["step"])]).double()
+    told = torch.cat([lean["total"][n].reshape(-1) for n in sorted(lean["step"])]).double()
+    assert lean["natural"]["read"] == pytest.approx(1e-3, rel=0.35)
+    assert lean["natural"]["slope"] == pytest.approx(float(told @ leant), rel=1e-3)
+    assert 0 < lean["natural"]["slope"] / lean["natural"]["read"] ** 0.5 < six["slope"] / six["read"] ** 0.5
+    assert float((leant / leant.norm()) @ (whole_step / whole_step.norm())) < 0.999
+    for refused in (["--natural-lean", "0.3"], ["--natural-kl", "1e-3", "--natural-lean", "1"]):
+        with pytest.raises(SystemExit):
+            main([*common, "--out", str(tmp_path / "lean.pt"), *refused])
     # Stopped after two groups and begun again, the pass makes the same step: the metric is saved with what it had summed.
     config = GamePassConfig(streams=1, lam=0.95, both_estimates=True, natural_kl=1e-3, natural_products=1, natural_games=1)
     pass_, built, build = GamePass(played.checkpoint, records, torch.device("cpu"), config), [], pg_positions.positions_of
