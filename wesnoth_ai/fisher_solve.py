@@ -20,6 +20,7 @@ FLOOR = 1e-3                        # of the known directions, scaled to d'Fd = 
 class Solution(NamedTuple):
     x: torch.Tensor
     gains: List[float]              # b'x with none, one, ... all of the products: it can only grow, towards b'F^-1 b
+    image: torch.Tensor             # F x, by the same products
 
 
 def _coefficients(A: torch.Tensor, right: Sequence[float]) -> List[float]:
@@ -50,18 +51,22 @@ def solve(b: torch.Tensor, precondition: Callable[[torch.Tensor], torch.Tensor],
         A = torch.cat([torch.cat([A, torch.tensor(column, dtype=torch.float64)[:, None]], 1), torch.tensor([row], dtype=torch.float64)])
         c = _coefficients(A, told)
     gains.append(sum(x * y for x, y in zip(c, told)))
-    x = torch.zeros_like(b)
-    for y, s in zip(c, S):
+    x, image = torch.zeros_like(b), torch.zeros_like(b)
+    for y, s, w in zip(c, S, Y):
         x.add_(s, alpha=y)
-    return Solution(x, gains)
+        image.add_(w, alpha=y)
+    return Solution(x, gains, image)
 
 
-def conjugate_to(x: torch.Tensor, ways: Sequence[torch.Tensor], product: Callable[[torch.Tensor], torch.Tensor]) -> Tuple[torch.Tensor, float]:
+def conjugate_to(x: torch.Tensor, image: torch.Tensor, ways: Sequence[torch.Tensor],
+                 product: Callable[[torch.Tensor], torch.Tensor]) -> Tuple[torch.Tensor, float]:
     """(`x` less what of it lies along `ways` in the metric F, so that a step along what is left changes nothing of what is known of
-    them: w'F x = 0 for each; the squared length x'F x that this took out), by one product for each way."""
+    them: w'F x = 0 for each; the squared length x'F x that this took out). `image` is F x, as `solve` leaves it, so that only the
+    ways' own lengths and angles take a product each. Those may be rough ones: what an error leaves of a way in the step, or
+    takes too much, lies where a step neither gains nor loses to first order."""
     across = [product(w) for w in ways]
     gram = torch.tensor([[_dot(w, y) for y in across] for w in ways], dtype=torch.float64)
-    lies = torch.tensor([_dot(x, y) for y in across], dtype=torch.float64)
+    lies = torch.tensor([_dot(w, image) for w in ways], dtype=torch.float64)
     along = torch.linalg.solve((gram + gram.T) / 2, lies)
     left = x.clone()
     for w, a in zip(ways, along.tolist()):
