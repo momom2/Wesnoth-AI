@@ -124,3 +124,16 @@ So those operations cost the card by their rows, not by their number. (One readi
 - That is 1.42 times as fast, and not the 2 to 3 times that I had reckoned: with no row going back a decision would still cost some 12 ms, for the larger network's way forward and the teacher's two readings. A thousand steps of 760 to 900 decisions take some 3.6 hours.
 - The card held 4.0 GB at the most, with and without the draw.
 - Read at the start of the teaching only, 1.8 nats from the teacher. As the distance falls the rows' gradients grow shorter, and the length, which is a fixed one, lets fewer of them go on.
+
+## In the lesson of January's line (read on January 2, 2027, 00:35 to 00:39)
+
+The like moves' lesson has other row gradients than December's, so the length had to be read again. 192 game-sides of `like_06`, weighed by the judge of all stored games, with the played memories:
+
+| length | rows that went back | ms a decision | the draw's squared error, of the games' own noise |
+|---|---|---|---|
+| every row | 1 | 1.58 | |
+| 0.0002 | 0.35 | 1.04 | 0.0014 |
+| 0.0004 | 0.27 | 0.98 | 0.0062 |
+| 0.0008 | 0.20 | 0.91 | 0.018 |
+
+The sums along the exact gradient are right (0.9996 to 1.0047 of it). `small_judged` took 0.0002 in its first four rounds, which was careful: 0.0008 would have saved an eighth of the walk for 2% more noise.

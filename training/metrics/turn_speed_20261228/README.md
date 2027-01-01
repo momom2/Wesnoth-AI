@@ -306,3 +306,17 @@ Learning from a third of a game's moments takes 47.8 ms a game on `small_like`'s
 attention's first product 6.0, the attention 5.7 on the way forward and 6.4 back, the feed-forward's two products 7.0, the norms 4.4, the products' way back 3.9, the attention's last product 2.3, the draw of the
 rows 1.8. 21% of the rows go back. Half of it is the way forward, so no single large saving is left. Over the whole long teaching, where games differ, it is 61 to 64 ms a
 game with the reading of the files, 0.36 to 0.38 ms a moment, and the card is at work 91 to 92% of the time.
+
+## Where a small round's time goes (January 1 and 2, 2027)
+
+`small_judged`'s fourth round, 500 games with moves drawn beside, took 709 s:
+
+- **The games, 183 s.** The first ends after 18 s, nine in ten have ended after 136 s, so the last tenth takes a quarter of the time. Games that nobody can win now end after 2,000 commands (0.103.0).
+- **The judge, 154 s:** 113 s read the games and the boards after the drawn moves, 32 s learn from a tenth of them.
+- **The policy's pass, 370 s:** 216 s walk over 233,211 decisions, 133 s are the natural step, the rest is the value head and the files. Between two tools lie 6 to 8 s.
+
+The natural step made again by itself, as it was then (153 s, other programs running beside it): nine products of 11.8 s each, 31 s for the policy's laws at the start, which every product needs, 11 s for the metric's
+inverses, 4 s for two readings of the KL. Four of the nine products only say what of the step lies along ways that matches have settled: these now take a quarter of the games each (0.103.0). The laws could be kept from the
+pass's own forward: 31 s, 3% of a round of 1,000 games. Not built.
+
+The fifth round, 1,000 games without drawn moves, took 1,075 s: the games 311 s, the pass 542 s, of these 424 s for the walk over 472,449 decisions (0.90 ms each) and 93 s for the natural step.

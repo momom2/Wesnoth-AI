@@ -1455,6 +1455,20 @@ The long-taught judge `whole` learned on from `more_turned`. What it says of a w
 - Other throws of the dice double the information of a game, and yet they were worth only 1.24 times the games to the judge itself, whose steps were as long as without them. A judge that learns from them should take longer steps; to be tried where games are dear.
 - *`whole`'s own words* are taken back by its later ones much less than the older judge's were (at λ = 0.95 0.20 of them for 0.38), while the results still take back 0.45 ± 0.09 for 0.69 ± 0.11. What is false in them now shows only over hundreds of decisions.
 
+### What the returns' noise is made of (read on January 2 from 00:52 to 00:53, not registered)
+
+From round 5 on `small_judged` learns from what came after each move, by the judge's words with the fights' luck taken out. The squared size of these returns is the lesson's noise. Could it be made quieter without more games? Read on
+the games of rounds 3 and 4, where eight more moves were drawn beside each walk and recruit:
+
+- **The played move's own part is nothing.** What the judge says right after the move, less what it says after the drawn ones, has a square of 0.5 to 0.7% of the returns' at λ = 0.87. So the drawn moves, which tell this part nearly
+  without noise, cannot quieten the returns.
+- **The drawn moves' mean word as the baseline,** in place of the word before the move, leaves 0.92 of the square at λ = 0.87 and 0.97 at 0.95. Reading the drawn moves' boards takes a tenth of a round's time. Not taken.
+- **The judge's earlier words say nothing more.** A least-squares baseline from the words on the 1 to 16 boards before this one, fitted on round 3 and read on round 4, leaves 1.000 of the square at every λ from 0 to 0.95. Its words
+  are a fair game to their own past.
+
+So the noise is what the rest of the turn and the next turns bring. Fewer of them (a lower λ) are quieter and hold more of the judge's own errors; otherwise only more games help, a judge that knows more, or a better guess of
+where the true gradient lies.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
