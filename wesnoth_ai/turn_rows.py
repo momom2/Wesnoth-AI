@@ -34,6 +34,7 @@ from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from wesnoth_ai.board_turn import on_the_grid
 from wesnoth_ai.packed_trunk import _exclusive_cumsum, _ragged_arange, _segment_sources
 from wesnoth_ai.turn_attention import NEVER, life_codes
 
@@ -171,8 +172,8 @@ def _near(xs: np.ndarray, ys: np.ndarray, places: np.ndarray, radius: int) -> np
     out = np.zeros(len(xs), dtype=bool)
     if radius < 0 or not len(places):
         return out
+    xs, ys, px, py = (on_the_grid(v) for v in (xs, ys, places % _SPAN, places // _SPAN))
     q, r = xs, ys - (xs >> 1)                                  # axial, as attention_distance._codes
-    px, py = places % _SPAN, places // _SPAN
     dq = q[:, None] - px[None, :]
     dr = r[:, None] - (py - (px >> 1))[None, :]
     distance = np.maximum(np.maximum(np.abs(dq), np.abs(dr)), np.abs(dq + dr))

@@ -33,6 +33,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from wesnoth_ai.board_turn import Board
 from wesnoth_ai.classes import (Attack, GameState, GlobalInfo, Map, Position, SideInfo,
                                 TerrainModifiers, Unit, opponent_of)
 from wesnoth_ai.constants import DEFAULT_ERA_FACTIONS
@@ -509,7 +510,8 @@ class CoreState:
             raise RuntimeError(f"wesnoth_core.GameCore is not available (phase {_CORE_PHASE} wheel)")
         core = core_cls(map_static(gs), gs.game_id, int(gs.map.size_x), int(gs.map.size_y))
         gi = gs.global_info
-        statics: Dict[str, object] = {"hexes": gs.map.hexes, "mask": gs.map.mask, "fog": gs.map.fog}
+        statics: Dict[str, object] = {"hexes": gs.map.hexes, "mask": gs.map.mask, "fog": gs.map.fog,
+                                      "board": Board(gs.map.hexes)}
         for k, v in gi.__dict__.items():
             if (k.startswith("_") and k not in MODELED_GLOBALS and k not in _DROPPED_GLOBALS
                     and k not in SIGHT_RECORDS):
@@ -950,11 +952,13 @@ class CoreState:
             enc.MAX_MAP_SIZE - 1, enc.NUM_ALIGNMENTS, bool(terrain_multi_hot),
             observation_parity=bool(observation_parity), parity_norms=parity_norms,
             relevant_set_version=int(relevant_set_version), recruit_costs=recruit_costs, label=label_args,
-            unit_row_version=int(unit_row_version))
+            unit_row_version=min(int(unit_row_version), 3))      # version 5 is laid out below
         label = d.get("label")
         if label_args is not None and label is None:
             return None, None
         _require_widths(d, bool(observation_parity), int(unit_row_version))
+        if int(unit_row_version) >= 5 and side == 2:
+            self._lay_board(d)
         static = enc._static_hex_arrays(self._view())
         if relevant_set:
             hex_positions = [static.positions[t] for t in d["full_slots"].tolist()]
@@ -984,6 +988,19 @@ class CoreState:
             raw.sight_ys = d["sight_ys"]
             raw.sight_feats = d["sight_feats"]
         return raw, label
+
+    def _lay_board(self, d: dict) -> None:
+        """The rows as they are on the board laid for the second side
+        (board_turn.py): their places, and the fights by direction. The
+        rows' own positions stay the board's."""
+        from wesnoth_ai import encoder as enc
+        turn = self.statics["board"].turn
+        if turn is None:
+            return
+        for of in ("hex", "unit", "recruit", "sight"):
+            d[of + "_xs"], d[of + "_ys"] = turn(d[of + "_xs"], d[of + "_ys"])
+        for rows in ("unit_feats", "recruit_feats"):
+            d[rows] = turn.around(d[rows], enc.ROWS2_FIGHT_AT, enc.PARITY_WEAPON_SLOTS * enc.FIGHT_COLS)
 
     def _faction_probs(self, side: int, our_fac: str, them_fac: str, faction_to_id: Dict[str, int]):
         """The posterior over the opponent's faction (faction_posterior)."""

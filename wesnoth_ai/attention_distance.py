@@ -54,6 +54,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import torch
 
+from wesnoth_ai.board_turn import on_the_grid
+
 # The table's entries a head. Distances 0 to FAR - 1 have an entry each,
 # FAR hexes or more share one, and NO_PLACE is the pair in which a token
 # stands nowhere. 64 covers the Ladder pool but for its two largest boards:
@@ -81,6 +83,7 @@ def hex_distance(ax: int, ay: int, bx: int, by: int) -> int:
 def _codes(xs, ys):
     """The codes of 0-indexed (xs, ys), int64 arrays or tensors: r in the
     high half, q in the low 16 bits. `>>` floors, and r's sign carries."""
+    xs, ys = on_the_grid(xs), on_the_grid(ys)
     return ((ys - (xs >> 1)) << 16) | (xs & 0xFFFF)
 
 
