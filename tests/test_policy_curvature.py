@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from wesnoth_ai import game_core as gc  # noqa: E402
-from wesnoth_ai.fisher_solve import solve  # noqa: E402
+from wesnoth_ai.fisher_solve import conjugate_to, solve  # noqa: E402
 
 CPU = torch.device("cpu")
 
@@ -74,3 +74,21 @@ def test_the_solution_comes_near_with_each_product():
         assert all(x < y * (1 + 1e-6) for x, y in zip(got.gains, got.gains[1:]))
     assert got.gains[-1] == pytest.approx(float(b.double() @ exact), rel=1e-4)
     assert errors[0] > 0.5 > 0.1 > errors[1] > errors[2] > errors[3] and errors[3] < 1e-6
+
+
+def test_what_is_settled_is_left_out_of_a_step():
+    """Less what lies along two ways in the metric, a step has no product with either, and is the best of those that have none:
+    what it gains less half its squared length falls with any change that has none either."""
+    F, b = _problem()
+    product, x = lambda d: (F @ d.double()).float(), torch.linalg.solve(F, b.double()).float()
+    ways = [torch.randn(len(b)), 30 * torch.randn(len(b))]
+    left, out = conjugate_to(x, ways, product)
+    size = float(x @ product(x))
+    assert all(abs(float(w @ product(left))) < 1e-3 * float((w @ product(w)) * size) ** 0.5 for w in ways)
+    assert out == pytest.approx(size - float(left @ product(left)), rel=1e-3) and 0 < out < size
+    other = conjugate_to(torch.randn(len(b)), ways, product)[0]
+
+    def worth(d):
+        return float(b @ d) - float(d @ product(d)) / 2
+
+    assert worth(left) > max(worth(left + 0.01 * other), worth(left - 0.01 * other))

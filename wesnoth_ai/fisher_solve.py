@@ -10,7 +10,7 @@ A vector is one flat float32 tensor in main memory.
 """
 from __future__ import annotations
 
-from typing import Callable, List, NamedTuple, Sequence
+from typing import Callable, List, NamedTuple, Sequence, Tuple
 
 import torch
 
@@ -54,6 +54,19 @@ def solve(b: torch.Tensor, precondition: Callable[[torch.Tensor], torch.Tensor],
     for y, s in zip(c, S):
         x.add_(s, alpha=y)
     return Solution(x, gains)
+
+
+def conjugate_to(x: torch.Tensor, ways: Sequence[torch.Tensor], product: Callable[[torch.Tensor], torch.Tensor]) -> Tuple[torch.Tensor, float]:
+    """(`x` less what of it lies along `ways` in the metric F, so that a step along what is left changes nothing of what is known of
+    them: w'F x = 0 for each; the squared length x'F x that this took out), by one product for each way."""
+    across = [product(w) for w in ways]
+    gram = torch.tensor([[_dot(w, y) for y in across] for w in ways], dtype=torch.float64)
+    lies = torch.tensor([_dot(x, y) for y in across], dtype=torch.float64)
+    along = torch.linalg.solve((gram + gram.T) / 2, lies)
+    left = x.clone()
+    for w, a in zip(ways, along.tolist()):
+        left.sub_(w, alpha=a)
+    return left, float(lies @ along)
 
 
 def _dot(a: torch.Tensor, b: torch.Tensor) -> float:

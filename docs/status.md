@@ -177,7 +177,13 @@ where things stand.
     from the judge's later words alone reads **+37 ± 9 Elo**. Both lessons go into one pass since 0.87.0 (`--came-after SHARE` beside
     `--beside`), and should gain 1.27 times what the like moves gain alone.
   - **The next line of its games** learns by these: `docs/small_like_prereg_20261231.md` (folder `small_like`, registered 2026-12-31, 21:22,
-    begun at 22:45 from +233 ± 11). A wider network can be grown from it whenever it stops.
+    begun at 22:45 from +233 ± 11). Its first eight rounds, 91 minutes, gained **+41 ± 9 Elo** over its start in 1,600 games, the
+    first line of the small network to gain in games since December 30. A wider network can be grown from it whenever it stops.
+  - **The lesson does not see when enough is enough** (2027-01-01, the same document). Twice the way of those eight rounds loses
+    168 ± 10 Elo, and at the eighth round's network a further stretch of it is worth -40 ± 12, where the lesson promises +107. A line
+    that follows it alone goes past the best point of each way and gives back what it gains.
+    `tools/pg_game_pass.py --settled WAY.pt ...` (0.89.0, the loop takes it too) leaves such a way out of each natural step once
+    games have told how far to go along it.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
