@@ -7,7 +7,9 @@ It may see what neither player sees (user ruling 2026-10-19), so it reads each
 decision from its side's view with the fog off: every unit, the other side's
 faction, gold and income (`open_view`). One turn is then all it needs, and it has
 no memory of those before; and of the map no more may be read than what lies near
-a unit, the villages, the keeps and the castles (--hexes-near). Once a turn is over
+a unit, the villages, the keeps and the castles (--hexes-near). Its word comes from
+the global row alone, so the recruits are read again only when one of them changes,
+and a decision has no row for the end of the turn. Once a turn is over
 it reads the board again as that turn leaves it, from the same side: so what it says
 before a decision and right after it are one reader's words, the end of a turn too.
 The other side's view of the same board, which comes next, may say something else.
@@ -103,7 +105,7 @@ from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import TurnLayout, TurnRows, villages_of, with_hexes_near  # noqa: E402
+from wesnoth_ai.turn_rows import TurnLayout, TurnRows, villages_of, with_hexes_near, with_recruits_kept  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 log = logging.getLogger("critic")
@@ -263,7 +265,8 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
             read.append([])
             lines.append([])
     z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
-    sides, rows = [decisions[t[0]].side for t in turns], [whole_turn(raws, int(checkpoint["turn_form"])) for raws in read]
+    sides = [decisions[t[0]].side for t in turns]
+    rows = [with_recruits_kept(whole_turn(raws, int(checkpoint["turn_form"]))) for raws in read]
     return OpenGame(name=name, z=z, sides=sides, turns=rows, lines=[np.array(x) for x in lines], board=end,
                     became=what_became(read, sides, rows) if checkpoint.get("parts_share") and not beside else None,
                     drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
@@ -365,7 +368,7 @@ class Critic:
         turn has its board's turn in `boards`, logits [2, readings, atoms]: as the boards lie, and from their other ends. Without
         `lying` from these ends alone."""
         slots = self.model.memory_slots
-        layout = layout_of(turns, slots, closing=False)
+        layout = layout_of(turns, slots, closing=False, ends=False)
         memory = self.model.initial_memory(slots).to(self.device)[None].expand(len(turns), -1, -1)
         staged = self.encoder.stage_raws([r for t in turns for r in t.raws], device=self.device)
         ends = [staged] if lying or None in boards else []
