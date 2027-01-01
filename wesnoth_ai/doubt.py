@@ -24,7 +24,7 @@ from wesnoth_ai.host_copy import to_device, to_host
 RATE = 1e-3          # Adam's, of the layer
 STARTS_AT = 0.02     # the variance that it tells at first: about what lambda-returns at 0.95 have (word and result from -1 to 1)
 LEAVES = 0.95        # what a step leaves of the running mean that stands for the usual reading
-HELD = 3.0           # a reading weighs a third of the usual one at least, and three times as much at most
+HELD = 5.0           # a reading weighs a fifth of the usual one at least, and five times as much at most
 
 
 class Doubt:
