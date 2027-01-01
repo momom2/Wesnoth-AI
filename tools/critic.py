@@ -43,7 +43,8 @@ game went on from there.
 With --readings SHARE only that share of a game's readings is made where the network
 learns from it, drawn at random. Two readings in a row show boards that differ by one
 move, and what the returns hold of chance is nearly the same in both, so most of them
-say again what the others said; but each costs a row for every unit.
+say again what the others said; but each costs a row for every unit. Each further sweep
+over a game makes others, until all have been made.
 
 With --throws N the dice of each fight are thrown N times more, and the critic reads
 the boards that those throws lead to. What its word does at a fight is mostly the dice,
@@ -276,18 +277,23 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
-def _read_at(spans: Sequence[int], share: float, draw: random.Random) -> List[np.ndarray]:
-    """Of each turn's so many moments those that are read: all, or each by the chance `share`, and one at least."""
+def _read_at(spans: Sequence[int], share: float, draw: random.Random, sweep: int = 0) -> List[np.ndarray]:
+    """Of each turn's so many moments those that are read: all, or each by the chance `share`, and one at least. By one and the
+    same draw every `sweep` reads others, until all have been read."""
     if share >= 1.0:
         return [np.arange(n) for n in spans]
-    return [np.array([i for i in range(n) if draw.random() < share] or [draw.randrange(n)]) for n in spans]
+    places = []
+    for n in spans:
+        till = np.array([(draw.random() - sweep * share) % 1.0 for _ in range(n)])
+        places.append(np.flatnonzero(till < share) if till.min() < share else np.array([till.argmin()]))
+    return places
 
 
 def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False, share: float = 1.0,
-              throws: int = 0) -> OpenGame:
+              throws: int = 0, sweep: int = 0) -> OpenGame:
     """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`,
     to be read from the board's other end too if `both_ends` and it has one. Without `beside` only a `share` of its
-    readings may be made, drawn at random. With `throws` each fight's dice are thrown so many times more."""
+    readings may be made, drawn at random, others in each `sweep`. With `throws` each fight's dice are thrown so many times more."""
     if beside and share < 1.0:
         raise ValueError("a game is read whole with the moves drawn beside")
     rec = read_record(path)
@@ -297,7 +303,7 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
     spans = [len(t) + (t[-1] in ends) for t in turns]
-    places = _read_at(spans, share, random.Random(f"{name} {both_ends}"))
+    places = _read_at(spans, share, random.Random(name), sweep)
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
     first = 0                                                                 # the turn's first reading, among the game's
@@ -369,18 +375,19 @@ def _sent(path: Path, checkpoint: Dict, *how) -> object:
 
 
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
-                   ahead: int = 64, both_ends: bool = False, share: float = 1.0, throws: int = 0) -> Iterator[OpenGame]:
+                   ahead: int = 64, both_ends: bool = False, share: float = 1.0, throws: int = 0,
+                   sweep: int = 0) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
     if pool is None:
-        yield from (open_game(path, what, beside, both_ends, share, throws) for path in paths)
+        yield from (open_game(path, what, beside, both_ends, share, throws, sweep) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share, throws))
+                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share, throws, sweep))
             if not waiting:
                 return
             yield unpacked(waiting.popleft().result())
@@ -688,24 +695,24 @@ def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
 
 
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
-            pool: Optional[ProcessPoolExecutor] = None, limit: int = 0, both_ends: bool = False) -> Dict:
+            pool: Optional[ProcessPoolExecutor] = None, limit: int = 0, both_ends: bool = False, begun: int = 0) -> Dict:
     """The critic reads the games of `folders`, or its network learns from them (`teach`) in so many `sweeps`; what was read of
     them first goes to `out`. With `both_ends` it reads them from both ends of their boards, and learns in every second sweep from
-    the other ones."""
+    the other ones. `begun`: the sweeps over these games that it has made before."""
     if not teach:
         with critic.as_its_mean():
-            return _go_over(critic, folders, out, False, 1, pool, limit, both_ends)
-    return _go_over(critic, folders, out, True, sweeps, pool, limit, both_ends)
+            return _go_over(critic, folders, out, False, range(1), pool, limit, both_ends)
+    return _go_over(critic, folders, out, True, range(begun, begun + sweeps), pool, limit, both_ends)
 
 
-def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int, pool: Optional[ProcessPoolExecutor],
+def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: range, pool: Optional[ProcessPoolExecutor],
              limit: int, both_ends: bool) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
-    for sweep in range(sweeps):
+    for sweep in sweeps:
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
         source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends and sweep % 2 == int(teach),
-                                       share=critic.config.readings if teach else 1.0, throws=critic.config.throws), []
+                                       share=critic.config.readings if teach else 1.0, throws=critic.config.throws, sweep=sweep), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -731,7 +738,7 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
     if teach:
         critic.save(out.parent)
     put_in_place(part, out)
-    first = [r for r in rows if r["sweep"] == 0]
+    first = [r for r in rows if r["sweep"] == sweeps[0]]
     n, readings, more = (sum(r[k] for r in first) for k in ("decisions", "readings", "beside"))
     done = {"folders": [str(d) for d in folders], "taught": teach, "games": len(names), "decisions": n, "steps": critic.steps,
             "moves_beside": sum(moves), "boards_beside": more,
@@ -749,6 +756,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="the network that it starts from: a file, or a folder that this program wrote, whose optimizer goes on")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--sweeps", type=int, default=1, help="how many times it goes over a set it learns from")
+    ap.add_argument("--sweeps-before", type=int, default=0, metavar="N",
+                    help="how many times it has gone over those sets in earlier runs: it goes on with the readings (--readings) and the "
+                         "ends of the boards (--both-ends) whose turn it is")
     ap.add_argument("--games", type=int, default=0, help="of each set only so many (0: all)")
     ap.add_argument("--lam", type=float, default=CriticConfig.lam, help="the lambda of the returns that it is taught")
     ap.add_argument("--lr", type=float, default=CriticConfig.lr, help="the rate of the vectors, and of a matrix's first steps")
@@ -759,8 +769,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "as the last step left them)")
     ap.add_argument("--step-games", type=int, default=CriticConfig.step_games, help="games that a step is taken on")
     ap.add_argument("--readings", type=float, default=CriticConfig.readings, metavar="SHARE",
-                    help="of a game that it learns from it makes this share of the readings, drawn at random; what it writes of such a set "
-                         "has NaN at the others")
+                    help="of a game that it learns from it makes this share of the readings, drawn at random, others in every sweep until "
+                         "all have been made; what it writes of such a set has NaN at the others")
     ap.add_argument("--throws", type=int, default=CriticConfig.throws, metavar="N",
                     help="throw each fight's dice so many times more and leave their luck out of what it is taught, and out of its word "
                          "right after a fight (0: as they fell)")
@@ -820,7 +830,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if out.exists():
             log.info("%s stands: not gone over again", out.name)
             continue
-        done = go_over(critic, [Path(d) for d in folders.split(",")], out, teach, a.sweeps, pool, a.games, a.both_ends)
+        done = go_over(critic, [Path(d) for d in folders.split(",")], out, teach, a.sweeps, pool, a.games, a.both_ends, a.sweeps_before)
         with open(a.out / "log.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps({"name": name, **done}) + "\n")
         if (a.out / "STOP").exists():

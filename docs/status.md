@@ -216,6 +216,9 @@ where things stand.
     on stored games does not.
   - **The judge's optimizer no longer holds the card up** (2027-01-01, 0.96.0, `training/metrics/turn_speed_20261228/README.md`). It
     looks for the axes of its matrices four at a time: 0.20 s in place of 1.47 s, every 16 steps.
+  - **Each sweep of the judge over a game reads other moments of it** (2027-01-01, 0.97.0, `tools/critic.py --sweeps N --readings SHARE`).
+    Until then a third sweep would have read the very moments of the first. `--sweeps-before N` goes on with an earlier run's. The judge now
+    learns from 199,200 stored games, a third of each (`training/metrics/lesson_truth_20261230/README.md`, "A word that takes in the units").
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
