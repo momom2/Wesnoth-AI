@@ -1172,6 +1172,20 @@ With four, a game should teach about as much as 1.6 games do now. Throwing again
 
 **What decides.** The one number, over the 7,200 games: taken if it tells at least 0.15 thousandths more than the control, whose error will be about 0.12. That it does no harm follows from how it is made, so it need not clear two errors; 0.15 is half of what the law promises. *Forecast:* +0.30 ± 0.12. If taken, the long teaching and the line's rounds use it, and the policy's second lesson takes the judge's word right after a fight as the mean over its throws.
 
+**Taken where games are dear, not in the long teaching** (read at 12:46 on January 1, by the number that the next section registers). Told thousandths of walks and recruits together on the 7,200 test games, with the difference from the control:
+
+| the judge | λ = 0.95 | 0.98 | 0.99 | the results (λ = 1) |
+|---|---|---|---|---|
+| `more_third`, the control | 5.23 | 4.65 | 4.20 | 2.83 ± 0.78 |
+| `more_thrown`, without the fights' luck | 5.42 (+0.19 ± 0.06) | 4.92 (+0.27 ± 0.08) | **4.53 (+0.32 ± 0.11)** | 3.33 (+0.51 ± 0.24) |
+
+At λ = 0.99 walks go from 3.70 to 3.99 and recruits from 7.70 to 8.30. Asked were +0.15, foreseen +0.30 ± 0.12.
+
+- *What it costs.* The 21,000 games took 31.3 minutes in place of 19.2, 1.63 times as long: I had reckoned 1.4 to 1.57.
+- *What it is worth.* What a judge tells, squared, goes as the games that it learned to the power 0.71. By that a game taught without the luck teaches as much as 1.24 games, not the 1.6 that the targets' noise promised. A second sweep from the boards' other ends makes 1.7 games of one in twice the time.
+- *So where the card's time is what runs out, other games and the second sweep come first.* The long teaching goes over its 199,200 stored games without other throws. This departs from what is registered above, before it runs.
+- *Where the games themselves are dear it pays.* A game of the line's own rounds costs about a second of the card to play, read and learn from, and two other throws of its fights (which leave 0.65 of the noise where four leave 0.62) about a twentieth of that in the judge's two sweeps together. The line takes them from its second round on (`--critic-throws 2`).
+
 ### The number that decides is held against what really came (registered on January 1 at 12:05, before the next judge is read)
 
 **What was wrong with it.** The one number so far holds what a judge tells of drawn moves against the later words of the compared judges, λ = 0.95: some 20 decisions, a turn and a half. A judge that is wrong about a board in the same way now and a turn later is right by that measure. Held against targets that look further ahead, less and less of what the judges tell comes true: 0.64 of it at λ = 0.95, 0.53 at 0.99, 0.37 ± 0.08 by the games' results alone (the best judge, `more_turned`). Two other measurements say the same: of pairs of boards played on, 0.30 ± 0.05 came true, and of the first round's promise along its own step 0.36 ± 0.11.
@@ -1193,6 +1207,8 @@ With four, a game should teach about as much as 1.6 games do now. Throwing again
 **From now on the number that decides** is what a judge tells of the test games' walks and recruits at λ = 0.99 by these targets, whose paired errors are 0.1 to 0.2; the results alone (λ = 1) must not speak against it by two of their errors. It holds for `more_thrown` too, whose teaching began at 12:02 and which has not been read: the bar stays at +0.15 over `more_third`.
 
 **Next trials**, each against the one before it, on the same 21,000 games from the same start: steps three times as long (3e-4) with a third of the readings and the throws; then targets that look further ahead (λ = 0.98), which the throws make affordable: on twelve games a target without the fights' luck misses the word by 0.019 in squares at λ = 0.98, where it is 0.014 today at 0.95. Each is taken if it tells more by the new number; neither costs more time.
+
+*Changed at 12:48, before either runs:* the long teaching will not throw the dice again (the result in the section before this one), so the longer steps are tried as it would take them, by a third of the readings without other throws, against `more_third` (out: `more_third3`). If they are taken, a second sweep from the other ends at the same rate follows, against `more_turned`. The longer view (λ = 0.98) needs the throws and is held against `more_thrown`, at that judge's rate.
 
 **The map near units alone, by the new number** (read at 12:15). On the 4,800 games that the judge of the whole map has read too, the near map tells 0.17 ± 0.07 thousandths less at λ = 0.95, 0.27 ± 0.11 at 0.98 and 0.37 ± 0.14 less of 5.19 at 0.99; over the line's rounds 4 to 8 it is 0.59 ± 0.21 less of 3.98, all of it in walks. A set took 164 s with the whole map for 129 s, and 27% more games raise what a judge tells by some 9%, the whole map by 8%. So the near map has won nothing and lost nothing. It stays.
 

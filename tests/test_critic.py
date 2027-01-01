@@ -22,6 +22,7 @@ from wesnoth_ai.board_turn import FIGHTS, BoardTurn  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import decisions_of  # noqa: E402
+from wesnoth_ai.server_priors import KIND_ATTACK  # noqa: E402
 
 pytestmark = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
 CPU = torch.device("cpu")
@@ -122,17 +123,19 @@ def test_a_games_turns_hold_each_decision_once_and_know_whose_they_are():
 def test_a_game_comes_from_another_process_as_it_was():
     from test_columns import same
     from test_moves_beside import beside_games
-    from tools.critic import games_in_order
+    from tools.critic import games_in_order, open_game
     from tools.pg_positions import start_processes
     s, pool = _suite(), start_processes(1)
     try:
         got = list(games_in_order([*s.paths, min(beside_games().records.values())], s.ck, pool))
         ended, = games_in_order(s.paths[:1], s.ck, pool, both_ends=True)
+        again, = games_in_order(s.paths[:1], s.ck, pool, beside=False, share=0.4, throws=3)
     finally:
         pool.shutdown()
     assert [g.name for g in got] == [g.name for g in (*s.games, s.beside)]
     assert all(same(a, b) for a, b in zip(got, (*s.games, s.beside)))
     assert isinstance(ended.board, BoardTurn) and same(dataclasses.replace(ended, board=None), s.games[0])
+    assert sum(len(x.of) for x in again.luck) and same(again, open_game(s.paths[0], s.ck, beside=False, share=0.4, throws=3))
 
 
 def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
@@ -189,6 +192,94 @@ def _returns(v: np.ndarray, z: float, lam: float, at: np.ndarray, end: int) -> n
     return out
 
 
+def _chance(game, said, lam: float) -> np.ndarray:
+    """What the fights' luck makes of those returns, straight from the definition: at a reading, each later fight's luck counts
+    from the last reading that does not show yet what came of it."""
+    at, _ = game.moments(range(len(game.turns)))
+    lucks = np.concatenate([x.told(r) for x, r in zip(game.luck, said)])
+    out = np.zeros(len(at))
+    for fight, luck in zip(game.fights(range(len(game.turns))), lucks, strict=True):
+        since = max((a for a in at if a <= fight), default=None)
+        out += [luck * lam ** int(since - a) if since is not None and a <= since else 0.0 for a in at]
+    return out
+
+
+def _fights(path):
+    """(the decisions of a record that are fights, the record)."""
+    from tools.pg_positions import read_record
+    rec = read_record(path)
+    return [i for i, d in enumerate(decisions_of(rec)) if d.kind == KIND_ATTACK and not d.refused], rec
+
+
+def test_other_throws_of_a_fight_change_its_two_units_alone_and_weigh_as_often_as_they_came(monkeypatch):
+    """Of the board that came the weight is the share of the other throws that led elsewhere, of every other board less its
+    share, all of them counted: so a reader to whom all boards are alike sees no luck."""
+    from tools.critic import open_game
+    s, different = _suite(), 0
+    monkeypatch.setattr("tools.critic.whole_turn", lambda raws, near: SimpleNamespace(raws=raws, decisions=len(raws)))
+    monkeypatch.setattr("tools.critic.with_recruits_kept", lambda turn: turn)
+    for path in s.paths:
+        fights, rec = _fights(path)
+        game, plain = (open_game(path, s.ck, beside=False, throws=n) for n in (12, 0))
+        part = open_game(path, s.ck, beside=False, share=0.3, throws=12)
+        assert plain.luck is None and [len(x) for x in game.lines] == [t.decisions for t in plain.turns]
+        first, turn_of = np.cumsum([0, *game._decisions_of()]), np.repeat(np.arange(len(game.turns)), game._decisions_of())
+        assert [int(a + m) for a, luck in zip(first, game.luck) for m in luck.at] == fights
+        assert game.fights(range(len(game.turns))).tolist() == [i + turn_of[i] for i in fights]    # a turn's end is a moment too
+        for t, (turn, luck, some, whole) in enumerate(zip(game.turns, game.luck, part.luck, plain.turns)):
+            assert np.array_equal(luck.at, some.at) and np.array_equal(luck.weight, some.weight) and not luck.plus.any()
+            for f, moment in enumerate(luck.at):
+                of = luck.of == f
+                assert luck.weight[of].sum() == pytest.approx(0.0, abs=1e-6) and (luck.weight[of][:-1] < 0).all()
+                came = luck.read[of][-1]
+                assert came == game.lines[t][moment + 1]
+                shown = part.turns[t].raws[some.read[some.of == f][-1]]
+                assert np.array_equal(shown.unit_feats, whole.raws[moment + 1].unit_feats)         # read for the luck where the lesson skips it
+                for read in luck.read[of][:-1]:
+                    was, other = whole.raws[moment], turn.raws[read]
+                    gone = set(was.unit_ids) - set(other.unit_ids)
+                    a, b = (dict(zip(r.unit_ids, r.unit_feats[:, 1])) for r in (was, other))        # hitpoints
+                    assert len(gone) + sum(a[u] != b[u] for u in b if u in a) <= 2 and len(gone) <= 1
+                    assert not np.array_equal(other.unit_feats, whole.raws[moment + 1].unit_feats)
+                    different += 1
+    assert different > 5
+
+
+def test_the_word_after_a_fight_is_the_mean_over_its_throws():
+    """A turn of two fights: three of the first one's four other throws led to two boards and one to the board that came; the
+    second one ended the game for side 1, as did two of its other throws, and one lost it."""
+    from tools.critic import Drawn, OpenGame, _luck
+    luck = _luck([(0, 0.0, (1, -2 / 5), (2, -1 / 5), (3, 3 / 5)), (1, (4 * 1.0 - 1) / 5, (4, -1 / 5))])
+    game = OpenGame(name="g", turns=[], lines=[np.array([0, 3])], sides=[1], z=1.0, drawn=Drawn(*np.zeros((2, 0), np.int32)),
+                    logged=np.zeros(2), places=[np.arange(2)], spans=[2], luck=[luck])
+    (before, after), _ = game.told([np.array([0.1, -0.5, 0.2, 0.6, 0.3])])
+    assert before.tolist() == pytest.approx([0.1, 0.6])
+    assert after.tolist() == pytest.approx([(2 * -0.5 + 0.2 + 2 * 0.6) / 5, (1 + 1 + 1 - 1 + 0.3) / 5])
+    assert game.fights(range(1)).tolist() == [0, 1]
+
+
+def test_a_game_that_a_fight_ends_has_its_result_for_the_board_that_came(tmp_path, monkeypatch):
+    import gzip
+    import tools.critic as critic
+    s = _suite()
+    fights, rec = _fights(s.paths[1])
+    last = fights[-1]
+    rec = {**rec, "decisions": rec["decisions"][:last + 1], "commands": rec["commands"][:rec["decisions"][last]["cmd"] + 1]}
+    path = tmp_path / s.paths[1].name
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write(json.dumps({**rec, "winner": 2}))
+    throws, won = critic.other_throws, iter([0] * (len(fights) - 1) + [3])
+    monkeypatch.setattr(critic, "other_throws", lambda *a: (throws(*a)[0], next(won)))
+    game = critic.open_game(path, s.ck, beside=False, throws=9)
+    luck = game.luck[-1]
+    assert game.z == -1.0 and luck.at[-1] == game.spans[-1] - 1
+    assert luck.plus[-1] == pytest.approx((9 * -1.0 - 3) / 10) and luck.weight[luck.of == len(luck.at) - 1].sum() == pytest.approx(-0.9)
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write(json.dumps({**rec, "winner": 0}))
+    won = iter([0] * len(fights))
+    assert len(critic.open_game(path, s.ck, beside=False, throws=9).luck[-1].at) == len(luck.at) - 1     # no one has won: what came is not known
+
+
 def test_a_forward_is_filled_with_turns_whatever_games_they_are_of():
     """Every turn is read once, a game's next one in the same forward or before it, and a forward ends only where the next turn
     has no room left."""
@@ -206,12 +297,17 @@ def test_a_forward_is_filled_with_turns_whatever_games_they_are_of():
     assert len(alone) == len(size)
 
 
-@pytest.mark.parametrize("lam, rows, share", [(0.0, 6000, 1.0), (0.7, 6000, 1.0), (1.0, 6000, 1.0), (0.95, 1, 1.0), (0.95, 10 ** 6, 1.0),
-                                              (0.0, 6000, 0.4), (0.9, 1, 0.4), (0.9, 6000, 0.4)])
-def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows, share):
+@pytest.mark.parametrize("lam, rows, share, throws", [
+    (0.0, 6000, 1.0, 0), (0.7, 6000, 1.0, 0), (1.0, 6000, 1.0, 0), (0.95, 1, 1.0, 0), (0.95, 10 ** 6, 1.0, 0), (0.0, 6000, 0.4, 0),
+    (0.9, 1, 0.4, 0), (0.9, 6000, 0.4, 0), (0.9, 6000, 1.0, 3), (0.8, 1, 0.3, 3), (0.8, 6000, 0.3, 3), (1.0, 10 ** 6, 0.2, 2)])
+def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows, share, throws):
     from tools.critic import open_game
     s, critic = _suite(), _critic(lam=lam, rows=rows)
-    games = [*s.games, s.beside] if share == 1 else [open_game(p, s.ck, beside=False, share=share) for p in s.paths]
+    games = [*s.games, s.beside] if share == 1 and not throws else [open_game(p, s.ck, beside=False, share=share, throws=throws)
+                                                                    for p in s.paths]
+    rng = np.random.default_rng(5)                                  # the small network's words hardly change at a fight
+    for x in (x for g in games if throws for x in g.luck):
+        x.plus, x.weight = (rng.normal(0.0, 0.2, len(y)).astype(np.float32) for y in (x.plus, x.weight))
     estimates, sums = critic.walk(games, teach=True)
     got = {n: p.grad.clone() for n, p in critic.model.named_parameters() if p.grad is not None}
     assert "value_head.0.weight" in got and any(n.startswith("turn_age_embed") for n in got)
@@ -225,15 +321,19 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
         starts = np.cumsum([0, *(t.decisions for t in game.turns)])
         np.testing.assert_allclose(np.concatenate(said), alone.detach().numpy(), atol=1e-5)
         on = torch.from_numpy(np.concatenate([a + x for a, x in zip(starts, game.lines)]))     # the moves drawn beside teach nothing
-        target = torch.from_numpy(_returns(alone[on].detach().numpy().astype(np.float64), game.z, lam,
-                                           *game.moments(range(len(game.turns))))).float()
+        target = _returns(alone[on].detach().numpy().astype(np.float64), game.z, lam, *game.moments(range(len(game.turns))))
+        if throws:
+            chance = _chance(game, said, lam)
+            assert np.abs(chance).max() > 0.01
+            target = np.clip(target - chance, -1.0, 1.0)
+        target = torch.from_numpy(target).float()
         loss = result_cross_entropy(logits[on], target * sign[on])
         total = total + loss.sum()
         ce, se = ce + loss.sum().item(), se + np.nansum((game.told(said)[0][0] - game.z) ** 2)
         readings, beside = readings + len(on), beside + len(alone) - len(on)
     assert sums == {"decisions": sum(len(g.read) for g in games), "readings": readings, "beside": beside,
                     "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
-    assert (beside > 0) == (share == 1) == (sums["decisions"] == sum(g.decisions for g in games))
+    assert (beside > 0) == (share == 1 or throws > 0) and (share == 1) == (sums["decisions"] == sum(g.decisions for g in games))
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}
     assert want.keys() == got.keys()
@@ -389,6 +489,30 @@ def test_the_program_may_learn_from_a_share_of_the_readings_and_reads_all(tmp_pa
         assert 0 < said.sum() == taught["decisions"] < read["decisions"] == len(said) == len(two["critic"])
         assert np.isfinite(np.stack([two["critic"], two["after"]])).all()
     assert 0 < taught["own_se"] < 4 and taught["steps"] == read["steps"] == 1
+
+
+def test_the_program_may_throw_the_dice_again_where_it_learns_and_where_it_reads(tmp_path):
+    """What it says before every decision is the same; right after a fight, and there alone, it says the mean over the throws."""
+    from tools.critic import main, open_game
+    s = _suite()
+    folder = s.paths[0].parent
+    args = ["--start", str(s.played.checkpoint), "--device", "cpu", "--workers", "0"]
+    main([*args, "--out", str(tmp_path / "a"), f"read:two={folder}"])
+    main([*args, "--out", str(tmp_path / "b"), "--throws", "4", f"read:two={folder}", f"one={folder}"])
+    read, taught = (json.loads(x) for x in (tmp_path / "b" / "log.jsonl").read_text().splitlines())
+    assert read["boards_beside"] == sum(t.decisions for p in s.paths for t in open_game(p, s.ck, throws=4).turns) - sum(
+        t.decisions for g in s.games for t in g.turns) > 0 and read["boards_beside"] == taught["boards_beside"]
+    with np.load(tmp_path / "a" / "two.npz") as a, np.load(tmp_path / "b" / "two.npz") as b:
+        assert np.allclose(a["critic"], b["critic"], atol=1e-5)
+        fights = np.concatenate([[d.kind == KIND_ATTACK and not d.refused for d in decisions_of(_record(p))] for p in s.paths])
+        assert np.allclose(a["after"][~fights], b["after"][~fights], atol=1e-5)
+        for i, path in enumerate(s.paths):
+            game = open_game(path, s.ck, throws=4)
+            words = [_critic().logits([t])[0] for t in game.turns]
+            said = [(torch.softmax(x, 1) * _critic().atoms).sum(1).detach().numpy() * (1 if side == 1 else -1)
+                    for x, side in zip(words, game.sides)]
+            np.testing.assert_allclose(b["after"][b["game"] == i], game.told(said)[0][1], atol=1e-5)
+    assert taught["steps"] == 1
 
 
 def test_a_critic_whose_estimates_cannot_be_written_has_not_learned_from_the_games(tmp_path, monkeypatch):

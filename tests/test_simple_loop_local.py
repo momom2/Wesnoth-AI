@@ -238,8 +238,8 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         (taught / name).write_text("the first", encoding="utf-8")
     fake = FakeTools(fail={"round 2 critic": 1})
     loop = _loop(tmp_path, fake, "--max-rounds", "2", "--critic", str(taught), "--critic-lam", "0.9", "--critic-lr", "1e-4",
-                 "--critic-rows-under", "0.05", "--critic-both-ends", "--critic-sweeps", "2", "--critic-readings", "0.25", "--beside", "4",
-                 "--came-after", "0.05", "--natural-kl", "0.02", "--settled", str(taught / "critic.pt"), str(taught / "state.pt"))
+                 "--critic-rows-under", "0.05", "--critic-both-ends", "--critic-sweeps", "2", "--critic-readings", "0.25",
+                 "--critic-throws", "3", "--beside", "4", "--came-after", "0.05", "--natural-kl", "0.02", "--settled", str(taught / "critic.pt"), str(taught / "state.pt"))
     with pytest.raises(sl.RunFailed, match="critic"):
         loop.run()
     (loop.out / "STOP").unlink()
@@ -260,7 +260,8 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
     assert _flag(dict(fake.calls)["round 1 pass"], "--came-after") == "0.05"
     assert "--came-after" not in dict(again.calls)["round 2 pass"]
     assert "--both-ends" in first and "--both-ends" not in second
-    assert [[_flag(cmd, f) for f in ("--sweeps", "--readings")] for cmd in (first, second)] == [["2", "0.25"], ["1", "1.0"]]
+    assert [[_flag(cmd, f) for f in ("--sweeps", "--readings", "--throws")] for cmd in (first, second)] == [
+        ["2", "0.25", "3"], ["1", "1.0", "0"]]
     passed = dict(fake.calls)["round 1 pass"]
     at = passed.index("--settled")
     assert passed[at + 1:at + 3] == [str(taught / "critic.pt"), str(taught / "state.pt")]
@@ -274,6 +275,8 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         _args(tmp_path, "--critic", str(tmp_path / "none"))
     with pytest.raises(SystemExit):
         _args(tmp_path, "--critic", str(taught), "--critic-readings", "0")
+    with pytest.raises(SystemExit):
+        _args(tmp_path, "--critic", str(taught), "--critic-throws", "-1")
     with pytest.raises(SystemExit):
         _args(tmp_path, "--beside", "4")                    # no one would say what they lead to
     with pytest.raises(SystemExit):

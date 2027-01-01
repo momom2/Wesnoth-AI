@@ -201,11 +201,19 @@ where things stand.
     The map read near units alone costs it nothing (-0.06 ± 0.10 thousandths of a walk's worth, +0.06 ± 0.13 of a recruit's) and
     takes a fifth less time: taken (0.91.0, `--hexes-near 1`). Its forwards are filled with turns whatever games they are of,
     which takes another 6% off its learning (0.92.0, `training/metrics/turn_speed_20261228/README.md`). A side's recruits are
-    read once and a turn's end has no row: 10% less again, and 14% less in reading (0.93.0). Steps three times as long teach it
-    no more (+0.07 ± 0.20 on fresh games), nor does a second lesson on what becomes of units and villages (-0.07 ± 0.13). Of a
+    read once and a turn's end has no row: 10% less again, and 14% less in reading (0.93.0). A second lesson on what becomes of
+    units and villages teaches it no more (-0.07 ± 0.13). Of a
     game it now learns from a third of its readings, drawn at random: four fifths of what all of them teach, in less than half
     the time (`--readings`, 0.94.0). A second sweep over the same games, read from their boards' other ends, makes it tell a tenth
     more of a move (+0.49 ± 0.11): taken (`--both-ends --sweeps 2`, 0.94.0).
+  - **What decides between judges is held against what came of the games** (2027-01-01, 12:05, the same document, "The number that
+    decides is held against what really came"). Held against the judges' own later words, a habit that they share counts as
+    sight. By the truer number steps three times as long are among the best, and are tried again.
+  - **The judge's lesson can leave out the luck of the fights** (2027-01-01, 12:46, 0.95.0, there). The simulator throws each fight's
+    dice some times more, the judge reads the boards they lead to, and its lesson leaves out how far the board that came lies off
+    their mean (`tools/critic.py --throws N`, the loop's `--critic-throws N`). It tells 8% more of a move (+0.32 ± 0.11 thousandths)
+    for 1.63 times the time. So the line's own rounds take it, where a game costs much more than its lesson, and the long teaching
+    on stored games does not.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

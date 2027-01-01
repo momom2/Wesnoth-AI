@@ -45,6 +45,14 @@ learns from it, drawn at random. Two readings in a row show boards that differ b
 move, and what the returns hold of chance is nearly the same in both, so most of them
 say again what the others said; but each costs a row for every unit.
 
+With --throws N the dice of each fight are thrown N times more, and the critic reads
+the boards that those throws lead to. What its word does at a fight is mostly the dice,
+and they say nothing of the board before: so the returns that it is taught leave out how
+far its word on the board that came lies off the mean over all the throws. That mean is also
+what it says right after a fight, to those who weigh its decision. This is the variance
+reduction of backgammon's rollouts and of AIVAT (Burch and others 2018,
+https://arxiv.org/abs/1612.06915), by the critic's own words and the simulator's own odds.
+
 With --both-ends a set that is read is read from both ends of its boards, where a
 board lies on itself when it is turned or mirrored (wesnoth_ai/board_turn.py), and
 the critic's word is the mean of the two.
@@ -99,7 +107,8 @@ from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E40
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
-from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
+from wesnoth_ai.server_priors import (  # noqa: E402
+    KIND_ATTACK, KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action)
 from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows, with_hexes_near, with_recruits_kept  # noqa: E402
@@ -117,11 +126,26 @@ class Drawn:
 
 
 @dataclass
+class Luck:
+    """What the dice of a turn's fights did to side 1's chances: of each fight `plus`, and the sum of `weight` times the word at
+    the turn's reading `read` over the boards that are `of` it."""
+    at: np.ndarray                      # int64 [fights]: the turn's moment that each was ordered at
+    plus: np.ndarray                    # float32 [fights]: the part of throws that ended the game
+    of: np.ndarray                      # int64 [boards]: the board that came among them
+    read: np.ndarray                    # int64 [boards]
+    weight: np.ndarray                  # float32 [boards]
+
+    def told(self, read: np.ndarray) -> np.ndarray:
+        """Each fight's luck, by the words at the turn's readings."""
+        return self.plus + np.bincount(self.of, self.weight * read[self.read], len(self.plus))
+
+
+@dataclass
 class OpenGame:
     """A stored game read without fog, a turn of a side after the other. A
     turn's readings: one before each of its decisions, behind it those of the
-    moves drawn beside the one played, and, if the game goes on after the
-    turn, one once it is over."""
+    moves drawn beside the one played and of a fight's other throws, and, if
+    the game goes on after the turn, one once it is over."""
     name: str
     turns: List[TurnRows]
     lines: List[np.ndarray]             # which of each turn's readings are of the game as it was played
@@ -132,6 +156,7 @@ class OpenGame:
     places: List[np.ndarray]            # at which of its turn's moments each of `lines` stands: a decision's, or the turn's end
     spans: List[int]                    # how many such moments each turn has: all are read but where a share was asked for
     board: Optional[BoardTurn] = None   # what lays its board for the other end, if it is to be read from there too
+    luck: Optional[List[Luck]] = None   # each turn's, if the dice of its fights were thrown again
 
     @property
     def decisions(self) -> int:
@@ -159,14 +184,22 @@ class OpenGame:
         onward = int(self.places[turns.stop][0]) if turns.stop < len(self.spans) else 0
         return np.concatenate([a + self.places[t] for a, t in zip(begin, turns)]), int(begin[-1]) + onward
 
+    def fights(self, turns: range) -> np.ndarray:
+        """How many moments after the first of `turns` begins each fight whose dice were thrown again was ordered."""
+        begin = np.cumsum([0, *(self.spans[t] for t in turns)])
+        return np.concatenate([a + self.luck[t].at for a, t in zip(begin, turns)])
+
     def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
-        decision, where the game's result follows the last; [moves], that right after each move drawn beside). NaN: not read."""
+        decision, where the game's result follows the last, and a fight the mean over its throws if there were others; [moves],
+        that right after each move drawn beside). NaN: not read."""
         line, last, d = [np.full(n, np.nan, np.float32) for n in self.spans], len(read) - 1, self.drawn
         for whole, r, x, at in zip(line, read, self.lines, self.places):
             whole[at] = r[x]
         said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
                          np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
+        for first, luck, words in zip(np.cumsum([0, *self._decisions_of()]), self.luck or (), read):
+            said[1][first + luck.at] -= luck.told(words)
         return said.astype(np.float32), np.where(d.read >= 0, np.concatenate(read)[d.read], said[1][d.at]).astype(np.float32)
 
 
@@ -196,6 +229,12 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     return raw if hexes_near is None else with_hexes_near(raw, hexes_near)
 
 
+def _as_seen(cs, how: Dict):
+    """The board as its player sees it: the indices of an order are of this view."""
+    return cs.encode_raw(type_to_id=how["types"], faction_to_id=how["factions"], masks=False,
+                         unit_row_version=how["unit_row_version"], **ENCODING)
+
+
 def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict) -> Iterator[Tuple[int, object]]:
     """(which of the moves drawn beside `decision`'s, the board that it leads to as `open_view` reads it by `how`), but for the
     move that was played: its board is what came. A recruit's traits are drawn anew. Only walks and recruits are drawn beside
@@ -205,12 +244,28 @@ def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict
     if not np.isin(kind, (KIND_MOVE, KIND_RECRUIT)).all():
         raise ValueError(f"{name}: a fight or an end of the turn was drawn beside: a record from before version 0.84")
     drawn = CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=often)
-    seen = cs.encode_raw(type_to_id=how["types"], faction_to_id=how["factions"], masks=False,
-                         unit_row_version=how["unit_row_version"], **ENCODING)       # as its player sees it: the indices are its own
-    sim = WesnothSim.on_core(cs.fork(), scenario_id)
+    seen, sim = _as_seen(cs, how), WesnothSim.on_core(cs.fork(), scenario_id)
     for move, (*action, _) in enumerate(decision.beside):
         if tuple(action) != decision.action:
             yield move, open_view(sim.led_to(compact_action(drawn, move, seen), f"{name} {move}")[0], **how)
+
+
+def other_throws(cs, scenario_id: str, decision: Decision, name: str, how: Dict, times: int) -> Tuple[Dict[int, Tuple], int]:
+    """Where the fight that `decision` orders leads by so many other throws of its dice: (by their keys the boards, each with how
+    many throws led to it; by how many more of the throws that ended the game side 1 won it than lost it)."""
+    from tools.wesnoth_sim import WesnothSim
+    actor, kind, target, weapon = (np.array([x], dtype=np.int32) for x in decision.action)
+    fight = compact_action(CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=np.ones(1, np.float32)), 0,
+                           _as_seen(cs, how))
+    sim, boards, won = WesnothSim.on_core(cs.fork(), scenario_id), {}, 0
+    for throw in range(times):
+        board, winner = sim.led_to(fight, f"{name} throw {throw}")
+        if winner is None:
+            key = board.state_key()
+            boards[key] = board, boards.get(key, (None, 0))[1] + 1
+        else:
+            won += 1 if winner == 1 else -1
+    return boards, won
 
 
 def side_turns(decisions: Sequence[Decision]) -> List[range]:
@@ -228,10 +283,11 @@ def _read_at(spans: Sequence[int], share: float, draw: random.Random) -> List[np
     return [np.array([i for i in range(n) if draw.random() < share] or [draw.randrange(n)]) for n in spans]
 
 
-def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False, share: float = 1.0) -> OpenGame:
+def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False, share: float = 1.0,
+              throws: int = 0) -> OpenGame:
     """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`,
     to be read from the board's other end too if `both_ends` and it has one. Without `beside` only a `share` of its
-    readings may be made, drawn at random."""
+    readings may be made, drawn at random. With `throws` each fight's dice are thrown so many times more."""
     if beside and share < 1.0:
         raise ValueError("a game is read whole with the moves drawn beside")
     rec = read_record(path)
@@ -247,11 +303,26 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     first = 0                                                                 # the turn's first reading, among the game's
     at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(beside and d.beside or ()) for d in decisions])
     led = np.full(len(at), -1, np.int32)
-    end = None
+    end, z = None, {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
+    fights: List[List[Tuple]] = [[] for _ in turns]                           # (moment, its luck's constant, (reading, weight) ...)
+    fought = None
     for i, cs in replayed(rec, decisions):
         if both_ends and not i:
             end = board_turn(cs.to_state().map.hexes)
         moment, asked = i - turns[len(read) - 1][0], places[len(read) - 1]
+        if fought is not None:                                                # this is the board that the fight before led to
+            (boards, won), came, some = fought, cs.state_key(), []
+            for key, (board, n) in boards.items():
+                if key != came:
+                    some.append((len(read[-1]), -n / (throws + 1)))
+                    read[-1].append(open_view(board, **how))
+            some.append((len(read[-1]), (throws - boards.get(came, (None, 0))[1]) / (throws + 1)))
+            if moment not in asked:
+                read[-1].append(open_view(cs, **how))
+            fights[len(read) - 1].append((moment - 1, -won / (throws + 1), *some))
+            fought = None
+        if throws and decisions[i].kind == KIND_ATTACK and not decisions[i].refused and i not in ends:
+            fought = other_throws(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how, throws)
         if moment in asked:
             lines[-1].append(len(read[-1]))
             read[-1].append(open_view(cs, **how))
@@ -267,11 +338,25 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
             first += len(read[-1])
             read.append([])
             lines.append([])
-    z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
+    if fought is not None and abs(z) == 1.0:                                  # the game ended with this fight
+        (boards, won), some = fought, []
+        for board, n in boards.values():
+            some.append((len(read[-1]), -n / (throws + 1)))
+            read[-1].append(open_view(board, **how))
+        fights[-1].append((moment, (throws * z - won) / (throws + 1), *some))
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
                     turns=[with_recruits_kept(whole_turn(raws, int(checkpoint["turn_form"]))) for raws in read],
                     lines=[np.array(x) for x in lines], places=places, spans=spans, board=end,
-                    drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
+                    drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32),
+                    luck=[_luck(some) for some in fights] if throws else None)
+
+
+def _luck(fights: Sequence[Tuple]) -> Luck:
+    """Of a turn's (moment, constant, (reading, weight) ...)."""
+    boards = [(f, *board) for f, (_, _, *some) in enumerate(fights) for board in some]
+    return Luck(at=np.array([f[0] for f in fights], np.int64), plus=np.array([f[1] for f in fights], np.float32),
+                of=np.array([b[0] for b in boards], np.int64), read=np.array([b[1] for b in boards], np.int64),
+                weight=np.array([b[2] for b in boards], np.float32))
 
 
 def _idle() -> None:
@@ -279,23 +364,23 @@ def _idle() -> None:
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
 
 
-def _sent(path: Path, checkpoint: Dict, beside: bool, both_ends: bool, share: float) -> object:
-    return packed(open_game(path, checkpoint, beside, both_ends, share))
+def _sent(path: Path, checkpoint: Dict, *how) -> object:
+    return packed(open_game(path, checkpoint, *how))
 
 
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
-                   ahead: int = 64, both_ends: bool = False, share: float = 1.0) -> Iterator[OpenGame]:
+                   ahead: int = 64, both_ends: bool = False, share: float = 1.0, throws: int = 0) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
     if pool is None:
-        yield from (open_game(path, what, beside, both_ends, share) for path in paths)
+        yield from (open_game(path, what, beside, both_ends, share, throws) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share))
+                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share, throws))
             if not waiting:
                 return
             yield unpacked(waiting.popleft().result())
@@ -326,6 +411,23 @@ def returns_within(at: Sequence[np.ndarray], spans: Sequence[int], lam: float) -
     return own, value, later
 
 
+def luck_within(at: Sequence[np.ndarray], fights: Sequence[np.ndarray], lam: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """What the luck of fights weighs in the lambda-returns at the readings of some stretches of games, both laid out one stretch
+    after the other: (`within` [readings, fights]; `early` [stretches, fights], which come before their stretch's first reading;
+    `last` [readings], what those of the next stretch weigh that do). `fights`: the moments of each stretch at which one was
+    ordered. A fight counts from the last reading before it: all that the returns take from the next one on shows what came of it."""
+    within = np.zeros((sum(map(len, at)), sum(map(len, fights))), np.float32)
+    early, last, n, f = np.zeros((len(at), within.shape[1]), np.float32), np.empty(len(within), np.float32), 0, 0
+    for stretch, (x, when) in enumerate(zip(at, fights)):
+        since = np.searchsorted(x, when, side="right") - 1
+        ahead = x[np.maximum(since, 0)][None] - x[:, None]                    # how many moments after each reading each fight counts
+        here = np.s_[n:n + len(x), f:f + len(when)]
+        within[here] = np.where((since >= 0) & (ahead >= 0), np.power(float(lam), np.maximum(ahead, 0)), 0.0)
+        early[stretch, here[1]], last[here[0]] = since < 0, np.power(float(lam), x[-1] - x)
+        n, f = n + len(x), f + len(when)
+    return within, early, last
+
+
 @dataclass(frozen=True)
 class CriticConfig:
     lam: float = 0.95
@@ -334,6 +436,7 @@ class CriticConfig:
     average: float = 0.99               # what a step leaves of the mean of the weights before it; 0: no mean
     step_games: int = 16
     readings: float = 1.0               # of a game that it learns from, the share of the readings that are made, drawn at random
+    throws: int = 0                     # how many times more the dice of each fight are thrown
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
@@ -372,6 +475,20 @@ class Critic:
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
             return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held).float() for end in ends])
 
+    def _luck(self, games: Sequence[OpenGame], part: Dict[int, range], starts: np.ndarray,
+              at: Sequence[np.ndarray]) -> Tuple[torch.Tensor, ...]:
+        """What the luck of the fights in `part` makes of the returns at its readings, by what every board read there is told:
+        (a, b, c, d, last) with `a @ told + b` at each reading and `c @ told + d` of each game's fights before its first one here;
+        `last`: what the latter weigh at the readings of the turn before."""
+        luck = [games[i].luck[t] for i, ts in part.items() for t in ts]
+        fights = np.cumsum([0, *(len(x.plus) for x in luck)])
+        weight, plus = np.zeros((fights[-1], starts[-1]), np.float32), np.concatenate([x.plus for x in luck])
+        for f, r, x in zip(fights, starts, luck):
+            weight[f + x.of, r + x.read] = x.weight
+        within, early, last = luck_within(at, [games[i].fights(ts) for i, ts in part.items()], self.config.lam)
+        return tuple(to_device(torch.from_numpy(x), self.device, pin=False)
+                     for x in (within @ weight, within @ plus, early @ weight, early @ plus, last))
+
     def _parts(self, games: Sequence[OpenGame]) -> List[Dict[int, range]]:
         """The games' turns in forwards of at most `rows` rows: for each, which turns it reads of which games. The returns at a
         turn's readings go on from those of the turn after it, which is read in an earlier forward or in the same one. The games
@@ -396,9 +513,11 @@ class Critic:
         against the results, over their decisions). With `teach` the gradient of
         `scale` times the cross-entropy's sum is added to the parameters': in
         float16 a mean's would round to nothing. A game that comes with its
-        board's turn is read from both ends, and learned from at the other alone."""
+        board's turn is read from both ends, and learned from at the other alone. Its fights' luck is left out of the returns
+        where their dice were thrown again."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # each game's estimate and return after the turns read next
+        ahead, sooner = torch.zeros_like(z), torch.zeros_like(z)      # the luck in that return, and the fights' before its reading
         sums = torch.zeros(2, dtype=torch.float64, device=self.device)
         read, places, readings, played = [], [], [], 0
         with torch.set_grad_enabled(teach):
@@ -422,8 +541,14 @@ class Critic:
                     every = (torch.softmax(logits, dim=-1) * self.atoms).sum(-1).mean(0) * sign
                     v = every[on]
                     g = own @ v + value * after[of] + later * onward[of]
+                    chance = torch.zeros_like(g)
+                    if games[0].luck is not None:
+                        a, b, c, d, last = self._luck(games, part, starts, [x for x, _ in moments])
+                        chance = a @ every + b + last * sooner[of] + later * ahead[of]
+                        ahead.index_copy_(0, at, chance[first])
+                        sooner.index_copy_(0, at, c @ every + d)
                     goal, counts = torch.zeros_like(every), torch.zeros_like(every)          # a move not played teaches nothing
-                    goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
+                    goal.index_copy_(0, on, ((g - chance) * sign[on]).clamp(-1.0, 1.0))
                     counts.index_fill_(0, on, 1.0)
                 ce = result_cross_entropy(logits[0], goal) * counts
                 if teach:
@@ -580,7 +705,7 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
         source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends and sweep % 2 == int(teach),
-                                       share=critic.config.readings if teach else 1.0), []
+                                       share=critic.config.readings if teach else 1.0, throws=critic.config.throws), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -636,6 +761,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--readings", type=float, default=CriticConfig.readings, metavar="SHARE",
                     help="of a game that it learns from it makes this share of the readings, drawn at random; what it writes of such a set "
                          "has NaN at the others")
+    ap.add_argument("--throws", type=int, default=CriticConfig.throws, metavar="N",
+                    help="throw each fight's dice so many times more and leave their luck out of what it is taught, and out of its word "
+                         "right after a fight (0: as they fell)")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
@@ -667,8 +795,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--average lies from 0 to under 1")
     if not 0.0 < a.readings <= 1.0:
         ap.error("--readings is a share over 0, 1 at most")
+    if a.throws < 0:
+        ap.error("--throws is 0 at least")
     config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, readings=a.readings,
-                          rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+                          throws=a.throws, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
