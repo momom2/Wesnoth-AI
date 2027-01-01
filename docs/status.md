@@ -231,8 +231,12 @@ where things stand.
     it too (`--critic-sure`); no line uses it yet.
   - **A light player may make the judge's games** (registered on 2027-01-01 at 18:29, `docs/light_player_prereg_20270101.md`). Once the
     stored games are used up, the play of a new game costs the card four times as much as the judge's learning from it. A network
-    128 wide with four layers answers 2.5 to 3.6 times as many decisions a second. Whether its games teach the judge as well is
-    what the test reads.
+    128 wide with four layers answers 2.5 to 3.6 times as many decisions a second, but it learned too slowly; since 18:59 the
+    light player is three of the small network's own layers (1.9 times). Whether its games teach the judge as well is what the test reads.
+  - **A judge may see only what its side sees** (registered on 2027-01-01 at 19:52, `docs/own_view_judge_prereg_20270101.md`, branch
+    `feature/judge-own-view`). Today's sees the whole board, and what it says of a move holds what the player could not know: noise in
+    the lesson. One with its side's own view might teach better, and a player could ask it before it moves. The test reads both. Whether
+    such a player is ever used in play is the user's to decide.
   - **Two ideas for quicker learning failed their trials** (2027-01-01). A judge whose lesson trusts quiet positions more tells no more
     (-0.02 ± 0.13 thousandths, there, "A lesson that trusts quiet readings more"): what it learns in them does not help it in the melees,
     where half of its worth lies. And SOAP copies a teacher more slowly than Adam (0.795 nats a decision left for 0.755,
