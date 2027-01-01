@@ -193,8 +193,10 @@ where things stand.
     - The judge that reads each board from both ends and takes the mean tells 15% more of a walk and 10% more of a recruit
       (`training/metrics/lesson_truth_20261230/README.md`, "A board read from both ends"). In the program since 0.90.0 (`tools/critic.py
       --both-ends`, the loop's `--critic-both-ends`); the line `small_judged` takes it from its start.
-    - The player that reads each decision from both ends and plays what the two readings agree on gains +26.5 ± 8.7 Elo in 1,600 games. A second
-      set decides whether the larger network's teacher votes so.
+    - The player that reads each decision from both ends and plays what the two readings agree on gains +36.1 ± 7.1 Elo on boards that have
+      another end, +27.5 ± 5.4 over all boards (two sets, 2,861 games). So the larger network will learn from the small one voting this way
+      (`tools/pg_teach.py --teachers-both-ends`, 0.98.0); the small network itself does not take it up, since teaching it the vote loses
+      about as much as the vote gains.
   - **More games still make the judge see more** (2027-01-01, `training/metrics/lesson_truth_20261230/README.md`, "A unit read again only when
     something near it changed"). 21,000 recent games added a fifth to what it tells of a move. Read in a cheaper way it sees less: with
     a unit read again only when something near it changed, a set takes a quarter less time and it tells 11% less, so that form is out.

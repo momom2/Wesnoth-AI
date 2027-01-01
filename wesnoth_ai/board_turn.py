@@ -77,21 +77,26 @@ def board_turn(hexes) -> Optional[BoardTurn]:
     return _FOUND[key]
 
 
-def laid(staged: StagedBatch, turns: Sequence[BoardTurn]) -> StagedBatch:
-    """The batch as it reads with each sample's board laid by its turn (rows of unit row version 2 or later): other places, and
-    the columns that go by the six hexes around a unit, north first and then clockwise, change places with these. A place off the
-    board's low end is read from the tables' high end, so a network with a distance term cannot read the batch."""
+def laid(staged: StagedBatch, turns: Sequence[Optional[BoardTurn]]) -> StagedBatch:
+    """The batch as it reads with each sample's board laid by its turn, where it has one (rows of unit row version 2 or later):
+    other places, and the columns that go by the six hexes around a unit, north first and then clockwise, change places with
+    these. A place off the board's low end is read from the tables' high end, so a network with a distance term cannot read the
+    batch."""
     views = dict(staged.views)
     sizes = {**dict(zip(("unit", "recruit", "hex"), zip(*staged.sizes))), "sight": staged.sighting_counts or ()}
-    each = np.array([dataclasses.astuple(t) for t in turns], dtype=np.int64)
+    each = np.array([(0, 0, 0) if t is None else dataclasses.astuple(t) for t in turns], dtype=np.int64)
     rows = {of: np.repeat(each, n, axis=0) for of, n in sizes.items() if sum(n)}
     every = to_device(torch.from_numpy(np.concatenate(list(rows.values())).T.copy()), views["global_feats"].device, pin=False)
     for of, own in zip(rows, every.split([len(r) for r in rows.values()], dim=1)):
         turn = BoardTurn(*own)
-        views[f"{of}_xs"], views[f"{of}_ys"] = (v % MAX_MAP_SIZE for v in turn.places(views[f"{of}_xs"], views[f"{of}_ys"]))
+        before = [views[f"{of}_{axis}"] for axis in ("xs", "ys")]
+        views[f"{of}_xs"], views[f"{of}_ys"] = (torch.where(turn.way == 0, v, new % MAX_MAP_SIZE)
+                                                for v, new in zip(before, turn.places(*before)))
         if of in ("unit", "recruit"):
             feats = views[f"{of}_feats"].clone()
             fights = feats[:, FIGHTS].reshape(len(feats), 6, -1)
-            feats[:, FIGHTS] = torch.where((turn.way > 0)[:, None, None], fights.flip(1).roll(1, 1), fights.roll(3, 1)).flatten(1)
+            way = turn.way[:, None, None]
+            there = torch.where(way > 0, fights.flip(1).roll(1, 1), fights.roll(3, 1))
+            feats[:, FIGHTS] = torch.where(way == 0, fights, there).flatten(1)
             views[f"{of}_feats"] = feats
     return dataclasses.replace(staged, views=views)

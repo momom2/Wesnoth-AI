@@ -144,7 +144,7 @@ def walked(network: Tuple, sides: Sequence[Sequence], teacher: Optional[Tuple] =
     """(the decisions, the sums over them of the KLs from the `teacher`'s law of the moves and from its win estimate, zeros
     without one) of `network` reading the game-sides."""
     walk = TurnWalk(*network, torch.device("cpu"), autocast=None, slots=MEMORY_SLOTS, recompute=False, value_loss=False)
-    walk.teacher = teacher
+    walk.teachers = () if teacher is None else (teacher,)
     decisions, kls = 0, torch.zeros(2, dtype=torch.float64)
     for at in range(0, len(sides), SIDES_AT_ONCE):
         part = sides[at:at + SIDES_AT_ONCE]

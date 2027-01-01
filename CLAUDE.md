@@ -387,7 +387,8 @@ The user's, with dates. Ask before acting against one.
     `pg_adam_step.py`, `early.py` (each part of a
     round is started while the one before it runs, and waits there for its
     turn), and `pg_teach.py` (the larger network's teaching from stored games, from the
-    moves played or from the whole laws of a teacher read beside it; the
+    moves played or from the whole laws of a teacher read beside it, or of
+    several that vote, each from both ends of a board if asked; the
     averages of its weights, one of which plays the legs' matches, in
     `pg_ema.py`);
   - the same in the turn form: `turn_walk.py` (the pass, a turn at a time),

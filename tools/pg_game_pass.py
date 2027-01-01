@@ -385,6 +385,8 @@ class GamePass:
     (tools/pg_teach.py, whose pass also picks its game-sides and its
     weights: `_sides`, `_weights`)."""
 
+    both_ends = False           # the positions say what lays their board for its other end (tools/pg_positions.py)
+
     def __init__(self, checkpoint_path: Optional[Path], records: Dict[str, Path], device: torch.device,
                  config: GamePassConfig = GamePassConfig(), network=None):
         from tools.eval_provenance import file_sha256
@@ -406,7 +408,7 @@ class GamePass:
         self.loader = PositionLoader({g: records[g] for g in games}, dict(self.encoder.unit_type_to_id),
                                      dict(self.encoder.faction_to_id), verify=config.verify,
                                      unit_row_version=self.encoder.unit_row_version, near=self.model.turn_form,
-                                     pool=pool)
+                                     pool=pool, both_ends=self.both_ends)
         if started_early():
             self.loader.prefetch(sorted({g.file for group in self.groups[:2] for g in group}))
         wait_for_turn()                                     # the rest needs the card, or the critic's file

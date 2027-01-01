@@ -506,6 +506,27 @@ def test_the_laws_kl_is_that_of_the_enumerated_actions():
     assert torch.allclose(value_kl(q_out.value_logits, batch), (p_law.exp() * (p_law - q_law)).sum(-1), atol=1e-3)
 
 
+def test_the_law_on_which_readings_agree_is_the_geometric_mean_of_the_joint_laws():
+    from wesnoth_ai.law_loss import choices_of, law_kl, stage_choices, taught_by
+    encoder, _, first = _pair(seed=4)
+    nets = [first, *(_pair(seed=s)[2] for s in (5, 6))]
+    turns = _suite().turns[:8]
+    masks = [p.masks for t in turns for p in t]
+    memory = _some_memory(first, len(turns))
+    read = [_read(encoder, net, turns, memory) for net in nets]
+    (one, two, other), layout = [r[0] for r in read], read[0][2]
+    batch = stage_choices([choices_of(m) for m in masks], layout.A_max, layout.H_max, CPU)
+    taught = taught_by(one, batch, two)
+    kl = law_kl(other, taught)
+    for i, laws in enumerate(zip(*(_joint(o, masks) for o in (one, two, other)))):
+        p, q, r = (law for _, law in laws)
+        mean = np.sqrt(p * q) / np.sqrt(p * q).sum()
+        assert float(kl[i]) == pytest.approx(float((mean * (np.log(mean) - np.log(r))).sum()), abs=1e-3, rel=1e-3)
+    assert float(law_kl(one, taught).median()) > 0.01
+    value = (one.value_logits.softmax(-1) + two.value_logits.softmax(-1)) / 2
+    assert torch.allclose(taught.values["value"].exp(), value, atol=1e-6)
+
+
 # ---- play is what a pass over the turns computes ----------------------------
 
 @pytest.mark.parametrize("near", [1, 2])

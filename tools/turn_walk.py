@@ -9,12 +9,14 @@ one turn of each game-side, all its decisions at once, each reading what
 entered the turn up to it. The memory is written once a turn, and its gradient
 goes back through every turn of the game-side.
 
-Given a teacher (`TurnWalk.teacher`), a decision's loss is instead the KL from the
+Given a teacher (`TurnWalk.teachers`), a decision's loss is instead the KL from the
 teacher's whole legal law plus the KL from its law of the win estimate, whose
 gradient reaches the trunk too; the readings against the played action and the
 result are taken all the same. The teacher is another network of this form: it
 reads the very rows that are staged for the one it teaches, with a memory of
-its own.
+its own. Several teachers, or one that reads each board from both of its ends,
+teach the law on which their readings agree (law_loss.taught_by): what one
+reading alone holds is in part the noise of its learning.
 
 A refused decision is a decision like any other: the next one reads the board
 as the refusal left it, and the memory is written after the turn's last one.
@@ -46,6 +48,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.pg_pass import head_shapes  # noqa: E402
+from wesnoth_ai.board_turn import BoardTurn, laid  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import ChoiceBatch, choices_of, law_kl, stage_choices, taught_by, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
@@ -115,10 +118,12 @@ class _Read:
 class TurnWalk:
     """The loss of groups of game-sides (module docstring). `autocast`: the
     device's, or None; `recompute`: whether a turn's forward is taken again in
-    the backward pass, so that the graph keeps the memories alone. `teacher`:
-    the (encoder, model) whose laws `forward` teaches, or None."""
+    the backward pass, so that the graph keeps the memories alone. `teachers`:
+    the (encoder, model) of each network whose laws `forward` teaches;
+    `both_ends`: they read each board from its other end too."""
 
-    teacher: Optional[Tuple] = None
+    teachers: Sequence[Tuple] = ()
+    both_ends = False
     read_rows = False                       # the readings have `read`: per game-side what the value head read (module docstring)
 
     def __init__(self, encoder, model, device: torch.device, *, autocast: Optional[torch.dtype], slots: int,
@@ -160,14 +165,21 @@ class TurnWalk:
         return _Forwarded(policy + value, *readings, written, kls, read)
 
     @torch.no_grad()
-    def _laws(self, staged, index, choices: ChoiceBatch, memory) -> Tuple[ChoiceBatch, Optional[torch.Tensor]]:
-        """(`choices` with the teacher's laws at a forward's decisions, the
-        memories it writes, None where no turn follows)."""
-        encoder, model = self.teacher
-        held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
-        with model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
-            out, written = model.forward_turns(encoder.embed_staged(staged), index, held)
-        return taught_by(out.float32(), choices), written
+    def _laws(self, staged, index, choices: ChoiceBatch, memories: Sequence[torch.Tensor],
+              boards: Sequence[Optional[BoardTurn]]) -> Tuple[ChoiceBatch, List[Optional[torch.Tensor]]]:
+        """(`choices` with the laws the teachers agree on at a forward's
+        decisions, the memories each reading writes, None where no turn
+        follows). `boards`: what lays each sample's board for its other end."""
+        ends = [staged, laid(staged, boards)] if self.both_ends else [staged]
+        outs, wrote = [], []
+        for (encoder, model), end in itertools.product(self.teachers, ends):
+            memory = memories[len(outs)]
+            held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
+            with model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
+                out, written = model.forward_turns(encoder.embed_staged(end), index, held)
+            outs.append(out.float32())
+            wrote.append(written)
+        return taught_by(outs[0], choices, *outs[1:]), wrote
 
     def _first_memories(self, model, sides: int) -> torch.Tensor:
         return model.initial_memory(self.slots).to(self.device)[None].expand(sides, -1, -1)
@@ -190,8 +202,8 @@ class TurnWalk:
         w = to_device(torch.as_tensor(weights, dtype=torch.float32), self.device, pin=False)
         z = to_device(torch.tensor([results[j] for j in layout.turn_of]), self.device, pin=False)
         logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device, pin=False)
-        choices = None if self.teacher is None else stage_choices(
-            [choices_of(p.masks) for p in positions], layout.A_max, layout.H_max, self.device)
+        choices = stage_choices([choices_of(p.masks) for p in positions], layout.A_max, layout.H_max,
+                                self.device) if self.teachers else None
         return staged, turn_index(layout, self.device), batch, choices, w, z, logged
 
     def forward(self, positions: Sequence[Sequence], weights: Sequence[Sequence],
@@ -200,7 +212,7 @@ class TurnWalk:
         in play order, the weight of each and the game-side's result."""
         sides = [turns_of(*side) for side in zip(positions, weights)]
         memory = self._first_memories(self.model, len(sides))
-        theirs = None if self.teacher is None else self._first_memories(self.teacher[1], len(sides))
+        theirs = [self._first_memories(model, len(sides)) for _, model in self.teachers for _ in range(1 + self.both_ends)]
         total = torch.zeros((), device=self.device)
         sums = torch.zeros(READINGS, dtype=torch.float64, device=self.device)
         kls = torch.zeros(2, dtype=torch.float64, device=self.device)
@@ -213,10 +225,10 @@ class TurnWalk:
                 more = any(t + 1 < len(sides[i]) for i in part)
                 staged, index, batch, laws, *targets = self._staged(turns, [z[i] for i in part], closing=more)
                 at = to_device(torch.tensor(part), self.device, pin=False)
-                if self.teacher is not None:
-                    laws, wrote = self._laws(staged, index, laws, theirs.index_select(0, at))
-                    if wrote is not None:
-                        theirs = theirs.index_copy(0, at, wrote)
+                if self.teachers:
+                    laws, wrote = self._laws(staged, index, laws, [x.index_select(0, at) for x in theirs],
+                                             [x.positions[0].board for x in turns for _ in x.rows.raws])
+                    theirs = [x if new is None else x.index_copy(0, at, new) for x, new in zip(theirs, wrote)]
                 args = (staged, index, batch, laws, memory.index_select(0, at), *targets)
                 done = (checkpoint(self._step, *args, use_reentrant=False, preserve_rng_state=False)
                         if self.recompute else self._step(*args))
@@ -233,7 +245,7 @@ class TurnWalk:
                 forwards += 1
                 rows += index.cu_host[-1]
         readings = {"sums": sums, "decisions": n, "shadow": shadow, "steps": forwards, "rows": rows}
-        if self.teacher is not None:
+        if self.teachers:
             readings.update(law_kls=kls, logged=sum(p.logp for ps in positions for p in ps))
         if self.read_rows:
             readings["read"] = read.by_side(len(sides))

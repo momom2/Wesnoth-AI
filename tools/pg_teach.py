@@ -53,6 +53,9 @@ place of the player's move and the result: the loss is the two KLs
 (tools/turn_walk.py). Every side of the games is taught, whoever played it.
 The teacher reads each turn on the device beside the network it teaches, from
 the same staged rows, so the two have to read a turn alike (`READS_ALIKE`).
+With more than one teacher, or with --teachers-both-ends, which has each read a
+board from its other end too (wesnoth_ai/board_turn.py), the law taught is the
+one on which all the readings agree, their normalized geometric mean.
 The readings against the played moves are taken all the same, with the two
 KLs beside them (`law_kl`, `value_law_kl`).
 
@@ -263,19 +266,20 @@ class TeachPass(GamePass):
     memory, over the game-sides `players` names (game -> the sha256 of the
     network whose sides are taught). Its groups stand in an order shuffled
     by `order_seed`. It holds no replay check: the logged probabilities are
-    another network's. `teacher`: the (encoder, model) whose laws the
-    decisions are taught in place of the players' moves."""
+    another network's. `teachers`: the (encoder, model) of each network whose
+    laws the decisions are taught in place of the players' moves; `both_ends`:
+    they read each board from its other end too."""
 
     def __init__(self, network, records: Dict[str, Path], players: Dict[str, str], device: torch.device,
-                 config: GamePassConfig, order_seed: str, teacher: Optional[Tuple] = None):
-        self.players, self.teacher = dict(players), teacher
+                 config: GamePassConfig, order_seed: str, teachers: Sequence[Tuple] = (), both_ends: bool = False):
+        self.players, self.teachers, self.both_ends = dict(players), tuple(teachers), bool(both_ends)
         super().__init__(None, records, device, config, network=network)
-        if teacher is not None:
-            self.turns.teacher = teacher
+        if self.teachers:
+            self.turns.teachers, self.turns.both_ends = self.teachers, self.both_ends
         random.Random(order_seed).shuffle(self.groups)
 
     def _sides(self, facts):
-        if self.teacher is not None:            # the teacher has a law at every decision, whoever took it
+        if self.teachers:                       # they have a law at every decision, whoever took it
             return {GameSide(g, side): f for g, of in facts.items() for side, f in of.items()}, 0
         sides: Dict[GameSide, dict] = {}
         others = 0
@@ -344,7 +348,8 @@ class TeachConfig:
     probe_every: int = 25                   # steps between two probes (0: no probe)
     fall_until: int = 0                     # the step by which the learning rate has fallen to LAST_RATE of it (0: it stays)
     turn_form: int = 0                      # the start is made to read a side's turn as one sequence (turn_form_of)
-    teacher_sha256: str = ""                # the network whose whole laws are taught ("": the players' moves are)
+    teacher_sha256: str = ""                # the network whose whole laws are taught ("": the players' moves are); several: +
+    teachers_both_ends: bool = False        # they read each board from its other end too
 
 
 class Teaching:
@@ -356,7 +361,7 @@ class Teaching:
                  recompute_layers_from: Optional[int] = None, keep_layers_under_mb: float = 0.0,
                  keep_layers_until_mb: float = 0.0,
                  card: Callable[[], Optional[Tuple[float, float]]] = card_memory,
-                 ema_decays: Sequence[float] = (), ema_probe_every: int = 0, teacher: Optional[Path] = None,
+                 ema_decays: Sequence[float] = (), ema_probe_every: int = 0, teachers: Sequence[Path] = (),
                  turn_rows: int = GamePassConfig.turn_rows):
         # The EMA reading's settings (tools/pg_ema.py), outside the config too: they change nothing taught.
         refused = settings_refused(ema_decays, config.probe_every, ema_probe_every)
@@ -383,7 +388,7 @@ class Teaching:
         if config.turn_form:
             ck = turn_form_of(ck, config.turn_form)
         self.encoder, self.model = network_of(ck, device)
-        self.teacher = None if teacher is None else teacher_beside(Path(teacher), ck, device)
+        self.teachers = [teacher_beside(Path(t), ck, device) for t in teachers]
         self.named = named_model_parameters(self.model, self.encoder)
         self.names = [n for n, _ in self.named]
         # What a checkpoint holds beside the weights, and the entries of the
@@ -429,7 +434,7 @@ class Teaching:
         mine = asdict(self.config)
         if path.is_file():
             added = {f.name: f.default for f in fields(TeachConfig)
-                     if f.name in ("fall_until", "turn_form", "teacher_sha256")}
+                     if f.name in ("fall_until", "turn_form", "teacher_sha256", "teachers_both_ends")}
             held = {**added, **json.loads(path.read_text(encoding="utf-8"))}      # a run from before they existed
             if held != mine:
                 differ = sorted(k for k in set(held) | set(mine) if held.get(k) != mine.get(k))
@@ -523,7 +528,8 @@ class Teaching:
                                 workers=workers, fp16=c.fp16, packed=c.packed, verify=self.verify,
                                 recompute_layers_from=self.recompute_layers_from, turn_rows=self.turn_rows)
         p = TeachPass((self.encoder, self.model), {g: self.records[g] for g in games},
-                      {g: self.players[g] for g in games}, self.device, config, order_seed, self.teacher)
+                      {g: self.players[g] for g in games}, self.device, config, order_seed, self.teachers,
+                      c.teachers_both_ends)
         if self.loss_scale is not None:
             p.loss_scale = self.loss_scale           # one scale for the whole teaching, not one a chunk
         return p
@@ -777,9 +783,11 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
     ap.add_argument("--turn-form", type=int, nargs="?", default=0, const=NEAR, metavar="NEAR",
                     help="teach the start to read a side's turn as one sequence, in which the hexes at most NEAR from a "
                          f"unit that changed are read again (wesnoth_ai/turn_form.py; NEAR alone: {NEAR})")
-    ap.add_argument("--teacher", type=Path, default=None, metavar="CHECKPOINT",
+    ap.add_argument("--teacher", type=Path, nargs="+", default=[], metavar="CHECKPOINT",
                     help="for a network of that form: teach the whole laws of this one, in place of the players' "
-                         "moves and the results")
+                         "moves and the results; of several, the law on which they agree")
+    ap.add_argument("--teachers-both-ends", action="store_true",
+                    help="each teacher reads a board from its other end too, and they teach the law on which all readings agree")
     ap.add_argument("--turn-rows", type=int, default=GamePassConfig.turn_rows,
                     help="rows a forward of turns holds at most (less of the device's memory; the same gradient)")
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
@@ -829,14 +837,15 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                          chunk_games=args.chunk_games, streams=args.streams, group_decisions=args.group_decisions,
                          slots=args.slots, fp16=args.fp16, packed=True if args.packed_trunk else None,
                          probe_games=args.probe_games, probe_every=args.probe_every, turn_form=args.turn_form,
-                         teacher_sha256="" if args.teacher is None else file_sha256(args.teacher))
+                         teacher_sha256="+".join(file_sha256(t) for t in args.teacher),
+                         teachers_both_ends=args.teachers_both_ends)
     log.info("%d games of rounds %d to %d; config %s", len(records), *args.rounds, json.dumps(asdict(config)))
     teaching = Teaching(args.out, args.start, records, players, config, torch.device(args.device),
                         workers=args.workers, verify=not args.no_verify,
                         recompute_layers_from=args.recompute_layers_from,
                         keep_layers_under_mb=args.keep_layers_under_mb,
                         keep_layers_until_mb=args.keep_layers_until_mb,
-                        ema_decays=args.ema_decays, ema_probe_every=args.ema_probe_every, teacher=args.teacher,
+                        ema_decays=args.ema_decays, ema_probe_every=args.ema_probe_every, teachers=args.teacher,
                         turn_rows=args.turn_rows)
     return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
                         until_step=args.until_step)

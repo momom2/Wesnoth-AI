@@ -62,6 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from tools.decided_games import worth  # noqa: E402
+from wesnoth_ai.board_turn import BoardTurn, board_turn  # noqa: E402
 from wesnoth_ai.columns import packed, unpacked  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of, side_counts  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
@@ -108,6 +109,7 @@ class PGPosition:
     turn: int = 0                   # the game's turn it was decided in (its side's turn: only the side to move decides)
     step: Optional[TurnStep] = None    # with `near`: what it adds to that turn
     beside: Optional[Tuple[Tuple[int, ...], ...]] = None    # the moves drawn beside its own (pg_records.Decision)
+    board: Optional[BoardTurn] = None      # with `both_ends`: what lays its board for the other end, if it has one
 
 
 @dataclass
@@ -222,11 +224,12 @@ def replayed(rec: dict, decisions: Sequence[Decision], verify: bool = False,
 
 def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
                  game: Optional[str] = None, verify: bool = True, luck: bool = False,
-                 unit_row_version: int = 1, near: int = 0) -> GamePositions:
+                 unit_row_version: int = 1, near: int = 0, both_ends: bool = False) -> GamePositions:
     """Every logged decision of `rec` at its position, by side, in log
     order. With `verify`, the record's fingerprints are checked as
     `game_record.walk` checks them; with `luck`, each position carries the
-    luck dealt before it (module docstring). `unit_row_version` is the
+    luck dealt before it (module docstring), and with `both_ends` what lays
+    its board for the other end (wesnoth_ai/board_turn.py). `unit_row_version` is the
     unit row the positions are encoded with, the reading network's
     (encoder.py, "The unit row, version 2"), and `near` its `turn_form`
     (module docstring)."""
@@ -243,10 +246,14 @@ def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str,
             for j, col in enumerate(COLUMNS):
                 dealt[j] += terms[col]
 
+    board = None
     for i, cs in replayed(rec, decisions, verify, deal if luck else None):
         d = decisions[i]
         position = _position(cs, d, i, type_to_id, faction_to_id, counts, out.game, unit_row_version,
                              distance_attacks)
+        if both_ends and i == 0:
+            board = board_turn(cs.to_state().map.hexes)
+        position.board = board
         if luck:                      # the luck terms flip sign with the frame (match_luck's side_sign)
             position.luck = tuple(dealt) if d.side == 1 else tuple(-x for x in dealt)
         out.sides[d.side].append(position)
@@ -517,10 +524,11 @@ class PositionLoader:
 
     def __init__(self, paths: Dict[str, Path], type_to_id: Dict[str, int], faction_to_id: Dict[str, int],
                  workers: int = 0, verify: bool = True, luck: bool = False, unit_row_version: int = 1, near: int = 0,
-                 pool: Optional[ProcessPoolExecutor] = None):
+                 pool: Optional[ProcessPoolExecutor] = None, both_ends: bool = False):
         self.paths = {g: Path(p) for g, p in paths.items()}
         self.settings = {"type_to_id": type_to_id, "faction_to_id": faction_to_id, "verify": bool(verify),
-                         "luck": bool(luck), "unit_row_version": int(unit_row_version), "near": int(near)}
+                         "luck": bool(luck), "unit_row_version": int(unit_row_version), "near": int(near),
+                         "both_ends": bool(both_ends)}
         self._games: Dict[str, object] = {}
         # The replay's counts, summed over the games built (each once).
         self.counts: Counter = Counter()
