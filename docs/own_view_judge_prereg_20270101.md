@@ -45,6 +45,11 @@ This test teaches one that sees what the side to move sees and no more, and asks
 
 I expect r = 0.85 ± 0.1, and a match of +90 ± 30.
 
+**Departure 1 (20:08, before any of the three jobs ran): the forecast of the match.** Stored games can tell what such a rule is worth without playing
+(`training/metrics/lesson_truth_20261230/README.md`, "What following a judge is worth, from stored games"). For `more_turned`, whose words come from the
+whole board, this rule is worth some +45 Elo on the line's newest games. So I expect **+50 ± 15**, not +90 ± 30. The rule and the bars stay as they
+are. The exam's words give the same reckoning for this judge before the match is played.
+
 ## Results
 
 None yet.

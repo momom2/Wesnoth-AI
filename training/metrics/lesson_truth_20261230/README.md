@@ -1412,6 +1412,28 @@ No. A thousand of the older games taught 0.063 ± 0.010 thousandths at λ = 0.95
 
 **Taking the followed advice off the new does not help either.** If what the line's own judge said of a move has been followed, the rest of a better judge's word might be the truer part. The best mixture of the two words, its coefficients from the other half of the games, tells +0.06 ± 0.12 more than the better word alone over rounds 1 to 3, -0.70 ± 0.69 over rounds 4 to 6 and +0.07 ± 0.36 over rounds 7 and 8, and it does not subtract the older word (+0.13, -0.07 and +0.12 of it). Not built.
 
+### What following a judge is worth, from stored games (read on January 1 from 19:58 to 20:08, not registered)
+
+At a decision the move played and the eight drawn beside it are nine draws of one law: any of them might as well have been the one played. So
+what a rule gains that picks one of the nine by a judge's words can be read without playing a game: it is the mean of (9 × the rule's chance of
+the move played − 1) × what came after that move (`rule_worth.py`). The rule here is the one of the judged player's match, a chance in
+proportion to exp(half the word / τ); what came after is taken as in `results_told.py`, with the fights' luck out. Elo over one side's 64 choices
+a game, on the 9,600 games of `like06`, `l01` to `l08`, `j01` and `j02`, by `more_turned`:
+
+| τ | λ 0.95 | 0.98 | 0.99 | the results alone | nats a choice |
+|---|---|---|---|---|---|
+| 0.01 | +39 ± 1 | +35 ± 2 | +31 ± 2 | +19 ± 6 | 0.07 |
+| 0.005 | +56 ± 2 | +49 ± 3 | **+44 ± 4** | +26 ± 9 | 0.16 |
+| 0.0025 | +69 ± 2 | +61 ± 4 | +55 ± 5 | +29 ± 13 | 0.32 |
+| 0.00125 | +76 ± 3 | +66 ± 5 | +59 ± 6 | +25 ± 17 | 0.50 |
+| always the best word | +81 ± 4 | +70 ± 6 | +60 ± 8 | +5 ± 21 | 1.00 |
+
+- **It agrees with the match that was played.** For the judge of December 31's match (`judge_new`) and its network's own 800 games it gives +38 ± 10
+  at λ = 0.98 and +40 ± 14 at 0.99; the match gave +51 ± 9. `more_turned` is worth +72 ± 10 on the same games, nearly twice as much.
+- **On the line's newest games the same judge is worth less**: +45 ± 5 (0.98) on `j02`. What it can tell has been used up in part.
+- Trusting the words harder than τ = 0.0025 gains nothing that can be seen. Weighing the play's own preference besides, by how often a move came up
+  among the nine, changes the gain by 2 Elo at most.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
