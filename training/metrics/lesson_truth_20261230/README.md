@@ -1221,6 +1221,15 @@ At λ = 0.99 walks go from 3.70 to 3.99 and recruits from 7.70 to 8.30. Asked we
 
 Laid out by horizon, about 0.17 of a word is taken back over some 16 decisions, 0.1 to 0.16 over some 32, and 0.16 to 0.22 only over hundreds. The changes of a word are white noise, 0.0016 in squares at each decision. Against that noise a return sees the false part with this share of what the best filter could: λ = 0.8 0.53, 0.87 0.63, 0.9 0.67, 0.93 0.69, **0.95 0.68**, 0.97 0.62, **0.98 0.53**, 0.99 0.38; no mixture of two horizons tried comes above 0.70. My model above saw only the slow part. Once the fast part is learned a longer view pays more, so the same table is to be read again on the long teaching's judges.
 
+**Longer steps by a third of the readings: read at 13:53.** 21,000 games in 19 minutes, told of the 7,200 test games:
+
+| | λ = 0.95 | 0.98 | **0.99** | 1 (results) |
+|---|---|---|---|---|
+| `more_third`, 1e-4 | 5.23 ± 0.19 | 4.65 ± 0.27 | 4.20 ± 0.35 | 2.83 ± 0.78 |
+| `more_third3`, 3e-4 | 5.18 (-0.05 ± 0.11) | 4.78 (+0.13 ± 0.15) | **4.39 (+0.19 ± 0.20)** | 2.61 (-0.22 ± 0.44) |
+
+Recruits gain (+1.19 ± 0.43 at 0.99), walks do not (+0.02 ± 0.22). By all readings the same steps had told +0.48 ± 0.18 more (`more_hexes3` over `more_hexes`): the fewer readings a step has, the less a long one brings. By the letter of the rule they are taken, for they tell more at 0.99 and the results do not speak against them; the difference is within its error, though. A rate is a matter of how far the teaching still has to go, so the long teaching takes 3e-4 for its first two thirds and ends at 1e-4. No second sweep at the higher rate is tried by itself.
+
 **A word that takes in the units** (registered at 13:30, before it runs). The judge's word is read from one row, which gathers the board by attention: what a single unit adds reaches it through averages over the whole board. The value heads of AlphaZero and KataGo read every point of theirs. With `--units-say` (branch `feature/units-in-the-word`) a layer from a row to the value's atoms is also read at the row of each unit, and added up over the units that stand on the board of the reading. It begins at nought, so the judge begins as it was. The same 21,000 games from the same start, against the judge of the same rate and λ without it (out: `more_units`). It is taken if it tells more at λ = 0.99 than its extra time would bring by further games (what is told squared goes as the games to the power 0.71), by at least one of its own paired errors, and the results alone do not speak against it by two. *Forecast:* +0.3 ± 0.4.
 
 **The map near units alone, by the new number** (read at 12:15). On the 4,800 games that the judge of the whole map has read too, the near map tells 0.17 ± 0.07 thousandths less at λ = 0.95, 0.27 ± 0.11 at 0.98 and 0.37 ± 0.14 less of 5.19 at 0.99; over the line's rounds 4 to 8 it is 0.59 ± 0.21 less of 3.98, all of it in walks. A set took 164 s with the whole map for 129 s, and 27% more games raise what a judge tells by some 9%, the whole map by 8%. So the near map has won nothing and lost nothing. It stays.
