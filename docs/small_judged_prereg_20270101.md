@@ -49,3 +49,5 @@ It begins at 0.8 of the way of `small_like`'s eight rounds. Its judge is the one
 ## Results
 
 (none yet)
+
+**The order of what comes before the line** (05:05 on January 1). Each of these trials costs the card an hour, as much as one and a half of the line's rounds, so the ones of least promise now wait behind its first rounds: the judge taught with steps three times as long (+0.3 ± 0.3 foreseen), its second natural step (+0.1 ± 0.2), and the second half of the test of whose decisions measure a step. Before the line stay: the judge that keeps its units' rows, the panel, and the teaching on the matches' games. The judge of the line reads each round's games from both ends of their boards (branch `feature/judge-both-ends`), which told 15% more of a walk and 10% more of a recruit for some three minutes more a round.
