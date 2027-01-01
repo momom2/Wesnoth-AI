@@ -1149,6 +1149,27 @@ From here on the judge learns so: the two trials left are made with a third of t
 
 **What decides.** The one number, over the 7,200 games: taken if it tells at least 0.2 thousandths more than the control, by two standard errors. The term makes a reading some 10% dearer (to be seen), and 0.2 is what 10% more games are worth by the law. If taken, the long teaching begins from it, and the reading from both ends is made to work with it first. *Forecast:* +0.25 ± 0.3.
 
+### The luck of the fights taken out of the judge's lesson (registered on January 1 at 11:28, before it ran)
+
+**Why.** The judge learns to say what its own later words make of a board, and those words jump where dice are thrown. On 800 games of `like_06`, by the words of `more_turned`, the fights hold 41% of the word's squared changes, walks 25%, recruits 4%, the ends of turns 3%, and the passing from one side's turn to the other's 27%, where no die falls. Without the fights' changes half of what a target (λ = 0.95) misses the word by, in squares, would be gone.
+
+**The simulator can say what was luck.** It throws the dice of a fight N times more, by its own odds, and the judge reads the boards that they lead to. The fight's luck is how far its word on the board that came lies off the mean over all N + 1 throws. Every throw is as likely as the one that came, so the luck is nought on average whatever the judge's word is worth, and a target without it is as true as before. Backgammon programs judge positions so, and AIVAT does it for poker ([arXiv 1612.06915](https://arxiv.org/abs/1612.06915)).
+
+**Measured** on twelve games with 1,084 fights, four other throws each: the word changes at a fight by 0.061 (rms); the throws spread it by 0.053; the board that came is worth 0.0008 ± 0.0018 more to the side that fights than the throws' mean, so nothing leans. Of what the targets miss the word by, in squares, this is left:
+
+| other throws | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| λ = 0.95 (the judge's targets) | 0.73 to 0.77 | 0.65 | 0.63 | 0.62 |
+| λ = 0.87 (the policy's second lesson) | 0.74 to 0.78 | 0.66 to 0.69 | 0.63 to 0.65 | 0.62 to 0.65 |
+
+With four, a game should teach about as much as 1.6 games do now. Throwing again only where the throws disagree on who lives (a third of the fights, 58% of the spread) leaves 0.78 at a third of the cost: the same for the time, and less for a game, so all fights are thrown. A game has some 130 fights, and four other throws lead to 2.2 other boards each; with the boards that came where a third of the readings skips them, a game grows from 12,900 rows to 25,500, all of the new ones without a way back.
+
+**An earlier word of the user's.** On November 12 they asked of seven columns on luck that the network was given: "Do we need it? Isn't it supposed to be learned by the network rather than corrected by hand?" Nothing here is fitted or set by hand, and the players see nothing of it: the dice are the simulator's and the words the judge's own. It makes the same lesson quieter.
+
+**What runs** (`tools/critic.py --throws 4`): the judge that the trials start from (`soap_on`) learns from the control's 21,000 games by a third of their readings, and reads the 7,200 test games as the others do, without other throws. Out: `more_thrown`, held against `more_third`.
+
+**What decides.** The one number, over the 7,200 games: taken if it tells at least 0.15 thousandths more than the control, whose error will be about 0.12. That it does no harm follows from how it is made, so it need not clear two errors; 0.15 is half of what the law promises. *Forecast:* +0.30 ± 0.12. If taken, the long teaching and the line's rounds use it, and the policy's second lesson takes the judge's word right after a fight as the mean over its throws.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
