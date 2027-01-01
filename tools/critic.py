@@ -38,6 +38,10 @@ reads what it leads to, right behind that board and by the same words as after a
 move that was played (`boards_beside`). It learns nothing from those boards: no
 game went on from there.
 
+With --both-ends a set that is read is read from both ends of its boards, where a
+board lies on itself when it is turned or mirrored (wesnoth_ai/board_turn.py), and
+the critic's word is the mean of the two.
+
 The program goes over stored games, one named set of folders after the other. A set
 marked `read:` is read by the critic, the moves drawn beside too, and what it says
 before and after each decision goes to RUN/NAME.npz (`estimates_in`, `beside_in`). By
@@ -82,6 +86,7 @@ from tools.pg_positions import RECORD_SUFFIX, read_record, replayed, start_proce
 from tools.preencode_sequences import ENCODING  # noqa: E402
 from tools.turn_data import copies_in_queue_option, hold_the_mode  # noqa: E402
 from tools.turn_walk import ROWS  # noqa: E402
+from wesnoth_ai.board_turn import BoardTurn, board_turn, laid  # noqa: E402
 from wesnoth_ai.columns import packed, unpacked  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
@@ -117,6 +122,7 @@ class OpenGame:
     sides: List[int]                    # whose turn each is
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
+    board: Optional[BoardTurn] = None   # what lays its board for the other end, if it is to be read from there too
 
     @property
     def decisions(self) -> int:
@@ -184,8 +190,9 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
-def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
-    """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`."""
+def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False) -> OpenGame:
+    """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`,
+    to be read from the board's other end too if `both_ends` and it has one."""
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
@@ -198,7 +205,10 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
     first = 0                                                                 # the turn's first reading, among the game's
     at = np.repeat(np.arange(len(decisions), dtype=np.int32), [len(beside and d.beside or ()) for d in decisions])
     led = np.full(len(at), -1, np.int32)
+    end = None
     for i, cs in replayed(rec, decisions):
+        if both_ends and not i:
+            end = board_turn(cs.to_state().map.hexes)
         lines[-1].append(len(read[-1]))
         read[-1].append(open_view(cs, **how))
         if beside and decisions[i].beside:
@@ -217,7 +227,7 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
     if units_near is not None:
         rows = [with_units_kept(raws, r, units_near) for raws, r in zip(read, rows)]
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
-                    turns=rows, lines=[np.array(x) for x in lines],
+                    turns=rows, lines=[np.array(x) for x in lines], board=end,
                     drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
 
 
@@ -226,23 +236,23 @@ def _idle() -> None:
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
 
 
-def _sent(path: Path, checkpoint: Dict, beside: bool) -> object:
-    return packed(open_game(path, checkpoint, beside))
+def _sent(path: Path, checkpoint: Dict, beside: bool, both_ends: bool) -> object:
+    return packed(open_game(path, checkpoint, beside, both_ends))
 
 
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
-                   ahead: int = 64) -> Iterator[OpenGame]:
+                   ahead: int = 64, both_ends: bool = False) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "units_near")}
     if pool is None:
-        yield from (open_game(path, what, beside) for path in paths)
+        yield from (open_game(path, what, beside, both_ends) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(_sent, path, what, beside))
+                waiting.append(pool.submit(_sent, path, what, beside, both_ends))
             if not waiting:
                 return
             yield unpacked(waiting.popleft().result())
@@ -300,23 +310,26 @@ class Critic:
         self.mean: Optional[List[torch.Tensor]] = None
         self.averaged = 0
 
-    def logits(self, turns: Sequence[TurnRows]) -> torch.Tensor:
-        """The value head's logits [readings, atoms], turn after turn."""
+    def logits(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]] = (None,)) -> torch.Tensor:
+        """The value head's logits [1, readings, atoms], turn after turn; if each turn has its board's turn in `boards`,
+        [2, readings, atoms]: as the boards lie, and from their other ends."""
         slots = self.model.memory_slots
         layout = layout_of(turns, slots, closing=False)
         memory = self.model.initial_memory(slots).to(self.device)[None].expand(len(turns), -1, -1)
         staged = self.encoder.stage_raws([r for t in turns for r in t.raws], device=self.device)
+        ends = [staged] if None in boards else [staged, laid(staged, [b for t, b in zip(turns, boards) for _ in t.raws])]
         index = turn_index(layout, self.device)
         with self.model.autocast_with_copy(self.device.type, torch.float16 if self.fp16 else None, self.fp16):
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
-            return self.model.turn_values(self.encoder.embed_staged(staged), index, held).float()
+            return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held).float() for end in ends])
 
     def _parts(self, games: Sequence[OpenGame], live: Sequence[int], back: int) -> List[List[int]]:
-        """The `back`th turns from the end of the games `live`, in forwards of at most `rows` rows."""
+        """The `back`th turns from the end of the games `live`, in forwards of at most `rows` rows, those of games that are read
+        from both ends apart from the others'."""
         parts, held = [], 0
-        for g in live:
+        for g in sorted(live, key=lambda g: games[g].board is None):
             n = games[g].turns[-1 - back].rows + self.model.memory_slots
-            if not parts or held + n > self.config.rows:
+            if not parts or held + n > self.config.rows or (games[g].board is None) != (games[parts[-1][-1]].board is None):
                 parts.append([])
                 held = 0
             parts[-1].append(g)
@@ -340,7 +353,7 @@ class Critic:
                 for part in self._parts(games, live, back):
                     turns, lines = ([getattr(games[i], what)[-1 - back] for i in part] for what in ("turns", "lines"))
                     starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), [len(x) for x in lines]
-                    logits = self.logits(turns)
+                    logits = self.logits(turns, [games[i].board for i in part])
                     with torch.no_grad():
                         of, sign, on, first = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
                             np.repeat(part, sizes), np.repeat([1.0 if games[i].sides[-1 - back] == 1 else -1.0 for i in part],
@@ -348,13 +361,13 @@ class Critic:
                             np.concatenate([a + x for a, x in zip(starts, lines)]), np.cumsum([0, *sizes[:-1]])))
                         own, value, later = (to_device(torch.from_numpy(x), self.device, pin=False)
                                              for x in returns_within(sizes, self.config.lam))
-                        every = (torch.softmax(logits, dim=1) * self.atoms).sum(1) * sign
+                        every = (torch.softmax(logits, dim=-1) * self.atoms).sum(-1).mean(0) * sign
                         v = every[on]
                         g = own @ v + value * after[of] + later * onward[of]
                         goal, counts = torch.zeros_like(every), torch.zeros_like(every)      # a move not played teaches nothing
                         goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
                         counts.index_fill_(0, on, 1.0)
-                    ce = result_cross_entropy(logits, goal) * counts
+                    ce = result_cross_entropy(logits[0], goal) * counts
                     if teach:
                         (ce.sum() * scale).backward()
                     with torch.no_grad():
@@ -497,22 +510,22 @@ def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
 
 
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
-            pool: Optional[ProcessPoolExecutor] = None, limit: int = 0) -> Dict:
-    """The critic reads the games of `folders`, or its network learns from them (`teach`); what was read of them first goes to
-    `out`."""
+            pool: Optional[ProcessPoolExecutor] = None, limit: int = 0, both_ends: bool = False) -> Dict:
+    """The critic reads the games of `folders`, from both ends of their boards if `both_ends`, or its network learns from them
+    (`teach`), as the boards lie; what was read of them first goes to `out`."""
     if not teach:
         with critic.as_its_mean():
-            return _go_over(critic, folders, out, False, 1, pool, limit)
+            return _go_over(critic, folders, out, False, 1, pool, limit, both_ends)
     return _go_over(critic, folders, out, True, sweeps, pool, limit)
 
 
 def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int, pool: Optional[ProcessPoolExecutor],
-             limit: int) -> Dict:
+             limit: int, both_ends: bool = False) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
     for sweep in range(sweeps):
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
-        source, group = games_in_order(order, critic.ck, pool, beside=not teach), []
+        source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -575,6 +588,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--units-near", type=int, default=None, metavar="RADIUS",
                     help="within a turn a unit is read again only once a unit this near to it changed, itself among them; its network goes "
                          "on so (default: as it is, and without the option ever given: every unit at every decision)")
+    ap.add_argument("--both-ends", action="store_true",
+                    help="a set that is read is read from both ends of its boards, and a word is the mean of the two")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--fp32", action="store_true")
@@ -604,6 +619,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             ap.error("--units-near is 0 at least")
         checkpoint["units_near"] = a.units_near
     critic = Critic(checkpoint, torch.device(a.device), config)
+    if a.both_ends and critic.model.attention_distance:
+        ap.error("--both-ends lays boards where a distance term would read other distances (wesnoth_ai/board_turn.py)")
     if start.is_dir():
         critic.take_up(torch.load(start / "state.pt", map_location="cpu", weights_only=True))
     for what in a.sets:
@@ -612,7 +629,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if out.exists():
             log.info("%s stands: not gone over again", out.name)
             continue
-        done = go_over(critic, [Path(d) for d in folders.split(",")], out, teach, a.sweeps, pool, a.games)
+        done = go_over(critic, [Path(d) for d in folders.split(",")], out, teach, a.sweeps, pool, a.games, a.both_ends)
         with open(a.out / "log.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps({"name": name, **done}) + "\n")
         if (a.out / "STOP").exists():

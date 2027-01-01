@@ -437,7 +437,7 @@ class Loop:
         return (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
                  "--out", str(round_dir(self.out, k) / "critic"), "--lam", str(self.a.critic_lam),
                  "--lr", str(self.a.critic_lr), "--rows-under", str(self.a.critic_rows_under),
-                 "--workers", str(self.a.pass_workers)]
+                 "--workers", str(self.a.pass_workers)] + (["--both-ends"] if self.a.critic_both_ends else [])
                 + self.waits.options() + [f"{name}=" + ",".join(self.play_dirs(k)) for name in ("read:games", "taught")])
 
     def pass_cmd(self, k: int) -> List[str]:
@@ -790,6 +790,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",
                     help="the critic's way back goes over drawn rows, as the pass's with --rows-under (0: over every row)")
+    ap.add_argument("--critic-both-ends", action="store_true",
+                    help="the critic reads the round's games from both ends of their boards, and a word is the mean of the two")
     ap.add_argument("--value-sweeps", type=int, default=0, metavar="N",
                     help="each round teaches the value head by many steps, N times over the decisions of its games against "
                          "itself, and --lr does not move it (0: one step at --lr; a change is a numbered departure)")
@@ -865,8 +867,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                  f"test read PASS on")
     if not 0 <= args.past_games < args.games or args.match_every < 1 or args.match_games < 1:
         ap.error("--past-games must lie in 0..games-1, --match-every and --match-games be positive")
-    if args.games > PAST_SEED_OFFSET or args.past_games > ROUND_SEEDS - PAST_SEED_OFFSET:
-        ap.error(f"a round's games must fit its seeds ({PAST_SEED_OFFSET} and {ROUND_SEEDS - PAST_SEED_OFFSET})")
+    if args.games - args.past_games > PAST_SEED_OFFSET or args.past_games > ROUND_SEEDS - PAST_SEED_OFFSET:
+        ap.error(f"a round's games must fit its seeds ({PAST_SEED_OFFSET} of self-play and {ROUND_SEEDS - PAST_SEED_OFFSET} against its past)")
     if not args.lr > 0:
         ap.error("--lr must be positive")
     if not (0.0 <= args.lam <= 1.0 and 0.0 <= args.value_lam <= 1.0) or args.value_sweeps < 0:
@@ -925,6 +927,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"{' over both sides estimates' if args.both_estimates else ''}"
                   f"{' that know the opponent' if args.opponent_edge else ''}"
                   f"{f', the lesson by the critic of {args.critic}' if args.critic is not None else ''}"
+                  f"{', who reads from both ends of a board' if args.critic_both_ends else ''}"
                   f"{f' with {args.beside} more moves drawn at each decision' if args.beside else ''}"
                   f"{f' and {args.came_after:g} of what came after the one played' if args.came_after else ''}"
                   f"{f' and are taught {args.value_sweeps} times a round at lambda {args.value_lam:g}' if args.value_sweeps else ''}, "

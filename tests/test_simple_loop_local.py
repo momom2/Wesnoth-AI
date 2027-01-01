@@ -238,7 +238,7 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         (taught / name).write_text("the first", encoding="utf-8")
     fake = FakeTools(fail={"round 2 critic": 1})
     loop = _loop(tmp_path, fake, "--max-rounds", "2", "--critic", str(taught), "--critic-lam", "0.9", "--critic-lr", "1e-4",
-                 "--critic-rows-under", "0.05", "--beside", "4", "--came-after", "0.05",
+                 "--critic-rows-under", "0.05", "--critic-both-ends", "--beside", "4", "--came-after", "0.05",
                  "--natural-kl", "0.02", "--settled", str(taught / "critic.pt"), str(taught / "state.pt"))
     with pytest.raises(sl.RunFailed, match="critic"):
         loop.run()
@@ -259,6 +259,7 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
     assert _flag(dict(again.calls)["round 2 pass"], "--critic-estimates") == str(two / "critic" / "games.npz")
     assert _flag(dict(fake.calls)["round 1 pass"], "--came-after") == "0.05"
     assert "--came-after" not in dict(again.calls)["round 2 pass"]
+    assert "--both-ends" in first and "--both-ends" not in second
     passed = dict(fake.calls)["round 1 pass"]
     at = passed.index("--settled")
     assert passed[at + 1:at + 3] == [str(taught / "critic.pt"), str(taught / "state.pt")]
@@ -629,6 +630,11 @@ def test_another_configuration_is_refused_and_the_rate_lambda_and_games_may_chan
         sl.main(base + ["--lr", "1e-5"])
     (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-16")          # as PowerShell's `>` writes it
     assert sl.main(base + ["--lr", "1e-5"]) == sl.EXIT_STOP
+    # A round's games against itself and those against its past have 2,000 seeds each.
+    assert sl.parse_args(base + ["--lr", "1e-5", "--games", "2400", "--past-games", "400"]).games == 2400
+    for games, past in (("2401", "400"), ("2001", "0"), ("4001", "2001")):
+        with pytest.raises(SystemExit):
+            sl.parse_args(base + ["--lr", "1e-5", "--games", games, "--past-games", past])
 
 
 def _declared(tool: str) -> set:

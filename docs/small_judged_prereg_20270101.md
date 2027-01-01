@@ -36,6 +36,8 @@ It begins at 0.8 of the way of `small_like`'s eight rounds. Its judge is the one
 
 **A trial of the program** (02:20 to 02:40 on January 1, rounds of 80 games): the first round went through from the play to the network that its match chose. The second was refused at its step: the optimizer's state named the network that the round's step had left, not the one chosen. The program now carries the chosen network's name over.
 - *Its step lost its match, 14 games to 34 (-154 ± 55 Elo).* A step from 80 games is almost all noise and should cost some 10 Elo. It was not too long: on new games its KL is 0.070 where 0.05 was asked. Either 48 games misled or something in the program does harm. So the step plays 800 games against its start (seeds 2,000 to 2,799; registered at 03:12, before them). *Under -30* the line does not begin before the cause is found. *Forecast:* -8 ± 12.
+  - ***Result (04:11): 424 of 800, +21 ± 12 Elo.*** The program does no harm; the 48 games misled. A match of a trial needs to be long enough to be believed, or must not be read at all.
+- The second round went through with the mend (04:12): its step is taken from the network the first match chose, a quarter of its KL left out along the three settled ways.
 - The line's start has its match against the reference from this trial: 1,273 of 1,600, +235.9 ± 10.8.
 
 **Is a direct gain a gain against others?** `small_like` gained +41 ± 9 over its start and +3 ± 12 against the reference (`docs/small_like_prereg_20261231.md`, last section). This line lets direct matches decide, so it must be known what they stand for. Registered at 03:12 on January 1, before its games: the line's start (0.8 of `small_like`'s way) and that line's own start, each against two players that are neither's near kin: round 1040 of the simple loop and round 48 of `small_fifth`. 1,600 games each, all sampling, the same seeds (858,000 to 859,599). What counts is the mean over the two players of the difference, with an error of about 9.
@@ -47,3 +49,5 @@ It begins at 0.8 of the way of `small_like`'s eight rounds. Its judge is the one
 ## Results
 
 (none yet)
+
+**The order of what comes before the line** (05:05 on January 1). Each of these trials costs the card an hour, as much as one and a half of the line's rounds, so the ones of least promise now wait behind its first rounds: the judge taught with steps three times as long (+0.3 ± 0.3 foreseen), its second natural step (+0.1 ± 0.2), and the second half of the test of whose decisions measure a step. Before the line stay: the judge that keeps its units' rows, the panel, and the teaching on the matches' games. The judge of the line reads each round's games from both ends of their boards (branch `feature/judge-both-ends`), which told 15% more of a walk and 10% more of a recruit for some three minutes more a round.
