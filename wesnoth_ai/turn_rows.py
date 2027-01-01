@@ -29,6 +29,7 @@ read.
 from __future__ import annotations
 
 import dataclasses
+import functools
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -115,8 +116,7 @@ class TurnBuilder:
         else:
             new = _new_hexes(self._last, raw, self.near)
             replaced = self._row_at[keys[new]]
-            left = _keys(self._last.hex_xs, self._last.hex_ys)
-            left = left[~np.isin(left, keys, assume_unique=True)]
+            left = _not_among(_keys(self._last.hex_xs, self._last.hex_ys), keys)
             dead = np.concatenate([replaced[replaced >= 0], self._row_at[left]])
             self._row_at[left] = -1
         n_new = int(new.sum())
@@ -143,6 +143,13 @@ def _row_lookup(keys: np.ndarray) -> np.ndarray:
     return at
 
 
+def _not_among(keys: np.ndarray, others: np.ndarray) -> np.ndarray:
+    """Those of `keys` that are none of `others`, in their order."""
+    held = np.zeros(_SPAN * _SPAN, dtype=bool)
+    held[others] = True
+    return keys[~held[keys]]
+
+
 def _same_rows(before, after, fields: Sequence[str], i: np.ndarray, j: np.ndarray) -> np.ndarray:
     """bool: whether rows i of `before` equal rows j of `after` in every field."""
     same = np.ones(len(i), dtype=bool)
@@ -165,20 +172,28 @@ def _changed_places(before, after) -> np.ndarray:
     both = i >= 0
     same = np.zeros(len(b), dtype=bool)
     same[both] = _same_rows(before, after, _UNIT_FIELDS, i[both], np.flatnonzero(both))
-    return np.concatenate([b[~same], a[~np.isin(a, b)]])
+    return np.concatenate([b[~same], _not_among(a, b)])
+
+
+@functools.lru_cache(maxsize=None)
+def _disk(radius: int) -> Tuple[int, np.ndarray]:
+    """(the width of a grid that holds every hex inside a border of `radius`; int64 [2, k]: by how much the numbers on that grid of
+    the k hexes within `radius` of a hex differ from its own, for a hex of an even column and of an odd one)."""
+    span, way = _SPAN + 2 * radius, range(-radius, radius + 1)
+    steps = np.array([(q, r) for q in way for r in way if abs(q + r) <= radius], dtype=np.int64)     # axial, as attention_distance._codes
+    return span, np.stack([(steps[:, 1] + ((steps[:, 0] + odd) >> 1)) * span + steps[:, 0] for odd in (0, 1)])
 
 
 def _near(xs: np.ndarray, ys: np.ndarray, places: np.ndarray, radius: int) -> np.ndarray:
-    """bool: the hexes (xs, ys) within `radius` of one of `places` (keys)."""
-    out = np.zeros(len(xs), dtype=bool)
+    """bool: the hexes (xs, ys) within `radius` of one of `places` (keys). The hexes around each place are marked on a grid: a
+    board has hundreds of hexes, and their distances to every place would take ten times as long."""
     if radius < 0 or not len(places):
-        return out
-    q, r = xs, ys - (xs >> 1)                                  # axial, as attention_distance._codes
+        return np.zeros(len(xs), dtype=bool)
+    span, around = _disk(radius)
     px, py = places % _SPAN, places // _SPAN
-    dq = q[:, None] - px[None, :]
-    dr = r[:, None] - (py - (px >> 1))[None, :]
-    distance = np.maximum(np.maximum(np.abs(dq), np.abs(dr)), np.abs(dq + dr))
-    return (distance <= radius).any(axis=1)
+    marked = np.zeros(span * span, dtype=bool)
+    marked[((py + radius) * span + px + radius)[:, None] + around[px & 1]] = True
+    return marked[(np.asarray(ys, dtype=np.int64) + radius) * span + np.asarray(xs, dtype=np.int64) + radius]
 
 
 def _new_hexes(before, after, radius: int) -> np.ndarray:
@@ -195,7 +210,8 @@ def _with_hexes(raw, keep: np.ndarray):
     """`raw` with the hexes of `keep` alone, and without what no tensor is
     made of (the lists of positions, ids and types, the observation, the
     masks): what the trunk reads of a decision, light enough to send."""
-    fields = {f: getattr(raw, f)[keep] for f in ("hex_xs", "hex_ys") + _HEX_FIELDS}
+    kept = np.flatnonzero(keep)
+    fields = {f: getattr(raw, f)[kept] for f in ("hex_xs", "hex_ys") + _HEX_FIELDS}
     return dataclasses.replace(raw, hex_positions=[], unit_positions=[], unit_ids=[], recruit_types=[],
                                observation=None, core_masks=None, **fields)
 
