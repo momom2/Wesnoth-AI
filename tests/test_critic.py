@@ -42,9 +42,9 @@ def _suite():
                            beside=open_game(min(beside_games().records.values()), ck))
 
 
-def _critic(**config):
+def _critic(ck=None, **config):
     from tools.critic import Critic, CriticConfig
-    return Critic(_suite().ck, CPU, CriticConfig(**{"step_games": 2, **config}))
+    return Critic(ck or _suite().ck, CPU, CriticConfig(**{"step_games": 2, **config}))
 
 
 def test_an_open_view_shows_every_unit_and_the_other_faction_and_leaves_the_game_alone():
@@ -187,24 +187,27 @@ def _from_the_other_end(game, turn):
     return dataclasses.replace(game, turns=[dataclasses.replace(t, raws=[one(r) for r in t.raws]) for t in game.turns])
 
 
-def test_a_word_from_both_ends_is_the_mean_of_two_readings(tmp_path):
+@pytest.mark.parametrize("fewer", ({}, {"hexes_near": 1}))
+def test_a_word_from_both_ends_is_the_mean_of_two_readings(fewer, tmp_path):
     """Two games in one walk, one of which is read from its board's other end too; and the program."""
     from tools.critic import main, open_game
-    s, critic = _suite(), _critic()
-    one, two = open_game(s.paths[0], s.ck, both_ends=True), s.games[1]
+    s = _suite()
+    ck = {**s.ck, **fewer}
+    critic, games = _critic(ck), [open_game(p, ck) for p in s.paths]
+    one, two = open_game(s.paths[0], ck, both_ends=True), games[1]
     assert one.board.way == -1
     (both, as_it_lies), row = critic.walk([one, two])
-    (a, b), _ = critic.walk(s.games)
-    (c,), _ = critic.walk([_from_the_other_end(s.games[0], one.board)])
+    (a, b), _ = critic.walk(games)
+    (c,), _ = critic.walk([_from_the_other_end(games[0], one.board)])
     assert max(np.abs(x - y).max() for x, y in zip(a, c)) > 1e-4
     for x, y, z in zip(both, a, c):
         np.testing.assert_allclose(x, (y + z) / 2, atol=1e-5)
     for x, y in zip(as_it_lies, b):
         np.testing.assert_allclose(x, y, atol=1e-5)
-    told = [g.told(e)[0][0] for g, e in zip(s.games, (both, b))]
-    assert row["se"] == pytest.approx(sum(float(((v - g.z) ** 2).sum()) for v, g in zip(told, s.games)), rel=1e-4)
+    told = [g.told(e)[0][0] for g, e in zip(games, (both, b))]
+    assert row["se"] == pytest.approx(sum(float(((v - g.z) ** 2).sum()) for v, g in zip(told, games)), rel=1e-4)
     main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--both-ends",
-          f"read:two={s.paths[0].parent}"])
+          *(x for name, radius in fewer.items() for x in (f"--{name.replace('_', '-')}", str(radius))), f"read:two={s.paths[0].parent}"])
     with np.load(tmp_path / "two.npz") as f:
         np.testing.assert_allclose(f["critic"][f["game"] == 0], told[0], atol=1e-5)
 
@@ -310,6 +313,30 @@ def test_a_critic_may_go_on_with_another_distance_for_the_hexes_it_reads_again(t
     farther = open_game(s.paths[0], ck)
     assert sum(t.rows for t in farther.turns) > sum(t.rows for t in s.games[0].turns)
     assert [t.decisions for t in farther.turns] == [t.decisions for t in s.games[0].turns]
+
+
+def test_a_critic_may_read_of_the_map_what_lies_near_a_unit_alone(tmp_path):
+    """At each decision the hex rows in force are those of the whole board's that hold a unit, touch one, or are a village, a keep or a
+    castle."""
+    from tools.critic import main, open_game
+    s = _suite()
+    main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--hexes-near", "1",
+          "--games", "1", f"one={s.paths[0].parent}"])
+    ck = torch.load(tmp_path / "critic.pt", weights_only=True)
+    assert (s.ck.get("hexes_near"), ck["hexes_near"]) == (None, 1)
+    near, whole = open_game(s.paths[0], ck), s.games[0]
+    assert sum(t.rows for t in near.turns) < sum(t.rows for t in whole.turns)
+
+    def in_force(turn, d):
+        rows = [np.concatenate([getattr(r, f"hex_{f}") for r in turn.raws])[turn.hex_rows[d]]
+                for f in ("xs", "ys", "terrain_ids", "modifier_flags", "dynamic_flags")]
+        return {(int(x), int(y)): (int(t), *m, *v) for x, y, t, m, v in zip(*rows)}
+
+    for a, b in zip(whole.turns, near.turns, strict=True):
+        for d, raw in enumerate(a.raws):
+            about = {(x + dx, y + dy) for x, y in zip(raw.unit_xs.tolist(), raw.unit_ys.tolist())
+                     for dx, dy in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1 if x % 2 else -1), (-1, 1 if x % 2 else -1))}
+            assert in_force(b, d) == {at: row for at, row in in_force(a, d).items() if at in about or any(row[1:4])}
 
 
 def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):

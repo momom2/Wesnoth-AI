@@ -1073,6 +1073,10 @@ Leaving out the few farthest costs as much as leaving out all but the nearest, s
 
 **Changed at 06:04, in its first sets:** the kept units are out, so a judge in both forms would fall with them. That teaching is stopped, and the map is tried alone: every unit at every decision, the hexes within 1, by the same rule. *Forecast:* as before for the sight; a set in 100 to 125 s.
 
+**Result** (07:05): taken. On 498,140 walks the control tells 5.42 thousandths, the judge that reads the map near units alone 0.06 ± 0.10 less; on 71,533 recruits 8.01, and 0.06 ± 0.13 more. By the control's later words alone it is 0.08 ± 0.10 less and 0.08 ± 0.13 more. Its squared error was 0.0017 higher after the first 1,000 games and level with the control's over the last seven sets. A set of 1,000 games takes 129 s for the control's 164, and reading a game with its drawn moves 114 ms for 151. So the far hexes' use as places to keep things, if it was that, is given back by a teaching. Along `small_like`'s known way its lesson promises +133 ± 5 at the start and +48 ± 4 at round 8, as the control's does.
+
+*In `main` since 0.91.0* (`tools/critic.py --hexes-near RADIUS`; the checkpoint keeps the radius, so a judge goes on as it was taught). A judge taught so must be read by 0.91.0 or later: an older program would show it every hex without a word.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
