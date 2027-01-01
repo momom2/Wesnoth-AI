@@ -8,6 +8,7 @@ import json
 import os
 import random
 import sys
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,7 +24,7 @@ from wesnoth_ai.board_turn import FIGHTS, BoardTurn  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import decisions_of  # noqa: E402
-from wesnoth_ai.server_priors import KIND_ATTACK  # noqa: E402
+from wesnoth_ai.server_priors import KIND_ATTACK, KIND_MOVE, KIND_RECRUIT  # noqa: E402
 
 pytestmark = pytest.mark.skipif(gc.game_core_class() is None, reason="wesnoth_core.GameCore not available")
 CPU = torch.device("cpu")
@@ -183,6 +184,68 @@ def test_a_turn_is_left_out_by_the_last_word_before_it_and_the_words_on_it_stand
     (before, after), _ = dataclasses.replace(game, drawn=Drawn(*np.zeros((2, 0), np.int32))).told([np.array([0.2, 0.3]), np.array([-0.5])])
     assert before.tolist() == pytest.approx([0.2, *[nan] * 5, -0.5, nan, nan], nan_ok=True)
     assert after.tolist() == pytest.approx([nan, 0.3, nan, nan, nan, -0.5, nan, nan, 1.0], nan_ok=True)
+
+
+@pytest.mark.parametrize("lam", [0.0, 0.5, 1.0])
+def test_another_critics_words_teach_the_returns_from_a_moments_own_word_on(lam):
+    """A word stands until the next one is known, and the result at the end."""
+    from tools.critic import OpenGame
+    nan, spans = np.nan, [3, 2, 3]
+    #    the moments: 0.1 . 0.6 | . 0.7 | . -0.4 .          . not known
+    said = np.array([[0.1, nan, nan, nan, -0.4, nan], [nan, 0.6, 0.7, -0.4, nan, 1.0]])
+    game = OpenGame(name="g", turns=[], lines=[np.arange(3), np.arange(2)], drawn=None, sides=[1, 2, 1], z=1.0, logged=np.zeros(6),
+                    places=[np.array([0, 1, 2]), np.array([1, 2])], spans=spans, kept=np.array([0, 2]))
+    game.taught_by(said, lam)
+    stands = [0.1, 0.1, 0.6, 0.6, 0.7, 0.7, -0.4, -0.4]
+
+    def told(i):
+        return sum((1 - lam) * lam ** (j - i) * stands[j] for j in range(i, 8)) + lam ** (8 - i) * 1.0
+    first, last = game.goals
+    assert first.tolist() == pytest.approx([told(0), told(2), told(2)])             # one not read takes the next word's return
+    assert last.tolist() == pytest.approx([told(6), 1.0])                           # and after the last one the result
+
+
+def test_a_critic_with_its_sides_own_view_reads_what_the_side_sees_and_expects(monkeypatch):
+    """Where the turn begins or a fight was fought, the board as the side sees it; after a walk or a recruit, played or drawn
+    beside, the one that it expects: that which came, but where the move uncovered a unit."""
+    from test_moves_beside import _same_rows, beside_games
+    from tools.critic import expected, known, open_game, open_view
+    from tools.pg_positions import read_record, replayed
+    s, hidden, walked, uncovered = beside_games(), 0, 0, 0
+    how = {**s.how, "own_view": True}
+    monkeypatch.setattr("tools.critic.whole_turn", lambda raws, near: SimpleNamespace(raws=raws, decisions=len(raws)))
+    monkeypatch.setattr("tools.critic.with_recruits_kept", lambda turn: turn)            # which boards it reads, each one whole
+
+    def theirs(raw):
+        return Counter(zip(raw.unit_xs[raw.unit_is_ours == 0].tolist(), raw.unit_ys[raw.unit_is_ours == 0].tolist()))
+    for name, path in s.records.items():
+        rec, game, every = read_record(path), open_game(path, {**s.ck, "own_view": True}), open_game(path, s.ck)
+        decisions, raws = decisions_of(rec), [r for t in game.turns for r in t.raws]
+        assert [x.tolist() for x in game.lines] == [x.tolist() for x in every.lines] and game.spans == every.spans
+        np.testing.assert_array_equal(game.drawn.read, every.drawn.read)
+        reads = {(t, j): turn.raws[at] for t, (turn, line) in enumerate(zip(game.turns, game.lines)) for j, at in enumerate(line)}
+        where = [(t, j) for t, n in enumerate(game._decisions_of()) for j in range(n)]
+        move = 0
+        for i, cs in replayed(rec, decisions):
+            before, (turn, moment), one = cs.state_key(), where[i], decisions[i]
+            read, sees = reads[turn, moment], open_view(cs, **how)
+            hidden += len(open_view(cs, **s.how).unit_xs) - len(sees.unit_xs)
+            assert sorted((u["x"], u["y"]) for u in known(cs).core.units_export()) == sorted(zip(sees.unit_xs, sees.unit_ys))
+            if moment and decisions[i - 1].kind in (KIND_MOVE, KIND_RECRUIT) and not decisions[i - 1].refused:
+                walked += 1
+                more = theirs(sees) - theirs(read)
+                uncovered += sum(more.values())
+                assert not theirs(read) - theirs(sees)
+                if decisions[i - 1].kind == KIND_MOVE and not more:                 # a recruit's traits are drawn anew
+                    _same_rows(read, sees)
+            else:
+                _same_rows(read, sees)
+            for m, b in enumerate(one.beside or ()):
+                if b[:4] != one.action:
+                    _same_rows(raws[game.drawn.read[move + m]], expected(cs, rec["scenario_id"], b[:4], f"{name} {i} {m}", how))
+            move += len(one.beside or ())
+            assert cs.state_key() == before
+    assert hidden > 0 and walked > uncovered > 0
 
 
 def test_a_game_read_in_part_shows_some_of_its_boards_as_they_were(monkeypatch):
@@ -567,6 +630,35 @@ def test_the_program_may_learn_nothing_from_turns_before_which_it_was_sure(tmp_p
             turns = np.split(np.arange(g.decisions), begins[1:])
             for turn in turns:                                      # whole turns, by the word at their first moment
                 assert said[game == i][turn].tolist() == [abs(words[0][game == i][turn[0]]) <= sure] * len(turn)
+
+
+def test_the_program_may_teach_a_critic_with_its_sides_own_view_by_one_that_sees_all(tmp_path, capsys):
+    """At each moment the other one's word on the board that stood then, of which this one sees a part."""
+    from tools.critic import main, open_game
+    s = _suite()
+    folder = s.paths[0].parent
+    args = ["--start", str(s.played.checkpoint), "--device", "cpu", "--workers", "0"]
+    main([*args, "--out", str(tmp_path / "all"), f"read:words={folder}"])
+    own = [*args, "--out", str(tmp_path / "own"), "--own-view", "--taught-by", str(tmp_path / "all"), "--lam", "0", "--readings", "0.5"]
+    with pytest.raises(SystemExit):
+        main([*own, "--throws", "2", f"one={folder}"])
+    assert "--taught-by has others" in capsys.readouterr().err
+    main([*own, f"one={folder}", f"read:two={folder}"])
+    taught, read = (json.loads(x) for x in (tmp_path / "own" / "log.jsonl").read_text().splitlines())
+    ck = torch.load(tmp_path / "own" / "critic.pt", map_location="cpu", weights_only=True)
+    assert ck["own_view"] is True and taught["steps"] == 1 and read["decisions"] == sum(g.decisions for g in s.games)
+    critic, off, n = _critic({**s.ck, "own_view": True}), 0.0, 0
+    with np.load(tmp_path / "all" / "words.npz") as f:
+        for i, path in enumerate(s.paths):
+            words, game = np.stack([f["critic"], f["after"]])[:, f["game"] == i], open_game(path, critic.ck, beside=False, share=0.5)
+            begins = np.cumsum([0, *game._decisions_of()])
+            for t, (turn, at, side) in enumerate(zip(game.turns, game.places, game.sides)):
+                size = begins[t + 1] - begins[t]
+                goal = [words[0, begins[t] + j] if j < size else words[1, begins[t + 1] - 1] for j in at]
+                logits = critic.logits([turn])[0][torch.from_numpy(game.lines[t])]
+                off += float(result_cross_entropy(logits, torch.tensor(goal, dtype=torch.float32) * (1 if side == 1 else -1)).detach().sum())
+                n += len(goal)
+    assert taught["ce"] == pytest.approx(off / n, rel=1e-4)
 
 
 def test_the_program_may_throw_the_dice_again_where_it_learns_and_where_it_reads(tmp_path):

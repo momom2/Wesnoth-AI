@@ -61,6 +61,17 @@ what it says right after a fight, to those who weigh its decision. This is the v
 reduction of backgammon's rollouts and of AIVAT (Burch and others 2018,
 https://arxiv.org/abs/1612.06915), by the critic's own words and the simulator's own odds.
 
+With --own-view it sees what the side to move sees and no more, so that a player may ask it
+before it moves. Of a walk or a recruit it reads the board that the side expects
+of it (`expected`), not what the move uncovered: what a word right after such a move is
+taught is then what comes of ordering it, the surprises too.
+
+With --taught-by FOLDER it is taught not by its own later words but by those that another
+critic left there on the same games, each moment's own word first (`OpenGame.taught_by`).
+One that sees the whole board knows what each board is worth, one with --own-view can only
+know what such boards are worth on average: with --lam 0 that average is all it is taught.
+Its own later words would teach it less, for the other side's do not know what this side knows.
+
 With --both-ends a set that is read is read from both ends of its boards, where a
 board lies on itself when it is turned or mirrored (wesnoth_ai/board_turn.py), and
 the critic's word is the mean of the two.
@@ -169,6 +180,7 @@ class OpenGame:
     kept: Optional[np.ndarray] = None   # which of the game's turns are read; None: all
     stand: Optional[List[np.ndarray]] = None      # of the turns left out after each of them: at which moments words of an earlier
     #                                               reading stand, counted from its beginning, and the words ([2, words])
+    goals: Optional[List[np.ndarray]] = None      # what each of `lines` is taught, if another critic's words say it (`taught_by`)
 
     def __post_init__(self):
         if self.kept is None:
@@ -219,6 +231,18 @@ class OpenGame:
         at = int(self.kept[turn])
         return at + 1 < len(self.spans) and int(self.places[turn][-1]) == self.spans[at] - 1
 
+    def taught_by(self, said: np.ndarray, lam: float) -> None:
+        """Its readings are to learn the lambda-returns over what another critic `said` of it ([2, decisions], before and right after
+        each; NaN: nothing), where a moment's own word comes first."""
+        words = _in_line(said, self._decisions_of(), self.spans)
+        known = np.flatnonzero(np.isfinite(words))
+        goals, ends = np.full(len(known) + 1, self.z), np.append(known, len(words))
+        for k in reversed(range(len(known))):
+            word = float(words[known[k]])
+            goals[k] = word + lam ** int(ends[k + 1] - known[k]) * (goals[k + 1] - word)
+        first = np.cumsum([0, *self.spans])
+        self.goals = [goals[np.searchsorted(known, first[t] + at)].astype(np.float32) for t, at in zip(self.kept, self.places)]
+
     def fights(self, turns: range) -> np.ndarray:
         """How many moments after the first of `turns` begins each fight whose dice were thrown again was ordered."""
         return np.concatenate([a + self.luck[t].at for a, t in zip(self._begin(turns), turns)])
@@ -239,9 +263,9 @@ class OpenGame:
 
 
 def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, hexes_near: Optional[int] = None,
-              over: bool = False):
+              own_view: bool = False, over: bool = False):
     """The board of `cs` as the side to move would see it with the fog off,
-    the other side's faction told: a RawEncoded without masks, and with
+    the other side's faction told (`own_view`: as it does see it): a RawEncoded without masks, and with
     `hexes_near` without most of the map (wesnoth_ai/turn_rows.py,
     `with_hexes_near`). `over`: as the
     end of its turn leaves it, with nothing more that a unit of its could do.
@@ -252,14 +276,17 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     early is worth")."""
     fork = cs.fork()
     at = fork.core.globals_export()
-    fork.core.set_globals({**at, "fog_on": False})
+    if not own_view:
+        fork.core.set_globals({**at, "fog_on": False})
     if over:
         for u in fork.core.units_export():
             if u["side"] == at["current_side"]:
                 fork.core.update_unit(u["id"], {"current_moves": 0, "has_attacked": True})
     raw = fork.encode_raw(type_to_id=types, faction_to_id=factions, unit_row_version=unit_row_version, **ENCODING)
-    told = np.zeros_like(raw.their_faction_probs)
-    told[raw.their_faction_id] = 1.0
+    told = raw.their_faction_probs
+    if not own_view:
+        told = np.zeros_like(told)
+        told[raw.their_faction_id] = 1.0
     raw = dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
     return raw if hexes_near is None else with_hexes_near(raw, hexes_near)
 
@@ -270,16 +297,37 @@ def _as_seen(cs, how: Dict):
                          unit_row_version=how["unit_row_version"], **ENCODING)
 
 
+def known(cs):
+    """The board as the side to move knows it: a core of its own without the units that it does not see."""
+    fork = cs.fork()
+    side = fork.core.globals_export()["current_side"]
+    seen = {*fork.core.visible_ids(side)}
+    for unit in fork.core.units_export():
+        if unit["side"] != side and unit["id"] not in seen:
+            fork.core.remove_unit(unit["id"])
+    return fork
+
+
+def expected(cs, scenario_id: str, action: Sequence[int], name: str, how: Dict):
+    """The board that the side to move expects of its walk or recruit `action` (actor, kind, target, weapon) at `cs`, as
+    `open_view` reads it by `how`: nothing that it does not see stands in the way or comes in sight."""
+    from tools.wesnoth_sim import WesnothSim
+    actor, kind, target, weapon = (np.array([x], dtype=np.int32) for x in action)
+    order = compact_action(CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=np.ones(1, np.float32)), 0,
+                           _as_seen(cs, how))
+    return open_view(WesnothSim.on_core(known(cs), scenario_id).led_to(order, name)[0], **how)
+
+
 def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict) -> Iterator[Tuple[int, object]]:
     """(which of the moves drawn beside `decision`'s, the board that it leads to as `open_view` reads it by `how`), but for the
     move that was played: its board is what came. A recruit's traits are drawn anew. Only walks and recruits are drawn beside
-    (tools/decision_log.py), and neither ends a game."""
+    (tools/decision_log.py), and neither ends a game. In the side's own view it is the board that the side expects."""
     from tools.wesnoth_sim import WesnothSim
     actor, kind, target, weapon, often = np.array(decision.beside, dtype=np.int32).T
     if not np.isin(kind, (KIND_MOVE, KIND_RECRUIT)).all():
         raise ValueError(f"{name}: a fight or an end of the turn was drawn beside: a record from before version 0.84")
     drawn = CompactActions(actor=actor, kind=kind, target=target, weapon=weapon, prior=often)
-    seen, sim = _as_seen(cs, how), WesnothSim.on_core(cs.fork(), scenario_id)
+    seen, sim = _as_seen(cs, how), WesnothSim.on_core(known(cs) if how.get("own_view") else cs.fork(), scenario_id)
     for move, (*action, _) in enumerate(decision.beside):
         if tuple(action) != decision.action:
             yield move, open_view(sim.led_to(compact_action(drawn, move, seen), f"{name} {move}")[0], **how)
@@ -323,11 +371,18 @@ def _read_at(spans: Sequence[int], share: float, draw: random.Random, sweep: int
     return places
 
 
+def _in_line(said: np.ndarray, sizes: Sequence[int], spans: Sequence[int]) -> np.ndarray:
+    """Of a game's words before and right after each decision ([2, decisions]) those at its moments, turn after turn: `sizes`
+    decisions each, and `spans` moments."""
+    return np.concatenate([np.append(said[0, end - n:end], said[1, end - 1:end - 1 + span - n])
+                           for end, n, span in zip(np.cumsum(sizes), sizes, spans)])
+
+
 def _left_out(said: np.ndarray, turns: Sequence[range], spans: Sequence[int], sure: float) -> Tuple[np.ndarray, List[np.ndarray]]:
     """Of a game's `turns` and what `said` ([2, decisions], before and right after each; NaN: nothing) holds of them: (those before
     which the last word was no surer than `sure`, one at least; of the others the words that stand, `OpenGame.stand`). A turn is
     chosen by what was known when it began: what came of it may not say whether it is learned from."""
-    words = np.concatenate([np.append(said[0, t[0]:t[-1] + 1], said[1, t[-1]:t[-1] + n - len(t)]) for t, n in zip(turns, spans)])
+    words = _in_line(said, [len(t) for t in turns], spans)
     first, known = np.cumsum([0, *spans]), np.flatnonzero(np.isfinite(words))
     last = np.searchsorted(known, first[:-1], side="right") - 1                # of the known words that before each turn
     keep = np.array([k < 0 or abs(words[known[k]]) <= sure for k in last])
@@ -352,7 +407,8 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
-           "unit_row_version": int(checkpoint["unit_row_version"]), "hexes_near": checkpoint.get("hexes_near")}
+           "unit_row_version": int(checkpoint["unit_row_version"]), "hexes_near": checkpoint.get("hexes_near"),
+           "own_view": bool(checkpoint.get("own_view"))}
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
     spans = [len(t) + (t[-1] in ends) for t in turns]
@@ -366,7 +422,7 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     led = np.full(len(at), -1, np.int32)
     end, z = None, {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
     fights: List[List[Tuple]] = [[] for _ in turns]                           # (moment, its luck's constant, (reading, weight) ...)
-    fought = None
+    fought = expects = None
     for i, cs in replayed(rec, decisions):
         if i > turns[kept[-1]][-1]:
             break
@@ -388,7 +444,10 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
             fought = other_throws(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how, throws)
         if moment in asked:
             lines[-1].append(len(read[-1]))
-            read[-1].append(open_view(cs, **how))
+            read[-1].append(open_view(cs, **how) if expects is None else expects)
+        expects, one = None, decisions[i]
+        if how["own_view"] and one.kind in (KIND_MOVE, KIND_RECRUIT) and not one.refused and i not in ends and moment + 1 in asked:
+            expects = expected(cs, rec["scenario_id"], one.action, f"{name} {i}", how)
         if beside and decisions[i].beside:
             of = int(np.searchsorted(at, i))
             for move, board in boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how):
@@ -438,7 +497,8 @@ def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[Proce
     `said`: by the games' names."""
     def words(path: Path) -> Optional[np.ndarray]:
         return None if said is None else said[path.name.removesuffix(RECORD_SUFFIX)]
-    what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
+    what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near",
+                                           "own_view")}
     if pool is None:
         yield from (open_game(path, what, beside, both_ends, share, throws, sweep, sure, words(path)) for path in paths)
         return
@@ -505,6 +565,7 @@ class CriticConfig:
     readings: float = 1.0               # of a game that it learns from, the share of the readings that are made, drawn at random
     throws: int = 0                     # how many times more the dice of each fight are thrown
     sure: float = 1.0                   # turns before which it was surer than this are not learned from; 1: every turn is
+    taught_by: str = ""                 # the folder of the critic whose words it is taught; empty: its own
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
@@ -582,7 +643,7 @@ class Critic:
         `scale` times the cross-entropy's sum is added to the parameters': in
         float16 a mean's would round to nothing. A game that comes with its
         board's turn is read from both ends, and learned from at the other alone. Its fights' luck is left out of the returns
-        where their dice were thrown again."""
+        where their dice were thrown again. A game's own `goals` stand for the returns."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # each game's estimate and return after the turns read next
         ahead, sooner = torch.zeros_like(z), torch.zeros_like(z)      # the luck in that return, and the fights' before its reading
@@ -615,8 +676,11 @@ class Critic:
                         chance = a @ every + b + last * sooner[of] + later * ahead[of]
                         ahead.index_copy_(0, at, chance[first])
                         sooner.index_copy_(0, at, c @ every + d)
+                    aim = (g - chance)[new]
+                    if games[0].goals is not None:
+                        aim = to_device(torch.from_numpy(np.concatenate([x.goals[t] for x, t in which])), self.device, pin=False)
                     goal, counts = torch.zeros_like(every), torch.zeros_like(every)          # a move not played teaches nothing
-                    goal.index_copy_(0, on, ((g - chance)[new] * sign[on]).clamp(-1.0, 1.0))
+                    goal.index_copy_(0, on, (aim * sign[on]).clamp(-1.0, 1.0))
                     counts.index_fill_(0, on, 1.0)
                 ce = result_cross_entropy(logits[0], goal) * counts
                 if teach:
@@ -766,7 +830,7 @@ def words_on(folder: Path, games: Sequence[str]) -> Dict[str, np.ndarray]:
                 if best is None or np.isfinite(said).sum() > np.isfinite(best[0]).sum():
                     best = said, game
     if best is None:
-        raise ValueError(f"{folder} holds no words on these {len(games)} games, and --sure goes by what was said of them before")
+        raise ValueError(f"{folder} holds no words on these {len(games)} games, and --sure and --taught-by go by what was said of them")
     return dict(zip(games, np.split(best[0], np.flatnonzero(np.diff(best[1])) + 1, axis=1), strict=True))
 
 
@@ -785,7 +849,9 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
              limit: int, both_ends: bool) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
     sure = critic.config.sure if teach else 1.0
-    said = words_on(out.parent, [p.name.removesuffix(RECORD_SUFFIX) for p in paths]) if sure < 1.0 else None
+    names = [p.name.removesuffix(RECORD_SUFFIX) for p in paths]
+    said = words_on(out.parent, names) if sure < 1.0 else None
+    told = words_on(Path(critic.config.taught_by), names) if teach and critic.config.taught_by else None
     for sweep in sweeps:
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
@@ -793,6 +859,8 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
                                        share=critic.config.readings if teach else 1.0, throws=critic.config.throws, sweep=sweep,
                                        sure=sure, said=said), []
         for i, game in enumerate(source):
+            if told is not None:
+                game.taught_by(told[game.name], critic.config.lam)
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
                 estimates, row = critic.teach(group) if teach else critic.walk(group)
@@ -856,6 +924,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--sure", type=float, default=CriticConfig.sure, metavar="WORD",
                     help="learn nothing from the turns before which the critic was surer than this of who wins (0: even, 1: certain), by what "
                          "it said of the same games before: by the file of --out over them that holds the most words (default: learn from all)")
+    ap.add_argument("--taught-by", default=CriticConfig.taught_by, metavar="FOLDER",
+                    help="it learns the returns over the words that another critic left in this folder on the same games, each moment's own "
+                         "word first (default: over its own later words)")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
@@ -866,6 +937,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--hexes-near", type=int, default=None, metavar="RADIUS",
                     help="of the map it reads the villages, the keeps, the castles and the hexes this near to a unit; its network goes on so "
                          "(default: as it is, and without the option ever given: every hex)")
+    ap.add_argument("--own-view", action="store_true",
+                    help="it sees no more than the side to move does; its network goes on so (default: as it is, and without the option "
+                         "ever given: with the fog off)")
     ap.add_argument("--both-ends", action="store_true",
                     help="a set that is read is read from both ends of its boards, and a word is the mean of the two; one that it learns "
                          "from is gone over from their other ends in every second sweep (--sweeps)")
@@ -891,8 +965,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--throws is 0 at least")
     if not 0.0 < a.sure <= 1.0:
         ap.error("--sure lies over 0, 1 at most")
+    if a.taught_by and a.throws:
+        ap.error("--throws leaves the dice out of returns over its own words: --taught-by has others")
     config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, readings=a.readings,
-                          throws=a.throws, sure=a.sure, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+                          throws=a.throws, sure=a.sure, taught_by=a.taught_by, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
@@ -903,6 +979,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if a.hexes_near < 0:
             ap.error("--hexes-near is 0 at least")
         checkpoint["hexes_near"] = a.hexes_near
+    if a.own_view:
+        checkpoint["own_view"] = True
     critic = Critic(checkpoint, torch.device(a.device), config)
     if a.both_ends and critic.model.attention_distance:
         ap.error("--both-ends lays boards where a distance term would read other distances (wesnoth_ai/board_turn.py)")
