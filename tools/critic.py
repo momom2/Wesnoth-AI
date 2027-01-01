@@ -6,7 +6,8 @@
 It may see what neither player sees (user ruling 2026-10-19), so it reads each
 decision from its side's view with the fog off: every unit, the other side's
 faction, gold and income (`open_view`). One turn is then all it needs, and it has
-no memory of those before. Once a turn is over it reads the board again as that
+no memory of those before. Within the turn a unit may be read again only once it, or
+something near it, changed (--units-near). Once a turn is over it reads the board again as that
 turn leaves it, from the same side: so what it says before a decision and right
 after it are one reader's words, the end of a turn too. The other side's view of
 the same board, which comes next, may say something else.
@@ -89,7 +90,7 @@ from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
+from wesnoth_ai.turn_rows import TurnRows, with_units_kept  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 log = logging.getLogger("critic")
@@ -189,6 +190,7 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
            "unit_row_version": int(checkpoint["unit_row_version"])}
+    near, units_near = int(checkpoint["turn_form"]), checkpoint.get("units_near")
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
     read: List[List] = [[]]
@@ -211,9 +213,11 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True) -> OpenGame:
             read.append([])
             lines.append([])
     z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
+    rows = [whole_turn(raws, near) for raws in read]
+    if units_near is not None:
+        rows = [with_units_kept(raws, r, units_near) for raws, r in zip(read, rows)]
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
-                    turns=[whole_turn(raws, int(checkpoint["turn_form"])) for raws in read],
-                    lines=[np.array(x) for x in lines],
+                    turns=rows, lines=[np.array(x) for x in lines],
                     drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
 
 
@@ -229,7 +233,7 @@ def _sent(path: Path, checkpoint: Dict, beside: bool) -> object:
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
-    what = {k: checkpoint[k] for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form")}
+    what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "units_near")}
     if pool is None:
         yield from (open_game(path, what, beside) for path in paths)
         return
@@ -568,6 +572,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--near", type=int, default=None, metavar="RADIUS",
                     help="how far from a change the hexes are read again (wesnoth_ai/turn_rows.py), 1 at least; its network goes on so "
                          "(default: as it is)")
+    ap.add_argument("--units-near", type=int, default=None, metavar="RADIUS",
+                    help="within a turn a unit is read again only once a unit this near to it changed, itself among them; its network goes "
+                         "on so (default: as it is, and without the option ever given: every unit at every decision)")
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--fp32", action="store_true")
@@ -592,6 +599,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if a.near < 1:
             ap.error("--near is 1 at least")
         checkpoint["turn_form"] = a.near
+    if a.units_near is not None:
+        if a.units_near < 0:
+            ap.error("--units-near is 0 at least")
+        checkpoint["units_near"] = a.units_near
     critic = Critic(checkpoint, torch.device(a.device), config)
     if start.is_dir():
         critic.take_up(torch.load(start / "state.pt", map_location="cpu", weights_only=True))

@@ -68,6 +68,8 @@ class TurnRows:
     raws: List                          # per decision a RawEncoded whose hex fields hold the new hex rows alone
     hex_rows: List[np.ndarray]          # per decision int32 [H]: the turn's hex row in force for each hex, in its order
     hex_death: np.ndarray               # int64 [hex rows]: the decision at which the row stops counting, NEVER
+    unit_death: Optional[np.ndarray] = None             # the same of its unit rows and of its recruit rows where they are kept
+    recruit_death: Optional[np.ndarray] = None          # (`with_units_kept`); None: each counts at its own decision alone
 
     @property
     def decisions(self) -> int:
@@ -131,6 +133,42 @@ class TurnBuilder:
         return rows_of(self.steps)
 
 
+_RECRUIT_FIELDS = ("recruit_type_ids", "recruit_side_ids", "recruit_xs", "recruit_ys", "recruit_feats")
+
+
+def with_units_kept(raws: Sequence, rows: TurnRows, near: int) -> TurnRows:
+    """`rows`, the turn of the whole observations `raws`, whose units and recruits are not read again at every decision: a
+    unit's row counts until its hex holds another unit or none, or a unit within `near` hexes of it changed, came or went; the
+    recruits' rows until one of them changed. For a reader of the global rows alone (tools/critic.py): a player's
+    heads read the rows that entered with their decision."""
+    unit_death = np.full(sum(len(r.unit_xs) for r in raws), NEVER, dtype=np.int64)
+    recruit_death = np.full(sum(len(r.recruit_type_ids) for r in raws), NEVER, dtype=np.int64)
+    row_at = np.full(_SPAN * _SPAN, -1, dtype=np.int64)               # the unit row in force by its hex's key
+    units = recruits = recruits_from = 0
+    out, last = [], None
+    for d, (raw, step) in enumerate(zip(raws, rows.raws, strict=True)):
+        keys = _keys(raw.unit_xs, raw.unit_ys)
+        if last is None:
+            new, same = np.ones(len(keys), dtype=bool), False
+        else:
+            changed = _changed_places(last, raw)
+            new = _near(raw.unit_xs, raw.unit_ys, changed, near)
+            same = all(np.array_equal(getattr(last, f), getattr(raw, f)) for f in _RECRUIT_FIELDS)
+            before = _keys(last.unit_xs, last.unit_ys)
+            over = np.concatenate([keys[new], before[~np.isin(before, keys)]])
+            unit_death[row_at[over][row_at[over] >= 0]] = d
+            row_at[over] = -1
+        row_at[keys[new]] = np.arange(units, units + int(new.sum()))
+        units += int(new.sum())
+        if not same:
+            recruit_death[recruits_from:recruits] = d
+            recruits_from, recruits = recruits, recruits + len(raw.recruit_type_ids)
+        out.append(dataclasses.replace(step, **{f: getattr(raw, f)[new] for f in _UNIT_ROW_FIELDS},
+                                       **{f: getattr(raw, f)[:0 if same else None] for f in _RECRUIT_FIELDS}))
+        last = raw
+    return dataclasses.replace(rows, raws=out, unit_death=unit_death[:units], recruit_death=recruit_death[:recruits])
+
+
 def _keys(xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
     return np.asarray(ys, dtype=np.int64) * _SPAN + np.asarray(xs, dtype=np.int64)
 
@@ -153,6 +191,7 @@ def _same_rows(before, after, fields: Sequence[str], i: np.ndarray, j: np.ndarra
 
 _HEX_FIELDS = ("hex_terrain_ids", "hex_modifier_flags", "hex_dynamic_flags")
 _UNIT_FIELDS = ("unit_type_ids", "unit_side_ids", "unit_feats")
+_UNIT_ROW_FIELDS = ("unit_xs", "unit_ys", *_UNIT_FIELDS)
 
 
 def _changed_places(before, after) -> np.ndarray:
@@ -296,6 +335,9 @@ def turn_layout(turns: Sequence[TurnRows], slots: int, token_kind, actor_kind,
     if len(hex_death) != len(hex_at):
         raise ValueError(f"{len(hex_death)} deaths for {len(hex_at)} hex rows")
     death[hex_at] = hex_death
+    for j, what in ((_UNIT, "unit_death"), (_RECRUIT, "recruit_death")):
+        if getattr(turns[0], what) is not None:
+            death[np.repeat(at[:, j], counts[:, j]) + _ragged_arange(counts[:, j])] = np.concatenate([getattr(t, what) for t in turns])
     life = life_codes(np.repeat(births.reshape(-1), flat), death)
 
     lengths = np.bincount(turn_of, weights=counts.sum(axis=1), minlength=len(turns)).astype(np.int64)

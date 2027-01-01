@@ -274,6 +274,35 @@ def test_a_critic_may_go_on_with_another_distance_for_the_hexes_it_reads_again(t
     assert [t.decisions for t in farther.turns] == [t.decisions for t in s.games[0].turns]
 
 
+def test_a_critic_may_keep_the_units_that_nothing_near_them_changed(tmp_path):
+    """At each decision the unit and recruit rows in force are those that a reading of every unit finds, and the attention's
+    codes say so."""
+    from tools.critic import main, open_game
+    from wesnoth_ai.model_output import TokenKind
+    from wesnoth_ai.turn_form import layout_of
+    s = _suite()
+    main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--units-near", "2",
+          "--games", "1", f"one={s.paths[0].parent}"])
+    ck = torch.load(tmp_path / "critic.pt", weights_only=True)
+    assert (s.ck.get("units_near"), ck["units_near"]) == (None, 2)
+    kept = open_game(s.paths[0], ck)
+    assert sum(t.rows for t in kept.turns) < sum(t.rows for t in s.games[0].turns)
+    kinds = ((TokenKind.UNIT, "unit_death", ("unit_xs", "unit_ys", "unit_type_ids", "unit_side_ids", "unit_feats")),
+             (TokenKind.RECRUIT, "recruit_death", ("recruit_xs", "recruit_ys", "recruit_type_ids", "recruit_side_ids", "recruit_feats")))
+    for whole, turn in zip(s.games[0].turns, kept.turns):
+        layout = layout_of([turn], 4, closing=False)
+        for kind, deaths, fields in kinds:
+            born = np.repeat(np.arange(turn.decisions), [len(getattr(r, fields[0])) for r in turn.raws])
+            code = layout.life.view(np.uint32)[layout.kind == kind]
+            assert ((code & 0xFFFF) == born).all() and ((code >> 16) == getattr(turn, deaths)).all()
+            rows = {f: np.concatenate([getattr(r, f) for r in turn.raws]) for f in fields}
+            for d, raw in enumerate(whole.raws):
+                now = np.flatnonzero((born <= d) & (d < getattr(turn, deaths)))
+                now, all_ = (i[np.lexsort((t, y, x))] for i, x, y, t in (
+                    (now, *(rows[f][now] for f in fields[:3])), (np.arange(len(getattr(raw, fields[0]))), *(getattr(raw, f) for f in fields[:3]))))
+                assert all(np.array_equal(rows[f][now], getattr(raw, f)[all_]) for f in fields)
+
+
 def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
     """A decision weighs what the critic said after it less what it said before,
     and so for the later ones of both sides, each lam times less; side 2's with
