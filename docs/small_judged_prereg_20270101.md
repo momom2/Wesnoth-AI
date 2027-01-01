@@ -135,6 +135,10 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 - It lies right at the bar, so some four tenths of a direct gain may be knowledge of the start's own habits. Earlier lines showed some 0.4 ± 0.25 of theirs against the reference.
 - +282 ± 12 is the highest level a network of this project has read against the reference.
 
+**The fourth round's network against the second's** (1,600 games, 23:59 on January 1 to 00:09; departure 7): **819 won, 781 lost: +8 ± 9 Elo** for the two small steps together, where I had once reckoned with 44. By the rule rounds 5 to 8 learn from what came after the moves alone.
+
+- By my reckoning such a step brings 60 ± 13 Elo a root nat. The two were longer than that pays for: on games that they had not learned from they make a KL of 0.118, where the pass had read 0.080 on its own.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
@@ -177,3 +181,10 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *What the match decides,* its Elo being m, with an error of about 9. **+15 or more:** the small steps gain all the same, and rounds 5 to 8 run as registered. **Less:** rounds 5 to 8 leave the drawn moves out and learn from what came after each move alone, by the judge's words without the fights' luck. That lesson is almost
      all chance too, but what it shows is not used up by the judge's own advice; one such step has gained 54 ± 13 Elo a root nat from 800 games. **Under -9:** besides, the line goes on from the second round's network.
    - *Expected:* m = 0 ± 12.
+8. **Rounds 5 to 8 learn from what came after each move, and from nothing else** (00:11 on January 2, before the fifth round begins; by the rule of departure 7).
+   - *The lesson:* every move that was played, a fight and a turn's end too, weighs the sum of the later changes of the judge's word at λ = 0.87, without the fights' luck. No moves are drawn beside it. λ is the one whose step a match has tested (+37 ± 9 Elo between its two ends, 54 ± 13 a root nat,
+     from 800 games, `training/metrics/lesson_truth_20261230/README.md`); at 0.95 the returns are 1.4 times as noisy.
+   - *The rounds:* 800 games against itself and 200 against past selves. Nearly all of this lesson is chance, so what a round gains goes with its games, and a round of 1,000 loses less time around them than two of 500. The step's KL is 0.05 as the pass reads it, some 0.07 on other games.
+   - *The rest stays:* the whole step without a match, the settled ways, five products, the judge's one sweep by a tenth of the moments, and 1,600 games against the fourth round's network after the eighth.
+   - *Expected,* by my reckoning: 54 Elo a root nat from 800 games become some 57 to 86 from 1,000, the more the better today's judge and the fights' dice left out reduce the noise. That makes +9 ± 5 a round, +35 ± 20 after four, in some 70 minutes.
+   - *What decides after the eighth round:* +20 or more: the lesson stays for further rounds. +5 to +20: it stays until the judge has gone over its stored games again, then the drawn moves are tried once more beside it. Under +5: the line waits for that judge.
