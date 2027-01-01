@@ -193,9 +193,9 @@ where things stand.
     stored games, then two of 500. No line has gained as much. Some six tenths of it show against other players
     (1,600 games each, 23:31): +129 ± 9 against round 1040 of the simple loop, where its start read +70 ± 9, and **+282 ± 12 against the
     reference**, where its start read +236 ± 11: the highest level of the record. Nothing is adopted: the reference is the user's to change.
-    The two small rounds brought +8 ± 9 of it (819 of 1,600 games, 2027-01-02, 00:09). Read on games that they have not learned from, their
-    steps keep a quarter and a twenty-fifth of what they promise by the judge's own words: what its advice has in common over many
-    boards is learned. Rounds 5 to 8 learn from what came after the moves instead, 1,000 games each.
+    The two small rounds brought +8 ± 9 of it (819 of 1,600 games, 2027-01-02, 00:09). Their steps were too long for what
+    500 games know: on games that they have not learned from they keep a quarter of what they promise by the judge's own words, and their
+    length costs as much. Rounds 5 to 8 learn from what came after the moves instead, 1,000 games each.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
     turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
     - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view
