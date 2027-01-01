@@ -190,8 +190,9 @@ where things stand.
     Against the reference the line's network reads +235.9 ± 10.8 where its start reads +233.3 ± 10.7: the gain in direct play does not show there (+3 ± 12), and two other players are asked before the next line begins (January 1).
   - **The line `small_judged` beats its start by +86 ± 9 Elo after four rounds** (995 of 1,600 games, 2027-01-01, 22:59;
     `docs/small_judged_prereg_20270101.md`): two rounds of 2,400 games, +16 and +51 at their whole steps, the second with the judge taught on all
-    stored games, then two of 500. No line has gained as much. Whether it shows against other players is read next: 1,600 games
-    against round 1040 of the simple loop and 1,600 against the reference.
+    stored games, then two of 500. No line has gained as much. Some six tenths of it show against other players
+    (1,600 games each, 23:31): +129 ± 9 against round 1040 of the simple loop, where its start read +70 ± 9, and **+282 ± 12 against the
+    reference**, where its start read +236 ± 11: the highest level of the record. Nothing is adopted: the reference is the user's to change.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
     turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
     - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view

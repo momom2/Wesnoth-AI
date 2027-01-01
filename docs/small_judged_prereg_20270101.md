@@ -124,6 +124,17 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 - The two large rounds had brought 74 ± 21 by their own matches, so the two small ones brought about 12 ± 23. I had reckoned with some 22 each. What each step is worth on games that it has not learned from is read next (`training/metrics/many_steps_20270101/moved_came.py`);
   the match after the eighth round, against the network after the fourth, decides whether small rounds gain.
 
+**After four rounds, against two other players** (1,600 games each, 22:59 to 23:31; departure 2). The line's start had met both on the same seeds.
+
+| opponent | the fourth round's network | the line's start | gain |
+|---|---|---|---|
+| round 1040 of the simple loop, both sampling | 1,085 won: +129 ± 9 | 960 won: +70 ± 9 | +59 ± 13 |
+| the reference at its own decode | 1,337 won: +282 ± 12 | 1,273 won: +236 ± 11 | +46 ± 16 |
+
+- The mean of the two gains is +53 ± 10, or 0.61 ± 0.13 of the direct gain. That is 0.6 or more, so the rule reads it as "+25 or more": a direct gain stands for strength, and the line's matches stay as registered.
+- It lies right at the bar, so some four tenths of a direct gain may be knowledge of the start's own habits. Earlier lines showed some 0.4 ± 0.25 of theirs against the reference.
+- +282 ± 12 is the highest level a network of this project has read against the reference.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
@@ -148,3 +159,7 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *Why.* Games that neither side can win went on to the simulator's limit of 2,000 actions a side and counted as draws: none of the first round's 2,400, 3 of the second's, 9 of the third's 500, 2 of the fourth's. They held up each small round's play, and a side that is losing can learn to hold out for a draw that no match
      counts (`training/metrics/decided_games_20261229/README.md`, "Games without an end").
    - *What it saves:* by a simulation 9% of the third round's time and 4% of the fourth's. What decides stays.
+6. **The settled ways leave a step by products from a quarter of its game-sides** (23:32 on January 1, before the fifth round begins; branch `feature/quicker-small-rounds`).
+   - *Why.* After the step is solved, the part of it that lies along ways whose length earlier matches have settled is taken out. That took a product with the curvature for each of the four ways, over all 32 game-sides: four of the nine products of a natural step. How far the step lies along them
+     is now read from the solution's own products. Only the ways' lengths and the angles between them still need products of their own, and 8 game-sides do for those.
+   - *What it saves:* by my reckoning some 40 s of a round's 700. A test holds that rough products leave little of what is settled (`tests/test_natural_step.py`). What decides stays.
