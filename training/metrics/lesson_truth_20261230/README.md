@@ -878,6 +878,8 @@ Everything else is the plain lesson, and it learns nothing that holds a game's l
 
    The same games join the test of the two trials to come, what becomes of every unit and the other end of the board. Both are decided by the one number too, over all 7,200 games: the first is taken if it tells more by two standard errors; the second if it tells at least 0.35 thousandths more, a third of what the 21,000 games added when they were new, and two standard errors more than nothing.
 
+   **Result on the fresh games** (08:48 on January 1): **not taken; the rate stays at 1e-4.** Of their 302,200 choices the judge taught at 3e-4 tells 4.48 thousandths for 4.41, +0.07 ± 0.20, where one standard error was asked: +0.80 ± 0.39 on the 33,626 recruits and -0.03 ± 0.22 on the 268,574 walks. Over all 7,200 games it is +0.23 ± 0.11: +0.83 ± 0.21 on the recruits and +0.14 ± 0.12 on the walks. So longer steps tell more of what to recruit, and of where to go hardly anything.
+
 The trial of a falling rate is not run: the mean does what it was for.
 
 ### The judge's own lesson knows its errors, and it hardly learns them (read on December 31 from 16:19 to 16:23, not registered; a trial registered at 16:28, before its run)
