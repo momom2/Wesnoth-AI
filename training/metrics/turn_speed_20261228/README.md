@@ -199,3 +199,31 @@ So the card's own time is most of it, and the sending was a smaller brake than t
 **No gain in:** the threads of the main process that spin while they wait (`KMP_BLOCKTIME=0`: the products' times the same to a hundredth, the judge's reading 2,738 decisions a second where the rounds before had 2,498 to 2,681). The gradient's own groups are bound by the card (0.4 s of a group's 7.4 are the host's), and so are the laws of the natural step.
 
 *Left:* the guard waits 5 s after the judge and after the pass, so that a display reset caused by their last launch is in the log when it is read. The first groups of a pass follow each other as quickly as the later ones.
+
+## Where the judge's time goes (January 1, 2027)
+
+The judge (`tools/critic.py`) that reads the map near units alone, on 96 stored games. Each of its launches was waited for and timed, milliseconds a game:
+
+| learning from a game | ms |
+|---|---|
+| the layers' products forward | 45.7 |
+| their way back, over drawn rows | 21.0 |
+| the weights' gradients | 18.0 |
+| the attention forward | 14.7 |
+| its way back, the queries' and the keys' | 10.7 + 9.7 |
+| the norms | 14.7 |
+| drawing the rows | 9.6 |
+| **together** | **144** |
+
+It learns from a game in 132.7 ms when nothing is waited for, so the card is busy all the time and the products, which run near its float16 peak, are half of it. With the whole map before it the same game takes 178.9 ms (the attention 59.2 for 35.1), and reading one with its drawn moves 151.2 for 114.0.
+
+**Its forwards are filled with turns now** (0.92.0). A forward held the same turn, counted from the end, of each of the 16 games of a step, so the longest games' early turns went alone. A game's turns may stand in one forward as well, since the returns are worked out after it. On the same 96 games, as the program runs:
+
+| | forwards a game | learning | reading with drawn moves |
+|---|---|---|---|
+| a turn of each game | 4.99 | 136.6 ms a game | 94.6 |
+| **filled, 12,000 rows at most** | **2.38** | **128.0** | 94.2 |
+| filled, 16,000 rows | | 128.2 | 95.7 |
+| filled, 24,000 rows (2.6 GB of the card) | | 151.2 | 96.4 |
+
+Its words are the same to the bit at 99.7% of 64,844 readings and at most 0.0012 apart at the others; estimates, returns and gradient are the same by the tests. So a forward with its way back costs some 3.3 ms of its own. I had hoped for 10 to 15% from a launch's fixed cost of 50 to 75 µs; that figure came from times taken with a wait at each launch, and without the waits it is some 24 µs.

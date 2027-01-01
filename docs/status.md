@@ -199,7 +199,8 @@ where things stand.
     something near it changed"). 21,000 recent games added a fifth to what it tells of a move. Read in a cheaper way it sees less: with
     a unit read again only when something near it changed, a set takes a quarter less time and it tells 11% less, so that form is out.
     The map read near units alone costs it nothing (-0.06 ± 0.10 thousandths of a walk's worth, +0.06 ± 0.13 of a recruit's) and
-    takes a fifth less time: taken (0.91.0, `--hexes-near 1`).
+    takes a fifth less time: taken (0.91.0, `--hexes-near 1`). Its forwards are filled with turns whatever games they are of,
+    which takes another 6% off its learning (0.92.0, `training/metrics/turn_speed_20261228/README.md`).
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
