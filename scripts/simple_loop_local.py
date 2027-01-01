@@ -462,6 +462,7 @@ class Loop:
                 + (["--loss-scale-from", str(before)] if before.exists() else [])
                 + (["--natural-kl", str(self.a.natural_kl), "--natural-products", str(self.a.natural_products),
                     "--natural-games", str(self.a.natural_games)] if self.a.natural_kl else [])
+                + (["--settled", *map(str, self.a.settled)] if self.a.settled else [])
                 + self.waits.options())
 
     def step_cmd(self, k: int) -> List[str]:
@@ -764,6 +765,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                     help="with --natural-kl: products with the policy's Fisher matrix that a step is solved with")
     ap.add_argument("--natural-games", type=int, default=8, metavar="N",
                     help="with --natural-kl: games each product is taken over, and as many more that read the step's KL")
+    ap.add_argument("--settled", type=Path, nargs="+", default=[], metavar="WAY.pt",
+                    help="with --natural-kl: directions that the step leaves out, along which matches have told how far to go")
     ap.add_argument("--lam", type=float, default=1.0,
                     help="the pass's weight: each later change of the value estimate counts for this much of the "
                          "one before it (1: the result less the estimate; a change is a numbered departure)")
@@ -882,6 +885,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--past-from names a file like pool.json, whose networks are all there")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
         ap.error("--natural-kl and --rows-under are 0 at least, --natural-products and --natural-games 1")
+    if args.settled and not (args.natural_kl and all(p.is_file() for p in args.settled)):
+        ap.error("--settled names files that are there, and goes with --natural-kl")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
         ap.error("--stop-decided is an estimate under 1, and --play-out a share over 0")
     if args.max_batch < 0 or args.match_games_per_h < 0:

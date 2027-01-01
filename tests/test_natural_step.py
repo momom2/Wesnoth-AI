@@ -154,6 +154,19 @@ def test_the_pass_makes_a_step_of_the_kl_it_is_asked_for_and_the_tool_takes_it(t
     assert adam_step(["--checkpoint", str(played.checkpoint), "--grad", str(tmp_path / "grad6.pt"), "--out", str(tmp_path / "pi.pt"), "--state-out", str(tmp_path / "adam1.pt"), "--lr", "1e-3"]) == 0
     old, new = _parameters(played.checkpoint), _parameters(tmp_path / "pi.pt")
     assert all(torch.equal(new[n], old[n] + d) for n, d in made[6]["step"].items())
+    # What games have settled is left out: the step is the same one less a multiple of the way, and as long as was asked.
+    way = tmp_path / "way.pt"
+    torch.save(made[1]["step"], way)
+    assert main([*common, "--out", str(tmp_path / "less.pt"), "--natural-kl", "1e-3", "--natural-products", "6",
+                 "--natural-games", "1", "--settled", str(way)]) == 0
+    less = torch.load(tmp_path / "less.pt", weights_only=True)
+    whole, along, left = (torch.cat([d[n].reshape(-1) for n in sorted(d)]).double() for d in (made[6]["step"], made[1]["step"], less["step"]))
+    both = torch.stack([whole, along], dim=1)
+    fitted = torch.linalg.lstsq(both, left[:, None]).solution
+    assert float((both @ fitted - left[:, None]).norm()) < 1e-3 * float(left.norm()) and float(fitted[0]) > 0 > float(fitted[1])
+    assert 0 < less["natural"]["settled"] < 1 and less["natural"]["read"] == pytest.approx(1e-3, rel=0.35) and six["settled"] is None
+    with pytest.raises(SystemExit):
+        main([*common, "--out", str(tmp_path / "less.pt"), "--settled", str(way)])
     # Stopped after two groups and begun again, the pass makes the same step: the metric is saved with what it had summed.
     config = GamePassConfig(streams=1, lam=0.95, both_estimates=True, natural_kl=1e-3, natural_products=1, natural_games=1)
     pass_, built, build = GamePass(played.checkpoint, records, torch.device("cpu"), config), [], pg_positions.positions_of

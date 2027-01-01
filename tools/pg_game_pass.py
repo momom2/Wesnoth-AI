@@ -106,6 +106,10 @@ would be followed too far. As many others read the KL that the step makes,
 and its length goes by that. Those that another network played (a past self's)
 come first, since the gradient has nothing from them: a step leans towards
 what its own games happened to show, so on them it looks longer than it is.
+`settled` names directions, a file each, along which matches have told how far
+to go: what of the step lies along them in the metric F is taken out of it
+(`fisher_solve.conjugate_to`), so the lesson moves the network only where
+games have not yet judged.
 
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
@@ -242,7 +246,7 @@ from tools.pg_positions import (RECORD_SUFFIX, SELF_PLAY_PROCEDURE, ForeignGameE
 from tools.pg_schedule import PGMemoryRouter  # noqa: E402
 from tools.policy_curvature import ROWS_UNDER, SCALE, PolicyCurvature, PolicyWalk  # noqa: E402
 from tools.turn_walk import ROWS, TurnWalk  # noqa: E402
-from wesnoth_ai.fisher_solve import solve  # noqa: E402
+from wesnoth_ai.fisher_solve import conjugate_to, solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
@@ -298,6 +302,7 @@ class GamePassConfig:
     natural_kl: float = 0.0                 # the KL a decision of the policy's natural step (0: none is made)
     natural_products: int = 4               # products with the Fisher matrix that the step is solved with
     natural_games: int = 8                  # games' worth of game-sides each of them is taken over, and as many that read the step's KL
+    settled: Tuple[str, ...] = ()           # files of directions that the natural step leaves out: games have told how far to go there
     value_sweeps: int = 0                   # times the value head is taught the round's decisions (0: one gradient of `value_loss`)
     value_lam: float = 0.95                 # what it is taught at each: the lambda-return at this lambda (value_teaching.py)
     value_lr: float = 5e-4                  # Adam's rate at the teaching's first step
@@ -435,6 +440,9 @@ class GamePass:
             if self.turns is None:
                 raise ValueError("the natural step is made for a network that reads turns only (tools/policy_curvature.py)")
             self.metric = Metric({n: p.shape for n, p in self.policy.items()})
+        self.settled = [torch.load(p, map_location="cpu", weights_only=True) for p in config.settled]
+        if self.settled and (self.metric is None or any(set(w) != set(self.policy) for w in self.settled)):
+            raise ValueError("what games have settled is left out of a natural step, by directions over all the policy's parameters")
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -539,8 +547,8 @@ class GamePass:
 
     @cached_property
     def natural_sets(self) -> List[List[GameSide]]:
-        """The game-sides that read the natural step's KL, then those of each product: drawn, first those that the gradient
-        has nothing from; few in all are used again. None where no natural step is made."""
+        """The game-sides that read the natural step's KL, then those of each product, the settled ways' last: drawn, first those
+        that the gradient has nothing from; few in all are used again. None where no natural step is made."""
         if self.metric is None:
             return []
         drawn, pool = random.Random(self.checkpoint_sha256), []
@@ -549,7 +557,7 @@ class GamePass:
             drawn.shuffle(some)
             pool += some
         n = min(2 * self.config.natural_games, len(pool))
-        return [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + self.config.natural_products)]
+        return [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + self.config.natural_products + len(self.config.settled))]
 
     @cached_property
     def natural_games(self) -> Set[str]:
@@ -573,18 +581,22 @@ class GamePass:
             return w
 
         got = solve(b, Preconditioner(self.metric, self.device), product, c.natural_products)
-        slope = float(torch.dot(b, got.x))                      # x'F x by the products
+        x, settled = got.x, None
+        if self.settled:                                        # the share of the step's KL that lay along them goes with it
+            x, out = conjugate_to(got.x, [reader.flat.vector(w) for w in self.settled], product)
+            settled = out / float(torch.dot(b, got.x))
+        slope = float(torch.dot(b, x))                          # x'F x by the products
         length = told = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
         for again in (True, True, False):
-            read = reader.kl(length * got.x)
+            read = reader.kl(length * x)
             if not again or abs(read / c.natural_kl - 1) < 0.1:
                 break
             length *= (c.natural_kl / read) ** 0.5
         figures = {"kl": c.natural_kl, "read": read, "slope": length * slope, "gains": got.gains,
                    "stretch": read / c.natural_kl * (told / length) ** 2, "decisions": reader.decisions, "apart": apart,
-                   "share": went / rows if rows else None, "tried": tried, "seconds": time.time() - begun}
+                   "share": went / rows if rows else None, "tried": tried, "settled": settled, "seconds": time.time() - begun}
         log.info("the natural step: %s", json.dumps(figures))
-        return reader.flat.tensors(length * got.x), figures
+        return reader.flat.tensors(length * x), figures
 
     def _teach_value(self, read: Dict[str, Dict]) -> Tuple[Dict[str, torch.Tensor], Dict]:
         """(what the teaching moves of the value head, by parameter; its figures), over the
@@ -1039,6 +1051,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="products with the policy's Fisher matrix that the step is solved with")
     ap.add_argument("--natural-games", type=int, default=defaults.natural_games, metavar="N",
                     help="games each of them is taken over, and as many others that read the step's KL")
+    ap.add_argument("--settled", nargs="+", default=[], metavar="WAY.pt",
+                    help="directions that the natural step leaves out: matches have told how far to go along each")
     ap.add_argument("--limit-games", type=int, default=0, help="the first N games only (a timing run; 0: all)")
     ap.add_argument("--no-verify", action="store_true", help="skip the records' fingerprints")
     ap.add_argument("--copies-in-queue", action="store_true",
@@ -1048,6 +1062,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not (0.0 <= args.lam <= 1.0 and 0.0 <= args.value_lam <= 1.0):
         ap.error("--lam and --value-lam must lie in 0..1")
+    if args.settled and not args.natural_kl:
+        ap.error("--settled goes with --natural-kl: it is taken out of the natural step")
     if args.came_after < 0 or (args.came_after and args.critic_estimates is None):
         ap.error("--came-after is 0 at least, and goes with --critic-estimates")
     if args.value_sweeps < 0 or not args.value_lr > 0:
@@ -1073,7 +1089,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             came_after=args.came_after,
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
-                            natural_games=args.natural_games,
+                            natural_games=args.natural_games, settled=tuple(args.settled),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,
                             rows_under=args.rows_under,
                             value_sweeps=args.value_sweeps, value_lam=args.value_lam, value_lr=args.value_lr,

@@ -238,7 +238,8 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         (taught / name).write_text("the first", encoding="utf-8")
     fake = FakeTools(fail={"round 2 critic": 1})
     loop = _loop(tmp_path, fake, "--max-rounds", "2", "--critic", str(taught), "--critic-lam", "0.9", "--critic-lr", "1e-4",
-                 "--critic-rows-under", "0.05", "--beside", "4", "--came-after", "0.05")
+                 "--critic-rows-under", "0.05", "--beside", "4", "--came-after", "0.05",
+                 "--natural-kl", "0.02", "--settled", str(taught / "critic.pt"), str(taught / "state.pt"))
     with pytest.raises(sl.RunFailed, match="critic"):
         loop.run()
     (loop.out / "STOP").unlink()
@@ -258,6 +259,10 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
     assert _flag(dict(again.calls)["round 2 pass"], "--critic-estimates") == str(two / "critic" / "games.npz")
     assert _flag(dict(fake.calls)["round 1 pass"], "--came-after") == "0.05"
     assert "--came-after" not in dict(again.calls)["round 2 pass"]
+    passed = dict(fake.calls)["round 1 pass"]
+    at = passed.index("--settled")
+    assert passed[at + 1:at + 3] == [str(taught / "critic.pt"), str(taught / "state.pt")]
+    assert "--settled" not in dict(again.calls)["round 2 pass"]
     plays = {name: cmd for name, cmd in fake.calls if "games (" in name}
     assert len(plays) == 4 and all(_flag(cmd, "--log-beside") == "4" for cmd in plays.values())
     assert [[p["critic"][name]["steps"] for name in ("games", "taught")] for p in loop.progress()] == [[0, 5], [5, 10]]
@@ -269,6 +274,8 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         _args(tmp_path, "--beside", "4")                    # no one would say what they lead to
     with pytest.raises(SystemExit):
         _args(tmp_path, "--critic", str(taught), "--came-after", "0.05")        # without drawn moves --lam alone weighs what came
+    with pytest.raises(SystemExit):
+        _args(tmp_path, "--settled", str(taught / "critic.pt"))                 # without a natural step there is nothing to leave it out of
 
 
 def test_a_run_can_begin_with_the_past_of_earlier_ones(tmp_path):
