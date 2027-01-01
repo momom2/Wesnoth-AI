@@ -1172,6 +1172,28 @@ With four, a game should teach about as much as 1.6 games do now. Throwing again
 
 **What decides.** The one number, over the 7,200 games: taken if it tells at least 0.15 thousandths more than the control, whose error will be about 0.12. That it does no harm follows from how it is made, so it need not clear two errors; 0.15 is half of what the law promises. *Forecast:* +0.30 ± 0.12. If taken, the long teaching and the line's rounds use it, and the policy's second lesson takes the judge's word right after a fight as the mean over its throws.
 
+### The number that decides is held against what really came (registered on January 1 at 12:05, before the next judge is read)
+
+**What was wrong with it.** The one number so far holds what a judge tells of drawn moves against the later words of the compared judges, λ = 0.95: some 20 decisions, a turn and a half. A judge that is wrong about a board in the same way now and a turn later is right by that measure. Held against targets that look further ahead, less and less of what the judges tell comes true: 0.64 of it at λ = 0.95, 0.53 at 0.99, 0.37 ± 0.08 by the games' results alone (the best judge, `more_turned`). Two other measurements say the same: of pairs of boards played on, 0.30 ± 0.05 came true, and of the first round's promise along its own step 0.36 ± 0.11.
+
+**The results can now be read with half of their noise.** `more_turned` has read the 7,200 test games with four other throws of every fight (`more_turned_thrown_read`, 16 minutes). Each choice's target is the sum of the changes of its word from that choice on, without the fights' luck, each later change counting for λ times the one before it. At λ = 1 that is the game's result less the luck of all later fights and less the word before the choice: no judge's habit is in it, whoever is compared. `results_told.py` works it out. Told thousandths of walks and recruits together, each with its difference from `more_hexes` unless another is named (errors over games):
+
+| the judge, and how it learned the same 21,000 games | λ = 0.95 | 0.98 | 0.99 | the results (λ = 1) |
+|---|---|---|---|---|
+| `more_hexes`: every reading | 5.48 | 5.00 | 4.60 | 3.35 ± 0.77 |
+| `more_third`: a third of the readings | 5.23 (−0.25 ± 0.06) | 4.65 (−0.35 ± 0.08) | 4.20 (−0.40 ± 0.10) | 2.83 (−0.52 ± 0.25) |
+| `more_distance`: the same with the table of distances | 5.32 | 4.81 | 4.41 | 3.05 (+0.23 ± 0.22 over `more_third`) |
+| `more_parts`: the same with the lesson on units and villages | 5.06 | 4.51 | 4.02 | 2.35 (−0.48 ± 0.46 over `more_third`) |
+| `more_turned`: a third, then a third from the other ends | 6.11 (+0.63 ± 0.09) | 5.53 (+0.53 ± 0.14) | 5.07 (+0.46 ± 0.18) | 3.56 (+0.21 ± 0.41) |
+| `more_hexes3`: every reading, steps three times as long | 5.60 (+0.12 ± 0.09) | 5.34 (+0.34 ± 0.13) | 5.08 (+0.48 ± 0.18) | 3.98 (+0.63 ± 0.39) |
+
+- **The longer steps were dropped by the old number and are the best by the results.** They told "no more" at λ = 0.95, and the further ahead one looks the more they tell. Along the one way whose truth is known they were the least wrong too (+21 promised where −37 ± 9 came; their twin +48). A judge learns mostly from its own later words, so what a result says travels back through the game a turn and a half at a visit, and longer steps carry it faster. That is a reading of the numbers, not shown.
+- What a lesson can gain goes as what is truly told, squared. So the other ends' sweep, the third of the readings and the verdicts on distances and parts stand as they were; only the verdict on the steps' length falls.
+
+**From now on the number that decides** is what a judge tells of the test games' walks and recruits at λ = 0.99 by these targets, whose paired errors are 0.1 to 0.2; the results alone (λ = 1) must not speak against it by two of their errors. It holds for `more_thrown` too, whose teaching began at 12:02 and which has not been read: the bar stays at +0.15 over `more_third`.
+
+**Next trials**, each against the one before it, on the same 21,000 games from the same start: steps three times as long (3e-4) with a third of the readings and the throws; then targets that look further ahead (λ = 0.98), which the throws make affordable: on twelve games a target without the fights' luck misses the word by 0.019 in squares at λ = 0.98, where it is 0.014 today at 0.95. Each is taken if it tells more by the new number; neither costs more time.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
