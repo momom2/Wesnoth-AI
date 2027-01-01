@@ -264,18 +264,18 @@ def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[Proce
 
 # ---- the network -------------------------------------------------------------------------------------------------
 def returns_within(sizes: Sequence[int], lam: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """What gives the lambda-returns at the readings of some turns, `sizes`
-    of them each, laid out one turn after the other: (`own` [n, n], `value`
-    [n], `later` [n]) with G = own v + value * (the estimate after the turn) +
-    later * (the return there). The one after a game's last turn is its result,
-    both times."""
+    """What gives the lambda-returns at the readings of some stretches of
+    games, `sizes` of them each, laid out one stretch after the other: (`own`
+    [n, n], `value` [n], `later` [n]) with G = own v + value * (the estimate
+    after the stretch) + later * (the return there). Those after a game's last
+    turn are its result, both."""
     n = sum(sizes)
     own, value, later = np.zeros((n, n), np.float32), np.empty(n, np.float32), np.empty(n, np.float32)
     start = 0
     for size in sizes:
         ahead = np.arange(size)[None] - np.arange(size)[:, None]              # how far a decision lies after another
         own[start:start + size, start:start + size] = np.where(ahead > 0, (1 - lam) * lam ** np.maximum(ahead - 1, 0), 0.0)
-        left = np.arange(size, 0, -1)                                         # the changes from each to the turn's end
+        left = np.arange(size, 0, -1)                                         # the changes from each to the stretch's end
         value[start:start + size], later[start:start + size] = (1 - lam) * lam ** (left - 1), lam ** left
         start += size
     return own, value, later
@@ -324,17 +324,21 @@ class Critic:
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
             return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held).float() for end in ends])
 
-    def _parts(self, games: Sequence[OpenGame], live: Sequence[int], back: int) -> List[List[int]]:
-        """The `back`th turns from the end of the games `live`, in forwards of at most `rows` rows, those of games that are read
-        from both ends apart from the others'."""
-        parts, held = [], 0
-        for g in sorted(live, key=lambda g: games[g].board is None):
-            n = games[g].turns[-1 - back].rows + self.model.memory_slots
-            if not parts or held + n > self.config.rows or (games[g].board is None) != (games[parts[-1][-1]].board is None):
-                parts.append([])
-                held = 0
-            parts[-1].append(g)
-            held += n
+    def _parts(self, games: Sequence[OpenGame]) -> List[Dict[int, range]]:
+        """The games' turns in forwards of at most `rows` rows: for each, which turns it reads of which games. The returns at a
+        turn's readings go on from those of the turn after it, which is read in an earlier forward or in the same one. The games
+        that are read from both ends stand apart from the others."""
+        parts: List[Dict[int, range]] = []
+        for one_end in (False, True):
+            some, held = [i for i, g in enumerate(games) if (g.board is None) == one_end], math.inf
+            for back in range(max((len(games[i].turns) for i in some), default=0)):
+                for i, t in ((i, len(games[i].turns) - 1 - back) for i in some if back < len(games[i].turns)):
+                    n = games[i].turns[t].rows + self.model.memory_slots
+                    if held + n > self.config.rows:
+                        parts.append({})
+                        held = 0
+                    parts[-1][i] = range(t, parts[-1][i].stop if i in parts[-1] else t + 1)
+                    held += n
         return parts
 
     def walk(self, games: Sequence[OpenGame], teach: bool = False, scale: float = 1.0) -> Tuple[List[List[np.ndarray]], Dict]:
@@ -345,49 +349,46 @@ class Critic:
         `scale` times the cross-entropy's sum is added to the parameters': in
         float16 a mean's would round to nothing."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
-        after, onward = z.clone(), z.clone()                          # the estimate and the return after the turn read
+        after, onward = z.clone(), z.clone()                          # each game's estimate and return after the turns read next
         sums = torch.zeros(2, dtype=torch.float64, device=self.device)
-        read, places, played = [], [], 0
+        read, places, readings, played = [], [], [], 0
         with torch.set_grad_enabled(teach):
-            for back in range(max(len(g.turns) for g in games)):
-                live = [i for i, g in enumerate(games) if back < len(g.turns)]
-                for part in self._parts(games, live, back):
-                    turns, lines = ([getattr(games[i], what)[-1 - back] for i in part] for what in ("turns", "lines"))
-                    starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), [len(x) for x in lines]
-                    logits = self.logits(turns, [games[i].board for i in part])
-                    with torch.no_grad():
-                        of, sign, on, first = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
-                            np.repeat(part, sizes), np.repeat([1.0 if games[i].sides[-1 - back] == 1 else -1.0 for i in part],
-                                                              np.diff(starts)).astype(np.float32),
-                            np.concatenate([a + x for a, x in zip(starts, lines)]), np.cumsum([0, *sizes[:-1]])))
-                        own, value, later = (to_device(torch.from_numpy(x), self.device, pin=False)
-                                             for x in returns_within(sizes, self.config.lam))
-                        every = (torch.softmax(logits, dim=-1) * self.atoms).sum(-1).mean(0) * sign
-                        v = every[on]
-                        g = own @ v + value * after[of] + later * onward[of]
-                        goal, counts = torch.zeros_like(every), torch.zeros_like(every)      # a move not played teaches nothing
-                        goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
-                        counts.index_fill_(0, on, 1.0)
-                    ce = result_cross_entropy(logits[0], goal) * counts
-                    if teach:
-                        (ce.sum() * scale).backward()
-                    with torch.no_grad():
-                        at = to_device(torch.tensor(part), self.device, pin=False)
-                        after.index_copy_(0, at, v[first])
-                        onward.index_copy_(0, at, g[first])
-                        miss = (v - z[of]) ** 2
-                        if back:                                      # these turns' last readings stand at no decision
-                            ends = to_device(torch.from_numpy(np.cumsum(sizes) - 1), self.device, pin=False)
-                            miss.index_fill_(0, ends, 0.0)
-                        sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
-                    read.append(every)
-                    places += [(i, back, int(n)) for i, n in zip(part, np.diff(starts))]
-                    played += len(v)
-        by_turn: Dict[Tuple[int, int], np.ndarray] = {}
+            for part in self._parts(games):
+                which = [(games[i], t) for i, ts in part.items() for t in ts]
+                turns, lines = [g.turns[t] for g, t in which], [g.lines[t] for g, t in which]
+                starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), np.array([len(x) for x in lines])
+                stretches = np.add.reduceat(sizes, np.cumsum([0, *(len(ts) for ts in part.values())])[:-1])     # a game's readings
+                closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) for g, t in which]]           # they stand at no decision
+                logits = self.logits(turns, [g.board for g, _ in which])
+                with torch.no_grad():
+                    of, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
+                        np.repeat(list(part), stretches),
+                        np.repeat([1.0 if g.sides[t] == 1 else -1.0 for g, t in which], np.diff(starts)).astype(np.float32),
+                        np.concatenate([a + x for a, x in zip(starts, lines)]), np.cumsum([0, *stretches[:-1]]),
+                        np.array(list(part), dtype=np.int64), closing))
+                    own, value, later = (to_device(torch.from_numpy(x), self.device, pin=False)
+                                         for x in returns_within(stretches, self.config.lam))
+                    every = (torch.softmax(logits, dim=-1) * self.atoms).sum(-1).mean(0) * sign
+                    v = every[on]
+                    g = own @ v + value * after[of] + later * onward[of]
+                    goal, counts = torch.zeros_like(every), torch.zeros_like(every)          # a move not played teaches nothing
+                    goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
+                    counts.index_fill_(0, on, 1.0)
+                ce = result_cross_entropy(logits[0], goal) * counts
+                if teach:
+                    (ce.sum() * scale).backward()
+                with torch.no_grad():
+                    after.index_copy_(0, at, v[first])
+                    onward.index_copy_(0, at, g[first])
+                    miss = ((v - z[of]) ** 2).index_fill_(0, closing, 0.0)
+                    sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
+                read.append(every)
+                places += [(i, t) for i, ts in part.items() for t in ts]
+                readings += np.diff(starts).tolist()
+                played += len(v)
         all_v = to_host(torch.cat(read)).numpy()
-        for (i, back, size), x in zip(places, np.split(all_v, np.cumsum([p[2] for p in places])[:-1])):
-            by_turn[i, back] = x
-        estimates = [[by_turn[i, back] for back in reversed(range(len(g.turns)))] for i, g in enumerate(games)]
+        by_turn = dict(zip(places, np.split(all_v, np.cumsum(readings)[:-1])))
+        estimates = [[by_turn[i, t] for t in range(len(g.turns))] for i, g in enumerate(games)]
         ce, se = (float(x) for x in to_host(sums))
         return estimates, {"decisions": sum(g.decisions for g in games), "readings": played, "beside": len(all_v) - played,
                            "ce": ce, "se": se}

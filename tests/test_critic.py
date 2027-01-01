@@ -142,9 +142,26 @@ def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
     return out
 
 
-@pytest.mark.parametrize("lam", [0.0, 0.7, 1.0])
-def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam):
-    critic, games = _critic(lam=lam, rows=6000), [*_suite().games, _suite().beside]
+def test_a_forward_is_filled_with_turns_whatever_games_they_are_of():
+    """Every turn is read once, a game's next one in the same forward or before it, and a forward ends only where the next turn
+    has no room left."""
+    critic, games = _critic(rows=6000), [*_suite().games, _suite().beside]
+    size = {(i, t): x.rows + critic.model.memory_slots for i, g in enumerate(games) for t, x in enumerate(g.turns)}
+    parts = [[(i, t) for i, ts in part.items() for t in ts] for part in critic._parts(games)]
+    assert sorted(x for part in parts for x in part) == sorted(size)
+    assert any(len(part) > len({i for i, _ in part}) > 1 for part in parts)
+    when = {x: k for k, part in enumerate(parts) for x in part}
+    assert all(when[i, t + 1] <= k for (i, t), k in when.items() if (i, t + 1) in when)
+    for part, following in zip(parts, parts[1:]):
+        rows = sum(size[x] for x in part)
+        assert rows <= 6000 < rows + max(size[x] for x in following)
+    alone = _critic(rows=1)._parts(games)
+    assert len(alone) == len(size)
+
+
+@pytest.mark.parametrize("lam, rows", [(0.0, 6000), (0.7, 6000), (1.0, 6000), (0.95, 1), (0.95, 10 ** 6)])
+def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows):
+    critic, games = _critic(lam=lam, rows=rows), [*_suite().games, _suite().beside]
     estimates, sums = critic.walk(games, teach=True)
     got = {n: p.grad.clone() for n, p in critic.model.named_parameters() if p.grad is not None}
     assert "value_head.0.weight" in got and any(n.startswith("turn_age_embed") for n in got)
