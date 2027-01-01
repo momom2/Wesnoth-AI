@@ -267,6 +267,27 @@ def test_a_word_from_both_ends_is_the_mean_of_two_readings(fewer, tmp_path):
         np.testing.assert_allclose(f["critic"][f["game"] == 0], told[0], atol=1e-5)
 
 
+def test_a_second_sweep_teaches_from_the_boards_other_ends(tmp_path, monkeypatch):
+    """What a game teaches at its board's other end is what it would teach if its board lay so."""
+    import tools.critic as program
+    s = _suite()
+    turned = program.open_game(s.paths[0], s.ck, both_ends=True)
+    taught = []
+    for game in (turned, _from_the_other_end(s.games[0], turned.board), s.games[0]):
+        critic = _critic()
+        (read,), _ = critic.walk([game], teach=True)
+        taught.append((read, torch.cat([p.grad.flatten() for p in critic.params if p.grad is not None])))
+    (a, da), (b, db), (_, dc) = taught
+    for x, y in zip(a, b, strict=True):
+        np.testing.assert_allclose(x, y, atol=1e-5)
+    assert (da - db).norm() < 1e-4 * da.norm() < (da - dc).norm()
+    source, asked = program.games_in_order, []
+    monkeypatch.setattr(program, "games_in_order", lambda *a, **how: asked.append((how["beside"], how["both_ends"])) or source(*a, **how))
+    program.main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--both-ends",
+                  "--sweeps", "3", "--games", "1", f"read:one={s.paths[0].parent}", f"two={s.paths[0].parent}"])
+    assert asked == [(True, True), (False, False), (False, True), (False, False)]
+
+
 @pytest.mark.parametrize("axes", (False, True))
 def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, tmp_path, monkeypatch):
     """In its first steps, which are Adam's, and once its matrices learn along axes of their own."""
