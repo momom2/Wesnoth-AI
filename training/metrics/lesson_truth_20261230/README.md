@@ -1018,6 +1018,23 @@ matches have told (a cosine of 0.79 with it, and 50 Elo a root nat off it), but 
 - *Forecast:* +0.5 ± 0.3 thousandths on the walks.
 - *Read besides:* the control's mean of both ends, and the new judge's. The mean costs a reading more for each game. If one end is not taken, the mean of both is what the line's judge reads by.
 
+### A unit read again only when something near it changed
+
+Within a turn the judge reads every unit and every recruit again at every decision, and almost none of them has changed. Its word is read from the global row alone, so a unit's row may count until the unit itself, or one within 2 hexes of it, changes; the recruits' rows until one of them does. Going further, all turns of one side can be read as one sequence, whose board is carried from one turn to the next ("side"), and hexes that leave the observation can stay as they were last read ("board"). Today's judge, not taught in any of these forms, over 800 games with their drawn moves (`wesnoth_runs/tools/kept_rows.py`; the times on 128 games at hand):
+
+| The judge reads | rows a game | ms a game | squared error |
+|---|---|---|---|
+| every unit at every decision (as taught) | 47,100 | 154 | 0.525 |
+| a unit again when something near it changed | 27,600 | 95 | 0.528 |
+| and a side's turns as one sequence | 24,100 | 113 | |
+| and hexes stay as last read | 17,400 | 98 | 0.590 |
+
+- *Long sequences do not pay.* They hold fewer rows, but the attention has to go through the keys that count no more, and a row costs 5.2 µs in place of 3.2. Keeping the units within a turn is what pays: 37% less time in reading, and in learning (without drawn moves) 30% fewer rows.
+- *What it costs in sight, untaught:* held against the present way's own later words (λ 0.95) the walks are told by 3.75 thousandths for 5.23, held against the new way's own by 4.29 for 4.83, the recruits by 3.1 for 5.4. The judge has never seen a board in this form.
+- *A trap in this measure.* Held against its own later words the last form tells the walks by 22 thousandths, twice what there is to tell. A hex that stays as it was last read changes every later word too, so an artefact counts there as foresight. Whoever changes how a judge reads holds it against the words of one that reads the old way.
+
+**Registered at 04:16, before its teaching:** the same teaching as the control's (21,000 games, start, order and rate) in this form (`tools/critic.py --units-near 2`, branch `feature/judge-keeps-units`), then the 4,800 games read by both. *What decides:* a third less time is half as many games more in the same hours, and told squared grows as the games to the power 0.71, so the form is worth 15% of what is told. It is taken if, held against the mean of both judges' later words and also against the control's alone, it tells of the walks no more than 0.5 thousandths less than the control and of the recruits no more than 0.9 less. *Forecast:* -0.1 ± 0.3 on the walks, -0.2 ± 0.5 on the recruits, and a set of 1,000 games in 110 to 120 s where the control took 160.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
