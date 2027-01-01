@@ -14,6 +14,9 @@ played and those drawn beside them. For each network but the base:
   chance times its word less the nine's mean, over eight. This needs the network that played the
   games among those in MOVED.npz (--player); without it, to first order, the change of the log.
 
+With --player only the sides count that it played, told by its own chances: games against past selves
+hold sides in which another network drew the moves and made the states.
+
 Each ratio is at most --clip. Elo a side, errors over games; with --kl (part_kl.py's file) also a
 root of a nat. Run from the repository's root.
 """
@@ -79,6 +82,13 @@ def main():
     drew = np.array(
         [said[bare(m["names"][g])][i] for g, i in zip(game, m["index"][own])], float
     )
+    its = np.ones(2 * games, bool)
+    if a.player:
+        side = 2 * game + (m["side"][own] == 2)
+        apart = np.bincount(side, np.abs(m[a.player][own] - drew), 2 * games)
+        its = apart < 0.05 * np.bincount(side, minlength=2 * games)
+    its_moves = its[2 * m["game"] + (m["side"] == 2)]
+    mine, sides = its_moves[own], int(its.sum())
     nets = [n for n in m if n not in ("names", "game", "side", "index", "place", a.base)]
 
     def elo(x, group=game, on=None):
@@ -89,19 +99,18 @@ def main():
     def ratio(net):
         return np.minimum(np.exp(m[net][own].astype(float) - drew), a.clip)
 
-    print(f"{games} games, {len(dec) / sides:.0f} decisions a side; lambda", *LAMBDAS)
+    print(f"{games} games, {sides} sides, {mine.sum() / sides:.0f} decisions a side; lambda", *LAMBDAS)
     print(
-        f"{a.base} against the law that played: KL {np.mean(drew - m[a.base][own]):.4f}, "
-        f"mean ratio {ratio(a.base).mean():.4f}"
+        f"{a.base} against the law that played: KL {(drew - m[a.base][own])[mine].mean():.4f}, "
+        f"mean ratio {ratio(a.base)[mine].mean():.4f}"
     )
     for net in nets:
         root = kls[net]["kl"] ** 0.5 if net in kls else None
         change = ratio(net) - ratio(a.base)
-        change -= change.mean()
-        print(f"{net}: mean ratio {ratio(net).mean():.4f}")
-        every = np.ones(len(dec), bool)
-        kinds = [(k, played[dec, 1] == i) for i, k in enumerate(KINDS)]
-        for label, on in [("all", every), *kinds]:
+        change -= change[mine].mean()
+        print(f"{net}: mean ratio {ratio(net)[mine].mean():.4f}")
+        kinds = [(k, mine & (played[dec, 1] == i)) for i, k in enumerate(KINDS)]
+        for label, on in [("all", mine), *kinds]:
             cells = [elo(change * x[dec], on=on) for x in t]
             print(f"  {label:9s}", *(f"{x:+6.1f} ± {e:4.1f} " for x, e in cells))
             if label == "all" and root:
@@ -120,7 +129,7 @@ def main():
     often = np.where(own, 1.0, drawn[row, 5])
     q = np.where(own, after[row_of], beside[row]) * sign[row_of]
     last = np.append(np.diff(f["game"]) != 0, True)  # the word after it is the result
-    use = ((np.bincount(row_of, often, count) == 9) & ~last)[row_of]
+    use = ((np.bincount(row_of, often, count) == 9) & ~last)[row_of] & its_moves
     lead = q - (np.bincount(row_of, often * q, count) / 9)[row_of]
     how = f"chances over {a.player}'s" if a.player else "to first order"
     print(f"like moves by the judge's words, {how}:")

@@ -163,3 +163,17 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *Why.* After the step is solved, the part of it that lies along ways whose length earlier matches have settled is taken out. That took a product with the curvature for each of the four ways, over all 32 game-sides: four of the nine products of a natural step. How far the step lies along them
      is now read from the solution's own products. Only the ways' lengths and the angles between them still need products of their own, and 8 game-sides do for those.
    - *What it saves:* by my reckoning some 40 s of a round's 700. A test holds that rough products leave little of what is settled (`tests/test_natural_step.py`). What decides stays.
+7. **Rounds 5 to 8 wait for a match of the fourth round's network against the second's** (00:05 on January 2, while it is being played; none of its games has been looked at. 1,600 games, seeds from 14,000).
+   - *Why.* Each small step was read on the other small round's games, from which it has not learned (`training/metrics/many_steps_20270101/moved_came.py`, Elo a side):
+
+     | | third step | fourth step |
+     |---|---|---|
+     | like moves by the judge's words, on its own games | +49.8 ± 2.3 | +60.5 ± 2.6 |
+     | the same on the other round's games | +11.2 ± 0.9 | +2.4 ± 0.5 |
+     | by what came after the moves (λ = 0.95), on the other round's games | -6.2 ± 8.3 | -14.9 ± 16.9 |
+
+     The fourth step keeps a twenty-fifth of its promise, by the judge's own words. So what the judge's advice has in common over many boards is learned, and a small round's lesson from the drawn moves now teaches the chances of its own 500 games. The advice itself is as good as before: a player that followed it would
+     gain +73 ± 9 Elo on these two rounds' boards, +51 ± 5 on the second round's. It no longer lies in directions that many boards share. (The third step was read on games played after it, which show less than the whole step gains: the slope at its end.)
+   - *What the match decides,* its Elo being m, with an error of about 9. **+15 or more:** the small steps gain all the same, and rounds 5 to 8 run as registered. **Less:** rounds 5 to 8 leave the drawn moves out and learn from what came after each move alone, by the judge's words without the fights' luck. That lesson is almost
+     all chance too, but what it shows is not used up by the judge's own advice; one such step has gained 54 ± 13 Elo a root nat from 800 games. **Under -9:** besides, the line goes on from the second round's network.
+   - *Expected:* m = 0 ± 12.
