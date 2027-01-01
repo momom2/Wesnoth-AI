@@ -229,6 +229,77 @@ def test_a_word_from_both_ends_is_the_mean_of_two_readings(fewer, tmp_path):
         np.testing.assert_allclose(f["critic"][f["game"] == 0], told[0], atol=1e-5)
 
 
+@functools.lru_cache(maxsize=None)
+def _with_parts():
+    """The suite's network with what becomes of the parts to learn, and the games as it learns them."""
+    from tools.critic import open_game
+    ck = {**_suite().ck, "parts_share": 0.5}
+    return SimpleNamespace(ck=ck, games=[open_game(p, ck, beside=False) for p in _suite().paths])
+
+
+def test_what_became_of_a_boards_parts_is_what_the_game_went_on_to():
+    """Of each unit and village that a turn's rows show, by where it stands: found again in the record when each later turn begins."""
+    from tools.critic import AHEAD, side_turns
+    from tools.pg_positions import read_record, replayed
+    s, seen = _suite(), {"dead": 0, "hurt": 0, "ours": 0, "theirs": 0, "nobody's": 0}
+    for path, game in zip(s.paths, _with_parts().games):
+        rec = read_record(path)
+        decisions = decisions_of(rec)
+        turns, boards = side_turns(decisions), []
+        for _, cs in replayed(rec, decisions):
+            boards.append(({(u["x"], u["y"]): (u["id"], u["current_hp"] / u["max_hp"]) for u in cs.core.units_export()},
+                           {(x, y): side for x, y, side in cs.core.village_owner_export()}))
+        begins = [boards[t[0]] for t in turns]
+        for k, (turn, became) in enumerate(zip(game.turns, game.became)):
+            want = []
+            for raw, i in zip(turn.raws, [*turns[k], turns[k][-1] + 1]):         # the last one shows the turn over: the next one's board
+                places = [(x, y) for x, y, village in zip(raw.hex_xs, raw.hex_ys, raw.hex_modifier_flags[:, 0]) if village]
+                names = [boards[i][0][x, y][0] for x, y in zip(raw.unit_xs, raw.unit_ys)]
+                for what, of in ((places, 0), (names, 1)):
+                    for part in what:
+                        row = []
+                        for then in (begins[k + h] if k + h < len(turns) else None for h in AHEAD):
+                            if then is None:
+                                row.append(np.nan)
+                            elif of:
+                                row.append(dict(then[0].values()).get(part, 0.0))
+                                seen["dead"], seen["hurt"] = seen["dead"] + (row[-1] == 0), seen["hurt"] + (0 < row[-1] < 1)
+                            else:
+                                side = then[1].get(part, 0)
+                                row.append(1.0 if side == game.sides[k] else 0.0 if side else 0.5)
+                                seen["ours" if row[-1] == 1 else "theirs" if row[-1] == 0 else "nobody's"] += 1
+                        want.append(row)
+            np.testing.assert_allclose(became, np.array(want), atol=1e-6)
+    assert all(seen.values()), seen
+
+
+def test_a_critic_learns_what_becomes_of_the_parts_beside_the_results():
+    """Its layer of zeros passes nothing back and says one half of everything, so the first gradient of all else is that of the
+    results. Taught on, it says more of the parts."""
+    s = _with_parts()
+    critic, plain = _critic(s.ck, lr=3e-3, turned_lr=1e-3), _critic()
+    _, sums = critic.walk(s.games, teach=True)
+    _, results = plain.walk(_suite().games, teach=True)
+    told = 0.0                                              # each turn's share of the (kind, horizon)s that are known, for each of its readings
+    for game in s.games:
+        for turn, became in zip(game.turns, game.became):
+            units, villages = (sum(len(x) for x in xs) for xs in (
+                [r.unit_xs for r in turn.raws], [np.flatnonzero(r.hex_modifier_flags[:, 0]) for r in turn.raws]))
+            assert len(became) == units + villages
+            told += turn.decisions * np.isfinite(became[0]).mean() * ((units > 0) + (villages > 0))
+    assert sums["parts"] == pytest.approx(np.log(2) * told, rel=1e-5) and sums["ce"] == pytest.approx(results["ce"], rel=1e-6)
+    n = len(plain.params)
+    for a, b in zip(critic.params[:n], plain.params):
+        assert (a.grad is None) == (b.grad is None)
+        if a.grad is not None:
+            torch.testing.assert_close(a.grad, b.grad)
+    assert len(critic.params) == n + 2 and all(p.grad.abs().sum() > 0 for p in critic.params[n:])
+    critic.opt.zero_grad(set_to_none=True)
+    for _ in range(12):
+        _, taught = critic.teach(s.games)
+    assert taught["parts"] < 0.9 * sums["parts"]
+
+
 @pytest.mark.parametrize("axes", (False, True))
 def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, tmp_path, monkeypatch):
     """In its first steps, which are Adam's, and once its matrices learn along axes of their own."""
@@ -236,8 +307,8 @@ def test_a_critic_taken_up_goes_on_as_if_it_had_not_stopped(axes, tmp_path, monk
     if axes:
         for name in ("FIRST", "WARM", "EVERY"):
             monkeypatch.setattr(soap_after_adam, name, 1)
-    games = _suite().games
-    whole = _critic(lr=1e-3)
+    games = _with_parts().games
+    whole = _critic(_with_parts().ck, lr=1e-3)
     first, before = whole.teach(games)
     whole.save(tmp_path)
     second, after = whole.teach(games)

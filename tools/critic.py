@@ -32,6 +32,13 @@ much better every reader finds its own side swings with a period of some six ste
 and a network that is stopped keeps the swing of that moment
 (training/metrics/lesson_truth_20261230/README.md, "The judge's teaching rings").
 
+One result teaches little of a board's parts, and the game itself tells what became of
+them. With --parts the network learns beside who wins how much of its hitpoints each
+unit still has, and whose each village is, when the side-turns AHEAD begin
+(`what_became`): a linear layer on their own rows, which training alone uses. The critic's
+word stays who wins, and is taught by the results alone. (After KataGo's ownership
+target, https://arxiv.org/abs/1902.10565.)
+
 Where the play drew more moves beside the one it made (tools/decision_log.py,
 `beside`), the simulator plays each of them on that decision's board and the critic
 reads what it leads to, right behind that board and by the same words as after a
@@ -90,15 +97,17 @@ from wesnoth_ai.board_turn import BoardTurn, board_turn, laid  # noqa: E402
 from wesnoth_ai.columns import packed, unpacked  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
+from wesnoth_ai.model_output import TokenKind  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import TurnRows, with_hexes_near  # noqa: E402
+from wesnoth_ai.turn_rows import TurnLayout, TurnRows, villages_of, with_hexes_near  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 log = logging.getLogger("critic")
+AHEAD = (1, 2, 4, 8)                    # the side-turns from now whose beginnings tell what became of a board's parts (--parts)
 
 
 # ---- the games ---------------------------------------------------------------------------------------------------
@@ -123,6 +132,7 @@ class OpenGame:
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
     board: Optional[BoardTurn] = None   # what lays its board for the other end, if it is to be read from there too
+    became: Optional[List[np.ndarray]] = None   # of each turn's rows of villages and units what became of them (`what_became`)
 
     @property
     def decisions(self) -> int:
@@ -194,9 +204,36 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
+def what_became(read: Sequence[Sequence], sides: Sequence[int], rows: Sequence[TurnRows]) -> List[np.ndarray]:
+    """Of each turn's rows of villages and units, a reading's after those of the reading before it and its villages first, what had
+    become of them when each of the side-turns AHEAD began, [rows, AHEAD]: whose a village was (1: the reader's, 0: the other
+    side's, 1/2: nobody's), and a unit's hitpoints as a share of the most it can have (0: it was dead). NaN: the game was over.
+    `read`: every reading of each turn, whose it is in `sides`; `rows`: the turns, in which a hex stands where it is new."""
+    names = {u: i for i, u in enumerate(dict.fromkeys(u for raws in read for raw in raws for u in raw.unit_ids))}
+    places = np.unique(np.concatenate([villages_of(raws[0])[1] for raws in read]))
+    V, began = len(places), np.zeros((len(read), len(places) + len(names)), np.float32)
+    for at, raws, side in zip(began, read, sides):
+        which, where = villages_of(raws[0])
+        ours, theirs = np.asarray(raws[0].hex_dynamic_flags)[which, 1:3].T
+        at[np.searchsorted(places, where)] = (ours - theirs) * (1 if side == 1 else -1)
+        at[[V + names[u] for u in raws[0].unit_ids]] = np.asarray(raws[0].unit_feats)[:, 1]
+    out = []
+    for k, (raws, side, turn) in enumerate(zip(read, sides, rows)):
+        of = np.concatenate([x for raw, new in zip(raws, turn.raws) for x in (np.searchsorted(places, villages_of(new)[1]),
+                                                                              [V + names[u] for u in raw.unit_ids])]).astype(np.int64)
+        became = np.full((len(of), len(AHEAD)), np.nan, np.float32)
+        for h, ahead in enumerate(AHEAD):
+            if k + ahead < len(read):
+                then = began[k + ahead][of]
+                became[:, h] = np.where(of < V, 0.5 + (0.5 if side == 1 else -0.5) * then, then)
+        out.append(became)
+    return out
+
+
 def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False) -> OpenGame:
     """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`,
-    to be read from the board's other end too if `both_ends` and it has one."""
+    to be read from the board's other end too if `both_ends` and it has one. Where every reading is of the game as it was
+    played, without `beside`, a network that learns it is told what became of the boards' parts."""
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
@@ -226,9 +263,9 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
             read.append([])
             lines.append([])
     z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
-    return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
-                    turns=[whole_turn(raws, int(checkpoint["turn_form"])) for raws in read],
-                    lines=[np.array(x) for x in lines], board=end,
+    sides, rows = [decisions[t[0]].side for t in turns], [whole_turn(raws, int(checkpoint["turn_form"])) for raws in read]
+    return OpenGame(name=name, z=z, sides=sides, turns=rows, lines=[np.array(x) for x in lines], board=end,
+                    became=what_became(read, sides, rows) if checkpoint.get("parts_share") and not beside else None,
                     drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
 
 
@@ -244,7 +281,8 @@ def _sent(path: Path, checkpoint: Dict, beside: bool, both_ends: bool) -> object
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64, both_ends: bool = False) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
-    what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
+    what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near",
+                                           "parts_share")}
     if pool is None:
         yield from (open_game(path, what, beside, both_ends) for path in paths)
         return
@@ -295,7 +333,9 @@ class CriticConfig:
 
 class Critic:
     """The network, its estimates and its teaching. `mean`: the running mean of its weights over the `averaged` steps taken so
-    far, which is the critic; None before the first, or without one: then the weights as they stand are."""
+    far, which is the critic; None before the first, or without one: then the weights as they stand are. `parts`: the layer that
+    says what will have become of a unit (the first AHEAD outputs) and of a village (the others), on their own rows; None: it
+    learns the results alone."""
 
     def __init__(self, checkpoint: Dict, device: torch.device, config: CriticConfig):
         from tools.pg_pass import network_of
@@ -306,14 +346,22 @@ class Critic:
         self.fp16 = config.fp16 and device.type == "cuda"
         self.atoms = self.model._value_atoms.float()
         self.params = [p for m in (self.model, self.encoder) for p in m.parameters() if p.requires_grad]
+        self.parts: Optional[torch.nn.Linear] = None
+        if checkpoint.get("parts_share"):
+            self.parts = torch.nn.Linear(self.model.d_model, 2 * len(AHEAD)).to(device)
+            self.parts.load_state_dict(checkpoint.get("parts") or {k: torch.zeros_like(v) for k, v in self.parts.state_dict().items()})
+            self.params += self.parts.parameters()              # the last ones: a state from before them goes on for the others
         self.opt = SoapAfterAdam(self.params, config.lr, config.turned_lr, self.model.d_model, (BETA1, BETA2), EPS)
         self.scale, self.steps = LossScale(), 0
         self.mean: Optional[List[torch.Tensor]] = None
         self.averaged = 0
 
     def logits(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]] = (None,)) -> torch.Tensor:
-        """The value head's logits [1, readings, atoms], turn after turn; if each turn has its board's turn in `boards`,
-        [2, readings, atoms]: as the boards lie, and from their other ends."""
+        return self._forward(turns, boards)[0]
+
+    def _forward(self, turns: Sequence[TurnRows], boards: Sequence[Optional[BoardTurn]]) -> Tuple[torch.Tensor, torch.Tensor, TurnLayout]:
+        """(the value head's logits [1, readings, atoms], turn after turn, the rows they come from, where each row stands); if each
+        turn has its board's turn in `boards`, logits [2, readings, atoms]: as the boards lie, and from their other ends."""
         slots = self.model.memory_slots
         layout = layout_of(turns, slots, closing=False)
         memory = self.model.initial_memory(slots).to(self.device)[None].expand(len(turns), -1, -1)
@@ -322,7 +370,27 @@ class Critic:
         index = turn_index(layout, self.device)
         with self.model.autocast_with_copy(self.device.type, torch.float16 if self.fp16 else None, self.fp16):
             held = MemoryBatch(padded=memory, counts=[slots] * len(turns))
-            return torch.stack([self.model.turn_values(self.encoder.embed_staged(end), index, held).float() for end in ends])
+            said = [self.model.turn_values(self.encoder.embed_staged(end), index, held) for end in ends]
+            return torch.stack([v.float() for v, _ in said]), said[0][1], layout
+
+    def _of_the_parts(self, x: torch.Tensor, layout: TurnLayout, turns: Sequence[TurnRows], became: Sequence[np.ndarray]) -> torch.Tensor:
+        """The cross-entropy of what the rows `x` say will have become of the boards' parts, summed over the turns' readings: for
+        each the mean over its turn's rows of units and the AHEAD, and the same over the villages'. The layer's outputs are read the
+        square root of its width times as large: it begins at zero, and at the rate of the weights inside it would take thousands
+        of steps to reach what its rows tell."""
+        village = np.concatenate([np.asarray(r.hex_modifier_flags)[:, 0] > 0 for t in turns for r in t.raws])
+        rows = np.sort(np.concatenate([np.flatnonzero(layout.kind == TokenKind.UNIT), layout.hex_at[village]]))
+        unit, came = layout.kind[rows] == TokenKind.UNIT, np.concatenate(became)
+        if len(came) != len(rows):
+            raise ValueError(f"what became of {len(came)} rows of units and villages is told, for {len(rows)}")
+        one = 2 * (np.searchsorted(layout.cu_seqlens, rows, side="right") - 1) + unit             # which turn's, and which kind
+        each = np.repeat([t.decisions for t in turns], 2) / np.maximum(np.bincount(one, minlength=2 * len(turns)), 1) / len(AHEAD)
+        known = np.isfinite(came)
+        rows, unit, came, weight = (to_device(torch.from_numpy(a), self.device, pin=False) for a in (
+            rows, unit[:, None], np.where(known, came, 0.0).astype(np.float32), (known * each[one][:, None]).astype(np.float32)))
+        said = self.parts(x.index_select(0, rows).float()) * math.sqrt(self.model.d_model)
+        said = torch.where(unit, said[:, :len(AHEAD)], said[:, len(AHEAD):])
+        return torch.nn.functional.binary_cross_entropy_with_logits(said, came, weight=weight, reduction="sum")
 
     def _parts(self, games: Sequence[OpenGame]) -> List[Dict[int, range]]:
         """The games' turns in forwards of at most `rows` rows: for each, which turns it reads of which games. The returns at a
@@ -347,10 +415,12 @@ class Critic:
         the readings of the games as they were played, and of the squared error
         against the results, over their decisions). With `teach` the gradient of
         `scale` times the cross-entropy's sum is added to the parameters': in
-        float16 a mean's would round to nothing."""
+        float16 a mean's would round to nothing. A network that learns what
+        becomes of the parts adds `parts_share` of that cross-entropy's sum
+        (`_of_the_parts`), which is the third of the sums then."""
         z = to_device(torch.tensor([g.z for g in games], dtype=torch.float32), self.device, pin=False)
         after, onward = z.clone(), z.clone()                          # each game's estimate and return after the turns read next
-        sums = torch.zeros(2, dtype=torch.float64, device=self.device)
+        sums = torch.zeros(3, dtype=torch.float64, device=self.device)
         read, places, readings, played = [], [], [], 0
         with torch.set_grad_enabled(teach):
             for part in self._parts(games):
@@ -359,7 +429,7 @@ class Critic:
                 starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), np.array([len(x) for x in lines])
                 stretches = np.add.reduceat(sizes, np.cumsum([0, *(len(ts) for ts in part.values())])[:-1])     # a game's readings
                 closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) for g, t in which]]           # they stand at no decision
-                logits = self.logits(turns, [g.board for g, _ in which])
+                logits, x, layout = self._forward(turns, [g.board for g, _ in which])
                 with torch.no_grad():
                     of, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
                         np.repeat(list(part), stretches),
@@ -374,14 +444,18 @@ class Critic:
                     goal, counts = torch.zeros_like(every), torch.zeros_like(every)          # a move not played teaches nothing
                     goal.index_copy_(0, on, (g * sign[on]).clamp(-1.0, 1.0))
                     counts.index_fill_(0, on, 1.0)
-                ce = result_cross_entropy(logits[0], goal) * counts
+                ce, of_parts = result_cross_entropy(logits[0], goal) * counts, torch.zeros((), device=self.device)
                 if teach:
-                    (ce.sum() * scale).backward()
+                    loss = ce.sum()
+                    if self.parts is not None:
+                        of_parts = self._of_the_parts(x, layout, turns, [g.became[t] for g, t in which])
+                        loss = loss + self.ck["parts_share"] * of_parts
+                    (loss * scale).backward()
                 with torch.no_grad():
                     after.index_copy_(0, at, v[first])
                     onward.index_copy_(0, at, g[first])
                     miss = ((v - z[of]) ** 2).index_fill_(0, closing, 0.0)
-                    sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
+                    sums += torch.stack([ce.detach().sum(), miss.sum(), of_parts.detach()]).double()
                 read.append(every)
                 places += [(i, t) for i, ts in part.items() for t in ts]
                 readings += np.diff(starts).tolist()
@@ -389,9 +463,9 @@ class Critic:
         all_v = to_host(torch.cat(read)).numpy()
         by_turn = dict(zip(places, np.split(all_v, np.cumsum(readings)[:-1])))
         estimates = [[by_turn[i, t] for t in range(len(g.turns))] for i, g in enumerate(games)]
-        ce, se = (float(x) for x in to_host(sums))
+        ce, se, of_parts = (float(x) for x in to_host(sums))
         return estimates, {"decisions": sum(g.decisions for g in games), "readings": played, "beside": len(all_v) - played,
-                           "ce": ce, "se": se}
+                           "ce": ce, "se": se, **({"parts": of_parts} if teach and self.parts is not None else {})}
 
     def teach(self, games: Sequence[OpenGame]) -> Tuple[List[List[np.ndarray]], Dict]:
         """`walk` with a step after it, on the mean over the readings; the estimates are those before the step."""
@@ -463,6 +537,7 @@ class Critic:
             return {k: to_host(v.detach()).clone() for k, v in module.state_dict().items()}
         with self.as_its_mean():
             return {**self.ck, "model_state": state(self.model), "encoder_state": state(self.encoder),
+                    **({} if self.parts is None else {"parts": state(self.parts)}),
                     "critic": {"steps": self.steps, **dataclasses.asdict(self.config)}}
 
     def save(self, out: Path) -> None:
@@ -477,11 +552,13 @@ class Critic:
 
     def take_up(self, state: Dict) -> None:
         """Goes on from the `state.pt` beside the `critic.pt` that this critic was made of. One without weights of its own is of a
-        critic that was no mean: a mean of it begins with the next step."""
+        critic that was no mean: a mean of it begins with the next step. One from before the critic learned of the parts has none
+        for their layer, which begins."""
         if "weights" in state:
             if self.config.average:
                 self.mean, self.averaged = [p.detach().clone() for p in self.params], int(state["averaged"])
-            self._hold([to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)])
+            own = [to_device(w, p.device, pin=False) for w, p in zip(state["weights"], self.params)]
+            self._hold([*own, *(p.detach().clone() for p in self.params[len(own):])])
         for i, moments in state["moments"].items():
             p = self.params[int(i)]
             self.opt.state[p] = {k: to_device(v, p.device, pin=False) if torch.is_tensor(v) and k != "step" else v
@@ -557,7 +634,8 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
     n, readings, more = (sum(r[k] for r in first) for k in ("decisions", "readings", "beside"))
     done = {"folders": [str(d) for d in folders], "taught": teach, "games": len(names), "decisions": n, "steps": critic.steps,
             "moves_beside": sum(moves), "boards_beside": more,
-            **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings))},
+            **{k: sum(r[k] for r in first) / of for k, of in (("se", n), ("own_se", n), ("ce", readings), ("parts", readings))
+               if k in first[0]},
             "seconds": time.time() - begun,
             "rows_kept": float(np.mean([r["rows_kept"] for r in rows])) if "rows_kept" in rows[0] else None,
             "loss_scale": critic.scale.scale, "overflows": critic.scale.overflows}
@@ -590,6 +668,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--hexes-near", type=int, default=None, metavar="RADIUS",
                     help="of the map it reads the villages, the keeps, the castles and the hexes this near to a unit; its network goes on so "
                          "(default: as it is, and without the option ever given: every hex)")
+    ap.add_argument("--parts", type=float, default=None, metavar="SHARE",
+                    help="it learns beside the results what becomes of each unit and village, whose cross-entropy counts this much beside "
+                         "theirs; its network goes on so (default: as it is, and without the option ever given: the results alone)")
     ap.add_argument("--both-ends", action="store_true",
                     help="a set that is read is read from both ends of its boards, and a word is the mean of the two")
     ap.add_argument("--workers", type=int, default=3)
@@ -620,6 +701,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if a.hexes_near < 0:
             ap.error("--hexes-near is 0 at least")
         checkpoint["hexes_near"] = a.hexes_near
+    if a.parts is not None:
+        if a.parts < 0:
+            ap.error("--parts is no negative share")
+        checkpoint["parts_share"] = a.parts
     critic = Critic(checkpoint, torch.device(a.device), config)
     if a.both_ends and critic.model.attention_distance:
         ap.error("--both-ends lays boards where a distance term would read other distances (wesnoth_ai/board_turn.py)")

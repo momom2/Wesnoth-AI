@@ -202,7 +202,13 @@ def with_hexes_near(raw, radius: int):
     """`raw` with the hexes within `radius` of a unit, the villages, the keeps and the castles, and no others: what a reader of
     the board alone needs of the map (tools/critic.py). A player's target may be any hex."""
     near = _near(np.asarray(raw.hex_xs), np.asarray(raw.hex_ys), _keys(raw.unit_xs, raw.unit_ys), radius)
-    return _with_hexes(raw, near | np.asarray(raw.hex_modifier_flags).any(axis=1))
+    return dataclasses.replace(_with_hexes(raw, near | np.asarray(raw.hex_modifier_flags).any(axis=1)), unit_ids=raw.unit_ids)
+
+
+def villages_of(raw) -> Tuple[np.ndarray, np.ndarray]:
+    """(which of the hexes of `raw` are villages, where these lie, a number each)"""
+    at = np.flatnonzero(np.asarray(raw.hex_modifier_flags)[:, 0] > 0)
+    return at, _keys(np.asarray(raw.hex_xs)[at], np.asarray(raw.hex_ys)[at])
 
 
 # ---------------------------------------------------------------------------
