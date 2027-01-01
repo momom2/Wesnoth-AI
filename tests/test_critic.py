@@ -162,6 +162,29 @@ def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
     assert [(a.tolist(), b) for a, b in map(part.moments, (range(0, 2), range(2, 3)))] == [([0, 2, 4], 6), ([1], 2)]
 
 
+def test_a_turn_is_left_out_by_the_last_word_before_it_and_the_words_on_it_stand():
+    from tools.critic import Drawn, OpenGame, _left_out
+    nan, turns, spans = np.nan, [range(0, 2), range(2, 3), range(3, 5), range(5, 7), range(7, 9)], [3, 2, 3, 3, 2]
+    #    the turns' moments: 0.1 . 0.6 | . 0.7 | . 0.4 . | . -0.2 -0.8 | -0.9 .
+    said = np.array([[0.1, nan, nan, nan, 0.4, nan, -0.2, -0.9, nan], [nan, 0.6, 0.7, 0.4, nan, -0.2, -0.8, nan, 1.0]])
+    kept, stand = _left_out(said, turns, spans, 0.5)
+    assert kept.tolist() == [0, 3] and [x.tolist() for x in stand] == [[[4, 6], [0.7, 0.4]], [[3], [-0.9]]]
+    assert _left_out(np.full((2, 9), nan), turns, spans, 0.5)[0].tolist() == [0, 1, 2, 3, 4]          # nothing is known of them
+    first, words = _left_out(np.full((2, 9), -0.9), turns, spans, 0.5)
+    assert first.tolist() == [0] and words[0][0].tolist() == list(range(3, 13))
+
+    game = OpenGame(name="g", turns=[], lines=[np.arange(2), np.arange(1)], drawn=None, sides=[1, 2, 1, 2, 1], z=1.0, logged=np.zeros(9),
+                    places=[np.array([0, 2]), np.array([1])], spans=spans, kept=kept, stand=stand)
+    assert [(a.tolist(), b) for a, b in map(game.moments, (range(0, 2), range(0, 1), range(1, 2)))] == [
+        ([0, 2, 4, 6, 9, 11], 13), ([0, 2, 4, 6], 9), ([1, 3], 5)]
+    assert game.standing(range(0, 2)).tolist() == pytest.approx([nan, nan, 0.7, 0.4, nan, -0.9], nan_ok=True)
+    assert game.read.tolist() == [0, 6] and [game.closes(t) for t in (0, 1)] == [True, False]
+    assert game.side_of.tolist() == [1, 1, 2, 1, 1, 2, 2, 1, 1]
+    (before, after), _ = dataclasses.replace(game, drawn=Drawn(*np.zeros((2, 0), np.int32))).told([np.array([0.2, 0.3]), np.array([-0.5])])
+    assert before.tolist() == pytest.approx([0.2, *[nan] * 5, -0.5, nan, nan], nan_ok=True)
+    assert after.tolist() == pytest.approx([nan, 0.3, nan, nan, nan, -0.5, nan, nan, 1.0], nan_ok=True)
+
+
 def test_a_game_read_in_part_shows_some_of_its_boards_as_they_were(monkeypatch):
     """Some moments of every turn, and others where it is read from the other end; each shows what the game read whole shows then."""
     from test_moves_beside import _same_rows
@@ -313,15 +336,18 @@ def test_a_forward_is_filled_with_turns_whatever_games_they_are_of():
     assert len(alone) == len(size)
 
 
-@pytest.mark.parametrize("lam, rows, share, throws", [
-    (0.0, 6000, 1.0, 0), (0.7, 6000, 1.0, 0), (1.0, 6000, 1.0, 0), (0.95, 1, 1.0, 0), (0.95, 10 ** 6, 1.0, 0), (0.0, 6000, 0.4, 0),
-    (0.9, 1, 0.4, 0), (0.9, 6000, 0.4, 0), (0.9, 6000, 1.0, 3), (0.8, 1, 0.3, 3), (0.8, 6000, 0.3, 3), (1.0, 10 ** 6, 0.2, 2)])
-def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows, share, throws):
+@pytest.mark.parametrize("lam, rows, share, throws, sure", [
+    (0.0, 6000, 1.0, 0, 1.0), (0.7, 6000, 1.0, 0, 1.0), (1.0, 6000, 1.0, 0, 1.0), (0.95, 1, 1.0, 0, 1.0), (0.95, 10 ** 6, 1.0, 0, 1.0),
+    (0.0, 6000, 0.4, 0, 1.0), (0.9, 1, 0.4, 0, 1.0), (0.9, 6000, 0.4, 0, 1.0), (0.9, 6000, 1.0, 3, 1.0), (0.8, 1, 0.3, 3, 1.0),
+    (0.8, 6000, 0.3, 3, 1.0), (1.0, 10 ** 6, 0.2, 2, 1.0), (0.9, 1, 0.4, 0, 0.6), (0.9, 6000, 0.4, 3, 0.8), (1.0, 10 ** 6, 0.4, 0, 0.4)])
+def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows, share, throws, sure):
     from tools.critic import open_game
-    s, critic = _suite(), _critic(lam=lam, rows=rows)
-    games = [*s.games, s.beside] if share == 1 and not throws else [open_game(p, s.ck, beside=False, share=share, throws=throws)
-                                                                    for p in s.paths]
-    rng = np.random.default_rng(5)                                  # the small network's words hardly change at a fight
+    s, critic, rng = _suite(), _critic(lam=lam, rows=rows), np.random.default_rng(5)
+    games = [*s.games, s.beside] if share == 1 and not throws else [
+        open_game(p, s.ck, beside=False, share=share, throws=throws, sure=sure, said=None if sure == 1 else np.where(
+            rng.random((2, g.decisions)) < 0.5, rng.uniform(-1, 1, (2, g.decisions)), np.nan)) for p, g in zip(s.paths, s.games)]
+    assert any(len(g.turns) < len(g.spans) for g in games) == any(x.size for g in games for x in g.stand) == (sure < 1)
+    #                                                                 the small network's words hardly change at a fight:
     for x in (x for g in games if throws for x in g.luck):
         x.plus, x.weight = (rng.normal(0.0, 0.2, len(y)).astype(np.float32) for y in (x.plus, x.weight))
     estimates, sums = critic.walk(games, teach=True)
@@ -329,27 +355,31 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
     assert "value_head.0.weight" in got and any(n.startswith("turn_age_embed") for n in got)
     critic.opt.zero_grad(set_to_none=True)
 
-    total, ce, se, readings, beside = 0.0, 0.0, 0.0, 0, 0
+    total, ce, se, readings, beside, lucks = 0.0, 0.0, 0.0, 0, 0, []
     for game, said in zip(games, estimates):
         logits = torch.cat([critic.logits([t])[0] for t in game.turns])
-        sign = torch.tensor([1.0 if side == 1 else -1.0 for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)])
+        sign = torch.tensor([1.0 if game.sides[k] == 1 else -1.0 for k, t in zip(game.kept, game.turns) for _ in range(t.decisions)])
         alone = (torch.softmax(logits, 1) * critic.atoms).sum(1) * sign
         starts = np.cumsum([0, *(t.decisions for t in game.turns)])
         np.testing.assert_allclose(np.concatenate(said), alone.detach().numpy(), atol=1e-5)
         on = torch.from_numpy(np.concatenate([a + x for a, x in zip(starts, game.lines)]))     # the moves drawn beside teach nothing
-        target = _returns(alone[on].detach().numpy().astype(np.float64), game.z, lam, *game.moments(range(len(game.turns))))
+        v = game.standing(range(len(game.turns)))
+        new = np.isnan(v)
+        v[new] = alone[on].detach().numpy()                                                    # where turns are left out the older words stand
+        target = _returns(v, game.z, lam, *game.moments(range(len(game.turns))))
         if throws:
             chance = _chance(game, said, lam)
-            assert np.abs(chance).max() > 0.01
+            lucks.append(np.abs(chance).max())
             target = np.clip(target - chance, -1.0, 1.0)
-        target = torch.from_numpy(target).float()
+        target = torch.from_numpy(target[new]).float()
         loss = result_cross_entropy(logits[on], target * sign[on])
         total = total + loss.sum()
         ce, se = ce + loss.sum().item(), se + np.nansum((game.told(said)[0][0] - game.z) ** 2)
         readings, beside = readings + len(on), beside + len(alone) - len(on)
+    assert not throws or (min if sure == 1 else max)(lucks) > 0.01             # the turns left out may hold all fights of a game
     assert sums == {"decisions": sum(len(g.read) for g in games), "readings": readings, "beside": beside,
                     "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
-    assert (beside > 0) == (share == 1 or throws > 0) and (share == 1) == (sums["decisions"] == sum(g.decisions for g in games))
+    assert (beside > 0) == (share == 1 or throws > 0) and (share == 1) == (sums["decisions"] == sum(len(g.logged) for g in games))
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}
     assert want.keys() == got.keys()
@@ -510,6 +540,33 @@ def test_the_program_may_learn_from_a_share_of_the_readings_and_reads_all(tmp_pa
         assert 0 < said.sum() == taught["decisions"] < read["decisions"] == len(said) == len(two["critic"])
         assert np.isfinite(np.stack([two["critic"], two["after"]])).all()
     assert 0 < taught["own_se"] < 4 and taught["steps"] == read["steps"] == 1
+
+
+def test_the_program_may_learn_nothing_from_turns_before_which_it_was_sure(tmp_path):
+    """By what stands in its folder of the same games; it reads all of them still."""
+    from tools.critic import main, words_on
+    s = _suite()
+    folder = s.paths[0].parent
+    args = ["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0"]
+    with pytest.raises(ValueError, match="no words on these 2 games"):
+        main([*args, "--sure", "0.5", f"one={folder}"])
+    main([*args, "--readings", "0.5", f"one={folder}"])
+    main([*args, f"read:two={folder}"])
+    with np.load(tmp_path / "two.npz") as f:
+        words, game = np.stack([f["critic"], f["after"]]), f["game"]
+    known = words_on(tmp_path, [g.name for g in s.games])           # the file with the most of them
+    assert all((known[g.name] == words[:, game == i]).all() for i, g in enumerate(s.games))
+    sure = float(np.median(np.abs(words[0])))
+    main([*args, "--sure", str(sure), f"three={folder}", f"read:four={folder}"])
+    *_, three, four = (json.loads(x) for x in (tmp_path / "log.jsonl").read_text().splitlines())
+    with np.load(tmp_path / "three.npz") as f, np.load(tmp_path / "four.npz") as every:
+        said = np.isfinite(f["critic"])
+        assert 0 < said.sum() == three["decisions"] < four["decisions"] == len(said) and np.isfinite(every["critic"]).all()
+        for i, (path, g) in enumerate(zip(s.paths, s.games)):
+            begins = np.flatnonzero(np.diff(np.concatenate([[0], g.side_of])))
+            turns = np.split(np.arange(g.decisions), begins[1:])
+            for turn in turns:                                      # whole turns, by the word at their first moment
+                assert said[game == i][turn].tolist() == [abs(words[0][game == i][turn[0]]) <= sure] * len(turn)
 
 
 def test_the_program_may_throw_the_dice_again_where_it_learns_and_where_it_reads(tmp_path):

@@ -382,8 +382,9 @@ The user's, with dates. Ask before acting against one.
     teaches it twice, as the board lies and from the board's other end, each
     time by another third of its moments (`--both-ends --sweeps 2 --readings
     0.3333`). With `--throws` it reads the boards that other throws of each
-    fight's dice lead to, and what it is taught leaves the luck out. It is the
-    running mean of the network that
+    fight's dice lead to, and what it is taught leaves the luck out. With
+    `--sure` a further sweep leaves out the turns before which it was sure who
+    wins. It is the running mean of the network that
     learns: the last step's weights hold a swing of that moment),
     `pg_adam_step.py`, `early.py` (each part of a
     round is started while the one before it runs, and waits there for its

@@ -224,6 +224,11 @@ where things stand.
   - **Each sweep of the judge over a game reads other moments of it** (2027-01-01, 0.97.0, `tools/critic.py --sweeps N --readings SHARE`).
     Until then a third sweep would have read the very moments of the first. `--sweeps-before N` goes on with an earlier run's. The judge now
     learns from 199,200 stored games, a third of each (`training/metrics/lesson_truth_20261230/README.md`, "A word that takes in the units").
+  - **A further sweep leaves out the turns that began decided** (2027-01-01, 18:10, 0.100.0, there, "Turns that begin decided").
+    `tools/critic.py --sure 0.5` learns nothing from a side's turn before which the judge was surer than that of who wins, by what an
+    earlier sweep said. It brings two thirds of what a whole second sweep does in half of the time (-0.28 ± 0.14 thousandths of the
+    5.07 told). On decided boards its words grow less sure by 0.05, so it is for one sweep and not for several in a row. The loop has
+    it too (`--critic-sure`); no line uses it yet.
   - **Two ideas for quicker learning failed their trials** (2027-01-01). A judge whose lesson trusts quiet positions more tells no more
     (-0.02 ± 0.13 thousandths, there, "A lesson that trusts quiet readings more"): what it learns in them does not help it in the melees,
     where half of its worth lies. And SOAP copies a teacher more slowly than Adam (0.795 nats a decision left for 0.755,

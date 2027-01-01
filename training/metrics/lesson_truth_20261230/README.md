@@ -1288,7 +1288,7 @@ Ten sets of games, `more_turned`'s words of the drawn walks and recruits, each f
 
 **What a trial can tell.** With 21 sets of 1,000 games to learn from and 7,200 to read, a trial knows what a judge tells to ±0.12 or 0.13 of some 4.2 thousandths: a change worth 1.5 to 2 times the games shows, a smaller one does not. So smaller ones are taken only where they change no result. Fewer draws do not make the reading cheaper: of eight draws a decision 2.4 boards differ and are read, and the first three draws already hold 95% of them, the first two 82%.
 
-### Turns that begin decided (read on January 1 from 17:07 to 17:28, not registered; its trial registered at 17:38, before it ran)
+### Turns that begin decided (read on January 1 from 17:07 to 17:28, not registered; its trial registered at 17:38, before it ran, and read at 18:10)
 
 **Where does more teaching make the judge tell more?** `more_turned` is `more_third` after a second sweep over the same games. On the ten test sets (7,200 games, 871,873 choices) the sides' turns are put in order by how sure of the winner the judge was as they began, by its own words of an earlier reading at a third of the moments. Each column leaves out the turns that began surer than its figure; rows are what the card has to read, 180 a turn and 48 a reading:
 
@@ -1313,6 +1313,19 @@ Where a game is nearly decided no single choice counts for much, and half of the
 - *under that:* out.
 
 Besides, not deciding: whether its words on decided boards drift away from the results, since it learns nothing there any more.
+
+**Read at 18:10 on January 1: taken** (0.100.0). Told of walks and recruits together on the same 7,200 games, in thousandths:
+
+| judge | λ = 0.95 | 0.98 | 0.99 | 1, the results alone |
+|---|---|---|---|---|
+| `more_third`, one sweep | 5.23 ± 0.19 | 4.65 ± 0.27 | 4.20 ± 0.35 | 2.83 ± 0.78 |
+| `more_turned`, a second one over every turn | 6.11 ± 0.20 | 5.53 ± 0.27 | 5.07 ± 0.35 | 3.56 ± 0.79 |
+| `more_sure`, a second one without the turns that began surer than 0.5 | 5.85 ± 0.20 | 5.28 ± 0.28 | 4.78 ± 0.35 | 3.07 ± 0.78 |
+| its difference from `more_turned` | -0.26 ± 0.08 | -0.25 ± 0.11 | **-0.28 ± 0.14** | -0.48 ± 0.30 |
+
+- The shorter sweep brings two thirds of what the whole one does (+0.58 for +0.86), in 9.4 minutes for 19.5. I had expected -0.15 ± 0.12: the turns left out hold 15 to 19% of the gain, and leaving them out cost a third of it. What a judge learns on decided boards serves it on the others too. In squares, which go as the number of games does, it is 0.65 of the gain in half of the time: some 1.3 times as much an hour, and not the 1.6 that the table above promised.
+- **Its words on decided boards do drift.** Where it had been surer than 0.5 it is now less sure, by 0.054 on average and by 0.068 between 0.7 and 0.87. Its squared error against the results is the same there (-0.0003 ± 0.0007), because it had been surer than they bear out by 0.035. One such sweep does no harm; several in a row would. So after one a judge goes over all the turns again, or a reading shows first that the drift has stopped.
+- The loop's judge has the same setting (`--critic-sure`); no line uses it yet.
 
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
