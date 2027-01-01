@@ -25,6 +25,7 @@ leg records and runbooks (index in `archive/README.md`).
 | small_like_prereg_20261231.md | the small network's next line: other moves of the same unit, or other recruits, held against the one played by the judge that has learned from 32,000 games more, 500 games a round (registered 2026-12-31) |
 | small_judged_prereg_20270101.md | the line after it: larger rounds, in which the judge proposes a direction, a match decides how far to go along it, and what games have settled is left out of later steps |
 | light_player_prereg_20270101.md | a very small, very fast network plays games from which only the judge learns; whether such games teach it as well as the present player's |
+| many_steps_prereg_20270101.md | whether the small network takes up more of the judge's advice in many small steps than in one natural step, from the same games |
 | own_view_judge_prereg_20270101.md | a judge that sees only what its side sees: whether its word teaches the player better, and how much stronger a player is that asks it before it moves |
 | turn_sequence_prereg_20261228.md | a side's turn read as one sequence, tested on the small network: its third form passes, +174.7 +- 13.9 Elo at 0.147 nats from the network it copies and 4.5 ms a decision (2026-12-28) |
 | simple_loop_prereg_20261117.md | the simple loop's pre-registration (2026-11-17): what runs, what is measured, the numbers that decide, the kill criteria, and its departures |

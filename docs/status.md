@@ -233,6 +233,9 @@ where things stand.
     stored games are used up, the play of a new game costs the card four times as much as the judge's learning from it. A network
     128 wide with four layers answers 2.5 to 3.6 times as many decisions a second, but it learned too slowly; since 18:59 the
     light player is three of the small network's own layers (1.9 times). Whether its games teach the judge as well is what the test reads.
+  - **The network may learn in many small steps** (registered on 2027-01-01 at 21:18, `docs/many_steps_prereg_20270101.md`). Followed
+    from move to move the judge's advice is worth three times what a round's one natural step brings into the network. Tested on the line's second
+    round: Adam's small steps up the gain that the judge promises, less what the change costs, against the natural step from the same games.
   - **A judge may see only what its side sees** (registered on 2027-01-01 at 19:52, `docs/own_view_judge_prereg_20270101.md`, branch
     `feature/judge-own-view`). Today's sees the whole board, and what it says of a move holds what the player could not know: noise in
     the lesson. One with its side's own view might teach better, and a player could ask it before it moves. The test reads both. Whether
