@@ -1097,6 +1097,22 @@ What limits a line now is what its judge sees: a round's gain goes as what it te
 
 *Forecast:* +0.5 ± 0.35.
 
+### A game learned from by a third of its readings (registered on January 1 at 08:37, before it ran)
+
+The judge learns from the board before every decision of a game and after every turn, some 450 readings. Two in a row differ by one move, and they are taught nearly the same: a return looks some 20 decisions ahead, so what it holds of chance is 0.95 correlated from one decision to the next. Where a unit stands or whose a village is stays so for many decisions, and what a game tells of its worth does not grow with the number of readings in between. (For noise of that correlation the mean over a stretch is as exact from every third reading as from all.) What lasts for a decision or two would be learned from fewer examples. And each reading costs a row for every unit. By the rows, on 20 games in the form with the map near units and without the recruits that stay as they are:
+
+| readings made | a game | rows a game | of all |
+|---|---|---|---|
+| all | 452 | 24,868 | 1 |
+| a half | 227 | 16,540 | 0.67 |
+| **a third** | **151** | **13,503** | **0.54** |
+| a quarter | 114 | 11,938 | 0.48 |
+| an eighth | 63 | 9,419 | 0.38 |
+
+*The run* (`tools/critic.py --readings 0.3333`, branch `feature/judge-some-readings`): the control's 21,000 games again, from the same judge and in the same steps of 16 games, each game by a third of its readings, drawn at random, one a turn at least. Over the moments between two readings the later one's estimate stands for theirs in the returns. Then the judge reads the 4,800 games and the line's first 2,400 whole. It learns at the rate that the fresh games choose (above), and is held against the judge taught so from all the readings.
+
+*What decides:* by the one number over walks and recruits those 21,000 games taught the control 1.20 ± 0.24 thousandths, and 1.44 ± 0.32 at three times the rate (on the 2,300 games that the judge before them has read too). The third is *taken* if it tells at most 0.36 less than the control over all 7,200 games, a quarter of that. Then an hour teaches at least a third more, and the long teaching goes on so. *Forecast:* -0.1 ± 0.2.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
