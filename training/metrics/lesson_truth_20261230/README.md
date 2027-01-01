@@ -1115,6 +1115,10 @@ The judge learns from the board before every decision of a game and after every 
 
 *What decides:* by the one number over walks and recruits those 21,000 games taught the control 1.20 ± 0.24 thousandths, and 1.44 ± 0.32 at three times the rate (on the 2,300 games that the judge before them has read too). The third is *taken* if it tells at most 0.36 less than the control over all 7,200 games, a quarter of that. Then an hour teaches at least a third more, and the long teaching goes on so. *Forecast:* -0.1 ± 0.2.
 
+**Result** (09:27): **taken.** The 21,000 games were learned in 19.3 minutes, where the control took 45.2 (about 41 with today's rows). Over the 7,200 games (871,873 choices) the judge tells 5.09 thousandths for 5.36, -0.27 ± 0.07, where 0.36 less was allowed: -0.26 ± 0.07 on the walks, -0.18 ± 0.19 on the recruits. So a third of the readings teaches about four fifths of what all of them do, for half the time. My reckoning by the noise alone promised nearly nothing lost; the difference is real, so neighbouring readings do hold something of their own. The forecast was missed by less than its error.
+
+From here on the judge learns so: the two trials left are made with a third of the readings, and each is held against the judge of this one.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also

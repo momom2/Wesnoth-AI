@@ -181,3 +181,42 @@ start or a tuned temperature. Gains here will be slow whatever the method.
 - **The mean of a network's weights** (Polyak and Juditsky 1992, from memory): the
   mean over the last steps has no swing. *Here:* the judge is that mean since
   0.84.0, and this told more than any change of its lesson.
+
+## Read on 2027-01-01: why a learner stops gaining, and what a critic learns from
+
+- **Steps too long for the gradient's noise** (Beukman and others, 2026,
+  https://arxiv.org/abs/2603.06009). PPO that stops improving does so because its
+  outer step, from one policy to the next, is too long for the noise of its
+  gradient. A shorter step, a pull towards the policy's own average, or more games
+  a step mend it, and the more games there will be in all, the shorter the best step.
+  **Shown** for simulated robots and a grid world, up to a trillion moves.
+  *Here:* the same was found on December 31: twice the way that the eight rounds of
+  `small_like` took loses 168 ± 10 Elo. The next line plays 2,400 games a round and
+  a match measures each step (`docs/small_judged_prereg_20270101.md`).
+- **A critic with a part of its own for each world** (Liu and others, August 2026,
+  https://arxiv.org/abs/2608.26481). One policy learns in many worlds at once. A
+  critic with one body and a head for each world taught it 1.4 times as much on new
+  levels of Procgen as one critic for all; a critic apart for each world learned more
+  slowly, and a critic five times as wide did not help. **Shown** there, where the
+  critic cannot always see which world it is in.
+  *Here:* the judge sees its board, so less is to be expected. A head for each of the
+  21 boards has not been tried.
+- **What a chess network learns from a position** (Ruoss and others, 2024,
+  https://arxiv.org/abs/2402.04494). Learning what each move is worth and learning
+  what each position is worth come out nearly level on as many examples; both are 250
+  Elo over copying the moves. A small store of games is learned by heart by the larger
+  networks. **Shown** with Stockfish's verdicts as the lesson, which hold no chance.
+  *Here:* the judge is taught positions, by games whose dice are most of what it is
+  told, so it needs many more games than networks of its size do there.
+- **Strength and compute** (Jones, 2021, https://arxiv.org/abs/2104.03113): ten times
+  the compute is worth some 500 Elo in Hex, at the best size of network for it.
+- **A board has other ends** (AlphaGo Zero, https://www.nature.com/articles/nature24270;
+  AlphaZero does without, https://arxiv.org/abs/1712.01815). Go's network learned each
+  position in a random one of its eight symmetric forms and was read in them too.
+  *Here:* the judge that reads a board from both ends and takes the mean tells 15% more
+  of a walk, and learning from the other ends is registered
+  (`training/metrics/lesson_truth_20261230/README.md`).
+- **Rows without a meaning that serve as notes** (registers in vision transformers,
+  https://arxiv.org/abs/2309.16588): without some of them a transformer keeps its notes
+  in patches that matter little. *Here:* far hexes left out of the judge's map cost it
+  nothing once it had learned without them; before that, they did.
