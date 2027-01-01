@@ -115,6 +115,15 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 - What the older judge said was taken back bit by bit by what came later; what this one says stands at every distance (0.53 of it at λ = 0.95, 0.63 at 0.99). The target is made from the older judge's words, so the readings at small λ favour that one.
 - The line's second round and those after it use it, after it has learned from the first round's games too.
 
+**Rounds 3 and 4** (January 1, 22:22 to 22:50), the first small ones: 500 games and one natural step each, of a KL of 0.080 and 0.078, in 15.4 and 11.9 minutes. The ways settled before held 56% and 6% of their solutions and were taken out.
+(Programs of mine beside the third round's natural step made it 182 s long for the fourth's 133, and 9 of its games went on to the simulator's limit and held up the play.)
+
+**After four rounds, against the line's start** (1,600 games, 22:50 to 22:59): **995 won, 605 lost: +86 ± 9 Elo,** where +85 ± 25 were expected. The line goes on.
+
+- No line has gained as much: `small_like` gained 41 ± 9 in eight rounds, `small_fifth` 28 ± 9 in 32.
+- The two large rounds had brought 74 ± 21 by their own matches, so the two small ones brought about 12 ± 23. I had reckoned with some 22 each. What each step is worth on games that it has not learned from is read next (`training/metrics/many_steps_20270101/moved_came.py`);
+  the match after the eighth round, against the network after the fourth, decides whether small rounds gain.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
@@ -135,3 +144,7 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *What came after each move is taken at λ = 0.95, with a weight of 0.045,* in place of 0.87 and 0.07. The longer returns hold 1.2 times the information on what the judge does not say (`training/metrics/lesson_truth_20261230/README.md`, "Which returns show a judge what it does not know yet"). The weight is the one at which
      both lessons of a small round are as long as what they are worth, by my reckoning.
    - What decides and what is expected stay.
+5. **A round's game ends after 2,000 commands, whatever the estimates say** (23:00 on January 1, before the fifth round begins; `--stop-after 2000`, branch `feature/quicker-small-rounds`). The mean of both sides' estimates then stands for its result, as in a game that ends as decided.
+   - *Why.* Games that neither side can win went on to the simulator's limit of 2,000 actions a side and counted as draws: none of the first round's 2,400, 3 of the second's, 9 of the third's 500, 2 of the fourth's. They held up each small round's play, and a side that is losing can learn to hold out for a draw that no match
+     counts (`training/metrics/decided_games_20261229/README.md`, "Games without an end").
+   - *What it saves:* by a simulation 9% of the third round's time and 4% of the fourth's. What decides stays.

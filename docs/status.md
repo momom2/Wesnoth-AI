@@ -188,6 +188,10 @@ where things stand.
     games have told how far to go along it.
     What comes after the moves tells it: the returns along the way stop growing at the third round, where the word right after each move goes on promising. The line goes on in larger rounds, each of whose steps a match measures (`docs/small_judged_prereg_20270101.md`): the first, of 2,400 games, gained +15.6 ± 12.3. That one step used up a quarter of what the judge tells, and the round's own games did not teach it more than stored ones do. The judge has since learned from 199,200 stored games and tells 2.2 times as much (squared): following it from move to move would be worth some 65 Elo. **The second round, the first with that judge, gained +50.7 ± 12.4 in one step**, the largest gain of a step so far. From the third on the rounds are of 500 games, without a match after each.
     Against the reference the line's network reads +235.9 ± 10.8 where its start reads +233.3 ± 10.7: the gain in direct play does not show there (+3 ± 12), and two other players are asked before the next line begins (January 1).
+  - **The line `small_judged` beats its start by +86 ± 9 Elo after four rounds** (995 of 1,600 games, 2027-01-01, 22:59;
+    `docs/small_judged_prereg_20270101.md`): two rounds of 2,400 games, +16 and +51 at their whole steps, the second with the judge taught on all
+    stored games, then two of 500. No line has gained as much. Whether it shows against other players is read next: 1,600 games
+    against round 1040 of the simple loop and 1,600 against the reference.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
     turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
     - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view
