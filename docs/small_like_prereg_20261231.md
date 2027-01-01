@@ -100,3 +100,22 @@ After eight rounds the lesson promises as much along steps taken as at the start
 - In between: round 8's network, half the KL, and the same test again after round 16.
 
 *Expected:* S = -50 ± 30.
+
+**Result** (01:14 to 01:24). Forward along both parts wins 354 of 800 games against back along both, **-40 ± 12 Elo**; forward along the first and back along the second against the reverse 394 of 800, -5 ± 12. So a further stretch of the first four rounds' part is worth -22 ± 9, of the last four's -18 ± 9, where the lesson promised +51 and +56. **The lesson is blind along the line's own way.** At the start it was right there: the matches give the whole way a slope of +83 to +145 Elo at its beginning, and round 1's lesson said +133.
+
+- *What it means.* The lesson does not notice when enough of a habit is enough. A line that only follows it goes on along the same way past its best point, and what it adds there costs what it had gained. That is a cause, found in games, for a level that stays the same round after round.
+- *Why the judge cannot tell.* The 147 Elo between promise and truth are, spread over a game-side's 215 decisions, a thousandth of the chance to win at each, always to the same side. In games of a network against itself both sides have the habit, so the results say nothing of it. By my reckoning 900 game-sides tell the slope along one given direction to ± 230 Elo a root nat by their results, a match of 1,600 games along that direction to ± 11.
+- *The best point.* A curve of the third degree goes through all three matches and has its top at 0.83 of the way, the parabola at 0.70. At 0.8 they promise +3 and +8 Elo over round 8's network, and a third less of the steps' noise.
+
+## Rounds 9 to 16: departures 3 and 4 (registered on January 1 at 01:25, before they ran)
+
+3. The KL asked a round is **0.0175** in place of 0.035 (the rule of the test of the steps' length).
+4. The rounds begin at **0.8 of the way** from the start to round 8's network (`further_20270101/x0.8.pt`), and each natural step **leaves out what lies along the two parts of the way** (`--settled`, by two more products with the policy's Fisher matrix a round): there the games have judged. They run in a folder of their own, `small_like_b`, rounds 1 to 8, with round 8's judge, which goes on learning. To the 79 past selves come the networks of rounds 2, 4, 6 and 8.
+
+*What decides.* Its last network against its first, 1,600 games, both sampling. Then forward against back along the new way as above, in two halves of it, 800 games each.
+- **+10 or more:** the lesson has new things to teach once the old are settled. The line goes on by such stretches: eight rounds, the matches along their way, the best point, the way settled.
+- **Under +10:** this judge has given what it has to give. The line waits for a better one.
+
+*Expected:* **+24 ± 15**. In rounds 5 to 8 what was new beside the first four rounds' way had, by the matches, a slope of some 125 Elo a root nat at its beginning; a stretch of 0.2 nat then gains some +24.
+
+Without the two departures I would expect a loss: the same habit again, from its best point on.
