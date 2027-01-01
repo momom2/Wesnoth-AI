@@ -1194,6 +1194,31 @@ With four, a game should teach about as much as 1.6 games do now. Throwing again
 
 **Next trials**, each against the one before it, on the same 21,000 games from the same start: steps three times as long (3e-4) with a third of the readings and the throws; then targets that look further ahead (λ = 0.98), which the throws make affordable: on twelve games a target without the fights' luck misses the word by 0.019 in squares at λ = 0.98, where it is 0.014 today at 0.95. Each is taken if it tells more by the new number; neither costs more time.
 
+**The map near units alone, by the new number** (read at 12:15). On the 4,800 games that the judge of the whole map has read too, the near map tells 0.17 ± 0.07 thousandths less at λ = 0.95, 0.27 ± 0.11 at 0.98 and 0.37 ± 0.14 less of 5.19 at 0.99; over the line's rounds 4 to 8 it is 0.59 ± 0.21 less of 3.98, all of it in walks. A set took 164 s with the whole map for 129 s, and 27% more games raise what a judge tells by some 9%, the whole map by 8%. So the near map has won nothing and lost nothing. It stays.
+
+### What the judge changes its mind by (read on January 1 at 12:28, not registered)
+
+`more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:
+
+| the change | a game | its size (rms) | what comes later, λ = 0.95 | by the results |
+|---|---|---|---|---|
+| a fight is begun, before its dice | 82 | 0.043 | +0.06 ± 0.01 | +0.11 ± 0.03 |
+| the dice of a fight | 82 | 0.050 | +0.04 ± 0.01 | **-0.02 ± 0.02** |
+| a walk | 268 | 0.029 | -0.08 ± 0.01 | -0.14 ± 0.02 |
+| a recruit | 41 | 0.032 | +0.10 ± 0.01 | **+0.33 ± 0.06** |
+| a side ends its turn (the word on the finished turn less the one before) | 29 | 0.029 | -0.61 ± 0.02 | **-1.23 ± 0.09** |
+| the next side's first word on that board | 29 | 0.092 | -0.17 ± 0.00 | -0.13 ± 0.02 |
+
+- **What the dice bring is judged rightly:** chance throws them, so this is as clean a test as there is, and a unit lost or saved moves the word by what it is worth in the results. Recruits are held for a third too little.
+- **The word on a finished turn is no better than the one before its end:** whatever changes there is undone. The next side's first word, on the same board but for healing and income, is right by seven eighths.
+- These jumps do not touch what it says of moves: of its word on a walk 0.67 ± 0.03 holds when the turn ends, 0.62 ± 0.03 at the next side's first word, 0.45 to 0.5 from two turns later on. A third is gone within the turn itself.
+
+Three thoughts that this gave, measured on the same words and not built:
+
+1. *One value for the board on which a turn passes,* the mean of its two readings, in the judge's targets. They would lie nearer to the results by 0.0007 in squares of 0.3311 at λ = 0.95, a twentieth of their noise.
+2. *The jumps in the policy's second lesson.* It leaves them out already. Half of each in its place is no better along the six directions of known worth (a cosine of 0.76 for 0.75, with the same noise).
+3. *A weight for each kind of move and stage of the game.* Of its word on walks 0.25 ± 0.11 is true in a side's first two turns and 0.51 to 0.56 later; on recruits 0.51 ± 0.09, then 1.0 to 1.3. The best eight weights would raise what it tells from 5.53 to 5.76 thousandths (λ = 0.98): a table beside the network for 4%.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
