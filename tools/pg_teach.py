@@ -81,6 +81,12 @@ process). At a reading that says to turn back, or with no reading, the
 tool saves its state and ends (exit 7), and scripts/teach_legs_local.py
 starts it again: the new process takes its layers in turn.
 
+**Drawn rows.** With --rows-under the way back of a network that reads
+turns goes over drawn rows of each layer only (wesnoth_ai/turn_trunk.py,
+`DrawnRows`): less time a step for a little more noise in its gradient,
+whose mean is the same. A step's line says what share of the rows went on
+(`rows_went`).
+
 **The EMA reading** (tools/pg_ema.py), off unless --ema-decays names
 some. An average of the weights of record at each decay, kept in main
 memory and moved after every step. Every --ema-probe-every steps, after
@@ -244,7 +250,8 @@ def step_readings(r: Dict) -> Dict[str, float]:
     value head's cross-entropies), the KL estimate from the players' laws,
     the value head's cross-entropy and squared error, and the squared error
     of the estimates the players logged. Taught whole laws, whose loss is
-    their two KLs, it has these too: `law_kl` and `value_law_kl`."""
+    their two KLs, it has these too: `law_kl` and `value_law_kl`. `rows_went`:
+    the share of the rows that the way back went over, where it drew them."""
     n = max(1, int(r["decisions"]))
     sums = [float(x) for x in r["sums"]]
     out = {"policy_ce": (r["loss"] - sums[4]) / n, "teacher_kl": sums[2] / n, "value_ce": sums[4] / n,
@@ -252,6 +259,8 @@ def step_readings(r: Dict) -> Dict[str, float]:
     if "law_kls" in r:                       # sums[2]: the logged log probabilities less the network's
         kl, value_kl = (float(x) for x in r["law_kls"])
         out.update(policy_ce=(sums[2] - r["logged"]) / n, law_kl=kl / n, value_law_kl=value_kl / n)
+    if "went" in r:
+        out["rows_went"] = sum(r["went"]) / len(r["went"]) / r["rows"]
     return out
 
 
@@ -362,7 +371,7 @@ class Teaching:
                  keep_layers_until_mb: float = 0.0,
                  card: Callable[[], Optional[Tuple[float, float]]] = card_memory,
                  ema_decays: Sequence[float] = (), ema_probe_every: int = 0, teachers: Sequence[Path] = (),
-                 turn_rows: int = GamePassConfig.turn_rows):
+                 turn_rows: int = GamePassConfig.turn_rows, rows_under: float = 0.0):
         # The EMA reading's settings (tools/pg_ema.py), outside the config too: they change nothing taught.
         refused = settings_refused(ema_decays, config.probe_every, ema_probe_every)
         if refused:
@@ -371,7 +380,7 @@ class Teaching:
         self.records, self.players = dict(records), dict(players)
         self.workers, self.verify = int(workers), bool(verify)
         # How the pass computes the gradient, not what is taught: outside the config that a going-on is held to.
-        self.recompute_layers_from, self.turn_rows = recompute_layers_from, int(turn_rows)
+        self.recompute_layers_from, self.turn_rows, self.rows_under = recompute_layers_from, int(turn_rows), float(rows_under)
         # A step starts keeping its layers together when `card` reads the others at less than the first (0: every
         # step as set above), and the steps after it go on while it reads them at less than the second.
         self.keep_layers_under_mb, self.card = float(keep_layers_under_mb), card
@@ -526,7 +535,8 @@ class Teaching:
         c = self.config
         config = GamePassConfig(streams=c.streams, group_decisions=c.group_decisions, slots=c.slots,
                                 workers=workers, fp16=c.fp16, packed=c.packed, verify=self.verify,
-                                recompute_layers_from=self.recompute_layers_from, turn_rows=self.turn_rows)
+                                recompute_layers_from=self.recompute_layers_from, turn_rows=self.turn_rows,
+                                rows_under=self.rows_under)
         p = TeachPass((self.encoder, self.model), {g: self.records[g] for g in games},
                       {g: self.players[g] for g in games}, self.device, config, order_seed, self.teachers,
                       c.teachers_both_ends)
@@ -790,6 +800,9 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                     help="each teacher reads a board from its other end too, and they teach the law on which all readings agree")
     ap.add_argument("--turn-rows", type=int, default=GamePassConfig.turn_rows,
                     help="rows a forward of turns holds at most (less of the device's memory; the same gradient)")
+    ap.add_argument("--rows-under", type=float, default=0.0, metavar="LENGTH",
+                    help="the way back of a network that reads turns goes over drawn rows: those of a gradient this long "
+                         "always, a shorter one's with its share of that length as the chance (0: over all)")
     ap.add_argument("--fp16", action="store_true", help="the device's float16 autocast with a loss scale")
     ap.add_argument("--packed-trunk", action="store_true")
     ap.add_argument("--workers", type=int, default=3, help="replay processes")
@@ -846,7 +859,7 @@ def main(argv: Optional[List[str]] = None, guard: Optional[Callable[[], Optional
                         keep_layers_under_mb=args.keep_layers_under_mb,
                         keep_layers_until_mb=args.keep_layers_until_mb,
                         ema_decays=args.ema_decays, ema_probe_every=args.ema_probe_every, teachers=args.teacher,
-                        turn_rows=args.turn_rows)
+                        turn_rows=args.turn_rows, rows_under=args.rows_under)
     return teaching.run(steps=args.steps, minutes=args.minutes, save_minutes=args.save_minutes, guard=guard,
                         until_step=args.until_step)
 
