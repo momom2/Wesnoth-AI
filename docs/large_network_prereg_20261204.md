@@ -4762,7 +4762,16 @@ session to read it.
         its steps are as noisy as the small network's. It stays until the match after
         round 16.
       - A round should take about 100 minutes: 17 of play, 70 of its pass, 11 of
-        the natural step.
+        the natural step. **Read since (January 1, 16:00 to 16:10): about 45.** A trial
+        round of the untaught network in this form, 40 games against itself and 10
+        against its past, with the small line's judge and lesson of that day
+        (`own_trial27`, 0.90.0), ran through play, judge, pass and step. Its pass took
+        6.3 ms a decision, since drawn rows carry the gradient on (`--rows-under
+        0.0002`, 21% of them), and not the 22 reckoned here; its natural step 212 s
+        by five products over eight game-sides each. The replay agreed (KL 3.8e-6),
+        nothing overflowed, and the card held 3,216 MB at the most. So 500 games
+        should take some 11 minutes of play, 2 of the judge, 20 of the pass and 8 of the
+        natural step at 32 game-sides a product (a reckoning from that small round).
       - **What decides whether it learns:** after round 16 its network plays 1,600
         games against the one it began with, both sampling. *Expected:* +12 ± 8.
         Under 0, the session looks for the cause before more rounds are played.

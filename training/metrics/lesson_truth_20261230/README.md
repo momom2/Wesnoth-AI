@@ -1280,6 +1280,14 @@ The yardstick takes what a judge has to correct for one single thing, which a qu
 
 So the yardstick holds for ways that treat all states alike, as its two known trials do, and not for those that move weight from one kind of state to another. The same trap is known from networks that learn a mean and its variance at once: the noisy places are starved (https://arxiv.org/abs/2203.09168); in reinforcement learning weights by the targets' variance are reported to help (https://arxiv.org/abs/2201.01666). The code stays on its branch. The long teaching goes on in its registered form.
 
+### The same words, used in other ways, tell no more (read on January 1 at 15:55, not registered)
+
+Ten sets of games, `more_turned`'s words of the drawn walks and recruits, each fit on nine sets and read on the tenth. What the judge says of a move comes true in the same proportion whatever its size, the spread of its decision's moves, how often the move was drawn or who is ahead: 0.64 of it at λ = 0.95 and 0.53 at 0.99. Curves, scalings by the spread and weights by how often a move was drawn add between -0.22 and +0.02 thousandths to the 5.01 that it tells at 0.99. Only the kind matters a little: 0.48 of a word on a walk comes true and 0.84 of one on a recruit, worth +0.11 ± 0.09. Not followed.
+
+*What went wrong on the way:* uses that do not take a decision's mean away promised +1.3 to +1.5 thousandths. A policy's lesson has to take it away, since what a whole decision is worth says nothing of which move to choose.
+
+**What a trial can tell.** With 21 sets of 1,000 games to learn from and 7,200 to read, a trial knows what a judge tells to ±0.12 or 0.13 of some 4.2 thousandths: a change worth 1.5 to 2 times the games shows, a smaller one does not. So smaller ones are taken only where they change no result. Fewer draws do not make the reading cheaper: of eight draws a decision 2.4 boards differ and are read, and the first three draws already hold 95% of them, the first two 82%.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:

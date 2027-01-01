@@ -251,6 +251,14 @@ Two such searches at a time end the process when the library uses threads of its
 
 **Fewer memory rows cost the judge a little of its sight** (read at 13:58 and 14:03 on January 1, without teaching it the leaner form). On 3,200 games, told of both walks and recruits at λ = 0.99 in thousandths: 64 memory rows 5.15 ± 0.51, 16 memory rows -0.16 ± 0.13, and 16 with no hex read again around a changed unit -1.28 ± 0.34. So the hexes stay. The memory rows are some 16% of the learning's time by the count of rows.
 
+**Which rows the judge reads** (January 1, 12 games of `small_like`'s round 8, the map near units alone). A side's turn with a third of its readings: 197 rows of hexes (116 of them in its first view), 116 of units, 11 of recruits, 5 of the board as a whole and 64 of memory, 15,437 a game. With all its readings: 281, 343, 13, 15 and 64, 28,120 a game. A new row reads some 119 hexes, 23 units, 7 recruits, 1 of the board and the memory rows.
+
+**Its attention heads stay** (read at 16:16 to 16:32 on January 1, without teaching it the leaner form: 35 turns of 7 games, 525 readings; a head's output replaced by its mean). Its words are 0.640 (rms) and change by 0.0485 within a turn. Without the 8 least used of the 96 heads a word's change is off by 0.0049, without 16 by 0.0109, without 24 by 0.0178, without 32 by 0.0245, without 48 by 0.0340. A quarter of the heads would save some 14% of its learning's time (by reckoning) and take more than a third of each change's size in errors, which it would have to learn again. Of the 16 least used five stand in the first layer, four in the third and three in the last.
+
+**What its words lose in float16:** 0.0005 (rms), 0.0024 at most, against float32 on the processor.
+
+**The test of a judge waits for the processor.** In its reading of games with drawn moves the card is at work 66.6% of the time, with ten workers that take 814% of a thread and the program itself 247%. A game with its drawn moves' boards takes a worker some 0.5 s, spread evenly over what it does.
+
 ## Where the policy's pass spends its time (January 1, 2027)
 
 The pass of the small network with the newest lesson (like moves and what came after, drawn rows), six groups of 32 streams from `like_06`, 47,450 decisions at 145.9 rows each, 755 forwards. By itself it takes **0.984 ms a decision**. With each launch waited for, ms a decision:
@@ -275,3 +283,10 @@ Two fifths of it is attention, a third the products. Around the kernels: a batch
 | the gradient's variance | 1.00 | 1.00 | 1.08 | 1.32 | 1.72 |
 
 But the way back already goes over drawn rows, so a turn of little weight costs 0.63 of the mean one, not 1. At 0.6 of the rows the pass would take three quarters of its time for 8% more variance, and variance times the whole round's time comes to 0.97 of today's. That is not worth the new parts. For the larger network's own games, where the pass is nearly the whole round, it would be about 0.9 and may be looked at again.
+
+## What was reckoned and not built (January 1, 2027)
+
+- **The play's processor side** takes 1.48 ms of one thread a decision (0.25 of it a stand-in for the server; of the rest the core's encoding 0.2 and the turn's rows 0.45), and an ask is 34 kB. Twelve workers could ask for some 8,000 decisions a second; the card answers 2,343.
+- **A player's map cut to what is in play:** 0.96 of the rows a decision, 0.92 of the keys, 0.88 of their products; with the hexes read again within 3 in place of 5: 0.75, 0.92 and 0.69, a form that would have to be taught.
+- **Decisions with a single legal choice** are 1.0% of all: leaving them out saves nothing.
+- **Lists shared by neighbouring queries** in the attention's way back: 1.5% of the pass.
