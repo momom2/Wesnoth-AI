@@ -142,3 +142,19 @@ The lesson's promise grows with every step taken, by some 14 Elo each, as if not
 Without the two departures I would expect a loss: the same habit again, from its best point on.
 
 **Put aside at 02:22, before they ran.** All the evidence of the first eight rounds lies in their way, so from the same judge a further stretch beside it has only what 4,000 new games tell better: +11 by my reckoning, not +24. The judge is taught first, and the line then goes on in larger rounds, the length of whose steps is set by games: `docs/small_judged_prereg_20270101.md`.
+
+## Against the reference (read on January 1 at 02:35)
+
+The network at 0.8 of the way won 1,273 of 1,600 against the reference, sampling against its own decode: **+235.9 ± 10.8 Elo**, where the line's start has +233.3 ± 10.7 on the same seeds. **The gain of +41 ± 9 in direct play does not show there: +3 ± 12.** All of it would be 2.7 errors away, half of it 1.5.
+
+It is not the first time. Gains in direct play beside those against the reference, on the same seeds each:
+
+| line | direct | against the reference |
+|---|---|---|
+| `small_main` | +42 ± 8 | about 0 |
+| `small_fifth`, rounds 0 to 32 | +28 ± 9 | +35 ± 13 |
+| `small_fifth`, rounds 32 to 48 | -3 ± 9 | -7 |
+| `small_quick` | +5 ± 9 | +14 |
+| `small_like`, to 0.8 of its way | some +43 | +3 ± 12 |
+
+Together some 0.4 ± 0.25 of a direct gain shows against the reference. `docs/small_judged_prereg_20270101.md` ("Before its first round") asks two other players.

@@ -182,3 +182,14 @@ What this line changed is taken back where nothing speaks for it, and what was m
       two lengths are worth the same, and sixteen rounds should have brought 12. The match lies 1.6 of its errors under that.
     - *What chance does not have to explain:* the part of 0.3 that games never show. A lesson that is wrong in the same way in every round would look like this, and it would end in a level. The estimates that the credits
       are counted from are the first suspect; they are being read (`../training/metrics/step_length_20261230/README.md`, "What the longer steps brought").
+
+## The laid view was faulty (found on January 1 at 02:53)
+
+Unit row version 4 laid the places of the rows and left one thing as it was: the attack window's lines, which tell each unit's fights by the six hexes around it (columns 143 to 340). On a turned board a fight toward the north must stand under the south. So in every reading above a unit of the second side stood beside an enemy and was told of the fight in another direction.
+
+- *What this touches:* the KL of 1.23 nats between the two ends, the overlap of 0.11, the match that the same weights lost in the new view (-16 ± 8 Elo), and `small_ends`, which was trained and stopped in that view. They are readings of a faulty view. They do not say what a right one would bring.
+- *What is right from now on:* unit row version 5 (`feature/one-end`, `wesnoth_ai/board_turn.py`): the places and the lines. Version 4 is read by nothing.
+
+**The measure again** (registered at 03:12 on January 1, before its run; `wesnoth_runs/tools/two_ends.py`): today's small network, six game-sides of each of the 16 boards, both sides' decisions; the KL a decision from its laws as the board lies to those on the laid board, and the overlap of what it learns at the two ends, with the directions laid and without.
+- *Forecast:* a KL of 0.9 ± 0.2 in place of 1.2, an overlap of 0.2 ± 0.1.
+- *What follows.* With an overlap c a round that plays every turn from one end has up to √(2 / (1 + c)) the slope of a round that learns both ends apart: 1.3 at 0.2. Under 0.5 the way goes on: a match of the same weights in the two views, 1,600 games, then a natural step of a round's games in the new view against its start. At 0.5 or more it ends here for the player.

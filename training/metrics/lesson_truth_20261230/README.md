@@ -996,6 +996,28 @@ matches have told (a cosine of 0.79 with it, and 50 Elo a root nat off it), but 
   promised at 1,600 game-sides in place of 120. What came after a move says as much of where the unit went as of everything else together.
 - *The dice of the later fights stay in it* (23:02, `shares.py` in the session's scratch). Fights hold half of the squared changes of the judge's word, and later fights 0.45 of the credits' squares at λ 0.87. Taken out by reading several throws of every fight they would leave some 0.6 of the noise, and a round would gain a tenth more for a tenth more time.
 
+### A board read from both ends (read on January 1 from 02:40 to 02:53, not registered; its trial registered at 03:12, before its run)
+
+16 of the 21 boards lie on themselves when they are turned or mirrored, one start on the other (`docs/board_turn_prereg_20261229.md`). The judge reads a board as it lies, so it learns such a board twice, once from each end.
+
+**What was read** (`wesnoth_runs/tools/other_end.py`): SOAP's judge, the one that `small_like` began with, over 2,300 games that it has not learned from (`like_06`, the line's rounds 1 to 3). Every position of the 16 boards laid for the other end: the rows' places, and the six directions of each unit's fights. Told of a move, in thousandths, by the mean later word of both readings:
+
+| read | which walk | its true share | which recruit | its true share |
+|---|---|---|---|---|
+| as the board lies | 5.06 | 0.52 | 8.38 | 0.78 |
+| from the other end | 5.54 | | 8.61 | |
+| the second side's turns alone laid anew (all from the first side's end) | 5.36 | | 7.96 | |
+| the first side's turns alone (all from the second's) | 5.25 | | 9.04 | |
+| **the mean of both ends** | **5.83** (+0.77 ± 0.17) | 0.65 | **9.20** (+0.82 ± 0.35) | 0.90 |
+
+- *The two readings of one board differ by 0.105 (rms)*, and their words on the walks of a unit agree by 0.65 only, on recruits by 0.71. That is error, and the mean takes half of it out. By my reckoning from the course of its learning so far that is worth some 30% more games of teaching, for twice the reading.
+- *Checked before:* six stored games, five of them on a board with a turn (four boards, none with a mirror): laid twice each position is itself again, no two rows lie on one place, and all 8,448 lines of a fight point at an enemy.
+
+**The trial: the judge taught from one end only.** Every turn of the second side laid for the first side's end, in teaching and in reading. Then a game teaches the same board twice over, where now it teaches two halves. It learns the 21,000 games that the judge of the two rates' trial is learning now (section above), from the same start, in the same order, at its rate of 1e-4. That judge is the control.
+- *What decides:* what each tells of the walks and the recruits of 4,800 games (`like_06`, the line's eight rounds), each reading as it was taught, by the mean of their later words (λ 0.95). *Taken* if it tells more of the walks by two standard errors of the difference, and no less of the recruits by two. Then the judge is taught and reads so from then on.
+- *Forecast:* +0.5 ± 0.3 thousandths on the walks.
+- *Read besides:* the control's mean of both ends, and the new judge's. The mean costs a reading more for each game. If one end is not taken, the mean of both is what the line's judge reads by.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
