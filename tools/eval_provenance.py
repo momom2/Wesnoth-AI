@@ -192,15 +192,15 @@ def faction_refusal(name: str, record: dict, want: str) -> Optional[str]:
             f"outdir.")
 
 
-def stop_refusal(name: str, record: dict, want: float) -> Optional[str]:
+def stop_refusal(name: str, record: dict, want: float, after: int = 0) -> Optional[str]:
     """The refusal to keep `record` in an outdir whose games end once their
-    players' estimates pass `want` (tools/decided_games.py; 0: they are all
-    played out); None when they agree."""
-    got = record.get("stop_decided") or 0.0
-    if got == want:
+    players' estimates pass `want`, or after `after` commands at any estimate
+    (tools/decided_games.py; 0: they are all played out); None when they agree."""
+    got = (record.get("stop_decided") or 0.0, record.get("stop_after") or 0)
+    if got == (want, after):
         return None
-    return (f"{name} was played with --stop-decided {got:g} but this run uses {want:g}: an outdir's games all end "
-            f"by one rule. Use a fresh outdir.")
+    return (f"{name} was played with --stop-decided {got[0]:g} --stop-after {got[1]} but this run uses {want:g} and "
+            f"{after}: an outdir's games all end by one rule. Use a fresh outdir.")
 
 
 def _pt_config(args):

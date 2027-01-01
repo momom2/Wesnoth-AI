@@ -109,7 +109,8 @@ what its own games happened to show, so on them it looks longer than it is.
 `settled` names directions, a file each, along which matches have told how far
 to go: what of the step lies along them in the metric F is taken out of it
 (`fisher_solve.conjugate_to`), so the lesson moves the network only where
-games have not yet judged.
+games have not yet judged. That takes a product for each of them, over a
+quarter of the game-sides of the others, the same ones for all.
 
 The value head is trained on the same games: at every decision, the
 cross-entropy of its categorical law against z projected on its atoms, on
@@ -549,8 +550,8 @@ class GamePass:
 
     @cached_property
     def natural_sets(self) -> List[List[GameSide]]:
-        """The game-sides that read the natural step's KL, then those of each product, the settled ways' last: drawn, first those
-        that the gradient has nothing from; few in all are used again. None where no natural step is made."""
+        """The game-sides that read the natural step's KL, then those of each product, last the fewer ones of the settled ways:
+        drawn, first those that the gradient has nothing from; few in all are used again. None where no natural step is made."""
         if self.metric is None:
             return []
         drawn, pool = random.Random(self.checkpoint_sha256), []
@@ -559,7 +560,8 @@ class GamePass:
             drawn.shuffle(some)
             pool += some
         n = min(2 * self.config.natural_games, len(pool))
-        return [[pool[(k * n + i) % len(pool)] for i in range(n)] for k in range(1 + self.config.natural_products + len(self.config.settled))]
+        sizes = [n] * (1 + self.config.natural_products) + [(n + 3) // 4] * bool(self.config.settled)
+        return [[pool[(k * n + i) % len(pool)] for i in range(size)] for k, size in enumerate(sizes)]
 
     @cached_property
     def natural_games(self) -> Set[str]:
@@ -585,8 +587,10 @@ class GamePass:
         got = solve(b, Preconditioner(self.metric, self.device), product, c.natural_products)
         x, settled = got.x, None
         if self.settled:                                        # the share of the step's KL that lay along them goes with it
-            x, out = conjugate_to(got.x, [reader.flat.vector(w) for w in self.settled], product)
+            few = self._curvature(sets.pop(0))
+            x, out = conjugate_to(got.x, got.image, [reader.flat.vector(w) for w in self.settled], few.product)
             settled = out / float(torch.dot(b, got.x))
+            rows, went, tried = rows + few.rows, went + few.went, tried + few.tried
         slope = float(torch.dot(b, x))                          # x'F x by the products
         length = told = (2 * c.natural_kl / slope) ** 0.5 if slope > 0 else float("nan")
         for again in (True, True, False):

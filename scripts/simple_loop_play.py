@@ -76,7 +76,7 @@ def play_limits(cut_min: float) -> Tuple[float, float]:
 def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Path, games: int, seed_base: int,
               jobs: int, worker_games: int, game_timeout_min: float, max_batch: int = 0,
               log_memories: bool = False, stop_decided: float = 0.0, play_out: float = 1.0, beside: int = 0,
-              like: Optional[Path] = None) -> List[str]:
+              like: Optional[Path] = None, stop_after: int = 0) -> List[str]:
     """run_elo_batch's command line for a round's games: both players
     sampling at temperature 1 with no offset at SLOTS memory slots, their
     decisions logged, every slot played once (no replacement: a game
@@ -85,7 +85,8 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
     positions of one forward (0: the games in flight, the tool's
     default). `log_memories`: the memory each decision read is kept too
     (tools/memory_log.py). `stop_decided`: the estimate past which a game
-    ends as decided, but for the share `play_out` of them
+    ends as decided, but for the share `play_out` of them, and
+    `stop_after` the commands after which every game ends
     (tools/decided_games.py; 0: none does). `beside`: that many more moves
     are drawn at each decision and logged, not played (tools/decision_log.py).
     `like`: a network of the form of these two, which a play started before
@@ -100,7 +101,8 @@ def play_argv(label_a: str, spec_a: Path, label_b: str, spec_b: Path, outdir: Pa
             + (["--log-memories"] if log_memories else [])
             + (["--log-beside", str(beside)] if beside else [])
             + (["--spec-like", str(like)] if like is not None else [])
-            + (["--stop-decided", str(stop_decided), "--play-out", str(play_out)] if stop_decided else []))
+            + (["--stop-decided", str(stop_decided), "--play-out", str(play_out)] if stop_decided else [])
+            + (["--stop-after", str(stop_after)] if stop_after else []))
 
 
 def at_once(sets: List[List[str]]) -> List[str]:

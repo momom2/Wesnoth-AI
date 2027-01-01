@@ -83,13 +83,15 @@ def test_a_rounds_games_end_as_decided_and_the_loop_says_what_the_others_show(tm
                         "estimate": 0.95, "played_out": i < 2}}), encoding="utf-8")
             return rc
     fake = Wrong()
-    loop = _loop(tmp_path, fake, "--max-rounds", "1", "--stop-decided", "0.9", "--play-out", "0.25")
+    loop = _loop(tmp_path, fake, "--max-rounds", "1", "--stop-decided", "0.9", "--play-out", "0.25",
+                 "--stop-after", "2000")
     assert loop.run() == 0
     by_name = dict(fake.calls)
     for name in ("self", "past"):
         cmd = by_name[f"round 1 games ({name})"]
         assert (_flag(cmd, "--stop-decided"), _flag(cmd, "--play-out")) == ("0.9", "0.25")
-    assert "--stop-decided" not in by_name["match at step 0"]
+        assert _flag(cmd, "--stop-after") == "2000"
+    assert not {"--stop-decided", "--stop-after"} & set(by_name["match at step 0"])
     assert loop.progress()[0]["decided"] == {"ended": GAMES - 4, "played_out": 4, "wrong": 4}
     assert "surer than they are right" in (loop.out / "warnings.log").read_text(encoding="utf-8")
 

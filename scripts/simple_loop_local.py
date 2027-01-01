@@ -426,7 +426,7 @@ class Loop:
         return [play_argv(f"s{k - 1:04d}", checkpoint_of(self.out, k - 1), label_b, spec_b,
                           round_dir(self.out, k) / f"games_{name}", games, seed_base, self.a.jobs, self.a.worker_games,
                           limit, self.a.max_batch, self.a.played_memories, self.a.stop_decided, self.a.play_out,
-                          self.a.beside, checkpoint_of(self.out, max(0, k - 2)))
+                          self.a.beside, checkpoint_of(self.out, max(0, k - 2)), self.a.stop_after)
                 + ["--time-budget-min", str(budget)] for name, label_b, spec_b, games, seed_base in self.sets(k)]
 
     def play_dirs(self, k: int) -> List[str]:
@@ -842,6 +842,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                          "for its result (tools/decided_games.py; 0: none does; a change is a numbered departure)")
     ap.add_argument("--play-out", type=float, default=0.2, metavar="SHARE",
                     help="with --stop-decided: the share of a round's games that is played to the end all the same")
+    ap.add_argument("--stop-after", type=int, default=0, metavar="N",
+                    help="with --stop-decided: a round's game that has N commands ends whatever the estimates say, and "
+                         "their mean stands for its result (0: none does; a change is a numbered departure)")
     ap.add_argument("--sets-at-once", action="store_true",
                     help="a round's games against itself and those against its past self are played at the same time")
     ap.add_argument("--pass-workers", type=int, default=6)
@@ -908,6 +911,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--settled names files that are there, and goes with --natural-kl")
     if not (0 <= args.stop_decided < 1 and 0 < args.play_out <= 1):
         ap.error("--stop-decided is an estimate under 1, and --play-out a share over 0")
+    if args.stop_after < 0 or (args.stop_after and not args.stop_decided):
+        ap.error("--stop-after is a number of commands and goes with --stop-decided")
     if args.max_batch < 0 or args.match_games_per_h < 0:
         ap.error("--max-batch and --match-games-per-h cannot be negative")
     if not args.play_cut_min > PLAY_DRAIN_MIN:
@@ -952,6 +957,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"({args.past_games} against a past self), "
                   + (f"ended at an estimate of {args.stop_decided:g} but for {args.play_out:g} of them, "
                      if args.stop_decided else "")
+                  + (f"or after {args.stop_after} commands, " if args.stop_after else "")
                   + f"a match every {args.match_every} rounds, python "
                   f"{args.python}, tools {args.tools_python}"
                   + (f", the pass's copies in the kernels' queue on {args.order_test}" if args.copies_in_queue else ""))

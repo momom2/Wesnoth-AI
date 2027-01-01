@@ -71,6 +71,7 @@ def test_the_solution_comes_near_with_each_product():
         off = got.x.double() - exact
         errors.append(float(off @ F @ off / (exact @ F @ exact)))
         assert len(got.gains) == products + 1 and got.gains[0] == 0
+        assert torch.allclose(got.image, (F @ got.x.double()).float(), rtol=1e-3, atol=1e-3 * float(b.abs().max()))
         assert all(x < y * (1 + 1e-6) for x, y in zip(got.gains, got.gains[1:]))
     assert got.gains[-1] == pytest.approx(float(b.double() @ exact), rel=1e-4)
     assert errors[0] > 0.5 > 0.1 > errors[1] > errors[2] > errors[3] and errors[3] < 1e-6
@@ -82,13 +83,32 @@ def test_what_is_settled_is_left_out_of_a_step():
     F, b = _problem()
     product, x = lambda d: (F @ d.double()).float(), torch.linalg.solve(F, b.double()).float()
     ways = [torch.randn(len(b)), 30 * torch.randn(len(b))]
-    left, out = conjugate_to(x, ways, product)
+    left, out = conjugate_to(x, product(x), ways, product)
     size = float(x @ product(x))
     assert all(abs(float(w @ product(left))) < 1e-3 * float((w @ product(w)) * size) ** 0.5 for w in ways)
     assert out == pytest.approx(size - float(left @ product(left)), rel=1e-3) and 0 < out < size
-    other = conjugate_to(torch.randn(len(b)), ways, product)[0]
+    change = torch.randn(len(b))
+    other = conjugate_to(change, product(change), ways, product)[0]
 
     def worth(d):
         return float(b @ d) - float(d @ product(d)) / 2
 
     assert worth(left) > max(worth(left + 0.01 * other), worth(left - 0.01 * other))
+
+
+def test_rough_products_leave_little_of_what_is_settled():
+    """The ways' own products may come from few games: with a matrix as far off as a hundred draws of it are, less than three
+    hundredths of what lay along the ways stays in the step."""
+    F, b = _problem()
+    product, x = lambda d: (F @ d.double()).float(), torch.linalg.solve(F, b.double()).float()
+    half = torch.linalg.cholesky(F) @ torch.randn(len(b), 100, dtype=torch.float64) / 10
+    ways = [torch.randn(len(b)), 30 * torch.randn(len(b))]
+    W = torch.stack(ways, dim=1).double()
+
+    def along(d):
+        lies = W.T @ F @ d.double()
+        return float(lies @ torch.linalg.solve(W.T @ F @ W, lies))
+
+    left, _ = conjugate_to(x, product(x), ways, lambda d: (half @ (half.T @ d.double())).float())
+    assert abs(float(half.square().sum() / F.trace()) - 1) > 0.02                       # the matrix is off
+    assert 0 < along(left) < 0.03 * along(x)

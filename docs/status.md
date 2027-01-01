@@ -193,6 +193,9 @@ where things stand.
     stored games, then two of 500. No line has gained as much. Some six tenths of it show against other players
     (1,600 games each, 23:31): +129 ± 9 against round 1040 of the simple loop, where its start read +70 ± 9, and **+282 ± 12 against the
     reference**, where its start read +236 ± 11: the highest level of the record. Nothing is adopted: the reference is the user's to change.
+    The two small rounds brought +8 ± 9 of it (819 of 1,600 games, 2027-01-02, 00:09). Read on games that they have not learned from, their
+    steps keep a quarter and a twenty-fifth of what they promise by the judge's own words: what its advice has in common over many
+    boards is learned. Rounds 5 to 8 learn from what came after the moves instead, 1,000 games each.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
     turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
     - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view
@@ -266,6 +269,11 @@ where things stand.
     same results to the bit; the server answers 8 to 9% more decisions a second, the pass learns from 4 to 10% more.
   - **Each part of a round starts while the one before it runs** (0.82.0, `training/metrics/turn_speed_20261228/README.md`): 8 to 10 s
     between two parts in place of 11 to 27. Rounds of 500 games took 11.4 minutes by it, and the card held 4.5 GB of ours at most.
+  - **A small round leaves out what teaches nothing** (0.103.0, 2027-01-02). A training game ends after 2,000 commands, whatever its
+    estimates say (the loop's `--stop-after 2000`; `training/metrics/decided_games_20261229/README.md`, "Games without an end"): 9 of a
+    round's 500 games had gone on to the simulator's limit and held up its play. And the ways that matches have settled leave a natural
+    step by products from a quarter of its game-sides, some 40 s less of a round's 700 by reckoning. The line `small_judged` takes both
+    from its fifth round on.
   - **Four waits less inside a round** (0.88.0, 2027-01-01, the same README, "Where a round still waits"). The natural step uses the
     games that the pass has at hand (some 20 s a round); games come between the processes in few pieces (8 to 10 s); the sums of a
     table's rows no longer wait for the card (a tenth of each product); a tool started early leaves the processor to the part that
