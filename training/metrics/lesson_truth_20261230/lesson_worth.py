@@ -14,7 +14,11 @@ exam asks for (results_told.py): what the better judge corrects in the changes t
 Two rows stand for trials whose outcome is known. Then the readings' weights: (1 - v^2) over the variance of their returns, told
 from tables of the word, of its unrest before (a running mean of its changes) and of the time, held within bounds of the usual
 reading's; and the same for the single changes. A weight may know of the state it stands at, never of the move that is made there:
-moves that pay would weigh other than those that do not, and the word would learn the better of them."""
+moves that pay would weigh other than those that do not, and the word would learn the better of them.
+
+Where it fails: it takes the correction for one single thing, which every state teaches. By it weights that trust quiet readings more
+were worth 1.9 times the games; their trial gained nothing (README, "A lesson that trusts quiet readings more"), for what is learned in
+quiet positions does not help in wild ones. So it may compare ways that treat all states alike, and no others."""
 import argparse
 import sys
 from pathlib import Path

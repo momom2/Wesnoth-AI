@@ -12,7 +12,10 @@ the draws (the move played among them), and t the target:
 
 - *told*: the mean of t c over the root of the mean of c^2, in thousandths of a result. The size of a judge's words does not
   touch it, and what c makes of chance averages out: the move played and the others came from the same law.
-- in brackets the share of c that came true, and the difference from the first judge. Errors over games (each left out in turn)."""
+- in brackets the share of c that came true, and the difference from the first judge. Errors over games (each left out in turn).
+
+Below the walks and the recruits the same by the unrest of the word in WORDS before the choice, the running mean of its changes'
+sizes (0.95 a decision): the borders split the ten sets of January 1, as `more_turned` read them, into fifths."""
 import sys
 from pathlib import Path
 
@@ -24,6 +27,7 @@ import completed  # noqa: E402
 import set_apart  # noqa: E402
 
 LAMBDAS = (0.95, 0.98, 0.99, 1.0)
+UNREST = (0.0092, 0.0185, 0.0256, 0.0355)
 SETS = {**set_apart.SETS, "like06": ("like_06/games/round_0007/games_self",),
         **{f"j{k:02d}": tuple(f"small_judged/round_{k:04d}/games_{w}" for w in ("self", "past")) for k in range(1, 100)},
         **{f"l{k:02d}": tuple(f"small_like/round_{k:04d}/games_{w}" for w in ("self", "past")) for k in range(1, 9)}}
@@ -70,9 +74,14 @@ def sums_of(runs, name, words, judges, lams):
     c = np.stack([np.mean([told[d] for d in judge], 0) for judge in judges])
     t, games = ahead(f, stop, lams) * sign, int(f["game"].max()) + 1
     use = (many > 1) & np.append(np.diff(f["game"]) == 0, False)                # after a game's last move stands its result, no word
+    cuts = np.r_[0, np.flatnonzero(np.diff(f["game"])) + 1, count]
+    unrest = np.concatenate([lfilter([0.05], [1.0, -0.95], np.abs(np.r_[0.0, np.diff(f["critic"][a:b].astype(float))]))
+                             for a, b in zip(cuts[:-1], cuts[1:])])
+    groups = {"walks": played[:, 1] == 1, "recruits": played[:, 1] == 2}
+    groups |= {f"unrest, fifth {i + 1}": np.searchsorted(UNREST, unrest) == i for i in range(5)}
     out = {}
-    for kind, what in ((1, "walks"), (2, "recruits")):
-        on = use & (played[:, 1] == kind)
+    for what, which in groups.items():
+        on = use & which & np.isin(played[:, 1], (1, 2))
         of = f["game"][on]
         out[what] = (np.stack([[np.bincount(of, x[on] * y[on], games) for y in t] for x in c]),
                      np.stack([np.bincount(of, x[on] ** 2, games) for x in c]), np.bincount(of, minlength=games))
@@ -88,8 +97,8 @@ def main():
     judges = [[Path(d) for d in judge.split("+")] for judge in sys.argv[3].split(",")]
     lams = [float(x) for x in sys.argv[5:]] or LAMBDAS
     sets = [sums_of(runs, name, words, judges, lams) for name in sys.argv[4].split(",")]
-    of = {what: [np.concatenate([s[what][i] for s in sets], -1) for i in range(3)] for what in ("walks", "recruits")}
-    of["both"] = [a + b for a, b in zip(of["walks"], of["recruits"])]
+    of = {what: [np.concatenate([s[what][i] for s in sets], -1) for i in range(3)] for what in sets[0]}
+    of = {"both": [a + b for a, b in zip(of["walks"], of["recruits"])], **of}
     print("lambda".ljust(44), *(f"{lam:<30g}" for lam in lams))
     for what, (both, size, many) in of.items():
         print(f"{what}: {many.sum()} choices of {len(many)} games")

@@ -219,6 +219,10 @@ where things stand.
   - **Each sweep of the judge over a game reads other moments of it** (2027-01-01, 0.97.0, `tools/critic.py --sweeps N --readings SHARE`).
     Until then a third sweep would have read the very moments of the first. `--sweeps-before N` goes on with an earlier run's. The judge now
     learns from 199,200 stored games, a third of each (`training/metrics/lesson_truth_20261230/README.md`, "A word that takes in the units").
+  - **Two ideas for quicker learning failed their trials** (2027-01-01). A judge whose lesson trusts quiet positions more tells no more
+    (-0.02 ± 0.13 thousandths, there, "A lesson that trusts quiet readings more"): what it learns in them does not help it in the melees,
+    where half of its worth lies. And SOAP copies a teacher more slowly than Adam (0.795 nats a decision left for 0.755,
+    `training/metrics/teach_optimizer_20261229/README.md`), so the larger network's teaching keeps Adam.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

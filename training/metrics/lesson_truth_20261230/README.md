@@ -1265,6 +1265,21 @@ It gives the two trials whose outcome is known, and of all the weights the one t
 
 **What decides.** What it tells of walks and recruits on the ten sets at λ = 0.99 against `more_third`: more by two errors of that difference or more, with the results alone not against it by two of theirs, and the long teaching goes on with it, and the line's judge too. The long teaching stands still after its first 4,096 games until this is read.
 
+**Read on January 1 at 15:47: it brings nothing and is not taken.** `more_doubt` tells 4.18 thousandths at λ = 0.99 where `more_third` tells 4.20 (-0.02 ± 0.13), 5.09 for 5.23 at 0.95 (-0.14 ± 0.07), and by the results alone -0.10 ± 0.30. Its layer had learned what it should: by its own books the weighted lesson was worth 1.5 times the plain one over the last seven sets.
+
+**Why not.** `results_told.py` now also splits the choices by how far the fixed judge's word had swung of late, into fifths:
+
+| | quietest fifth | second | third | fourth | wildest fifth |
+|---|---|---|---|---|---|
+| a reading's mean weight, by the yardstick's tables | 2.4 | 1.1 | 0.7 | 0.4 | 0.25 |
+| `more_third` tells, λ = 0.99 | 2.10 | 2.33 | 3.57 | 4.58 | 6.73 |
+| with the weights | -0.09 ± 0.23 | +0.35 ± 0.21 | -0.22 ± 0.25 | +0.15 ± 0.27 | -0.20 ± 0.34 |
+| after a second sweep from the other ends (`more_turned`) | -0.14 ± 0.28 | +0.40 ± 0.31 | +0.96 ± 0.37 | +1.62 ± 0.34 | +0.93 ± 0.42 |
+
+The yardstick takes what a judge has to correct for one single thing, which a quiet position teaches as well as a wild one. Then the quiet readings make up for the wild ones' noise. They do not: the steps are kept at their length, so the quietest fifth was learned at some four times the pace and the wildest at 0.4 times, and neither tells more or less for it. Within a fifth the readings weigh about alike, so its lesson is as sure as it was. What the judge learns in quiet positions does not help it in the melees, and half of what it tells (in squares) lies in the wildest fifth, a twentieth in the quietest.
+
+So the yardstick holds for ways that treat all states alike, as its two known trials do, and not for those that move weight from one kind of state to another. The same trap is known from networks that learn a mean and its variance at once: the noisy places are starved (https://arxiv.org/abs/2203.09168); in reinforcement learning weights by the targets' variance are reported to help (https://arxiv.org/abs/2201.01666). The code stays on its branch. The long teaching goes on in its registered form.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:
