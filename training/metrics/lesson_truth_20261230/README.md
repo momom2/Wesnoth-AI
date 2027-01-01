@@ -1288,6 +1288,32 @@ Ten sets of games, `more_turned`'s words of the drawn walks and recruits, each f
 
 **What a trial can tell.** With 21 sets of 1,000 games to learn from and 7,200 to read, a trial knows what a judge tells to ±0.12 or 0.13 of some 4.2 thousandths: a change worth 1.5 to 2 times the games shows, a smaller one does not. So smaller ones are taken only where they change no result. Fewer draws do not make the reading cheaper: of eight draws a decision 2.4 boards differ and are read, and the first three draws already hold 95% of them, the first two 82%.
 
+### Turns that begin decided (read on January 1 from 17:07 to 17:28, not registered; its trial registered at 17:38, before it ran)
+
+**Where does more teaching make the judge tell more?** `more_turned` is `more_third` after a second sweep over the same games. On the ten test sets (7,200 games, 871,873 choices) the sides' turns are put in order by how sure of the winner the judge was as they began, by its own words of an earlier reading at a third of the moments. Each column leaves out the turns that began surer than its figure; rows are what the card has to read, 180 a turn and 48 a reading:
+
+| left out: turns that began surer than | 0.87 | 0.78 | 0.66 | 0.54 | 0.41 | 0.30 |
+|---|---|---|---|---|---|---|
+| of the rows | 0.20 | 0.30 | 0.40 | 0.50 | 0.60 | 0.70 |
+| of what `more_turned` tells (squares, λ = 0.95) | 0.00 | 0.04 | 0.11 | 0.24 | 0.38 | 0.50 |
+| of what the second sweep added to it, λ = 0.95 | -0.01 | 0.04 | 0.10 | 0.19 | 0.31 | 0.42 |
+| the same at λ = 0.99 | -0.01 | 0.05 | 0.10 | 0.15 | 0.23 | 0.36 |
+
+Where a game is nearly decided no single choice counts for much, and half of the card's time goes there. Other signs known before a turn were tried:
+
+- *how restless the judge's word had been* (the running mean of its changes' sizes): as good (the quietest half holds 0.18 and 0.16 of the added part, for 0.19 and 0.15), but it takes a running mean where the other takes one word. Both together are hardly better than sureness alone (0.19 of the worth in the surest half for 0.21).
+- *the players' own logged estimates:* too poor a judge of who is ahead. By a player's first estimate in its turn the surest 30% hold 0.15 of what was added, and the surest half 0.32.
+- the turn's number, the fights of the two turns before: nothing.
+
+**Built** (`tools/critic.py --sure S`, branch `feature/judge-unsure-turns`): a turn is left out of what the judge learns from where its last word before the turn was surer than S, by what an earlier sweep or reading left in its folder. The choice sees a turn's past alone, so what came of a turn does not say whether it is learned from; and in the returns of the other turns the earlier words stand where nothing is read again. Prioritized replay (https://arxiv.org/abs/1511.05952) also puts the learning where the estimate moves, but chooses by the error itself, which needs weights against the bias that this brings.
+
+**The trial.** `more_third` goes on over the same 21,000 games from their boards' other ends, as `more_turned` did, but learns from no turn that began surer than 0.5. On 150 games of `small_fifth` that leaves 0.50 of the rows and 0.51 of the readings. It is read on the same 7,200 games. The number that decides, told thousandths of walks and recruits at λ = 0.99, against `more_turned` (+0.86 ± 0.17 over `more_third`): by the table it should lose 0.15 ± 0.12.
+
+- *-0.35 or better,* so 60% of what the sweep adds for half of its time, and the results alone do not speak against it by two of their errors: every further sweep over stored games is made so.
+- *under that:* out.
+
+Besides, not deciding: whether its words on decided boards drift away from the results, since it learns nothing there any more.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:

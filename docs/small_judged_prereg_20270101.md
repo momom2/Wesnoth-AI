@@ -80,6 +80,16 @@ What the long teaching should use is tried before it, each against the control's
 
 *The order before, for the record.* **The order of what comes before the line** (05:05 on January 1). Each of these trials costs the card an hour, as much as one and a half of the line's rounds, so the ones of least promise now wait behind its first rounds: the judge taught with steps three times as long (+0.3 ± 0.3 foreseen), its second natural step (+0.1 ± 0.2), and the second half of the test of whose decisions measure a step. Before the line stay: the judge that keeps its units' rows, the panel, and the teaching on the matches' games. The judge of the line reads each round's games from both ends of their boards (branch `feature/judge-both-ends`), which told 15% more of a walk and 10% more of a recruit for some three minutes more a round.
 
+**The judge after the simple loop's early rounds** (read at 17:28 on January 1, written at 17:39). It has learned from the first 58 sets of the long teaching, 59,392 games of rounds 1 to 464, whose players were weaker and of other habits. What it tells of walks and recruits, in thousandths, on `like_06` and this line's second round (3,200 games that neither judge has learned from):
+
+| | λ = 0.95 | 0.98 | **0.99** | 1, the results alone |
+|---|---|---|---|---|
+| `more_turned`, from which it began | 5.48 ± 0.25 | 4.79 ± 0.35 | 4.25 ± 0.46 | 3.19 ± 1.07 |
+| after the early rounds | 5.24 ± 0.26 | 5.27 ± 0.36 | **5.17 ± 0.47** | 4.81 ± 1.05 |
+| difference | -0.24 ± 0.21 | +0.47 ± 0.30 | **+0.92 ± 0.41** | +1.62 ± 0.95 |
+
+So the early games were worth their time, and by the rule of 10:12 the teaching goes on in its order. At λ = 0.95 it looks no better: there the target is mostly `more_turned`'s own word a few moves on, which shares that judge's habits, and this is why the number at 0.99 decides. It gained most where the word had been quiet (+1.77 ± 0.87 in the quietest fifth of the choices) and where it had been wildest (+2.26 ± 1.14). One judge and 3,200 games: the curve over all 199,200 games says more.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
