@@ -1109,6 +1109,18 @@ What limits a line now is what its judge sees: a round's gain goes as what it te
 
 *Forecast:* +0.5 ± 0.35.
 
+*Changed before it ran* (08:37 and 08:23): the sweep makes a third of the readings, others than the first did, as the judge it starts from (`more_third`) learned from a third; the test is the 7,200 games, and the number that decides is that of all the moves, +0.35 and two standard errors.
+
+**Taken** (read at 10:38 on January 1; 19.5 minutes of the card). Thousandths of the game's result that the words tell:
+
+| | one sweep | and one from the other ends | difference |
+|---|---|---|---|
+| walks (766,714) | 4.67 | 5.17 | +0.50 ± 0.12 |
+| recruits (105,159) | 7.56 | 7.90 | +0.34 ± 0.20 |
+| both | 5.04 | **5.53** | **+0.49 ± 0.11** |
+
+On the newest games alone, the line's first round, +0.56 ± 0.17. What it tells is a fifth more when squared. The same games had added some 0.85 when they were new and read by a third, so a game's second visit teaches about six tenths of its first, and costs no play. From here on the judge learns from every game at both ends: a line's rounds with two sweeps (`--critic-sweeps 2`), and the stored games a second time once the long teaching has gone over them as they lie.
+
 ### A game learned from by a third of its readings (registered on January 1 at 08:37, before it ran)
 
 The judge learns from the board before every decision of a game and after every turn, some 450 readings. Two in a row differ by one move, and they are taught nearly the same: a return looks some 20 decisions ahead, so what it holds of chance is 0.95 correlated from one decision to the next. Where a unit stands or whose a village is stays so for many decisions, and what a game tells of its worth does not grow with the number of readings in between. (For noise of that correlation the mean over a stretch is as exact from every third reading as from all.) What lasts for a decision or two would be learned from fewer examples. And each reading costs a row for every unit. By the rows, on 20 games in the form with the map near units and without the recruits that stay as they are:
