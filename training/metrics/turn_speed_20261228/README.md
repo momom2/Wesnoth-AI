@@ -188,6 +188,10 @@ On the card, 128 games with their drawn boards (57,852 decisions):
 So the card's own time is most of it, and the sending was a smaller brake than the profile of the main process alone had suggested. 8 to 10 s a round.
 
 **3. Sums that waited for the card.** `torch.segment_reduce` checks the counts it is given by reading two numbers back, so the program stood still at each sum of a table's rows (`wesnoth_ai/tables.py`) until the card had done all before it: 5.6 to 7.5 s of a product's 8 to 10. With `offsets=` and `unsafe=True` there is no such check. A product takes 7.05, 9.03 and 7.59 s in place of 7.78, 10.25 and 8.33; a group of the gradient 1% less, with the same bits.
+**Two more looks that gave little** (January 1).
+- *How a program ends.* The judge's program is gone 1.7 s after its last word, 1.5 s when it leaves at once without taking itself apart. Nothing to gain.
+- *The judge without the hidden neurons that it never uses* (57 to 65% of its hidden width is left, its words the same to 0.8 thousandths): it reads a game with its drawn moves in 0.123 s for 0.137 s, and learns from one in 0.172 s for 0.189 s. A tenth; not used yet.
+
 *Found beside it:* what a program launches does not reach the card at once. Forty products of matrices had not begun 0.7 s after they were launched; Windows' runtime gathers launches until something asks for a result. `torch.cuda.current_stream().query()` sends them off without waiting (8 ms for the forty). The sums do that, so that the card gets its work in the same short stretches as before, when the check's reading sent it.
 
 **4. A part started early was in the way of the one just begun.** The next part's program starts at the same moment as the part before it gets the card, and the imports of its ten worker processes filled all twelve threads for eight seconds, in which the judge waited 12 to 14 s for its first games. A tool started early now gives way for 25 s before it starts processes of its own (`give_way` in `tools/early.py`).

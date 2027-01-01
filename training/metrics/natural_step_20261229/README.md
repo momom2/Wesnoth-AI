@@ -488,6 +488,22 @@ needs: it is taken again only if its KL misses 0.0015 by more than a factor of 2
 So a fifth of the rows is taken. The products cost half of what they did, and their errors stay some thirty times under what the choice of the 16 game-sides makes. Moving half of the
 game-sides the other way, which would take the next order out, is not worth its code.
 
+### How many products pay (read on January 1, 01:34 to 01:56)
+
+The like lesson of 800 games of `pi_0006`, halved by games. Each half's natural step after every product, and what the other half's lesson promises along it (Elo a root nat, the mean of both halves): the signal that a step holds, free of its own games' luck. Times with the network, the games and the kernels at hand.
+
+| products | over 32 game-sides each | over 16 | over 64 |
+|---|---|---|---|
+| 1 | 93 in 17 s | 93 in 5 s | 93 in 23 s |
+| 2 | 131 in 28 s | 130 in 11 s | 133 in 42 s |
+| 4 | 153 in 49 s | 143 in 20 s | 153 in 85 s |
+| 5 | **156 in 59 s** | 145 in 26 s | 158 in 112 s |
+| 10 | 156 in 118 s | 157 in 52 s | |
+| 20 | | 161 in 107 s | |
+
+**Five products give what ten give**, in half the time: a minute less a round of 500 games, a twelfth of it. The rest of the way to the exact step is under the noise of the games' gradient. A round of more games has less of that noise and can use more products.
+The first product alone holds a third of the gain that there is (gains go with the square). The metric that the pass's groups tell is what the solver begins from, so this is how much better the exact matrix is than that one.
+
 ## Whose decisions the step is measured on (registered 2026-12-31, 06:03, amended at 06:07, before the test's first pass)
 
 The step is the one that gains most by the round's gradient for a given KL, and that KL is a mean over decisions: whose? The pass
