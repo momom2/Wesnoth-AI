@@ -285,6 +285,44 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         _args(tmp_path, "--settled", str(taught / "critic.pt"))                 # without a natural step there is nothing to leave it out of
 
 
+class KeepsMemories(FakeTools):
+    """A play that leaves the memories of each of its games beside it, as the true one does."""
+
+    def __call__(self, out, name, cmd, *args, **kw):
+        rc = super().__call__(out, name, cmd, *args, **kw)
+        if "--log-memories" in cmd:
+            for game in list(Path(_flag(cmd, "--outdir")).glob("game_*.json")):
+                game.with_suffix(".side1.memory.npy").write_bytes(b"rows")
+        return rc
+
+
+def test_the_critic_learns_first_from_games_of_its_own(tmp_path):
+    """Under --judge-games the first of a round's games against itself stand apart, without their memories, once they are
+    played: the critic learns from them before it reads the others, and the pass reads those others alone. A critic cut short
+    finds them where they are."""
+    taught = tmp_path / "taught"
+    taught.mkdir()
+    (taught / "critic.pt").write_text("a critic", encoding="utf-8")
+    options = ("--max-rounds", "1", "--critic", str(taught), "--judge-games", "3", "--played-memories")
+    fake = KeepsMemories(fail={"round 1 critic": 1, "round 1 pass": 1})
+    for left in ("critic", "pass"):
+        with pytest.raises(sl.RunFailed, match=left):
+            _loop(tmp_path, fake, *options).run()
+        (tmp_path / "run" / "STOP").unlink()
+        d, seed = tmp_path / "run" / "round_0001", sl.round_seeds(1)["self"]
+        assert sorted(p.name for p in (d / "games_first").iterdir()) == [f"game_x_{seed + i}.json" for i in range(3)]
+        own = [f"game_x_{seed + i}" for i in range(3, GAMES - PAST)]
+        assert sorted(p.name for p in (d / "games_self").iterdir()) == sorted(f"{n}{end}" for n in own for end in (".json", ".side1.memory.npy"))
+    calls, dirs = dict(fake.calls), [str(d / "games_self"), str(d / "games_past")]
+    both = ",".join(dirs)
+    assert calls["round 1 critic"][-3:] == [f"first={d / 'games_first'}", f"read:games={both}", f"taught={both}"]
+    at = calls["round 1 pass"].index("--games")
+    assert calls["round 1 pass"][at + 1:at + 4] == [*dirs, "--out"]
+    for refused in (("--judge-games", "3"), ("--critic", str(taught), "--judge-games", str(GAMES - PAST))):
+        with pytest.raises(SystemExit):
+            _args(tmp_path, *refused)
+
+
 def test_a_run_can_begin_with_the_past_of_earlier_ones(tmp_path):
     """The networks of --past-from are past selves from round 1 on, numbered
     past this run's rounds, and the file is read at the first start alone."""

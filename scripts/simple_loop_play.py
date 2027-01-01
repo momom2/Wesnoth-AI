@@ -112,6 +112,16 @@ def at_once(sets: List[List[str]]) -> List[str]:
     return cmd
 
 
+def set_apart(games: Path, below: int, to: Path) -> None:
+    """Move the games in `games` whose seeds lie under `below` to the folder
+    `to`, without the memories of their decisions, which a pass alone reads.
+    One cut short is finished by the next."""
+    to.mkdir(exist_ok=True)
+    for p in games.glob("game_*"):
+        if int(p.name.split(".")[0].rsplit("_", 1)[1]) < below:
+            p.unlink() if ".memory.npy" in p.name else p.replace(to / p.name)
+
+
 def _outcomes(d: Path) -> Dict[Path, Optional[str]]:
     """The outcome of each result file in `d` that reads."""
     out = {}

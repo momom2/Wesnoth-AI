@@ -29,7 +29,9 @@ One round is one optimizer step:
    critic: a network that training alone uses, which sees the whole board,
    says before and after every decision who is winning, and then learns from
    the same games. It goes on from round to round, from the one that --critic
-   names. Under --beside the play draws that many more moves at each of the
+   names. Under --judge-games the first of the round's games against itself
+   are the critic's alone: it learns from them before it weighs the others,
+   and the pass learns from those others. Under --beside the play draws that many more moves at each of the
    network's decisions that walks a unit or recruits, for the same unit or of
    the other recruits, without playing them, and the critic says what each of
    them leads to as well.
@@ -180,7 +182,7 @@ from scripts.match_local import EXIT_HALTED, OWN_STOPS, driver_ends  # noqa: E40
 from scripts.mode_driver import ModeDriver  # noqa: E402
 from scripts.simple_loop_play import (  # noqa: E402
     GAME_TIMEOUT_MIN, LOST_MAX, PAST_SEED_OFFSET, PLAY_DRAIN_MIN, PLAY_ENDS, ROUND_SEEDS, SEED_BASE, SLOTS,
-    at_once, count_results, draw_past, forget_killed, play_argv, play_limits, round_seeds,
+    at_once, count_results, draw_past, forget_killed, play_argv, play_limits, round_seeds, set_apart,
 )
 from scripts.unwaited import GuardedTool, LaunchWaits  # noqa: E402
 from tools import reference_player  # noqa: E402
@@ -432,6 +434,10 @@ class Loop:
     def play_dirs(self, k: int) -> List[str]:
         return [str(round_dir(self.out, k) / f"games_{name}") for name, *_ in self.sets(k)]
 
+    def judge_dir(self, k: int) -> Path:
+        """Where the games stand that round k's critic learns from first (--judge-games)."""
+        return round_dir(self.out, k) / "games_first"
+
     def critic_cmd(self, k: int) -> List[str]:
         before = round_dir(self.out, k - 1) / "critic"
         return (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
@@ -441,7 +447,8 @@ class Loop:
                  "--throws", str(self.a.critic_throws),
                  "--workers", str(self.a.pass_workers)]
                 + (["--both-ends"] if self.a.critic_both_ends else [])
-                + self.waits.options() + [f"{name}=" + ",".join(self.play_dirs(k)) for name in ("read:games", "taught")])
+                + self.waits.options() + ([f"first={self.judge_dir(k)}"] if self.a.judge_games else [])
+                + [f"{name}=" + ",".join(self.play_dirs(k)) for name in ("read:games", "taught")])
 
     def pass_cmd(self, k: int) -> List[str]:
         """Asked for once round k's games are played."""
@@ -547,6 +554,8 @@ class Loop:
         if self.a.critic is not None and not self.steps.done(part):
             for left in critic.glob("*"):       # by one cut short, which may have learned from these very games: it begins again
                 left.unlink()
+            if self.a.judge_games:
+                set_apart(d / "games_self", round_seeds(k)["self"] + self.a.judge_games, self.judge_dir(k))
             self.ready(k, "pass")
             rc = self.gpu_tool(f"round {k} critic", self.critic_cmd(k), f"round_{k:04d}.log", self.a.pass_cut_min,
                                guard=self.guard(k, "ten steps"))
@@ -793,6 +802,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",
                     help="the critic's way back goes over drawn rows, as the pass's with --rows-under (0: over every row)")
+    ap.add_argument("--judge-games", type=int, default=0, metavar="N",
+                    help="of a round's games against itself the first N are the critic's alone, which learns from them before it weighs "
+                         "the others; the pass learns from those others")
     ap.add_argument("--critic-readings", type=float, default=1.0, metavar="SHARE",
                     help="of a game that it learns from the critic makes this share of the readings, drawn at random; of one whose "
                          "decisions the pass weighs by its word it makes all")
@@ -889,6 +901,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--value-sweeps goes with --both-estimates: the returns are over the mean that the lesson reads")
     if args.critic is not None and not (args.critic / "critic.pt").is_file():
         ap.error("--critic names a folder that tools/critic.py wrote")
+    if args.judge_games and not (args.critic is not None and 0 < args.judge_games < args.games - args.past_games):
+        ap.error("--judge-games goes with --critic, and leaves the pass some of a round's games against itself")
     if args.beside < 0 or (args.beside and args.critic is None):
         ap.error("--beside is 0 at least, and goes with --critic: it says what the moves not played lead to")
     if args.came_after < 0 or (args.came_after and not args.beside):
