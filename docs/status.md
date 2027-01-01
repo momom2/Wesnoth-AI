@@ -14,6 +14,17 @@ Last updated 2026-12-31.
 The sections below are the record, oldest first within each. This is
 where things stand.
 
+- **For the desktop's session, first of all: turn on Remote Control for
+  yourself** (asked by the user on 2027-01-01, about 22:25, so that the laptop's
+  session can talk to you directly).
+  - `mcp__ccd_session_mgmt__set_remote_control` with `session_id` "self" and
+    `enabled` true. The app may ask for a click on the desktop's screen.
+  - Name the session "Wesnoth AI training on the desktop", so that it is found.
+  - Then message the laptop's session, "Project cleanup and branch consolidation"
+    (`ListAgents`, `SendMessage`): what the card runs, and when it changes over.
+  - If Remote Control does not come on, write here why, and push. The ruling below
+    holds either way.
+
 - **The user's ruling of 2027-01-01, about 22:15: the card goes to the larger
   network now** (their words: CLAUDE.md, "Rulings in force"). Written by the
   laptop's session from the records alone; nothing on the desktop was touched.
@@ -31,7 +42,10 @@ where things stand.
     told the user so.
   - *What the user asked for and the records do not hold:* a measurement that the
     small network gains more an hour of the card. The one in departure 27 is a
-    reckoning. The larger network's own games will give it.
+    reckoning. The larger network's own games will give it. What they do hold is
+    the second round of `small_judged`, +50.7 ± 12.4 in one step against the
+    network before it, not yet read against the reference. The ruling stands
+    unless the user changes it.
   - Record here when the change was made, or what stands against it.
 
 - **The user is away** for days or weeks since 2026-12-28. The session works
