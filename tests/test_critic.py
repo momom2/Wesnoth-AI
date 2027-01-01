@@ -48,6 +48,20 @@ def _critic(ck=None, **config):
     return Critic(ck or _suite().ck, CPU, CriticConfig(**{"step_games": 2, **config}))
 
 
+def test_a_critic_has_as_many_memory_rows_as_its_checkpoint():
+    from tools.critic import open_game
+    s = _suite()
+    few = {**s.ck, "memory_slots": 8, "model_state": {n: x[:8] if n in ("slot_memory.initial", "slot_memory.slot_embed.weight") else x
+                                                      for n, x in s.ck["model_state"].items()}}
+    whole, cut = _critic(), _critic(few)
+    turns = open_game(s.paths[0], s.ck, beside=False).turns[:3]
+    with torch.no_grad():
+        all_rows = whole.logits(turns)
+        whole.model.memory_slots = 8
+        torch.testing.assert_close(cut.logits(turns), whole.logits(turns))
+    assert not torch.allclose(cut.logits(turns), all_rows)
+
+
 def test_an_open_view_shows_every_unit_and_the_other_faction_and_leaves_the_game_alone():
     from tools.critic import open_view
     from tools.pg_positions import read_record, replayed

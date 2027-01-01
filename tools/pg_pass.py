@@ -170,7 +170,7 @@ def network_of(ck: Dict, device: torch.device):
                                    unit_row_version=structure["unit_row_version"],
                                    weapon_target=structure["weapon_target"],
                                    attention_distance=structure["attention_distance"],
-                                   turn_form=structure["turn_form"])
+                                   turn_form=structure["turn_form"], memory_slots=len(ck["model_state"]["slot_memory.initial"]))
     model.load_state_dict(ck["model_state"])
     encoder.load_state_dict(ck["encoder_state"])
     model.fold_biases = False
