@@ -220,3 +220,14 @@ start or a tuned temperature. Gains here will be slow whatever the method.
   https://arxiv.org/abs/2309.16588): without some of them a transformer keeps its notes
   in patches that matter little. *Here:* far hexes left out of the judge's map cost it
   nothing once it had learned without them; before that, they did.
+- **A critic whose advice has been followed** (asked on 2027-01-01, since here the true
+  share of the judge's words falls from 0.66 to 0.40 along a line while they stay as
+  large). No paper found that measures it, nor one that divides a round's games between a
+  critic and a player in a game. Nearest:
+  - *Which states to play on from* (FOCUS, https://arxiv.org/abs/2610.35801): new
+    continuations start where few outcomes were seen and the critic's expected error is
+    large; 56.5 on its benchmark where a random choice gives 52.7. *Here:* a way to make
+    a judge's further games worth more than whole new ones, not tried.
+  - *Self-play without a model or search* (KLENT, https://arxiv.org/html/2602.10894v1):
+    returns at λ = 0.88 a move with a pull towards the last policy; one step ahead and
+    whole games both do worse. The player's second lesson here stands at 0.87.
