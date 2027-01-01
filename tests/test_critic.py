@@ -6,6 +6,7 @@ import dataclasses
 import functools
 import json
 import os
+import random
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -177,9 +178,24 @@ def test_a_game_read_in_part_shows_some_of_its_boards_as_they_were(monkeypatch):
             for raw, moment in zip(turn.raws, at, strict=True):
                 _same_rows(raw, every.raws[moment])
         assert 0.2 < sum(map(len, part.places)) / sum(part.spans) < 0.6
-        assert [x.tolist() for x in part.places] != [x.tolist() for x in other.places]
+        assert [x.tolist() for x in part.places] == [x.tolist() for x in other.places]       # the sweep says which, not the end
     with pytest.raises(ValueError, match="read whole"):
         open_game(path, s.ck, share=0.4)
+
+
+def test_each_sweep_over_a_game_reads_other_moments_until_all_are_read():
+    """A moment that is read twice is one that a turn without any other lends."""
+    from tools.critic import _read_at, open_game
+    s, spans = _suite(), [1, 2, 9, 40]
+    for sweeps, share in ((3, 1 / 3), (4, 0.25)):
+        each = [_read_at(spans, share, random.Random("a game"), sweep) for sweep in range(sweeps + 1)]
+        for n, *places in zip(spans, *each, strict=True):
+            assert all(len(x) and (np.diff(x) > 0).all() for x in places) and set(np.concatenate(places[:-1]).tolist()) == set(range(n))
+            assert places[-1].tolist() == places[0].tolist()                                 # and then from the start again
+            if n == 40:
+                assert sum(map(len, places[:-1])) == n
+    first, second = ([x.tolist() for x in open_game(s.paths[0], s.ck, beside=False, share=0.4, sweep=k).places] for k in range(2))
+    assert first != second
 
 
 def _returns(v: np.ndarray, z: float, lam: float, at: np.ndarray, end: int) -> np.ndarray:
@@ -396,10 +412,15 @@ def test_a_second_sweep_teaches_from_the_boards_other_ends(tmp_path, monkeypatch
         np.testing.assert_allclose(x, y, atol=1e-5)
     assert (da - db).norm() < 1e-4 * da.norm() < (da - dc).norm()
     source, asked = program.games_in_order, []
-    monkeypatch.setattr(program, "games_in_order", lambda *a, **how: asked.append((how["beside"], how["both_ends"])) or source(*a, **how))
+    monkeypatch.setattr(program, "games_in_order", lambda *a, **how: asked.append((how["beside"], how["both_ends"], how["sweep"]))
+                        or source(*a, **how))
     program.main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--both-ends",
                   "--sweeps", "3", "--games", "1", f"read:one={s.paths[0].parent}", f"two={s.paths[0].parent}"])
-    assert asked == [(True, True), (False, False), (False, True), (False, False)]
+    assert asked == [(True, True, 0), (False, False, 0), (False, True, 1), (False, False, 2)]
+    asked.clear()
+    program.main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--both-ends",
+                  "--sweeps", "2", "--sweeps-before", "3", "--games", "1", f"again={s.paths[0].parent}"])
+    assert asked == [(False, True, 3), (False, False, 4)]
 
 
 @pytest.mark.parametrize("axes", (False, True))
