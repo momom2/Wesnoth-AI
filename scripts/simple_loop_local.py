@@ -440,7 +440,7 @@ class Loop:
                  "--readings", str(self.a.critic_readings), "--sweeps", str(self.a.critic_sweeps),
                  "--throws", str(self.a.critic_throws),
                  "--workers", str(self.a.pass_workers)]
-                + (["--both-ends"] if self.a.critic_both_ends else [])
+                + (["--both-ends"] if self.a.critic_both_ends else []) + (["--doubt"] if self.a.critic_doubt else [])
                 + self.waits.options() + [f"{name}=" + ",".join(self.play_dirs(k)) for name in ("read:games", "taught")])
 
     def pass_cmd(self, k: int) -> List[str]:
@@ -799,6 +799,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--critic-throws", type=int, default=0, metavar="N",
                     help="each fight's dice are thrown so many times more, and the critic's returns, and its word right after a fight, "
                          "leave their luck out (0: as they fell)")
+    ap.add_argument("--critic-doubt", action="store_true",
+                    help="the critic also learns how far the returns stray from its word in each state, and the quieter ones teach it "
+                         "more")
     ap.add_argument("--critic-both-ends", action="store_true",
                     help="the critic reads the round's games from both ends of their boards, and a word is the mean of the two; of its "
                          "sweeps over them every second one is from the other ends")
