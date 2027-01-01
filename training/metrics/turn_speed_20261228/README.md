@@ -244,3 +244,28 @@ The first is taken. On the same 96 games as above, and with the judge that lacks
 | as before | 2.38 | 127.9 ms a game | 94.1 |
 | **recruits once, no end row** | 2.09 | **115.1** | **81.2** |
 | and 65% of the hidden neurons | 2.09 | 103.2 | 71.4 |
+
+## Where the policy's pass spends its time (January 1, 2027)
+
+The pass of the small network with the newest lesson (like moves and what came after, drawn rows), six groups of 32 streams from `like_06`, 47,450 decisions at 145.9 rows each, 755 forwards. By itself it takes **0.984 ms a decision**. With each launch waited for, ms a decision:
+
+| | ms |
+|---|---|
+| the attention forward | 0.129 |
+| its way back, the keys' and the queries' | 0.128 + 0.089 |
+| the layers' products forward | 0.196 |
+| their way back, over drawn rows | 0.109 |
+| the weights' gradients | 0.137 |
+| the norms | 0.063 |
+| drawing the rows | 0.044 |
+| **the kernels together** | **0.895** |
+
+Two fifths of it is attention, a third the products. Around the kernels: a batch built and sent 0.050, the embedding 0.034, the heads 0.030. The most of the card that it held was 1.2 GB.
+
+**Turns drawn by their lesson: looked at, not built.** A turn's part of the gradient is as large as the weights of its decisions, and these are very uneven: half of the side-turns of a round of 2,400 games (73,992 of them, 14.2 decisions each) hold 94% of the weights' squares. On 93 turns walked alone the weights tell the size of a turn's own gradient very well (their logarithms correlate at 0.975), and what a turn hands back to the one before it through the memory is only 0.3 to 1.2% of the gradient's square. So turns could be drawn by their weights, each weighed by one over its chance:
+
+| share of the rows walked | 1 | 0.7 | 0.6 | 0.5 | 0.4 |
+|---|---|---|---|---|---|
+| the gradient's variance | 1.00 | 1.00 | 1.08 | 1.32 | 1.72 |
+
+But the way back already goes over drawn rows, so a turn of little weight costs 0.63 of the mean one, not 1. At 0.6 of the rows the pass would take three quarters of its time for 8% more variance, and variance times the whole round's time comes to 0.97 of today's. That is not worth the new parts. For the larger network's own games, where the pass is nearly the whole round, it would be about 0.9 and may be looked at again.

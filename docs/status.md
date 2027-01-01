@@ -202,7 +202,9 @@ where things stand.
     takes a fifth less time: taken (0.91.0, `--hexes-near 1`). Its forwards are filled with turns whatever games they are of,
     which takes another 6% off its learning (0.92.0, `training/metrics/turn_speed_20261228/README.md`). A side's recruits are
     read once and a turn's end has no row: 10% less again, and 14% less in reading (0.93.0). Steps three times as long teach it
-    no more (+0.07 ± 0.20 on fresh games).
+    no more (+0.07 ± 0.20 on fresh games), nor does a second lesson on what becomes of units and villages (-0.07 ± 0.13). Of a
+    game it now learns from a third of its readings, drawn at random: four fifths of what all of them teach, in less than half
+    the time.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

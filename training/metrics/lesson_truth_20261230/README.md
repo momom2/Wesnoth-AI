@@ -782,6 +782,16 @@ If both this and the changes are taken, the judge learns by both from then on, o
 
 *The run:* the control's 21,000 games from the same judge in the same order, in the form and at the rate that the two trials before it leave, then the same 4,800 games. *Taken* if it tells more of the walks by two standard errors of the difference and no less of the recruits, by the mean of both judges' later words (λ 0.95). *Forecast:* +0.1 ± 0.4 thousandths on the walks. If it is taken the judge goes on with this lesson in the long teaching and in the line.
 
+**Not taken** (read at 10:02 on January 1, over the 7,200 games and against `more_third`, by the one number as 0.92.2 set it: two standard errors more were asked). Thousandths of the game's result that the words tell:
+
+| | the results alone | with units and villages | difference |
+|---|---|---|---|
+| walks (766,714) | 4.63 | 4.56 | -0.08 ± 0.15 |
+| recruits (105,159) | 7.53 | 7.54 | 0.00 ± 0.18 |
+| both | 5.00 | 4.93 | **-0.07 ± 0.13** |
+
+The lesson itself was learned (its cross-entropy fell from 0.76 to 0.44 in the 21 sets), a set took a sixth longer, and the squared error on the results stayed where it was. So knowing what becomes of a board's parts is not what the judge lacks. KataGo's gain from such targets came in networks that began with nothing; this one began with what some 80,000 games had taught it. The code stays on its branch (`feature/judge-learns-parts`), unmerged.
+
 ### The judge learns at a rate that falls (registered on December 31 at 14:48, before its run)
 
 **Why.** The rate of 3e-5 was chosen by the squared error after 1,000 games, where 1e-4 stood 0.006 worse after a rough start without a warm-up. Since then two things were learned: the squared error says little about how well a judge tells moves apart, and the average of the judge's weights over 100 steps reads no better than the last
