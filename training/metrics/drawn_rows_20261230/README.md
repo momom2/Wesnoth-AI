@@ -108,3 +108,19 @@ Since 0.78.0 two of the layers' products skip the hidden neurons that are off: 4
 | 48,000, twice the group | 12,000 | 0.788 | 3,826 |
 
 So those operations cost the card by their rows, not by their number. (One reading, 36,000 rows with twice the group and parts of 12,000, was 1.036 ms; its neighbours were not, and it was not looked into.) The code is not in main; it stays under the tag `archive/trunk-parts`.
+
+## In the larger network's copying (read on January 1, 2027, 18:10 to 18:14)
+
+`tools/pg_teach.py --rows-under LENGTH` (0.101.0). The larger network as it starts its teaching in the turn form, the newest small network beside it as the teacher, reading every turn from both ends of the board; two groups of game-sides (1,292 and 727 decisions), the same for every length:
+
+| length | ms a decision | rows that went on, of each group | the draw's squared error, of the group's squared gradient |
+|---|---|---|---|
+| every row | 22.5 | 1, 1 | |
+| 0.002 | 19.8 | 0.68, 0.81 | 0.0000 |
+| 0.006 | 18.0 | 0.50, 0.63 | 0.0003 |
+| **0.02** | **15.8** | 0.31, 0.40 | 0.0027 |
+
+- The groups' own noise, by how far the two lie apart, is 0.30 of the squared gradient. So at 0.02 the draw adds 1% to it. **The copying takes 0.02.** The sums along the exact gradient are right (1.002 and 1.006 of it).
+- That is 1.42 times as fast, and not the 2 to 3 times that I had reckoned: with no row going back a decision would still cost some 12 ms, for the larger network's way forward and the teacher's two readings. A thousand steps of 760 to 900 decisions take some 3.6 hours.
+- The card held 4.0 GB at the most, with and without the draw.
+- Read at the start of the teaching only, 1.8 nats from the teacher. As the distance falls the rows' gradients grow shorter, and the length, which is a fixed one, lets fewer of them go on.

@@ -368,6 +368,11 @@ def test_taught_whole_laws_a_step_is_the_gradient_of_the_kls(taught, several):
     assert abs(own["law_kl"]) < 1e-6 and abs(own["value_law_kl"]) < 1e-6
 
 
+def test_a_teaching_that_should_draw_rows_says_so_where_the_kernels_do_not_run(taught, tmp_path):
+    with pytest.raises(RuntimeError, match="no row was drawn"):
+        _teach(taught, tmp_path / "drawn", "--steps", "1", "--rows-under", "1e-3")
+
+
 def test_the_teaching_of_whole_laws_goes_on_where_it_stopped_and_keeps_its_teacher(taught, tmp_path):
     from tools.eval_provenance import file_sha256
     _, teacher, _ = taught

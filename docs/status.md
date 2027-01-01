@@ -240,7 +240,8 @@ where things stand.
     layer carry next to nothing of the gradient, so on the way back each layer goes over rows drawn by the length of theirs,
     each weighted by one over its chance: the gradient is right on average. At the length chosen 27% of the rows are kept, a pass
     takes 1.75 times as many decisions a second, 1.96 times with the narrower network, and the draw adds 1.5% to the
-    gradient's noise. The next line takes it up too.
+    gradient's noise. The next line takes it up too. The larger network's copying can do the same (0.101.0,
+    `tools/pg_teach.py --rows-under 0.02`): 15.8 ms a decision for 22.5, for 1% more noise.
   - **Two of the layers' products skip the hidden neurons that are off** (0.78.0, `training/metrics/products_on_20261230/README.md`). In a row 2 to 6%
     of them are on; a wave of six rows reads only those that one of its rows needs. Alone the two take 0.46 and 0.54 of their time, with the
     same results to the bit; the server answers 8 to 9% more decisions a second, the pass learns from 4 to 10% more.
