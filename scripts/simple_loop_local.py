@@ -865,8 +865,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
                  f"test read PASS on")
     if not 0 <= args.past_games < args.games or args.match_every < 1 or args.match_games < 1:
         ap.error("--past-games must lie in 0..games-1, --match-every and --match-games be positive")
-    if args.games > PAST_SEED_OFFSET or args.past_games > ROUND_SEEDS - PAST_SEED_OFFSET:
-        ap.error(f"a round's games must fit its seeds ({PAST_SEED_OFFSET} and {ROUND_SEEDS - PAST_SEED_OFFSET})")
+    if args.games - args.past_games > PAST_SEED_OFFSET or args.past_games > ROUND_SEEDS - PAST_SEED_OFFSET:
+        ap.error(f"a round's games must fit its seeds ({PAST_SEED_OFFSET} of self-play and {ROUND_SEEDS - PAST_SEED_OFFSET} against its past)")
     if not args.lr > 0:
         ap.error("--lr must be positive")
     if not (0.0 <= args.lam <= 1.0 and 0.0 <= args.value_lam <= 1.0) or args.value_sweeps < 0:

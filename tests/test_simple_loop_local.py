@@ -629,6 +629,11 @@ def test_another_configuration_is_refused_and_the_rate_lambda_and_games_may_chan
         sl.main(base + ["--lr", "1e-5"])
     (tmp_path / "run" / "STOP").write_text("asked\n", encoding="utf-16")          # as PowerShell's `>` writes it
     assert sl.main(base + ["--lr", "1e-5"]) == sl.EXIT_STOP
+    # A round's games against itself and those against its past have 2,000 seeds each.
+    assert sl.parse_args(base + ["--lr", "1e-5", "--games", "2400", "--past-games", "400"]).games == 2400
+    for games, past in (("2401", "400"), ("2001", "0"), ("4001", "2001")):
+        with pytest.raises(SystemExit):
+            sl.parse_args(base + ["--lr", "1e-5", "--games", games, "--past-games", past])
 
 
 def _declared(tool: str) -> set:
