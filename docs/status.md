@@ -273,7 +273,8 @@ where things stand.
     estimates say (the loop's `--stop-after 2000`; `training/metrics/decided_games_20261229/README.md`, "Games without an end"): 9 of a
     round's 500 games had gone on to the simulator's limit and held up its play. And the ways that matches have settled leave a natural
     step by products from a quarter of its game-sides, some 40 s less of a round's 700 by reckoning. The line `small_judged` takes both
-    from its fifth round on.
+    from its fifth round on. A game opens for the judge in three quarters of the time (0.103.1): the hexes near a changed unit are
+    marked on a grid, and a walk's way is asked of the Rust core for that one unit.
   - **Four waits less inside a round** (0.88.0, 2027-01-01, the same README, "Where a round still waits"). The natural step uses the
     games that the pass has at hand (some 20 s a round); games come between the processes in few pieces (8 to 10 s); the sums of a
     table's rows no longer wait for the card (a tenth of each product); a tool started early leaves the processor to the part that

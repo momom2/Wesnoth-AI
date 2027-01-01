@@ -1388,14 +1388,6 @@ class WesnothSim:
                     "tools/pathfind_sim.py). Pass (start_hex, "
                     "target_hex)."
                 )
-            mover = next(
-                (u for u in self.gs.map.units
-                 if u.position.x == start.x and u.position.y == start.y
-                 and u.side == self.current_side),
-                None,
-            )
-            if mover is None:
-                return None, None
             # Plan the route from the ACTING SIDE'S OBSERVABLE state
             # -- the same knowledge the legality mask used to offer
             # this target, and the same knowledge Wesnoth's client
@@ -1403,13 +1395,13 @@ class WesnothSim:
             # get_route). Hidden units neither block nor ZoC here;
             # they resolve at execution (the core's move: blocked /
             # ambush truncation).
-            from tools.pathfind_sim import (
-                ReachContext, unit_reach, route_to)
-            ctx = ReachContext.for_side(
-                self.gs, self.current_side, exclude_unit=mover)
-            reach = unit_reach(mover, self.gs, ctx)
+            from tools.pathfind_sim import walk_to
             tpos = (target.x, target.y)
-            if tpos not in reach.landable:
+            planned = walk_to(self.core, self.current_side, (start.x, start.y), tpos)
+            if planned is None:
+                return None, None
+            mover, moves, path = planned
+            if path is None:
                 # On a LIVE sim this would mean mask and sim disagree
                 # -- a contract bug, loud WARNING (fuzz-verified
                 # 2026-08-17: 0 live rejections in 11,294 random
@@ -1423,14 +1415,13 @@ class WesnothSim:
                 # DEBUG.
                 (log.debug if self._is_search_fork else log.warning)(
                     f"sim: move target {tpos} not landable for "
-                    f"{mover.id}@{(start.x, start.y)} "
-                    f"(mp={mover.current_moves}); "
+                    f"{mover}@{(start.x, start.y)} "
+                    f"(mp={moves}); "
                     + ("search-fork chance divergence"
                        if self._is_search_fork else
                        "mask/sim reachability disagreement")
                     + " -- re-deciding")
                 return ["__reject_action__"], None
-            path = route_to(reach, tpos)
             cmd_move = ["move",
                         [p[0] for p in path],
                         [p[1] for p in path],

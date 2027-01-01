@@ -26,8 +26,9 @@ def test_reach_after_a_terrain_change_names_the_core_hexes():
     were mapped through the view's order, named other hexes, and the
     simulator refused the moves the legality mask offered from turn 4.
     Every landable hex of every side-1 unit is reached by its planned
-    route on a fork of the core."""
-    from tools.pathfind_sim import ReachContext, route_to, unit_reach
+    route on a fork of the core, and the route of a single order is that
+    one (`walk_to`)."""
+    from tools.pathfind_sim import ReachContext, route_to, unit_reach, walk_to
     from tools.wesnoth_sim import WesnothSim
     from wesnoth_ai.rules import scenario_pool as sp
     seed = next(s for s in range(10_000)
@@ -47,6 +48,10 @@ def test_reach_after_a_terrain_change_names_the_core_hexes():
         ctx = ReachContext.for_side(view, 1, exclude_unit=u)
         assert ctx.core is cs
         reach = unit_reach(u, view, ctx)
+        start = (u.position.x, u.position.y)
+        for target in core_order + [(-1, 0)]:
+            assert walk_to(cs, 1, start, target) == (u.id, u.current_moves, route_to(reach, target) if target in reach.landable else None)
+        assert walk_to(cs, 2, start, core_order[0]) is None
         for target in sorted(reach.landable):
             path = route_to(reach, target)
             fork = cs.fork()

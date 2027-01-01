@@ -14,7 +14,8 @@ sim can route.
 The context and each unit's reach come from the Rust core that answers
 for the state (`game_core.core_for`: `side_context`, `unit_reach`,
 rust/wesnoth_core/src/core_observe.rs); this module assembles them into
-`UnitReach` and picks routes from it (`route_to`).
+`UnitReach` and picks routes from it (`route_to`). A single order asks the
+core for its own route alone (`walk_to`).
 
 EXECUTION is the core's move (rust/wesnoth_core/src/core_move.rs),
 god-view, mirroring `unit_mover` (actions/move.cpp):
@@ -164,3 +165,23 @@ def route_to(reach: UnitReach, target: Coord) -> Optional[List[Coord]]:
         path.append(reach.prev[path[-1]])
     path.reverse()
     return path
+
+
+def walk_to(cs, side: int, start: Coord, target: Coord) -> Optional[Tuple[str, int, Optional[List[Coord]]]]:
+    """How the unit of `side` on `start` walks to `target` in the state of `cs` (a CoreState), planned by what the side sees: (its
+    id, the movement it has left, the route start..target). The route is None where no order of it may end, and all is None where
+    no unit of the side stands. What `unit_reach` and `route_to` plan, without a view of the whole state, which takes the core
+    twenty times as long to give as a route."""
+    unit = cs.core.unit_id_at(start[0], start[1], side)
+    if unit is None:
+        return None
+    left = int(cs.core.unit_export(unit)["current_moves"])
+    geometry, route = cs.geometry(), [target]
+    at = geometry.pos_index.get(target)
+    spent, _, prev = cs.core.unit_reach(start[0], start[1], left)
+    if at is None or target == start or spent[at] < 0 or cs.core.side_context(side)[0][at]:     # the last: a unit that it sees is there
+        return unit, left, None
+    while route[-1] != start:
+        at = int(prev[at])
+        route.append(geometry.keys[at])
+    return unit, left, route[::-1]
