@@ -437,7 +437,8 @@ class Loop:
         return (["tools/critic.py", "--start", str(before if (before / "critic.pt").exists() else self.a.critic),
                  "--out", str(round_dir(self.out, k) / "critic"), "--lam", str(self.a.critic_lam),
                  "--lr", str(self.a.critic_lr), "--rows-under", str(self.a.critic_rows_under),
-                 "--workers", str(self.a.pass_workers)] + (["--both-ends"] if self.a.critic_both_ends else [])
+                 "--readings", str(self.a.critic_readings), "--workers", str(self.a.pass_workers)]
+                + (["--both-ends"] if self.a.critic_both_ends else [])
                 + self.waits.options() + [f"{name}=" + ",".join(self.play_dirs(k)) for name in ("read:games", "taught")])
 
     def pass_cmd(self, k: int) -> List[str]:
@@ -790,6 +791,9 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",
                     help="the critic's way back goes over drawn rows, as the pass's with --rows-under (0: over every row)")
+    ap.add_argument("--critic-readings", type=float, default=1.0, metavar="SHARE",
+                    help="of a game that it learns from the critic makes this share of the readings, drawn at random; of one whose "
+                         "decisions the pass weighs by its word it makes all")
     ap.add_argument("--critic-both-ends", action="store_true",
                     help="the critic reads the round's games from both ends of their boards, and a word is the mean of the two")
     ap.add_argument("--value-sweeps", type=int, default=0, metavar="N",
@@ -881,8 +885,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--beside is 0 at least, and goes with --critic: it says what the moves not played lead to")
     if args.came_after < 0 or (args.came_after and not args.beside):
         ap.error("--came-after is 0 at least, and goes with --beside: without drawn moves --lam alone weighs what came after")
-    if not (0.0 <= args.critic_lam <= 1.0 and args.critic_lr > 0 and args.critic_rows_under >= 0):
-        ap.error("--critic-lam must lie in 0..1, --critic-lr be positive, and --critic-rows-under is 0 at least")
+    if not (0.0 <= args.critic_lam <= 1.0 and args.critic_lr > 0 and args.critic_rows_under >= 0
+            and 0.0 < args.critic_readings <= 1.0):
+        ap.error("--critic-lam must lie in 0..1, --critic-lr be positive, --critic-rows-under 0 at least, and "
+                 "--critic-readings be a share over 0")
     if args.past_from is not None and not all(Path(m["checkpoint"]).is_file() for m in _read_json(args.past_from, [{"checkpoint": ""}])):
         ap.error("--past-from names a file like pool.json, whose networks are all there")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
