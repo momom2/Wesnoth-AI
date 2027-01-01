@@ -229,6 +229,10 @@ where things stand.
     earlier sweep said. It brings two thirds of what a whole second sweep does in half of the time (-0.28 ± 0.14 thousandths of the
     5.07 told). On decided boards its words grow less sure by 0.05, so it is for one sweep and not for several in a row. The loop has
     it too (`--critic-sure`); no line uses it yet.
+  - **A light player may make the judge's games** (registered on 2027-01-01 at 18:29, `docs/light_player_prereg_20270101.md`). Once the
+    stored games are used up, the play of a new game costs the card four times as much as the judge's learning from it. A network
+    128 wide with four layers answers 2.5 to 3.6 times as many decisions a second. Whether its games teach the judge as well is
+    what the test reads.
   - **Two ideas for quicker learning failed their trials** (2027-01-01). A judge whose lesson trusts quiet positions more tells no more
     (-0.02 ± 0.13 thousandths, there, "A lesson that trusts quiet readings more"): what it learns in them does not help it in the melees,
     where half of its worth lies. And SOAP copies a teacher more slowly than Adam (0.795 nats a decision left for 0.755,
