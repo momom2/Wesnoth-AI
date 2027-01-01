@@ -300,31 +300,37 @@ def _rows(path):
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
 
-def _kls_alone(network, teacher, sides, slots):
-    """(the two KLs from the teacher's laws, summed over the decisions of `sides`; the win estimate's squared error, summed;
-    the decisions), with each game-side walked by itself."""
+def _kls_alone(network, teachers, sides, slots, boards=None):
+    """(the two KLs from the teachers' laws, summed over the decisions of `sides`; the win estimate's squared error, summed;
+    the decisions), with each game-side walked by itself. `boards`: what lays each side's for its other end, whence the teachers
+    read it too."""
+    from wesnoth_ai.board_turn import laid
     from wesnoth_ai.law_loss import law_kl, stage_choices, taught_by, value_kl
     from wesnoth_ai.memory import MemoryBatch
     from wesnoth_ai.turn_form import layout_of, turn_index
     kls, squares, n = torch.zeros(2), 0.0, 0
-    for side in sides:
-        held = [model.initial_memory(slots)[None] for _, model in (network, teacher)]
+    readers = [(network, False)] + [(t, other) for t in teachers for other in ((False,) if boards is None else (False, True))]
+    for j, side in enumerate(sides):
+        held = [model.initial_memory(slots)[None] for (_, model), _ in readers]
         for turn in side.turns:
             layout, outs = layout_of([turn.rows], slots, closing=True), []
-            for i, (encoder, model) in enumerate((network, teacher)):
-                streams = encoder.embed_staged(encoder.stage_raws(turn.rows.raws, device=CPU))
+            for i, ((encoder, model), other) in enumerate(readers):
+                staged = encoder.stage_raws(turn.rows.raws, device=CPU)
+                streams = encoder.embed_staged(laid(staged, [boards[j]] * len(turn.rows.raws)) if other else staged)
                 out, held[i] = model.forward_turns(streams, turn_index(layout, CPU), MemoryBatch(padded=held[i], counts=[slots]))
                 outs.append(out.float32())
-            laws = taught_by(outs[1], stage_choices(turn.choices, layout.A_max, layout.H_max, CPU))
+            laws = taught_by(outs[1], stage_choices(turn.choices, layout.A_max, layout.H_max, CPU), *outs[2:])
             kls = kls + torch.stack([law_kl(outs[0], laws).sum(), value_kl(outs[0].value_logits, laws).sum()])
             v = outs[0].value_logits.detach().softmax(-1) @ network[1]._value_atoms.float()
             squares, n = squares + float(((v - side.z) ** 2).sum()), n + len(turn.choices)
     return kls, squares, n
 
 
-def test_taught_whole_laws_a_step_is_the_gradient_of_the_kls(taught):
+@pytest.mark.parametrize("several", (False, True))
+def test_taught_whole_laws_a_step_is_the_gradient_of_the_kls(taught, several):
     """pg_teach.py's pass, the teacher beside the network it teaches, against
-    each game-side walked by itself; the played moves' readings beside it."""
+    each game-side walked by itself; the played moves' readings beside it. With
+    `several`, two teachers who read each board from both ends."""
     from tools.pg_game_pass import GamePassConfig
     from tools.pg_pass import network_of
     from tools.pg_teach import TeachPass, round_games, step_readings, teacher_beside
@@ -333,15 +339,18 @@ def test_taught_whole_laws_a_step_is_the_gradient_of_the_kls(taught):
     from wesnoth_ai.turn_form import turn_form_of
     run, path, start = taught
     ck = turn_form_of(torch.load(start, map_location="cpu", weights_only=True), 2)
-    network, teacher = network_of(ck, CPU), teacher_beside(path, ck, CPU)
+    network, teachers = network_of(ck, CPU), [teacher_beside(path, ck, CPU)] + [network_of(ck, CPU)] * several
     records, players = round_games(run, 1, 1)
     config = GamePassConfig(streams=8, recompute=True)
-    made = TeachPass(network, records, players, CPU, config, "order", teacher)
+    made = TeachPass(network, records, players, CPU, config, "order", teachers, both_ends=several)
     (group,) = made.groups
     grad, r = made._group_gradient(group)
     named = named_model_parameters(network[1], network[0])
     loader = TurnLoader(records, ck)
-    kls, squares, n = _kls_alone(network, teacher, [loader.take((g.file, g.side)) for g in group], config.slots)
+    boards = [made.loader.side(g.file, g.side)[0].board for g in group]
+    assert all(b.way == -1 for b in boards) if several else not any(boards)
+    kls, squares, n = _kls_alone(network, teachers, [loader.take((g.file, g.side)) for g in group], config.slots,
+                                 boards if several else None)
     want = torch.autograd.grad(-kls.sum(), [p for _, p in named], allow_unused=True)
     kls = kls.detach()
     size = max(float(w.abs().max()) for w in want if w is not None)
@@ -355,7 +364,7 @@ def test_taught_whole_laws_a_step_is_the_gradient_of_the_kls(taught):
     rows = [p for g in group for p in made.loader.side(g.file, g.side)]
     assert readings["policy_ce"] == pytest.approx(readings["teacher_kl"] - sum(p.logp for p in rows) / n, rel=1e-9)
     # A network taught its own laws has nothing to learn from them.
-    own = TeachPass(network, records, players, CPU, config, "order", network).read()
+    own = TeachPass(network, records, players, CPU, config, "order", [network]).read()
     assert abs(own["law_kl"]) < 1e-6 and abs(own["value_law_kl"]) < 1e-6
 
 
@@ -377,6 +386,12 @@ def test_the_teaching_of_whole_laws_goes_on_where_it_stopped_and_keeps_its_teach
     torch.save({**ck, "turn_form": 1}, tmp_path / "another.pt")
     with pytest.raises(ValueError, match="teacher_sha256 differ"):
         _teach(taught, tmp_path / "whole", "--teacher", str(tmp_path / "another.pt"))
+    with pytest.raises(ValueError, match="teachers_both_ends differ"):
+        _teach(taught, tmp_path / "whole", "--teachers-both-ends")
+    both = ["--teacher", str(teacher), str(teacher), "--teachers-both-ends", "--steps", "1"]
+    assert _teach(taught, tmp_path / "both", *both) == 0
+    held = json.loads((tmp_path / "both" / "config.json").read_text(encoding="utf-8"))
+    assert held["teacher_sha256"] == "+".join([file_sha256(teacher)] * 2) and held["teachers_both_ends"] is True
     with pytest.raises(ValueError, match="does not read a turn as the network it would teach: turn_form differ"):
         _teach(taught, tmp_path / "other", "--teacher", str(tmp_path / "another.pt"))
 
@@ -391,7 +406,7 @@ def test_a_run_from_before_the_turn_form_goes_on(taught, tmp_path):
             "--probe-games", "0", "--probe-every", "0", "--steps", "1"]
     assert main(args) == 0
     held = json.loads((out / "config.json").read_text(encoding="utf-8"))
-    del held["fall_until"], held["turn_form"], held["teacher_sha256"]
+    del held["fall_until"], held["turn_form"], held["teacher_sha256"], held["teachers_both_ends"]
     (out / "config.json").write_text(json.dumps(held), encoding="utf-8")
     assert main(args) == 0 and len(_rows(out / "log.jsonl")) == 2
     assert not torch.load(out / "pi.pt", map_location="cpu", weights_only=True).get("turn_form")

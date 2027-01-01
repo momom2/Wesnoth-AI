@@ -52,7 +52,8 @@ def test_the_pool_s_boards_lay_one_start_on_the_other():
 
 
 def test_each_sample_of_a_batch_is_laid_by_its_own_turn():
-    """Units numbered by the six hexes around them, two samples laid by a turn and one by a mirror: each number goes with its hex."""
+    """Units numbered by the six hexes around them, two samples laid by a turn and one by a mirror: each number goes with its hex.
+    A sample without a turn stays as it is."""
     at = [(10, 10), (11, 10), (10, 7), (13, 4)]
     feats = torch.zeros(4, FIGHTS.stop + 2)
     wide = (FIGHTS.stop - FIGHTS.start) // 6
@@ -70,6 +71,10 @@ def test_each_sample_of_a_batch_is_laid_by_its_own_turn():
         there = {turn.places(*hex_): 10 * i + d for d, hex_ in enumerate(_around(*place))}
         told = got["unit_feats"][i, FIGHTS].reshape(6, wide)
         assert all((told[d] == there[hex_]).all() for d, hex_ in enumerate(_around(x, y)))
+    some = laid(staged, [turns[0], None, None]).views
+    for name in ("unit_xs", "unit_ys", "unit_feats"):
+        assert torch.equal(some[name], torch.cat([got[name][:2], views[name][2:]]))
+    assert torch.equal(some["sight_xs"], torch.stack([got["sight_xs"][0], views["sight_xs"][1]]))
     assert (got["unit_feats"][:, -1] == 7.0).all() and not got["unit_feats"][:, :FIGHTS.start].any()
     for i, turn in enumerate(turns[:2]):
         x, y = turn.places(int(views["sight_xs"][i]), int(views["sight_ys"][i]))

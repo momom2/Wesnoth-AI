@@ -17,12 +17,15 @@ and kind that is legal, with its targets' bits, and one hit for each legal
 masks the player decided under). A teacher's law is kept as the log
 probabilities of the legal entries alone, in the order of `Choices`: from a
 file (`Law`), or on the device from its outputs at the same decisions
-(`taught_by`).
+(`taught_by`). Several readings of the same decisions, by more networks or from
+the boards' other ends, teach the law on which they agree: the normalized
+geometric mean of their joint laws.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -226,13 +229,40 @@ def value_kl(value_logits: torch.Tensor, batch: ChoiceBatch) -> torch.Tensor:
     return (p.exp() * (p - F.log_softmax(value_logits.float(), dim=-1))).sum(dim=-1)
 
 
-def taught_by(out, batch: ChoiceBatch) -> ChoiceBatch:
+def _agreed(readings: Sequence[_Factors], batch: ChoiceBatch) -> _Factors:
+    """The factors of the normalized geometric mean of the readings' joint
+    laws. What a factor's mean holds over its choices goes up to the entry that
+    leads there: a weapon's to its target, a target's to its actor's type, a
+    type's to its unit."""
+    def split(name: str, ok: torch.Tensor, below) -> Tuple[torch.Tensor, torch.Tensor]:
+        """(the mean with what lies below it, normalized over the entries `ok`; what it held)"""
+        x = torch.stack([getattr(r, name) for r in readings]).mean(dim=0) + below
+        held = x.logsumexp(dim=-1)
+        return torch.where(ok, x - held[..., None], x), held
+    weapon_ok = readings[0].weapon_ok
+    weapon, hits = split("weapon", weapon_ok, 0.0)
+    below = torch.zeros(batch.row_ok.shape, device=batch.row_ok.device)
+    below[batch.hit_row, batch.hit_target] = hits                                  # an entry of its own for each
+    target, rows = split("target", batch.row_ok, below)
+    below = torch.zeros(*batch.actor_ok.shape, KIND_RECRUIT + 1, device=rows.device)
+    below[batch.row_b, batch.row_actor, batch.row_kind] = rows
+    type_, units = split("type", batch.type_ok, below[..., :KIND_RECRUIT])
+    actor, _ = split("actor", batch.actor_ok, torch.where(batch.type_ok.any(dim=-1), units, below[..., KIND_RECRUIT]))
+    return _Factors(actor=actor, type=type_, target=target, weapon=weapon, weapon_ok=weapon_ok)
+
+
+def taught_by(out, batch: ChoiceBatch, *others) -> ChoiceBatch:
     """`batch` with the laws of the network whose outputs these are, for
-    another one to learn (`law_kl`, `value_kl`)."""
-    q = _factors(out, batch)
+    another one to learn (`law_kl`, `value_kl`). `others`: the outputs of more
+    readings of the same decisions; then the laws on which all of them agree
+    (`_agreed`), and the mean of their laws of the value."""
+    readings = [_factors(o, batch) for o in (out, *others)]
+    q = _agreed(readings, batch) if others else readings[0]
+    value = [F.log_softmax(o.value_logits.float(), dim=-1) for o in (out, *others)]
     return replace(batch, values={
         "actor": q.actor[batch.actor_ok], "type": q.type[batch.type_ok], "target": q.target[batch.row_ok],
-        "weapon": q.weapon[q.weapon_ok], "value": F.log_softmax(out.value_logits.float(), dim=-1)})
+        "weapon": q.weapon[q.weapon_ok],
+        "value": torch.stack(value).logsumexp(dim=0) - math.log(len(value)) if others else value[0]})
 
 
 def laws_of(out, choices: Sequence[Choices], batch: ChoiceBatch) -> List[Law]:
