@@ -186,6 +186,15 @@ where things stand.
     games have told how far to go along it.
     What comes after the moves tells it: the returns along the way stop growing at the third round, where the word right after each move goes on promising. The line goes on in larger rounds, each of whose steps a match measures (`docs/small_judged_prereg_20270101.md`), once the judge has learned from 58,000 more games.
     Against the reference the line's network reads +235.9 ± 10.8 where its start reads +233.3 ± 10.7: the gain in direct play does not show there (+3 ± 12), and two other players are asked before the next line begins (January 1).
+  - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
+    turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
+    - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view
+      stays (`docs/board_turn_prereg_20261229.md`).
+    - The judge that reads each board from both ends and takes the mean tells 15% more of a walk and 10% more of a recruit
+      (`training/metrics/lesson_truth_20261230/README.md`, "A board read from both ends"). In the program since 0.90.0 (`tools/critic.py
+      --both-ends`, the loop's `--critic-both-ends`); the line `small_judged` takes it from its start.
+    - The player that reads each decision from both ends and plays what the two readings agree on gains +26.5 ± 8.7 Elo in 1,600 games. A second
+      set decides whether the larger network's teacher votes so.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

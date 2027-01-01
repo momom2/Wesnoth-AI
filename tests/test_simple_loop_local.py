@@ -238,7 +238,7 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
         (taught / name).write_text("the first", encoding="utf-8")
     fake = FakeTools(fail={"round 2 critic": 1})
     loop = _loop(tmp_path, fake, "--max-rounds", "2", "--critic", str(taught), "--critic-lam", "0.9", "--critic-lr", "1e-4",
-                 "--critic-rows-under", "0.05", "--beside", "4", "--came-after", "0.05",
+                 "--critic-rows-under", "0.05", "--critic-both-ends", "--beside", "4", "--came-after", "0.05",
                  "--natural-kl", "0.02", "--settled", str(taught / "critic.pt"), str(taught / "state.pt"))
     with pytest.raises(sl.RunFailed, match="critic"):
         loop.run()
@@ -259,6 +259,7 @@ def test_a_critic_goes_over_a_rounds_games_between_its_play_and_its_pass(tmp_pat
     assert _flag(dict(again.calls)["round 2 pass"], "--critic-estimates") == str(two / "critic" / "games.npz")
     assert _flag(dict(fake.calls)["round 1 pass"], "--came-after") == "0.05"
     assert "--came-after" not in dict(again.calls)["round 2 pass"]
+    assert "--both-ends" in first and "--both-ends" not in second
     passed = dict(fake.calls)["round 1 pass"]
     at = passed.index("--settled")
     assert passed[at + 1:at + 3] == [str(taught / "critic.pt"), str(taught / "state.pt")]

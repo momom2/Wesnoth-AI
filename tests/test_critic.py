@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from wesnoth_ai import game_core as gc  # noqa: E402
+from wesnoth_ai.board_turn import FIGHTS, BoardTurn  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import decisions_of  # noqa: E402
 
@@ -111,10 +112,12 @@ def test_a_game_comes_from_another_process_as_it_was():
     s, pool = _suite(), start_processes(1)
     try:
         got = list(games_in_order([*s.paths, min(beside_games().records.values())], s.ck, pool))
+        ended, = games_in_order(s.paths[:1], s.ck, pool, both_ends=True)
     finally:
         pool.shutdown()
     assert [g.name for g in got] == [g.name for g in (*s.games, s.beside)]
     assert all(same(a, b) for a, b in zip(got, (*s.games, s.beside)))
+    assert isinstance(ended.board, BoardTurn) and same(dataclasses.replace(ended, board=None), s.games[0])
 
 
 def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
@@ -149,7 +152,7 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
 
     total, ce, se, readings, beside = 0.0, 0.0, 0.0, 0, 0
     for game, said in zip(games, estimates):
-        logits = torch.cat([critic.logits([t]) for t in game.turns])
+        logits = torch.cat([critic.logits([t])[0] for t in game.turns])
         sign = torch.tensor([1.0 if side == 1 else -1.0 for side, t in zip(game.sides, game.turns) for _ in range(t.decisions)])
         alone = (torch.softmax(logits, 1) * critic.atoms).sum(1) * sign
         starts = np.cumsum([0, *(t.decisions for t in game.turns)])
@@ -169,6 +172,41 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
     largest = max(float(g.abs().max()) for g in want.values())
     for name, g in want.items():
         np.testing.assert_allclose(got[name].numpy(), g.numpy(), atol=2e-5 * largest, err_msg=name)
+
+
+def _from_the_other_end(game, turn):
+    """The game's turns with every row as it is on the board laid by `turn`, a turn by half a circle."""
+    def one(raw):
+        new = {}
+        for of in ("hex", "unit", "recruit", "sight"):
+            new[f"{of}_xs"], new[f"{of}_ys"] = (v % 128 for v in turn.places(getattr(raw, f"{of}_xs"), getattr(raw, f"{of}_ys")))
+        for of in ("unit_feats", "recruit_feats"):
+            new[of] = getattr(raw, of).copy()
+            new[of][:, FIGHTS] = np.roll(new[of][:, FIGHTS].reshape(len(new[of]), 6, -1), 3, axis=1).reshape(len(new[of]), -1)
+        return dataclasses.replace(raw, **new)
+    return dataclasses.replace(game, turns=[dataclasses.replace(t, raws=[one(r) for r in t.raws]) for t in game.turns])
+
+
+def test_a_word_from_both_ends_is_the_mean_of_two_readings(tmp_path):
+    """Two games in one walk, one of which is read from its board's other end too; and the program."""
+    from tools.critic import main, open_game
+    s, critic = _suite(), _critic()
+    one, two = open_game(s.paths[0], s.ck, both_ends=True), s.games[1]
+    assert one.board.way == -1
+    (both, as_it_lies), row = critic.walk([one, two])
+    (a, b), _ = critic.walk(s.games)
+    (c,), _ = critic.walk([_from_the_other_end(s.games[0], one.board)])
+    assert max(np.abs(x - y).max() for x, y in zip(a, c)) > 1e-4
+    for x, y, z in zip(both, a, c):
+        np.testing.assert_allclose(x, (y + z) / 2, atol=1e-5)
+    for x, y in zip(as_it_lies, b):
+        np.testing.assert_allclose(x, y, atol=1e-5)
+    told = [g.told(e)[0][0] for g, e in zip(s.games, (both, b))]
+    assert row["se"] == pytest.approx(sum(float(((v - g.z) ** 2).sum()) for v, g in zip(told, s.games)), rel=1e-4)
+    main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--both-ends",
+          f"read:two={s.paths[0].parent}"])
+    with np.load(tmp_path / "two.npz") as f:
+        np.testing.assert_allclose(f["critic"][f["game"] == 0], told[0], atol=1e-5)
 
 
 @pytest.mark.parametrize("axes", (False, True))

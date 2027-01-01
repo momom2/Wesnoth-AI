@@ -342,6 +342,9 @@ The user's, with dates. Ask before acting against one.
     `natural_step.py`, the metric that the pass's own groups tell and a
     first solution by it; `fisher_solve.py`, its correction by products with
     the policy's Fisher matrix, which `tools/policy_curvature.py` computes.
+  - `board_turn.py`: a board read from its other end. 16 of the 21 boards lie
+    on themselves when they are turned or mirrored; `laid` lays a staged batch
+    so on the device (the judge's `--both-ends`).
   - `soap_after_adam.py`: the steps by which the judge (`tools/critic.py`)
     learns: Adam along the axes in which each matrix's gradients vary.
   - `value_teaching.py`: the value head taught by many steps a round, on the

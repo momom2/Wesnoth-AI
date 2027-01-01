@@ -1018,6 +1018,9 @@ matches have told (a cosine of 0.79 with it, and 50 Elo a root nat off it), but 
 - *Forecast:* +0.5 ± 0.3 thousandths on the walks.
 - *Read besides:* the control's mean of both ends, and the new judge's. The mean costs a reading more for each game. If one end is not taken, the mean of both is what the line's judge reads by.
 
+*In the program since 0.90.0:* `tools/critic.py --both-ends` and the loop's `--critic-both-ends`. The boards are laid on the device, so that a
+game is sent and staged once (`wesnoth_ai/board_turn.py`). On three games its words are this trial's to 0.0004.
+
 ### A unit read again only when something near it changed
 
 Within a turn the judge reads every unit and every recruit again at every decision, and almost none of them has changed. Its word is read from the global row alone, so a unit's row may count until the unit itself, or one within 2 hexes of it, changes; the recruits' rows until one of them does. Going further, all turns of one side can be read as one sequence, whose board is carried from one turn to the next ("side"), and hexes that leave the observation can stay as they were last read ("board"). Today's judge, not taught in any of these forms, over 800 games with their drawn moves (`wesnoth_runs/tools/kept_rows.py`; the times on 128 games at hand):
