@@ -24,7 +24,7 @@ This is the objective of trust-region policy optimization with a penalty for its
 ## The test
 
 1. **The teaching.** The network that played the line's second round learns from that round's 2,400 games, by the words of `whole` on the boards as they lie: one pass, four games a step, Adam at 1e-5 that falls to a twentieth by the end. 24 games are held out. Program:
-   `teach_tilted.py` (a scratch program over `tools/pg_teach.py`; it lands with the result). The round's own natural step is the control: made from the same games in about the same time of the card, with the words read from both ends and the second lesson (what
+   `training/metrics/many_steps_20270101/teach_tilted.py`, over `tools/pg_teach.py`. The round's own natural step is the control: made from the same games in about the same time of the card, with the words read from both ends and the second lesson (what
    came after each move) besides.
 2. **The exam.** 800 games of the line's first round, from which neither the learner nor the second round's step nor the judge has learned. For each of the two networks: what its change is worth by the judge's words, J, and its KL over 64 game-sides; then the expected gain at the
    best length, G = (0.56 J)² / (4 · 150 · KL).
@@ -42,3 +42,27 @@ This is the objective of trust-region policy optimization with a penalty for its
 **Expected:** 1.25 ± 0.35 times. In the regime where the network is as good as linear, both ways find the same thing; what the small steps can add is that the network's inner features move towards the lesson.
 
 **Cost:** 26 minutes for the teaching, 8 for the exam, 11 for the match.
+
+## The exam, read on January 1 from 22:22 to 22:36 (the match is still to be played)
+
+**The teaching** took 546 of its 590 steps in 38 minutes (4.2 s a step, where I had reckoned with 2.6, so I ended it before its time limit did). On the 24 games held out it levelled off: by the judge's words +12.0 Elo after 50 steps, +29.6 after 300, +31.4 after 546, at a
+KL of 0.044. So neither a second rate nor more games are tried.
+
+**The exam's number cannot be read as it was registered.** Its 800 games were played by the network before the line's first round, and the change was taken over the chance that the network after that round gives a move. A move that this one has all but given up then counts a thousandfold: the natural step
+came out at -9,035 ± 3,542 Elo. So the change of a move's chance is now taken over the chance at which the move was drawn, each ratio at most 5 (`moved_to.py` reads the chances, `moved_came.py` the worth, both in `training/metrics/many_steps_20270101/`).
+
+What the two changes are worth, in Elo a side:
+
+| | the round's natural step | many small steps |
+|---|---|---|
+| its KL, over 64 game-sides | 0.228 | 0.041 |
+| like moves by the judge's words, to first order | +46.3 ± 2.7 (97 a root of a nat) | +36.2 ± 1.2 (180) |
+| every move played, by what came after it, λ 0.95 | +35.4 ± 6.8 (74 ± 14) | +8.8 ± 3.7 (44 ± 19) |
+| the same, λ 0.98 | +48.7 ± 10.8 (102 ± 23) | +10.4 ± 5.6 (52 ± 28) |
+| the same, λ 0.99 | +55.6 ± 15.3 (117 ± 32) | +12.2 ± 7.7 (61 ± 38) |
+| the same, by the results alone | +102 ± 43 | +27 ± 21 |
+
+- **The two readings disagree.** By the judge's words the small steps' G is 3.4 times the natural step's; by what came after the moves it is a quarter to a third of it. What came is the better witness: for the natural step it says what the round's own match said (+50.7 ± 12.4).
+- By the rule's wording a G that high calls for the match, so it is played: 1,600 games against the network with which the line went on, at the end of tonight's queue. *Expected:* -30 ± 15 Elo.
+- *What the small steps took up is the part of the advice that is least true.* Their walks are worth +16.5 ± 1.5 Elo by the judge's word right after each, and nothing by what came later (+3 ± 7 by the older judge's words at λ = 0.99, -14 ± 8 by its own). On average over all moves the judge's advice comes true by 0.56.
+  As I take it (not shown): Adam moves along what many states share, and there the judge's errors are shared too; the natural step spreads its length over many directions, and what came after each move, its second lesson, corrects it.

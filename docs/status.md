@@ -236,6 +236,9 @@ where things stand.
   - **The network may learn in many small steps** (registered on 2027-01-01 at 21:18, `docs/many_steps_prereg_20270101.md`). Followed
     from move to move the judge's advice is worth three times what a round's one natural step brings into the network. Tested on the line's second
     round: Adam's small steps up the gain that the judge promises, less what the change costs, against the natural step from the same games.
+    *Read since 22:22:* by the judge's words the small steps are better for their length (G 3.4 times the natural step's), by what came after the
+    moves worse (a quarter to a third). Their walks follow the part of the advice that is least true. A match of 1,600 games decides tonight;
+    until then the line keeps its natural steps.
   - **A judge may see only what its side sees** (registered on 2027-01-01 at 19:52, `docs/own_view_judge_prereg_20270101.md`, branch
     `feature/judge-own-view`). Today's sees the whole board, and what it says of a move holds what the player could not know: noise in
     the lesson. One with its side's own view might teach better, and a player could ask it before it moves. The test reads both. Whether
