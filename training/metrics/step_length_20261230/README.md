@@ -88,6 +88,29 @@ processor); `priced.py` prices the mean of the two laws, less the law itself, by
 - **A step that keeps the mean law** (a move's probability times 1 + y, not times the exponential of y) would not pay this. But its single laws lose as much entropy as the noise has KL, a nat a nat, by settling on moves at random: 0.012 of 0.655 nats a round. By the same lesson a nat of entropy, given back
   by a higher temperature, costs 43 Elo (a unit of inverse temperature brings 36 ± 3 and takes 0.84 nats). So 21 of the 137 could be saved at the most, for a second pass over games that brings noise of its own. *Not built.*
 
+## Where the price of a step lies (read on January 1 from 20:05 to 20:38, not registered)
+
+A move is chosen in parts: a unit, a recruit or the end; which unit; attack or walk; the hex; and so on. `part_price.py` reads from 4,900 stored games
+with free moves drawn beside what a nat of random change costs in each part (the lesson by `soap16`'s words, λ 0.95; the hex of a walk with the 9,600 games
+of like draws besides). `part_kl.py` reads into which parts the changes of known steps go (64 game-sides, 17,025 decisions).
+
+| part | what a nat costs there, thousandths of a result a decision | noise (0.53 nats) | the way of `small_like`'s eight rounds (0.95) | the like moves' step (0.09) | the returns' step (0.10) |
+|---|---|---|---|---|---|
+| a unit, a recruit or the end | 1.8 ± 0.7 | 14% | 7% | 4% | 22% |
+| which unit | **0.1 ± 0.2** | 45% | 16% | 17% | 39% |
+| which type to recruit | 0.7 ± 1.4 | 3% | 6% | 3% | 2% |
+| attack or walk | **4.5 ± 1.5** | 2% | 1% | 2% | 1% |
+| a walk's hex | 0.8 ± 0.1 | 32% | 61% | 58% | 29% |
+| a recruit's hex | 2.3 ± 0.8 | 2% | 9% | 15% | 6% |
+
+- **Which unit moves next may change at random for nothing**, and nearly half of a noisy step is just that. Attack or walk is dear, but steps hardly touch it.
+- **The prices add up to what was read before:** 28 ± 7 Elo for the noise of the match above, where the mean of the two laws said 32.8 ± 3.8. The match lost 69.5 ± 8.9: the
+  rest comes from changes that hang together over many decisions, which a price a decision does not see.
+- **A nat costs less along the like moves' way than in noise.** Eight rounds of it gained 41 ± 9 Elo, and as much again lost 168 ± 10, so its square takes 104 ± 7 Elo at 0.95 nats: **110 ± 7
+  a nat**, where `small_judged` reckons with 150. The best KL of a step is then 1.9 times as long. But near the best length a step's gain hardly changes: for a round of 500 games 7.1 in place
+  of 6.6 Elo, so the line's lengths stay.
+- *Not built:* a step solved with these prices in place of the plain KL. Of a like moves' step one sixth is free and a twentieth is dear, so by my reckoning it would gain a tenth at the most.
+
 ## Does noise cost as much at the reference's decode? (registered at 15:27 on December 30, before either match)
 
 Everything above is read with both players sampling. What the network is trained for is told at the reference's decode, where the likeliest move is played. Noise may cost less there. In a player that samples, noise in a law's

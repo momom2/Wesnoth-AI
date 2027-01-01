@@ -90,6 +90,19 @@ What the long teaching should use is tried before it, each against the control's
 
 So the early games were worth their time, and by the rule of 10:12 the teaching goes on in its order. At λ = 0.95 it looks no better: there the target is mostly `more_turned`'s own word a few moves on, which shares that judge's habits, and this is why the number at 0.99 decides. It gained most where the word had been quiet (+1.77 ± 0.87 in the quietest fifth of the choices) and where it had been wildest (+2.26 ± 1.14). One judge and 3,200 games: the curve over all 199,200 games says more.
 
+**The judge after all stored games** (read at 20:44 on January 1, written at 20:48). 199,199 games in 185 sets, learned from once by a third of their readings in 3.3 hours of the card. On the 5,600 games that it has not learned from (`like_06` and this line's first two rounds), in thousandths, in brackets the share of what it says that comes true:
+
+| | λ = 0.95 | 0.98 | **0.99** | 1, the results alone |
+|---|---|---|---|---|
+| `more_turned`, from which it began | 5.59 ± 0.20 | 4.97 ± 0.28 | 4.45 ± 0.37 (0.49) | 2.81 ± 0.83 (0.31) |
+| after all stored games | 5.77 ± 0.20 | 6.36 ± 0.28 | **6.60 ± 0.37 (0.63)** | 6.06 ± 0.87 (0.57) |
+| difference | +0.18 ± 0.19 | +1.38 ± 0.27 | **+2.15 ± 0.35** | +3.24 ± 0.86 |
+
+- **What it tells, squared, grew 2.2 times** (1.8 were expected). On the second round's games alone, those of the present player, 2.3 times: 5.40 ± 0.55 for 3.57 ± 0.53.
+- **A player that followed it from move to move would gain 64 ± 4 to 68 ± 5 Elo** (τ 0.005, λ 0.98 and 0.99; 67 ± 13 by the results), where the older judge's advice gave 51 ± 4 and 47 ± 5 (26 ± 13): `rule_worth.py`. On the second round's games 51 ± 5 for 45 ± 5.
+- What the older judge said was taken back bit by bit by what came later; what this one says stands at every distance (0.53 of it at λ = 0.95, 0.63 at 0.99). The target is made from the older judge's words, so the readings at small λ favour that one.
+- The line's second round and those after it use it, after it has learned from the first round's games too.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
