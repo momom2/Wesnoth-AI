@@ -756,6 +756,9 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--play-out", type=float, default=1.0, metavar="SHARE",
                     help="With --stop-decided: this share of the games, the first ones, is played to "
                          "the end all the same.")
+    ap.add_argument("--stop-after", type=int, default=0, metavar="N",
+                    help="With --stop-decided: a game that has N commands ends whatever the estimates say "
+                         "(tools/decided_games.py; 0: never).")
     ap.add_argument("--view-refresh", choices=("incremental", "full"), default="incremental",
                     help="How a game's simulator refreshes its view after each command: rebuilding "
                          "only what the command changed (wesnoth_core.ViewCache) or the whole view; "
@@ -859,6 +862,8 @@ def main(argv: List[str]) -> int:
     if args.stop_decided and not (args.log_decisions and 0 < args.stop_decided < 1 and 0 < args.play_out <= 1):
         ap.error("--stop-decided takes an estimate between 0 and 1, reads it from the players' decision logs "
                  "(--log-decisions), and leaves a share of the games to be played out (--play-out)")
+    if args.stop_after < 0 or (args.stop_after and not args.stop_decided):
+        ap.error("--stop-after is a number of commands and goes with --stop-decided")
     if args.log_decisions:
         _why = decision_log_refusal((("a", args.spec_a, sims_a, args.raw_temperature_a),
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
@@ -1090,7 +1095,7 @@ def main(argv: List[str]) -> int:
             raise SystemExit(
                 f"{f.name} was played with a {prev.get('max_actions_per_side')}-action cap per "
                 f"side, this run with {_cap}: the cap is a second horizon -- fresh outdir.")
-        _why = stop_refusal(f.name, prev, args.stop_decided)
+        _why = stop_refusal(f.name, prev, args.stop_decided, args.stop_after)
         if _why is not None:
             raise SystemExit(_why)
         if bool(prev.get("decisions_logged", False)) != args.log_decisions:
@@ -1324,6 +1329,8 @@ def main(argv: List[str]) -> int:
             cmd += ["--log-beside", str(args.log_beside)]
         if args.stop_decided:
             cmd += ["--stop-decided", str(args.stop_decided)]
+            if args.stop_after:
+                cmd += ["--stop-after", str(args.stop_after)]
             if i < played_out(args.games, args.play_out):
                 cmd.append("--play-out")
         if servers:
@@ -1405,6 +1412,7 @@ def main(argv: List[str]) -> int:
              "mcts_batch": args.mcts_batch_size,
              "decisions_logged": bool(args.log_decisions),
              "stop_decided": args.stop_decided or None,
+             "stop_after": args.stop_after or None,
              "infer_bf16": (shared_bf16 if servers
                             else _effective_precision(args, "infer_bf16")),
              "infer_compile": (bool(args.compile_packed) if servers

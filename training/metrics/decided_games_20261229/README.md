@@ -87,4 +87,34 @@ automatic summary of the papers.
 - That the estimates stay honest over a hundred rounds of such games. The
   warning is there for that.
 
+## Games without an end (January 1, 2027, 22:55)
+
+A game that neither side can win goes on to the simulator's limit of 2,000
+actions a side and counts as a draw. Along the line `small_judged` there are
+more and more of them:
+
+| round | games | over 2,000 decisions | at the limit | their decisions past 2,000, of all |
+|---|---|---|---|---|
+| 1 | 2,400 | 0.1% | none | 0.04% |
+| 2 | 2,400 | 0.7% | not counted | 0.9% |
+| 3 | 500 | 4.0% | 9 | 7.4% |
+| 4 | 500 | 1.4% | 2 | 2.6% |
+
+- **They hold up a small round.** The last games end long after the others: in
+  round 3 half the games had ended after 88 s, 95% after 171 s, the last one
+  after 227 s. By a simulation of games that share the server's rate (fitted to
+  both rounds' ends) a limit of 2,000 commands shortens the play by 45 s and
+  19 s, and the whole round by 9% and 4%.
+- **The draw is not part of the game.** A side that would lose can learn to hold
+  out until the limit, which pays 0 in place of -1 in training and nothing in
+  the matches, where such games do not count. That the line does so is not
+  shown; the count above is why it is looked at.
+
+So with `--stop-after N` a training game ends once it has N commands, whatever
+the estimates say, and their mean stands for its result, as for a decided game:
+a cut by time is no end of the episode, and the value of the state it was cut at
+takes the result's place ([Time limits in reinforcement
+learning](https://arxiv.org/abs/1712.00378), from memory). A game set aside to
+be played out ends there too. Matches are played as before.
+
 `result/` holds what the two programs printed.

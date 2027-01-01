@@ -13,6 +13,12 @@ A share of the games, the first ones of a set, is played out all the same
 estimate that is sure and wrong, which nothing else would (where every game
 ended, the estimate would teach itself); and they show how often one is
 (`tally`). No game of a match ends this way.
+
+A game that neither side can win goes on to the simulator's own limit, some
+4,000 commands: 2 games of 100 held 11% of a round's decisions, and the last of
+them held up the round's end. So a game also ends, decided or not, once it has
+a given number of commands (`--stop-after`), and the estimate stands for its
+result in the same way. One that is played out ends there too.
 """
 from __future__ import annotations
 
@@ -31,6 +37,7 @@ class DecidedGame:
     """The watch over one game's estimates."""
     threshold: float
     play_out: bool = False              # the game goes on past the threshold
+    most: int = 0                       # the commands after which it ends whatever the estimates say (0: none)
     latest: Dict[int, float] = field(default_factory=dict)      # by side, in its own frame
     passed: Optional[Dict] = None       # where the threshold was passed first
 
@@ -39,10 +46,12 @@ class DecidedGame:
         game had `command` commands. The side both estimates call the winner
         if the game ends with this decision, None if it goes on."""
         self.latest[side] = float(v)
-        if self.passed is not None or 3 - side not in self.latest:
+        if 3 - side not in self.latest:
             return None
         both = (self.latest[side] - self.latest[3 - side]) / 2
-        if not abs(both) > self.threshold:                      # nor for an estimate that is no number
+        if self.most and command >= self.most and math.isfinite(both):
+            self.play_out = False
+        elif self.passed is not None or not abs(both) > self.threshold:     # nor for an estimate that is no number
             return None
         self.passed = {"command": int(command), "estimate": both if side == 1 else -both,       # side 1's chances
                        "threshold": self.threshold, "played_out": self.play_out}

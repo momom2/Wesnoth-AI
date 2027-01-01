@@ -698,6 +698,9 @@ def main(argv) -> int:
     ap.add_argument("--play-out", action="store_true",
                     help="With --stop-decided: this game is played to its end all the same, and its "
                          "result says where it would have stopped.")
+    ap.add_argument("--stop-after", type=int, default=0, metavar="N",
+                    help="With --stop-decided: a game that has N commands ends whatever the estimates say, and "
+                         "their mean is its result (0: never).")
     ap.add_argument("--memory-a", type=int, default=None,
                     help="The memory slots player A uses when its model has a memory "
                          "(default: all of the checkpoint's); recorded as memory_a, "
@@ -878,9 +881,10 @@ def main(argv) -> int:
                                      ("b", args.spec_b, sims_b, args.raw_temperature_b)))
         if _why is not None:
             raise SystemExit(_why)
-    if (args.stop_decided or args.play_out) and not (args.log_decisions and 0 < args.stop_decided < 1):
+    if (args.stop_decided or args.play_out or args.stop_after) and not (
+            args.log_decisions and 0 < args.stop_decided < 1 and args.stop_after >= 0):
         raise SystemExit("--stop-decided takes an estimate between 0 and 1, reads it from the players' decision logs "
-                         "(--log-decisions), and is what --play-out sets aside")
+                         "(--log-decisions), and is what --play-out sets aside and --stop-after goes with")
     for _n, _spec in (("spec_a", args.spec_a),
                       ("spec_b", args.spec_b)):
         if _spec not in ("dummy", "random") \
@@ -1093,7 +1097,7 @@ def main(argv) -> int:
                 raise SystemExit(f"{out_path.name} was played with decisions_logged="
                                  f"{bool(prev.get('decisions_logged', False))} but this run uses "
                                  f"{bool(args.log_decisions)}: refusing to mix. Use a fresh outdir.")
-            _why = stop_refusal(out_path.name, prev, args.stop_decided)
+            _why = stop_refusal(out_path.name, prev, args.stop_decided, args.stop_after)
             if _why is not None:
                 raise SystemExit(_why)
             if (got_a, got_b, got_mt) != (want_a, want_b,
@@ -1189,7 +1193,7 @@ def main(argv) -> int:
     # a salted seed reaches [random_seed] unchanged.
     sim._seed_salt = combat_salt(args.seed, args.shared_combat_stream)
     game_label = out_path.stem
-    decided = DecidedGame(args.stop_decided, args.play_out) if args.stop_decided else None
+    decided = DecidedGame(args.stop_decided, args.play_out, args.stop_after) if args.stop_decided else None
     timer.add("game_setup", time.perf_counter() - t_setup)
     t0 = time.time()
     try:
@@ -1263,9 +1267,11 @@ def main(argv) -> int:
         # (`decisions`, tools/decision_log.py); it changes no choice.
         "decisions_logged": bool(args.log_decisions),
         # A training game may end by its players' estimates (tools/decided_games.py):
-        # the threshold (None: no), whether this one was to be played out all the
-        # same, and where it passed the threshold.
+        # the threshold (None: no), the commands after which it ends at any estimate
+        # (None: no such number), whether this one was to be played out all the same,
+        # and where it passed the threshold.
         "stop_decided": args.stop_decided or None,
+        "stop_after": args.stop_after or None,
         "play_out": bool(args.play_out),
         "decided": None if decided is None else decided.passed,
         # The second horizon: a side's action cap ends the game as a

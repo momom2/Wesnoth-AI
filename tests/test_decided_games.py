@@ -47,6 +47,20 @@ def test_an_estimate_that_is_no_number_ends_no_game():
     assert watch.winner(1, float("nan"), 0) is None and watch.winner(2, -1.0, 1) is None and watch.passed is None
 
 
+def test_a_game_ends_at_any_estimate_once_it_has_the_commands_it_may():
+    watch = DecidedGame(0.8, most=10)
+    assert watch.winner(1, 0.2, 3) is None and watch.winner(2, -0.4, 9) is None and watch.passed is None
+    assert watch.winner(1, 0.2, 10) == 1
+    assert watch.passed == {"command": 10, "estimate": pytest.approx(0.3), "threshold": 0.8, "played_out": False}
+    out = DecidedGame(0.8, play_out=True, most=10)                      # one that is played out ends there too,
+    assert out.winner(1, 0.9, 3) is None and out.winner(2, -0.9, 4) is None and out.passed["played_out"]
+    assert out.winner(2, 0.95, 12) == 2                                 # with what is said then
+    assert out.passed == {"command": 12, "estimate": pytest.approx(-0.025), "threshold": 0.8, "played_out": False}
+    still = DecidedGame(0.8, most=2)
+    assert still.winner(1, 0.5, 5) is None                              # the other side has said nothing yet,
+    assert still.winner(2, float("nan"), 6) is None and still.winner(2, -0.1, 7) == 1   # or nothing that counts
+
+
 def _mean_of_both(decisions):
     """At each decision the mean of what each side last said, as side 1's chances."""
     said, out = {}, []
@@ -99,6 +113,21 @@ def test_the_game_is_the_same_up_to_its_end_and_a_game_played_out_is_the_same_th
     assert g.cut.result["ended_by"] == "decided" and g.cut.result["stop_decided"] == g.threshold
 
 
+def test_a_real_game_ends_after_its_commands(tmp_path):
+    from helpers.pg_games import selfplay_games
+    from tools.pg_positions import read_record
+    g = _games()
+    spoken = next(i for i, d in enumerate(g.decisions) if d.side == 2)
+    most = g.decisions[spoken + 5].cmd
+    at = next(i for i, d in enumerate(g.decisions) if i > spoken and d.cmd >= most)
+    [path] = selfplay_games(g.checkpoint, tmp_path / "long", [SLOT], extra=(
+        "--stop-decided", "0.999", "--play-out", "--stop-after", str(most))).values()
+    rec = read_record(path)
+    assert rec["decisions"] == g.whole.rec["decisions"][:at + 1] and rec["ended_by"] == "decided"
+    assert rec["decided"]["command"] == g.decisions[at].cmd and not rec["decided"]["played_out"]
+    assert worth(rec) == pytest.approx(g.both[at])
+
+
 def test_the_estimate_a_game_ended_with_stands_for_its_result():
     from tools.pg_game_pass import own_sides
     from tools.pg_positions import record_facts
@@ -130,7 +159,7 @@ def test_an_outdirs_games_end_by_one_rule_and_make_no_match():
         batch(["x", *a, *b, "--outdir", str(g.cut.dir), "--games", "1", *raw, "--time-budget-min", "0"])
     with pytest.raises(SystemExit, match="training games"):
         collect(["x", str(g.cut.dir), "--no-catalog"])
-    for wrong in (["--play-out"], ["--stop-decided", "1.5"]):
+    for wrong in (["--play-out"], ["--stop-decided", "1.5"], ["--stop-after", "50"]):
         with pytest.raises(SystemExit, match="between 0 and 1"):
             play([*slot, *raw, *wrong])
 
@@ -150,11 +179,12 @@ def test_a_batch_plays_its_first_games_out(tmp_path, monkeypatch):
     run_elo_batch.main(["x", "--label-a", "A", "--spec-a", spec, "--label-b", "B", "--spec-b", spec, "--outdir", str(out),
                         "--games", "5", "--max-extra-games", "0", "--jobs", "1", "--mcts-sims", "0", "--device", "cpu",
                         "--raw-temperature-a", "1", "--raw-temperature-b", "1", "--log-decisions", "--min-free-mb", "0",
-                        "--seed-base", "100", "--stop-decided", "0.9", "--play-out", "0.3"])
+                        "--seed-base", "100", "--stop-decided", "0.9", "--play-out", "0.3", "--stop-after", "50"])
     options = {int(p.stem.split("_")[-1]) - 100: json.loads(p.read_text(encoding="utf-8"))["argv"]
                for p in out.glob("game_*.json")}
     assert sorted(options) == [0, 1, 2, 3, 4]
     assert all(o[o.index("--stop-decided") + 1] == "0.9" for o in options.values())
+    assert all(o[o.index("--stop-after") + 1] == "50" for o in options.values())
     assert [i for i in sorted(options) if "--play-out" in options[i]] == [0, 1]
     assert [played_out(n, 0.2) for n in (0, 1, 5, 6, 204)] == [0, 1, 1, 2, 41]
 
