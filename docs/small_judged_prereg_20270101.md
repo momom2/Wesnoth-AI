@@ -130,3 +130,8 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *Why:* the second round's match finds the best length at one and a half times a KL of 0.16 or beyond. A step's best KL goes with the square of what a root of a nat brings, which for 500 games is some 0.76 of what it is for 2,400. If half of the second round's
      surplus was luck, and if the truth runs out after that long step as it did along `small_like`, 500 games bring 75 to 90 Elo a root nat: the best KL is then 0.06 to 0.12, and 0.08 gains some 13 Elo a round where 0.035 would gain 11. If the second round's number holds, 0.08 gains 28 for 21.
    - *The rest stays,* and so does what decides. *Expected* after four rounds: +85 ± 25 over the line's start.
+4. **In the small rounds the judge learns less and the player looks further ahead** (22:05 on January 1, before the third round begins).
+   - *The judge learns from a round's games once, by a tenth of their moments,* where it learned from them twice by a third. 500 games are less than a four-hundredth of what it has learned from, and its own line's games teach it no more than stored ones (13:20). By my reckoning that saves some 95 s of a round's 700. Its teaching stays with the stored games.
+   - *What came after each move is taken at λ = 0.95, with a weight of 0.045,* in place of 0.87 and 0.07. The longer returns hold 1.2 times the information on what the judge does not say (`training/metrics/lesson_truth_20261230/README.md`, "Which returns show a judge what it does not know yet"). The weight is the one at which
+     both lessons of a small round are as long as what they are worth, by my reckoning.
+   - What decides and what is expected stay.

@@ -1434,6 +1434,27 @@ a game, on the 9,600 games of `like06`, `l01` to `l08`, `j01` and `j02`, by `mor
 - Trusting the words harder than τ = 0.0025 gains nothing that can be seen. Weighing the play's own preference besides, by how often a move came up
   among the nine, changes the gain by 2 Elo at most.
 
+### Which returns show a judge what it does not know yet (read on January 1 at 21:53, not registered)
+
+The long-taught judge `whole` learned on from `more_turned`. What it says of a walk or recruit beyond the older judge, d, is 72% of its word, squared. The older judge could have learned d from its own returns, so they can be asked how well they show it
+(`missing_by.py`, 5,600 games that neither has learned from; the fights' dice thrown four times more and their luck taken out, but for the last column). Information: what is shown over its error, squared, which twice the games double.
+
+| λ | shown, thousandths | share of d | information | with the dice as they fell |
+|---|---|---|---|---|
+| 0 | 0.94 ± 0.10 | 0.11 | 90 | 38 |
+| 0.8 | 1.80 ± 0.13 | 0.20 | 203 | 94 |
+| 0.87 | 2.22 ± 0.14 | 0.25 | 242 | 118 |
+| 0.93 | 2.92 ± 0.17 | 0.33 | 284 | 145 |
+| **0.95** | 3.32 ± 0.19 | 0.37 | **291** | 153 |
+| 0.97 | 3.94 ± 0.24 | 0.44 | 280 | 155 |
+| 0.99 | 5.00 ± 0.36 | 0.56 | 193 | 118 |
+| 1 (the results) | 5.38 ± 0.89 | 0.60 | 37 | 26 |
+
+- **The judge's λ of 0.95 stays:** nothing between 0.93 and 0.98 shows clearly more. d was learned by that λ, which favours it a little.
+- **The player's second lesson, what came after each move, is better taken at 0.95 than at 0.87:** 1.2 times the information of what the judge does not say, from the same games. The line does so from its third round on (departure 4 of `docs/small_judged_prereg_20270101.md`).
+- Other throws of the dice double the information of a game, and yet they were worth only 1.24 times the games to the judge itself, whose steps were as long as without them. A judge that learns from them should take longer steps; to be tried where games are dear.
+- *`whole`'s own words* are taken back by its later ones much less than the older judge's were (at λ = 0.95 0.20 of them for 0.38), while the results still take back 0.45 ± 0.09 for 0.69 ± 0.11. What is false in them now shows only over hundreds of decisions.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
