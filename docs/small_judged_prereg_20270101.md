@@ -61,6 +61,18 @@ It begins at 0.8 of the way of `small_like`'s eight rounds. Its judge is the one
 
 *Written at 11:36 on January 1.*
 
+**Round 2** (January 1, 20:50 to 21:33; its games were played at 12:46 to 12:57). The first round with the judge taught on all stored games. The judge read the 2,400 games from both ends with two other throws of each fight in 7.6 minutes and learned from them twice in 6.7;
+the pass took 19 minutes, the natural step 3. Its length is a KL of 0.162; the ways settled before held 33% of the solution and were taken out.
+
+| match of 800 games, after the step against before | Elo |
+|---|---|
+| the whole step | 458 won, 342 lost: **+50.7 ± 12.4** |
+| the point that the line goes on from (1.5 times the step, the most that is allowed) | +58 by the registered parabola |
+
+- **The largest gain of one step so far; +17 ± 10 were expected.** The step is as long as the first round's and made from as many games in the same way; what changed is the judge, whose words now tell 2.3 times as much, squared, and the fights' luck taken out of the lesson.
+  The difference of the two rounds is 35 ± 17 Elo: some of it may be luck on both sides.
+- *By my reckoning* the step brings 186 ± 31 Elo a root nat (the first round's 99 ± 31), where its lesson promised 313 on its own games. Laid out as the first round's promise was, 59 ± 10% of it, squared, is true, for 36 ± 11% there.
+
 **Changed at 06:42 on January 1: the judge is taught first, on every stored game of today's level.** 21,000 recent games made what it tells squared grow by 1.46, and the games of the simple loop had taught it about as much a game. So the law holds so far that what is told squared grows as the games learned to the power 0.71. Not yet learned are 139,800 games: the simple loop's rounds 593 to 1040, `small_turns`, `small_natural`, the first rounds of `small_main` and `small_ends`, the matches, and `small_like`. They take five hours of the card in the cheaper form, or six rounds of this line, and would double what is told squared. A round's gain goes as that (own reckoning, not shown in games), so the teaching is paid back after some seven more rounds. The older games come first and today's last, since a judge leans towards what it read last.
 What the long teaching should use is tried before it, each against the control's 21,000 games: the map near units alone, steps three times as long, and the lesson on what becomes of units and villages (`training/metrics/lesson_truth_20261230/README.md`). Its second natural step and the second half of the test of whose decisions measure a step stay behind the line's first rounds.
 
@@ -114,3 +126,7 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 2. **The panel waits for the fourth round and takes its network** (13:47 on January 1). One of its four matches is played: the line's start won 960 of 1,600 against round 1040 of the simple loop, +70 ± 9. The other three have not begun and would take an hour of the card.
    - *Why:* the two networks it was to compare lie some 43 Elo apart in direct play. After four rounds the line's network should lie as far above the line's start, and the start's level is known already against two players that are not its near kin: round 1040, and the reference (+235.9 ± 10.8).
    - *So:* the fourth round's network plays 1,600 games against round 1040 (sampling, the same seeds) and 1,600 against the reference at its own decode, 35 minutes in all. What counts is the mean of the two gains over the start, with an error of about 10, held against the direct gain of the same 1,600-game match that decides the line: 0.6 of it or more is read as "+25 or more" above, under 0.3 as "under +12", between as there.
+3. **The small rounds' steps are longer: a KL of 0.08 in place of 0.035** (21:42 on January 1, before the third round begins).
+   - *Why:* the second round's match finds the best length at one and a half times a KL of 0.16 or beyond. A step's best KL goes with the square of what a root of a nat brings, which for 500 games is some 0.76 of what it is for 2,400. If half of the second round's
+     surplus was luck, and if the truth runs out after that long step as it did along `small_like`, 500 games bring 75 to 90 Elo a root nat: the best KL is then 0.06 to 0.12, and 0.08 gains some 13 Elo a round where 0.035 would gain 11. If the second round's number holds, 0.08 gains 28 for 21.
+   - *The rest stays,* and so does what decides. *Expected* after four rounds: +85 ± 25 over the line's start.
