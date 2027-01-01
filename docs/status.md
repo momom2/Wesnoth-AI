@@ -184,6 +184,7 @@ where things stand.
     that follows it alone goes past the best point of each way and gives back what it gains.
     `tools/pg_game_pass.py --settled WAY.pt ...` (0.89.0, the loop takes it too) leaves such a way out of each natural step once
     games have told how far to go along it.
+    What comes after the moves tells it: the returns along the way stop growing at the third round, where the word right after each move goes on promising. The line goes on in larger rounds, each of whose steps a match measures (`docs/small_judged_prereg_20270101.md`), once the judge has learned from 58,000 more games.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.

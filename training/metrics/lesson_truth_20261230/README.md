@@ -944,6 +944,7 @@ players' natural step does not have this fault: its pass reads the KL that its s
 are kept aside. *What decides:* the same as above. *Forecast:* +0.1 ± 0.2.
 
 *The order of the long teaching* was changed at 19:01 on December 31, before any of it: the 62,740 recent games come first (`small_quick` 8 to 11, `small_fifth` 17 to 32, `small_ends` and others), since recent games had taught it more than old ones.
+*Changed again* on January 1 at 02:22: after the first 21,000 games come 36,700 games of matches between today's small networks (`small_main_read`, December 30 to January 1), both sides sampling, in place of the 41,740 games of older lines. They are the nearest games to today's play that no judge has learned from, and their two sides differ a little, so that their results speak of the difference. A match's record keeps the commands and no decision log; `wesnoth_runs/tools/match_games.py` writes one for the judge. Left out: the match of the doubled way, whose one side plays far worse throughout.
 
 *Leaving out turns does not pay* (16:16 to 16:21): the lessons of two halves of one game's turns, as Adam's steps see them, are alike by 0.21 ± 0.12 only (seven games), so half of a game's turns teach 0.6 of what all of them do.
 

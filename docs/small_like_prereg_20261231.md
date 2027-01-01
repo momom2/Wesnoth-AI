@@ -107,6 +107,27 @@ After eight rounds the lesson promises as much along steps taken as at the start
 - *Why the judge cannot tell.* The 147 Elo between promise and truth are, spread over a game-side's 215 decisions, a thousandth of the chance to win at each, always to the same side. In games of a network against itself both sides have the habit, so the results say nothing of it. By my reckoning 900 game-sides tell the slope along one given direction to ± 230 Elo a root nat by their results, a match of 1,600 games along that direction to ± 11.
 - *The best point.* A curve of the third degree goes through all three matches and has its top at 0.83 of the way, the parabola at 0.70. At 0.8 they promise +3 and +8 Elo over round 8's network, and a third less of the steps' noise.
 
+### The judge does see it, a turn later (read on January 1, 01:24 to 02:20; not registered)
+
+On each round's 400 games: what another stretch of the way gone so far is worth, in Elo for the whole of it, by four words. *Like:* the drawn moves compared by the judge's word right after each, the line's lesson. *Right after:* the same word, over the moves played. *Returns:* the judge's later words, each decision further on counting λ times the one before (0.95: some 20 decisions). *Games:* the parabola through the three matches.
+
+| before round | like | right after | returns, λ 0.87 | returns, λ 0.95 | games |
+|---|---|---|---|---|---|
+| 1, along the whole way to come | +157 ± 5 | +223 ± 10 | +170 ± 17 | +154 ± 26 | +145 |
+| 2 | +20 ± 1 | +26 ± 2 | +22 ± 4 | +23 ± 6 | +15 |
+| 3 | +38 ± 1 | +52 ± 3 | +33 ± 7 | +24 ± 12 | +23 |
+| 4 | +46 ± 2 | +59 ± 4 | +28 ± 9 | +9 ± 15 | +25 |
+| 5 | +58 ± 2 | +78 ± 5 | +29 ± 11 | +15 ± 18 | +21 |
+| 6 | +72 ± 3 | +100 ± 6 | +46 ± 13 | +20 ± 21 | +9 |
+| 7 | +83 ± 4 | +124 ± 8 | +62 ± 14 | +10 ± 26 | -8 |
+| 8 | +91 ± 4 | +139 ± 10 | +63 ± 20 | +27 ± 34 | -33 |
+
+The lesson's promise grows with every step taken, by some 14 Elo each, as if nothing had been used up. What came after the moves stopped growing at the third round. At round 8 the word right after a move says +139, two decisions on +86 ± 18, at the turn's end +48 ± 26, when the own side moves again +11 ± 52, and one round of turns later -72 ± 78.
+
+- *So the word right after a move is what errs, not the judge's sight.* It holds what such a move was worth before; the words that follow take it back. A judge free of that would not change its mind on average. Its own teaching tells it so, but learns it slowly.
+- *Why there.* The line walks where the judge's word is highest, so it gathers just those of its errors that point up. They are small move by move, and all to one side.
+- *What follows from it.* A way once gone must be judged by what comes after, by matches or by returns. 400 games tell a slope by returns to ± 47 Elo a root nat, a match of 800 games tells it to ± 16: for a round of 500 games a match is the cheaper of the two.
+
 ## Rounds 9 to 16: departures 3 and 4 (registered on January 1 at 01:25, before they ran)
 
 3. The KL asked a round is **0.0175** in place of 0.035 (the rule of the test of the steps' length).
@@ -119,3 +140,5 @@ After eight rounds the lesson promises as much along steps taken as at the start
 *Expected:* **+24 ± 15**. In rounds 5 to 8 what was new beside the first four rounds' way had, by the matches, a slope of some 125 Elo a root nat at its beginning; a stretch of 0.2 nat then gains some +24.
 
 Without the two departures I would expect a loss: the same habit again, from its best point on.
+
+**Put aside at 02:22, before they ran.** All the evidence of the first eight rounds lies in their way, so from the same judge a further stretch beside it has only what 4,000 new games tell better: +11 by my reckoning, not +24. The judge is taught first, and the line then goes on in larger rounds, the length of whose steps is set by games: `docs/small_judged_prereg_20270101.md`.
