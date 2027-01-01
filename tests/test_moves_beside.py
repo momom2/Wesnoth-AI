@@ -175,6 +175,7 @@ def test_the_critic_reads_what_each_drawn_move_leads_to_right_behind_its_decisio
     from tools.pg_positions import replayed
     s, kinds = beside_games(), Counter()
     monkeypatch.setattr("tools.critic.whole_turn", lambda raws, near: SimpleNamespace(raws=raws, decisions=len(raws)))
+    monkeypatch.setattr("tools.critic.with_recruits_kept", lambda turn: turn)            # which boards it reads, each one whole
     for name, path in s.records.items():
         rec = _read(path)
         decisions, game = decisions_of(rec), open_game(path, s.ck)
