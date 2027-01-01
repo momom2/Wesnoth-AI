@@ -1077,6 +1077,20 @@ Leaving out the few farthest costs as much as leaving out all but the nearest, s
 
 *In `main` since 0.91.0* (`tools/critic.py --hexes-near RADIUS`; the checkpoint keeps the radius, so a judge goes on as it was taught). A judge taught so must be read by 0.91.0 or later: an older program would show it every hex without a word.
 
+### A game learned from at both ends of its board (registered on January 1 at 07:50, before it ran)
+
+What limits a line now is what its judge sees: a round's gain goes as what it tells, squared, and that has grown as the games it learned from to the power 0.71. New games are dear (0.27 s of the card to play one, 0.13 to learn from it) and the stored ones will be used up after one long teaching.
+
+16 of the 21 boards lie on themselves when they are turned or mirrored. A position read from the other end is another true position with the same result, and the judge reads it as something nearly new: the mean of its two words tells 15% more of a walk and 10% more of a recruit than one of them ("A board read from both ends"), so the two err apart. AlphaGo Zero learned from every position in its eight lays ([Silver et al. 2017](https://www.nature.com/articles/nature24270)). Against it: the small network's own step gained no more in a view that has one end only (+42 ± 9 where the old view gained +61 ± 9), so for the policy a game at one end taught the other already.
+
+*The run.* The judge that the trials before it leave (the map near units alone, its rate, with or without the lesson on units and villages) goes over the control's 21,000 games a second time, now from the other ends of their boards; the games of the five boards that have no other end come a second time as they lie (`tools/critic.py --both-ends --sweeps 2`, whose second sweep this is; branch `feature/judge-learns-other-end`). Some 45 minutes. Then it reads the same 4,800 games, as the boards lie.
+
+*What is measured:* what it tells of the walks and recruits more than before this sweep, by the mean of both judges' later words (λ 0.95). The same 21,000 games, when they were new, added 1.02 ± 0.24 thousandths to the walks and 1.22 ± 0.60 to the recruits.
+
+*What decides:* a third of that on the walks, +0.34, and two standard errors above 0: then it pays at least as much an hour of the card as new games do, and the judge learns from every game at both ends from there on: a line's rounds with two sweeps, the stored games a second time once they have all been learned from as they lie. Less: one sweep stays, and the stored games are gone over once. The judge goes on from this sweep unless it tells less than before.
+
+*Forecast:* +0.5 ± 0.35.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
