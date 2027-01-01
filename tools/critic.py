@@ -6,10 +6,11 @@
 It may see what neither player sees (user ruling 2026-10-19), so it reads each
 decision from its side's view with the fog off: every unit, the other side's
 faction, gold and income (`open_view`). One turn is then all it needs, and it has
-no memory of those before. Once a turn is over it reads the board again as that
-turn leaves it, from the same side: so what it says before a decision and right
-after it are one reader's words, the end of a turn too. The other side's view of
-the same board, which comes next, may say something else.
+no memory of those before; and of the map no more may be read than what lies near
+a unit, the villages, the keeps and the castles (--hexes-near). Once a turn is over
+it reads the board again as that turn leaves it, from the same side: so what it says
+before a decision and right after it are one reader's words, the end of a turn too.
+The other side's view of the same board, which comes next, may say something else.
 
 It is taught by temporal differences (Sutton 1988): at each decision of a game,
 both sides' in the order they were played, the lambda-return over its own
@@ -94,7 +95,7 @@ from wesnoth_ai.pg_records import Decision, decisions_of  # noqa: E402
 from wesnoth_ai.server_priors import KIND_END_TURN, KIND_MOVE, KIND_RECRUIT, CompactActions, compact_action  # noqa: E402
 from wesnoth_ai.soap_after_adam import SoapAfterAdam  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index, whole_turn  # noqa: E402
-from wesnoth_ai.turn_rows import TurnRows  # noqa: E402
+from wesnoth_ai.turn_rows import TurnRows, with_hexes_near  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 
 log = logging.getLogger("critic")
@@ -142,9 +143,12 @@ class OpenGame:
         return said.astype(np.float32), np.where(d.read >= 0, np.concatenate(read)[d.read], said[1][d.at]).astype(np.float32)
 
 
-def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, over: bool = False):
+def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_version: int, hexes_near: Optional[int] = None,
+              over: bool = False):
     """The board of `cs` as the side to move would see it with the fog off,
-    the other side's faction told: a RawEncoded without masks. `over`: as the
+    the other side's faction told: a RawEncoded without masks, and with
+    `hexes_near` without most of the map (wesnoth_ai/turn_rows.py,
+    `with_hexes_near`). `over`: as the
     end of its turn leaves it, with nothing more that a unit of its could do.
     None keeps its moves, one that never moved neither, though they were the
     only sign that it will rest: with them a turn that was ended early reads
@@ -161,7 +165,8 @@ def open_view(cs, types: Dict[str, int], factions: Dict[str, int], unit_row_vers
     raw = fork.encode_raw(type_to_id=types, faction_to_id=factions, unit_row_version=unit_row_version, **ENCODING)
     told = np.zeros_like(raw.their_faction_probs)
     told[raw.their_faction_id] = 1.0
-    return dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
+    raw = dataclasses.replace(raw, observation=None, their_faction_probs=told, their_faction_id=0, core_masks=None)
+    return raw if hexes_near is None else with_hexes_near(raw, hexes_near)
 
 
 def boards_beside(cs, scenario_id: str, decision: Decision, name: str, how: Dict) -> Iterator[Tuple[int, object]]:
@@ -195,7 +200,7 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
-           "unit_row_version": int(checkpoint["unit_row_version"])}
+           "unit_row_version": int(checkpoint["unit_row_version"]), "hexes_near": checkpoint.get("hexes_near")}
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
     read: List[List] = [[]]
@@ -239,7 +244,7 @@ def _sent(path: Path, checkpoint: Dict, beside: bool, both_ends: bool) -> object
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64, both_ends: bool = False) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
-    what = {k: checkpoint[k] for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form")}
+    what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
     if pool is None:
         yield from (open_game(path, what, beside, both_ends) for path in paths)
         return
@@ -581,6 +586,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--near", type=int, default=None, metavar="RADIUS",
                     help="how far from a change the hexes are read again (wesnoth_ai/turn_rows.py), 1 at least; its network goes on so "
                          "(default: as it is)")
+    ap.add_argument("--hexes-near", type=int, default=None, metavar="RADIUS",
+                    help="of the map it reads the villages, the keeps, the castles and the hexes this near to a unit; its network goes on so "
+                         "(default: as it is, and without the option ever given: every hex)")
     ap.add_argument("--both-ends", action="store_true",
                     help="a set that is read is read from both ends of its boards, and a word is the mean of the two")
     ap.add_argument("--workers", type=int, default=3)
@@ -607,6 +615,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if a.near < 1:
             ap.error("--near is 1 at least")
         checkpoint["turn_form"] = a.near
+    if a.hexes_near is not None:
+        if a.hexes_near < 0:
+            ap.error("--hexes-near is 0 at least")
+        checkpoint["hexes_near"] = a.hexes_near
     critic = Critic(checkpoint, torch.device(a.device), config)
     if a.both_ends and critic.model.attention_distance:
         ap.error("--both-ends lays boards where a distance term would read other distances (wesnoth_ai/board_turn.py)")
