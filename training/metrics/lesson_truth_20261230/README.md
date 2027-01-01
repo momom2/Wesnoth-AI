@@ -1238,6 +1238,33 @@ Recruits gain (+1.19 ± 0.43 at 0.99), walks do not (+0.02 ± 0.22). By all read
 
 **The map near units alone, by the new number** (read at 12:15). On the 4,800 games that the judge of the whole map has read too, the near map tells 0.17 ± 0.07 thousandths less at λ = 0.95, 0.27 ± 0.11 at 0.98 and 0.37 ± 0.14 less of 5.19 at 0.99; over the line's rounds 4 to 8 it is 0.59 ± 0.21 less of 3.98, all of it in walks. A set took 164 s with the whole map for 129 s, and 27% more games raise what a judge tells by some 9%, the whole map by 8%. So the near map has won nothing and lost nothing. It stays.
 
+### A lesson that trusts quiet readings more (registered on January 1 at 15:18, before its trial was read)
+
+**What was seen.** The judge learns from its own later words, and how far these stray from a word is very unequal: in the mean square 0.002 where the word had hardly moved of late, and 0.04 where it had swung (the first and the last tenth of the readings by the unrest before them). Before the armies meet a word hardly moves for a whole turn; in a melee every fight swings it. The cross-entropy treats all readings alike. Of unequal measurements the best mean weighs each by the inverse of its variance (Aitken 1936), and the likelihood of a normal law around the word, whose variance is learned beside it (Nix and Weigend 1994), does the same. In the terms of the cross-entropy a reading then weighs (1 − word²) over the variance of its return.
+
+**A yardstick from stored words** (`lesson_worth.py`). Where a better judge corrects an older one's words by c, the older one's own lesson holds of that correction the sum over a game's readings of (return − word) · c. How sure this sum is, its mean squared over its variance from game to game, goes with the number of games; so two ways of building the lesson can be held against each other without teaching anyone. 93% of the squares of what a judge corrects are common to a whole side's turn and tell no move from another. So only that part of c is taken that the better judge corrects in the changes which walks and recruits make within a turn, which is what the exam asks for. Two pairs of judges, 5,200 games:
+
+| in times the games | `more_third` corrected by `more_turned` | `more_turned` corrected by `more_hexes3` |
+|---|---|---|
+| a third of the readings (by its trial 0.53) | 0.51 ± 0.03 | 0.60 ± 0.02 |
+| the fights' luck left out (by its trial 1.24) | | 1.17 ± 0.02 |
+| λ = 0.8 / 0.9 / 0.98 | 1.28 / 1.09 / 0.91 | 1.03 / 1.00 / 1.00 |
+| readings by their return's variance, within 1/3 and 3 of the usual weight | 1.80 ± 0.07 | 1.79 ± 0.04 |
+| within 1/5 and 5 | **1.92 ± 0.09** | **2.05 ± 0.07** |
+| within 1/30 and 30 | 1.92 ± 0.10 | 2.09 ± 0.08 |
+| the root of that weight | 1.56 ± 0.04 | 1.55 ± 0.03 |
+| the inverse variance without 1 − word² | 0.55 ± 0.12 | 0.55 ± 0.22 |
+| the single changes by their own variance | 1.71 ± 0.08 | 1.86 ± 0.07 |
+| both, each by its root | 1.94 ± 0.07 | 2.10 ± 0.07 |
+
+It gives the two trials whose outcome is known, and of all the weights the one that theory names is the best. (The variance was told here from tables of the word, its unrest before and the time.) A weight may know of the state alone: if it knew which move was made, the moves that pay would weigh other than those that do not.
+
+**What is built** (branch `feature/judge-weighs-noise`, `wesnoth_ai/doubt.py`, `tools/critic.py --doubt`). A linear layer over the row that the word is read from tells the logarithm of its return's variance. It learns by that likelihood beside the judge, and nothing of it reaches the network. On 120 games, 90 to learn from and 30 to be judged on, it told the variance as well as the tables (a loss of −1.98 for −1.98). Nothing is set by hand but the bounds of 1/5 and 5. It costs no time.
+
+**The trial.** `more_doubt` is `more_third` with `--doubt`: the same start, the same 21,000 games, a third of the readings. By the yardstick it learns as from 1.9 times the games, which by the law of the told squares (games to the 0.71) makes 5.2 thousandths of 4.20 at λ = 0.99.
+
+**What decides.** What it tells of walks and recruits on the ten sets at λ = 0.99 against `more_third`: more by two errors of that difference or more, with the results alone not against it by two of theirs, and the long teaching goes on with it, and the line's judge too. The long teaching stands still after its first 4,096 games until this is read.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:

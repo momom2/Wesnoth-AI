@@ -56,3 +56,14 @@ first 16 steps are Adam's, its axes come after 8 and are made anew every 8 (in t
 beside Adam at 3e-4. Over that the copying stays with Adam.
 
 **What to expect.** 0.70 ± 0.06 for the better arm.
+
+**Read on January 1 at 15:14: SOAP copies more slowly than Adam, and is not built for the larger network.** The distance on the held-out game-sides, in nats a decision, by the weights that learn:
+
+| after step | 50 | 100 | 150 | 200 | 250 | 300 |
+|---|---|---|---|---|---|---|
+| Adam 1e-4 | 1.344 | 1.051 | 0.957 | 0.914 | 0.888 | 0.873 |
+| Adam 3e-4 | 1.187 | 0.997 | 0.898 | 0.821 | 0.776 | **0.755** |
+| SOAP 1e-4 | 1.526 | 1.179 | 1.053 | 0.986 | 0.967 | 0.958 |
+| SOAP 3e-4 | 1.237 | 0.988 | 0.889 | 0.836 | 0.813 | 0.795 |
+
+The forecast was 0.70 ± 0.06. SOAP at 3e-4 is level with Adam's until step 150 and behind it from then on. So what it mends in the judge's lesson, a gradient that is mostly noise, is not what slows a copy. Adam at 3e-4 stays the arm that is tried beside 1e-4.
