@@ -48,7 +48,18 @@ It begins at 0.8 of the way of `small_like`'s eight rounds. Its judge is the one
 
 ## Results
 
-(none yet)
+**Round 1** (January 1, 10:55 to 11:33; the play before it took 10 minutes). The judge read the 2,400 games from both ends of their boards in 6.5 minutes and learned from them twice in 5.2. The pass took 16.5 minutes over 977,000 decisions, the natural step 3. Its length is a KL of 0.160 a decision, read on sides that did not make it; the two ways that `small_like` has settled held 15% of the solution and were taken out.
+
+| match of 800 games, after the step against before | Elo |
+|---|---|
+| the whole step | 418 won, 382 lost: +15.6 ± 12.3 |
+| the point that the line goes on from (0.825 of the step) | +16 ± 10 by the registered parabola |
+
+- **By the registered rule (+10 to +30) the long teaching runs, and its judge is read after the simple loop's early rounds.** The earlier law foretold +15, the law that the gain goes with what the judge tells squared +50 ± 25. This round speaks for the first by about six to one, which is no proof.
+- *What held it back, by my reckoning.* The lesson promised 272 Elo a root nat along its own step; the match shows 99 ± 31. The steps of `small_like` promised 433 on average with a fifth of the games. If a promise is made of what is true, of what the judge holds true in all games alike and is not, and of chance that shrinks with the games, then of this one, squared, 36% was true, some 20 to 40% chance, and the rest the judge's own error. Twice the games a round would bring little more; a truer judge can bring more.
+- *More teaching does make the judge truer along the one way whose truth is known.* Once the eight rounds of `small_like` were gone, a further stretch of their way cost 37 ± 9 Elo. At that point the judges promised for it: the line's own +107; after 21,000 more games +54; with the map near units alone +48; by a third of the readings +46; after the second sweep +27 ± 4. Each judge that tells more is less wrong there.
+
+*Written at 11:36 on January 1.*
 
 **Changed at 06:42 on January 1: the judge is taught first, on every stored game of today's level.** 21,000 recent games made what it tells squared grow by 1.46, and the games of the simple loop had taught it about as much a game. So the law holds so far that what is told squared grows as the games learned to the power 0.71. Not yet learned are 139,800 games: the simple loop's rounds 593 to 1040, `small_turns`, `small_natural`, the first rounds of `small_main` and `small_ends`, the matches, and `small_like`. They take five hours of the card in the cheaper form, or six rounds of this line, and would double what is told squared. A round's gain goes as that (own reckoning, not shown in games), so the teaching is paid back after some seven more rounds. The older games come first and today's last, since a judge leans towards what it read last.
 What the long teaching should use is tried before it, each against the control's 21,000 games: the map near units alone, steps three times as long, and the lesson on what becomes of units and villages (`training/metrics/lesson_truth_20261230/README.md`). Its second natural step and the second half of the test of whose decisions measure a step stay behind the line's first rounds.

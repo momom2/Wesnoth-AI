@@ -1149,6 +1149,8 @@ From here on the judge learns so: the two trials left are made with a third of t
 
 **What decides.** The one number, over the 7,200 games: taken if it tells at least 0.2 thousandths more than the control, by two standard errors. The term makes a reading some 10% dearer (to be seen), and 0.2 is what 10% more games are worth by the law. If taken, the long teaching begins from it, and the reading from both ends is made to work with it first. *Forecast:* +0.25 ± 0.3.
 
+**Result: the judge is not told distances** (11:46 on January 1). It tells +0.16 ± 0.06 thousandths more of the 7,200 games' choices (walks 4.77 → 4.94, recruits 7.40 → 7.47; both 5.10 → 5.26) where 0.2 was asked. The gain is real, and it is what its price buys anyway: a set took 59.3 s to learn in place of 54.9, and 8 to 10% more games teach as much. The judge stays without the table, which keeps the reading from both ends as it is. The table did learn something: its entries stand at 0.12 (rms), the largest at 0.55.
+
 ### The luck of the fights taken out of the judge's lesson (registered on January 1 at 11:28, before it ran)
 
 **Why.** The judge learns to say what its own later words make of a board, and those words jump where dice are thrown. On 800 games of `like_06`, by the words of `more_turned`, the fights hold 41% of the word's squared changes, walks 25%, recruits 4%, the ends of turns 3%, and the passing from one side's turn to the other's 27%, where no die falls. Without the fights' changes half of what a target (λ = 0.95) misses the word by, in squares, would be gone.
