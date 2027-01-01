@@ -14,6 +14,26 @@ Last updated 2026-12-31.
 The sections below are the record, oldest first within each. This is
 where things stand.
 
+- **The user's ruling of 2027-01-01, about 22:45: the card goes to the larger
+  network now** (their words: CLAUDE.md, "Rulings in force"). Written by the
+  laptop's session from the records alone; nothing on the desktop was touched.
+  Its reading of what follows, for the desktop's session to check and act on:
+  - *At the next safe stop* the small line (`small_judged`) gives up the card. No
+    further round of it, and none of the registered tests, goes before the change.
+  - *Has copying tapered off?* In strength, yes: the matches after steps 8,000,
+    9,000 and 10,000 read +107.4, +113.1 and +111.2 (each ± 12.9). The distance
+    from the players still falls, more slowly each leg (0.0287, 0.0205, 0.0165
+    nats). So self-play is what comes next.
+  - *The way there* is departure 27 as written: some seven hours in the turn
+    form, its match, then its own games. Those hours are copying too, which the
+    user's words do not mention. The laptop's session takes them as the default
+    because a round should then cost some 45 minutes in place of about 90, and has
+    told the user so.
+  - *What the user asked for and the records do not hold:* a measurement that the
+    small network gains more an hour of the card. The one in departure 27 is a
+    reckoning. The larger network's own games will give it.
+  - Record here when the change was made, or what stands against it.
+
 - **The user is away** for days or weeks since 2026-12-28. The session works
   alone on the training's effectiveness and speed and on better algorithms
   for self-play (their words: CLAUDE.md, "Rulings in force"). The order of the

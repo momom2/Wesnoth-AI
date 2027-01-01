@@ -138,6 +138,17 @@ mirrored in the encoder's features.
 
 The user's, with dates. Ask before acting against one.
 
+- **The card goes to the larger network now** (2027-01-01, about 22:45, said to
+  the laptop's session, which cannot reach the desktop and wrote it here). In
+  their words, dictated: "put training back, put the graphics card to use on
+  training the large network gain, and start training it on self-play if trying
+  to use imitation learning has tapered off." On the small network being the
+  better use of the card: "unless there are results, it probably isn't."
+  - This overrides the order in departures 26 and 27 of
+    `docs/large_network_prereg_20261204.md`: the larger network no longer waits
+    for the small line's first rounds, nor for the tests registered for the card.
+  - How to carry it out, as the laptop's session reads it, is at the top of
+    `docs/status.md`, "Now".
 - **The user's weeks away** (2026-12-28, until they are back). The session's
   goals, in their words: "to improve training effectiveness and speed as much as
   possible. Consider how to eke out every single inch of performance you can out
