@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from wesnoth_ai import game_core as gc  # noqa: E402
 from wesnoth_ai.board_turn import FIGHTS, BoardTurn  # noqa: E402
+from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.pg_loss import result_cross_entropy  # noqa: E402
 from wesnoth_ai.pg_records import decisions_of  # noqa: E402
 
@@ -199,7 +200,8 @@ def _from_the_other_end(game, turn):
             new[f"{of}_xs"], new[f"{of}_ys"] = (v % 128 for v in turn.places(getattr(raw, f"{of}_xs"), getattr(raw, f"{of}_ys")))
         for of in ("unit_feats", "recruit_feats"):
             new[of] = getattr(raw, of).copy()
-            new[of][:, FIGHTS] = np.roll(new[of][:, FIGHTS].reshape(len(new[of]), 6, -1), 3, axis=1).reshape(len(new[of]), -1)
+            fights = new[of][:, FIGHTS]
+            new[of][:, FIGHTS] = np.roll(fights, fights.shape[1] // 2, axis=1)               # three of the six directions on
         return dataclasses.replace(raw, **new)
     return dataclasses.replace(game, turns=[dataclasses.replace(t, raws=[one(r) for r in t.raws]) for t in game.turns])
 
@@ -354,6 +356,43 @@ def test_a_critic_may_read_of_the_map_what_lies_near_a_unit_alone(tmp_path):
             about = {(x + dx, y + dy) for x, y in zip(raw.unit_xs.tolist(), raw.unit_ys.tolist())
                      for dx, dy in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1 if x % 2 else -1), (-1, 1 if x % 2 else -1))}
             assert in_force(b, d) == {at: row for at, row in in_force(a, d).items() if at in about or any(row[1:4])}
+
+
+def test_a_critic_reads_the_recruits_until_one_of_them_changes_and_no_row_of_a_turns_end(monkeypatch):
+    """At each reading the recruits' rows in force are the board's, and every other row but the end_turn rows stands before the
+    trunk as it does in a turn that is read with all of them."""
+    import tools.critic as program
+    from test_moves_beside import beside_games
+    from wesnoth_ai.model_output import TokenKind
+    from wesnoth_ai.turn_attention import births, deaths
+    from wesnoth_ai.turn_form import layout_of, turn_index, turn_tokens
+    s, critic = _suite(), _critic()
+    monkeypatch.setattr(program, "with_recruits_kept", lambda turn: turn)
+    whole, kept = program.open_game(min(beside_games().records.values()), s.ck), s.beside
+
+    def rows(turn, **how):
+        layout = layout_of([turn], critic.model.memory_slots, closing=False, **how)
+        streams = critic.encoder.embed_staged(critic.encoder.stage_raws(turn.raws, device=CPU))
+        held = MemoryBatch(padded=critic.model.initial_memory(critic.model.memory_slots)[None], counts=[critic.model.memory_slots])
+        x, _ = turn_tokens(critic.model, streams, turn_index(layout, CPU), held)
+        return layout, x, torch.from_numpy(layout.life)
+
+    fields, again, once = [f"recruit_{f}" for f in ("type_ids", "side_ids", "xs", "ys", "feats")], 0, 0
+    for a, b in zip(whole.turns, kept.turns, strict=True):
+        every, x, _ = rows(a)
+        fewer, y, life = rows(b, ends=False)
+        assert set(every.kind) - set(fewer.kind) == {TokenKind.END_TURN}
+        same, those = (~np.isin(k, (TokenKind.END_TURN, TokenKind.RECRUIT)) for k in (every.kind, fewer.kind))
+        assert torch.equal(x[same], y[those]) and np.array_equal(every.life[same], fewer.life[those])
+        recruit = torch.from_numpy(fewer.kind == TokenKind.RECRUIT)
+        born, dead = births(life)[recruit].numpy(), deaths(life)[recruit].numpy()
+        for d, raw in enumerate(a.raws):
+            for f in fields:
+                read = np.concatenate([getattr(r, f) for r in b.raws])
+                np.testing.assert_array_equal(read[(born <= d) & (d < dead)], getattr(raw, f), err_msg=f)
+            new = len(b.raws[d].recruit_type_ids) > 0
+            again, once = again + (d > 0 and new), once + (not new and len(raw.recruit_type_ids) > 0)
+    assert again and once
 
 
 def test_the_pass_weighs_a_games_decisions_by_the_critics_word(tmp_path):
