@@ -1119,6 +1119,14 @@ The judge learns from the board before every decision of a game and after every 
 
 From here on the judge learns so: the two trials left are made with a third of the readings, and each is held against the judge of this one.
 
+### The judge's attention knows distances (registered on January 1 at 09:57, before it ran)
+
+**Why.** What a move is worth hangs on who stands how near to whom. The judge has each row's place only as a vector of its column and one of its line, and must learn from games what makes two places near. The larger network has the distance itself: a number for each head and each distance in hexes, added to the attention's scores (`wesnoth_ai/attention_distance.py`; the user's choice of 2026-12-04). In 10,000 steps it has learned to use it: a unit's row attends to its neighbours' by up to 0.65 more, to its own hex's by 0.3 less. In chess, how a transformer is told where two squares stand to each other counts for about as much as its size ([arXiv 2409.12272](https://arxiv.org/abs/2409.12272)).
+
+**What runs.** The judge that the trials start from, with that table of 12 heads by 64 distances at zero (`judge_distance_20270101/start`: on a game it says the same words to the bit), learns from the control's 21,000 games by a third of their readings, and reads the 7,200 test games. The table learns at a rate of its own, 0.003: at the 0.00003 of the other single numbers it could not get anywhere in 1,300 steps. The kernels for heads of 32 with the term pass their checks on the processor. Out: `more_distance`, held against `more_third`.
+
+**What decides.** The one number, over the 7,200 games: taken if it tells at least 0.2 thousandths more than the control, by two standard errors. The term makes a reading some 10% dearer (to be seen), and 0.2 is what 10% more games are worth by the law. If taken, the long teaching begins from it, and the reading from both ends is made to work with it first. *Forecast:* +0.25 ± 0.3.
+
 ## Does the judge learn more from a game if it also learns what the players did? (December 31)
 
 **Why.** A game's result tells the judge one thing about some 350 boards; the move that was made tells one thing about each. What a board is worth hangs on what the players will do on it, and networks for board games that also
