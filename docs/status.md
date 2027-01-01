@@ -281,8 +281,9 @@ where things stand.
   - **Dropped:** taking the later moves' luck out of a move's credit
     (`training/metrics/foresight_20261228/`).
   - **Then** the larger network's teaching in this form and its own games: one
-    stretch of 1,000 steps beside the newest small network, then rounds of 500 games
-    with the lesson above (departure 26, in `main` since 0.75.0; the run's pin moves to it
+    stretch of 2,000 steps beside the newest small network, which votes from both ends
+    of a board, then rounds of 500 games with the small line's judge and lesson
+    (departures 26 and 27, in `main` since 0.102.0; the run's pin moves to them
     once the small network's line gives up the card).
 
 - **What trains:** the larger network (1024 wide, 12 layers, 160 million
@@ -290,8 +291,8 @@ where things stand.
   to 1027, in legs of 1,000 steps with a match after each as a reading
   (`docs/large_network_prereg_20261204.md`; "Open" below holds its log).
   **It stands at step 10,812 since 2026-12-29, 13:39,** while the small network's
-  lines have the card, and starts again by itself when they end. Departure 26 then
-  takes its place: whole laws in the turn form for 1,000 steps, and its own games
+  lines have the card, and starts again by itself when they end. Departures 26 and 27 then
+  take its place: whole laws in the turn form for 2,000 steps, and its own games
   after that. Without it, it would end after the match at step 15,000 (departure 25:
   on 2026-12-28 the user asked for a plan to switch earlier, and when).
   - It had taken 10,000 steps on 2026-12-27 at 12:06 (10,390,760
@@ -844,6 +845,10 @@ both sides, 3,200 decisive games on the same seeds:
 - **When the larger network moves to its own games** (the user's questions
   of 2026-12-22 and 2026-12-28;
   `training/metrics/self_play_timing_20261222/README.md`).
+  - **Since January 1, 2027: after the small line's first four to eight rounds,** or when
+    that line stops gaining. A step of the small network gains several times as much an
+    hour of the card, by my reckoning, and the larger one starts from what it has
+    learned (departures 26 and 27). What follows is the plan before that.
   - **After the match at step 15,000,** between January 2 and 4, by itself
     (departure 25, 2026-12-28). The step is the session's answer to the user's
     "Plan for switching training to self-play earlier. When would be the ideal
@@ -1092,7 +1097,7 @@ both sides, 3,200 decisive games on the same seeds:
     A tool does not start, and one in flight is stopped and run again
     later, while the user's programs use 25% of a GPU engine or hold
     more of the card's memory than the part can spare: 4,200 MB for the
-    teaching, 4,650 for its matches and 4,300 for the larger network's own
+    teaching (4,100 from departure 27 on), 4,650 for its matches and 4,300 for the larger network's own
     games. Until 2026-12-08 the
     level was 2,600 MB for every part, and the desktop's ordinary
     programs (2,626 to 2,846 MB) held round 1031 back for over two

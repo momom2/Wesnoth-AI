@@ -299,3 +299,10 @@ But the way back already goes over drawn rows, so a turn of little weight costs 
 - **A player's map cut to what is in play:** 0.96 of the rows a decision, 0.92 of the keys, 0.88 of their products; with the hexes read again within 3 in place of 5: 0.75, 0.92 and 0.69, a form that would have to be taught.
 - **Decisions with a single legal choice** are 1.0% of all: leaving them out saves nothing.
 - **Lists shared by neighbouring queries** in the attention's way back: 1.5% of the pass.
+
+## The judge's teaching at a third of the readings (January 1, 2027, 18:38, not registered)
+
+Learning from a third of a game's moments takes 47.8 ms a game on `small_like`'s eighth round, 46.9 of them in the kernels: the weights' gradients 6.2, the
+attention's first product 6.0, the attention 5.7 on the way forward and 6.4 back, the feed-forward's two products 7.0, the norms 4.4, the products' way back 3.9, the attention's last product 2.3, the draw of the
+rows 1.8. 21% of the rows go back. Half of it is the way forward, so no single large saving is left. Over the whole long teaching, where games differ, it is 61 to 64 ms a
+game with the reading of the files, 0.36 to 0.38 ms a moment, and the card is at work 91 to 92% of the time.

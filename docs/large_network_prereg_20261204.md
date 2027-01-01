@@ -4807,6 +4807,47 @@ session to read it.
     - **What must stay on the disk,** besides item 25's list: `large_network\turns`,
       `teacher.pt`, `past.json` and the networks it names, `small_ends`.
 
+27. **2027-01-01, 19:38 (target: the move of item 26, which has not been made). The larger network copies both laws of its teacher,
+    one from each end of a board, with a faster way back and for 2,000 steps, and its own rounds take the lesson of the small
+    network's line of today.** What item 26 says and this one does not change stays.
+    - **When.** The small network's line and its judge go first: by my reckoning they gain several times as much an hour of the
+      card. The larger one's turn comes when that line has had its first four to eight rounds or stops gaining, or when nothing
+      waits for the card any more.
+    - **The teaching.**
+      - *The teacher* is the newest network of `small_judged` and reads each turn from both ends of the board, where the board
+        lies on itself when it is turned (16 of 21). The normalized geometric mean of its two laws is what is learned. As a
+        player that vote is worth +27.5 ± 5.4 Elo over all boards (`training/metrics/lesson_truth_20261230/README.md`).
+      - *The games:* rounds 1 and 2 of `small_judged`, 4,800 games, of which the teacher's near kin played 8,800 sides, for the 21,000
+        games of an older line.
+      - *The way back* goes through drawn rows (`--rows-under 0.02`): 15.8 ms a decision for 22.5, at 1% more noise
+        (`training/metrics/drawn_rows_20261230/README.md`).
+      - *2,000 steps* for 1,000, some seven hours: the rate falls over all of them. I expect more of a further thousand steps than of as
+        many hours of its own games. One match at the end.
+      - *Expected* in that match: +185 ± 20. The rule stays: at +111 or more its own games go on.
+      - *The trial of two rates* stays, 150 steps each, now both from one commit, so nothing is to agree to the bit. I expect 1e-4 to
+        be the nearer: the small network did best at 3e-4, and the rate that serves falls with the width.
+      - The teaching waits while the user's programs hold more than 4,100 MB of the card (4,200 before): with its teacher beside it, it held
+        up to 3,996.
+    - **Its own games:** 400 a round against itself and 100 against its past, as before. New is the lesson, that of the small
+      network's line (`docs/small_judged_prereg_20270101.md`, departure 1). Eight like moves are drawn beside each walk and each
+      recruit. The small line's judge (`large_network\judge`) says what each leads to, from both ends of the board, and goes on
+      learning from these games in two sweeps with two other throws of each fight. What came after the move that was played weighs 0.07 of
+      it, at a λ of 0.87. One natural step a round, by five products over 32 game-sides each.
+      - **The step's KL is 0.01 a decision.** The small line takes 0.035 for as many games. A network twice as wide kept 0.66 ± 0.16 of
+        the small one's slope in the same step (59 ± 12 Elo a root nat for 90 ± 13,
+        `training/metrics/advice_and_size_20261231/README.md`), and the best length goes as the slope's square. For this one,
+        2.7 times as wide and half as deep again, I take half the slope.
+      - **A round should take some 45 minutes** (item 26, "Read since").
+      - **What decides whether it learns** stays item 26's match after round 16, with a new forecast: +20 ± 10. Besides, its gain an hour
+        of the card is held against the small line's. Under a third of that, it goes back to copying until the small line stops
+        gaining: the card's hours go where they gain most.
+    - **How it was checked.** The chain's arguments are parsed by the runners' own code in the tests. A trial round of
+      the untaught network went through play, judge, pass and step with all of these parts but the two throws and the second sweep, and the
+      copying with a voting teacher and drawn rows was timed on the card. The trial of two rates runs the teaching as the chain
+      will. CI run 53178277802.
+    - **What must be put there before the pin moves,** besides item 26's list: `large_network\judge` (`critic.pt` and `state.pt` of the small
+      line's judge). The way back is item 26's.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)

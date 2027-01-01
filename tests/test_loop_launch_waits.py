@@ -315,6 +315,9 @@ def chain(tmp_path, monkeypatch):
     monkeypatch.setattr(chain, "LOOP", tmp_path / "simple_loop")
     monkeypatch.setattr(chain, "PAST", tmp_path / "past.json")
     chain.PAST.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(chain, "JUDGE", tmp_path / "judge")
+    chain.JUDGE.mkdir()
+    (chain.JUDGE / "critic.pt").write_bytes(b"the judge")
     monkeypatch.setattr(chain.Chain, "run", lambda self, name, python, cmd, env=None: chained.append(cmd) or 0)
     chain.TEACH.mkdir()
     chain.BEFORE.mkdir()
@@ -357,7 +360,7 @@ def test_the_chains_own_games_start_from_the_last_average_that_played_a_match(tm
     (chain.TEACH / "ENDED").write_text("the stored games are used up\n", encoding="utf-8")
     assert "no leg's match was played by the 0.99 average" in stopped()
     args = chain.own([OLD, AVERAGE])
-    assert args.start == Path(AVERAGE["checkpoint"]) and args.past_from == chain.PAST
+    assert args.start == Path(AVERAGE["checkpoint"]) and (args.past_from, args.critic) == (chain.PAST, chain.JUDGE)
     assert args.copies_in_queue and args.order_test == chain.MODE_ORDER_TEST
     assert "starts from the average" not in (tmp_path / "runner.log").read_text(encoding="utf-8")
     assert chain.own([OLD, AVERAGE, LAST]).start == Path(AVERAGE["checkpoint"])
