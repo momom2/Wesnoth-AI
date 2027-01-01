@@ -193,3 +193,10 @@ Unit row version 4 laid the places of the rows and left one thing as it was: the
 **The measure again** (registered at 03:12 on January 1, before its run; `wesnoth_runs/tools/two_ends.py`): today's small network, six game-sides of each of the 16 boards, both sides' decisions; the KL a decision from its laws as the board lies to those on the laid board, and the overlap of what it learns at the two ends, with the directions laid and without.
 - *Forecast:* a KL of 0.9 ± 0.2 in place of 1.2, an overlap of 0.2 ± 0.1.
 - *What follows.* With an overlap c a round that plays every turn from one end has up to √(2 / (1 + c)) the slope of a round that learns both ends apart: 1.3 at 0.2. Under 0.5 the way goes on: a match of the same weights in the two views, 1,600 games, then a natural step of a round's games in the new view against its start. At 0.5 or more it ends here for the player.
+
+**A step in the new view** (registered at 03:22 on January 1, before the measure above and before its games; it runs only if the overlap is under 0.5). The test of size once more (`../training/metrics/advice_and_size_20261231/README.md`), with the same start, judge, code and seeds. Its control is the small network in the view as the board lies.
+- 800 games of today's network in the new view against itself; the same judge, given the new view and not taught in it; the lesson of the like moves; the natural steps of the two halves of the games added up; then the network moved forward along the step against the network moved back, a KL of 0.1 each way, 1,600 games.
+- *The control:* each half's step promises 154 and 151 Elo a root nat by the other half's lesson, and forward against back read +61.4 ± 8.8.
+- And the same weights in the two views against each other, 1,600 games, seeds 4,000 to 5,599.
+- *What decides:* the small network's next line plays in the new view if each of these holds: the halves promise each other 175 or more on average; forward against back reads +52 or more; the change of view costs the same weights less than 20 Elo.
+- *Forecast:* 200 ± 20 a root nat, +80 ± 13, and -6 ± 9 for the change.
