@@ -138,7 +138,7 @@ mirrored in the encoder's features.
 
 The user's, with dates. Ask before acting against one.
 
-- **The card goes to the larger network now** (2027-01-01, about 22:45, said to
+- **The card goes to the larger network now** (2027-01-01, about 22:15, said to
   the laptop's session, which cannot reach the desktop and wrote it here). In
   their words, dictated: "put training back, put the graphics card to use on
   training the large network gain, and start training it on self-play if trying

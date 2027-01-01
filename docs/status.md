@@ -14,7 +14,7 @@ Last updated 2026-12-31.
 The sections below are the record, oldest first within each. This is
 where things stand.
 
-- **The user's ruling of 2027-01-01, about 22:45: the card goes to the larger
+- **The user's ruling of 2027-01-01, about 22:15: the card goes to the larger
   network now** (their words: CLAUDE.md, "Rulings in force"). Written by the
   laptop's session from the records alone; nothing on the desktop was touched.
   Its reading of what follows, for the desktop's session to check and act on:
