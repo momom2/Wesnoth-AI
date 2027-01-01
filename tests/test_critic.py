@@ -127,19 +127,51 @@ def test_what_a_turn_says_of_a_decision_is_said_before_and_right_after_it():
     another, at the last another."""
     from tools.critic import Drawn, OpenGame
     game = OpenGame(name="g", turns=[], lines=[np.array([0, 2, 3]), np.arange(2), np.arange(2)], sides=[1, 2, 1], z=1.0,
-                    drawn=Drawn(at=np.array([0, 0, 4]), read=np.array([-1, 1, 8])), logged=np.zeros(5))
+                    drawn=Drawn(at=np.array([0, 0, 4]), read=np.array([-1, 1, 8])), logged=np.zeros(5),
+                    places=[np.arange(3), np.arange(2), np.arange(2)], spans=[3, 2, 2])
     (before, after), beside = game.told([np.array([0.1, -0.4, 0.2, 0.3]), np.array([0.4, 0.5]), np.array([0.6, 0.7, 0.8])])
     assert before.tolist() == pytest.approx([0.1, 0.2, 0.4, 0.6, 0.7])
     assert after.tolist() == pytest.approx([0.2, 0.3, 0.5, 0.7, 1.0])
     assert beside.tolist() == pytest.approx([0.2, -0.4, 0.8])
+    assert game.read.tolist() == [0, 1, 2, 3, 4] and [(a.tolist(), b) for a, b in map(game.moments, (range(0, 3), range(1, 2)))] == [
+        ([0, 1, 2, 3, 4, 5, 6], 7), ([0, 1], 2)]
+    part = dataclasses.replace(game, lines=[np.arange(2), np.arange(1), np.arange(1)], drawn=Drawn(*np.zeros((2, 0), np.int32)),
+                               places=[np.array([0, 2]), np.array([1]), np.array([1])])
+    said, _ = part.told([np.array([0.1, 0.3]), np.array([0.5]), np.array([0.7])])
+    assert said[0].tolist() == pytest.approx([0.1, np.nan, np.nan, np.nan, 0.7], nan_ok=True)
+    assert said[1].tolist() == pytest.approx([np.nan, 0.3, 0.5, 0.7, 1.0], nan_ok=True)
+    assert part.read.tolist() == [0, 4] and part.side_of.tolist() == game.side_of.tolist() == [1, 1, 2, 1, 1]
+    assert [(a.tolist(), b) for a, b in map(part.moments, (range(0, 2), range(2, 3)))] == [([0, 2, 4], 6), ([1], 2)]
 
 
-def _returns(v: np.ndarray, z: float, lam: float) -> np.ndarray:
-    """The lambda-returns of one game, straight from their definition."""
-    out, onward, later = np.empty(len(v)), z, z
+def test_a_game_read_in_part_shows_some_of_its_boards_as_they_were(monkeypatch):
+    """Some moments of every turn, and others where it is read from the other end; each shows what the game read whole shows then."""
+    from test_moves_beside import _same_rows
+    from tools.critic import open_game
+    s = _suite()
+    monkeypatch.setattr("tools.critic.whole_turn", lambda raws, near: SimpleNamespace(raws=raws, decisions=len(raws)))
+    monkeypatch.setattr("tools.critic.with_recruits_kept", lambda turn: turn)
+    for path in s.paths:
+        whole, part, other = (open_game(path, s.ck, beside=False, both_ends=ends, share=share)
+                              for ends, share in ((False, 1.0), (False, 0.4), (True, 0.4)))
+        assert part.spans == whole.spans == [t.decisions for t in whole.turns] and part.side_of.tolist() == whole.side_of.tolist()
+        for turn, at, every in zip(part.turns, part.places, whole.turns, strict=True):
+            assert len(at) > 0
+            for raw, moment in zip(turn.raws, at, strict=True):
+                _same_rows(raw, every.raws[moment])
+        assert 0.2 < sum(map(len, part.places)) / sum(part.spans) < 0.6
+        assert [x.tolist() for x in part.places] != [x.tolist() for x in other.places]
+    with pytest.raises(ValueError, match="read whole"):
+        open_game(path, s.ck, share=0.4)
+
+
+def _returns(v: np.ndarray, z: float, lam: float, at: np.ndarray, end: int) -> np.ndarray:
+    """The lambda-returns of one game, straight from their definition, at the moments `at`; its result comes at the moment `end`."""
+    out, onward, later, then = np.empty(len(v)), z, z, end
     for i in reversed(range(len(v))):
-        onward = (1 - lam) * later + lam * onward
-        out[i], later = onward, v[i]
+        still = lam ** int(then - at[i])
+        onward = (1 - still) * later + still * onward
+        out[i], later, then = onward, v[i], at[i]
     return out
 
 
@@ -160,9 +192,12 @@ def test_a_forward_is_filled_with_turns_whatever_games_they_are_of():
     assert len(alone) == len(size)
 
 
-@pytest.mark.parametrize("lam, rows", [(0.0, 6000), (0.7, 6000), (1.0, 6000), (0.95, 1), (0.95, 10 ** 6)])
-def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows):
-    critic, games = _critic(lam=lam, rows=rows), [*_suite().games, _suite().beside]
+@pytest.mark.parametrize("lam, rows, share", [(0.0, 6000, 1.0), (0.7, 6000, 1.0), (1.0, 6000, 1.0), (0.95, 1, 1.0), (0.95, 10 ** 6, 1.0),
+                                              (0.0, 6000, 0.4), (0.9, 1, 0.4), (0.9, 6000, 0.4)])
+def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(lam, rows, share):
+    from tools.critic import open_game
+    s, critic = _suite(), _critic(lam=lam, rows=rows)
+    games = [*s.games, s.beside] if share == 1 else [open_game(p, s.ck, beside=False, share=share) for p in s.paths]
     estimates, sums = critic.walk(games, teach=True)
     got = {n: p.grad.clone() for n, p in critic.model.named_parameters() if p.grad is not None}
     assert "value_head.0.weight" in got and any(n.startswith("turn_age_embed") for n in got)
@@ -176,14 +211,15 @@ def test_a_walk_reads_each_turn_by_itself_and_learns_from_the_later_estimates(la
         starts = np.cumsum([0, *(t.decisions for t in game.turns)])
         np.testing.assert_allclose(np.concatenate(said), alone.detach().numpy(), atol=1e-5)
         on = torch.from_numpy(np.concatenate([a + x for a, x in zip(starts, game.lines)]))     # the moves drawn beside teach nothing
-        target = torch.from_numpy(_returns(alone[on].detach().numpy().astype(np.float64), game.z, lam)).float()
+        target = torch.from_numpy(_returns(alone[on].detach().numpy().astype(np.float64), game.z, lam,
+                                           *game.moments(range(len(game.turns))))).float()
         loss = result_cross_entropy(logits[on], target * sign[on])
         total = total + loss.sum()
-        ce, se = ce + loss.sum().item(), se + ((game.told(said)[0][0] - game.z) ** 2).sum()
+        ce, se = ce + loss.sum().item(), se + np.nansum((game.told(said)[0][0] - game.z) ** 2)
         readings, beside = readings + len(on), beside + len(alone) - len(on)
-    assert sums == {"decisions": sum(g.decisions for g in games), "readings": readings, "beside": beside,
+    assert sums == {"decisions": sum(len(g.read) for g in games), "readings": readings, "beside": beside,
                     "ce": pytest.approx(ce, rel=1e-5), "se": pytest.approx(se, rel=1e-5)}
-    assert beside > 0
+    assert (beside > 0) == (share == 1) == (sums["decisions"] == sum(g.decisions for g in games))
     total.backward()
     want = {name: p.grad for name, p in critic.model.named_parameters() if p.grad is not None}
     assert want.keys() == got.keys()
@@ -304,6 +340,20 @@ def test_the_program_reads_before_it_learns_and_leaves_a_finished_folder_alone(t
     with np.load(tmp_path / "two.npz") as f:                # what is read is read by the critic that stands in the folder
         for i, (g, v) in enumerate(zip(s.games, of_file)):
             np.testing.assert_allclose(np.stack([f["critic"], f["after"]])[:, f["game"] == i], g.told(v)[0], atol=1e-5)
+
+
+def test_the_program_may_learn_from_a_share_of_the_readings_and_reads_all(tmp_path):
+    from tools.critic import main
+    s = _suite()
+    folder = s.paths[0].parent
+    main(["--start", str(s.played.checkpoint), "--out", str(tmp_path), "--device", "cpu", "--workers", "0", "--readings", "0.4",
+          f"one={folder}", f"read:two={folder}"])
+    taught, read = (json.loads(x) for x in (tmp_path / "log.jsonl").read_text().splitlines())
+    with np.load(tmp_path / "one.npz") as one, np.load(tmp_path / "two.npz") as two:
+        said = np.isfinite(one["critic"])
+        assert 0 < said.sum() == taught["decisions"] < read["decisions"] == len(said) == len(two["critic"])
+        assert np.isfinite(np.stack([two["critic"], two["after"]])).all()
+    assert 0 < taught["own_se"] < 4 and taught["steps"] == read["steps"] == 1
 
 
 def test_a_critic_whose_estimates_cannot_be_written_has_not_learned_from_the_games(tmp_path, monkeypatch):

@@ -40,6 +40,11 @@ reads what it leads to, right behind that board and by the same words as after a
 move that was played (`boards_beside`). It learns nothing from those boards: no
 game went on from there.
 
+With --readings SHARE only that share of a game's readings is made where the network
+learns from it, drawn at random. Two readings in a row show boards that differ by one
+move, and what the returns hold of chance is nearly the same in both, so most of them
+say again what the others said; but each costs a row for every unit.
+
 With --both-ends a set that is read is read from both ends of its boards, where a
 board lies on itself when it is turned or mirrored (wesnoth_ai/board_turn.py), and
 the critic's word is the mean of the two.
@@ -124,6 +129,8 @@ class OpenGame:
     sides: List[int]                    # whose turn each is
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
+    places: List[np.ndarray]            # at which of its turn's moments each of `lines` stands: a decision's, or the turn's end
+    spans: List[int]                    # how many such moments each turn has: all are read but where a share was asked for
     board: Optional[BoardTurn] = None   # what lays its board for the other end, if it is to be read from there too
 
     @property
@@ -133,13 +140,31 @@ class OpenGame:
     @property
     def side_of(self) -> np.ndarray:
         """Whose each decision is."""
-        last = len(self.turns) - 1
-        return np.repeat(self.sides, [len(x) - (i < last) for i, x in enumerate(self.lines)]).astype(np.int8)
+        return np.repeat(self.sides, self._decisions_of()).astype(np.int8)
+
+    @property
+    def read(self) -> np.ndarray:
+        """Which of its decisions are read."""
+        sizes = self._decisions_of()
+        return np.concatenate([a + x[x < n] for a, n, x in zip(np.cumsum([0, *sizes]), sizes, self.places)])
+
+    def _decisions_of(self) -> List[int]:
+        last = len(self.spans) - 1
+        return [n - (i < last) for i, n in enumerate(self.spans)]
+
+    def moments(self, turns: range) -> Tuple[np.ndarray, int]:
+        """(how many moments after the first of `turns` begins each of their readings stands; how many after it the next turn's
+        first reading does, or the game's result)."""
+        begin = np.cumsum([0, *(self.spans[t] for t in turns)])
+        onward = int(self.places[turns.stop][0]) if turns.stop < len(self.spans) else 0
+        return np.concatenate([a + self.places[t] for a, t in zip(begin, turns)]), int(begin[-1]) + onward
 
     def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
-        decision, where the game's result follows the last; [moves], that right after each move drawn beside)."""
-        line, last, d = [r[x] for r, x in zip(read, self.lines)], len(read) - 1, self.drawn
+        decision, where the game's result follows the last; [moves], that right after each move drawn beside). NaN: not read."""
+        line, last, d = [np.full(n, np.nan, np.float32) for n in self.spans], len(read) - 1, self.drawn
+        for whole, r, x, at in zip(line, read, self.lines, self.places):
+            whole[at] = r[x]
         said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
                          np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
         return said.astype(np.float32), np.where(d.read >= 0, np.concatenate(read)[d.read], said[1][d.at]).astype(np.float32)
@@ -196,15 +221,27 @@ def side_turns(decisions: Sequence[Decision]) -> List[range]:
     return [range(a, b) for a, b in zip(starts, [*starts[1:], len(decisions)])]
 
 
-def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False) -> OpenGame:
+def _read_at(spans: Sequence[int], share: float, draw: random.Random) -> List[np.ndarray]:
+    """Of each turn's so many moments those that are read: all, or each by the chance `share`, and one at least."""
+    if share >= 1.0:
+        return [np.arange(n) for n in spans]
+    return [np.array([i for i in range(n) if draw.random() < share] or [draw.randrange(n)]) for n in spans]
+
+
+def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False, share: float = 1.0) -> OpenGame:
     """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`,
-    to be read from the board's other end too if `both_ends` and it has one."""
+    to be read from the board's other end too if `both_ends` and it has one. Without `beside` only a `share` of its
+    readings may be made, drawn at random."""
+    if beside and share < 1.0:
+        raise ValueError("a game is read whole with the moves drawn beside")
     rec = read_record(path)
     decisions = decisions_of(rec)
     how = {"types": checkpoint["unit_type_to_id"], "factions": checkpoint["faction_to_id"],
            "unit_row_version": int(checkpoint["unit_row_version"]), "hexes_near": checkpoint.get("hexes_near")}
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
+    spans = [len(t) + (t[-1] in ends) for t in turns]
+    places = _read_at(spans, share, random.Random(f"{name} {both_ends}"))
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
     first = 0                                                                 # the turn's first reading, among the game's
@@ -214,23 +251,26 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     for i, cs in replayed(rec, decisions):
         if both_ends and not i:
             end = board_turn(cs.to_state().map.hexes)
-        lines[-1].append(len(read[-1]))
-        read[-1].append(open_view(cs, **how))
+        moment, asked = i - turns[len(read) - 1][0], places[len(read) - 1]
+        if moment in asked:
+            lines[-1].append(len(read[-1]))
+            read[-1].append(open_view(cs, **how))
         if beside and decisions[i].beside:
             of = int(np.searchsorted(at, i))
             for move, board in boards_beside(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how):
                 led[of + move] = first + len(read[-1])
                 read[-1].append(board)
         if i in ends:
-            lines[-1].append(len(read[-1]))
-            read[-1].append(open_view(cs, over=True, **how))
+            if moment + 1 in asked:
+                lines[-1].append(len(read[-1]))
+                read[-1].append(open_view(cs, over=True, **how))
             first += len(read[-1])
             read.append([])
             lines.append([])
     z = {1: 1.0, 2: -1.0}.get(rec["winner"], 0.0) * worth(rec)
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
                     turns=[with_recruits_kept(whole_turn(raws, int(checkpoint["turn_form"]))) for raws in read],
-                    lines=[np.array(x) for x in lines], board=end,
+                    lines=[np.array(x) for x in lines], places=places, spans=spans, board=end,
                     drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32))
 
 
@@ -239,23 +279,23 @@ def _idle() -> None:
     psutil.Process().nice(psutil.IDLE_PRIORITY_CLASS if sys.platform == "win32" else 19)
 
 
-def _sent(path: Path, checkpoint: Dict, beside: bool, both_ends: bool) -> object:
-    return packed(open_game(path, checkpoint, beside, both_ends))
+def _sent(path: Path, checkpoint: Dict, beside: bool, both_ends: bool, share: float) -> object:
+    return packed(open_game(path, checkpoint, beside, both_ends, share))
 
 
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
-                   ahead: int = 64, both_ends: bool = False) -> Iterator[OpenGame]:
+                   ahead: int = 64, both_ends: bool = False, share: float = 1.0) -> Iterator[OpenGame]:
     """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
     what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
     if pool is None:
-        yield from (open_game(path, what, beside, both_ends) for path in paths)
+        yield from (open_game(path, what, beside, both_ends, share) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(_sent, path, what, beside, both_ends))
+                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share))
             if not waiting:
                 return
             yield unpacked(waiting.popleft().result())
@@ -265,21 +305,24 @@ def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[Proce
 
 
 # ---- the network -------------------------------------------------------------------------------------------------
-def returns_within(sizes: Sequence[int], lam: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def returns_within(at: Sequence[np.ndarray], spans: Sequence[int], lam: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """What gives the lambda-returns at the readings of some stretches of
-    games, `sizes` of them each, laid out one stretch after the other: (`own`
-    [n, n], `value` [n], `later` [n]) with G = own v + value * (the estimate
-    after the stretch) + later * (the return there). Those after a game's last
-    turn are its result, both."""
-    n = sum(sizes)
+    games, laid out one stretch after the other: (`own` [n, n], `value` [n],
+    `later` [n]) with G = own v + value * (the estimate after the stretch) +
+    later * (the return there). Those after a game's last turn are its result,
+    both. `at`: the moments of each stretch that are read, `spans`: that of the
+    next reading after it (`OpenGame.moments`). A moment that is not read counts
+    as the next one that is."""
+    n = sum(len(x) for x in at)
     own, value, later = np.zeros((n, n), np.float32), np.empty(n, np.float32), np.empty(n, np.float32)
     start = 0
-    for size in sizes:
-        ahead = np.arange(size)[None] - np.arange(size)[:, None]              # how far a decision lies after another
-        own[start:start + size, start:start + size] = np.where(ahead > 0, (1 - lam) * lam ** np.maximum(ahead - 1, 0), 0.0)
-        left = np.arange(size, 0, -1)                                         # the changes from each to the stretch's end
-        value[start:start + size], later[start:start + size] = (1 - lam) * lam ** (left - 1), lam ** left
-        start += size
+    for x, span in zip(at, spans):
+        ahead = np.append(x, span)[None] - x[:, None]                         # how many moments each reading, and the next, lies after another
+        left = np.power(float(lam), np.maximum(ahead, 0))                     # what the return there still weighs
+        takes, on = left[:, :-1] - left[:, 1:], slice(start, start + len(x))  # [readings, the next one's]: what each estimate weighs
+        own[on, on] = np.pad(takes[:, :-1], ((0, 0), (1, 0)))
+        value[on], later[on] = takes[:, -1], left[:, -1]
+        start += len(x)
     return own, value, later
 
 
@@ -290,6 +333,7 @@ class CriticConfig:
     turned_lr: float = 1e-4             # the matrices', along the axes of their gradients (wesnoth_ai/soap_after_adam.py)
     average: float = 0.99               # what a step leaves of the mean of the weights before it; 0: no mean
     step_games: int = 16
+    readings: float = 1.0               # of a game that it learns from, the share of the readings that are made, drawn at random
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
@@ -359,8 +403,10 @@ class Critic:
                 which = [(games[i], t) for i, ts in part.items() for t in ts]
                 turns, lines = [g.turns[t] for g, t in which], [g.lines[t] for g, t in which]
                 starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), np.array([len(x) for x in lines])
-                stretches = np.add.reduceat(sizes, np.cumsum([0, *(len(ts) for ts in part.values())])[:-1])     # a game's readings
-                closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) for g, t in which]]           # they stand at no decision
+                moments = [games[i].moments(ts) for i, ts in part.items()]
+                stretches = np.array([len(at) for at, _ in moments])                                 # a game's readings
+                closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) and g.places[t][-1] == g.spans[t] - 1
+                                                  for g, t in which]]                                # they stand at no decision
                 logits = self.logits(turns, [g.board for g, _ in which])
                 with torch.no_grad():
                     of, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
@@ -369,7 +415,7 @@ class Critic:
                         np.concatenate([a + x for a, x in zip(starts, lines)]), np.cumsum([0, *stretches[:-1]]),
                         np.array(list(part), dtype=np.int64), closing))
                     own, value, later = (to_device(torch.from_numpy(x), self.device, pin=False)
-                                         for x in returns_within(stretches, self.config.lam))
+                                         for x in returns_within(*zip(*moments), self.config.lam))
                     every = (torch.softmax(logits, dim=-1) * self.atoms).sum(-1).mean(0) * sign
                     v = every[on]
                     g = own @ v + value * after[of] + later * onward[of]
@@ -392,7 +438,7 @@ class Critic:
         by_turn = dict(zip(places, np.split(all_v, np.cumsum(readings)[:-1])))
         estimates = [[by_turn[i, t] for t in range(len(g.turns))] for i, g in enumerate(games)]
         ce, se = (float(x) for x in to_host(sums))
-        return estimates, {"decisions": sum(g.decisions for g in games), "readings": played, "beside": len(all_v) - played,
+        return estimates, {"decisions": sum(len(g.read) for g in games), "readings": played, "beside": len(all_v) - played,
                            "ce": ce, "se": se}
 
     def teach(self, games: Sequence[OpenGame]) -> Tuple[List[List[np.ndarray]], Dict]:
@@ -529,12 +575,13 @@ def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sw
     for sweep in range(sweeps):
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
-        source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends), []
+        source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends,
+                                       share=critic.config.readings if teach else 1.0), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
                 estimates, row = critic.teach(group) if teach else critic.walk(group)
-                rows.append({**row, "sweep": sweep, "own_se": sum(float(((g.logged - g.z) ** 2).sum()) for g in group)})
+                rows.append({**row, "sweep": sweep, "own_se": sum(float(((g.logged - g.z)[g.read] ** 2).sum()) for g in group)})
                 for g, read in zip(group, estimates):
                     seen.setdefault(g.name, (*g.told(read), g.side_of, g.drawn.at))
                 group = []
@@ -582,6 +629,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="the critic is the running mean of the weights that learn, of which a step leaves this much (0: the weights "
                          "as the last step left them)")
     ap.add_argument("--step-games", type=int, default=CriticConfig.step_games, help="games that a step is taken on")
+    ap.add_argument("--readings", type=float, default=CriticConfig.readings, metavar="SHARE",
+                    help="of a game that it learns from it makes this share of the readings, drawn at random; what it writes of such a set "
+                         "has NaN at the others")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
@@ -610,8 +660,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     if not 0.0 <= a.average < 1.0:
         ap.error("--average lies from 0 to under 1")
-    config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, rows=a.rows, rows_under=a.rows_under,
-                          fp16=not a.fp32)
+    if not 0.0 < a.readings <= 1.0:
+        ap.error("--readings is a share over 0, 1 at most")
+    config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, readings=a.readings,
+                          rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
