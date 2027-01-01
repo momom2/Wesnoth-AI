@@ -9,7 +9,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from wesnoth_ai.soap_after_adam import WARM, SoapAfterAdam  # noqa: E402
+from wesnoth_ai.soap_after_adam import EVERY, WARM, SoapAfterAdam  # noqa: E402
 
 N = 24
 BETAS, EPS = (0.9, 0.999), 1e-8
@@ -29,6 +29,23 @@ def test_the_first_steps_are_adams_to_the_bit_and_a_vector_stays_adams():
         same = [torch.equal(p, q) for p, q in zip(ours, plain)]
         assert same == [t < WARM, t < WARM, True, True], t
         assert all(torch.equal(p.grad, q.grad) for p, q in zip(ours, plain))
+
+
+def test_matrices_that_learn_together_learn_as_each_would_alone():
+    """Their axes are looked for in one go, and each gets its own."""
+    shapes = ((N, N), (2 * N, N), (N, 3), (7, N))
+
+    def learned(which):
+        params = [torch.nn.Parameter(torch.zeros(shapes[i])) for i in which]
+        opt = SoapAfterAdam(params, 1e-3, 1e-3, N, BETAS, EPS)
+        for t in range(WARM + 2 * EVERY + 1):
+            for i, p in zip(which, params):
+                p.grad = torch.randn(shapes[i], generator=torch.Generator().manual_seed(100 * t + i))
+            opt.step()
+        return params
+
+    for i, together in enumerate(learned(range(len(shapes)))):
+        assert torch.equal(together, learned([i])[0]), shapes[i]
 
 
 @pytest.mark.parametrize("rows", (N, 2 * N))

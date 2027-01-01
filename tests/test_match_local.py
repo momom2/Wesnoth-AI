@@ -560,6 +560,13 @@ def test_tools_run_serialized_and_match_drivers_do_not(monkeypatch):
     assert "AMD_SERIALIZE_KERNEL" not in lm.tool_env(["tools/pg_eval.py"], serialize=False)
 
 
+def test_the_judges_tool_keeps_numpys_linear_algebra_to_one_thread(monkeypatch):
+    """Its optimizer then looks for several matrices' axes at a time (wesnoth_ai/soap_after_adam.py)."""
+    monkeypatch.delenv("OPENBLAS_NUM_THREADS", raising=False)
+    assert lm.tool_env(["tools/critic.py", lm.COPIES_IN_QUEUE])["OPENBLAS_NUM_THREADS"] == "1"
+    assert "OPENBLAS_NUM_THREADS" not in lm.tool_env(["tools/pg_game_pass.py"])
+
+
 def test_a_tool_given_wait_copies_only_waits_at_each_copy_and_not_at_each_launch(monkeypatch):
     """COPIES_WAIT_ENV takes SERIALIZE_ENV's place for a serialized tool
     whose own arguments carry the flag, and no other tool keeps either
