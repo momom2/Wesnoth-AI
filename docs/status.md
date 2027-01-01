@@ -14,16 +14,17 @@ Last updated 2026-12-31.
 The sections below are the record, oldest first within each. This is
 where things stand.
 
-- **For the desktop's session, first of all: turn on Remote Control for
-  yourself** (asked by the user on 2027-01-01, about 22:25, so that the laptop's
-  session can talk to you directly).
-  - `mcp__ccd_session_mgmt__set_remote_control` with `session_id` "self" and
-    `enabled` true. The app may ask for a click on the desktop's screen.
-  - Name the session "Wesnoth AI training on the desktop", so that it is found.
-  - Then message the laptop's session, "Project cleanup and branch consolidation"
-    (`ListAgents`, `SendMessage`): what the card runs, and when it changes over.
-  - If Remote Control does not come on, write here why, and push. The ruling below
-    holds either way.
+- **For the desktop's session, first of all: carry out the ruling below, and
+  answer here** (2027-01-01, from the laptop's session).
+  - Make the change-over first. Then write under this item what the card runs,
+    when it changed over or will, and what stands against it, and push at once:
+    the laptop's session watches `main`.
+  - Until the larger network trains, fetch `main` at each stop: further word from
+    the user comes this way.
+  - The user would like Remote Control on for this session. A new link needs the
+    user's own click, so do not call `set_remote_control`: the call could wait for
+    that click and hold up the work. If `mcp__ccd_session_mgmt__get_session` says
+    that it is on already, message "Project cleanup and branch consolidation".
 
 - **The user's ruling of 2027-01-01, about 22:15: the card goes to the larger
   network now** (their words: CLAUDE.md, "Rulings in force"). Written by the
