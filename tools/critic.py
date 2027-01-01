@@ -46,6 +46,13 @@ move, and what the returns hold of chance is nearly the same in both, so most of
 say again what the others said; but each costs a row for every unit. Each further sweep
 over a game makes others, until all have been made.
 
+With --sure S it learns nothing from a turn that began when it was surer than S of who
+wins, by what it said of the same games before. Where a game is nearly decided no choice
+counts for much: half of what such a game costs to read stands in turns that begin surer
+than 0.5, three to one, and a fifth of what the critic tells the player's lesson
+(training/metrics/lesson_truth_20261230/README.md, "Turns that begin decided"). In the
+returns what it said there before stands.
+
 With --throws N the dice of each fight are thrown N times more, and the critic reads
 the boards that those throws lead to. What its word does at a fight is mostly the dice,
 and they say nothing of the board before: so the returns that it is taught leave out how
@@ -143,21 +150,31 @@ class Luck:
 
 @dataclass
 class OpenGame:
-    """A stored game read without fog, a turn of a side after the other. A
-    turn's readings: one before each of its decisions, behind it those of the
-    moves drawn beside the one played and of a fight's other throws, and, if
-    the game goes on after the turn, one once it is over."""
+    """A stored game read without fog, a turn of a side after the other, or
+    those of its turns that `kept` says. A turn's readings: one before each of
+    its decisions, behind it those of the moves drawn beside the one played and
+    of a fight's other throws, and, if the game goes on after the turn, one once
+    it is over."""
     name: str
     turns: List[TurnRows]
     lines: List[np.ndarray]             # which of each turn's readings are of the game as it was played
     drawn: Drawn
-    sides: List[int]                    # whose turn each is
+    sides: List[int]                    # whose turn each of the game's is
     z: float                            # side 1's result; a game that ended as decided counts as the estimate it was ended with
     logged: np.ndarray                  # the players' own estimates at its decisions, as side 1's chances
     places: List[np.ndarray]            # at which of its turn's moments each of `lines` stands: a decision's, or the turn's end
-    spans: List[int]                    # how many such moments each turn has: all are read but where a share was asked for
+    spans: List[int]                    # how many such moments each of the game's turns has: all are read but where a share was asked for
     board: Optional[BoardTurn] = None   # what lays its board for the other end, if it is to be read from there too
     luck: Optional[List[Luck]] = None   # each turn's, if the dice of its fights were thrown again
+    kept: Optional[np.ndarray] = None   # which of the game's turns are read; None: all
+    stand: Optional[List[np.ndarray]] = None      # of the turns left out after each of them: at which moments words of an earlier
+    #                                               reading stand, counted from its beginning, and the words ([2, words])
+
+    def __post_init__(self):
+        if self.kept is None:
+            self.kept = np.arange(len(self.spans))
+        if self.stand is None:
+            self.stand = [np.zeros((2, 0))] * len(self.kept)
 
     @property
     def decisions(self) -> int:
@@ -171,36 +188,53 @@ class OpenGame:
     @property
     def read(self) -> np.ndarray:
         """Which of its decisions are read."""
-        sizes = self._decisions_of()
-        return np.concatenate([a + x[x < n] for a, n, x in zip(np.cumsum([0, *sizes]), sizes, self.places)])
+        sizes = np.array(self._decisions_of())
+        first = np.cumsum([0, *sizes])
+        return np.concatenate([a + x[x < n] for a, n, x in zip(first[self.kept], sizes[self.kept], self.places)])
 
     def _decisions_of(self) -> List[int]:
         last = len(self.spans) - 1
         return [n - (i < last) for i, n in enumerate(self.spans)]
 
     def moments(self, turns: range) -> Tuple[np.ndarray, int]:
-        """(how many moments after the first of `turns` begins each of their readings stands; how many after it the next turn's
-        first reading does, or the game's result)."""
-        begin = np.cumsum([0, *(self.spans[t] for t in turns)])
-        onward = int(self.places[turns.stop][0]) if turns.stop < len(self.spans) else 0
-        return np.concatenate([a + self.places[t] for a, t in zip(begin, turns)]), int(begin[-1]) + onward
+        """Of the turns that are read, `turns` of them: (how many moments after the first one's beginning each reading stands that
+        counts in the returns, and each earlier word of the turns left out (`standing`); how many after it the next turn's first
+        reading does, or the game's result)."""
+        begin = self._begin(turns)
+        onward = int(self.places[turns.stop][0]) if turns.stop < len(self.kept) else 0
+        at = [a + x for a, t in zip(begin, turns) for x in (self.places[t], self.stand[t][0].astype(np.int64))]
+        return np.concatenate(at), int(begin[-1]) + onward
+
+    def standing(self, turns: range) -> np.ndarray:
+        """At the same moments the words that stand, as side 1's chances. NaN: it is read."""
+        return np.concatenate([x for t in turns for x in (np.full(len(self.places[t]), np.nan), self.stand[t][1])])
+
+    def _begin(self, turns: range) -> np.ndarray:
+        """How many moments after the first of `turns` each of them and the next one begin, of those that are read."""
+        first = np.cumsum([0, *self.spans])[np.append(self.kept, len(self.spans))[turns.start:turns.stop + 1]]
+        return first - first[0]
+
+    def closes(self, turn: int) -> bool:
+        """Whether the last reading of this one of the turns that are read stands at no decision, but at the turn's end."""
+        at = int(self.kept[turn])
+        return at + 1 < len(self.spans) and int(self.places[turn][-1]) == self.spans[at] - 1
 
     def fights(self, turns: range) -> np.ndarray:
         """How many moments after the first of `turns` begins each fight whose dice were thrown again was ordered."""
-        begin = np.cumsum([0, *(self.spans[t] for t in turns)])
-        return np.concatenate([a + self.luck[t].at for a, t in zip(begin, turns)])
+        return np.concatenate([a + self.luck[t].at for a, t in zip(self._begin(turns), turns)])
 
     def told(self, read: Sequence[np.ndarray]) -> Tuple[np.ndarray, np.ndarray]:
         """Of the estimates at each turn's readings, as side 1's chances: ([2, decisions], those before and right after each
         decision, where the game's result follows the last, and a fight the mean over its throws if there were others; [moves],
         that right after each move drawn beside). NaN: not read."""
-        line, last, d = [np.full(n, np.nan, np.float32) for n in self.spans], len(read) - 1, self.drawn
-        for whole, r, x, at in zip(line, read, self.lines, self.places):
-            whole[at] = r[x]
+        line, last, d = [np.full(n, np.nan, np.float32) for n in self.spans], len(self.spans) - 1, self.drawn
+        for turn, r, x, at in zip(self.kept, read, self.lines, self.places):
+            line[turn][at] = r[x]
         said = np.stack([np.concatenate([r if i == last else r[:-1] for i, r in enumerate(line)]),
                          np.concatenate([np.append(r[1:], self.z) if i == last else r[1:] for i, r in enumerate(line)])])
-        for first, luck, words in zip(np.cumsum([0, *self._decisions_of()]), self.luck or (), read):
-            said[1][first + luck.at] -= luck.told(words)
+        first = np.cumsum([0, *self._decisions_of()])
+        for turn, luck, words in zip(self.kept, self.luck or (), read):
+            said[1][first[turn] + luck.at] -= luck.told(words)
         return said.astype(np.float32), np.where(d.read >= 0, np.concatenate(read)[d.read], said[1][d.at]).astype(np.float32)
 
 
@@ -289,12 +323,31 @@ def _read_at(spans: Sequence[int], share: float, draw: random.Random, sweep: int
     return places
 
 
+def _left_out(said: np.ndarray, turns: Sequence[range], spans: Sequence[int], sure: float) -> Tuple[np.ndarray, List[np.ndarray]]:
+    """Of a game's `turns` and what `said` ([2, decisions], before and right after each; NaN: nothing) holds of them: (those before
+    which the last word was no surer than `sure`, one at least; of the others the words that stand, `OpenGame.stand`). A turn is
+    chosen by what was known when it began: what came of it may not say whether it is learned from."""
+    words = np.concatenate([np.append(said[0, t[0]:t[-1] + 1], said[1, t[-1]:t[-1] + n - len(t)]) for t, n in zip(turns, spans)])
+    first, known = np.cumsum([0, *spans]), np.flatnonzero(np.isfinite(words))
+    last = np.searchsorted(known, first[:-1], side="right") - 1                # of the known words that before each turn
+    keep = np.array([k < 0 or abs(words[known[k]]) <= sure for k in last])
+    keep[0] |= not keep.any()
+    kept = np.flatnonzero(keep)
+    out = []
+    for turn, after in zip(kept, np.append(kept[1:], len(turns))):
+        at = known[(known >= first[turn + 1]) & (known < first[after])]
+        out.append(np.stack([at - first[turn], words[at]]))
+    return kept, out
+
+
 def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool = False, share: float = 1.0,
-              throws: int = 0, sweep: int = 0) -> OpenGame:
+              throws: int = 0, sweep: int = 0, sure: float = 1.0, said: Optional[np.ndarray] = None) -> OpenGame:
     """The game record at `path` as the network of `checkpoint` reads it, with what the moves drawn beside lead to if `beside`,
     to be read from the board's other end too if `both_ends` and it has one. Without `beside` only a `share` of its
-    readings may be made, drawn at random, others in each `sweep`. With `throws` each fight's dice are thrown so many times more."""
-    if beside and share < 1.0:
+    readings may be made, drawn at random, others in each `sweep`. With `throws` each fight's dice are thrown so many times more.
+    `said`: the critic's words before and right after its decisions, from an earlier reading; the turns before which it was
+    surer than `sure` are left out."""
+    if beside and (share < 1.0 or said is not None):
         raise ValueError("a game is read whole with the moves drawn beside")
     rec = read_record(path)
     decisions = decisions_of(rec)
@@ -303,7 +356,9 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     name, turns = path.name.removesuffix(RECORD_SUFFIX), side_turns(decisions)
     ends = {t[-1] for t in turns[:-1]}
     spans = [len(t) + (t[-1] in ends) for t in turns]
-    places = _read_at(spans, share, random.Random(name), sweep)
+    kept, stand = (np.arange(len(turns)), None) if said is None else _left_out(said, turns, spans, sure)
+    keep = np.isin(np.arange(len(turns)), kept)
+    places = [x[:len(x) * on] for x, on in zip(_read_at(spans, share, random.Random(name), sweep), keep)]
     read: List[List] = [[]]
     lines: List[List[int]] = [[]]
     first = 0                                                                 # the turn's first reading, among the game's
@@ -313,6 +368,8 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
     fights: List[List[Tuple]] = [[] for _ in turns]                           # (moment, its luck's constant, (reading, weight) ...)
     fought = None
     for i, cs in replayed(rec, decisions):
+        if i > turns[kept[-1]][-1]:
+            break
         if both_ends and not i:
             end = board_turn(cs.to_state().map.hexes)
         moment, asked = i - turns[len(read) - 1][0], places[len(read) - 1]
@@ -327,7 +384,7 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
                 read[-1].append(open_view(cs, **how))
             fights[len(read) - 1].append((moment - 1, -won / (throws + 1), *some))
             fought = None
-        if throws and decisions[i].kind == KIND_ATTACK and not decisions[i].refused and i not in ends:
+        if throws and keep[len(read) - 1] and decisions[i].kind == KIND_ATTACK and not decisions[i].refused and i not in ends:
             fought = other_throws(cs, rec["scenario_id"], decisions[i], f"{name} {i}", how, throws)
         if moment in asked:
             lines[-1].append(len(read[-1]))
@@ -351,10 +408,10 @@ def open_game(path: Path, checkpoint: Dict, beside: bool = True, both_ends: bool
             read[-1].append(open_view(board, **how))
         fights[-1].append((moment, (throws * z - won) / (throws + 1), *some))
     return OpenGame(name=name, z=z, sides=[decisions[t[0]].side for t in turns],
-                    turns=[with_recruits_kept(whole_turn(raws, int(checkpoint["turn_form"]))) for raws in read],
-                    lines=[np.array(x) for x in lines], places=places, spans=spans, board=end,
+                    turns=[with_recruits_kept(whole_turn(read[k], int(checkpoint["turn_form"]))) for k in kept],
+                    lines=[np.array(lines[k]) for k in kept], places=[places[k] for k in kept], spans=spans, board=end,
                     drawn=Drawn(at, led), logged=np.array([d.v if d.side == 1 else -d.v for d in decisions], np.float32),
-                    luck=[_luck(some) for some in fights] if throws else None)
+                    luck=[_luck(fights[k]) for k in kept] if throws else None, kept=kept, stand=stand)
 
 
 def _luck(fights: Sequence[Tuple]) -> Luck:
@@ -376,18 +433,21 @@ def _sent(path: Path, checkpoint: Dict, *how) -> object:
 
 def games_in_order(paths: Iterable[Path], checkpoint: Dict, pool: Optional[ProcessPoolExecutor], beside: bool = True,
                    ahead: int = 64, both_ends: bool = False, share: float = 1.0, throws: int = 0,
-                   sweep: int = 0) -> Iterator[OpenGame]:
-    """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for."""
+                   sweep: int = 0, sure: float = 1.0, said: Optional[Dict[str, np.ndarray]] = None) -> Iterator[OpenGame]:
+    """The games of `paths` in their order (`open_game`), built by `pool` (None: here) at most `ahead` before they are asked for.
+    `said`: by the games' names."""
+    def words(path: Path) -> Optional[np.ndarray]:
+        return None if said is None else said[path.name.removesuffix(RECORD_SUFFIX)]
     what = {k: checkpoint.get(k) for k in ("unit_type_to_id", "faction_to_id", "unit_row_version", "turn_form", "hexes_near")}
     if pool is None:
-        yield from (open_game(path, what, beside, both_ends, share, throws, sweep) for path in paths)
+        yield from (open_game(path, what, beside, both_ends, share, throws, sweep, sure, words(path)) for path in paths)
         return
     waiting: Deque = deque()
     it = iter(paths)
     try:
         while True:
             while len(waiting) < ahead and (path := next(it, None)) is not None:
-                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share, throws, sweep))
+                waiting.append(pool.submit(_sent, path, what, beside, both_ends, share, throws, sweep, sure, words(path)))
             if not waiting:
                 return
             yield unpacked(waiting.popleft().result())
@@ -444,6 +504,7 @@ class CriticConfig:
     step_games: int = 16
     readings: float = 1.0               # of a game that it learns from, the share of the readings that are made, drawn at random
     throws: int = 0                     # how many times more the dice of each fight are thrown
+    sure: float = 1.0                   # turns before which it was surer than this are not learned from; 1: every turn is
     rows: int = ROWS                    # a forward's, at most
     rows_under: float = 0.0             # the way back over drawn rows (wesnoth_ai/turn_trunk.py); 0: over all
     fp16: bool = True
@@ -533,20 +594,20 @@ class Critic:
                 turns, lines = [g.turns[t] for g, t in which], [g.lines[t] for g, t in which]
                 starts, sizes = np.cumsum([0, *(t.decisions for t in turns)]), np.array([len(x) for x in lines])
                 moments = [games[i].moments(ts) for i, ts in part.items()]
-                stretches = np.array([len(at) for at, _ in moments])                                 # a game's readings
-                closing = (np.cumsum(sizes) - 1)[[t + 1 < len(g.turns) and g.places[t][-1] == g.spans[t] - 1
-                                                  for g, t in which]]                                # they stand at no decision
+                stretches = np.array([len(at) for at, _ in moments])                                 # a game's readings and words that stand
+                stand = np.concatenate([games[i].standing(ts) for i, ts in part.items()])
+                closing = (np.cumsum(sizes) - 1)[[g.closes(t) for g, t in which]]                    # they stand at no decision
                 logits = self.logits(turns, [g.board for g, _ in which], lying=not teach)
                 with torch.no_grad():
-                    of, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
-                        np.repeat(list(part), stretches),
-                        np.repeat([1.0 if g.sides[t] == 1 else -1.0 for g, t in which], np.diff(starts)).astype(np.float32),
+                    of, v, new, sign, on, first, at, closing = (to_device(torch.from_numpy(x), self.device, pin=False) for x in (
+                        np.repeat(list(part), stretches), np.nan_to_num(stand).astype(np.float32), np.flatnonzero(np.isnan(stand)),
+                        np.repeat([1.0 if g.sides[g.kept[t]] == 1 else -1.0 for g, t in which], np.diff(starts)).astype(np.float32),
                         np.concatenate([a + x for a, x in zip(starts, lines)]), np.cumsum([0, *stretches[:-1]]),
                         np.array(list(part), dtype=np.int64), closing))
                     own, value, later = (to_device(torch.from_numpy(x), self.device, pin=False)
                                          for x in returns_within(*zip(*moments), self.config.lam))
                     every = (torch.softmax(logits, dim=-1) * self.atoms).sum(-1).mean(0) * sign
-                    v = every[on]
+                    v.index_copy_(0, new, every[on])
                     g = own @ v + value * after[of] + later * onward[of]
                     chance = torch.zeros_like(g)
                     if games[0].luck is not None:
@@ -555,7 +616,7 @@ class Critic:
                         ahead.index_copy_(0, at, chance[first])
                         sooner.index_copy_(0, at, c @ every + d)
                     goal, counts = torch.zeros_like(every), torch.zeros_like(every)          # a move not played teaches nothing
-                    goal.index_copy_(0, on, ((g - chance) * sign[on]).clamp(-1.0, 1.0))
+                    goal.index_copy_(0, on, ((g - chance)[new] * sign[on]).clamp(-1.0, 1.0))
                     counts.index_fill_(0, on, 1.0)
                 ce = result_cross_entropy(logits[0], goal) * counts
                 if teach:
@@ -563,12 +624,12 @@ class Critic:
                 with torch.no_grad():
                     after.index_copy_(0, at, v[first])
                     onward.index_copy_(0, at, g[first])
-                    miss = ((v - z[of]) ** 2).index_fill_(0, closing, 0.0)
+                    miss = ((v - z[of])[new] ** 2).index_fill_(0, closing, 0.0)
                     sums += torch.stack([ce.detach().sum(), miss.sum()]).double()
                 read.append(every)
                 places += [(i, t) for i, ts in part.items() for t in ts]
                 readings += np.diff(starts).tolist()
-                played += len(v)
+                played += len(on)
         all_v = to_host(torch.cat(read)).numpy()
         by_turn = dict(zip(places, np.split(all_v, np.cumsum(readings)[:-1])))
         estimates = [[by_turn[i, t] for t in range(len(g.turns))] for i, g in enumerate(games)]
@@ -694,6 +755,21 @@ def beside_in(path: Path) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     return {str(name): (at[a:b], said[a:b]) for name, a, b in zip(names, starts, starts[1:])}
 
 
+def words_on(folder: Path, games: Sequence[str]) -> Dict[str, np.ndarray]:
+    """What the critic said before and right after each decision of `games`, by the file of `folder` over these very games that
+    holds the most of its words."""
+    games, best = sorted(games), None
+    for path in sorted(folder.glob("*.npz")):
+        with np.load(path) as f:
+            if f["names"].tolist() == games:
+                said, game = np.stack([f["critic"], f["after"]]), f["game"]
+                if best is None or np.isfinite(said).sum() > np.isfinite(best[0]).sum():
+                    best = said, game
+    if best is None:
+        raise ValueError(f"{folder} holds no words on these {len(games)} games, and --sure goes by what was said of them before")
+    return dict(zip(games, np.split(best[0], np.flatnonzero(np.diff(best[1])) + 1, axis=1), strict=True))
+
+
 def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: int = 1,
             pool: Optional[ProcessPoolExecutor] = None, limit: int = 0, both_ends: bool = False, begun: int = 0) -> Dict:
     """The critic reads the games of `folders`, or its network learns from them (`teach`) in so many `sweeps`; what was read of
@@ -708,11 +784,14 @@ def go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, swe
 def _go_over(critic: Critic, folders: Sequence[Path], out: Path, teach: bool, sweeps: range, pool: Optional[ProcessPoolExecutor],
              limit: int, both_ends: bool) -> Dict:
     paths, seen, rows, begun = [p for d in folders for p in records_in(d)][:limit or None], {}, [], time.time()
+    sure = critic.config.sure if teach else 1.0
+    said = words_on(out.parent, [p.name.removesuffix(RECORD_SUFFIX) for p in paths]) if sure < 1.0 else None
     for sweep in sweeps:
         order = list(paths)
         random.Random(f"{out.stem} {critic.steps} {sweep}").shuffle(order)
         source, group = games_in_order(order, critic.ck, pool, beside=not teach, both_ends=both_ends and sweep % 2 == int(teach),
-                                       share=critic.config.readings if teach else 1.0, throws=critic.config.throws, sweep=sweep), []
+                                       share=critic.config.readings if teach else 1.0, throws=critic.config.throws, sweep=sweep,
+                                       sure=sure, said=said), []
         for i, game in enumerate(source):
             group.append(game)
             if len(group) == critic.config.step_games or i == len(order) - 1:
@@ -774,6 +853,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--throws", type=int, default=CriticConfig.throws, metavar="N",
                     help="throw each fight's dice so many times more and leave their luck out of what it is taught, and out of its word "
                          "right after a fight (0: as they fell)")
+    ap.add_argument("--sure", type=float, default=CriticConfig.sure, metavar="WORD",
+                    help="learn nothing from the turns before which the critic was surer than this of who wins (0: even, 1: certain), by what "
+                         "it said of the same games before: by the file of --out over them that holds the most words (default: learn from all)")
     ap.add_argument("--rows", type=int, default=CriticConfig.rows, help="rows a forward holds at most")
     ap.add_argument("--rows-under", type=float, default=CriticConfig.rows_under, metavar="LENGTH",
                     help="the way back goes over drawn rows: one whose gradient, of the summed loss, is shorter than this with "
@@ -807,8 +889,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--readings is a share over 0, 1 at most")
     if a.throws < 0:
         ap.error("--throws is 0 at least")
+    if not 0.0 < a.sure <= 1.0:
+        ap.error("--sure lies over 0, 1 at most")
     config = CriticConfig(lam=a.lam, lr=a.lr, turned_lr=a.turned_lr, average=a.average, step_games=a.step_games, readings=a.readings,
-                          throws=a.throws, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
+                          throws=a.throws, sure=a.sure, rows=a.rows, rows_under=a.rows_under, fp16=not a.fp32)
     start = a.out if (a.out / "state.pt").exists() else a.start
     checkpoint = torch.load(start / "critic.pt" if start.is_dir() else start, map_location="cpu", weights_only=True)
     if a.near is not None:
