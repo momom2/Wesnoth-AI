@@ -83,3 +83,20 @@ The steps of two rounds have a cosine of 0.09 to 0.18. One round's gradient alon
 In round 7 a reading of mine on the processor ran beside the pass and cost it 90 s.
 
 **The match after round 8** (00:33 to 00:42 on January 1): its network wins 893 of 1,600 games against the start, **+41 ± 9 Elo**. That is over the +20 asked for, and near the forecast of +35 ± 20: **the line goes on**. It is the first line of the small network to gain in games since December 30. Eight rounds took 91 minutes of the card.
+
+**The match of the doubled way** (00:41 to 00:51): start + 2 (round 8 - start) wins 440 of 1,600 games against round 8's network (1,160 lost, 6 without a result), **-168 ± 10 Elo**. The steps are not too short. By the parabola through the two matches the best point lies at 0.70 of the way (about +51 over the start, against round 8's +41), so by the rule the KL asked a round is halved, to 0.0175 (**departure 3**, from round 9 on).
+
+What the farther network does: it makes 11.2 walks in an own turn of turns 1 to 6, round 8's 8.8 in the same games, the start 7.7; and it recruits less later on (0.83 a turn against 1.11 in turns 7 to 12). The line has learned to move more of its units before it ends a turn. That was worth something, and twice as much of it is harmful.
+
+## Is the lesson blind along the line's own way? (registered on January 1 at 01:02, before its matches)
+
+After eight rounds the lesson promises as much along steps taken as at the start: round 8's gradient promises +107 Elo for another stretch of the whole way (+51 along the first four rounds' part, +56 along the last four's, its own step left out). The parabola says about -63 there, a curve of the third degree -37. If games agree with the parabola, every further round adds to a habit that is already overdone: that would explain why each line of the small network gained at first and then stood still.
+
+*Measured:* four networks around round 8's, each half a part forward or back along the way of rounds 1 to 4 and along that of rounds 5 to 8 (`tools/way_parts.py`, outside the repository). Forward along both against back along both, 800 games; forward along the first and back along the second against the reverse, 800 games. Every game tells of both parts: the slope along each is known to ± 9 Elo a whole part, their sum to ± 12. All sample.
+
+*What decides.* The sum of the two slopes S:
+- S of +50 or more (half the promise): the lesson still holds along the way. The line goes on from round 8's network at half the KL.
+- S under +25: the lesson is blind there. The line then goes on from the best point that all four matches give, and **what games have told, the lesson may not overrule**: each natural step is made conjugate to the measured parts of the way (its component along them, in the metric of the KL, is taken out), so that only what is new moves the network.
+- In between: round 8's network, half the KL, and the same test again after round 16.
+
+*Expected:* S = -50 ± 30.
