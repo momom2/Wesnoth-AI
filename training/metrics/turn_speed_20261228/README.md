@@ -245,6 +245,12 @@ The first is taken. On the same 96 games as above, and with the judge that lacks
 | **recruits once, no end row** | 2.09 | **115.1** | **81.2** |
 | and 65% of the hidden neurons | 2.09 | 103.2 | 71.4 |
 
+**Its optimizer stops the card for less** (0.96.0, 14:08 on January 1). In a teaching from a third of the readings the card is at work 88.6% of the time. Every 16 steps the optimizer (`wesnoth_ai/soap_after_adam.py`) looks for the axes of 60 matrices of 384 by 384 on the processor, and the card waits for them: 1.47 s beside the ten workers, four times in a set of 1,000 games that takes some 54 s. numpy's library spreads each matrix over twelve threads, which hinder each other: with one thread a matrix takes half as long (12.4 ms for 24.5). Four matrices at a time, one thread each, take **0.20 s** for all 60. The weights after 18 steps are the same to the bit. What a set gains is to be read in the long teaching.
+
+Two such searches at a time end the process when the library uses threads of its own. So they run side by side only where the program was started with `OPENBLAS_NUM_THREADS=1`, which the runners give the judge (`scripts/local_machine.py`, `ONE_THREAD_TOOLS`).
+
+**Fewer memory rows cost the judge a little of its sight** (read at 13:58 and 14:03 on January 1, without teaching it the leaner form). On 3,200 games, told of both walks and recruits at λ = 0.99 in thousandths: 64 memory rows 5.15 ± 0.51, 16 memory rows -0.16 ± 0.13, and 16 with no hex read again around a changed unit -1.28 ± 0.34. So the hexes stay. The memory rows are some 16% of the learning's time by the count of rows.
+
 ## Where the policy's pass spends its time (January 1, 2027)
 
 The pass of the small network with the newest lesson (like moves and what came after, drawn rows), six groups of 32 streams from `like_06`, 47,450 decisions at 145.9 rows each, 755 forwards. By itself it takes **0.984 ms a decision**. With each launch waited for, ms a decision:

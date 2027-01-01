@@ -373,6 +373,10 @@ class ToolStopped(Exception):
 SERIALIZE_ENV = {"AMD_SERIALIZE_KERNEL": "3"}
 UNSERIALIZED_TOOLS = frozenset({"tools/run_elo_batch.py", "scripts/selfplay_t1_local.py", "scripts/match_local.py",
                                 "scripts/simple_loop_play.py"})
+# A tool that looks for the axes of many small matrices at a time (wesnoth_ai/soap_after_adam.py): numpy's linear
+# algebra keeps to the thread that calls it there.
+ONE_THREAD_ENV = {"OPENBLAS_NUM_THREADS": "1"}
+ONE_THREAD_TOOLS = frozenset({"tools/critic.py"})
 # The fault needs the copies between the host and the card to go unwaited:
 # with a wait at each copy and nowhere else, the walk that faults ran clean
 # (training/metrics/wait_cause_20261216). A serialized tool whose command
@@ -424,7 +428,7 @@ def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
     or COPIES_WAIT_ENV when its own arguments (before any `--`) carry
     WAIT_COPIES_ONLY, or COPIES_IN_QUEUE_ENV when they carry
     COPIES_IN_QUEUE (ValueError for both); an unserialized one gets
-    none."""
+    none. One in ONE_THREAD_TOOLS gets ONE_THREAD_ENV besides."""
     if serialize is None:
         serialize = not cmd or cmd[0] not in UNSERIALIZED_TOOLS
     own = cmd[:cmd.index("--")] if "--" in cmd else cmd
@@ -436,6 +440,8 @@ def tool_env(cmd: List[str], serialize: Optional[bool] = None) -> dict:
     for k in (*SERIALIZE_ENV, *COPIES_WAIT_ENV, *COPIES_IN_QUEUE_ENV):
         env.pop(k, None)
     env.update(waits)
+    if cmd and cmd[0] in ONE_THREAD_TOOLS:
+        env.update(ONE_THREAD_ENV)
     return env
 
 

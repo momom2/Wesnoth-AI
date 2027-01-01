@@ -22,7 +22,9 @@ On the judge's teaching: training/metrics/lesson_truth_20261230/README.md, "The 
 """
 from __future__ import annotations
 
-from typing import Dict, Iterable, Optional, Tuple
+import os
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 import torch
@@ -33,6 +35,9 @@ FIRST, WARM, EVERY = 32, 64, 16         # a matrix's step that its first axes co
 DECAY = 0.99                            # what a step leaves of the running means before it
 PRIOR = 8
 FLOOR = 1e-4
+# How many matrices' axes are looked for at a time. numpy's linear algebra must then keep to the thread that calls it, as it does where
+# this stands in the process's environment (scripts/local_machine.py, tool_env): with threads of its own it crashes when two calls meet.
+AT_ONCE = 4 if os.environ.get("OPENBLAS_NUM_THREADS") == "1" else 1
 
 
 def turned(x: torch.Tensor, left: Optional[torch.Tensor], right: Optional[torch.Tensor], back: bool = False) -> torch.Tensor:
@@ -65,11 +70,11 @@ class SoapAfterAdam(torch.optim.Adam):
         for p, grad in turning:
             p.grad = grad
         for p in wide:
-            s = self.state[p]
-            if s.get("seen", 0) < WARM:             # only now: Adam begins a state that is empty
-                self._see(s, p.grad)
-            if s["seen"] >= FIRST and s["seen"] % EVERY == 0:
-                self._new_axes(s)
+            if self.state[p].get("seen", 0) < WARM:             # only now: Adam begins a state that is empty
+                self._see(self.state[p], p.grad)
+        due = [s for s in map(self.state.get, wide) if s["seen"] >= FIRST and s["seen"] % EVERY == 0]
+        if due:
+            self._new_axes(due)
 
     def _see(self, s: Dict, g: torch.Tensor) -> None:
         """Takes a gradient into the running means."""
@@ -91,15 +96,16 @@ class SoapAfterAdam(torch.optim.Adam):
         size = size.clamp_(min=size.max() * FLOOR + self.defaults["eps"])
         p.add_(turned(turned(s["exp_avg"], *axes).div_(size), *axes, back=True), alpha=-self.turned_lr / (1 - beta ** float(s["step"])))
 
-    def _new_axes(self, s: Dict) -> None:
-        if "size" not in s:
-            s["size"], s["sized"] = s["exp_avg_sq"] / (1 - self.defaults["betas"][1] ** float(s["step"])), PRIOR
-        for side in ("left", "right"):
-            if side not in s:
-                continue
-            # numpy's own routine: ten times as fast as the ROCm build's
-            axes = torch.from_numpy(np.linalg.eigh(to_host(s[side]).double().numpy())[1]).float().contiguous()
-            axes = to_device(axes, s[side].device, pin=False)
+    def _new_axes(self, states: List[Dict]) -> None:
+        """The axes of the matrices with these states, all in one trip to the host."""
+        sides = [(s, side) for s in states for side in ("left", "right") if side in s]
+        squares = to_host(torch.stack([s[side] for s, side in sides])).double().numpy()
+        with ThreadPoolExecutor(AT_ONCE) as threads:        # numpy's own routine: ten times as fast as the ROCm build's
+            found = np.stack([axes for _, axes in threads.map(np.linalg.eigh, squares)])
+        for s in states:
+            if "size" not in s:
+                s["size"], s["sized"] = s["exp_avg_sq"] / (1 - self.defaults["betas"][1] ** float(s["step"])), PRIOR
+        for (s, side), axes in zip(sides, to_device(torch.from_numpy(found).float(), sides[0][0][sides[0][1]].device, pin=False)):
             turn = (axes.mT @ s[side + "_axes"] if side + "_axes" in s else axes.mT).square()
             s["size"] = turn @ s["size"] if side == "left" else s["size"] @ turn.mT
             s[side + "_axes"] = axes

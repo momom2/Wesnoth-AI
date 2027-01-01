@@ -214,6 +214,8 @@ where things stand.
     their mean (`tools/critic.py --throws N`, the loop's `--critic-throws N`). It tells 8% more of a move (+0.32 ± 0.11 thousandths)
     for 1.63 times the time. So the line's own rounds take it, where a game costs much more than its lesson, and the long teaching
     on stored games does not.
+  - **The judge's optimizer no longer holds the card up** (2027-01-01, 0.96.0, `training/metrics/turn_speed_20261228/README.md`). It
+    looks for the axes of its matrices four at a time: 0.20 s in place of 1.47 s, every 16 steps.
   - **Two fifths of its hidden neurons do nothing** (2026-12-30, `training/metrics/narrow_ff_20261230/README.md`).
     `tools/narrow_network.py` leaves them out (0.76.0): the network plays the same (a KL of 0.0001 a decision),
     learns 1.16 times and answers 1.14 times as fast. The next line of its games starts from such a network.
