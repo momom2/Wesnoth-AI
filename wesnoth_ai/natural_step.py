@@ -6,7 +6,8 @@ noise. Were the credits w independent, its covariance would be
 
     noise x F,        noise = the sum of its w^2,
 
-with F the policy's Fisher matrix a decision: the metric in which a small step d moves the policy by the KL d'Fd / 2. The
+with F the policy's Fisher matrix a decision (each credit to a whole decision: tools/pg_game_pass.py draws credits of its own
+where the lesson's go to parts of one): the metric in which a small step d moves the policy by the KL d'Fd / 2. The
 step that gains the most for the KL it costs is F^-1 g (Kakade 2001; Amari et al. 2020, for noisy labels), g the round's gradient.
 
 `Metric` holds what the groups' gradients tell of F. A weight matrix with its bias as a last column is given as its F the
