@@ -62,6 +62,12 @@ out (wesnoth_ai/near_credit.py): those farther away tell nothing of it. They
 weigh `near_share` in place of `came_after` or of the whole. Which unit acts, and
 that it walks, is weighed by w_t as before.
 
+With `dear_share` w_t weighs that share of itself on the parts of a decision where
+a change costs the most strength and the returns promise little: whether a unit, a
+recruit or the end is next, whether a unit attacks or walks, and what is recruited
+and where (training/metrics/lesson_truth_20261230/README.md, "Credit by part").
+Each part's gradient keeps its sign, so this sets the parts' steps, not their aim.
+
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
 with every later decision of its side. Each time step's forward is
@@ -265,7 +271,7 @@ from wesnoth_ai.pg_loss import (  # noqa: E402
     signed_loss, weights_beside, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
-from wesnoth_ai.server_priors import KIND_MOVE  # noqa: E402
+from wesnoth_ai.server_priors import KIND_ATTACK, KIND_MOVE  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 from wesnoth_ai.value_teaching import ReadSide, taught  # noqa: E402
 
@@ -307,6 +313,7 @@ class GamePassConfig:
     came_after: float = 0.0                 # where moves were drawn beside: the share of w_t that the one played weighs besides
     near_hexes: int = 0                     # where a walk goes is credited with its unit's changes and those this near its start (0: with all)
     near_share: float = 1.0                 # how much these weigh, beside drawn moves or without
+    dear_share: float = 1.0                 # of w_t on a decision's dear parts (`GamePass._parts`)
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     rows_under: float = 0.0                 # the way back goes over drawn rows, those of a gradient this long always (0: over all)
@@ -464,8 +471,8 @@ class GamePass:
         self.settled = [torch.load(p, map_location="cpu", weights_only=True) for p in config.settled]
         if self.settled and (self.metric is None or any(set(w) != set(self.policy) for w in self.settled)):
             raise ValueError("what games have settled is left out of a natural step, by directions over all the policy's parameters")
-        if config.near_hexes and (self.turns is None or self.critic is None):
-            raise ValueError("what is near a walk weighs by a critic's word, for a network that reads turns only")
+        if (config.near_hexes or config.dear_share != 1) and (self.turns is None or self.critic is None):
+            raise ValueError("a decision is credited by parts with a critic's word, for a network that reads turns only")
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -519,7 +526,7 @@ class GamePass:
         """The weight of each decision of one game-side, in play order
         (`lambda_weights` over `_read`, or `later_changes` of the critic's word;
         `with_edge` when asked); where moves were drawn beside the one played, a
-        list, its own first (`weights_beside`); of a walk with `near_hexes`, `PartWeights`."""
+        list, its own first (`weights_beside`); where its parts weigh apart (`_parts`), `PartWeights`."""
         end, edge, places = self.z[side], self.edges.get(side.file), [p.index for p in rows]
         turn = [] if edge is None else own_turns(places)
         if edge is not None and 0 < abs(end) < 1:           # it ended as decided: an estimate stands for its result
@@ -538,26 +545,35 @@ class GamePass:
         near = self._near(side, rows, after - before) if self.config.near_hexes else {}
         drawn_at, said = self.beside.get(side.file, (np.zeros(0), np.zeros(0)))
         for i, (at, p) in enumerate(zip(places, rows)):
-            if p.beside is None:
-                if i in near:
-                    out[i] = PartWeights([0.0], [w[at]] * 3 + [self.config.near_share * near[i]])
-                continue
-            if self.turns is None:
-                raise ValueError("the moves drawn beside are weighed for a network that reads turns only")
-            own = said[slice(*np.searchsorted(drawn_at, (at, at + 1)))]
-            if len(own) != len(p.beside):
-                raise ValueError(f"{side.file}: the critic read {len(own)} of the {len(p.beside)} moves drawn beside decision {at}'s")
-            others = [float(x) if side.side == 1 else -float(x) for x in own]
-            if edge is not None:
-                others = with_edge(others, [on[at]] * len(others), edge)
-            out[i] = came = self.config.came_after * w[at]
-            alike = [0.0]
-            if p.beside and at < len(before) - 1:           # after the last one stands the result, no word of the critic's
-                alike = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
-                out[i] = [alike[0] + came, *alike[1:]]
-            if i in near:
-                out[i] = PartWeights(alike, [came] * 3 + [self.config.near_share * near[i]])
+            came, alike = w[at], [0.0]
+            if p.beside is not None:
+                if self.turns is None:
+                    raise ValueError("the moves drawn beside are weighed for a network that reads turns only")
+                own = said[slice(*np.searchsorted(drawn_at, (at, at + 1)))]
+                if len(own) != len(p.beside):
+                    raise ValueError(f"{side.file}: the critic read {len(own)} of the {len(p.beside)} moves drawn beside decision {at}'s")
+                others = [float(x) if side.side == 1 else -float(x) for x in own]
+                if edge is not None:
+                    others = with_edge(others, [on[at]] * len(others), edge)
+                came = self.config.came_after * w[at]
+                if p.beside and at < len(before) - 1:       # after the last one stands the result, no word of the critic's
+                    alike = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
+            parts = self._parts(p, came, near.get(i))
+            if parts is not None:
+                out[i] = PartWeights(alike, parts)
+            else:
+                out[i] = came if len(alike) == 1 else [alike[0] + came, *alike[1:]]
         return out
+
+    def _parts(self, p, came: float, near: Optional[float]) -> Optional[List[float]]:
+        """What the returns weigh on each part of a decision (`own_loss.PARTS`), `came` being their weight on the whole of it and
+        `near` what of them is near a walk; None where they weigh the same on all."""
+        if self.config.dear_share == 1 and near is None:
+            return None
+        dear = self.config.dear_share * came
+        if p.action[1] not in (KIND_ATTACK, KIND_MOVE):
+            return [dear] * 4
+        return [dear, came, dear, came if near is None else self.config.near_share * near]
 
     def _near(self, side: GameSide, rows: Sequence, changes: np.ndarray) -> Dict[int, float]:
         """By the place among `rows` of each walk of a game-side: what of the later `changes` of the critic's word is its own unit's
@@ -974,6 +990,7 @@ class GamePass:
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
                        **({"came_after": float(self.config.came_after)} if self.config.came_after else {}),
                        **({"near_hexes": int(self.config.near_hexes), "near_share": float(self.config.near_share)} if self.config.near_hexes else {}),
+                       **({"dear_share": float(self.config.dear_share)} if self.config.dear_share != 1 else {}),
                        **({"critic": True} if self.critic is not None else {}),
                        **({"opponents": self.opponents} if self.opponents else {}),
                        "mean_square": squares[0] / rows,
@@ -1074,6 +1091,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "near the hex it set out from, not with the rest of the board (0: with everything)")
     ap.add_argument("--near-share", type=float, default=defaults.near_share, metavar="SHARE",
                     help="how much that weighs, by --lam, where --came-after weighs the rest and where nothing was drawn beside")
+    ap.add_argument("--dear-share", type=float, default=defaults.dear_share, metavar="SHARE",
+                    help="what came after a move weighs SHARE of itself on the parts of the decision where a change costs most and "
+                         "which it tells little of: a unit, a recruit or the end; attack or walk; what is recruited and where")
     ap.add_argument("--turn-rows", type=int, default=ROWS,
                     help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
                          "(tools/turn_walk.py): less of the device's memory, the same gradient")
@@ -1117,6 +1137,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--came-after is 0 at least, and goes with --critic-estimates")
     if args.near_hexes < 0 or args.near_share < 0 or (args.near_hexes and args.critic_estimates is None):
         ap.error("--near-hexes and --near-share are 0 at least, and go with --critic-estimates")
+    if args.dear_share <= 0 or (args.dear_share != 1 and args.critic_estimates is None):
+        ap.error("--dear-share is above 0, and goes with --critic-estimates")
     if args.value_sweeps < 0 or not args.value_lr > 0:
         ap.error("--value-sweeps is 0 at least, and --value-lr positive")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
@@ -1139,6 +1161,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             opponent_edge=args.opponent_edge,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
                             came_after=args.came_after, near_hexes=args.near_hexes, near_share=args.near_share,
+                            dear_share=args.dear_share,
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games, settled=tuple(args.settled),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,

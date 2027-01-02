@@ -333,6 +333,34 @@ def test_where_a_walk_goes_is_credited_with_what_is_near(judged, monkeypatch):
     assert torch.allclose(got, want, **near) and not torch.allclose(other, want, **near)
 
 
+def test_the_returns_weigh_less_on_the_dear_parts_of_a_decision(judged):
+    """With `dear_share` what came after weighs that share of itself on whether a unit, a recruit or the end is next, on attack or
+    walk, and on the whole of a recruit; which unit acts, its goal and the like moves weigh what they did."""
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    from wesnoth_ai.pg_loss import PartWeights
+    from wesnoth_ai.server_priors import KIND_ATTACK
+    s, kinds = beside_games(), Counter()
+    settings = dict(lam=0.6, critic_estimates=str(judged), came_after=0.25)
+    for records in (s.records, s.played.records):
+        plain, dear, both, like = (GamePass(s.played.checkpoint, records, CPU, GamePassConfig(**{**settings, **more})) for more in (
+            {}, {"dear_share": 0.4}, {"dear_share": 0.4, "near_hexes": 2, "near_share": 0.5}, {"came_after": 0.0}))
+        for side in plain.sides:
+            rows = plain.loader.side(side.file, side.side)
+            for p, a, b, n, c in zip(rows, *(run._weights(side, rows) for run in (plain, dear, both, like))):
+                drawn = isinstance(a, list)
+                came = a[0] - c[0] if drawn else a
+                own = p.action[1] in (KIND_ATTACK, KIND_MOVE)
+                kinds[own, drawn] += 1
+                assert isinstance(b, PartWeights) and b.moves == (c if drawn else [0.0])
+                assert b.parts == pytest.approx([x * came for x in ((0.4, 1, 0.4, 1) if own else (0.4,) * 4)], abs=1e-12)
+                assert n.moves == b.moves and n.parts[:3] == b.parts[:3] and (p.action[1] == KIND_MOVE or n.parts[3] == b.parts[3])
+        for run in (plain, dear, both, like):
+            run.loader.close()
+    assert len(kinds) == 4, kinds
+    with pytest.raises(ValueError, match="by parts"):
+        GamePass(s.played.checkpoint, s.records, CPU, GamePassConfig(lam=0.6, dear_share=0.4))
+
+
 def test_a_decisions_weights_sum_to_nought_and_know_the_opponent(judged, tmp_path):
     """In the game against another network the drawn moves too are read as they are for the better player."""
     from tools.pg_game_pass import GamePass, GamePassConfig
