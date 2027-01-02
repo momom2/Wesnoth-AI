@@ -78,3 +78,23 @@ acts) 1.5 to 7 times. A vector for each hex of a map therefore has better chance
 
 **Next in this direction:** whether hexes, units and the rest would teach weights of their own different things (`docs/weights_by_kind_prereg_20261230.md`). That gives the
 rounds more to agree on, where all of the readings on this page only share out what is there.
+
+## A step that leans to the leading axes of each matrix (read on January 2, 2027, from 00:18 to 01:15, not registered): not taken
+
+The natural step F⁻¹g takes every direction for as likely to hold the true gradient as any other. In `small_like`'s eight rounds (the like moves' lesson, nearly free of noise) it is not so: of what one round finds along the first 16 output axes of a matrix the other rounds confirm 0.37 to 0.53, along those
+beyond the 256th 0.07 to 0.09. So a step could lean: a coordinate in the axes of a matrix's two covariances times ((l + 0.1)(r + 0.1))^p, l and r the axes' eigenvalues over their means. The steps between the natural one (p = 0) and the gradient itself are an old idea (https://arxiv.org/abs/2006.10732).
+Squared worth over the plain step's, by the kept gradients and solutions (a leaned step's KL taken as diagonal in these axes):
+
+| whose step, judged by what | p = 0.1 | 0.2 | 0.3 |
+|---|---|---|---|
+| `small_like`'s rounds, by each other | 1.30 | 1.53 | 1.46 |
+| the like moves on `like_06`, by the other half of the games | 1.06 | 0.94 | 0.60 |
+| the same, by what came after the moves | 1.13 | 1.05 | 0.62 |
+| the returns on `like_06`, by what came in the other half (± 0.25) | 1.13 | 1.23 | 1.26 |
+| `small_judged`'s rounds 5 to 7, returns alone, by each other, the pull of the steps between them taken out | 1.02 ± 0.04 | 0.92 ± 0.08 | 0.71 ± 0.09 |
+
+- **The judge's words lie along the leading axes, what really came does not.** The returns' true part is spread nearly as their noise is: the share that other rounds confirm goes from 1.2% along the minor axes to 3 to 5% along the leading ones.
+- **Rounds of one line judge each other unfairly.** A round's step moves the network, and the later rounds' gradients hold the pull back along it, -2c√KL. A plain step sees all of it, a leaned one only the part along the plain one, and so looks better than it is. Halves of the games of one network have no such pull. That is part of the
+  first line's 1.5.
+
+Built and tested as `--natural-lean P` on the branch `feature/leaning-step` (dd9b391e), not merged.
