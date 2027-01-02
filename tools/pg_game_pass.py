@@ -535,7 +535,7 @@ class GamePass:
         after[-1] = end
         w = [float(x) for x in later_changes(after - before, self.config.lam)]      # plain: grad.pt's readers load nothing else
         out: List[Union[float, List[float], PartWeights]] = [w[at] for at in places]
-        near = self._near(side, rows, after - before)
+        near = self._near(side, rows, after - before) if self.config.near_hexes else {}
         drawn_at, said = self.beside.get(side.file, (np.zeros(0), np.zeros(0)))
         for i, (at, p) in enumerate(zip(places, rows)):
             if p.beside is None:
@@ -561,9 +561,9 @@ class GamePass:
 
     def _near(self, side: GameSide, rows: Sequence, changes: np.ndarray) -> Dict[int, float]:
         """By the place among `rows` of each walk of a game-side: what of the later `changes` of the critic's word is its own unit's
-        or near (`near_changes`); empty without `near_hexes`."""
+        or near (`near_changes`)."""
         walks = [i for i, p in enumerate(rows) if p.event != NO_EVENT and p.action[1] == KIND_MOVE]
-        if not (self.config.near_hexes and walks):
+        if not walks:
             return {}
         both = [(p.index, p.event) for s in (1, 2) for p in self.loader.side(side.file, s)]
         events = np.array([event for _, event in sorted(both)], dtype=np.int64)
