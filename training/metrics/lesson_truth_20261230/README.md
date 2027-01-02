@@ -1641,3 +1641,4 @@ What was written at 09:32, for the record:
 - *What weight the returns should have* beside the drawn moves: about what they have. Half a returns' step more would read 1.08 times as much at the best.
 - By the bars in the test's own measure (32 and 25) both lessons would come back; the match decides.
 
+**The match (12:52): +8 ± 9 Elo for the mixed steps of rounds 9 to 12 solved well, over the four steps of the returns alone** (819 to 781; +11 ± 8 with the dice's luck taken out). Both lessons come back for rounds 21 to 24.

@@ -201,6 +201,10 @@ where things stand.
       each. So that lesson brought 71 ± 13 in eight rounds, and the ones with drawn moves 21 ± 13 in the eight between. The line stands 178 ± 19 above
       its start in direct matches and goes on. Why the drawn moves brought so little is under test: their steps look badly solved
       (`training/metrics/lesson_truth_20261230/README.md`, "Is the mixed step solved?").
+     - **Rounds 21 to 24 learn from both lessons again, solved better** (since 2027-01-02, 12:52; departure 14). The mixed step of rounds 9 to 16 was
+       badly solved: its metric was told by groups of a lesson that weighs only some parts of a decision. Told by credits of a drawn sign, and with ten
+       products in place of five, the same gradients read 34 Elo a root nat where they read 10; the returns alone read 28. Four such steps against
+       four by the returns alone: +8 ± 9 in 1,600 games (`training/metrics/lesson_truth_20261230/README.md`, "Is the mixed step solved?").
     - **The larger network waits** until four rounds of this line bring less than +15: then the line's newest network teaches it
       (`docs/small_judged_prereg_20270101.md`, departure 13).
     - Rounds 5 to 8 learned from what came after each move alone, 1,000 games and some 17 minutes each. From round 9 on the moves drawn beside
