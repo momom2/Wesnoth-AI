@@ -61,7 +61,8 @@ where things stand.
 - **What the small network's games try next** (2026-12-29). Each piece was read
   on stored games first; games decide. **What of it proved itself is in `main`
   since 0.73.0** (`scripts/simple_loop_local.py`): the natural step (its metric is told
-  by the pass's own groups since 0.74.0, by no earlier round, and its products cost half as much since 0.85.0), games that end
+  by the pass's own groups since 0.74.0, by no earlier round, and its products cost half as much since 0.85.0; where the lesson weighs
+  moves beside, by eight groups under credits of a drawn sign since 0.104.0), games that end
   once they are decided, win estimates that know the opponent, and earlier networks
   as past selves from the first round on (`--past-from`). The rest is out: the
   critic in the lesson, the draw of the turns, the board seen from one end; its code
@@ -188,13 +189,27 @@ where things stand.
     games have told how far to go along it.
     What comes after the moves tells it: the returns along the way stop growing at the third round, where the word right after each move goes on promising. The line goes on in larger rounds, each of whose steps a match measures (`docs/small_judged_prereg_20270101.md`): the first, of 2,400 games, gained +15.6 ± 12.3. That one step used up a quarter of what the judge tells, and the round's own games did not teach it more than stored ones do. The judge has since learned from 199,200 stored games and tells 2.2 times as much (squared): following it from move to move would be worth some 65 Elo. **The second round, the first with that judge, gained +50.7 ± 12.4 in one step**, the largest gain of a step so far. From the third on the rounds are of 500 games, without a match after each.
     Against the reference the line's network reads +235.9 ± 10.8 where its start reads +233.3 ± 10.7: the gain in direct play does not show there (+3 ± 12), and two other players are asked before the next line begins (January 1).
-  - **The line `small_judged` reads +319 ± 13 against the reference after eight rounds** (1,380 of 1,600 games, 2027-01-02, 01:52;
+  - **The line `small_judged` reads +347 ± 13 against the reference after sixteen rounds** (1,409 of 1,600 games, 2027-01-02, 06:40;
     `docs/small_judged_prereg_20270101.md`): the highest level of the record. Its start reads +236 ± 11. Nothing is adopted: the reference is
     the user's to change.
     - In direct matches it gained 86 ± 9 in rounds 1 to 4 (two of 2,400 games, the second with the judge taught on all stored games, and two of
       500) and 26 ± 9 in rounds 5 to 8. Three quarters of that show against the reference.
+    - **Rounds 9 to 12 gained 16 ± 9** (2027-01-02, 03:17), where +50 ± 16 were expected. Probably one judge's word on the drawn moves is used
+      up after some rounds.
+    - **Rounds 13 to 16 gained 5 ± 9** (2027-01-02, 07:04), where +27 ± 15 were expected, though the judge had gone over its stored games again and the returns
+      were credited part by part. That credit goes out.
+    - **Rounds 17 to 20 gained 45 ± 9** (2027-01-02, 11:07) by what came after each move alone, as rounds 5 to 8 learned, in 17 to 21 minutes
+      each. So that lesson brought 71 ± 13 in eight rounds, and the ones with drawn moves 21 ± 13 in the eight between. The line stands 178 ± 19 above
+      its start in direct matches and goes on. Why the drawn moves brought so little is under test: their steps look badly solved
+      (`training/metrics/lesson_truth_20261230/README.md`, "Is the mixed step solved?").
+    - **Rounds 21 to 24 learn from both lessons again, solved better** (since 2027-01-02, 12:52; departure 14). The mixed step of rounds 9 to 16 was
+      badly solved: its metric was told by groups of a lesson that weighs only some parts of a decision. Told by credits of a drawn sign, and with ten
+      products in place of five, the same gradients read 34 Elo a root nat where they read 10; the returns alone read 28. Four such steps against
+      four by the returns alone: +8 ± 9 in 1,600 games (`training/metrics/lesson_truth_20261230/README.md`, "Is the mixed step solved?").
+    - **The larger network waits** until four rounds of this line bring less than +15: then the line's newest network teaches it
+      (`docs/small_judged_prereg_20270101.md`, departure 13).
     - Rounds 5 to 8 learned from what came after each move alone, 1,000 games and some 17 minutes each. From round 9 on the moves drawn beside
-      the one played teach too: by the reckoning of departure 10 the two lessons together bring twice as much a round.
+      the one played teach too. Twice as much a round was reckoned for the two lessons together, and did not come.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
     turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
     - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view
@@ -244,8 +259,9 @@ where things stand.
     from move to move the judge's advice is worth three times what a round's one natural step brings into the network. Tested on the line's second
     round: Adam's small steps up the gain that the judge promises, less what the change costs, against the natural step from the same games.
     *Read since 22:22:* by the judge's words the small steps are better for their length (G 3.4 times the natural step's), by what came after the
-    moves worse (a quarter to a third). Their walks follow the part of the advice that is least true. A match of 1,600 games decides tonight;
-    until then the line keeps its natural steps.
+    moves worse (a quarter to a third). Their walks follow the part of the advice that is least true.
+    **The match (2027-01-02, 11:19): -31 ± 9 Elo, so the small steps stay out.** What came after the moves had told both steps' matches; the
+    judge that made them had not.
   - **A judge may see only what its side sees** (registered on 2027-01-01 at 19:52, `docs/own_view_judge_prereg_20270101.md`, branch
     `feature/judge-own-view`). Today's sees the whole board, and what it says of a move holds what the player could not know: noise in
     the lesson. One with its side's own view might teach better, and a player could ask it before it moves. The test reads both. Whether

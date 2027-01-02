@@ -1363,6 +1363,18 @@ After the second sweep over the stored games the judge can go over them again, o
 
 *Expected:* +0.30 ± 0.15, since it does not learn them by heart. The exam's error is some 0.14.
 
+**Result (read on January 2, written down at 10:29): +0.35 ± 0.15 at λ = 0.99, so a third whole sweep comes before new games.** Of the 7,200 games' walks and recruits `more_thrice` tells
+
+| λ | 0.95 | 0.98 | 0.99 | 1 (the results alone) |
+|---|---|---|---|---|
+| after two sweeps (`more_turned`) | 6.11 | 5.53 | 5.07 ± 0.35 | 3.56 ± 0.79 |
+| after three (`more_thrice`) | 6.16 | 5.76 | 5.42 ± 0.36 | 4.35 ± 0.79 |
+| difference | +0.05 ± 0.08 | +0.23 ± 0.12 | **+0.35 ± 0.15** | +0.79 ± 0.35 |
+
+- It gains on both kinds of choice: recruits +0.91 ± 0.35, walks +0.26 ± 0.17.
+- *It does not learn the games by heart:* what it gains shows most in the results of games it has never seen, and not in the near changes of the word.
+- For the judge that has read all stored games (`whole`) the second sweep is done and its exam is queued.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:
@@ -1509,3 +1521,182 @@ In a round nearly all of a step is chance, so what it gains goes as the true par
 - **What the word changes by at a move is mostly drift.** On 800 games with eight free draws a decision (`fresh_06`, `judge_new`; no fights) the change's mean square is 0.00097: 0.00026 is the choice among the draws, 0.00069 the mean of the draws less the word before the move, which a perfect judge would not have.
   The drift is true: later words and the result do not take it back (+0.06 ± 0.10 of it by the result), where they take back 0.92 ± 0.13 of the choice's part. It is what a side still has to do in its turn, on which the word does not count (above, "What it misses is what is still to be done in the turn").
 - *The mean of freely drawn moves as the returns' baseline* would leave 0.84 of their noise at λ = 0.87 (eight draws; 0.85 with four), the mean of like moves 0.92. Not taken: reading other draws costs about what it brings, and the like moves' mean brings a round some 4%.
+
+### Credit by nearness (read on January 2 from 02:05 to 03:21; the exam's rule written at 03:23, before it is read)
+
+**Whose later events say how good a walk was?** `whose_later.py` splits what comes after a move by whom it concerns. 288,719 walks with like draws (`like06`, rounds 3 and 4 of `small_judged`), the words of `more_turned` with the fights' luck out. The advice is the word right after the walk less the mean over its like draws, with a mean square of 79 millionths. Each row gives how much of it those later events take back, and in brackets their own mean square, the noise:
+
+| later events | λ = 0.87 | λ = 0.95 | λ = 0.98 |
+|---|---|---|---|
+| all | −0.348 ± 0.022 (2,859) | −0.448 ± 0.034 (7,986) | −0.519 ± 0.051 (21,807) |
+| the same unit, this turn | −0.231 ± 0.011 (273) | −0.261 ± 0.012 (341) | −0.273 ± 0.012 (371) |
+| the same unit, later turns | −0.005 (1) | −0.031 ± 0.004 (51) | −0.067 ± 0.009 (328) |
+| others within 3 hexes of its start | −0.086 ± 0.008 (388) | −0.103 ± 0.013 (961) | −0.113 ± 0.020 (2,276) |
+| others near its goal only | −0.009 ± 0.006 (149) | −0.011 (464) | −0.008 (1,213) |
+| ends of turns | −0.018 ± 0.004 (276) | −0.034 ± 0.008 (794) | −0.043 ± 0.014 (2,409) |
+| others farther away | +0.005 ± 0.011 (1,175) | +0.001 ± 0.021 (4,478) | +0.002 ± 0.036 (13,353) |
+
+- *What is wrong in the judge's advice* is put right by what the same unit does next, and a little by others near its start. What happens farther away puts nothing right and is 40 to 60% of the noise.
+- *What the judge does not know at all* is another matter. With the words of `whole` beside them the same returns also tell by whose events the further knowledge of that better judge shows. Of 0.203 ± 0.027 in all at λ = 0.87 the same unit shows 0.081 ± 0.014, others near the start 0.033 ± 0.010, near the goal 0.021 ± 0.007, **farther away 0.040 ± 0.013**, the result 0.015 ± 0.008. At λ = 0.95 farther events show 0.092 ± 0.023 of 0.322, at 0.98 0.155 ± 0.039 of 0.436. So far events do tell something, and a credit that leaves them out loses a fifth to a third of what the judge has yet to learn.
+- *For recruits* far events count in both senses (14 hexes and more: −0.069 ± 0.024 of −0.169 ± 0.042).
+
+**What it could bring** (a reckoning, not a measurement). With the near events alone the later part of a walk's credit has 3.5 times less noise, and for what is not yet known it carries some 1.2 times as much information. That part is one of several in a round's lesson, so a round's squared worth would rise by 5 to 10%: under half an Elo a round. A weight for each row of the table would carry twice the information and needs eight fitted numbers, which is not worth having.
+
+**What is built:** `--near-hexes 3 --near-share` in the pass and the loop, on the branch `feature/near-credit` (off by default). The choice of the hex, given which unit walks, is weighed by the returns of near events; every other part of the decision keeps the whole return.
+- It touches Principle 3. It adds no reward and no rule of play; it leaves out of a credit what the choice can hardly influence, as λ does in time.
+
+**The exam.** The way that rounds 5 to 8 went by the returns alone (`way58`) is added to the networks that played rounds 3 and 4, and the change of every decision's law is read on those 1,000 games, which the way has never seen, apart for each part of the law and for each row of the table.
+- *The rule:* the credit by nearness goes into the line's next rounds if, for where a walk goes at λ = 0.87, the events it leaves out (near the goal alone, farther away, ends, the result) promise nothing or less along that way, and those it keeps promise more than nothing by two of their errors. Otherwise its branch stays out.
+- *Expected:* the events left out hold some 5 to 10% of what the way promises, with an error as large. So it more likely stays out.
+- *What else it is read for,* without a rule: in which part of a decision the returns' truth lies, held against where the noise and its price lie (`training/metrics/step_length_20261230/README.md`).
+
+**Read at 03:31: the rule is met, and the credit by nearness goes into the line's next rounds.** For where a walk goes at λ = 0.87 the events it leaves out promise −15 ± 12 Elo along the way, those it keeps +38 ± 5 (the words of `more_turned`, rounds 3 and 4).
+- *A flaw of this exam:* along the whole way a few rare moves, whose chances change by factors of a hundred, carry most of its error, and the way's promise as a whole read +9 ± 45. So the networks were set a tenth of the way ahead and read again, with the changes cut at 1.5 along the whole way (`moved_parts.py`, `parts_told.py`; 03:39 to 04:30). That gives +32 ± 5 in all.
+- *The finer reading says the same:* for where a walk goes near events promise +11 ± 2 by the words of `more_turned` and +16 ± 2 by those of `whole`, the others −1 ± 2 and +1 ± 2. Along the way of rounds 9 to 12: +11 ± 2 and +13 ± 2, the others −2 ± 2 and −4 ± 3.
+- **Only what comes after the walk counts there** (04:30). Nearly half of a nearby return was the walk's own change of the word, and most of that is what the word changes by wherever the unit walks. That part says nothing of where to: by the exact ratio of chances it promises +3 ± 1 and −1 ± 1 along the one way, +1 ± 2 twice along the other. How good the walk itself was is what the moves drawn beside already tell, with some nine times less noise. So where they were drawn the pass leaves the walk's own change out of the nearby return.
+  - *The noise,* each walk weighed by how open its hex was, rounds 3 and 4, in millionths: the whole return 2,174 and 2,937 (`more_turned`), 2,717 and 3,868 (`whole`); the nearby one with its own change 828 and 1,159, 1,079 and 1,551; what comes later alone 494 and 708, 770 and 1,144. So the lesson on where a walk goes gets 3.4 to 4.4 times less noise.
+  - *What is left still promises something:* +3 ± 2 and +6 ± 2 along the way of rounds 5 to 8, which learned from what came alone. Along the way of rounds 9 to 12, which the judge's word on the drawn moves led, it takes some back: −1 ± 2 and −6 ± 2.
+- Which unit walks is not like that: near events promise +28 ± 2, all others −15 ± 3. It keeps the whole return.
+- *The idea is known:* Factored Policy Gradients (https://arxiv.org/abs/2102.10362) weigh each component of an action only by the rewards it can influence, and name the trade that a sparser picture of who influences what makes: less noise for some bias.
+
+### Credit by part (read on January 2 from 03:31 to 04:30, not registered)
+
+**Verdict (January 2, 06:52): not kept.** Rounds 13 to 16 of `small_judged` took the weights reckoned below and gained 5 ± 9 Elo, where 27 ± 15 were expected (`docs/small_judged_prereg_20270101.md`). What follows is the reading that led to them.
+
+A move is chosen in parts: a unit, a recruit or the end; which unit; attack or walk; the hex. `parts_told.py` reads what a way promises in each, by returns at λ = 0.87 on 1,800 game-sides that it has never seen. The cost is the price of a nat in each part (`training/metrics/step_length_20261230/README.md`) times the part's share of a step by the returns.
+
+| part | share of a returns' step | share of what it costs | share of what rounds 5 to 8 promise, words of `more_turned` | of `whole` |
+|---|---|---|---|---|
+| a unit, a recruit or the end | 22% | 33 to 46% | 0.18 ± 0.06 | 0.18 ± 0.05 |
+| which unit | 39% | 5 to 23% | 0.48 ± 0.07 | 0.32 ± 0.07 |
+| attack or walk | 1% | 3 to 5% | 0.00 ± 0.02 | 0.01 ± 0.02 |
+| a walk's hex | 29% | 27 to 28% | 0.32 ± 0.07 | 0.45 ± 0.07 |
+| what and where to recruit | 8% | 12 to 18% | 0.00 ± 0.04 | 0.02 ± 0.04 |
+
+- *The costs have two values* because the prices a decision add up to 40% of what random change really costs in matches. The first takes the rest to be spread evenly over the nats, the second by the prices.
+- **Three parts take 48 to 69% of the cost and hold a fifth of the promise:** whether a unit, a recruit or the end; attack or walk; what and where to recruit. With 0.3 of their weight the returns' lesson would be worth 1.3 to 2 times as much, squared (a reckoning).
+- *Which unit moves next* costs next to nothing, and its promise is doubtful. λ counts within a turn, so to do first what raises the word looks like a gain even if the turn ends the same. With the rest of the turn counted in full it promises +4 ± 9 and +7 ± 12, and along the way of rounds 9 to 12 it is negative. It keeps its weight, since changes there cost nothing.
+- *How it is read:* by the change of the chance itself over the chance, not of its logarithm, whose second order gives away a little wherever the word rises by itself. Cut at 3, or not at all, the first part keeps 0.17 to 0.22 of the promise.
+- *It sets steps, not aims.* Each part's gradient keeps its sign, and where it is zero it stays zero: a step size for each part, measured.
+- **Built:** `--dear-share SHARE` in the pass and the loop (off by default), beside `--near-hexes` and `--near-share`. Both go into rounds 13 to 16 (`docs/small_judged_prereg_20270101.md`, departure 11).
+
+### Which of the two lessons still holds (read on January 2 from 08:22 to 09:32, not registered)
+
+**Withdrawn (10:28 on January 2): the numbers along the drawn moves' steps are wrong, and so is what follows from them.** The drawn moves' step was got by taking the returns' step from the mixed one. That is right only if the step is a linear function of the gradient, and it is not:
+- *The test that should have come first:* in an exact solution the returns' gradient along the drawn moves' step equals the drawn moves' gradient along the returns' step. Within rounds 9 to 12 the first reads −84,000 to −411,000 Elo² a nat, the second +131,000 to +188,000. So each mixed step holds only 0.3 to 0.7 of the returns' step that it should, and the difference holds the rest of it with a wrong sign. That alone makes other rounds' returns read below nought along it.
+- *What does not rest on the subtraction:* gradients are linear. The drawn moves' gradient reads +5 ± 1 Elo a root nat along the returns' steps of other rounds, so the judge's word still holds something there. And other rounds' returns read 17 ± 3 along the mixed steps as they were taken, against 37 ± 2 along the returns' own.
+- *So the open question is another:* why the mixed steps hold so little of what both of their lessons say. They may be badly solved. "Is the mixed step solved?" below is the test.
+- *The last two points of the record below* (the returns have not weakened; they are all but blind to the harm of noise) do not rest on the subtraction, and stand.
+- `lessons_apart.py` now prints that test first, and takes no difference of steps.
+
+What was written at 09:32, for the record:
+
+**The judge's word on the drawn moves no longer holds along the steps that it makes; the returns hold as they did.** Rounds 9 to 12 learned from a sum: the judge's word on eight drawn moves, and 0.09 times the return of the move that was played. A pass with the returns alone over the same games (`returns_rounds.py`) leaves the first by subtraction, and the steps come apart in the same way. Then each round's gradient is read along the steps that *other* rounds made (`lessons_apart.py`). In Elo a root nat:
+
+| what other rounds say | along the drawn moves' steps (rounds 9 to 12) | along the returns' steps (rounds 5 to 13) |
+|---|---|---|
+| the returns, λ = 0.87 | **−11 ± 4** | 37 ± 2 |
+| the judge's word on the drawn moves | 63 ± 5 | 5 ± 1 |
+
+- **The judge takes its own word back.** A return at λ = 0.87 is the change of its word at the move and over some eight decisions after it. Along these steps what comes after takes back all that the word promised at the move, and a little more.
+- **Matches say the same, less sharply.** With a nat of noise at 137 Elo, rounds 5 to 8 (+26 ± 9) give the returns' steps 59 ± 10 Elo a root nat, and rounds 9 to 12 (+16 ± 9) give the mixed ones 48 ± 10. That leaves 21 ± 16 for the drawn moves' part.
+- **What to learn from now:** by these truths and the energies of both parts the best mixture is worth 60 Elo a root nat, and the returns alone 59. So the drawn moves go out (`docs/small_judged_prereg_20270101.md`, departure 12). They had taken more than half of each step's length.
+- **The returns' lesson has not weakened** from round 5 to round 13: 38 ± 2 read before a step was taken, 35 ± 2 after.
+- **What does not fit yet.** A step of 0.05 nats is nearly all noise, and noise costs 137 ± 15 Elo a nat in matches. So the true slope along a step falls by 2 · 137 · √0.05 = 61 once the step is taken. The returns see it fall by 3 ± 3. At λ = 0.87 they are all but blind to the harm that noise does, so they cannot tell how far to go. It is also a test with a known answer for other reaches: a return that sees more of this harm sees more of the truth.
+
+### Is the mixed step solved? (registered on January 2 at 10:28, before it ran)
+
+**The suspicion.** A round's natural step starts from a metric that the pass's own groups tell, and five products with the policy's curvature mend it. The groups' gradients tell the policy's metric only if every part of a decision is weighed alike. In the mixed lesson the drawn moves weigh on where a unit goes and on what is recruited and on nothing else, so the metric reads the rest of the policy far too soft, and five products may not mend that.
+
+**The test,** some 35 minutes of the card after round 20 (`wesnoth_runs/tools/solved_apart.py`). For rounds 9 to 12 three gradients: the drawn moves' alone (the mixed less 0.09 of the returns', which is exact), the returns' alone, and the mixed one.
+- *Each is solved again* by ten products over 32 game-sides that its gradient has not seen, from a metric that the returns' gradients of the other rounds tell. The steps after 3, 5, 8 and 10 products are kept, the best step within all thirty directions, and the sum of the two lessons solved apart.
+- *The mixed one a second time* (added at 10:39, before the run), as a pass can do it by itself: its metric is told by eight groups of the round's own games whose credits are drawn signs in place of the lesson's. Such gradients have the policy's own curvature as their covariance, whatever the lesson weighs.
+- *Every step is brought to a KL of 0.05* on other games, and the returns' gradients of the other eight rounds are read along it, in Elo a root nat. The mixed steps as taken read 17 there, the returns' own 37.
+
+**What decides:** the best form of the mixed step, as the mean of the four rounds.
+- *47 or more* (a round worth 1.6 of one by the returns alone): the line's next rounds learn from both lessons, as a departure of its own, by the cheapest form that a pass can make within 3 of the best.
+- *Under 37:* the drawn moves go out, as departure 12 has it.
+- *Between:* both again only if the match after round 20 reads under +15.
+
+**Expected:** 45 ± 10. By the gradients alone an exact solution would read some 54.
+
+*The bars are in another measure than the readings* (noted at 12:08, with rounds 10 and 12 read): 47 and 37 are reckoned with the KL that the pass reads of its step on past selves' sides, where the same step is about half as long as on the player's own games, on which this test measures. In its measure they are some 32 and 25. So a match decides in place of the bars: the four rounds' steps of both lessons against the four steps of the returns alone (`docs/small_judged_prereg_20270101.md`, departure 14).
+
+**Read at 12:37 on January 2, before the match.** Every step at a KL of 0.05 on the next player's own games; the returns of the other rounds (5 to 13) along it, Elo a root nat, the mean of rounds 9 to 12. "Less the ways" leaves out the directions whose length matches have settled, as the line does.
+
+| step | all of it | less the ways |
+|---|---|---|
+| mixed, as the rounds took it (five products, the lesson's own groups tell the metric) | | 10.1 ± 3.1 |
+| mixed, metric told by the other rounds' returns, 5 and 10 products | 19.2 ± 1.8, 26.7 ± 2.0 | 23.5 ± 1.6 (10) |
+| **mixed, metric told by drawn signs, 5 and 10 products** | 29.7 ± 4.2, **37.1 ± 2.5** | 25.0 ± 4.5, **33.8 ± 2.5** |
+| mixed, within all forty directions of the round | 35.8 ± 2.2 | |
+| the drawn moves alone, 10 products | 18.2 ± 2.6 | |
+| the returns alone, as the line solves them | | 27.8 ± 2.5 |
+| the returns alone, metric told by the other rounds' returns, 5 and 10 products | 20.6 ± 1.1, 21.5 ± 1.5 | |
+
+- **The mixed step was badly solved, as suspected.** From the same gradients and games the better solve reads more than three times what the rounds took. Most of it comes from a metric that does not depend on what the lesson weighs (10 to 25 with five products, less the ways), the rest from ten products in place of five (25 to 34).
+- *It reads 1.2 times the returns' own step,* not the 1.5 that I had reckoned for an exact solution.
+- *More directions bring no more:* within all forty the step reads the same. An entry of the products' matrix errs by some 0.3 of its size over 32 game-sides, and with many directions that noise is solved for as well. For the same reason an earlier round's directions do not help a later round's solve (`recycle.py`: round 12 by its own ten 39, with round 10's ten added 14).
+- *The returns are solved better by their own groups' metric than by the other one.* As I take it: their gradient is nearly all noise, and the metric that its own groups tell is that noise's own.
+- *What weight the returns should have* beside the drawn moves: about what they have. Half a returns' step more would read 1.08 times as much at the best.
+- By the bars in the test's own measure (32 and 25) both lessons would come back; the match decides.
+
+**The match (12:52): +8 ± 9 Elo for the mixed steps of rounds 9 to 12 solved well, over the four steps of the returns alone** (819 to 781; +11 ± 8 with the dice's luck taken out). Both lessons come back for rounds 21 to 24.
+
+### Does a metric carried over from round to round solve the step better? (registered on January 2 at 12:56, before it runs)
+
+**Why.** Eight groups under drawn signs tell the metric of the mixed step; the returns' own step has 48 groups to tell its metric. Each group is one sample of it, so eight tell it roughly. More of them cost the pass a tenth of its time for every five. But the policy changes little from one round to the next, so the samples of the last rounds are as good as new ones, and keeping a running mean of them is what the method's authors do (K-FAC, Martens and Grosse 2015, from memory).
+
+**The test** (`wesnoth_runs/tools/carried.py`, some 25 minutes of the card after round 24): the mixed gradients of rounds 9 to 12 again, with products over the very game-sides of the test above, from one metric told by eight groups of each of the four rounds, 32 in all.
+
+**What decides,** read as above, less the ways:
+- *ten products read at least 3 more than the 33.8 with a round's own eight groups:* the pass keeps its metric from round to round, such that some four rounds count;
+- *five products read at least 33:* five are enough from then on, which saves a minute a round;
+- *neither:* the metric stays as it is.
+
+**Expected:** 37 ± 4 with ten products, 30 ± 5 with five.
+
+*Read besides, deciding nothing* (added at 13:07, before it runs; some 8 minutes more): the returns alone solved from the same metric, with five and ten products. Above, their own step read 27.8 and the solutions from another metric 21; but that other metric had been told by eight gradients, their own by 48 groups, so the number of samples may be the whole difference.
+
+### Which parts of a decision gained, and which only cost? (registered on January 2 at 13:43, before it runs)
+
+A step by the returns is nearly all chance, and its gain and its cost need not lie in the same parts of a decision. By readings of stored games ("Credit by part") whether a unit, a recruit or the end comes next, attack or walk, and the
+recruits take 48 to 69% of what such a step costs and hold a fifth of what it promises. By that reckoning a round would bring 1.3 to 2 times as much with 0.3 of their weight. The line tried that only in steps that were badly solved (rounds 13 to 16). And the
+readings see neither what changes cost that hang together over many decisions, more than half of the price of noise, nor the results themselves. Two matches can tell it from results alone.
+
+*How one match compares several parts.* A law over moves is the product of its parts' laws, and both networks read every decision. In each game a coin is thrown for each of four groups of parts: one side takes that group's laws from the second
+network, the other side takes them from the first. A logistic fit of the results on the coins gives each group's worth, each to ±9 Elo in 1,600 games (read back right from made-up matches). Where parts bring something only together, half
+of it goes to each, so the four add up to the whole way.
+
+1. *The way:* round 20's network against the line's start. By the direct matches the whole way is worth +178 ± 19.
+2. *The noise:* round 20's network against itself with the steps of rounds 5 to 8 and 17 to 20 laid on it once more, half of them turned round (what they share cancels) and 1.25 times as long.
+
+| group of parts | nats a decision in match 2 | nats of all 20 rounds' steps, over those |
+|---|---|---|
+| a unit, a recruit or the end | 0.11 | 1.4 |
+| which unit | 0.14 | 2.3 |
+| where a walk goes, whom to attack | 0.26 | 5.4 |
+| attack or walk, what and where to recruit | 0.06 | 2.5 |
+
+(Read on 1,200 decisions of six games' first turns, on the processor; the rounds with drawn moves by a like sum of rounds 9 to 16's steps. The steps' lengths are those that their passes told.)
+
+*What is reckoned.* Say a group's change over the way is worth n, and its noise costs c in match 2 and r·c over the 20 rounds (r is the table's last column). Then the lesson's true part was worth n + r·c, and the weight that would have been best for
+the group is (n + r·c) / (2·r·c).
+
+*What decides:* a group whose best weight is at most 0.6 of the weight of the other three together, by more than the error of that ratio, gets this smaller weight in the returns' lesson from the next leg on, 0.3 at the least. If there is none,
+the returns keep their whole weight in every part, and this question is closed.
+
+*Expected:* about 0 for the first group, +30 for which unit, +130 for the hexes, +20 for the rest; the noise −25, −10, −40 and −10.
+
+### Does a walk learn more from what happens near it, in a step that is well solved? (registered on January 2 at 13:48, before it runs)
+
+The credit by nearness was tried in rounds 13 to 16 only, in steps that the solver had spoiled, and it went out with them. The readings behind it stand ("Credit by nearness"): for where a walk goes, all that the returns promise comes from what
+its own unit does next and from what happens within 3 hexes of its start, and those events hold 2.5 times less noise than the whole return. With such a credit the best weight of this part is some 3.3 times what it has now. By my reckoning a step
+would then read 1.3 times as much a root nat, so a round would bring 1.7 times as much.
+
+*The test:* rounds 17 to 20 learned from the returns alone. Their passes are made once more from the same games with `--near-hexes 3 --near-share 3.3`, everything else as it was; the other parts of a decision keep the whole return. Then what the
+returns of the other twelve stored rounds (5 to 13 and 17 to 20, without the step's own) say along each step, old and new, at the KL of 0.05 that it really makes on games of the next player. Those returns are whole ones, so they favour neither.
+
+*What decides:* 3 Elo a root nat or more over the steps as taken, in the mean of the four rounds: the returns' lesson takes this credit from the next leg on. Less: it is closed for good.
+
+*Expected:* +7 ± 3, over some 20.

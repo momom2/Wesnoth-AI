@@ -425,3 +425,21 @@ def test_the_three_programs_hand_the_drawn_moves_on(tmp_path):
     assert told["weight"]["critic"] and told["weight"]["mean_square"] > 0
     assert step(["--checkpoint", net, "--grad", str(grad), "--out", str(tmp_path / "pi.pt"), "--state-out", str(tmp_path / "adam.pt"),
                  "--lr", "1e-3"]) == 0
+
+
+def test_the_metric_of_the_natural_step_does_not_depend_on_what_the_lesson_weighs(judged):
+    """The drawn moves' credits go to a part of each decision: the metric is told by credits of a drawn sign, and the gradient stays the lesson's."""
+    from tools.pg_game_pass import GamePass, GamePassConfig
+    s, got = beside_games(), {}
+    for came, kl in ((0.0, 1e-3), (0.5, 1e-3), (0.5, 0.0)):
+        run = GamePass(s.played.checkpoint, s.records, CPU,
+                       GamePassConfig(lam=0.6, streams=1, critic_estimates=str(judged), came_after=came, natural_kl=kl, natural_products=1, natural_games=1))
+        got[came, kl] = run.run(), run.metric
+    (without, one), (whole, other), (plain, none) = got.values()
+    assert none is None and all(torch.equal(t, plain["total"][n]) for n, t in whole["total"].items())
+    assert any(not torch.allclose(t, without["total"][n]) for n, t in whole["total"].items())
+    assert one.noise == other.noise == whole["decisions"] and one.sums.keys() == other.sums.keys()
+    largest = max(float(x.abs().max()) for sides in one.sums.values() for x in sides)
+    for name, sides in one.sums.items():
+        for a, b in zip(sides, other.sums[name]):
+            assert torch.allclose(a, b, rtol=1e-3, atol=1e-7 * largest), name

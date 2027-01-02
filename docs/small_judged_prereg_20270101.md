@@ -149,6 +149,24 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 - That is +83 ± 17 since the start, where the direct matches add up to +112 ± 13 (86 and 26): 0.74 ± 0.17 of the direct gain, where at least half was asked. The line's gains stand for strength.
 - +319 ± 13 is the highest level a network of this project has read against the reference. Nothing is adopted: the reference is the user's to change.
 
+**After twelve rounds, against the network that the ninth began from** (1,600 games, 03:06 to 03:17 on January 2): **836 won, 764 lost: +16 ± 9 Elo,** where +50 ± 16 were expected.
+- *By departure 10's rule* (+10 to +35) both lessons stay, and the judge goes over its stored games before further rounds.
+- *The forecast was too good.* It took the like moves' truth as new, but rounds 2 to 4 had learned from them under this same judge. That what one judge says is used up after some rounds is the probable cause, not shown. A reckoning that counts this, made at 02:00 after the ninth round and before the match, put the four rounds at +20 to +33.
+- Four rounds of some 19 minutes gained 4 ± 2 Elo each, where the returns alone had gained 6.5 ± 2.2 in some 17 minutes. The two do not differ by more than their errors, so the drawn moves brought nothing that shows under an unchanged judge.
+- *In all* the line stands 128 ± 15 Elo above its start by its direct matches (86, 26 and 16).
+
+**Rounds 13 to 16** (January 2, 05:06 to 06:27; departure 11): 1,000 games and one step each of a KL of 0.070 to 0.071, in some 22, 19, 20 and 20 minutes.
+
+**After sixteen rounds, against the network that the thirteenth began from** (1,600 games, 06:41 to 06:52): **812 won, 788 lost: +5 ± 9 Elo,** where +27 ± 15 were expected.
+- *By departure 11's rule* the credit by part goes out again, and the line pauses until the cause is found. The code stays on its branch (`feature/near-credit`).
+- *The lesson itself had promised far more.* Each round's gradient can be read along the steps of the rounds before it, whose games it has not seen. Along them it still promises 61 Elo a root nat within rounds 9 to 12 and 22 within rounds 13 to 16. At 120 Elo a nat that makes 79 and 56 Elo for the
+  four rounds. The games gave 16 and 5.
+- *So the cause to test first* is the judge's word on the drawn moves, which makes up most of that promise. Along the directions that many boards share it may be mostly false by now, and a step follows just these. The second time through its stored games did not change that. This is a guess until it is tested.
+- *In all* the line stands 133 ± 17 Elo above its start by its direct matches.
+
+**After sixteen rounds, against the reference** (1,600 games, 06:27 to 06:40, on the same seeds as before): **1,409 won, 191 lost: +347 ± 13 Elo,** the highest level a network of this project has read.
+- That is +28 ± 18 since round 8, where the direct matches add up to +21 ± 12. Nothing is adopted: the reference is the user's to change.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
@@ -214,3 +232,48 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *Expected:* +13 ± 4 a round where rounds 5 to 8 had 6.5 ± 2.2, in some 21 minutes for 18. +50 ± 16 after the four.
    - *What decides after the twelfth round,* by 1,600 games against the network that the ninth began from: +35 or more: both lessons stay. +10 to +35: both stay, and the judge goes over its stored games before further rounds. Under +10: the drawn moves go out again, and the judge learns first.
    - *A first form of this departure,* written at 01:38 and withdrawn before any round used it, would have shortened the returns' reach to λ = 0.5. Why not is told in `training/metrics/lesson_truth_20261230/README.md`, "How far the returns should look".
+11. **Rounds 13 to 16 learn from a renewed judge, and the returns are credited part by part** (04:30 on January 2, after the match of round 12 and before round 13). The rule of departure 10 asks for the judge; the rest comes from readings of stored games (`training/metrics/lesson_truth_20261230/README.md`, "Credit by nearness" and "Credit by part").
+   - *The judge* goes over its 199,199 stored games a second time, from the boards' other ends, beginning with the line's own judge after round 12, and the line takes it up.
+   - *The returns weigh, beside the like moves:*
+     - 0.3 on where a walk goes, and there only by what its own unit does next and by what then happens within 3 hexes of where it set out (`--near-hexes 3 --near-share 0.3`);
+     - 0.1 on which unit acts and whom it attacks (`--came-after 0.1`);
+     - 0.03 on whether a unit, a recruit or the end is next, on attack or walk, and on the whole of a recruit (`--dear-share 0.3`).
+     - It was 0.09 on everything.
+   - *Why so:* a part's best weight is its truth over its noise times its price. What the like moves and the nearby returns still hold is known only roughly (2,000 to 15,000 and 20,000 to 63,000 Elo² a nat). Over that range these weights bring on average 0.8 of what the best ones would, and never less than 0.6.
+   - *The length:* KL 0.07 in place of 0.05. A nat of this step costs some 117 Elo by the same prices, for 132 before, since less of it goes into the dear parts.
+   - *The rest stays:* eight moves drawn beside, 800 + 200 games, λ = 0.87, the whole step.
+   - *Three things change at once.* Each has its own number, read beforehand from stored games. The match tells what they bring together, not which of them brings it.
+   - *Expected:* +27 ± 15 from the four rounds. In the middle of the range above the form of rounds 9 to 12 is worth 4 Elo a round, which is what they gained, and this one 7.
+   - *What decides after the sixteenth round,* by 1,600 games against the network that the thirteenth began from:
+     - +15 or more: this form stays, and the line goes on with it;
+     - less: no more than rounds 5 to 12 gained in the older forms under the older judge. Then the credit by part goes out again, and the cause is looked for before the line goes on.
+   - At round 16 the loop also plays its 1,600 games against the reference. Round 8 read +319 ± 13 there.
+12. **Rounds 17 to 20 learn from the returns alone again, as rounds 5 to 8 did** (09:30 on January 2, before round 17). The cause that departure 11 asks for is read from stored games (`training/metrics/lesson_truth_20261230/README.md`, "Which of the two lessons still holds").
+   - *What was read:* the lesson of rounds 9 to 12 taken apart into the drawn moves' part and the returns' part, and what the returns of the other rounds say along each.
+     - Along the drawn moves' steps they say −11 ± 4 Elo a root nat, where the judge's word on the moves drawn in other rounds goes on promising 63 ± 5.
+     - Along the returns' own steps they say 37 ± 2, the same in every round from 5 to 13.
+   - *So the drawn moves go out.* They took more than half of each step's length since round 9. Everything else is as in rounds 6 to 8: 800 + 200 games, every weight the return at λ = 0.87, KL 0.05, `--rows-under 0.002`, the judge learning from a tenth of each round's readings.
+   - *Expected:* +25 ± 9 from the four rounds, what rounds 5 to 8 gained (+26 ± 9).
+   - *What decides after the twentieth round,* by 1,600 games against the network that the seventeenth began from (seeds 888,000):
+     - +15 or more: the line learns from the returns alone from then on;
+     - less: the returns' lesson has run out as well, and the line ends unless a new lesson is found.
+   - The larger network's teaching begins after that match, whatever it says (`docs/large_network_prereg_20261204.md`, item 28). If the line goes on, it does so at a later pause of that run.
+   - **The reason given above is withdrawn** (10:28 on January 2, during round 19): the −11 ± 4 came from a wrong calculation (the README's section says how). The rounds go on as registered: they tell what the returns alone still bring, which every other form is held against. Whether the drawn moves come back is for "Is the mixed step solved?" in the same README.
+   - **Result (11:07 on January 2): +45 ± 9 Elo over round 16's network** (902 to 698, 3 others, seeds 888,000), where +25 ± 9 was expected and +15 was the bar. By the rule the line learns from the returns alone from now on.
+     - *The line had not used up its lesson.* The returns alone have brought +71 ± 13 in eight rounds (5 to 8 and 17 to 20), the two forms with the drawn moves +21 ± 13 in the eight between.
+     - *And the rounds are shorter:* 17 to 21 minutes, where rounds 9 to 16 took 19 to 33.
+     - *In all* the line stands 178 ± 19 Elo above its start by its direct matches (86, 26, 16, 5 and 45).
+13. **Rounds 21 to 24 follow in the same way, and the larger network waits** (11:16 on January 2, before round 21).
+   - *Why at once:* item 27 of the larger network's registration gives it the card when this line stops gaining, and I had taken rounds 13 to 16 for that. Rounds 17 to 20 are the line's best since its first four. So the last point of departure 12 (the teaching begins after the match, whatever it says) is taken back. The larger network gains by it too: the stronger its teacher, the higher it begins.
+   - *Before round 21* the card reads "Is the mixed step solved?" (`training/metrics/lesson_truth_20261230/README.md`), some 50 minutes. Its first start at 11:07 failed before it read anything: the loader did not know the games that the products go over. If the drawn moves are to come back, that is a departure of its own.
+   - *Expected:* +30 ± 12.
+   - *What decides after the 24th round,* by 1,600 games against round 20's network (seeds 890,000): +15 or more: four rounds more; less: the line pauses, and its newest network teaches the larger one.
+14. **A match decides which lesson rounds 21 to 24 learn from** (12:03 on January 2, with two of the four rounds of "Is the mixed step solved?" read, before the other two and before round 21).
+   - *What the two rounds say* (10 and 12; the returns of the other rounds along each step, Elo a root nat): the mixed step as it was taken 18 and 3, the returns' own step 25 and 22, the mixed step solved again with a metric told by drawn signs and ten products 37 and 30. So the mixed step was badly solved, and solved well it reads half as much again as the returns' own from the same games.
+   - *Why the reading does not decide alone:* its bars are in another measure than its readings. I reckoned the bars (47 and 37) with the KL that the pass reads of its steps, on the sides of past selves; the test brings every step to its KL on the next player's own games, where the same steps are about twice as long (`training/metrics/natural_step_20261229/README.md`, "But the past selves' decisions are not the network's"). In the test's measure the bars are some 32 and 25, and the returns' own steps read 24 there. Games are the better witness anyway.
+   - *The match:* round 8's network moved by the four rounds' steps (9 to 12) of both lessons, against the same network moved by the four steps of the returns alone, each step at a KL of 0.05 and with the settled ways taken out, as the line does it. 1,600 games, both sampling, seeds from 16,000. The mixed step has the best form that a pass can make by the four rounds' reading, the cheapest within 3 of the best (`wesnoth_runs/tools/both_or_returns.py`).
+   - **What decides:** *+5 Elo or more:* rounds 21 to 24 learn from both lessons in that form, eight moves drawn beside and the returns at 0.09, as in rounds 9 to 12; *less:* from the returns alone, as departure 13 has it. Rounds of both kinds have taken 19 minutes; the better solve costs some two more, which +5 pays for.
+   - *Expected:* +15 ± 15. By the matches of rounds 5 to 16 a step has been worth 1.6 to 3.1 times what this reading says of it, the low readings more than the high ones. So four steps of the returns alone should bring some 25, the better mixed ones 35 to 50.
+   - The rule after the 24th round stays: +15 or more over round 20's network, seeds from 890,000.
+   - **Result (12:52 on January 2): +8 ± 9 Elo for both lessons** (819 to 781, seeds from 16,000; +11 ± 8 with the dice's luck taken out). That is over the bar of +5, so rounds 21 to 24 learn from both lessons. The form is the one that read best over the four rounds (34 against 28 for the returns alone): a metric told by drawn signs, ten products, the settled ways taken out (branch `feature/metric-by-signs`, 54581f08). The leg began at 12:52.
+     - *It is the better guess, not a proof:* the lead is no larger than the match's error.
