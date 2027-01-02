@@ -1363,6 +1363,18 @@ After the second sweep over the stored games the judge can go over them again, o
 
 *Expected:* +0.30 ± 0.15, since it does not learn them by heart. The exam's error is some 0.14.
 
+**Result (read on January 2, written down at 10:29): +0.35 ± 0.15 at λ = 0.99, so a third whole sweep comes before new games.** Of the 7,200 games' walks and recruits `more_thrice` tells
+
+| λ | 0.95 | 0.98 | 0.99 | 1 (the results alone) |
+|---|---|---|---|---|
+| after two sweeps (`more_turned`) | 6.11 | 5.53 | 5.07 ± 0.35 | 3.56 ± 0.79 |
+| after three (`more_thrice`) | 6.16 | 5.76 | 5.42 ± 0.36 | 4.35 ± 0.79 |
+| difference | +0.05 ± 0.08 | +0.23 ± 0.12 | **+0.35 ± 0.15** | +0.79 ± 0.35 |
+
+- It gains on both kinds of choice: recruits +0.91 ± 0.35, walks +0.26 ± 0.17.
+- *It does not learn the games by heart:* what it gains shows most in the results of games it has never seen, and not in the near changes of the word.
+- For the judge that has read all stored games (`whole`) the second sweep is done and its exam is queued.
+
 ### What the judge changes its mind by (read on January 1 at 12:28, not registered)
 
 `more_turned` on the 7,200 test games, the luck of the fights told apart (`reacts.py`). Where a change of its word is right, nothing more comes after it on average. The table says what does come, as a share of the change, by the games' results and by targets that look less far:
@@ -1570,6 +1582,15 @@ A move is chosen in parts: a unit, a recruit or the end; which unit; attack or w
 
 ### Which of the two lessons still holds (read on January 2 from 08:22 to 09:32, not registered)
 
+**Withdrawn (10:28 on January 2): the numbers along the drawn moves' steps are wrong, and so is what follows from them.** The drawn moves' step was got by taking the returns' step from the mixed one. That is right only if the step is a linear function of the gradient, and it is not:
+- *The test that should have come first:* in an exact solution the returns' gradient along the drawn moves' step equals the drawn moves' gradient along the returns' step. Within rounds 9 to 12 the first reads −84,000 to −411,000 Elo² a nat, the second +131,000 to +188,000. So each mixed step holds only 0.3 to 0.7 of the returns' step that it should, and the difference holds the rest of it with a wrong sign. That alone makes other rounds' returns read below nought along it.
+- *What does not rest on the subtraction:* gradients are linear. The drawn moves' gradient reads +5 ± 1 Elo a root nat along the returns' steps of other rounds, so the judge's word still holds something there. And other rounds' returns read 17 ± 3 along the mixed steps as they were taken, against 37 ± 2 along the returns' own.
+- *So the open question is another:* why the mixed steps hold so little of what both of their lessons say. They may be badly solved. "Is the mixed step solved?" below is the test.
+- *The last two points of the record below* (the returns have not weakened; they are all but blind to the harm of noise) do not rest on the subtraction, and stand.
+- `lessons_apart.py` now prints that test first, and takes no difference of steps.
+
+What was written at 09:32, for the record:
+
 **The judge's word on the drawn moves no longer holds along the steps that it makes; the returns hold as they did.** Rounds 9 to 12 learned from a sum: the judge's word on eight drawn moves, and 0.09 times the return of the move that was played. A pass with the returns alone over the same games (`returns_rounds.py`) leaves the first by subtraction, and the steps come apart in the same way. Then each round's gradient is read along the steps that *other* rounds made (`lessons_apart.py`). In Elo a root nat:
 
 | what other rounds say | along the drawn moves' steps (rounds 9 to 12) | along the returns' steps (rounds 5 to 13) |
@@ -1582,3 +1603,18 @@ A move is chosen in parts: a unit, a recruit or the end; which unit; attack or w
 - **What to learn from now:** by these truths and the energies of both parts the best mixture is worth 60 Elo a root nat, and the returns alone 59. So the drawn moves go out (`docs/small_judged_prereg_20270101.md`, departure 12). They had taken more than half of each step's length.
 - **The returns' lesson has not weakened** from round 5 to round 13: 38 ± 2 read before a step was taken, 35 ± 2 after.
 - **What does not fit yet.** A step of 0.05 nats is nearly all noise, and noise costs 137 ± 15 Elo a nat in matches. So the true slope along a step falls by 2 · 137 · √0.05 = 61 once the step is taken. The returns see it fall by 3 ± 3. At λ = 0.87 they are all but blind to the harm that noise does, so they cannot tell how far to go. It is also a test with a known answer for other reaches: a return that sees more of this harm sees more of the truth.
+
+### Is the mixed step solved? (registered on January 2 at 10:28, before it ran)
+
+**The suspicion.** A round's natural step starts from a metric that the pass's own groups tell, and five products with the policy's curvature mend it. The groups' gradients tell the policy's metric only if every part of a decision is weighed alike. In the mixed lesson the drawn moves weigh on where a unit goes and on what is recruited and on nothing else, so the metric reads the rest of the policy far too soft, and five products may not mend that.
+
+**The test,** some 35 minutes of the card after round 20 (`wesnoth_runs/tools/solved_apart.py`). For rounds 9 to 12 three gradients: the drawn moves' alone (the mixed less 0.09 of the returns', which is exact), the returns' alone, and the mixed one.
+- *Each is solved again* by ten products over 32 game-sides that its gradient has not seen, from a metric that the returns' gradients of the other rounds tell. The steps after 3, 5, 8 and 10 products are kept, the best step within all thirty directions, and the sum of the two lessons solved apart.
+- *Every step is brought to a KL of 0.05* on other games, and the returns' gradients of the other eight rounds are read along it, in Elo a root nat. The mixed steps as taken read 17 there, the returns' own 37.
+
+**What decides:** the best form of the mixed step, as the mean of the four rounds.
+- *47 or more* (a round worth 1.6 of one by the returns alone): the line's next rounds learn from both lessons by that form, as a departure of its own.
+- *Under 37:* the drawn moves go out, as departure 12 has it.
+- *Between:* both again only if the match after round 20 reads under +15.
+
+**Expected:** 45 ± 10. By the gradients alone an exact solution would read some 54.

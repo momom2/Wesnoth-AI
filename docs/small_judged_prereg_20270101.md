@@ -258,3 +258,4 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
      - +15 or more: the line learns from the returns alone from then on;
      - less: the returns' lesson has run out as well, and the line ends unless a new lesson is found.
    - The larger network's teaching begins after that match, whatever it says (`docs/large_network_prereg_20261204.md`, item 28). If the line goes on, it does so at a later pause of that run.
+   - **The reason given above is withdrawn** (10:28 on January 2, during round 19): the −11 ± 4 came from a wrong calculation (the README's section says how). The rounds go on as registered: they tell what the returns alone still bring, which every other form is held against. Whether the drawn moves come back is for "Is the mixed step solved?" in the same README.
