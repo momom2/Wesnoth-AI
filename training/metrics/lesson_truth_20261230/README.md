@@ -1655,3 +1655,35 @@ What was written at 09:32, for the record:
 - *neither:* the metric stays as it is.
 
 **Expected:** 37 ± 4 with ten products, 30 ± 5 with five.
+
+*Read besides, deciding nothing* (added at 13:07, before it runs; some 8 minutes more): the returns alone solved from the same metric, with five and ten products. Above, their own step read 27.8 and the solutions from another metric 21; but that other metric had been told by eight gradients, their own by 48 groups, so the number of samples may be the whole difference.
+
+### Which parts of a decision gained, and which only cost? (registered on January 2 at 13:43, before it runs)
+
+A step by the returns is nearly all chance, and its gain and its cost need not lie in the same parts of a decision. By readings of stored games ("Credit by part") whether a unit, a recruit or the end comes next, attack or walk, and the
+recruits take 48 to 69% of what such a step costs and hold a fifth of what it promises. By that reckoning a round would bring 1.3 to 2 times as much with 0.3 of their weight. The line tried that only in steps that were badly solved (rounds 13 to 16). And the
+readings see neither what changes cost that hang together over many decisions, more than half of the price of noise, nor the results themselves. Two matches can tell it from results alone.
+
+*How one match compares several parts.* A law over moves is the product of its parts' laws, and both networks read every decision. In each game a coin is thrown for each of four groups of parts: one side takes that group's laws from the second
+network, the other side takes them from the first. A logistic fit of the results on the coins gives each group's worth, each to ±9 Elo in 1,600 games (read back right from made-up matches). Where parts bring something only together, half
+of it goes to each, so the four add up to the whole way.
+
+1. *The way:* round 20's network against the line's start. By the direct matches the whole way is worth +178 ± 19.
+2. *The noise:* round 20's network against itself with the steps of rounds 5 to 8 and 17 to 20 laid on it once more, half of them turned round (what they share cancels) and 1.25 times as long.
+
+| group of parts | nats a decision in match 2 | nats of all 20 rounds' steps, over those |
+|---|---|---|
+| a unit, a recruit or the end | 0.11 | 1.4 |
+| which unit | 0.14 | 2.3 |
+| where a walk goes, whom to attack | 0.26 | 5.4 |
+| attack or walk, what and where to recruit | 0.06 | 2.5 |
+
+(Read on 1,200 decisions of six games' first turns, on the processor; the rounds with drawn moves by a like sum of rounds 9 to 16's steps. The steps' lengths are those that their passes told.)
+
+*What is reckoned.* Say a group's change over the way is worth n, and its noise costs c in match 2 and r·c over the 20 rounds (r is the table's last column). Then the lesson's true part was worth n + r·c, and the weight that would have been best for
+the group is (n + r·c) / (2·r·c).
+
+*What decides:* a group whose best weight is at most 0.6 of the weight of the other three together, by more than the error of that ratio, gets this smaller weight in the returns' lesson from the next leg on, 0.3 at the least. If there is none,
+the returns keep their whole weight in every part, and this question is closed.
+
+*Expected:* about 0 for the first group, +30 for which unit, +130 for the hexes, +20 for the rest; the noise −25, −10, −40 and −10.
