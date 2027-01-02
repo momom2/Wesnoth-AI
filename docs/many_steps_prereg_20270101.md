@@ -66,3 +66,7 @@ What the two changes are worth, in Elo a side:
 - By the rule's wording a G that high calls for the match, so it is played: 1,600 games against the network with which the line went on, at the end of tonight's queue. *Expected:* -30 ± 15 Elo.
 - *What the small steps took up is the part of the advice that is least true.* Their walks are worth +16.5 ± 1.5 Elo by the judge's word right after each, and nothing by what came later (+3 ± 7 by the older judge's words at λ = 0.99, -14 ± 8 by its own). On average over all moves the judge's advice comes true by 0.56.
   As I take it (not shown): Adam moves along what many states share, and there the judge's errors are shared too; the natural step spreads its length over many directions, and what came after each move, its second lesson, corrects it.
+
+**The match (January 2, 11:19): -31 ± 9 Elo** (728 to 872, 16 others, seeds from 12,000), where -30 ± 15 was expected from what came after the moves and the judge's words had promised three times the natural step's gain. It is lost by more than its error, so **the small steps stay out**, and the cause is the one read above: they take up the part of the advice that is least true.
+
+- *What it says of the yardsticks:* a step's own judge is no witness for it. What came after the moves on games played later told the sign and the size of both steps' matches.
