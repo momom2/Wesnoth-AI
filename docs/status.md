@@ -193,8 +193,10 @@ where things stand.
     the user's to change.
     - In direct matches it gained 86 ± 9 in rounds 1 to 4 (two of 2,400 games, the second with the judge taught on all stored games, and two of
       500) and 26 ± 9 in rounds 5 to 8. Three quarters of that show against the reference.
+    - **Rounds 9 to 12 gained 16 ± 9** (2027-01-02, 03:17), where +50 ± 16 were expected. Probably one judge's word on the drawn moves is used
+      up after some rounds. By the rule written beforehand the judge goes over its stored games before the line goes on. In all the line stands 128 ± 15 above its start.
     - Rounds 5 to 8 learned from what came after each move alone, 1,000 games and some 17 minutes each. From round 9 on the moves drawn beside
-      the one played teach too: by the reckoning of departure 10 the two lessons together bring twice as much a round.
+      the one played teach too. Twice as much a round was reckoned for the two lessons together, and did not come.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when
     turned or mirrored. The small network plays the same board quite differently from its other end (1.98 nats a decision between its two laws).
     - One view for both ends teaches it no more than the two do: +42 ± 9 Elo by a step that gains +61 ± 9 in the old view, so its view

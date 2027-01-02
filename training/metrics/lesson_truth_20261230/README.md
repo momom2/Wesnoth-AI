@@ -1509,3 +1509,31 @@ In a round nearly all of a step is chance, so what it gains goes as the true par
 - **What the word changes by at a move is mostly drift.** On 800 games with eight free draws a decision (`fresh_06`, `judge_new`; no fights) the change's mean square is 0.00097: 0.00026 is the choice among the draws, 0.00069 the mean of the draws less the word before the move, which a perfect judge would not have.
   The drift is true: later words and the result do not take it back (+0.06 ± 0.10 of it by the result), where they take back 0.92 ± 0.13 of the choice's part. It is what a side still has to do in its turn, on which the word does not count (above, "What it misses is what is still to be done in the turn").
 - *The mean of freely drawn moves as the returns' baseline* would leave 0.84 of their noise at λ = 0.87 (eight draws; 0.85 with four), the mean of like moves 0.92. Not taken: reading other draws costs about what it brings, and the like moves' mean brings a round some 4%.
+
+### Credit by nearness (read on January 2 from 02:05 to 03:21; the exam's rule written at 03:23, before it is read)
+
+**Whose later events say how good a walk was?** `whose_later.py` splits what comes after a move by whom it concerns. 288,719 walks with like draws (`like06`, rounds 3 and 4 of `small_judged`), the words of `more_turned` with the fights' luck out. The advice is the word right after the walk less the mean over its like draws, with a mean square of 79 millionths. Each row gives how much of it those later events take back, and in brackets their own mean square, the noise:
+
+| later events | λ = 0.87 | λ = 0.95 | λ = 0.98 |
+|---|---|---|---|
+| all | −0.348 ± 0.022 (2,859) | −0.448 ± 0.034 (7,986) | −0.519 ± 0.051 (21,807) |
+| the same unit, this turn | −0.231 ± 0.011 (273) | −0.261 ± 0.012 (341) | −0.273 ± 0.012 (371) |
+| the same unit, later turns | −0.005 (1) | −0.031 ± 0.004 (51) | −0.067 ± 0.009 (328) |
+| others within 3 hexes of its start | −0.086 ± 0.008 (388) | −0.103 ± 0.013 (961) | −0.113 ± 0.020 (2,276) |
+| others near its goal only | −0.009 ± 0.006 (149) | −0.011 (464) | −0.008 (1,213) |
+| ends of turns | −0.018 ± 0.004 (276) | −0.034 ± 0.008 (794) | −0.043 ± 0.014 (2,409) |
+| others farther away | +0.005 ± 0.011 (1,175) | +0.001 ± 0.021 (4,478) | +0.002 ± 0.036 (13,353) |
+
+- *What is wrong in the judge's advice* is put right by what the same unit does next, and a little by others near its start. What happens farther away puts nothing right and is 40 to 60% of the noise.
+- *What the judge does not know at all* is another matter. With the words of `whole` beside them the same returns also tell by whose events the further knowledge of that better judge shows. Of 0.203 ± 0.027 in all at λ = 0.87 the same unit shows 0.081 ± 0.014, others near the start 0.033 ± 0.010, near the goal 0.021 ± 0.007, **farther away 0.040 ± 0.013**, the result 0.015 ± 0.008. At λ = 0.95 farther events show 0.092 ± 0.023 of 0.322, at 0.98 0.155 ± 0.039 of 0.436. So far events do tell something, and a credit that leaves them out loses a fifth to a third of what the judge has yet to learn.
+- *For recruits* far events count in both senses (14 hexes and more: −0.069 ± 0.024 of −0.169 ± 0.042).
+
+**What it could bring** (a reckoning, not a measurement). With the near events alone the later part of a walk's credit has 3.5 times less noise, and for what is not yet known it carries some 1.2 times as much information. That part is one of several in a round's lesson, so a round's squared worth would rise by 5 to 10%: under half an Elo a round. A weight for each row of the table would carry twice the information and needs eight fitted numbers, which is not worth having.
+
+**What is built:** `--near-hexes 3 --near-share` in the pass and the loop, on the branch `feature/near-credit` (off by default). The choice of the hex, given which unit walks, is weighed by the returns of near events; every other part of the decision keeps the whole return.
+- It touches Principle 3. It adds no reward and no rule of play; it leaves out of a credit what the choice can hardly influence, as λ does in time.
+
+**The exam.** The way that rounds 5 to 8 went by the returns alone (`way58`) is added to the networks that played rounds 3 and 4, and the change of every decision's law is read on those 1,000 games, which the way has never seen, apart for each part of the law and for each row of the table.
+- *The rule:* the credit by nearness goes into the line's next rounds if, for where a walk goes at λ = 0.87, the events it leaves out (near the goal alone, farther away, ends, the result) promise nothing or less along that way, and those it keeps promise more than nothing by two of their errors. Otherwise its branch stays out.
+- *Expected:* the events left out hold some 5 to 10% of what the way promises, with an error as large. So it more likely stays out.
+- *What else it is read for,* without a rule: in which part of a decision the returns' truth lies, held against where the noise and its price lie (`training/metrics/step_length_20261230/README.md`).

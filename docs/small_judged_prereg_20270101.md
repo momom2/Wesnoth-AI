@@ -149,6 +149,12 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 - That is +83 ± 17 since the start, where the direct matches add up to +112 ± 13 (86 and 26): 0.74 ± 0.17 of the direct gain, where at least half was asked. The line's gains stand for strength.
 - +319 ± 13 is the highest level a network of this project has read against the reference. Nothing is adopted: the reference is the user's to change.
 
+**After twelve rounds, against the network that the ninth began from** (1,600 games, 03:06 to 03:17 on January 2): **836 won, 764 lost: +16 ± 9 Elo,** where +50 ± 16 were expected.
+- *By departure 10's rule* (+10 to +35) both lessons stay, and the judge goes over its stored games before further rounds.
+- *The forecast was too good.* It took the like moves' truth as new, but rounds 2 to 4 had learned from them under this same judge. That what one judge says is used up after some rounds is the probable cause, not shown. A reckoning that counts this, made at 02:00 after the ninth round and before the match, put the four rounds at +20 to +33.
+- Four rounds of some 19 minutes gained 4 ± 2 Elo each, where the returns alone had gained 6.5 ± 2.2 in some 17 minutes. The two do not differ by more than their errors, so the drawn moves brought nothing that shows under an unchanged judge.
+- *In all* the line stands 128 ± 15 Elo above its start by its direct matches (86, 26 and 16).
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
