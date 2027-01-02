@@ -1642,3 +1642,16 @@ What was written at 09:32, for the record:
 - By the bars in the test's own measure (32 and 25) both lessons would come back; the match decides.
 
 **The match (12:52): +8 ± 9 Elo for the mixed steps of rounds 9 to 12 solved well, over the four steps of the returns alone** (819 to 781; +11 ± 8 with the dice's luck taken out). Both lessons come back for rounds 21 to 24.
+
+### Does a metric carried over from round to round solve the step better? (registered on January 2 at 12:56, before it runs)
+
+**Why.** Eight groups under drawn signs tell the metric of the mixed step; the returns' own step has 48 groups to tell its metric. Each group is one sample of it, so eight tell it roughly. More of them cost the pass a tenth of its time for every five. But the policy changes little from one round to the next, so the samples of the last rounds are as good as new ones, and keeping a running mean of them is what the method's authors do (K-FAC, Martens and Grosse 2015, from memory).
+
+**The test** (`wesnoth_runs/tools/carried.py`, some 25 minutes of the card after round 24): the mixed gradients of rounds 9 to 12 again, with products over the very game-sides of the test above, from one metric told by eight groups of each of the four rounds, 32 in all.
+
+**What decides,** read as above, less the ways:
+- *ten products read at least 3 more than the 33.8 with a round's own eight groups:* the pass keeps its metric from round to round, such that some four rounds count;
+- *five products read at least 33:* five are enough from then on, which saves a minute a round;
+- *neither:* the metric stays as it is.
+
+**Expected:** 37 ± 4 with ten products, 30 ± 5 with five.
