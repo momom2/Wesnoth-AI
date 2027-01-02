@@ -316,7 +316,7 @@ game with the reading of the files, 0.36 to 0.38 ms a moment, and the card is at
 - **The policy's pass, 370 s:** 216 s walk over 233,211 decisions, 133 s are the natural step, the rest is the value head and the files. Between two tools lie 6 to 8 s.
 
 The natural step made again by itself, as it was then (153 s, other programs running beside it): nine products of 11.8 s each, 31 s for the policy's laws at the start, which every product needs, 11 s for the metric's
-inverses, 4 s for two readings of the KL. Four of the nine products only say what of the step lies along ways that matches have settled: these now take a quarter of the games each (0.103.0). The laws could be kept from the
-pass's own forward: 31 s, 3% of a round of 1,000 games. Not built.
+inverses, 4 s for two readings of the KL. Four of the nine products only say what of the step lies along ways that matches have settled: these now take a quarter of the games each (0.103.0). Nothing of
+the 31 s can be saved by keeping the laws of the pass's own forward (an earlier form of this page said so): with 200 games against past selves every product reads the past selves' sides, which the pass itself never walks over.
 
 The fifth round, 1,000 games without drawn moves, took 1,075 s: the games 311 s, the pass 542 s, of these 424 s for the walk over 472,449 decisions (0.90 ms each) and 93 s for the natural step.

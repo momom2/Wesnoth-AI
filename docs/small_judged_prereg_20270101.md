@@ -139,6 +139,16 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 
 - By my reckoning such a step brings 60 ± 13 Elo a root nat. The two were longer than that pays for: on games that they had not learned from they make a KL of 0.118, where the pass had read 0.080 on its own.
 
+**Rounds 5 to 8** (January 2, 00:17 to 01:29; departure 8): 1,000 games and one step each from what came after the moves alone, of a KL of 0.050 to 0.053, in 18.0, 17.5, 16.0 and 15.4 minutes.
+
+**The eighth round's network against the fourth's** (1,600 games, 01:29 to 01:39): **860 won, 740 lost: +26 ± 9 Elo,** where +35 ± 20 were expected. By the rule of departure 8 the lesson stays.
+- That is 6.5 ± 2.2 a round, or 63 ± 10 Elo a root nat of each step if a nat costs 150. Later rounds' gradients had promised 101 (departure 9), so some six tenths of what one judge's returns promise are true.
+- By departure 9 the line goes on from 0.925 of the way of these four rounds.
+
+**After eight rounds, against the reference** (1,600 games, 01:39 to 01:52, on the seeds of the fourth round's match; the network sampling, the reference at its own decode): **1,380 won, 220 lost: +319 ± 13 Elo.** The line's start reads +236 ± 11, the fourth round's network +282 ± 12.
+- That is +83 ± 17 since the start, where the direct matches add up to +112 ± 13 (86 and 26): 0.74 ± 0.17 of the direct gain, where at least half was asked. The line's gains stand for strength.
+- +319 ± 13 is the highest level a network of this project has read against the reference. Nothing is adopted: the reference is the user's to change.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
@@ -196,3 +206,11 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *The rule,* the one by which rounds 1 and 2 found their length: with G the match's gain over the four rounds and 7.7 Elo the cost of a step of KL 0.051, t = (G / 4 + 7.7) / 15.4, here between 0.8 and 1.6. The match's error makes ± 0.14 of it. The line goes on from t times the way of
      rounds 5 to 8, and the steps of rounds 9 to 12 have a KL of 0.05 t². Under +20 the rule of departure 8 stands before this one.
    - *The rest stays,* and after the twelfth round 1,600 games against the network that the ninth began from. *Expected:* +35 to +65 from rounds 5 to 8, and as much from the next four.
+10. **Rounds 9 to 12 learn from the drawn moves and from what came after each move, 1,000 games a round** (01:43 on January 2, after the match of round 8 and before round 9).
+   - *The reckoning:* a step gains a·√KL − 150·KL, with a the true worth of a root nat of it. a = S / o, where S is the lesson's true part and o what the step promises on its own games. Matches give S: 155,000 Elo² a nat for the returns at λ = 0.87 (rounds 5 to 8: a = 63 ± 10 at o = 2,480), 27,000 to 38,000 for the like moves
+     (`like_06`: a = 90 ± 13 at o = 300 to 425). For the line's judge and 1,000 games that makes a some 67 for the like moves (half of what the judge says of them being true) and 63 for the returns. The two steps are nearly at right angles, so together 91.
+   - *It fits what was played:* rounds 3 and 4 should have gained 8 together (+8 ± 9 came), round 2 32 (+51 ± 12).
+   - *The form:* eight moves are drawn beside each walk and recruit, and the returns weigh 0.09 of their face value, each lesson by its own a / o. 800 + 200 games, λ = 0.87, KL 0.05 and the whole step as before; rows go back by `--rows-under 0.0004`.
+   - *Expected:* +13 ± 4 a round where rounds 5 to 8 had 6.5 ± 2.2, in some 21 minutes for 18. +50 ± 16 after the four.
+   - *What decides after the twelfth round,* by 1,600 games against the network that the ninth began from: +35 or more: both lessons stay. +10 to +35: both stay, and the judge goes over its stored games before further rounds. Under +10: the drawn moves go out again, and the judge learns first.
+   - *A first form of this departure,* written at 01:38 and withdrawn before any round used it, would have shortened the returns' reach to λ = 0.5. Why not is told in `training/metrics/lesson_truth_20261230/README.md`, "How far the returns should look".

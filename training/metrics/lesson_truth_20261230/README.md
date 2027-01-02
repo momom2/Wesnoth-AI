@@ -1488,3 +1488,24 @@ equally long. *This was not registered beforehand.* The rule was set after the s
 still being learned at the end (-log p 1.36 in round 2's games, then 1.18, 1.13 and 1.04; the players' own is 0.66), so a much longer teaching might still gain by them; 8,000 games do not. The branch stays unmerged.
 
 **What the first two lines say:** 8,000 more games made the judge's words tell some 7% more. It still learns, slowly.
+
+### How far the returns should look (read on January 2 from 01:28 to 01:43, not registered): λ stays at 0.87
+
+In a round nearly all of a step is chance, so what it gains goes as the true part of the lesson, squared, over its noise; what is false in the lesson hardly counts beside the noise. The noise is read on rounds 5 to 8 of `small_judged`. The true part was first read along the six directions whose worth matches have told
+(`true_part.py`; sum of promise times truth, over the truths' squares):
+
+| λ | the returns' mean square | true part by `soap16`'s words | by `judge_new`'s |
+|---|---|---|---|
+| 0 | 0.00086 | 0.80 ± 0.10 | 1.00 ± 0.12 |
+| 0.5 | 0.00115 | 0.78 ± 0.09 | 0.86 ± 0.10 |
+| 0.7 | 0.00171 | 0.77 ± 0.09 | 0.80 ± 0.10 |
+| 0.87 | 0.00366 | 0.73 ± 0.10 | 0.74 ± 0.10 |
+| 0.95 | 0.00927 | 0.68 ± 0.13 | 0.74 ± 0.13 |
+
+- **That would make λ = 0.5 worth 3.6 to 4.3 times 0.87, and it is wrong.** The six directions came from lessons that followed the judge's word at once, so short returns shine along them. Matches of steps say how much truth each lesson holds in all: (worth of a root nat) x (what the step promises on its own games) is
+  155,000 to 170,000 Elo² a nat for the returns at 0.87 (two matches) and 27,000 to 38,000 for the like moves. Along the six directions the like moves are 0.36 of the judge's word at once, which puts that whole word at some 75,000 to 105,000: half of what the returns hold at 0.87.
+- *With half the truth* λ = 0 is worth 0.8 to 1.6 times 0.87, and by what a later judge knew and an earlier one did not (the table under "Which returns show a judge what it does not know yet") 0.8 times. Between 0 and 0.92 λ makes little difference. Around 0.7 no reckoning puts it below 0.87, and some above: to be tried once, when a
+  match can tell.
+- **What the word changes by at a move is mostly drift.** On 800 games with eight free draws a decision (`fresh_06`, `judge_new`; no fights) the change's mean square is 0.00097: 0.00026 is the choice among the draws, 0.00069 the mean of the draws less the word before the move, which a perfect judge would not have.
+  The drift is true: later words and the result do not take it back (+0.06 ± 0.10 of it by the result), where they take back 0.92 ± 0.13 of the choice's part. It is what a side still has to do in its turn, on which the word does not count (above, "What it misses is what is still to be done in the turn").
+- *The mean of freely drawn moves as the returns' baseline* would leave 0.84 of their noise at λ = 0.87 (eight draws; 0.85 with four), the mean of like moves 0.92. Not taken: reading other draws costs about what it brings, and the like moves' mean brings a round some 4%.
