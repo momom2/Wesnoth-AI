@@ -1687,3 +1687,16 @@ the group is (n + r·c) / (2·r·c).
 the returns keep their whole weight in every part, and this question is closed.
 
 *Expected:* about 0 for the first group, +30 for which unit, +130 for the hexes, +20 for the rest; the noise −25, −10, −40 and −10.
+
+### Does a walk learn more from what happens near it, in a step that is well solved? (registered on January 2 at 13:48, before it runs)
+
+The credit by nearness was tried in rounds 13 to 16 only, in steps that the solver had spoiled, and it went out with them. The readings behind it stand ("Credit by nearness"): for where a walk goes, all that the returns promise comes from what
+its own unit does next and from what happens within 3 hexes of its start, and those events hold 2.5 times less noise than the whole return. With such a credit the best weight of this part is some 3.3 times what it has now. By my reckoning a step
+would then read 1.3 times as much a root nat, so a round would bring 1.7 times as much.
+
+*The test:* rounds 17 to 20 learned from the returns alone. Their passes are made once more from the same games with `--near-hexes 3 --near-share 3.3`, everything else as it was; the other parts of a decision keep the whole return. Then what the
+returns of the other twelve stored rounds (5 to 13 and 17 to 20, without the step's own) say along each step, old and new, at the KL of 0.05 that it really makes on games of the next player. Those returns are whole ones, so they favour neither.
+
+*What decides:* 3 Elo a root nat or more over the steps as taken, in the mean of the four rounds: the returns' lesson takes this credit from the next leg on. Less: it is closed for good.
+
+*Expected:* +7 ± 3, over some 20.
