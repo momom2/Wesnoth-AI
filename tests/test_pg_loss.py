@@ -115,6 +115,38 @@ def test_a_negative_weight_lowers_the_log_probability_of_its_action():
 
 
 @needs_core
+def test_the_parts_of_an_action_are_chosen_one_after_the_other_and_weigh_apart():
+    """A unit, a recruit or the end; which of them; attack or walk; the target and the weapon: each part's chance from the
+    server's list of all legal actions. Weighed alike they are the whole action; the last one's weight is its own alone."""
+    from wesnoth_ai.own_loss import PARTS, part_log_probs
+    _, _, packs, padded, compacts, actions = _setup()
+    out = dataclasses.replace(padded, **{name: getattr(padded, name).clone().requires_grad_() for name in ("actor_logits", "type_logits")})
+    batch = _batch(out, packs, actions)
+    whole = pg_loss.action_log_probs(out, batch)
+    parts = part_log_probs(out, batch, whole)
+    assert parts.shape == (len(actions), PARTS) and torch.allclose(parts.sum(1), whole, atol=1e-5)
+    for row, c, (actor, kind, target, weapon) in zip(parts.detach().numpy(), compacts, actions):
+        of = {KIND_ATTACK: 0, KIND_MOVE: 0, KIND_RECRUIT: 1, KIND_END_TURN: 2}
+        branch = np.array([of[int(k)] for k in c.kind]) == of[kind]
+        unit, order = np.asarray(c.actor) == actor, np.asarray(c.kind) == kind
+        steps = [np.ones(len(unit), bool), branch, unit, unit & order, unit & order & (c.target == target) & (c.weapon == weapon)]
+        chance = [float(c.prior[s].astype(np.float64).sum()) for s in steps]
+        assert row == pytest.approx([math.log(b / a) for a, b in zip(chance, chance[1:])], abs=2e-5)
+    assert min(len({tuple(np.sign(np.round(x, 4))) for x in parts.detach().numpy().T}), 3) == 3         # the parts are not alike
+
+    def loss_and_slopes(w, weights):
+        loss, diff, *_ = pg_loss.signed_loss(out, None, batch, w, torch.zeros(len(w)), torch.zeros(len(w), dtype=torch.float64), weights)
+        return [loss.detach(), diff, *torch.autograd.grad(loss, (out.actor_logits, out.type_logits), retain_graph=True)]
+
+    w = torch.linspace(-1.0, 2.0, len(actions))
+    for a, b in zip(loss_and_slopes(w, None), loss_and_slopes(0 * w, w[:, None].expand(-1, PARTS))):
+        assert torch.allclose(a, b, atol=1e-5)
+    last = loss_and_slopes(0 * w, torch.nn.functional.one_hot(torch.full((len(w),), PARTS - 1), PARTS) * w[:, None])
+    assert float(last[0]) == pytest.approx(-float((w * parts.detach()[:, -1]).sum()), abs=1e-4)
+    assert all(float(slope.abs().max()) < 1e-6 for slope in last[2:])           # where it goes says nothing of who goes
+
+
+@needs_core
 def test_the_class_masses_are_the_sums_of_the_servers_priors():
     _, _, packs, padded, compacts, actions = _setup()
     masses = pg_loss.class_masses(padded, _batch(padded, packs, actions)).numpy()

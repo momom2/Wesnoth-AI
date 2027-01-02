@@ -50,7 +50,7 @@ class PolicyWalk(TurnWalk):
         staged, index, batch, _, *targets = super()._staged(turns, results, closing)
         return (staged, index, batch, next(self.own), *targets)
 
-    def _step(self, staged, index, batch, laws, memory, w, z, logged) -> _Forwarded:
+    def _step(self, staged, index, batch, laws, memory, w, z, logged, parts=None) -> _Forwarded:
         held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
         with self.model.autocast_with_copy(self.device.type, self.autocast, self.autocast is not None):
             out, written = self.model.forward_turns(self.encoder.embed_staged(staged), index, held)

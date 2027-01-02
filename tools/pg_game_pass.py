@@ -55,6 +55,13 @@ weighs that share of w_t more, at every decision: what came after it says
 something of fights, of ends and of which unit acts too, but with all the dice in
 between, so a small share is right (docs/small_like_prereg_20261231.md).
 
+With `near_hexes` the last part of a walk, where the unit goes given that it
+walks now, is not credited with all of w_t but with the changes of its own unit,
+of fights against it and of what happens within that many hexes of where it set
+out (wesnoth_ai/near_credit.py): those farther away tell nothing of it. They
+weigh `near_share` in place of `came_after` or of the whole. Which unit acts, and
+that it walks, is weighed by w_t as before.
+
 The memory's gradient is not cut: a group of game-sides runs from each
 side's first decision to its last as one graph, so a write is credited
 with every later decision of its side. Each time step's forward is
@@ -251,12 +258,14 @@ from wesnoth_ai.fisher_solve import conjugate_to, solve  # noqa: E402
 from wesnoth_ai.host_copy import let_copies_run, to_device, to_host  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
 from wesnoth_ai.natural_step import Metric, Preconditioner  # noqa: E402
+from wesnoth_ai.near_credit import NO_EVENT, near_changes  # noqa: E402
 from wesnoth_ai.param_groups import GROUP_ORDER, OWN_LOSS, group_of, named_model_parameters  # noqa: E402
 from wesnoth_ai.pg_loss import (  # noqa: E402
-    READINGS, add_readings, both_sides_estimates, fitted_edge, lambda_weights, later_changes, own_turns, signed_loss,
-    weights_beside, with_edge,
+    READINGS, PartWeights, add_readings, both_sides_estimates, fitted_edge, lambda_weights, later_changes, own_turns,
+    signed_loss, weights_beside, with_edge,
 )
 from wesnoth_ai.sequence_streams import GameSide, Step  # noqa: E402
+from wesnoth_ai.server_priors import KIND_MOVE  # noqa: E402
 from wesnoth_ai.turn_trunk import DrawnRows  # noqa: E402
 from wesnoth_ai.value_teaching import ReadSide, taught  # noqa: E402
 
@@ -296,6 +305,8 @@ class GamePassConfig:
     opponent_edge: bool = False             # v_t knows how much better than its opponent the network is (`with_edge`)
     critic_estimates: Optional[str] = None  # the changes are a critic's, from this file (tools/critic.py)
     came_after: float = 0.0                 # where moves were drawn beside: the share of w_t that the one played weighs besides
+    near_hexes: int = 0                     # where a walk goes is credited with its unit's changes and those this near its start (0: with all)
+    near_share: float = 1.0                 # how much these weigh, beside drawn moves or without
     played_memories: bool = False           # walk back over the memories the play kept (module docstring)
     turn_rows: int = ROWS                   # rows a forward holds at most, of a network that reads turns (turn_walk.py)
     rows_under: float = 0.0                 # the way back goes over drawn rows, those of a gradient this long always (0: over all)
@@ -307,6 +318,13 @@ class GamePassConfig:
     value_sweeps: int = 0                   # times the value head is taught the round's decisions (0: one gradient of `value_loss`)
     value_lam: float = 0.95                 # what it is taught at each: the lambda-return at this lambda (value_teaching.py)
     value_lr: float = 5e-4                  # Adam's rate at the teaching's first step
+
+
+def _numbers(weight: Union[float, List[float], PartWeights]) -> Sequence[float]:
+    """A decision's weights as plain numbers, of its parts the last one's alone."""
+    if isinstance(weight, PartWeights):
+        return [*weight.moves, weight.parts[-1]]
+    return weight if isinstance(weight, list) else (weight,)
 
 
 def deal_groups(lengths: Dict[GameSide, int], streams: int, group_decisions: int) -> List[List[GameSide]]:
@@ -446,6 +464,8 @@ class GamePass:
         self.settled = [torch.load(p, map_location="cpu", weights_only=True) for p in config.settled]
         if self.settled and (self.metric is None or any(set(w) != set(self.policy) for w in self.settled)):
             raise ValueError("what games have settled is left out of a natural step, by directions over all the policy's parameters")
+        if config.near_hexes and (self.turns is None or self.critic is None):
+            raise ValueError("what is near a walk weighs by a critic's word, for a network that reads turns only")
         if config.played_memories:
             kept = sum(self._kept(g) for g in self.groups)
             (log.info if kept == len(self.groups) else log.warning)(
@@ -495,11 +515,11 @@ class GamePass:
             return [float(v[at]) if side.side == 1 else -float(v[at]) for at, _ in own]
         return both_sides_estimates(own, other) if self.config.both_estimates else [v for _, v in own]
 
-    def _weights(self, side: GameSide, rows: Sequence) -> List[Union[float, List[float]]]:
+    def _weights(self, side: GameSide, rows: Sequence) -> List[Union[float, List[float], PartWeights]]:
         """The weight of each decision of one game-side, in play order
         (`lambda_weights` over `_read`, or `later_changes` of the critic's word;
         `with_edge` when asked); where moves were drawn beside the one played, a
-        list, its own first (`weights_beside`)."""
+        list, its own first (`weights_beside`); of a walk with `near_hexes`, `PartWeights`."""
         end, edge, places = self.z[side], self.edges.get(side.file), [p.index for p in rows]
         turn = [] if edge is None else own_turns(places)
         if edge is not None and 0 < abs(end) < 1:           # it ended as decided: an estimate stands for its result
@@ -514,10 +534,13 @@ class GamePass:
             before, after = (np.asarray(with_edge(x, on, edge)) for x in (before, after))
         after[-1] = end
         w = [float(x) for x in later_changes(after - before, self.config.lam)]      # plain: grad.pt's readers load nothing else
-        out: List[Union[float, List[float]]] = [w[at] for at in places]
+        out: List[Union[float, List[float], PartWeights]] = [w[at] for at in places]
+        near = self._near(side, rows, after - before)
         drawn_at, said = self.beside.get(side.file, (np.zeros(0), np.zeros(0)))
         for i, (at, p) in enumerate(zip(places, rows)):
             if p.beside is None:
+                if i in near:
+                    out[i] = PartWeights([0.0], [w[at]] * 3 + [self.config.near_share * near[i]])
                 continue
             if self.turns is None:
                 raise ValueError("the moves drawn beside are weighed for a network that reads turns only")
@@ -528,10 +551,24 @@ class GamePass:
             if edge is not None:
                 others = with_edge(others, [on[at]] * len(others), edge)
             out[i] = came = self.config.came_after * w[at]
+            alike = [0.0]
             if p.beside and at < len(before) - 1:           # after the last one stands the result, no word of the critic's
-                played, *rest = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
-                out[i] = [played + came, *rest]
+                alike = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
+                out[i] = [alike[0] + came, *alike[1:]]
+            if i in near:
+                out[i] = PartWeights(alike, [came] * 3 + [self.config.near_share * near[i]])
         return out
+
+    def _near(self, side: GameSide, rows: Sequence, changes: np.ndarray) -> Dict[int, float]:
+        """By the place among `rows` of each walk of a game-side: what of the later `changes` of the critic's word is its own unit's
+        or near (`near_changes`); empty without `near_hexes`."""
+        walks = [i for i, p in enumerate(rows) if p.event != NO_EVENT and p.action[1] == KIND_MOVE]
+        if not (self.config.near_hexes and walks):
+            return {}
+        both = [(p.index, p.event) for s in (1, 2) for p in self.loader.side(side.file, s)]
+        events = np.array([event for _, event in sorted(both)], dtype=np.int64)
+        near = near_changes(changes, events, [rows[i].index for i in walks], self.config.lam, self.config.near_hexes)
+        return {i: float(x) for i, x in zip(walks, near)}            # plain: grad.pt's readers load nothing else
 
     @property
     def policy(self) -> Dict[str, torch.nn.Parameter]:
@@ -661,7 +698,7 @@ class GamePass:
         # A refused decision is in its side's chain like any other: its
         # estimate was logged, and the side decided again at once.
         weights = [self._weights(g, r) for g, r in zip(group, rows)]
-        squares = (sum(a * a for ws in weights for w in ws for a in (w if isinstance(w, list) else (w,))),
+        squares = (sum(a * a for ws in weights for w in ws for a in _numbers(w)),
                    sum((self.z[g] - p.v) ** 2 for g, r in zip(group, rows) for p in r))
         return rows, weights, squares
 
@@ -936,6 +973,7 @@ class GamePass:
                       **({"taught": value_taught} if value_taught else {})},
             "weight": {"lam": float(self.config.lam), "both_estimates": bool(self.config.both_estimates),
                        **({"came_after": float(self.config.came_after)} if self.config.came_after else {}),
+                       **({"near_hexes": int(self.config.near_hexes), "near_share": float(self.config.near_share)} if self.config.near_hexes else {}),
                        **({"critic": True} if self.critic is not None else {}),
                        **({"opponents": self.opponents} if self.opponents else {}),
                        "mean_square": squares[0] / rows,
@@ -1031,6 +1069,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--came-after", type=float, default=defaults.came_after, metavar="SHARE",
                     help="where the play drew moves beside the one it made, the critic's word on them weighs whatever --lam is; "
                          "with this the move played weighs SHARE of what came after it besides, by --lam, and so do fights and ends")
+    ap.add_argument("--near-hexes", type=int, default=defaults.near_hexes, metavar="HEXES",
+                    help="where a walk goes is credited with what its own unit does and meets afterwards and with what happens this "
+                         "near the hex it set out from, not with the rest of the board (0: with everything)")
+    ap.add_argument("--near-share", type=float, default=defaults.near_share, metavar="SHARE",
+                    help="how much that weighs, by --lam, where --came-after weighs the rest and where nothing was drawn beside")
     ap.add_argument("--turn-rows", type=int, default=ROWS,
                     help="rows a forward holds at most, of a network that reads a side's turn as one sequence "
                          "(tools/turn_walk.py): less of the device's memory, the same gradient")
@@ -1072,6 +1115,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         ap.error("--settled goes with --natural-kl: it is taken out of the natural step")
     if args.came_after < 0 or (args.came_after and args.critic_estimates is None):
         ap.error("--came-after is 0 at least, and goes with --critic-estimates")
+    if args.near_hexes < 0 or args.near_share < 0 or (args.near_hexes and args.critic_estimates is None):
+        ap.error("--near-hexes and --near-share are 0 at least, and go with --critic-estimates")
     if args.value_sweeps < 0 or not args.value_lr > 0:
         ap.error("--value-sweeps is 0 at least, and --value-lr positive")
     if args.natural_kl < 0 or args.rows_under < 0 or args.natural_products < 1 or args.natural_games < 1:
@@ -1093,7 +1138,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             value_loss=not args.no_value_loss, lam=args.lam, both_estimates=args.both_estimates,
                             opponent_edge=args.opponent_edge,
                             critic_estimates=None if args.critic_estimates is None else str(args.critic_estimates),
-                            came_after=args.came_after,
+                            came_after=args.came_after, near_hexes=args.near_hexes, near_share=args.near_share,
                             natural_kl=args.natural_kl, natural_products=args.natural_products,
                             natural_games=args.natural_games, settled=tuple(args.settled),
                             recompute_layers_from=args.recompute_layers_from, turn_rows=args.turn_rows,

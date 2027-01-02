@@ -52,7 +52,8 @@ from wesnoth_ai.board_turn import BoardTurn, laid  # noqa: E402
 from wesnoth_ai.host_copy import to_device, to_host  # noqa: E402
 from wesnoth_ai.law_loss import ChoiceBatch, choices_of, law_kl, stage_choices, taught_by, value_kl  # noqa: E402
 from wesnoth_ai.memory import MemoryBatch  # noqa: E402
-from wesnoth_ai.pg_loss import READINGS, add_readings, signed_loss, stage_actions  # noqa: E402
+from wesnoth_ai.own_loss import PARTS  # noqa: E402
+from wesnoth_ai.pg_loss import READINGS, PartWeights, add_readings, signed_loss, stage_actions  # noqa: E402
 from wesnoth_ai.turn_form import layout_of, turn_index  # noqa: E402
 from wesnoth_ai.turn_rows import TurnRows, rows_of  # noqa: E402
 
@@ -65,7 +66,8 @@ class _Turn:
     """One turn of a game-side: its rows, its decisions and their weights."""
     rows: TurnRows
     positions: List                         # tools/pg_positions.PGPosition
-    weights: Sequence                       # a number each, or a list: its own move's, then those of the moves drawn beside it
+    weights: Sequence                       # a number each; a list: its own move's, then those of the moves drawn beside it; or
+    #                                         the one and the other apart from those of its own move's parts (`PartWeights`)
 
 
 def turns_of(positions: Sequence, weights: Sequence) -> List[_Turn]:
@@ -145,7 +147,7 @@ class TurnWalk:
             held += n
         return parts
 
-    def _step(self, staged, index, batch, laws: Optional[ChoiceBatch], memory, w, z, logged) -> _Forwarded:
+    def _step(self, staged, index, batch, laws: Optional[ChoiceBatch], memory, w, z, logged, parts=None) -> _Forwarded:
         """One turn of each game-side of a forward."""
         held = MemoryBatch(padded=memory, counts=[self.slots] * memory.shape[0])
         sink: List[dict] = []
@@ -157,7 +159,7 @@ class TurnWalk:
             read = self.model.value_rows(sink[-1]).half() if self.read_rows else None
         out = out.float32()
         if laws is None:
-            return _Forwarded(*signed_loss(out, value_logits, batch, w, z, logged), written, None, read)
+            return _Forwarded(*signed_loss(out, value_logits, batch, w, z, logged, parts), written, None, read)
         policy, value = law_kl(out, laws).sum(), value_kl(out.value_logits, laws).sum()
         with torch.no_grad():
             _, *readings = signed_loss(out, out.value_logits, batch, w, z, logged)
@@ -190,6 +192,11 @@ class TurnWalk:
         positions = [p for x in turns for p in x.positions]
         staged = self.encoder.stage_raws([r for x in turns for r in x.rows.raws], device=self.device)
         weights = [a for x in turns for a in x.weights]
+        parts = None
+        if any(isinstance(a, PartWeights) for a in weights):
+            parts = to_device(torch.tensor([a.parts if isinstance(a, PartWeights) else [0.0] * PARTS for a in weights]),
+                              self.device, pin=False)
+            weights = [a.moves if isinstance(a, PartWeights) else a for a in weights]
         several = any(isinstance(a, list) for a in weights)             # moves drawn beside weigh too (`pg_loss.weights_beside`)
         batch = stage_actions(range(len(positions)), [p.masks for p in positions], [p.action for p in positions],
                               layout.A_max, layout.H_max, *head_shapes(self.model), self.device,
@@ -204,7 +211,7 @@ class TurnWalk:
         logged = to_device(torch.tensor([p.logp for p in positions], dtype=torch.float64), self.device, pin=False)
         choices = stage_choices([choices_of(p.masks) for p in positions], layout.A_max, layout.H_max,
                                 self.device) if self.teachers else None
-        return staged, turn_index(layout, self.device), batch, choices, w, z, logged
+        return staged, turn_index(layout, self.device), batch, choices, w, z, logged, parts
 
     def forward(self, positions: Sequence[Sequence], weights: Sequence[Sequence],
                 z: Sequence[float]) -> Tuple[torch.Tensor, Dict]:

@@ -36,14 +36,14 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 
 from wesnoth_ai.host_copy import to_device
 from wesnoth_ai.model_output import VALUE_V_MAX, VALUE_V_MIN
-from wesnoth_ai.own_loss import OwnBatch, _log_softmax_masked, legal_log_probs, stage_own_batch
+from wesnoth_ai.own_loss import OwnBatch, _log_softmax_masked, legal_log_probs, part_log_probs, stage_own_batch
 from wesnoth_ai.sequence_records import OwnTarget
 from wesnoth_ai.server_priors import (_SLOT_END, _SLOT_RECRUIT, _SLOT_UNIT, KIND_ATTACK, KIND_END_TURN,
                                       KIND_MOVE, _unpack_bits)
@@ -127,22 +127,31 @@ def result_cross_entropy(logits: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
 READINGS = 6
 
 
+class PartWeights(NamedTuple):
+    """The weights of a decision that is credited part by part."""
+    moves: List[float]          # of whole moves: the one played, then those drawn beside it
+    parts: List[float]          # of the parts that the one played was chosen by (own_loss.PARTS)
+
+
 def signed_loss(out, value_logits: Optional[torch.Tensor], batch: OwnBatch, w: torch.Tensor, z: torch.Tensor,
-                logged: torch.Tensor):
+                logged: torch.Tensor, parts: Optional[torch.Tensor] = None):
     """(the summed loss of a forward's decisions, and each one's readings:
     the logged log probability less its own, the value head's cross-entropy
     against `z`, the squared error of its expectation). The loss is minus
     each weight times the log probability of the action, plus the
     cross-entropies of `value_logits` ([n, K], from the trunk's detached rows)
     where given. `out`: the forward's outputs in float32. `w`: [n], or
-    [n, actions] where the batch holds more than one a decision."""
+    [n, actions] where the batch holds more than one a decision. `parts`
+    [n, PARTS]: weights of the played action's parts, besides."""
     if w.ndim == 1:
         lp = action_log_probs(out, batch)
         loss = -(w * lp).sum()
     else:
         every = legal_log_probs(out, batch)
         loss = -(w * torch.where(batch.prob > 0, every, torch.zeros_like(every))).sum()       # past a row's actions stands -inf
-        lp = every.detach()[:, 0]
+        lp = every.detach()[:, 0] if parts is None else every[:, 0]
+    if parts is not None:
+        loss = loss - (parts * part_log_probs(out, batch, lp)).sum()
     ce = torch.zeros(len(w), dtype=torch.float64, device=w.device)
     if value_logits is not None:
         rows = result_cross_entropy(value_logits.float(), z)

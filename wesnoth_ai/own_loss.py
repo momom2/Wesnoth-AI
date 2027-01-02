@@ -243,6 +243,28 @@ def legal_log_probs(padded, batch: OwnBatch) -> torch.Tensor:
                             torch.zeros_like(lp))
 
 
+
+# What an action is chosen by, one part after the other: whether a unit acts, a recruit comes or the turn ends; which
+# unit or which recruit; whether the unit attacks or walks; the target hex and the weapon.
+PARTS = 4
+
+
+def part_log_probs(padded, batch: OwnBatch, whole: torch.Tensor) -> torch.Tensor:
+    """[n, PARTS]: the log prior of each row's first action part by part. `whole`, its log prior ([n],
+    `legal_log_probs`), is their sum."""
+    v, rows, a, kind = batch.views, batch.rows, batch.actor[:, 0], batch.kind[:, 0]
+    at = torch.arange(len(a), device=a.device)
+    actors = _log_softmax_masked(padded.actor_logits.float()[rows], v["actor_mask"] != 0)
+    chosen = actors.gather(1, a.unsqueeze(1)).squeeze(1)
+    kinds = padded.actor_kind.to(a.device)[rows]
+    alike = kinds == kinds.gather(1, a.unsqueeze(1))
+    some = torch.where(alike, actors, torch.full_like(actors, _NEG_INF)).logsumexp(1)
+    types = _log_softmax_masked(padded.type_logits.float()[rows][at, a], v["type_valid"][at, a] != 0)
+    attacks_or_walks = torch.where(kind <= KIND_MOVE, types.gather(1, kind.clamp(max=KIND_MOVE).unsqueeze(1)).squeeze(1),
+                                   torch.zeros_like(chosen))
+    return torch.stack([some, chosen - some, attacks_or_walks, whole - chosen - attacks_or_walks], dim=1)
+
+
 def own_policy_loss(padded, batch: OwnBatch) -> torch.Tensor:
     """[n]: each own row's cross-entropy of the student's raw legal
     distribution to its target, in float32."""

@@ -455,6 +455,7 @@ class Loop:
                 + (["--opponent-edge"] if self.a.opponent_edge else [])
                 + (["--critic-estimates", str(d / "critic" / "games.npz")] if self.a.critic is not None else [])
                 + (["--came-after", str(self.a.came_after)] if self.a.came_after else [])
+                + (["--near-hexes", str(self.a.near_hexes), "--near-share", str(self.a.near_share)] if self.a.near_hexes else [])
                 + (["--value-sweeps", str(self.a.value_sweeps), "--value-lam", str(self.a.value_lam)]
                    if self.a.value_sweeps else [])
                 + (["--recompute-layers-from", str(self.a.recompute_layers_from)]
@@ -789,6 +790,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap.add_argument("--came-after", type=float, default=0.0, metavar="SHARE",
                     help="with --beside: the move played weighs SHARE of what came after it besides, by the critic and --lam, and "
                          "so do fights and the ends of turns, beside which nothing is drawn (a numbered departure)")
+    ap.add_argument("--near-hexes", type=int, default=0, metavar="HEXES",
+                    help="with --critic: where a walk goes is credited with what its own unit does and meets afterwards and with "
+                         "what happens this near the hex it set out from, by --lam, not with all that came after (0: with all)")
+    ap.add_argument("--near-share", type=float, default=1.0, metavar="SHARE",
+                    help="how much that weighs, where --came-after weighs the rest and where nothing was drawn beside")
     ap.add_argument("--critic-lam", type=float, default=0.95, help="the lambda of the returns that the critic is taught")
     ap.add_argument("--critic-lr", type=float, default=3e-5, help="the critic's learning rate")
     ap.add_argument("--critic-rows-under", type=float, default=0.0, metavar="LENGTH",
@@ -899,6 +905,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ap.error("--beside is 0 at least, and goes with --critic: it says what the moves not played lead to")
     if args.came_after < 0 or (args.came_after and not args.beside):
         ap.error("--came-after is 0 at least, and goes with --beside: without drawn moves --lam alone weighs what came after")
+    if args.near_hexes < 0 or args.near_share < 0 or (args.near_hexes and args.critic is None):
+        ap.error("--near-hexes and --near-share are 0 at least, and go with --critic, whose word they read")
     if not (0.0 <= args.critic_lam <= 1.0 and args.critic_lr > 0 and args.critic_rows_under >= 0 and args.critic_sweeps >= 1
             and args.critic_throws >= 0 and 0.0 < args.critic_readings <= 1.0 and 0.0 < args.critic_sure <= 1.0):
         ap.error("--critic-lam must lie in 0..1, --critic-lr be positive, --critic-rows-under and --critic-throws 0 at least, "
@@ -952,6 +960,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                   f"{', who reads from both ends of a board' if args.critic_both_ends else ''}"
                   f"{f' with {args.beside} more moves drawn at each decision' if args.beside else ''}"
                   f"{f' and {args.came_after:g} of what came after the one played' if args.came_after else ''}"
+                  f"{f', where a walk goes by {args.near_share:g} of what came within {args.near_hexes} hexes' if args.near_hexes else ''}"
                   f"{f' and are taught {args.value_sweeps} times a round at lambda {args.value_lam:g}' if args.value_sweeps else ''}, "
                   f"{args.games} games a round "
                   f"({args.past_games} against a past self), "

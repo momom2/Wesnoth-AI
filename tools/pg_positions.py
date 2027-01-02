@@ -64,6 +64,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from tools.decided_games import worth  # noqa: E402
 from wesnoth_ai.board_turn import BoardTurn, board_turn  # noqa: E402
 from wesnoth_ai.columns import packed, unpacked  # noqa: E402
+from wesnoth_ai.near_credit import NO_EVENT, Event, event_of  # noqa: E402
 from wesnoth_ai.pg_records import ActionKey, Decision, decisions_of, side_counts  # noqa: E402
 from wesnoth_ai.sequence_streams import GameSide  # noqa: E402
 from wesnoth_ai.server_priors import KIND_ATTACK, KIND_END_TURN, KIND_RECRUIT, PackedMasks  # noqa: E402
@@ -110,6 +111,7 @@ class PGPosition:
     step: Optional[TurnStep] = None    # with `near`: what it adds to that turn
     beside: Optional[Tuple[Tuple[int, ...], ...]] = None    # the moves drawn beside its own (pg_records.Decision)
     board: Optional[BoardTurn] = None      # with `both_ends`: what lays its board for the other end, if it has one
+    event: Event = NO_EVENT                # whom and where it concerned (near_credit.py)
 
 
 @dataclass
@@ -246,7 +248,8 @@ def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str,
             for j, col in enumerate(COLUMNS):
                 dealt[j] += terms[col]
 
-    board = None
+    board, event = None, NO_EVENT
+    numbers: Dict[str, int] = {}              # the units that have acted or been attacked
     for i, cs in replayed(rec, decisions, verify, deal if luck else None):
         d = decisions[i]
         position = _position(cs, d, i, type_to_id, faction_to_id, counts, out.game, unit_row_version,
@@ -256,6 +259,8 @@ def positions_of(rec: dict, type_to_id: Dict[str, int], faction_to_id: Dict[str,
         position.board = board
         if luck:                      # the luck terms flip sign with the frame (match_luck's side_sign)
             position.luck = tuple(dealt) if d.side == 1 else tuple(-x for x in dealt)
+        if not d.refused:
+            position.event = event = event_of(cs.core, rec["commands"][d.cmd], numbers, event)
         out.sides[d.side].append(position)
         if not d.refused and rec["commands"][d.cmd][0] not in KIND_COMMANDS.get(d.kind, ()):
             counts["command_mismatch"] += 1

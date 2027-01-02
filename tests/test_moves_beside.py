@@ -290,6 +290,49 @@ def test_what_came_after_a_move_weighs_on_the_one_played_alone(judged):
     assert {(KIND_MOVE, True), (KIND_RECRUIT, True), (KIND_END_TURN, False)} <= set(kinds)
 
 
+def test_where_a_walk_goes_is_credited_with_what_is_near(judged, monkeypatch):
+    """With `near_hexes` the last part of each walk weighs the near changes, its first parts what they weighed before, and the
+    like moves and every other decision are as they were. Were everything near, it would be the same lesson."""
+    import tools.pg_game_pass as gp
+    from test_pg_game_pass import _flat
+    from test_turn_walk import _pass
+    from tools.critic import estimates_in
+    from wesnoth_ai.near_credit import near_changes
+    from wesnoth_ai.pg_loss import PartWeights, later_changes
+    s, lam, share, kinds = beside_games(), 0.6, 0.25, Counter()
+    settings = dict(lam=lam, critic_estimates=str(judged), came_after=share)
+    for records in (s.records, s.played.records):                               # with moves drawn beside, and without
+        plain, near, like = (gp.GamePass(s.played.checkpoint, records, CPU, gp.GamePassConfig(**{**settings, **more})) for more in (
+            {}, {"near_hexes": 2, "near_share": 0.5}, {"came_after": 0.0}))
+        for side in plain.sides:
+            sign, rows = (1.0 if side.side == 1 else -1.0), plain.loader.side(side.file, side.side)
+            before, after = (x.astype(float) * sign for x in estimates_in(judged)[side.file])
+            after[-1] = plain.z[side]
+            events = np.array([e for _, e in sorted((p.index, p.event) for x in (1, 2) for p in plain.loader.side(side.file, x))])
+            whole = later_changes(after - before, lam)
+            for p, a, b, c in zip(rows, *(run._weights(side, rows) for run in (plain, near, like))):
+                walks = p.action[1] == KIND_MOVE and not p.shadow
+                kinds[walks, p.beside is None, isinstance(a, list)] += 1
+                if not walks:
+                    assert a == b
+                    continue
+                came = whole[p.index] * (1.0 if p.beside is None else share)
+                close = 0.5 * float(near_changes(after - before, events, [p.index], lam, 2)[0])
+                assert isinstance(b, PartWeights) and b.parts == pytest.approx([came, came, came, close], abs=1e-12)
+                assert b.moves == ([0.0] if p.beside is None or not isinstance(c, list) else c)
+                assert {type(x) for x in (*b.moves, *b.parts)} == {float}
+        for run in (plain, near, like):
+            run.loader.close()
+    assert min(kinds[k] for k in ((True, False, True), (True, True, False), (False, True, False), (False, False, True))) > 0, kinds
+    whole = _pass(s.played, s.records, streams=8, group_decisions=10 ** 6, **settings)
+    apart = _pass(s.played, s.records, streams=8, group_decisions=10 ** 6, near_hexes=1, near_share=share, **settings)
+    monkeypatch.setattr(gp, "near_changes", lambda changes, events, at, lam, radius: np.array(later_changes(changes, lam))[at])
+    alike = _pass(s.played, s.records, streams=8, rows=1, near_hexes=1, near_share=share, **settings)
+    want, got, other = (_flat(x["total"], whole["names"]) for x in (whole, alike, apart))
+    near = dict(rtol=2e-4, atol=2e-6 * float(want.abs().max()))
+    assert torch.allclose(got, want, **near) and not torch.allclose(other, want, **near)
+
+
 def test_a_decisions_weights_sum_to_nought_and_know_the_opponent(judged, tmp_path):
     """In the game against another network the drawn moves too are read as they are for the better player."""
     from tools.pg_game_pass import GamePass, GamePassConfig
