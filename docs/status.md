@@ -196,8 +196,13 @@ where things stand.
     - **Rounds 9 to 12 gained 16 ± 9** (2027-01-02, 03:17), where +50 ± 16 were expected. Probably one judge's word on the drawn moves is used
       up after some rounds.
     - **Rounds 13 to 16 gained 5 ± 9** (2027-01-02, 07:04), where +27 ± 15 were expected, though the judge had gone over its stored games again and the returns
-      were credited part by part. That credit goes out, and the line pauses until the cause is found: 133 ± 17 above its start in direct matches.
-    - **The larger network's turn has come** (`docs/large_network_prereg_20261204.md`, item 28): it is taught by this line's newest network.
+      were credited part by part. That credit goes out.
+    - **Rounds 17 to 20 gained 45 ± 9** (2027-01-02, 11:07) by what came after each move alone, as rounds 5 to 8 learned, in 17 to 21 minutes
+      each. So that lesson brought 71 ± 13 in eight rounds, and the ones with drawn moves 21 ± 13 in the eight between. The line stands 178 ± 19 above
+      its start in direct matches and goes on. Why the drawn moves brought so little is under test: their steps look badly solved
+      (`training/metrics/lesson_truth_20261230/README.md`, "Is the mixed step solved?").
+    - **The larger network waits** until four rounds of this line bring less than +15: then the line's newest network teaches it
+      (`docs/small_judged_prereg_20270101.md`, departure 13).
     - Rounds 5 to 8 learned from what came after each move alone, 1,000 games and some 17 minutes each. From round 9 on the moves drawn beside
       the one played teach too. Twice as much a round was reckoned for the two lessons together, and did not come.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when

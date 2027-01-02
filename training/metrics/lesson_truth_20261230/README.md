@@ -1610,10 +1610,11 @@ What was written at 09:32, for the record:
 
 **The test,** some 35 minutes of the card after round 20 (`wesnoth_runs/tools/solved_apart.py`). For rounds 9 to 12 three gradients: the drawn moves' alone (the mixed less 0.09 of the returns', which is exact), the returns' alone, and the mixed one.
 - *Each is solved again* by ten products over 32 game-sides that its gradient has not seen, from a metric that the returns' gradients of the other rounds tell. The steps after 3, 5, 8 and 10 products are kept, the best step within all thirty directions, and the sum of the two lessons solved apart.
+- *The mixed one a second time* (added at 10:39, before the run), as a pass can do it by itself: its metric is told by eight groups of the round's own games whose credits are drawn signs in place of the lesson's. Such gradients have the policy's own curvature as their covariance, whatever the lesson weighs.
 - *Every step is brought to a KL of 0.05* on other games, and the returns' gradients of the other eight rounds are read along it, in Elo a root nat. The mixed steps as taken read 17 there, the returns' own 37.
 
 **What decides:** the best form of the mixed step, as the mean of the four rounds.
-- *47 or more* (a round worth 1.6 of one by the returns alone): the line's next rounds learn from both lessons by that form, as a departure of its own.
+- *47 or more* (a round worth 1.6 of one by the returns alone): the line's next rounds learn from both lessons, as a departure of its own, by the cheapest form that a pass can make within 3 of the best.
 - *Under 37:* the drawn moves go out, as departure 12 has it.
 - *Between:* both again only if the match after round 20 reads under +15.
 

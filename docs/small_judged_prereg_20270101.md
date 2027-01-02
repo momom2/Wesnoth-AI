@@ -259,3 +259,12 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
      - less: the returns' lesson has run out as well, and the line ends unless a new lesson is found.
    - The larger network's teaching begins after that match, whatever it says (`docs/large_network_prereg_20261204.md`, item 28). If the line goes on, it does so at a later pause of that run.
    - **The reason given above is withdrawn** (10:28 on January 2, during round 19): the −11 ± 4 came from a wrong calculation (the README's section says how). The rounds go on as registered: they tell what the returns alone still bring, which every other form is held against. Whether the drawn moves come back is for "Is the mixed step solved?" in the same README.
+   - **Result (11:07 on January 2): +45 ± 9 Elo over round 16's network** (902 to 698, 3 others, seeds 888,000), where +25 ± 9 was expected and +15 was the bar. By the rule the line learns from the returns alone from now on.
+     - *The line had not used up its lesson.* The returns alone have brought +71 ± 13 in eight rounds (5 to 8 and 17 to 20), the two forms with the drawn moves +21 ± 13 in the eight between.
+     - *And the rounds are shorter:* 17 to 21 minutes, where rounds 9 to 16 took 19 to 33.
+     - *In all* the line stands 178 ± 19 Elo above its start by its direct matches (86, 26, 16, 5 and 45).
+13. **Rounds 21 to 24 follow in the same way, and the larger network waits** (11:16 on January 2, before round 21).
+   - *Why at once:* item 27 of the larger network's registration gives it the card when this line stops gaining, and I had taken rounds 13 to 16 for that. Rounds 17 to 20 are the line's best since its first four. So the last point of departure 12 (the teaching begins after the match, whatever it says) is taken back. The larger network gains by it too: the stronger its teacher, the higher it begins.
+   - *Before round 21* the card reads "Is the mixed step solved?" (`training/metrics/lesson_truth_20261230/README.md`), some 50 minutes. Its first start at 11:07 failed before it read anything: the loader did not know the games that the products go over. If the drawn moves are to come back, that is a departure of its own.
+   - *Expected:* +30 ± 12.
+   - *What decides after the 24th round,* by 1,600 games against round 20's network (seeds 890,000): +15 or more: four rounds more; less: the line pauses, and its newest network teaches the larger one.
