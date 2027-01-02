@@ -220,3 +220,19 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
    - *Expected:* +13 ± 4 a round where rounds 5 to 8 had 6.5 ± 2.2, in some 21 minutes for 18. +50 ± 16 after the four.
    - *What decides after the twelfth round,* by 1,600 games against the network that the ninth began from: +35 or more: both lessons stay. +10 to +35: both stay, and the judge goes over its stored games before further rounds. Under +10: the drawn moves go out again, and the judge learns first.
    - *A first form of this departure,* written at 01:38 and withdrawn before any round used it, would have shortened the returns' reach to λ = 0.5. Why not is told in `training/metrics/lesson_truth_20261230/README.md`, "How far the returns should look".
+11. **Rounds 13 to 16 learn from a renewed judge, and the returns are credited part by part** (04:30 on January 2, after the match of round 12 and before round 13). The rule of departure 10 asks for the judge; the rest comes from readings of stored games (`training/metrics/lesson_truth_20261230/README.md`, "Credit by nearness" and "Credit by part").
+   - *The judge* goes over its 199,199 stored games a second time, from the boards' other ends, beginning with the line's own judge after round 12, and the line takes it up.
+   - *The returns weigh, beside the like moves:*
+     - 0.3 on where a walk goes, and there only by what its own unit does next and by what then happens within 3 hexes of where it set out (`--near-hexes 3 --near-share 0.3`);
+     - 0.1 on which unit acts and whom it attacks (`--came-after 0.1`);
+     - 0.03 on whether a unit, a recruit or the end is next, on attack or walk, and on the whole of a recruit (`--dear-share 0.3`).
+     - It was 0.09 on everything.
+   - *Why so:* a part's best weight is its truth over its noise times its price. What the like moves and the nearby returns still hold is known only roughly (2,000 to 15,000 and 20,000 to 63,000 Elo² a nat). Over that range these weights bring on average 0.8 of what the best ones would, and never less than 0.6.
+   - *The length:* KL 0.07 in place of 0.05. A nat of this step costs some 117 Elo by the same prices, for 132 before, since less of it goes into the dear parts.
+   - *The rest stays:* eight moves drawn beside, 800 + 200 games, λ = 0.87, the whole step.
+   - *Three things change at once.* Each has its own number, read beforehand from stored games. The match tells what they bring together, not which of them brings it.
+   - *Expected:* +27 ± 15 from the four rounds. In the middle of the range above the form of rounds 9 to 12 is worth 4 Elo a round, which is what they gained, and this one 7.
+   - *What decides after the sixteenth round,* by 1,600 games against the network that the thirteenth began from:
+     - +15 or more: this form stays, and the line goes on with it;
+     - less: no more than rounds 5 to 12 gained in the older forms under the older judge. Then the credit by part goes out again, and the cause is looked for before the line goes on.
+   - At round 16 the loop also plays its 1,600 games against the reference. Round 8 read +319 ± 13 there.

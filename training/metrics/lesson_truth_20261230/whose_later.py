@@ -72,7 +72,7 @@ def load(spec: str) -> dict:
     folders, words = spec.split("=")
     z = np.load(words)
     files = {p.name[: -len(SUFFIX)]: p for d in folders.split(",") for p in Path(d).glob("*" + SUFFIX)}
-    cuts, out = np.r_[0, np.flatnonzero(np.diff(z["game"])) + 1, len(z["game"])], [[] for _ in range(4)]
+    cuts, out = np.r_[0, np.flatnonzero(np.diff(z["game"])) + 1, len(z["game"])], [[] for _ in range(5)]
     for a, b in zip(cuts[:-1], cuts[1:]):
         rec = json.loads(gzip.open(files[str(z["names"][z["game"][a]])], "rt", encoding="utf-8").read())
         places, actor, struck = events(rec["commands"])
@@ -80,14 +80,14 @@ def load(spec: str) -> dict:
         cmd = np.array([-1 if d["cmd"] is None else d["cmd"] for d in ds])
         given, c = cmd >= 0, np.maximum(cmd, 0)
         parts = (np.where(given[:, None, None], places[c], -1), np.where(given, actor[c], -1), np.where(given, struck[c], -1),
-                 np.array([d["action"][1] for d in ds]))  # fmt: skip
+                 np.array([d["action"][1] for d in ds]), np.array([d["logp"] for d in ds], float))  # fmt: skip
         for column, part in zip(out, parts):
             column.append(part)
-    places, actor, struck, kind = (np.concatenate(column) for column in out)
+    places, actor, struck, kind, logp = (np.concatenate(column) for column in out)
     side, game = z["side"], z["game"]
     return {
         "change": z["after"].astype(float) - z["critic"].astype(float), "places": places, "actor": actor, "struck": struck,
-        "kind": kind, "side": side, "game": game, "index": z["index"],
+        "kind": kind, "logp": logp, "side": side, "game": game, "index": z["index"],
         "turn": np.cumsum(np.r_[True, (np.diff(side) != 0) | (np.diff(game) != 0)]), "last": np.append(np.diff(game) != 0, True),
     }  # fmt: skip
 

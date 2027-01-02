@@ -1537,3 +1537,31 @@ In a round nearly all of a step is chance, so what it gains goes as the true par
 - *The rule:* the credit by nearness goes into the line's next rounds if, for where a walk goes at λ = 0.87, the events it leaves out (near the goal alone, farther away, ends, the result) promise nothing or less along that way, and those it keeps promise more than nothing by two of their errors. Otherwise its branch stays out.
 - *Expected:* the events left out hold some 5 to 10% of what the way promises, with an error as large. So it more likely stays out.
 - *What else it is read for,* without a rule: in which part of a decision the returns' truth lies, held against where the noise and its price lie (`training/metrics/step_length_20261230/README.md`).
+
+**Read at 03:31: the rule is met, and the credit by nearness goes into the line's next rounds.** For where a walk goes at λ = 0.87 the events it leaves out promise −15 ± 12 Elo along the way, those it keeps +38 ± 5 (the words of `more_turned`, rounds 3 and 4).
+- *A flaw of this exam:* along the whole way a few rare moves, whose chances change by factors of a hundred, carry most of its error, and the way's promise as a whole read +9 ± 45. So the networks were set a tenth of the way ahead and read again, with the changes cut at 1.5 along the whole way (`moved_parts.py`, `parts_told.py`; 03:39 to 04:30). That gives +32 ± 5 in all.
+- *The finer reading says the same:* for where a walk goes near events promise +11 ± 2 by the words of `more_turned` and +16 ± 2 by those of `whole`, the others −1 ± 2 and +1 ± 2. Along the way of rounds 9 to 12: +11 ± 2 and +13 ± 2, the others −2 ± 2 and −4 ± 3.
+- **Only what comes after the walk counts there** (04:30). Nearly half of a nearby return was the walk's own change of the word, and most of that is what the word changes by wherever the unit walks. That part says nothing of where to: by the exact ratio of chances it promises +3 ± 1 and −1 ± 1 along the one way, +1 ± 2 twice along the other. How good the walk itself was is what the moves drawn beside already tell, with some nine times less noise. So where they were drawn the pass leaves the walk's own change out of the nearby return.
+  - *The noise,* each walk weighed by how open its hex was, rounds 3 and 4, in millionths: the whole return 2,174 and 2,937 (`more_turned`), 2,717 and 3,868 (`whole`); the nearby one with its own change 828 and 1,159, 1,079 and 1,551; what comes later alone 494 and 708, 770 and 1,144. So the lesson on where a walk goes gets 3.4 to 4.4 times less noise.
+  - *What is left still promises something:* +3 ± 2 and +6 ± 2 along the way of rounds 5 to 8, which learned from what came alone. Along the way of rounds 9 to 12, which the judge's word on the drawn moves led, it takes some back: −1 ± 2 and −6 ± 2.
+- Which unit walks is not like that: near events promise +28 ± 2, all others −15 ± 3. It keeps the whole return.
+- *The idea is known:* Factored Policy Gradients (https://arxiv.org/abs/2102.10362) weigh each component of an action only by the rewards it can influence, and name the trade that a sparser picture of who influences what makes: less noise for some bias.
+
+### Credit by part (read on January 2 from 03:31 to 04:30, not registered)
+
+A move is chosen in parts: a unit, a recruit or the end; which unit; attack or walk; the hex. `parts_told.py` reads what a way promises in each, by returns at λ = 0.87 on 1,800 game-sides that it has never seen. The cost is the price of a nat in each part (`training/metrics/step_length_20261230/README.md`) times the part's share of a step by the returns.
+
+| part | share of a returns' step | share of what it costs | share of what rounds 5 to 8 promise, words of `more_turned` | of `whole` |
+|---|---|---|---|---|
+| a unit, a recruit or the end | 22% | 33 to 46% | 0.18 ± 0.06 | 0.18 ± 0.05 |
+| which unit | 39% | 5 to 23% | 0.48 ± 0.07 | 0.32 ± 0.07 |
+| attack or walk | 1% | 3 to 5% | 0.00 ± 0.02 | 0.01 ± 0.02 |
+| a walk's hex | 29% | 27 to 28% | 0.32 ± 0.07 | 0.45 ± 0.07 |
+| what and where to recruit | 8% | 12 to 18% | 0.00 ± 0.04 | 0.02 ± 0.04 |
+
+- *The costs have two values* because the prices a decision add up to 40% of what random change really costs in matches. The first takes the rest to be spread evenly over the nats, the second by the prices.
+- **Three parts take 48 to 69% of the cost and hold a fifth of the promise:** whether a unit, a recruit or the end; attack or walk; what and where to recruit. With 0.3 of their weight the returns' lesson would be worth 1.3 to 2 times as much, squared (a reckoning).
+- *Which unit moves next* costs next to nothing, and its promise is doubtful. λ counts within a turn, so to do first what raises the word looks like a gain even if the turn ends the same. With the rest of the turn counted in full it promises +4 ± 9 and +7 ± 12, and along the way of rounds 9 to 12 it is negative. It keeps its weight, since changes there cost nothing.
+- *How it is read:* by the change of the chance itself over the chance, not of its logarithm, whose second order gives away a little wherever the word rises by itself. Cut at 3, or not at all, the first part keeps 0.17 to 0.22 of the promise.
+- *It sets steps, not aims.* Each part's gradient keeps its sign, and where it is zero it stays zero: a step size for each part, measured.
+- **Built:** `--dear-share SHARE` in the pass and the loop (off by default), beside `--near-hexes` and `--near-share`. Both go into rounds 13 to 16 (`docs/small_judged_prereg_20270101.md`, departure 11).
