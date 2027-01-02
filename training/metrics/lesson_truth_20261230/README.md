@@ -1621,3 +1621,23 @@ What was written at 09:32, for the record:
 **Expected:** 45 ± 10. By the gradients alone an exact solution would read some 54.
 
 *The bars are in another measure than the readings* (noted at 12:08, with rounds 10 and 12 read): 47 and 37 are reckoned with the KL that the pass reads of its step on past selves' sides, where the same step is about half as long as on the player's own games, on which this test measures. In its measure they are some 32 and 25. So a match decides in place of the bars: the four rounds' steps of both lessons against the four steps of the returns alone (`docs/small_judged_prereg_20270101.md`, departure 14).
+
+**Read at 12:37 on January 2, before the match.** Every step at a KL of 0.05 on the next player's own games; the returns of the other rounds (5 to 13) along it, Elo a root nat, the mean of rounds 9 to 12. "Less the ways" leaves out the directions whose length matches have settled, as the line does.
+
+| step | all of it | less the ways |
+|---|---|---|
+| mixed, as the rounds took it (five products, the lesson's own groups tell the metric) | | 10.1 ± 3.1 |
+| mixed, metric told by the other rounds' returns, 5 and 10 products | 19.2 ± 1.8, 26.7 ± 2.0 | 23.5 ± 1.6 (10) |
+| **mixed, metric told by drawn signs, 5 and 10 products** | 29.7 ± 4.2, **37.1 ± 2.5** | 25.0 ± 4.5, **33.8 ± 2.5** |
+| mixed, within all forty directions of the round | 35.8 ± 2.2 | |
+| the drawn moves alone, 10 products | 18.2 ± 2.6 | |
+| the returns alone, as the line solves them | | 27.8 ± 2.5 |
+| the returns alone, metric told by the other rounds' returns, 5 and 10 products | 20.6 ± 1.1, 21.5 ± 1.5 | |
+
+- **The mixed step was badly solved, as suspected.** From the same gradients and games the better solve reads more than three times what the rounds took. Most of it comes from a metric that does not depend on what the lesson weighs (10 to 25 with five products, less the ways), the rest from ten products in place of five (25 to 34).
+- *It reads 1.2 times the returns' own step,* not the 1.5 that I had reckoned for an exact solution.
+- *More directions bring no more:* within all forty the step reads the same. An entry of the products' matrix errs by some 0.3 of its size over 32 game-sides, and with many directions that noise is solved for as well. For the same reason an earlier round's directions do not help a later round's solve (`recycle.py`: round 12 by its own ten 39, with round 10's ten added 14).
+- *The returns are solved better by their own groups' metric than by the other one.* As I take it: their gradient is nearly all noise, and the metric that its own groups tell is that noise's own.
+- *What weight the returns should have* beside the drawn moves: about what they have. Half a returns' step more would read 1.08 times as much at the best.
+- By the bars in the test's own measure (32 and 25) both lessons would come back; the match decides.
+
