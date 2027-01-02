@@ -1619,3 +1619,5 @@ What was written at 09:32, for the record:
 - *Between:* both again only if the match after round 20 reads under +15.
 
 **Expected:** 45 ± 10. By the gradients alone an exact solution would read some 54.
+
+*The bars are in another measure than the readings* (noted at 12:08, with rounds 10 and 12 read): 47 and 37 are reckoned with the KL that the pass reads of its step on past selves' sides, where the same step is about half as long as on the player's own games, on which this test measures. In its measure they are some 32 and 25. So a match decides in place of the bars: the four rounds' steps of both lessons against the four steps of the returns alone (`docs/small_judged_prereg_20270101.md`, departure 14).
