@@ -59,8 +59,10 @@ With `near_hexes` the last part of a walk, where the unit goes given that it
 walks now, is not credited with all of w_t but with the changes of its own unit,
 of fights against it and of what happens within that many hexes of where it set
 out (wesnoth_ai/near_credit.py): those farther away tell nothing of it. They
-weigh `near_share` in place of `came_after` or of the whole. Which unit acts, and
-that it walks, is weighed by w_t as before.
+weigh `near_share` in place of `came_after` or of the whole. Where more of the unit's
+walks were drawn, the mean word after the draws stands for the word before the move:
+what the word changes by wherever the unit walks is most of its change, and only noise
+here. Which unit acts, and that it walks, is weighed by w_t as before.
 
 With `dear_share` w_t weighs that share of itself on the parts of a decision where
 a change costs the most strength and the returns promise little: whether a unit, a
@@ -556,8 +558,12 @@ class GamePass:
                 if edge is not None:
                     others = with_edge(others, [on[at]] * len(others), edge)
                 came = self.config.came_after * w[at]
-                if p.beside and at < len(before) - 1:       # after the last one stands the result, no word of the critic's
-                    alike = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
+                if at < len(before) - 1:                    # after the last one stands the result, no word of the critic's
+                    times = [b[4] for b in p.beside]
+                    if times:
+                        alike = weights_beside(float(after[at]), others, times)
+                    if i in near:       # with none beside, every draw was the move played
+                        near[i] -= float(np.average(others, weights=times) if times else after[at]) - float(before[at])
             parts = self._parts(p, came, near.get(i))
             if parts is not None:
                 out[i] = PartWeights(alike, parts)
