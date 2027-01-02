@@ -248,3 +248,13 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
      - +15 or more: this form stays, and the line goes on with it;
      - less: no more than rounds 5 to 12 gained in the older forms under the older judge. Then the credit by part goes out again, and the cause is looked for before the line goes on.
    - At round 16 the loop also plays its 1,600 games against the reference. Round 8 read +319 ± 13 there.
+12. **Rounds 17 to 20 learn from the returns alone again, as rounds 5 to 8 did** (09:30 on January 2, before round 17). The cause that departure 11 asks for is read from stored games (`training/metrics/lesson_truth_20261230/README.md`, "Which of the two lessons still holds").
+   - *What was read:* the lesson of rounds 9 to 12 taken apart into the drawn moves' part and the returns' part, and what the returns of the other rounds say along each.
+     - Along the drawn moves' steps they say −11 ± 4 Elo a root nat, where the judge's word on the moves drawn in other rounds goes on promising 63 ± 5.
+     - Along the returns' own steps they say 37 ± 2, the same in every round from 5 to 13.
+   - *So the drawn moves go out.* They took more than half of each step's length since round 9. Everything else is as in rounds 6 to 8: 800 + 200 games, every weight the return at λ = 0.87, KL 0.05, `--rows-under 0.002`, the judge learning from a tenth of each round's readings.
+   - *Expected:* +25 ± 9 from the four rounds, what rounds 5 to 8 gained (+26 ± 9).
+   - *What decides after the twentieth round,* by 1,600 games against the network that the seventeenth began from (seeds 888,000):
+     - +15 or more: the line learns from the returns alone from then on;
+     - less: the returns' lesson has run out as well, and the line ends unless a new lesson is found.
+   - The larger network's teaching begins after that match, whatever it says (`docs/large_network_prereg_20261204.md`, item 28). If the line goes on, it does so at a later pause of that run.
