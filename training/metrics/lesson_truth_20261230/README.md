@@ -1549,6 +1549,8 @@ In a round nearly all of a step is chance, so what it gains goes as the true par
 
 ### Credit by part (read on January 2 from 03:31 to 04:30, not registered)
 
+**Verdict (January 2, 06:52): not kept.** Rounds 13 to 16 of `small_judged` took the weights reckoned below and gained 5 ± 9 Elo, where 27 ± 15 were expected (`docs/small_judged_prereg_20270101.md`). What follows is the reading that led to them.
+
 A move is chosen in parts: a unit, a recruit or the end; which unit; attack or walk; the hex. `parts_told.py` reads what a way promises in each, by returns at λ = 0.87 on 1,800 game-sides that it has never seen. The cost is the price of a nat in each part (`training/metrics/step_length_20261230/README.md`) times the part's share of a step by the returns.
 
 | part | share of a returns' step | share of what it costs | share of what rounds 5 to 8 promise, words of `more_turned` | of `whole` |

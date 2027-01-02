@@ -188,13 +188,16 @@ where things stand.
     games have told how far to go along it.
     What comes after the moves tells it: the returns along the way stop growing at the third round, where the word right after each move goes on promising. The line goes on in larger rounds, each of whose steps a match measures (`docs/small_judged_prereg_20270101.md`): the first, of 2,400 games, gained +15.6 ± 12.3. That one step used up a quarter of what the judge tells, and the round's own games did not teach it more than stored ones do. The judge has since learned from 199,200 stored games and tells 2.2 times as much (squared): following it from move to move would be worth some 65 Elo. **The second round, the first with that judge, gained +50.7 ± 12.4 in one step**, the largest gain of a step so far. From the third on the rounds are of 500 games, without a match after each.
     Against the reference the line's network reads +235.9 ± 10.8 where its start reads +233.3 ± 10.7: the gain in direct play does not show there (+3 ± 12), and two other players are asked before the next line begins (January 1).
-  - **The line `small_judged` reads +319 ± 13 against the reference after eight rounds** (1,380 of 1,600 games, 2027-01-02, 01:52;
+  - **The line `small_judged` reads +347 ± 13 against the reference after sixteen rounds** (1,409 of 1,600 games, 2027-01-02, 06:40;
     `docs/small_judged_prereg_20270101.md`): the highest level of the record. Its start reads +236 ± 11. Nothing is adopted: the reference is
     the user's to change.
     - In direct matches it gained 86 ± 9 in rounds 1 to 4 (two of 2,400 games, the second with the judge taught on all stored games, and two of
       500) and 26 ± 9 in rounds 5 to 8. Three quarters of that show against the reference.
     - **Rounds 9 to 12 gained 16 ± 9** (2027-01-02, 03:17), where +50 ± 16 were expected. Probably one judge's word on the drawn moves is used
-      up after some rounds. By the rule written beforehand the judge goes over its stored games before the line goes on. In all the line stands 128 ± 15 above its start.
+      up after some rounds.
+    - **Rounds 13 to 16 gained 5 ± 9** (2027-01-02, 07:04), where +27 ± 15 were expected, though the judge had gone over its stored games again and the returns
+      were credited part by part. That credit goes out, and the line pauses until the cause is found: 133 ± 17 above its start in direct matches.
+    - **The larger network's turn has come** (`docs/large_network_prereg_20261204.md`, item 28): it is taught by this line's newest network.
     - Rounds 5 to 8 learned from what came after each move alone, 1,000 games and some 17 minutes each. From round 9 on the moves drawn beside
       the one played teach too. Twice as much a round was reckoned for the two lessons together, and did not come.
   - **A board has two ends, and each reading of it knows something of its own** (2027-01-01). 16 of the 21 boards lie on themselves when

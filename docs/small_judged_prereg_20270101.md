@@ -155,6 +155,18 @@ So the early games were worth their time, and by the rule of 10:12 the teaching 
 - Four rounds of some 19 minutes gained 4 ± 2 Elo each, where the returns alone had gained 6.5 ± 2.2 in some 17 minutes. The two do not differ by more than their errors, so the drawn moves brought nothing that shows under an unchanged judge.
 - *In all* the line stands 128 ± 15 Elo above its start by its direct matches (86, 26 and 16).
 
+**Rounds 13 to 16** (January 2, 05:06 to 06:27; departure 11): 1,000 games and one step each of a KL of 0.070 to 0.071, in some 22, 19, 20 and 20 minutes.
+
+**After sixteen rounds, against the network that the thirteenth began from** (1,600 games, 06:41 to 06:52): **812 won, 788 lost: +5 ± 9 Elo,** where +27 ± 15 were expected.
+- *By departure 11's rule* the credit by part goes out again, and the line pauses until the cause is found. The code stays on its branch (`feature/near-credit`).
+- *The lesson itself had promised far more.* Each round's gradient can be read along the steps of the rounds before it, whose games it has not seen. Along them it still promises 61 Elo a root nat within rounds 9 to 12 and 22 within rounds 13 to 16. At 120 Elo a nat that makes 79 and 56 Elo for the
+  four rounds. The games gave 16 and 5.
+- *So the cause to test first* is the judge's word on the drawn moves, which makes up most of that promise. Along the directions that many boards share it may be mostly false by now, and a step follows just these. The second time through its stored games did not change that. This is a guess until it is tested.
+- *In all* the line stands 133 ± 17 Elo above its start by its direct matches.
+
+**After sixteen rounds, against the reference** (1,600 games, 06:27 to 06:40, on the same seeds as before): **1,409 won, 191 lost: +347 ± 13 Elo,** the highest level a network of this project has read.
+- That is +28 ± 18 since round 8, where the direct matches add up to +21 ± 12. Nothing is adopted: the reference is the user's to change.
+
 ## Departures
 
 1. **Rounds of 500 games from the third on, without a match after each** (13:31 on January 1, before the second round's judge reads).
