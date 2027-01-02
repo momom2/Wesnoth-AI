@@ -1567,3 +1567,18 @@ A move is chosen in parts: a unit, a recruit or the end; which unit; attack or w
 - *How it is read:* by the change of the chance itself over the chance, not of its logarithm, whose second order gives away a little wherever the word rises by itself. Cut at 3, or not at all, the first part keeps 0.17 to 0.22 of the promise.
 - *It sets steps, not aims.* Each part's gradient keeps its sign, and where it is zero it stays zero: a step size for each part, measured.
 - **Built:** `--dear-share SHARE` in the pass and the loop (off by default), beside `--near-hexes` and `--near-share`. Both go into rounds 13 to 16 (`docs/small_judged_prereg_20270101.md`, departure 11).
+
+### Which of the two lessons still holds (read on January 2 from 08:22 to 09:32, not registered)
+
+**The judge's word on the drawn moves no longer holds along the steps that it makes; the returns hold as they did.** Rounds 9 to 12 learned from a sum: the judge's word on eight drawn moves, and 0.09 times the return of the move that was played. A pass with the returns alone over the same games (`returns_rounds.py`) leaves the first by subtraction, and the steps come apart in the same way. Then each round's gradient is read along the steps that *other* rounds made (`lessons_apart.py`). In Elo a root nat:
+
+| what other rounds say | along the drawn moves' steps (rounds 9 to 12) | along the returns' steps (rounds 5 to 13) |
+|---|---|---|
+| the returns, λ = 0.87 | **−11 ± 4** | 37 ± 2 |
+| the judge's word on the drawn moves | 63 ± 5 | 5 ± 1 |
+
+- **The judge takes its own word back.** A return at λ = 0.87 is the change of its word at the move and over some eight decisions after it. Along these steps what comes after takes back all that the word promised at the move, and a little more.
+- **Matches say the same, less sharply.** With a nat of noise at 137 Elo, rounds 5 to 8 (+26 ± 9) give the returns' steps 59 ± 10 Elo a root nat, and rounds 9 to 12 (+16 ± 9) give the mixed ones 48 ± 10. That leaves 21 ± 16 for the drawn moves' part.
+- **What to learn from now:** by these truths and the energies of both parts the best mixture is worth 60 Elo a root nat, and the returns alone 59. So the drawn moves go out (`docs/small_judged_prereg_20270101.md`, departure 12). They had taken more than half of each step's length.
+- **The returns' lesson has not weakened** from round 5 to round 13: 38 ± 2 read before a step was taken, 35 ± 2 after.
+- **What does not fit yet.** A step of 0.05 nats is nearly all noise, and noise costs 137 ± 15 Elo a nat in matches. So the true slope along a step falls by 2 · 137 · √0.05 = 61 once the step is taken. The returns see it fall by 3 ± 3. At λ = 0.87 they are all but blind to the harm that noise does, so they cannot tell how far to go. It is also a test with a known answer for other reaches: a return that sees more of this harm sees more of the truth.
