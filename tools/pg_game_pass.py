@@ -106,6 +106,13 @@ would be followed too far. As many others read the KL that the step makes,
 and its length goes by that. Those that another network played (a past self's)
 come first, since the gradient has nothing from them: a step leans towards
 what its own games happened to show, so on them it looks longer than it is.
+The groups' gradients tell F only where a credit goes to a whole decision. The
+moves drawn beside the one played weigh on where a unit goes or what is
+recruited and on nothing else: under them a gradient's covariance is that
+lesson's own noise, and a metric told by it throws the rest of the policy far.
+So with such moves SIGN_GROUPS of the groups are gone over once more, under
+credits that know nothing of the game, a sign drawn for each decision: those
+gradients have F for a covariance, whatever the lesson weighs.
 `settled` names directions, a file each, along which matches have told how far
 to go: what of the step lies along them in the metric F is taken out of it
 (`fisher_solve.conjugate_to`), so the lesson moves the network only where
@@ -265,6 +272,7 @@ log = logging.getLogger("pg_game_pass")
 Said = Sequence[Tuple[int, float]]      # (its place in the game's log, the logged value estimate) of a game-side's decisions
 EXIT_REFUSED = 3
 METRIC_GROUPS = 48          # tell the natural step's metric: with more groups than twice that, not each one
+SIGN_GROUPS = 8             # as many, under credits of a drawn sign, where the lesson weighs moves drawn beside
 MEMORY_GAP_LIMIT = 0.01     # a difference a tenth of the memory's own change from one decision to the next
 
 
@@ -438,7 +446,7 @@ class GamePass:
                 raise ValueError("the value head is taught by many steps for a network that reads turns, without the material's "
                                  "input, whose lesson reads both sides' estimates")
             self.turns.read_rows = True
-        self.metric = None
+        self.metric, self.sign = None, None                     # sign: the size of the credits drawn for the metric; None: the lesson's own
         if config.natural_kl > 0:
             if self.turns is None:
                 raise ValueError("the natural step is made for a network that reads turns only (tools/policy_curvature.py)")
@@ -532,6 +540,21 @@ class GamePass:
                 played, *rest = weights_beside(float(after[at]), others, [b[4] for b in p.beside])
                 out[i] = [played + came, *rest]
         return out
+
+    def _signs(self, side: GameSide, rows: Sequence) -> List[float]:
+        """Credits that know nothing of the game: all of one size, a sign drawn for each decision."""
+        drawn = random.Random(f"{self.checkpoint_sha256} {Path(side.file).name} {side.side}")
+        return [drawn.choice((-self.sign, self.sign)) for _ in rows]
+
+    def _under_signs(self, group: Sequence[GameSide], size: float) -> Tuple[Dict[str, torch.Tensor], float]:
+        """The group's gradient under drawn signs, and how many, for the metric. They are walked back at `size`, the
+        lesson's own, for which the drawn rows are set."""
+        read, self.turns.read_rows, self.sign = self.turns.read_rows, False, size
+        try:
+            grad, r = self._group_gradient(group)
+        finally:
+            self.turns.read_rows, self.sign = read, None
+        return {n: g / size for n, g in grad.items()}, float(r["decisions"])
 
     @property
     def policy(self) -> Dict[str, torch.nn.Parameter]:
@@ -660,7 +683,7 @@ class GamePass:
                                    f"logged decisions")
         # A refused decision is in its side's chain like any other: its
         # estimate was logged, and the side decided again at once.
-        weights = [self._weights(g, r) for g, r in zip(group, rows)]
+        weights = [self._weights(g, r) if self.sign is None else self._signs(g, r) for g, r in zip(group, rows)]
         squares = (sum(a * a for ws in weights for w in ws for a in (w if isinstance(w, list) else (w,))),
                    sum((self.z[g] - p.v) ** 2 for g, r in zip(group, rows) for p in r))
         return rows, weights, squares
@@ -872,7 +895,7 @@ class GamePass:
             self.loss_scale = LossScale(**s["loss_scale"])
         if s.get("metric"):
             self.metric.load_state_dict(s["metric"])
-        told = max(1, len(self.groups) // METRIC_GROUPS)        # each how many-th group tells the metric
+        told = max(1, len(self.groups) // (SIGN_GROUPS if self.beside else METRIC_GROUPS))      # each how many-th group tells the metric
         total, groups = s["total"], s["groups"]
         sums = to_device(s["sums"], self.device, pin=False)     # |d|, max |d|, d, d^2, CE, error^2
         saved = time.monotonic()
@@ -881,7 +904,11 @@ class GamePass:
             if "read" in r:
                 self._keep_read(group, r["read"], s.setdefault("read", {}))
             if self.metric is not None and k % told == 0:
-                self.metric.take(grad, r["squares"][0])
+                noise = r["squares"][0]
+                if self.beside:
+                    del grad
+                    grad, noise = self._under_signs(group, (noise / r["decisions"]) ** 0.5 or 1.0)
+                self.metric.take(grad, noise)
             del grad                                            # the next group's gradient has the room
             sums[[0, 2, 3, 4, 5]] += r["sums"][[0, 2, 3, 4, 5]]
             sums[1] = torch.maximum(sums[1], r["sums"][1])
