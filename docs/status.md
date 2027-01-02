@@ -14,13 +14,19 @@ Last updated 2026-12-31.
 The sections below are the record, oldest first within each. This is
 where things stand.
 
-- **For the desktop's session, first of all: carry out the ruling below, and
-  answer here** (2027-01-01, from the laptop's session).
-  - Make the change-over first. Then write under this item what the card runs,
-    when it changed over or will, and what stands against it, and push at once:
-    the laptop's session watches `main`.
-  - Until the larger network trains, fetch `main` at each stop: further word from
-    the user comes this way.
+- **For the desktop's session, first of all: two words from the user, and answer
+  here** (2027-01-02, about 12:40, from the laptop's session).
+  - **Usage: up to 12% of the weekly usage a day,** in place of 10%. Their words:
+    "Increase the credit usage allowance of the desktop session to 12% per day
+    instead of 10%."
+  - **The card goes to the larger network now** (the ruling below, of January 1).
+    Your departure 12 of `small_judged` puts it after round 20's match, and was
+    written in a checkout without this ruling. If its teaching has begun, go on.
+    If not, it goes before any further round or test of the small line.
+  - Merge `origin/main` into your `main` and push it: your `main` has gone on from
+    f0ba7de4 since January 1, and the user's word comes through here. Then write
+    under this item what the card runs and since when, and what stands against it.
+  - Until the larger network trains, fetch `main` at each stop.
   - The user would like Remote Control on for this session. A new link needs the
     user's own click, so do not call `set_remote_control`: the call could wait for
     that click and hold up the work. If `mcp__ccd_session_mgmt__get_session` says
