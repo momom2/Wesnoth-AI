@@ -4848,6 +4848,21 @@ session to read it.
     - **What must be put there before the pin moves,** besides item 26's list: `large_network\judge` (`critic.pt` and `state.pt` of the small
       line's judge). The way back is item 26's.
 
+28. **2027-01-02, 07:01 (target: the move of item 26, which has not been made). The larger network's turn has come, and it is taught on
+    the small line's rounds 5 to 16.** What item 27 says and this one does not change stays.
+    - **When.** Item 27 gives it the card once `small_judged` stops gaining. That line has played sixteen rounds, and its last four
+      gained +5 ± 9 Elo in 1,600 direct games where I expected +27 ± 15 (`docs/small_judged_prereg_20270101.md`). It pauses until I
+      know why.
+    - **The games:** rounds 5 to 16, 12,000 games with 21,600 sides of the line's own players, for the 8,800 sides of rounds 1 and 2.
+      A step reads some nine sides, so 2,000 steps read none of them twice, and the boards are those that the teacher's nearest kin
+      reach.
+    - **The teacher** is round 16's network: +347 ± 13 Elo against the reference (1,409 of 1,600 games).
+    - **The judge** for its own games is the one that this line's round 16 left. It has gone over the 199,199 stored games twice and has learned
+      from the line's own games besides.
+    - **Its past** is 91 networks: the 83 of the small lines before, and every second one of `small_judged`.
+    - **Expected** after the 2,000 steps: +200 ± 25 against the reference (item 27 had +185 ± 20, from a teacher some 30 to 60 Elo
+      lower). The rule stays: at +111 or more its own games go on.
+
 ## Results
 
 ### Step 1: what the desktop can do (2026-12-04)

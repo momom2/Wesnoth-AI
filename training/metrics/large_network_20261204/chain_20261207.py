@@ -95,7 +95,7 @@ LOOP_START = RUNS / "rounds_local" / "round_22" / "pi.pt"
 # earlier networks whose games against the larger one stand for its past, and the folder of the small line's judge
 # (tools/critic.py).
 TEACHER, PAST, JUDGE = (RUNS / "large_network" / name for name in ("teacher.pt", "past.json", "judge"))
-GAMES, FIRST, LAST = RUNS / "small_judged", 1, 2      # the stored games it is taught on: 4,800 of the newest small network
+GAMES, FIRST, LAST = RUNS / "small_judged", 5, 16     # the stored games it is taught on: 12,000 of the newest small networks (item 28)
 ROCM = str(HOME / "venvs" / "wesnoth_rocm" / "Scripts" / "python.exe")
 TOOLS = str(HOME / "Desktop" / "perso" / "projects" / "wesnoth_ai" / ".venv" / "Scripts" / "python.exe")
 PYTEST_LOCKED = str(RUNS / "tools" / "pytest_locked.py")           # the machine's one pytest lock
